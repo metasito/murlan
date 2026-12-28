@@ -10,7 +10,7 @@ import { OfflineBanner } from "@/components/OfflineBanner";
 import { Opening } from "@/components/Opening";
 import { beginOpening } from "@/components/openingStage";
 import { isTableRoute } from "@/components/tableFrame";
-import { SCREENS, useLandscapeApp, zoomedScreen } from "@/lib/device/orientation";
+import { SCREENS, STILL_SCREENS, useLandscapeApp, zoomedScreen } from "@/lib/device/orientation";
 import { followInviteTaps } from "@/lib/device/inviteTaps";
 import { initLocale } from "@/lib/i18n";
 import { useFonts } from "expo-font";
@@ -72,16 +72,16 @@ export function RootLayoutNav() {
     <View style={{ flex: 1 }}>
       {/* Reanimated reads only the OS flag for every animation left at ReduceMotion.System. */}
       <ReducedMotionConfig mode={reduceMotion ? ReduceMotion.Always : ReduceMotion.Never} />
-      <Stack screenOptions={SCREENS} screenLayout={zoomedScreen}>
+      <Stack screenOptions={reduceMotion ? STILL_SCREENS : SCREENS} screenLayout={zoomedScreen}>
         <Stack.Screen name="index" />
-        <Stack.Screen name="lobby" options={() => ({ animation: hasFlown() ? "none" : "fade" })} />
+        <Stack.Screen name="lobby" options={() => (hasFlown() ? { animation: "none" } : {})} />
         <Stack.Screen name="rules" />
         <Stack.Screen name="tutorial" />
         <Stack.Screen name="auth" />
         <Stack.Screen name="profile" />
-        <Stack.Screen name="(online)" options={() => ({ animation: hasFlown() ? "none" : "fade" })} />
+        <Stack.Screen name="(online)" options={() => (hasFlown() ? { animation: "none" } : {})} />
         <Stack.Screen name="join/[code]" />
-        <Stack.Screen name="game" options={() => ({ animation: comesFromRoom() ? "none" : "fade" })} />
+        <Stack.Screen name="game" options={() => (comesFromRoom() ? { animation: "none" } : {})} />
         {/* The iOS capture harness (app/capture.tsx). Registered only in a
             development or e2e build: the screen refuses to render in a production one
             either way, and a route a player can reach and be shown nothing on

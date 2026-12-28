@@ -1,24 +1,35 @@
-"""cloth.py <render> <table|head> <out>: one cloth on its table seen from above, for finish.py. `head` is the piece the page
-that chooses a cloth shows, at twice the pixels. Measures are the picture's own units, 1000 by 880.
+"""cloth.py <piece> <light> <out>: the table seen from above, once for all cloths, for finish.py: every cloth and floor in one
+grey, whose light finish.py gives each cloth's own colour. <light>: `ground` the soft light it always stands in; `left`, `top`
+and `hand` one lamp alone, at that seat (the right one is the left's mirrored); `mask` cloth, floor and metal in red, green and
+blue. <out>/<piece>_<light>.npy is linear light. Measures are the picture's own units, 1000 by 880.
 
-    for c in verde2 blu2 bordeaux2 rosso petrolio notte; do for p in table head; do python cloth.py $c $p /tmp/tables; done; done
-    python finish.py /tmp/tables ../../../assets/images/table/sharp"""
+    for p in table head; do for l in ground mask; do python cloth.py $p $l /tmp/tables; done; done
+    for l in mask ground left top hand; do python cloth.py light $l /tmp/tables; done
+    for r in rim_left:left rim_top:top rim_hand:hand; do for l in mask ground ${r#*:}; do python cloth.py ${r%:*} $l /tmp/tables; done; done
+    python finish.py /tmp/tables ../../../assets/images/table && node ../../bake-table-light.mjs"""
 import math
+import os
 import sys
 
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
 from shapely import affinity
 from shapely.geometry import Polygon
 
-# The cloth, the floor under the table and the light on both.
-CLOTHS = {
-    "petrolio": ("#077C66", "#04493D", "#A4F0DE"), "rosso": ("#C42A04", "#780F02", "#FFB08A"), "blu2": ("#1240CE", "#0C1F86", "#8FB2FF"),
-    "bordeaux2": ("#A41446", "#660A30", "#FFA9C6"), "verde2": ("#087A4C", "#06583C", "#9CF0C0"), "notte": ("#3F5470", "#152342", "#BFD2EE"),
+GREY = "#BCBCBC"
+# Pixels to a unit, the piece of the picture, and the samples its ground light takes; a lamp's shade is softer and takes four times as many.
+PIECES = {
+    "table": (4, (60, 20, 940, 620), 12), "head": (8, (280, 88, 720, 440), 8), "light": (2, (0, 0, 1000, 880), 16),
+    "rim_left": (4, (204, 120, 324, 440), 24), "rim_top": (4, (320, 120, 680, 160), 24), "rim_hand": (4, (204, 220, 244, 640), 24),
 }
-PIECES = {"table": (4, (60, 20, 940, 620), 16), "head": (8, (280, 100, 720, 440), 8)}
+#: Where each lamp hangs and what it points at, its two sides and its power: over the seat, low, so that the rim shades the cloth beside it and the carved suit shows its walls.
+LAMPS = {
+    "left": ((-6.5, -2.6, .85), (-.6, 0, -.9), 1.5, 1.5, 230), "top": ((0, -2.6, 3.4), (0, 0, -.4), 1.5, 1.5, 230),
+    "hand": ((0, -2.4, -3.9), (0, 0, .2), 5, .9, 260),
+}
 W, H = 1000, 880
-LEFT, TOP = -78, -60
+TOP = -60
 UNIT = 50
 HEAD, FOOT = -2.54, 22
 SPADE = [(-.6, -3.6, -4.6, -.6, -4.6, 1.6), (-4.6, 3.2, -3.4, 4, -2.4, 4), (-1.4, 4, -.7, 3.5, -.3, 2.8), (-.5, 3.9, -1.3, 4.6, -2.2, 5), (2.2, 5),
@@ -62,11 +73,11 @@ def material(name, colour, rough, metal=0, coat=0):
     return m
 
 
-def felt(name, colour, glow):
+def felt(name, colour):
     m = material(name, colour, .82)
     t = m.node_tree
     b = t.nodes["Principled BSDF"]
-    for key, v in {"Sheen Weight": .35, "Sheen Roughness": .4, "Sheen Tint": linear(glow)}.items():
+    for key, v in {"Sheen Weight": .35, "Sheen Roughness": .4}.items():
         b.inputs[key].default_value = v
     noise, at, bump = [t.nodes.new(f"ShaderNode{n}") for n in ("TexNoise", "TexCoord", "Bump")]
     noise.inputs["Scale"].default_value, noise.inputs["Detail"].default_value = 55, 3
@@ -74,6 +85,16 @@ def felt(name, colour, glow):
     t.links.new(at.outputs["Object"], noise.inputs["Vector"])
     t.links.new(noise.outputs["Fac"], bump.inputs["Height"])
     t.links.new(bump.outputs["Normal"], b.inputs["Normal"])
+    return m
+
+
+def flat(name, colour):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    t = m.node_tree
+    glow = t.nodes.new("ShaderNodeEmission")
+    glow.inputs["Color"].default_value = (*colour, 1)
+    t.links.new(glow.outputs[0], t.nodes["Material Output"].inputs[0])
     return m
 
 
@@ -118,19 +139,18 @@ def lamp(at, to, size, power, colour="#FFFFFF", deep=None):
     bpy.context.scene.collection.objects.link(o)
 
 
-def render(cloth, piece, out):
-    colour, floor, glow = CLOTHS[cloth]
+def render(piece, light, out):
     px, (x0, y0, x1, y1), samples = PIECES[piece]
+    mask, lit = light == "mask", light in LAMPS
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
     s.render.engine = "CYCLES"
-    s.cycles.samples, s.cycles.use_adaptive_sampling, s.cycles.use_denoising = samples, False, True
+    s.cycles.samples, s.cycles.use_adaptive_sampling, s.cycles.use_denoising = 32 if mask else samples * (4 if lit else 1), False, not mask
     s.cycles.max_bounces, s.cycles.sample_clamp_indirect = 4, 6
-    s.view_settings.view_transform = "Standard"
     s.world = bpy.data.worlds.new("w")
     s.world.use_nodes = True
     sky = s.world.node_tree.nodes["Background"].inputs
-    sky[0].default_value, sky[1].default_value = (.25, .27, .33, 1), .35
+    sky[0].default_value, sky[1].default_value = (.3, .3, .3, 1), .35 if light == "ground" else 0
 
     camera = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
     s.collection.objects.link(camera)
@@ -143,10 +163,14 @@ def render(cloth, piece, out):
     r.use_border = r.use_crop_to_border = True
     r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = x0 / W, x1 / W, 1 - y1 / H, 1 - y0 / H
 
-    steel, lip = material("rim", "#565A6C", .22, 1, .4), material("lip", "#A9AEC2", .18, 1)
-    top, under = felt("felt", colour, glow), felt("felt2", colour, glow)
+    if mask:
+        floor, top, steel = flat("floor", (0, 1, 0)), flat("cloth", (1, 0, 0)), flat("metal", (0, 0, 1))
+        lip = steel
+    else:
+        floor, top = material("floor", GREY, .9), felt("cloth", GREY)
+        steel, lip = material("rim", "#46464B", .22, 1, .4), material("lip", "#A9A9AF", .18, 1)
     bpy.ops.mesh.primitive_plane_add(size=80, location=(0, 2.2, 0), rotation=(math.pi / 2, 0, 0))
-    bpy.context.object.data.materials.append(material("floor", floor, .9))
+    bpy.context.object.data.materials.append(floor)
     suit = outline((0, -4.9), SPADE)
     a, b, c, d = suit.bounds
     k = 3.9 / (d - b)
@@ -155,13 +179,24 @@ def render(cloth, piece, out):
     solid(table(0).difference(table(-.27)), 1.1, .11, steel, -.10, .05, 8)
     solid(table(-.25).difference(table(-.30)), .4, .015, lip, -.02, .05, 4)
     solid(table(-.20).difference(suit), .5, .045, top, .20, .04, 8)
-    solid(suit.buffer(.05), .3, .0, under, .315, .04, 2)
-    solid(suit.difference(suit.buffer(-.045)), .1, .012, lip, .262, .03, 3)
-    lamp((-7, -9, 9), (0, 0, 0), 5, 1000)
-    lamp((0, -9, 1), (0, 0, .3), 3.2, 300)
-    lamp((0, -3.2, 6.2), (0, 0, 2.4), 12, 120, glow, .6)
-    r.filepath = f"{out}/cloth_{cloth}_{piece}.png"
+    solid(suit.buffer(.05), .3, .0, top, .315, .04, 2)
+    solid(suit.difference(suit.buffer(-.045)), .1, .012, top, .262, .03, 3)
+    if light == "ground":
+        lamp((-1.5, -14, 6), (0, 0, 0), 12, 620)
+        lamp((0, -9, 3), (0, 0, .3), 3.2, 90)
+    if lit:
+        at, to, size, deep, power = LAMPS[light]
+        lamp(at, to, size, power, deep=deep)
+    r.image_settings.file_format, r.image_settings.color_mode, r.image_settings.color_depth = "OPEN_EXR", "RGB", "32"
+    r.filepath = f"{out}/{piece}_{light}.exr"
     bpy.ops.render.render(write_still=True)
+    drawn = bpy.data.images.load(r.filepath)
+    drawn.colorspace_settings.name = "Non-Color"
+    w, h = drawn.size
+    a = np.empty(w * h * drawn.channels, "f4")
+    drawn.pixels.foreach_get(a)
+    np.save(f"{out}/{piece}_{light}.npy", a.reshape(h, w, -1)[::-1, :, :3].astype("f2"))
+    os.remove(r.filepath)
 
 
 if __name__ == "__main__":

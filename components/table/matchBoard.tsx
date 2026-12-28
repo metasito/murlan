@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Gradient } from "@/components/parts/Gradient";
-import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedReaction, useAnimatedStyle, useDerivedValue, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
@@ -11,10 +11,11 @@ import { KeyFace, KEY_TRAVEL, SIDE as KEY_SIDE } from "@/components/parts/GoldBu
 import { FRAME_TALL } from "@/components/parts/frameModel";
 import { FIGURE_AT, Portrait, portraitPictures } from "@/components/parts/Portrait";
 import { useSink } from "@/components/parts/press";
-import { insidePictures, Room } from "@/components/parts/Room";
-import { roomPose } from "@/components/table/arrivalModel";
+import { insidePictures } from "@/components/parts/Room";
+import { Wall } from "@/components/table/wall";
 import { Slab } from "@/components/parts/Slab";
 import { TableText } from "./TableText";
+import type { Rect } from "@/components/tableLayout";
 import { TeamRing } from "@/components/TeamMark";
 import { MedalFace, medalPicture } from "./medal";
 import { Colors, Enamel, Font, IconSize, Layer, LastCard, TableLook, TEAM_RING, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
@@ -120,16 +121,13 @@ export function warmMatchBoard(mode: HomeMode, locale: Locale, window: { width: 
   fetchPictures([...insidePictures(mode, window, density), ...portraitPictures(BOARD.frame[0] * unit, density), WON[locale].art(), medalPicture(1, SEATS_MAX)]);
 }
 
-/** The room of the way being played, coming down over the table as the camera looks up from it. */
-export function MatchRoom({ mode, height, ending }: { mode: HomeMode; height: number; ending: SharedValue<number> }) {
-  const coming = useAnimatedStyle(() => {
-    const { y, scale } = roomPose(1 - matchRoom(ending.value), height);
-    return { transform: [{ translateY: y }, ...evenly(scale)] };
-  });
+/** The table standing up into the wall of the room it was set in. */
+export function MatchRoom({ mode, rim, ending }: { mode: HomeMode; rim: Rect; ending: SharedValue<number> }) {
+  const gone = useDerivedValue(() => 1 - matchRoom(ending.value));
   return (
-    <Animated.View testID="match-room" pointerEvents="none" style={[styles.room, coming]}>
-      <Room mode={mode} />
-    </Animated.View>
+    <View testID="match-room" pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Wall mode={mode} rim={rim} gone={gone} />
+    </View>
   );
 }
 

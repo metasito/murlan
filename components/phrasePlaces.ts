@@ -7,12 +7,13 @@
 import { CARD_H } from "./cardFaceModel.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import type { Align } from "./flexAlign.ts";
+import { OWN_WORDS_OFF, phraseSet, REACTION_LEAST } from "./phraseSet.ts";
 import { figureReach, keyScale, pastPhone, SEAT_LINE, type FlyDirection } from "./seatLayout.ts";
 import { BOARD_OVER } from "./table/matchBoardModel.ts";
 import { PODIUM } from "./table/roundPodiumModel.ts";
 import { clothOf } from "./table/clothRect.ts";
 import { pileScale, type Rect, type TableLayout, type TableStage } from "./tableLayout.ts";
-import { FontSize, Spacing } from "../lib/tokens.ts";
+import { Spacing } from "../lib/tokens.ts";
 
 export interface PhrasePlace {
   room: Rect;
@@ -28,22 +29,12 @@ export interface PhrasePlace {
   grows: number;
 }
 
-/** `least` below a table of `under` furniture. */
-const PHRASE_FS = { at: 14.5, least: 13, under: 0.95 };
 /** What the OS text size may add to a phrase, which starts larger than the table's other words. */
 export const PHRASE_GROWS = 1.1;
-const LINE = 1.15;
 /** How far a tilted card of the pile reaches over the pile's own height, at scale 1. */
 const PILE_TILT_OUT = 3;
 /** How far a bubble's tail stands out of it. */
 export const PHRASE_TAIL = 6;
-
-/** The bubble's type and padding, and its speaker's name. */
-export function phraseSet(scale: number): { fontSize: number; lineHeight: number; padY: number; name: { fontSize: number; lineHeight: number } } {
-  const u = keyScale(scale);
-  const fontSize = u < PHRASE_FS.under ? PHRASE_FS.least : PHRASE_FS.at * u;
-  return { fontSize, lineHeight: fontSize * LINE, padY: Spacing.xs, name: { fontSize: FontSize.xs, lineHeight: FontSize.xs * LINE } };
-}
 
 const BOARD_ORDER: readonly FlyDirection[] = ["bottom", "left", "top", "right"];
 
@@ -63,7 +54,7 @@ function ownRoom(layout: TableLayout, watching: boolean): Rect {
   const y = anchors.left.y + (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u;
   const foot = watching ? window.height - frame.bottomPad : buttons.passa.y;
   const [x0, x1] = handSide(layout) === "right" ? [frame.leftPad, handWindow.x - HAND_TILT * u] : [handWindow.x + handWindow.w + HAND_TILT * u, window.width - frame.rightPad];
-  return { x: x0, y: y + Spacing.xxs / 2, w: x1 - x0, h: foot - y - Spacing.xxs };
+  return { x: x0, y: y + OWN_WORDS_OFF.over, w: x1 - x0, h: foot - y - OWN_WORDS_OFF.over - OWN_WORDS_OFF.under };
 }
 
 export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: TableStage, watching: boolean): PhrasePlace {
@@ -124,8 +115,8 @@ export interface ReactionPlace {
   from: { x: number; y: number };
 }
 
-/** Where there is less room: the share it takes of the frame it pops off, and of the cloth between a side seat and the top one's hand, but `least` at the table. */
-const REACTION = { size: 48, least: 40, name: 18, ofStand: 0.52, ofCloth: 0.31 };
+/** Where there is less room: the share it takes of the frame it pops off, and of the cloth between a side seat and the top one's hand, but `REACTION_LEAST` at the table. */
+const REACTION = { size: 48, name: 18, ofStand: 0.52, ofCloth: 0.31 };
 /** A reaction's middle in from the right end of its sender's frame on the podium and down from its top: off the shoulder, clear of the face. */
 const OFF_SHOULDER = { x: 6, y: 12 };
 const FROM = { bottom: { x: 0, y: 0.3 }, top: { x: 0.3, y: -0.1 }, left: { x: -0.3, y: 0 }, right: { x: 0.3, y: 0 } } as const satisfies Record<FlyDirection, object>;
@@ -135,12 +126,12 @@ export function reactionPlace(layout: TableLayout, dir: FlyDirection, stage: Tab
   const { scale, anchors, topRow } = layout;
   const leftX = anchors.left.x + sideIn(layout);
   const reach = pileHalf(scale) + Spacing.xxs;
-  const most = Math.max(REACTION.least, Math.min(REACTION.size * pastPhone(scale), REACTION.ofCloth * (anchors.top.x - topHalf(scale) - leftX)));
-  // Level with the face, or over the widest pile where that comes this far, and there no taller than leaves a line of the top seat's its place.
+  const most = Math.max(REACTION_LEAST, Math.min(REACTION.size * pastPhone(scale), REACTION.ofCloth * (anchors.top.x - topHalf(scale) - leftX)));
+  // Level with the face, or over the widest pile where that comes this far, and there no taller than keeps it beside the medal and leaves a line of the top seat's its place.
   const beside = leftX + most < anchors.pile.x - layout.frame.fieldRoomW / 2 - PILE_TILT_OUT * scale;
   const top = phrasePlace(layout, "top", "play", false).room;
   const { lineHeight, padY } = phraseSet(scale);
-  const size = beside ? most : Math.max(REACTION.least, Math.min(most, anchors.pile.y - reach - top.y - lineHeight - 2 * padY - Spacing.xxs));
+  const size = beside ? most : Math.max(REACTION_LEAST, Math.min(most, 2 * (anchors.pile.y - pileHalf(scale) - anchors.left.y) + layout.seats.left.h, anchors.pile.y - reach - top.y - lineHeight - 2 * padY - Spacing.xxs));
   if (stage === "board") {
     const { room } = phrasePlace(layout, dir, stage, watching);
     const fits = Math.min(size, room.h - REACTION.name);
@@ -154,13 +145,13 @@ export function reactionPlace(layout: TableLayout, dir: FlyDirection, stage: Tab
   if (dir === "bottom") {
     const room = ownRoom(layout, watching);
     // In a low corner it reaches over the edge of PASSA, which takes no less of a tap for it.
-    const fits = Math.max(REACTION.least, Math.min(size, room.h - (watching ? REACTION.name : 0)));
+    const fits = Math.max(REACTION_LEAST, Math.min(size, room.h - (watching ? REACTION.name : 0)));
     return { x: handSide(layout) === "right" ? room.x + room.w - fits : room.x, y: room.y + (watching ? 0 : Math.max(0, room.h - fits)), size: fits, named: watching ? "under" : null, from: FROM.bottom };
   }
   const level = beside ? anchors.left.y - size / 2 : Math.min(anchors.left.y - size / 2, anchors.pile.y - pileHalf(scale) - size);
   // The right seat's stands under the table's sentence, and is smaller where that leaves it less over the pile.
   const said = layout.sentence.y + layout.sentence.h + 1;
-  const rightSize = beside ? size : Math.max(REACTION.least, Math.min(size, anchors.pile.y - reach - said));
+  const rightSize = beside ? size : Math.max(REACTION_LEAST, Math.min(size, anchors.pile.y - reach - said));
   const at = {
     top: { x: anchors.top.x - topHalf(scale) - size, y: topRow.y + topRow.h },
     left: { x: leftX, y: level },

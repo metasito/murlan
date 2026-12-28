@@ -7,7 +7,7 @@ import { BackHandler, Platform } from 'react-native';
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ router: { push: (...to: unknown[]) => mockPush(...to) } }));
 
-import { CAMERA_MS } from '@/components/parts/camera';
+import { CAMERA_MS, FLOWN_MS } from '@/components/parts/camera';
 import { useCamera } from '@/components/rooms/useCamera';
 
 const os = Platform.OS;
@@ -42,6 +42,43 @@ it('comes home again instead of leaving the game', async () => {
   expect(mockPush).not.toHaveBeenCalled();
   expect(camera.result.current.trip).toBeNull();
   expect(asked).toHaveLength(0);
+});
+
+it('turns round from where it is, and goes no further in than its own swing', async () => {
+  const camera = await renderHook(() => useCamera(true, true, () => {}));
+  const { clock, heading } = camera.result.current.flight;
+  await act(async () => camera.result.current.enter('online'));
+  await pass(CAMERA_MS.drawn + FLOWN_MS.in / 2);
+  const at = clock.get();
+  expect(at).toBeGreaterThan(CAMERA_MS.in * 0.3);
+  await act(async () => camera.result.current.pressed.onBack());
+  let furthest = at;
+  for (let ms = 0; ms < CAMERA_MS.out; ms += 16) {
+    await pass(16);
+    furthest = Math.max(furthest, clock.get());
+    expect(heading.get()).toBe(1);
+  }
+  expect(furthest - at).toBeLessThan(CAMERA_MS.in * 0.06);
+  expect(clock.get()).toBe(0);
+  expect(camera.result.current.trip).toBeNull();
+  expect(mockPush).not.toHaveBeenCalled();
+});
+
+it('keeps a press made while it turns for when it is home, and the first of two presses that leave', async () => {
+  const camera = await renderHook(() => useCamera(true, true, () => {}));
+  await act(async () => {
+    camera.result.current.enter('online');
+    camera.result.current.whenHome(() => camera.result.current.enter('friends'));
+    camera.result.current.enter('offline');
+  });
+  expect(camera.result.current.trip?.mode).toBe('online');
+  await pass(CAMERA_MS.drawn + FLOWN_MS.in / 2);
+  await act(async () => camera.result.current.pressed.onBack());
+  const { whenHome } = camera.result.current;
+  await act(async () => whenHome(() => whenHome(() => camera.result.current.enter('friends'))));
+  expect(camera.result.current.trip?.mode).toBe('online');
+  await pass(CAMERA_MS.out);
+  expect(camera.result.current.trip).toMatchObject({ mode: 'friends', way: 'in', turned: false });
 });
 
 it('opens the room when nobody asks to go back', async () => {

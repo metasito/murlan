@@ -145,7 +145,7 @@ const SMALL_MARKS: Record<string, string> = {
   "components/ReactionLayer.tsx": "the table's own scale",
   "components/nameFit.ts": "the last step a long name goes down to before it is cut",
   "components/parts/Track.tsx": "the second line of a choice whose first takes two",
-  "components/phrasePlaces.ts": "the table's own scale",
+  "components/phraseSet.ts": "the table's own scale",
   "components/trayPlace.ts": "the table's own scale",
 };
 

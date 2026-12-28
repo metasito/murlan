@@ -11,8 +11,8 @@ test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, reduced
 
 const SETTLE_CEILING_MS = 5_000;
 const SHARP = /\/(table\/sharp|cards\/large)\//;
-/** The table, the opponents' backs and the viewer's cards. */
-const DRAWN = ["table-picture", "seat-back", "card-box"].map((id) => `[data-testid="${id}"]`);
+/** The table and the opponents' backs: a face has one picture for every size. */
+const DRAWN = ["table-picture", "seat-back"].map((id) => `[data-testid="${id}"]`);
 /** What must not move: the table's picture is another piece of the same table, so its rim stands for it. */
 const STANDS = ["table-cloth", "seat-back", "card-box"].map((id) => `[data-testid="${id}"]`);
 

@@ -17,7 +17,7 @@ import { waitingLayout } from "@/components/rooms/placesLayout";
 import { useLinkWords } from "@/components/rooms/useLinkWords";
 import { RoomLine, RoomWords } from "@/components/rooms/RoomLine";
 import { RoomScreen } from "@/components/rooms/RoomScreen";
-import { Leaves } from "@/components/rooms/leaving";
+import { Leaves, Taken } from "@/components/rooms/leaving";
 import { RoomStage, type StageAction } from "@/components/rooms/RoomStage";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { useAuth } from "@/context/AuthContext";
@@ -341,9 +341,6 @@ export function WaitingRoomScreen() {
             )
           ) : (
             <>
-              <View style={absoluteBox(code)}>
-                <CodeKey code={room.code} copied={copied} k={k} box={code} onPress={handleCopyCode} />
-              </View>
               <SlabKey k={k} label={t("room.share")} onPress={handleShare} style={absoluteBox(share)}>
                 <Ionicons name="share-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />
               </SlabKey>
@@ -378,6 +375,11 @@ export function WaitingRoomScreen() {
             </RoomLine>
           ) : null}
           </Leaves>
+          {!dealsItself && (
+            <Taken name="code" at={code}>
+              <CodeKey code={room.code} copied={copied} k={k} box={code} onPress={handleCopyCode} />
+            </Taken>
+          )}
         </View>
       </RoomStage>
       <InviteSheet

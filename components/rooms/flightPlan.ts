@@ -1,7 +1,9 @@
 // What the camera carries between home and the room it flies into: each is its own route, so what was
 // set in the one is handed to the other through here, once.
 import { bringToTable, type PortraitPlace } from "@/components/table/arrivalModel";
+import type { Box } from "@/components/homeCardField";
 import type { HomeMode } from "@/components/homeMenuModel";
+import { wentPast } from "@/components/table/leftTable";
 import type { QuickModeId } from "@/components/rooms/quickModes";
 import type { LocalMode, TableDraft } from "@/components/rooms/useTableSetup";
 
@@ -45,6 +47,7 @@ let risen: HomeMode | null = null;
 /** Called as a table is left for home: it opens on the way to play that table was of, and the camera comes up out of its card. */
 export function riseInto(mode: HomeMode): void {
   risen = mode;
+  wentPast();
 }
 
 /** Whether home opens under a camera that comes up, and so is not to be seen at rest before it does. */
@@ -84,6 +87,9 @@ export type SeatPlaces = readonly (PortraitPlace | null)[];
 export interface Standing {
   mode: HomeMode;
   seats: () => SeatPlaces;
+  /** What of it another room of the same way has as well, by name, and whether it is still what is looked at. */
+  things: () => ReadonlyMap<string, Box>;
+  inFront: () => boolean;
   /** Everything but the players goes, and `then` opens the table that takes its place. */
   leave: (then: () => void) => void;
 }
@@ -96,6 +102,12 @@ export function standRoom(room: Standing): () => void {
   return () => {
     rooms.splice(rooms.indexOf(room), 1);
   };
+}
+
+/** Where the room of `mode` on the screen has what the one that takes its place has too, for a first render of that one. */
+export function thingsBefore(mode: HomeMode): ReadonlyMap<string, Box> | null {
+  const room = rooms[rooms.length - 1];
+  return room?.mode === mode && room.inFront() ? room.things() : null;
 }
 
 /** Whether a table opened now comes out of a room, so the navigator must not move its screen as well. */

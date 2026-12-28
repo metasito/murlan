@@ -30,6 +30,9 @@ export function inTwo(px: number, small: () => number, large: (() => number) | n
   };
 }
 
+// Metro's web export makes of a picture the object `{ uri, width, height }`, never the number its types say.
+const uriOf = (picture: PictureSource): string => (typeof picture === "number" ? Asset.fromModule(picture).uri : picture.uri);
+
 /** Fetches a picture and decodes it, so that drawing it waits for nothing. A phone's app holds its own. */
 export function bring(picture: PictureSource): Promise<void> {
   if (Platform.OS !== "web") return Promise.resolve();
@@ -40,8 +43,7 @@ export function bring(picture: PictureSource): Promise<void> {
   const asked = coming.get(picture);
   if (asked) return asked;
   const image = new window.Image();
-  // Metro's web export makes of a picture the object `{ uri, width, height }`, never the number its types say.
-  const uri = typeof picture === "number" ? Asset.fromModule(picture).uri : picture.uri;
+  const uri = uriOf(picture);
   image.src = uri;
   // react-native-web's `Image` draws nothing on its first render for a picture its own loader has not had, decoded or not.
   const came = Promise.all([image.decode(), Image.prefetch(uri)])
@@ -49,6 +51,16 @@ export function bring(picture: PictureSource): Promise<void> {
     .finally(() => coming.delete(picture));
   coming.set(picture, came);
   return came;
+}
+
+/** Has a picture decoded that stands unseen, so that the frame it first shows in waits for nothing. Outside `held`, whose room the cards' faces need: the page holds this one by drawing it. */
+export function useDecoded(picture: PictureSource): void {
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const image = new window.Image();
+    image.src = uriOf(picture);
+    image.decode().catch(() => undefined);
+  }, [picture]);
 }
 
 /** The smallest copy with a pixel for each it is drawn over, or the largest. They stand smallest first. */

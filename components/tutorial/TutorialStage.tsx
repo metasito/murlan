@@ -17,14 +17,16 @@ import { KeyClock } from "@/components/table/keyClock";
 import { WindowTurnChip } from "@/components/table/notices/hud";
 import { OpponentSeat } from "@/components/table/seats";
 import type { TakenBy } from "@/components/table/trick";
-import { TablePicture, TurnLight } from "@/components/table/tablePicture";
+import { useLamps } from "@/components/table/lamps";
+import { TableLamps } from "@/components/table/tableLamps";
+import { TablePicture } from "@/components/table/tablePicture";
 import { NO_LANDING, type LandingSignal } from "@/components/table/useFlightClock";
 import { RoomBackdrop } from "@/components/RoomBackdrop";
 import { useMoreBelow } from "@/components/useMoreBelow";
 import { TutorialCard } from "@/components/TutorialCard";
 import { LEFT, LessonPile, type Felt } from "@/components/tutorial/LessonPile";
 import { stageLayout, type Held, type StageLayout } from "@/components/tutorial/stageLayout";
-import { pileScale, type Rect } from "@/components/tableLayout";
+import { type Rect } from "@/components/tableLayout";
 import { A11yStatus, a11yHidden, a11yToolbar } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOrientedWindow } from "@/lib/device/orientation";
@@ -216,6 +218,8 @@ export function TutorialStage({
   useEffect(() => {
     taken.set(won === 0 ? null : { seat: LEFT, nth: won });
   }, [taken, won]);
+  const lightOn = played.length > 0 ? null : "bottom";
+  const lamps = useLamps(lightOn);
   useWarmCardArt();
   const layout = stageLayout(useOrientedWindow(), useSafeAreaInsets());
   const { k, lying, table, felt, seat, keys, header: head } = layout;
@@ -236,12 +240,12 @@ export function TutorialStage({
     <View testID="menu-content" style={[StyleSheet.absoluteFill, styles.stage, clipOverflow]} role="main" onStartShouldSetResponder={() => onGoOn !== undefined} onResponderRelease={onGoOn}>
       {lying ? (
         <TablePicture rim={table.rim}>
-          <TurnLight places={table.turnLight} on={played.length > 0 ? null : "bottom"} />
+          <TableLamps rim={table.rim} places={table.turnLight} lamps={lamps} on={lightOn} />
         </TablePicture>
       ) : (
         <RoomBackdrop />
       )}
-      <HeldCardArt scale={felt.scale * pileScale(1)} />
+      <HeldCardArt />
       <View style={[styles.at, { left: head.x, top: head.y, width: head.w }]}>{header}</View>
       <View pointerEvents="none" style={[styles.at, boxStyle(seat.at)]}>
         <OpponentSeat place={SIDE} at={seat.at} nameLine={seat.nameLine} markLine={seat.markLine} player={DEA} look={DEA_LOOK} isActive={false} cardCount={held} passed={passed} taken={taken} landing={landing} seat={LEFT} scale={k} />

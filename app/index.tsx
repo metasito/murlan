@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
-import { router, useIsFocused } from "expo-router";
+import { router, useIsFocused, type Href } from "expo-router";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { actionSet, HomeActionButton } from "@/components/HomeAction";
@@ -15,9 +15,9 @@ import { homeMenu, WAYS_TO_PLAY, type HomeAction, type HomeMode } from "@/compon
 import { HOME_MODES } from "@/components/homeModes";
 import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import { setOpeningRoom, useOpening } from "@/components/openingStage";
-import { flownOut, useStandsUnderPages } from "@/components/pageFlight";
+import { flownOut, flyPast, useStandsUnderPages } from "@/components/pageFlight";
 import { beatAt } from "@/components/parts/camera";
-import { Room } from "@/components/parts/Room";
+import { Opening } from "@/components/rooms/Opening";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { useSettingsDoor } from "@/components/useSettingsDoor";
 import { keptDraft } from "@/components/rooms/flightPlan";
@@ -37,6 +37,7 @@ import { A11yStatus, a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useChosenCloth } from "@/lib/cosmetics";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { clamp01 } from "@/lib/timeline/easing";
+import { e2e } from "@/lib/e2eConfig";
 import { useFontScale, useOrientedWindow, useWholeWindow } from "@/lib/device/orientation";
 import { useDensity } from "@/lib/sharp";
 import { resumeOrDiscard } from "@/lib/game/resumeOrDiscard";
@@ -235,6 +236,7 @@ export default function HomeScreen() {
   if (unknown && !remembering && stage === "done" && chosen === null) setChosen(menu.front);
   const turn = useOwnedValue(front);
   const reduceMotion = usePrefersReducedMotion();
+  const calm = reduceMotion || e2e.noFlight;
   useEffect(() => setOpeningRoom(menu.front), [menu.front]);
   const deal = useOwnedValue(stage === "done" ? 1 : 0);
   useEffect(() => {
@@ -283,11 +285,10 @@ export default function HomeScreen() {
     setRisen(null);
     setChosen(mode);
   };
-  const { flight, trip, passing, open, enter, dive, whenHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1, (mode) => {
+  const { flight, trip, passing, homeward, open, enter, dive, whenHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1, (mode) => {
     setRisen(mode);
     setChosen(mode);
   }, turn, useCovered(homeFocused));
-  const inside = useAnimatedStyle(() => ({ opacity: beatAt("room", flight.clock.get(), flight.heading.get()) }));
   useStandsUnderPages(menu.front, flight);
   const leaveSettings = (to: "/rules" | "/tutorial" | "/auth") =>
     flownOut(() => {
@@ -313,7 +314,7 @@ export default function HomeScreen() {
   };
   const arrows = useRef(step);
   useEffect(() => {
-    arrows.current = step;
+    arrows.current = (by) => whenHome(() => step(by));
   });
   useEffect(() => {
     if (Platform.OS !== "web" || !homeFocused || settingsVisible) return;
@@ -326,7 +327,16 @@ export default function HomeScreen() {
   }, [homeFocused, settingsVisible]);
 
   // Resuming restores the context first; the table renders from what it finds.
-  const signInFor = (next: string) => () => open(() => router.push({ pathname: "/auth", params: { next } }));
+  const openPage = (to: Href) =>
+    whenHome(() =>
+      open(() => {
+        // As a transition a page is made in slices, and what the camera goes past moves on meanwhile.
+        const push = () => router.push(to, { inTransition: true });
+        if (calm) push();
+        else flyPast(push);
+      })
+    );
+  const signInFor = (next: string) => () => openPage({ pathname: "/auth", params: { next } });
   const go: Record<HomeAction, () => void> = {
     returnToTable: () => dive("online", () => router.push("/(online)")),
     resume: () => {
@@ -456,11 +466,11 @@ export default function HomeScreen() {
               onTall={setLinksTall}
               friendRequests={friendRequests}
               offReason={offline ? lost : undefined}
-              onProfile={() => open(() => router.push("/profile"))}
-              onSignIn={() => open(() => router.push("/auth"))}
-              onFriends={() => open(() => router.push("/(online)/friends"))}
-              onRanking={() => open(() => router.push("/(online)/leaderboard"))}
-              onRules={() => open(() => router.push("/rules"))}
+              onProfile={() => openPage("/profile")}
+              onSignIn={() => openPage("/auth")}
+              onFriends={() => openPage("/(online)/friends")}
+              onRanking={() => openPage("/(online)/leaderboard")}
+              onRules={() => openPage("/rules")}
               onSettings={settings.open}
             />
           </Animated.View>
@@ -475,15 +485,15 @@ export default function HomeScreen() {
           carried={trip?.way === "out" ? trip.draft : undefined}
           flight={flight}
           shown={!!trip}
-          leaving={trip?.way === "out"}
+          leaving={homeward}
           was={actionSet(actionText, layout.k)}
           {...pressed}
         />
       ) : null}
       {passing ? (
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.inside, inside]}>
-          <Room mode={passing} />
-        </Animated.View>
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.inside]}>
+          <Opening mode={passing} flight={flight} />
+        </View>
       ) : null}
       <SettingsSlot
         visible={settingsVisible}

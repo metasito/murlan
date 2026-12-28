@@ -44,34 +44,17 @@ export function takeArrival(): TableArrival | null {
 }
 
 export const ARRIVAL_FOR = CAMERA_MS.in;
-/** How much of that goes by in one millisecond: the way down is flown as fast as the way in. */
-export const ARRIVAL_PACE = CAMERA_MS.in / FLOWN_MS.in;
+/** How much of that goes by in one millisecond. */
+export const ARRIVAL_PACE = CAMERA_MS.in / FLOWN_MS.down;
 
-const LOOK_DOWN = { from: 0, to: 520 };
-/** The room leaves upwards by this share of the window and grows, the table comes from below by that one, leaning away. */
-const ROOM = { up: 1.02, grow: 0.3 };
-const TABLE = { below: 0.86, grow: 0.16, lean: 42 };
-
-/** How far the camera has looked down from the room onto the table. */
-export function lookedDown(clock: number): number {
-  "worklet";
-  return eased(along(clock, LOOK_DOWN.from, LOOK_DOWN.to), "inOutSoft");
-}
-
-/** The room with the camera `k` of the way down from it to the table. */
-export function roomPose(k: number, height: number): { y: number; scale: number } {
-  "worklet";
-  return { y: -ROOM.up * height * k, scale: 1 + ROOM.grow * k };
-}
-
-export function tablePose(k: number, height: number): { y: number; scale: number; lean: number } {
-  "worklet";
-  const left = 1 - k;
-  return { y: TABLE.below * height * left, scale: 1 + TABLE.grow * left, lean: TABLE.lean * left };
-}
-
-/** Nobody lets go before the camera is past half its way, and all sit down together. */
-const SEAT = { from: 262, apart: 18, sits: 600, hop: 26 };
+/** Who sits at the top goes first and who sits on the left last, so that no two pass at once; all sit down together. */
+const SEAT = { top: 120, right: 150, left: 220, sits: 606 };
+/** In portrait widths: who goes to the right passes in front of the others, over the cloth, and who goes to the left behind them. */
+const PASSES = { right: 1, left: -0.5, top: -0.1 };
+/** The portrait stands at its seat from here on in its way, and turns over into the medal once it is as good as there. */
+const STANDS = 0.82;
+const TURNS_FROM = 0.72;
+const HOP = 26;
 const EDGE = 90;
 /** Half way there a portrait has turned to its edge, and what turns on from there is the seat. */
 const TURNS = 0.5;
@@ -95,7 +78,7 @@ export function between(raw: number, k: number, from: { x: number; y: number; w:
   const seated = raw >= TURNS;
   return {
     dx: (from.x - to.x) * (1 - k),
-    dy: (from.y - to.y) * (1 - k) - SEAT.hop * Math.sin(Math.PI * k),
+    dy: (from.y - to.y) * (1 - k) - HOP * Math.sin(Math.PI * k),
     portrait: w / from.w,
     medal: w / to.w,
     turn: seated ? -EDGE * (1 - (raw - TURNS) / (1 - TURNS)) : EDGE * (raw / TURNS),
@@ -121,12 +104,17 @@ export function turnStyle(pose: SeatPose, side: "medal" | "portrait", seat: { x:
   };
 }
 
-/** One player on the way from a portrait in the room to a medal at the table, `order` of them on. */
-export function seatPose(clock: number, order: number, from: { x: number; y: number; w: number }, to: { x: number; y: number; w: number }): SeatPose {
+/** Where at the table a player goes to; the viewer's own place is under the window's foot. */
+export type Sits = "top" | "left" | "right" | "bottom";
+
+/** One player on the way from a portrait in the room to a medal at the table. */
+export function seatPose(clock: number, sits: Sits, from: { x: number; y: number; w: number }, to: { x: number; y: number; w: number }): SeatPose {
   "worklet";
-  const start = SEAT.from + order * SEAT.apart;
-  const raw = along(clock, start, SEAT.sits);
-  return between(raw, eased(raw, "inOutSoft"), from, to);
+  const raw = along(clock, SEAT[sits === "bottom" ? "right" : sits], SEAT.sits);
+  const k = eased(along(raw, 0, STANDS), "inOut");
+  if (sits === "bottom") return between(0, k, from, to);
+  const pose = between(along(raw, TURNS_FROM, 1), k, from, to);
+  return { ...pose, dy: pose.dy + PASSES[sits] * from.w * Math.sin(Math.PI * k) };
 }
 
 const WORDS_FOR = 120;

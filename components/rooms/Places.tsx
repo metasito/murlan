@@ -13,7 +13,7 @@ import { PairTray } from "@/components/rooms/PairTray";
 import { SuitIn, SunkPlace } from "@/components/rooms/SunkPlace";
 import { useLane } from "@/components/rooms/useLane";
 import { Arriving, useFlight } from "@/components/rooms/Arriving";
-import { useLeft, useStandsHere } from "@/components/rooms/leaving";
+import { useLeft, useStandsHere, useTaken } from "@/components/rooms/leaving";
 import { LINKS } from "@/components/rooms/CodeTiles";
 import { pairBox, placeAt, type RowLayout } from "@/components/rooms/placesLayout";
 import { a11yGroup, a11yHidden, a11yState } from "@/lib/a11y";
@@ -85,6 +85,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
   const { w, gap, nameY, nameSize, keyY, keyH } = layout.places;
   const h = w * CARD_TALL;
   const at = placeAt(layout, slot, count, pairs);
+  const taken = useTaken(`place${slot}`, { x: at.x - w / 2, y: at.y, w, h });
   const { x, y, words: worded } = useLane(at);
   const { player, words, held, team, press, away = false } = view;
   const { sunk, sink } = useSink(2 * layout.k);
@@ -122,14 +123,24 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
         rz = (1 - e) * (seat % 2 ? -40 : 40);
         opacity = clamp01(e * 4 - 0.5);
       }
+    } else if (taken) {
+      const { from: was, moved } = taken;
+      const e = moved.get();
+      cx = mix(was.x + was.w / 2, cx, e);
+      cy = mix(was.y + was.h / 2, cy, e);
+      size = mix(was.w / w, 1, e);
     }
     return { opacity, transform: onePlane([{ translateX: cx - w / 2 }, { translateY: cy - h / 2 }, { perspective: w * PERSPECTIVE }, { rotateZ: `${rz}deg` }, { rotateY: `${ry}deg` }, { scale: size }]) };
   });
   const gone = useLeft();
+  // An empty place the room before had too has nothing to wait for.
+  const stays = useLeft(true);
+  const kept = taken ? stays : gone;
   const landing = useDerivedValue(() => (gone ? 1 - gone.get() : 1) * (flight ? clamp01((beatAt(beat, flight.clock.get(), flight.heading.get()) - 0.85) / 0.15) : 1));
   const landed = useAnimatedStyle(() => ({ opacity: landing.get() }));
+  const hollow = useAnimatedStyle(() => ({ opacity: taken ? 1 - (kept?.get() ?? 0) : landing.get() }));
   const said = useAnimatedStyle(() => ({ opacity: landing.get() * worded.get() }));
-  const opened = useAnimatedStyle(() => ({ opacity: player ? (gone ? 1 - gone.get() : 1) : landing.get() }));
+  const opened = useAnimatedStyle(() => ({ opacity: player || taken ? 1 - (kept?.get() ?? 0) : landing.get() }));
   const portrait = useAnimatedStyle(() => ({
     opacity: here.get() > 0.001 ? 1 : 0,
     transform: onePlane([{ perspective: w * PERSPECTIVE }, { translateY: (1 - here.get()) * h * FROM_BELOW }, { rotateY: `${(1 - here.get()) * EDGE_ON}deg` }]),
@@ -148,7 +159,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
           <Portrait name={player.name} look={player.look} difficulty={player.difficulty} w={w} frameStyle={away ? styles.away : undefined} />
         </Animated.View>
       ) : (
-        <Animated.View style={landed} {...a11yHidden()}>
+        <Animated.View style={hollow} {...a11yHidden()}>
           <Suit seat={seat} w={w * (held ? HELD : 1)} seeking={seeking} />
         </Animated.View>
       )}

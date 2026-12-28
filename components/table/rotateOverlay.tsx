@@ -77,7 +77,7 @@ function FannedCard({ card, spread, keyframes, moving }: (typeof FAN)[number] & 
   const motion = useAmbient(moving ? { keyframes, duration: PERIOD } : null);
   return (
     <Animated.View style={[styles.card, spread, motion]}>
-      <CardView card={card} scale={CARD_SCALE} compact decorative />
+      <CardView card={card} scale={CARD_SCALE} decorative />
     </Animated.View>
   );
 }
