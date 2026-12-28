@@ -439,8 +439,8 @@ describe("throws and exchange legs start from the layout's seat points", () => {
   test("an exchange", () => {
     const announced = { winnerName: "", loserName: "", winnerIdx: 0, loserIdx: 2, twoJokers: false, oneWay: false, cardReceived: card("t"), cardGiven: card("x") };
     const legs = readExchangeLegs(announced, odd, seating, own);
-    assert.ok(legs.receive.from.x < 0, "between two who sit across, a card goes from left to right");
-    assert.deepEqual({ ...legs.give.to, x: -legs.give.to.x }, legs.receive.from);
+    assert.deepEqual(legs.receive.from, fanFrom("top", 2, undefined, 0));
+    assert.deepEqual(legs.give.to, legs.receive.from);
     assert.deepEqual(legs.receive.to, ownSlotFrom(POINTS.bottom, undefined));
     assert.deepEqual(legs.give.from, ownSlotFrom(POINTS.bottom, own.get("x")));
   });
@@ -648,7 +648,6 @@ describe("the table's sentence has room for every state it can carry", () => {
     });
 });
 
-const PASSED = ["me", "right", "top", "left"].map((id) => ({ id, name: id, type: "bot", hand: [] })) as unknown as Player[];
 
 test("the lost link's row, its key and all, stands between the pile and the hand at its highest rest", () => {
   const row = Math.max(LOW_SLAB.key, CLOTH_SLAB.line) + 2 * LOW_SLAB.over;
@@ -661,19 +660,14 @@ test("the lost link's row, its key and all, stands between the pile and the hand
     }
 });
 
-test("the exchange's slab ends over the resting hand and begins on the cloth, whatever it is for, and lifts a passed card with it", () => {
+test("what an exchange says stands clear of the card that is read, of the hand at rest and, while one is chosen, of the chosen card", () => {
   for (const { width, height } of WINDOWS)
     for (const [name, insets] of Object.entries(INSETS)) {
       const l = tableLayout({ width, height, insets });
       const at = `${width}×${height} at ${name}`;
-      for (const what of ["pass", "ask"] as const) {
-        const { x, y, w, h } = l.exchangeSlab[what];
-        assert.ok(y >= l.slab.y - 0.01 && x >= l.slab.x - 0.01 && x + w <= l.slab.x + l.slab.w + 0.01, `${at}: ${what} leaves the cloth's slab`);
-        assert.ok(y + h <= l.playWord.y + l.playWord.h - CLEAR.apart + 0.01, `${at}: ${what} ends at ${y + h}, a hand rests from ${l.playWord.y + l.playWord.h}`);
-      }
-      const card = l.anchors.pile.y - l.exchangeSlab.lift - CARD_H(l.scale * FIELD_SCALE) / 2;
-      assert.ok(card < l.exchangeSlab.pass.y && card + CARD_H(l.scale * FIELD_SCALE) < l.exchangeSlab.pass.y + l.exchangeSlab.pass.h, `${at}: the passed card is off its slab`);
-      const seating = { viewerSeat: 0, players: PASSED, opponents: arrangeOpponents(PASSED, 0) };
-      assert.equal(readExchangeLegs({ winnerIdx: 0, loserIdx: 2 } as never, l, seating).receive.rest.y, -l.exchangeSlab.lift, `${at}: the card rests elsewhere`);
+      const { pass, ask } = l.exchangeWords;
+      assert.ok(pass.y >= l.anchors.pile.y + CARD_H(l.scale * FIELD_SCALE) / 2, `${at}: under the card`);
+      assert.ok(pass.y + pass.h <= l.underPile.y + l.underPile.h + 0.01, `${at}: over the hand`);
+      assert.ok(ask.y >= l.refusal.y - 0.01 && ask.y + ask.h <= l.refusal.y + l.refusal.h + 0.01, `${at}: clear of a chosen card and of the top hand`);
     }
 });

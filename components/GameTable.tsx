@@ -62,8 +62,8 @@ import {
 } from "@/components/table/notices/netNotes";
 import { FinishStand, FinishStatus } from "@/components/table/finishStand";
 import { ExchangeLegs, type RingFlash } from "@/components/table/ExchangeLegs";
-import { exchangeSays } from "@/components/table/exchangeModel";
-import { ExchangeSlab } from "@/components/table/ExchangeSlab";
+import { exchangeLamp, exchangeWord } from "@/components/table/exchangeModel";
+import { ExchangeWords } from "@/components/table/ExchangeWords";
 import { LineSlab } from "@/components/table/ClothSlab";
 import { keysShown, passKeyOf, turnPresentation, type TurnTimerConfig } from "@/components/turnTimerUi";
 import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, type TableA11yOpponent, type TableNews } from "@/components/tableA11y";
@@ -1098,7 +1098,8 @@ export function GameTable({
   const topBarA11yLabel = pillNote?.text ?? topBarLabel(onTop, playedByViewer, lastPlayName, t);
 
   const onMoveSeat = !shownExchange && shown === null ? shownTurnIndex : null;
-  const lightOn = onMoveSeat === null ? null : seatDirection(onMoveSeat, viewerSeat, players.length);
+  const lampSeat = shownExchange ? exchangeLamp(shownExchange, stages) : onMoveSeat;
+  const lightOn = lampSeat === null ? null : seatDirection(lampSeat, viewerSeat, players.length);
   const turn = turnPresentation({
     roundOver: gameState.roundOver,
     matchOver,
@@ -1165,16 +1166,9 @@ export function GameTable({
     exchangeShift,
   };
   const inPile = (r: Rect): Rect => ({ ...r, x: r.x - layout.pile.x, y: r.y - layout.pile.y });
-  const exchangePlaces = { pass: inPile(layout.exchangeSlab.pass), ask: inPile(layout.exchangeSlab.ask) };
-  const says = exchangeSays({
-    shown: shownExchange,
-    stages,
-    notes: { chip: exchangeChip, pillNote, prompt: exchangePrompt },
-    seats: players.length,
-    across: (seat) => anchors[seatDirection(seat, viewerSeat, players.length)].x,
-    hand: viewerSeat,
-    t,
-  });
+  const exchangePlaces = { pass: inPile(layout.exchangeWords.pass), ask: inPile(layout.exchangeWords.ask) };
+  const underAsk = { ...layout.turnWord.open, y: anchors.pile.y };
+  const word = exchangeWord(shownExchange, stages, { chip: exchangeChip, pillNote, prompt: exchangePrompt });
   const watched = spectating ? watchedSeat(layout) : null;
   const voteCalls = useEndMatchCall(endMatchVote, link !== null);
   // Between two rounds they wait as somebody who went out does: the players say when it goes on.
@@ -1284,7 +1278,7 @@ export function GameTable({
           <WhoStartsWords at={layout.turnWord.under} room={cloth.w * OPENING_ROOM} scale={furniture} who={linkDown || deal.dealing || noteUp ? null : opening} arriving={arrival ? standing : undefined} />
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, arrival && standing]}>
             <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) && refused === null : noteUp} scale={furniture} turn={turnCalled} stuck={onlyPass} taken={opening !== null || shownExchange !== null} after={top && (isGrandTier(top.combo.type) || playGrade(top.combo).run === 3) ? top.key : null} landing={landingSignal} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
-            {keys.gioca && turn.clock.active && (shownTurnIsMine || exchange.open) && <LastSeconds clock={countdown} at={layout.turnWord[pileOpen ? "open" : "under"]} scale={furniture} />}
+            {keys.gioca && turn.clock.active && (shownTurnIsMine || exchange.open) && <LastSeconds clock={countdown} at={exchange.open ? underAsk : layout.turnWord[pileOpen ? "open" : "under"]} scale={furniture} />}
           </Animated.View>
         </Animated.View>
       </Animated.View>
@@ -1550,22 +1544,12 @@ export function GameTable({
                   falling={show.falling}
                 />
 
+                <ExchangeWords word={settingsOpen ? null : word} places={exchangePlaces} scale={furniture} pulse={refusedGives} veiled={tableWithdrawn} />
+
                 {/* Beside the pile, not beside the table: the flight has to
                     settle exactly where the pile then draws the same cards,
                     and the rail makes the table box asymmetric — centred on the
                     screen instead, the combination lands and then jumps. */}
-                {says && !settingsOpen && (
-                  <ExchangeSlab
-                    key={`${says.kind}${says.sentence}`}
-                    says={says}
-                    figures={seatFigures}
-                    places={exchangePlaces}
-                    ask={exchangeIsMine}
-                    scale={furniture}
-                    pulse={refusedGives}
-                    veiled={tableWithdrawn}
-                  />
-                )}
                 {shownExchange && (
                   <ExchangeLegs
                     key={stages.key}

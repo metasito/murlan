@@ -1,4 +1,4 @@
-// tests/e2e/oneWayExchange.spec.ts — a one-way exchange is told on its slab over the cloth (#1833).
+// tests/e2e/oneWayExchange.spec.ts — a one-way exchange is told on the cloth (#1833).
 // The deal is rigged (helpers/oneWayDeal.ts): Ana wins holding nothing from 3 to 10, Luan loses and leads.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
@@ -12,7 +12,7 @@ import { sq } from "../../locales/sq";
 import { oneWaySave, rigTheDeal, ONE_WAY_NAMES } from "./helpers/oneWayDeal";
 
 const NOTE = '[data-testid="exchange-pill-note"]';
-const SLAB = '[data-testid="exchange-slab"]';
+const WORDS = '[data-testid="exchange-words"]';
 
 const text = (page: Page, selector: string) => page.evaluate((s) => document.querySelector(s)?.textContent ?? null, selector);
 const box = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!;
@@ -44,14 +44,14 @@ async function play(page: Page, baseURL: string, locale: string, strings: String
 
 const PHONES = [{ width: 844, height: 390 }, { width: 667, height: 375 }];
 const TABLET = { width: 1024, height: 768 };
-// The tablet is where the slab is widest, so every language runs there; the
+// The tablet is where the words are widest, so every language runs there; the
 // phones have room to spare and run in Italian only.
 const CASES = LANGUAGES.flatMap((language) =>
   (language.locale === "it" ? [...PHONES, TABLET] : [TABLET]).map((viewport) => ({ ...language, viewport }))
 );
 
 for (const { locale, strings, viewport } of CASES) {
-  test(`${viewport.width}px in ${locale}: the receive, then the winner's nothing to give back, are said on the slab`, async ({ page, baseURL }) => {
+  test(`${viewport.width}px in ${locale}: the receive, then the winner's nothing to give back, are said on the cloth`, async ({ page, baseURL }) => {
     test.setTimeout(240_000);
     await page.setViewportSize(viewport);
     await play(page, baseURL!, locale, strings);
@@ -67,7 +67,7 @@ for (const { locale, strings, viewport } of CASES) {
       const now = await text(page, NOTE);
       return now !== null && now !== receive;
     }, "the beat", { chunkMs: 100 });
-    expect(await text(page, SLAB)).toContain(strings["exchange.chipOneWayYou"]);
+    expect(await text(page, WORDS)).toContain(strings["exchange.chipOneWayYou"]);
     expect(await text(page, NOTE)).toBe(strings["exchange.pillNothing"]);
     expectNoteFits(await page.evaluate(readPillFacts, NEIGHBOUR_IDS), viewport, "the beat");
 

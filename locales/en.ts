@@ -373,8 +373,6 @@ export const en = {
   // What the other two seats read while the winner decides.
   "exchange.watching": "{{winner}} picks for {{loser}}",
   "exchange.waitingForYou": "{{winner}} picks for you",
-  "exchange.lastGives": "Last place gives their highest card",
-  "exchange.firstAnswers": "First place gives one back, 3 to 10",
   "exchange.confirm": "Give",
   "exchange.confirmA11yReady": "Give {{card}} to {{name}}",
   "exchange.confirmA11yWaiting": "Give a card to {{name}}. Choose one of the highlighted cards first.",

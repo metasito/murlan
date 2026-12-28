@@ -360,8 +360,6 @@ export const it: Record<keyof typeof en, string> = {
   "exchange.chipGive": "Scegli da 3 a 10 per {{name}}",
   "exchange.watching": "{{winner}} sceglie per {{loser}}",
   "exchange.waitingForYou": "{{winner}} sceglie per te",
-  "exchange.lastGives": "L'ultimo dà la carta più alta",
-  "exchange.firstAnswers": "Il primo ne ridà una da 3 a 10",
   "exchange.confirm": "Dai",
   "exchange.confirmA11yReady": "Dai {{card}} a {{name}}",
   "exchange.confirmA11yWaiting": "Dai una carta a {{name}}. Scegli prima una delle carte evidenziate.",

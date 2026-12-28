@@ -14,7 +14,7 @@ import { chosenLift, layoutHandRow, type HandRow } from "./handLayout.ts";
 import { roomCloth } from "./parts/roomCloth.ts";
 import { matchBoardPlace, type MatchBoardPlace } from "./table/matchBoardModel.ts";
 import { pillAnchorFor, type PillAnchor } from "./table/scorePillModel.ts";
-import { CLOTH_SLAB, EXCHANGE_SLAB, lineHolds } from "./table/clothSlabModel.ts";
+import { CLOTH_SLAB, lineHolds } from "./table/clothSlabModel.ts";
 import { noticeBox, tableNoteRowH } from "./table/noticeModel.ts";
 import { computeTableFrame, rimOf, sideColumnW, topBandHeight, topSeatEdge, topSeatY, type EdgeInsets, type TableFrame } from "./tableFrame.ts";
 
@@ -119,8 +119,8 @@ export interface TableLayout {
   slab: Rect;
   /** The cloth between the pile's lowest card and the hand at its highest rest: what is said there covers neither. */
   underPile: Rect;
-  /** The same for the exchange: while a card is passed on it, ending over the resting hand, which lifts that card `lift` over the pile's middle, and while one is chosen, clear of the chosen cards. */
-  exchangeSlab: { pass: Rect; ask: Rect; lift: number };
+  /** What an exchange says: a line under the card that is read over the pile, and two about the pile's middle while somebody chooses. */
+  exchangeWords: { pass: Rect; ask: Rect };
   /** The middle of the box the table's contents lay out in. */
   tableCentre: Point;
   /** The scale of the table's furniture: its rim, seats, fans and top row (`keyScale`). */
@@ -213,10 +213,8 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const handGap = PILE_HAND_GAP * scale;
   const chosenTop = handFloor - handReach - chosenLift(lifted.h, Infinity);
   const liftClear = chosenTop - handGap - pileHalfH;
-  const passedHalfH = CARD_H(scale * FIELD_SCALE) / 2;
-  const passedFoot = handFloor - handReach - CLEAR.apart;
-  // As large as the side seats, but no larger than leaves its hand clear of the pile, and of a card passed on its slab.
-  const underHand = Math.min(liftClear - pileHalfH - UNDER_HAND * CLEAR.apart, passedFoot - EXCHANGE_SLAB.foot * u - 2 * passedHalfH) - topSeatEdge(frame);
+  // As large as the side seats, but no larger than leaves its hand clear of the pile.
+  const underHand = liftClear - pileHalfH - UNDER_HAND * CLEAR.apart - topSeatEdge(frame);
   const top = scaleFor(u * Math.max(TOP_SEAT_LEAST, Math.min(1, underHand / (figureReach(scale, "top").over + drawnFanBounds(scale).topReach))));
   const topH = topBandHeight(frame, top);
   const midTop = frame.tableTop + topH;
@@ -296,16 +294,14 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   };
   const lit = (at: Point, dx: number, dy: number, { w, h }: { w: number; h: number }): Rect => ({ x: at.x + (dx - w / 2) * u, y: at.y + (dy - h / 2) * u, w: w * u, h: h * u });
   const refusedHalf = Math.min(pileY - anchors.top.y - topReach, chosenTop - pileY) - CLEAR.apart;
-  const passed = { from: pileY - passedHalfH + EXCHANGE_SLAB.under * u, to: pileY + passedHalfH + EXCHANGE_SLAB.foot * u };
-  const lift = Math.max(0, passed.to - passedFoot);
-  const exchangeSlab = {
-    lift,
-    pass: { ...slab, y: passed.from - lift, h: passed.to - passed.from },
-    ask: { ...slab, y: pileY - refusedHalf, h: 2 * refusedHalf },
-  };
   const wordRoom = { y: pileY + pileHalfH, h: handFloor - handReach - pileY - pileHalfH };
   const wordH = Math.min(CLOTH_WORD_H * u, wordRoom.h);
   const underWord = { centreX: x, y: wordRoom.y + (wordRoom.h - wordH) / 2, h: wordH };
+  const betweenFans = { x: anchors.pile.x - fansApart, w: 2 * fansApart };
+  const readFoot = pileY + CARD_H(scale * FIELD_SCALE) / 2;
+  const underRead = handFloor - handReach - readFoot;
+  const readH = Math.min(wordH, underRead - 2 * CLEAR.apart);
+  const exchangeWords = { pass: { ...betweenFans, y: readFoot + (underRead - readH) / 2, h: readH }, ask: { ...betweenFans, y: pileY - wordH, h: 2 * wordH } };
   const playWord = { centreX: x, y: wordRoom.y + wordRoom.h - PLAY_WORD.h * u, h: PLAY_WORD.h * u };
   const menuKey = { x: frame.tableLeft - (touch - row) / 2, y: cornerY, w: touch, h: touch };
   return {
@@ -325,7 +321,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     noteRoom,
     slab,
     underPile: { ...onCloth, ...wordRoom },
-    exchangeSlab,
+    exchangeWords,
     tableCentre: { x: (frame.tableLeft + width - frame.tableRight) / 2, y: (frame.tableTop + height - frame.surplus) / 2 },
     furniture: u,
     stands,
