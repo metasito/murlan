@@ -68,7 +68,8 @@ export function useTableExchange(input: {
   if (!!shownExchange !== exchangeSeq.open) setExchangeSeq({ open: !!shownExchange, seq: exchangeSeq.seq + (shownExchange ? 1 : 0) });
   const exchangeId = shownExchange ? `${exchangeSeq.seq}:${exchangeKey(shownExchange)}` : "";
   const [reported, setReported] = useState<ExchangeStages>({ key: "", ...NO_STAGES });
-  const stages: ExchangeStages = shownExchange && reported.key === exchangeId ? reported : { key: exchangeId, ...NO_STAGES };
+  const told = shownExchange !== null && reported.key === exchangeId;
+  const stages = useMemo<ExchangeStages>(() => (told ? reported : { key: exchangeId, ...NO_STAGES }), [told, reported, exchangeId]);
   const choiceReady = reported.key === exchangeId && reported.ready;
   const onExchangeStage = useCallback((key: string, leg: LegName, stage: LegStage) => {
     setReported((s) => ({ ...(s.key === key ? s : { key, ...NO_STAGES }), [leg]: stage }));

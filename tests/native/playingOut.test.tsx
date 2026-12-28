@@ -80,6 +80,15 @@ async function nextMove(view: View): Promise<number> {
 const lead = async (view: View, id = '4_spades') => {
   await act(async () => void view.result.current.playCards([id]));
 };
+/** No frame is drawn, as in an app in the background; returns what draws them again. */
+function holdFrames() {
+  const held: FrameRequestCallback[] = [];
+  const spy = jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((frame) => held.push(frame));
+  return () => {
+    spy.mockRestore();
+    held.forEach((frame) => requestAnimationFrame(frame));
+  };
+}
 const toggleMenu = () => act(async () => void fireEvent.press(screen.getByLabelText(t('gameTable.settingsA11yLabel'), hidden)));
 
 /** Past the longest quick turn, a throw and its landing included, and well short of an ordinary one. */
@@ -193,10 +202,13 @@ describe('bots playing a round out', () => {
     await lead(view);
     await nextMove(view);
     AppState.currentState = 'background';
+    const drawAgain = holdFrames();
     const left = seqOf(view);
-    await wait(GATE_WATCHDOG_MS * 2);
+    // In steps: React draws nothing until an `act` ends, so one long one would hold the bots by itself.
+    for (let ms = 0; ms < GATE_WATCHDOG_MS * 2; ms += BOT_THINK_MS / 2) await wait(BOT_THINK_MS / 2);
     expect(seqOf(view) - left).toBeLessThanOrEqual(1);
     AppState.currentState = 'active';
+    drawAgain();
     await nextMove(view);
     expect(await nextMove(view)).toBeLessThan(QUICK_MS);
     await view.unmount();

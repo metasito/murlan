@@ -15,7 +15,7 @@ async function table() {
   const landing = makeMutable(NO_LANDING);
   const { result, unmount } = await renderHook(() => {
     const lamps = useLamps('right');
-    return { lamps, ...useShowClock(landing, lamps, 'right') };
+    return { lamps, ...useShowClock(landing, lamps) };
   });
   const pass = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
   const lit = () => {
@@ -118,7 +118,7 @@ describe("a play's light", () => {
 
   it('takes no cue under a brighter play or while nothing is drawn, and says so', async () => {
     const landing = makeMutable(NO_LANDING);
-    const { result, unmount } = await renderHook(() => useShowClock(landing, useLamps('right'), 'right'));
+    const { result, unmount } = await renderHook(() => useShowClock(landing, useLamps('right')));
     const cued = async () => {
       let took = false;
       await act(async () => void (took = result.current.cue('pass', 'left')));
@@ -159,7 +159,7 @@ describe("a play's light", () => {
     const landing = makeMutable(NO_LANDING);
     const { result, rerender, unmount } = await renderHook(({ stands }: { stands: number }) => {
       const lamps = useLamps('right');
-      return { lamps, ...useShowClock(landing, lamps, 'right', stands) };
+      return { lamps, ...useShowClock(landing, lamps, stands) };
     }, { initialProps: { stands: 0 } });
     const pass = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
     const dark = () => result.current.dark.get();

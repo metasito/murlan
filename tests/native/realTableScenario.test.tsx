@@ -14,15 +14,17 @@ beforeAll(() => {
   scenarios = new Map((require('@/lib/diagnostics/bench') as typeof import('@/lib/diagnostics/bench')).benchScenarios());
 });
 
-it('realTable plays every moment by the rules, frames all but the rest, and ends a round that pays points', async () => {
+it('realTable plays every moment by the rules, frames all but the rest, and ends a round that pays points, and deals the next onto the same table', async () => {
   const tables: (GameState | null)[] = [];
   const paid: (Record<string, number> | undefined)[] = [];
+  const next: (boolean | undefined)[] = [];
   const log: string[] = [];
   await scenarios.get('realTable')!({
     params: { rounds: '1', play: '0' },
-    showTable: async (state, points) => {
+    showTable: async (state, points, dealt) => {
       tables.push(state);
       paid.push(points);
+      next.push(dealt);
     },
     sleep: async () => {},
     frames: (on) => void log.push(`frames ${on}`),
@@ -30,10 +32,12 @@ it('realTable plays every moment by the rules, frames all but the rest, and ends
     gallery: {},
     showNotice: () => {},
   });
-  expect(mockRows.flatMap((r) => (r.k === 'moment' && r.phase === 'end' ? [r.name] : []))).toEqual(['deal', 'rest', 'own card', 'three bots', 'bomb', 'joker', 'last card to podium']);
-  expect(log.filter((l) => l === 'frames true')).toHaveLength(6);
-  expect(tables.at(-2)?.roundOver).toBe(true);
-  expect(Object.keys(paid.at(-2) ?? {})).toHaveLength(4);
+  expect(mockRows.flatMap((r) => (r.k === 'moment' && r.phase === 'end' ? [r.name] : []))).toEqual(['deal', 'rest', 'own card', 'three bots', 'bomb', 'joker', 'last card to podium', 'next deal']);
+  expect(log.filter((l) => l === 'frames true')).toHaveLength(7);
+  expect(tables.at(-3)?.roundOver).toBe(true);
+  expect(Object.keys(paid.at(-3) ?? {})).toHaveLength(4);
+  expect(tables.at(-2)?.lastMove.kind).toBe('deal');
+  expect(next.at(-2)).toBe(true);
   expect(tables.at(-1)).toBeNull();
   expect(log.at(-1)).toBe('arm false');
 });

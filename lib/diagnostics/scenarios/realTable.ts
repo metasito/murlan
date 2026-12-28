@@ -155,5 +155,9 @@ export async function playRound(ctx: BenchContext, round: number, landingsOnly: 
     await ctx.showTable(s, POINTS);
     await ctx.sleep(7000);
   });
+  await moment("next deal", true, async () => {
+    await ctx.showTable(deal(FULL), POINTS, true);
+    await ctx.sleep(3000);
+  });
   void ctx.armFrames(false);
 }

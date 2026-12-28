@@ -3,8 +3,8 @@ import type { ProofProps } from "./surface/model";
 
 export interface BenchContext {
   params: Record<string, string | undefined>;
-  /** `points` sets the match a round's ending pays into: with it the table raises the podium. */
-  showTable(state: GameState | null, points?: Record<string, number>): Promise<void>;
+  /** `points` sets the match a round's ending pays into: with it the table raises the podium. `dealt` shows it as the game does a next round, in a transition. */
+  showTable(state: GameState | null, points?: Record<string, number>, dealt?: boolean): Promise<void>;
   showProof?(shot: ProofShot | null): Promise<void>;
   /** `ScreenPace` over the table. */
   showPace?(on: boolean): void;

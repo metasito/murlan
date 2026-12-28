@@ -45,7 +45,7 @@ export interface Shown { falling: SharedValue<Falling | null>; dark: SharedValue
  * the lamps' `dip`, `swell` and `own` for a play, writes only what changes, and hands what is left of a show that is cut short
  * over to the next one.
  */
-export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, /** Whose lamp burns now. */ turn: FlyDirection | null, /** How much darker the table lies meanwhile. */ stands = 0): Shown {
+export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, /** How much darker the table lies meanwhile. */ stands = 0): Shown {
   const reduceMotion = usePrefersReducedMotion();
   const gentle = useReduceFlashes() || reduceMotion;
   const ms = useOwnedValue(OVER);
@@ -108,8 +108,8 @@ export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, 
     return true;
   };
   useAnimatedReaction(
-    () => ({ now: ms.value, still: stood.value }),
-    ({ now, still }) => {
+    () => ({ now: ms.value, still: stood.value, turn: lamps.on.value }),
+    ({ now, still, turn }) => {
       const { tier, height, by, calm } = play.value;
       const was = told.value;
       const next = lampsEased(lampsAt(showOf(tier, height, calm), now, by, turn), left.value.light, now - left.value.atMs);
@@ -123,7 +123,7 @@ export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, 
       if (next.cloth !== was.cloth) cloth.set(next.cloth);
       told.set(next);
     },
-    webDeps([ms, stood, play, told, left, lamps, turn, dark, pile, cloth])
+    webDeps([ms, stood, play, told, left, lamps, dark, pile, cloth])
   );
   return { falling, dark, late, pile, cloth, lies, cue, hurry, ms, play };
 }

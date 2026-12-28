@@ -16,7 +16,7 @@ import { fireLanding } from './helpers/landing';
 const landing = makeMutable<LandingSignal>(NO_LANDING);
 function Table({ royal }: { royal: Suit | null }) {
   const lamps = useLamps('right');
-  const show = useShowClock(landing, lamps, 'right');
+  const show = useShowClock(landing, lamps);
   return <RoyalSign royal={royal} rim={{ x: 200, y: 40, w: 460, h: 600 }} lamps={lamps} landing={landing} show={show} />;
 }
 const pass = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));

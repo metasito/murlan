@@ -9,6 +9,7 @@
  * `--login` signs in to the Apple ID again, `--diagnostics` serves the diagnostics build and its collector (verdicts unrun), `--bench` installs the Release bench build that gates read,
  * `--gates` (implies `--bench`) waits for the run a plain icon tap starts and writes its verdict table to diagnostics/.
  * `--table` (implies `--bench`) has the icon play only the table with its effects on and off, six minutes, and show the figures on the phone and here. It refuses a build that is not of the branch's latest commit; `--older-build` plays that one.
+ * `--gpu` (with `--table`) also reads the graphics chip and the screen's own frames over USB (scripts/lib/iosGpu.mjs), asking before it installs the reader; `--gpu-remove` deletes that reader.
  * `--resume <diagnostics/….ndjson>` continues an earlier run: the scenarios that file shows finished cleanly on a Release bundle are skipped, and its rows keep going into the same file, so one verdict covers both days.
  */
 import { spawn, spawnSync } from "node:child_process";
@@ -23,6 +24,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { PLAY_PORT } from "../tools/ci/e2ePortRange.mjs";
 import { COLLECTOR_PORT } from "./diagnostics-collector.mjs";
 import { doneScenarios, gateTable, readRows, untilRunEnd, waitForRunEnd } from "./bench-gates.mjs";
+import { ensureGpuReader, removeGpuReader, startGpu, withGpu } from "./lib/iosGpu.mjs";
 import { rewriteZipText } from "./lib/zipEntry.mjs";
 import { killTree, runBin, startBin } from "./lib/proc.mjs";
 
@@ -449,14 +451,15 @@ const GATES_MAX = 100_000;
 
 /** The figures a phone sent as it finished `effectsOnOff`, in columns. */
 export function figuresTable(rows) {
-  const text = printable(rows.findLast((r) => r.k === "figures")?.text ?? "", FIGURES_MAX);
-  if (!text) return null;
+  const sent = printable(rows.findLast((r) => r.k === "figures")?.text ?? "", FIGURES_MAX);
+  if (!sent) return null;
+  const text = printable(withGpu(sent, rows), 2 * FIGURES_MAX);
   const lines = text.split("\n").map((line) => line.split("|"));
   const wide = lines.filter((cells) => cells.length > 1).reduce((w, cells) => cells.map((cell, i) => Math.max(w[i] ?? 0, cell.length)), []);
   return lines.map((cells) => (cells.length > 1 ? cells.map((cell, i) => cell.padEnd(wide[i])).join("  ").trimEnd() : cells[0])).join("\n");
 }
 
-async function benchServe(ip, gates, resumeFile, skip, only) {
+async function benchServe(ip, gates, resumeFile, skip, only, gpuHome) {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const file = resumeFile ?? path.join(ROOT, "diagnostics", `${stamp}.ndjson`);
   const earlier = resumeFile ? readRows(file).length : 0;
@@ -464,11 +467,13 @@ async function benchServe(ip, gates, resumeFile, skip, only) {
   const collector = spawn(process.execPath, [path.join(ROOT, "scripts", "diagnostics-collector.mjs"), file], { cwd: ROOT, stdio: "inherit" });
   process.on("exit", () => stopChild(collector));
   if (gates || only.length) collector.on("exit", (code) => fail(`The diagnostics collector exited (${code}); no rows can land.`));
+  const stopGpu = gpuHome ? await startGpu(gpuHome, (await waitForIphone()).udid, file) : () => {};
   console.log(`• Bench build installed. Tap the Murlan Royale icon on the iPhone (or open ${benchUrl(ip, skip, only)}, not both) and leave it face up.`);
   if (skip.length) console.log(`• Resuming ${path.basename(file)}: skipping ${skip.join(", ")}.`);
   if (only.length) {
     console.log("• It plays by itself for about six minutes, then shows its figures: take a screenshot. The same figures come here, and the full record. If the phone has finished and nothing came, press its Share button, then Ctrl-C here.");
     await waitForRunEnd(() => readRows(file), { timeoutMs: RUN_TIMEOUT_MS });
+    stopGpu();
     console.log(`\n${figuresTable(readRows(file)) ?? "The run ended without figures."}\n\n• Kept in ${path.relative(ROOT, file)}`);
     process.exit(0);
   }
@@ -568,9 +573,14 @@ async function main() {
   const home = path.join(process.env.LOCALAPPDATA ?? os.homedir(), "murlan-ios");
   mkdirSync(path.join(home, "builds"), { recursive: true });
 
+  if (args.includes("--gpu-remove")) {
+    process.exitCode = removeGpuReader(home) ? 0 : 1;
+    return;
+  }
   const gates = args.includes("--gates");
   const table = args.includes("--table");
   if (table && (gates || args.includes("--resume"))) fail("--table plays one short test: leave out --gates and --resume.");
+  if (args.includes("--gpu") && !table) fail("--gpu reads the graphics chip beside the table's test: add --table.");
   const bench = gates || table || args.includes("--bench");
   const only = table ? ["effectsOnOff"] : [];
   const resumeAt = args.indexOf("--resume");
@@ -580,6 +590,7 @@ async function main() {
   const skip = resumeFile ? doneScenarios(readRows(resumeFile)) : [];
   const ip = lanAddress(os.networkInterfaces());
   if (bench && !ip) fail("No Wi-Fi/LAN address on this PC; the phone must share a network with it.");
+  const gpuHome = args.includes("--gpu") && (await ensureGpuReader(home, ask)) ? home : null;
   const serverPromise = bench ? null : startServer(home);
   serverPromise?.catch(() => {}); // awaited in serve(); avoid unhandled rejection while installing
   const [plumesign, build] = await Promise.all([ensurePlumesign(home), latestBuild(home, ref, bench, table, args.includes("--older-build"))]);
@@ -593,7 +604,7 @@ async function main() {
   } else {
     console.log(`• The installed build is current (signed ${((Date.now() - state.installedAt) / 86400000).toFixed(1)} days ago).`);
   }
-  if (bench) await benchServe(ip, gates, resumeFile, skip, only);
+  if (bench) await benchServe(ip, gates, resumeFile, skip, only, gpuHome);
   else await serve(home, args.includes("--diagnostics"), serverPromise);
 }
 

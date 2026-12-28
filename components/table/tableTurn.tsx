@@ -1,0 +1,65 @@
+import React, { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { seatDirection, viewerOwnsSeat, type FlyDirection } from "@/components/seatLayout";
+import { turnPresentation, type TurnClock } from "@/components/turnTimerUi";
+import type { ShownTurn } from "@/components/useTableFeedback";
+import { useTurnLag } from "@/lib/diagnostics";
+import { useCountdown, type CountdownClock } from "./countdown";
+import { useLampsFollow, type Lamps } from "./lamps";
+
+/** The turn as the table shows it, which trails the true one by a move's flight. */
+export interface TableTurn {
+  /** The seat lit as on move; null while an exchange or the round's outcome holds the turn. */
+  onMoveSeat: number | null;
+  /** The side of the table whose lamp burns for it. */
+  on: FlyDirection | null;
+  mine: boolean;
+  spoken: string;
+  clock: TurnClock;
+  /** The window of the seat whose ring sweeps, for that seat alone. */
+  clockOf: (seat: number) => CountdownClock | undefined;
+  countdown: CountdownClock;
+}
+
+const Turn = createContext<TableTurn | null>(null);
+
+type Facts = Omit<Parameters<typeof turnPresentation>[0], "shownTurnIsMine" | "onMoveName" | "shownTurnSeat">;
+
+/** Draws `children` again only where they read the turn (`WithTurn`): the turn going on is told to who shows it, and not to the table. */
+export function TableTurnProvider({ shown, holds, facts, names, viewerSeat, concealed, currentTurnIndex, lamps, lasts, children }: {
+  shown: ShownTurn;
+  /** Something else than the turn has the light. */
+  holds: boolean;
+  facts: Facts;
+  /** By seat. */
+  names: readonly string[];
+  viewerSeat: number;
+  concealed: boolean;
+  currentTurnIndex: number;
+  lamps: Lamps;
+  /** `useLampsFollow`'s. */
+  lasts: string;
+  children: ReactNode;
+}) {
+  const seat = useSyncExternalStore(shown.subscribe, shown.now, shown.now);
+  const onMoveSeat = holds ? null : seat;
+  const on = onMoveSeat === null ? null : seatDirection(onMoveSeat, viewerSeat, names.length);
+  const mine = viewerOwnsSeat(seat, viewerSeat, concealed);
+  const turn = turnPresentation({ ...facts, shownTurnIsMine: mine, onMoveName: names[seat] ?? "", shownTurnSeat: onMoveSeat });
+  useLampsFollow(lamps, on, lasts);
+  const countdown = useCountdown(turn.window);
+  // Only while the ring sits on the true turn: the shown turn trails a move, and the window it keeps meanwhile is already the next seat's.
+  useTurnLag(countdown, turn.clockSeat === currentTurnIndex ? names[turn.clockSeat] : undefined);
+  const { clockSeat, chip: { spoken }, clock: { active, revealed, warns } } = turn;
+  const value = useMemo<TableTurn>(
+    () => ({ onMoveSeat, on, mine, spoken, clock: { active, revealed, warns }, clockOf: (of) => (of === clockSeat ? countdown : undefined), countdown }),
+    [onMoveSeat, on, mine, spoken, active, revealed, warns, clockSeat, countdown]
+  );
+  return <Turn.Provider value={value}>{children}</Turn.Provider>;
+}
+
+/** What shows the turn. */
+export function WithTurn({ children }: { children: (turn: TableTurn) => ReactNode }) {
+  const turn = useContext(Turn);
+  if (turn === null) throw new Error("WithTurn stands outside the table's turn");
+  return children(turn);
+}

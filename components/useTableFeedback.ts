@@ -57,24 +57,44 @@ interface TableFeedbackState {
   timeline: Pick<TableTimeline, "moment">;
 }
 
+/** The turn the table shows. A store, not state: it is told to who shows it (`TableTurnProvider`), and not to the table. */
+export interface ShownTurn { now: () => number; subscribe: (told: () => void) => () => void }
+
+function createShownTurn(first: number): ShownTurn & { pass: (seat: number) => void } {
+  let shown = first;
+  const listeners = new Set<() => void>();
+  return {
+    now: () => shown,
+    subscribe: (told) => {
+      listeners.add(told);
+      return () => void listeners.delete(told);
+    },
+    pass: (seat) => {
+      shown = seat;
+      listeners.forEach((told) => told());
+    },
+  };
+}
+
 /**
  * `currentTurnIndex`, held back until `handsOffAt` of the card that handed the turn over, or with `withLanding` until it lands — the
  * light and the seat rings follow this — and until a taken trick has reached its winner. Call it after `usePileFlight`, whose effect awaits the throw.
  */
-export function useShownTurn(currentTurnIndex: number, timeline: Pick<TableTimeline, "air" | "subscribe" | "pending" | "turnHeldUntil">, withLanding = false): number {
+export function useShownTurn(currentTurnIndex: number, timeline: Pick<TableTimeline, "air" | "subscribe" | "pending" | "turnHeldUntil">, withLanding = false): ShownTurn {
   const { air, subscribe, pending, turnHeldUntil } = timeline;
-  const [turn, setTurn] = useState({ seat: currentTurnIndex, shown: currentTurnIndex });
-  if (turn.seat !== currentTurnIndex) setTurn({ seat: currentTurnIndex, shown: turn.shown });
+  const [turn] = useState(() => createShownTurn(currentTurnIndex));
   useEffect(() => {
-    if (turn.shown === turn.seat) return;
+    if (turn.now() === currentTurnIndex) return;
     let due: ReturnType<typeof setTimeout> | undefined;
+    let passed = false;
     const reveal = () => {
+      passed = true;
       traceOnset("moment", "handoff");
-      setTurn((t) => ({ ...t, shown: t.seat }));
+      turn.pass(currentTurnIndex);
     };
     const plan = () => {
       clearTimeout(due);
-      if (pending()) return;
+      if (passed || pending()) return;
       const { landsAt, handsOffAt } = air();
       const wait = Math.max((withLanding ? landsAt : handsOffAt) ?? 0, turnHeldUntil()) - performance.now();
       if (wait <= 0) reveal();
@@ -86,8 +106,8 @@ export function useShownTurn(currentTurnIndex: number, timeline: Pick<TableTimel
       leave();
       clearTimeout(due);
     };
-  }, [turn, withLanding, air, subscribe, pending, turnHeldUntil]);
-  return turn.shown;
+  }, [turn, currentTurnIndex, withLanding, air, subscribe, pending, turnHeldUntil]);
+  return turn;
 }
 
 interface TableFeedback {

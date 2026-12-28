@@ -25,6 +25,7 @@ function mockProfiled(path: string, names: string[]) {
 jest.mock('@/components/table/seats', () => mockProfiled('@/components/table/seats', ['OpponentSeat']));
 jest.mock('@/components/table/pile', () => mockProfiled('@/components/table/pile', ['LivePile']));
 jest.mock('@/components/table/hand', () => mockProfiled('@/components/table/hand', ['StraightHand']));
+jest.mock('@/components/table/handRow', () => mockProfiled('@/components/table/handRow', ['HandRow']));
 // A hook of the table's own body, so its effect runs with every commit that drew the table.
 jest.mock('@/components/table/useShownGate', () => {
   const { useEffect } = jest.requireActual('react') as typeof React;
@@ -76,8 +77,10 @@ type Cost = {
   topSeat: number;
   sideSeats: number;
   LivePile: number;
+  HandRow: number;
   StraightHand: number;
   hand: number;
+  row: number;
   Svg: number;
   art: number;
 };
@@ -102,7 +105,7 @@ async function costPerMove(): Promise<Cost[]> {
     for (const k of Object.keys(mockRenders)) delete mockRenders[k];
     await act(async () => view.rerender(table(s)));
     await settle(STEP_MS);
-    const { commits = 0, LivePile = 0, StraightHand = 0, Svg = 0 } = mockRenders;
+    const { commits = 0, LivePile = 0, HandRow = 0, StraightHand = 0, Svg = 0 } = mockRenders;
     const topSeat = mockRenders['OpponentSeat:top'] ?? 0;
     const sideSeats = (mockRenders['OpponentSeat:left'] ?? 0) + (mockRenders['OpponentSeat:right'] ?? 0);
     const play = s.lastPlayedCombination;
@@ -111,7 +114,9 @@ async function costPerMove(): Promise<Cost[]> {
     const art = 2 * thrown;
     // The hand draws a change as it comes and again as its row follows (`useLaidHand`): the move, and with cards of its own gone the selection.
     const hand = prev.players[0].hand.length === s.players[0].hand.length ? 2 : 4;
-    costs.push({ commits, table: mockRenders.GameTable ?? 0, topSeat, sideSeats, LivePile, StraightHand, hand, Svg, art });
+    // The row is told besides of its lamp, lit or put out, and of nothing else the table draws.
+    const row = hand + (prev.currentTurnIndex === 0 || s.currentTurnIndex === 0 ? 1 : 0);
+    costs.push({ commits, table: mockRenders.GameTable ?? 0, topSeat, sideSeats, LivePile, HandRow, StraightHand, hand, row, Svg, art });
     prev = s;
   }
   await view.unmount();
@@ -148,10 +153,11 @@ describe('one bot move', () => {
     expect(costs.filter((c) => c.Svg > c.art)).toEqual([]);
     expect(costs).toHaveLength(MOVES);
     expect(most(costs, 'commits')).toBeGreaterThanOrEqual(3);
-    // The move, what the words say of it, and the turn passing on: neither a flight's start nor its landing.
-    expect(most(costs, 'table')).toBe(3);
+    // The move and what the words say of it: neither a flight's start nor its landing, nor the turn passing on.
+    expect(most(costs, 'table')).toBe(2);
     expect(most(costs, 'LivePile')).toBeGreaterThanOrEqual(2);
     expect(costs.filter((c) => c.StraightHand > c.hand)).toEqual([]);
+    expect(costs.filter((c) => c.HandRow > c.row)).toEqual([]);
     expect(total(costs, 'LivePile')).toBeLessThan(commits);
     expect(total(costs, 'topSeat')).toBeGreaterThan(0);
     expect(most(costs, 'topSeat')).toBeLessThanOrEqual(2);
