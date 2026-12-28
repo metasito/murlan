@@ -21,10 +21,10 @@ test("Enter plays what is chosen, and with nothing chosen is the card's own togg
   assert.equal(tableKey(press(" "), at("card", { chosen: true })), null);
 });
 
-test("off turn a key only chooses", () => {
+test("off turn Enter plays nothing, and P is still PASSA's to answer", () => {
   const off = { chosen: true, onTurn: false };
   assert.deepEqual(tableKey(press("Enter"), at("card", off)), { kind: "hold" });
-  assert.equal(tableKey(press("p"), at("card", off)), null);
+  assert.deepEqual(tableKey(press("p"), at("card", off)), { kind: "pass" });
   assert.deepEqual(tableKey(press("Escape"), at("card", off)), { kind: "clear" });
 });
 

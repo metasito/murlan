@@ -36,6 +36,8 @@ export function underDeadline(table: TableKind, action: TurnAction, bot: boolean
 }
 
 export const BOT_THINK_MS = 1200;
+/** How long a turn met by the viewer's standing pass is left on the table before it passes: a bot's beat, so the table keeps its pace. */
+export const STANDING_PASS_MS = BOT_THINK_MS;
 
 /** A bot's think while the round is `playingOut`, by what it follows; `moment` is a bomb, a royal straight or a hand emptied. */
 export const PLAYING_OUT_THINK_MS = { play: 100, pass: 100, trickClosed: 450, moment: 500 } as const;

@@ -5,6 +5,7 @@ import React from 'react';
 import { act } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { GameState } from '@/lib/game/gameEngine';
+import type { CountdownClock } from '@/components/table/countdown';
 import { RoundEnding } from '@/lib/tokens';
 import { roundResultDealMs } from '@/lib/timeline/roundEnding';
 import { setMotionPreference } from '@/lib/accessibility';
@@ -18,7 +19,9 @@ jest.mock('expo-router', () => ({
 
 type TableProps = {
   onRoundLanded?: (landsAt: number) => void;
-  roundResult?: { onContinue: () => void };
+  onMenuOpen?: (open: boolean) => void;
+  onQuit?: () => void;
+  roundResult?: { onContinue: () => void; clock?: CountdownClock };
   onPlayOutThrow?: (inAir: boolean) => void;
   onPlay?: (cardIds: string[]) => void;
 };
@@ -137,6 +140,36 @@ describe('the end of a round, offline', () => {
     await act(async () => {
       jest.advanceTimersByTime(HELD_UNTIL - 1_000);
     });
+    expect(deals()).toBe(1);
+    await view.unmount();
+  });
+
+  it.each([
+    ['the menu', () => mockTable.props.onMenuOpen?.(true)],
+    ['the question whether to leave', () => mockTable.props.onQuit?.()],
+  ])('%s holds the next deal and its clock', async (_what, open) => {
+    const view = await mount();
+    await act(async () => mockTable.props.onRoundLanded?.(performance.now()));
+    await act(async () => void jest.advanceTimersByTime(2_000));
+    expect(mockTable.props.roundResult?.clock?.counting).toBe(true);
+    await act(async () => open());
+    await act(async () => void jest.advanceTimersByTime(LONG_AFTER));
+    expect(mockTable.props.roundResult?.clock?.counting).toBe(false);
+    expect(mockTable.props.roundResult?.clock?.elapsedMs()).toBe(2_000);
+    expect(deals()).toBe(0);
+    await view.unmount();
+  });
+
+  it('a closed menu gives the next deal back the time that was left', async () => {
+    const view = await mount();
+    await act(async () => mockTable.props.onRoundLanded?.(performance.now()));
+    await act(async () => void jest.advanceTimersByTime(2_000));
+    await act(async () => mockTable.props.onMenuOpen?.(true));
+    await act(async () => void jest.advanceTimersByTime(LONG_AFTER));
+    await act(async () => mockTable.props.onMenuOpen?.(false));
+    await act(async () => void jest.advanceTimersByTime(HELD_UNTIL - 2_001));
+    expect(deals()).toBe(0);
+    await act(async () => void jest.advanceTimersByTime(1));
     expect(deals()).toBe(1);
     await view.unmount();
   });

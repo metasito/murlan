@@ -44,7 +44,8 @@ import { handlesFor } from "@/lib/tableHandles";
 import { useRejoin, type RejoinSpent } from "@/context/useRejoin";
 import { isPhrase, type Phrase, type Reaction } from "@/shared/reactions";
 import { orderOf, reaches, supersedes } from "@/shared/stateOrder";
-import type { MatchLength } from "@/lib/game/gameEngine";
+import type { LastMove, MatchLength } from "@/lib/game/gameEngine";
+import { moveSince } from "@/lib/game/moves";
 import type { MatchVerdict } from "@/lib/game/matchState";
 import {
   exchangeAnnouncementOf,
@@ -211,7 +212,8 @@ interface OnlineGameContextValue {
    */
   voteToEndMatch: (wants: boolean) => void;
   playCards: (cardIds: string[]) => void;
-  pass: () => void;
+  /** `expected` is the move it answers: a table gone past it since is sent nothing. */
+  pass: (expected?: LastMove) => void;
   giveExchangeCard: (cardId: string) => void;
   acknowledgeExchange: () => void;
   sendReaction: (emoji: Reaction) => void;
@@ -1191,9 +1193,9 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     if (state) void deliver("game:play", { cardIds, turn: state.turn }).then(catchUpIfStale);
   }, [deliver, catchUpIfStale]);
 
-  const pass = useCallback(() => {
+  const pass = useCallback((expected?: LastMove) => {
     const state = gameStateRef.current;
-    if (state) void deliver("game:pass", { turn: state.turn }).then(catchUpIfStale);
+    if (state && !(expected && moveSince(expected, state.lastMove))) void deliver("game:pass", { turn: state.turn }).then(catchUpIfStale);
   }, [deliver, catchUpIfStale]);
 
   const giveExchangeCard = useCallback((cardId: string) => {

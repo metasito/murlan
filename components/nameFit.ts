@@ -69,7 +69,3 @@ export function picturedStep(words: string, room: number, full: number): number 
   const line = stepDown(Math.min(full, room / (words.length * KEY_LINE_LETTER)));
   return line >= FontSize.sm ? line : keyStep(words, room, full);
 }
-
-/** The size of a table key's one-line words in `room`: `full` while they fit, smaller rather than split or cut, to the shrink floor. */
-export const keyLabelSize = (words: string, room: number, full: number): number =>
-  fitSize([...words].length, room, { letter: KEY_LETTER, least: full * TEXT_FIT_MIN_SCALE, full });
