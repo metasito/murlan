@@ -234,6 +234,15 @@ const BACK_ART: Record<CardBackId, () => number> = {
   inchiostro: () => require("../assets/images/cards/back_inchiostro.webp") as number,
 };
 
+/** The backs at a table in a browser, which knows none of the densities above. */
+const MID_BACK: Record<CardBackId, () => number> = {
+  smeraldo:   () => require("../assets/images/cards/mid/back_smeraldo.webp") as number,
+  oro:        () => require("../assets/images/cards/mid/back_oro.webp") as number,
+  rubino:     () => require("../assets/images/cards/mid/back_rubino.webp") as number,
+  zaffiro:    () => require("../assets/images/cards/mid/back_zaffiro.webp") as number,
+  inchiostro: () => require("../assets/images/cards/mid/back_inchiostro.webp") as number,
+};
+
 /** The backs drawn past the table's own size: as a page's subject, and at the table of a large window. */
 const LARGE_BACK: Record<CardBackId, () => number> = {
   smeraldo:   () => require("../assets/images/cards/large/back_smeraldo.webp") as number,
@@ -245,6 +254,7 @@ const LARGE_BACK: Record<CardBackId, () => number> = {
 
 const backCopies = (id: CardBackId): readonly Copy[] => [
   { px: inDensities(CARD_BACK_W(BAKED.table)), picture: BACK_ART[id] },
+  { px: CARD_BACK_W(BAKED.midBack), picture: MID_BACK[id] },
   { px: CARD_BACK_W(BAKED.largeBack), picture: LARGE_BACK[id] },
 ];
 const BACK_COPIES = Object.fromEntries(CARD_BACK_IDS.map((id) => [id, backCopies(id)])) as Record<CardBackId, readonly Copy[]>;
@@ -375,7 +385,7 @@ function CardViewBase({
 
   const w = faceDown ? CARD_BACK_W(scale) : CARD_W(scale);
   const h = faceDown ? CARD_BACK_H(scale) : CARD_H(scale);
-  const back = useSharp(BACK_COPIES[backKey], w);
+  const back = useSharp(BACK_COPIES[backKey], CARD_BACK_W(scale));
   const stock = [styles.card, { width: w, height: h + tail, borderRadius: cardRadius(w) }, cardShadow(faceDown ? "back" : selected ? "lifted" : "face")];
 
   if (faceDown) {

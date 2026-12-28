@@ -24,12 +24,12 @@ test("every committed card WebP is byte-identical to a fresh bake, and none is m
     const backs = Object.keys(CardBacks).map((id) => `back_${id}`);
     const baked = webps(out);
     assert.deepEqual(baked, backs.flatMap((name) => ["", "@2x", "@3x"].map((s) => `${name}${s}.webp`)).sort());
-    const large = webps(path.join(out, "large"));
-    assert.deepEqual(large, backs.map((name) => `${name}.webp`).sort());
+    const [mid, large] = ["mid", "large"].map((folder) => webps(path.join(out, folder)));
+    for (const single of [mid, large]) assert.deepEqual(single, backs.map((name) => `${name}.webp`).sort());
     const faces = webps(path.join(out, "faces"));
     assert.equal(faces.length, 80, "the 54 cards, and the four-colour deck's own clubs and diamonds");
-    for (const [folder, files] of [["", baked], ["large", large], ["faces", faces]] as const) assert.deepEqual(webps(path.join(committedDir, folder)), files);
-    for (const f of [...baked, ...large.map((name) => path.join("large", name)), ...faces.map((name) => path.join("faces", name))]) {
+    for (const [folder, files] of [["", baked], ["mid", mid], ["large", large], ["faces", faces]] as const) assert.deepEqual(webps(path.join(committedDir, folder)), files);
+    for (const f of [...baked, ...mid.map((name) => path.join("mid", name)), ...large.map((name) => path.join("large", name)), ...faces.map((name) => path.join("faces", name))]) {
       assert.ok(readFileSync(path.join(out, f)).equals(readFileSync(path.join(committedDir, f))), `${f} is stale`);
     }
   } finally {

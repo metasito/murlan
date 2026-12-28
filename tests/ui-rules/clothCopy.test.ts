@@ -7,10 +7,12 @@ import { tableLayout } from "../../components/tableLayout.ts";
 const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 const WINDOWS = [
   { width: 568, height: 320, density: 2, copy: "whole" },
-  { width: 844, height: 390, density: 3, copy: "table" },
+  { width: 844, height: 390, density: 3, copy: "wide" },
+  { width: 932, height: 430, density: 3, copy: "wideMid" },
+  { width: 1376, height: 1032, density: 2, copy: "tableMid" },
   { width: 1920, height: 1080, density: 1, copy: "table" },
-  { width: 2560, height: 1440, density: 1, copy: "tableLarge" },
-  { width: 1440, height: 900, density: 2, copy: "tableLarge" },
+  { width: 2560, height: 1440, density: 1, copy: "tableMid" },
+  { width: 1512, height: 982, density: 2, copy: "tableLarge" },
 ] as const;
 
 for (const { width, height, density, copy } of WINDOWS) {
@@ -20,6 +22,15 @@ for (const { width, height, density, copy } of WINDOWS) {
     assert.ok(CLOTH_COPIES[copy].px >= (rim.w / RIM_ART.rimW) * density);
   });
 }
+
+test("an iPhone whose cutouts stand beside the table draws a copy with a pixel for each of its own", () => {
+  for (const [width, height, side, copy] of [[812, 375, 50, "wide"], [852, 393, 59, "wide"], [874, 402, 62, "wide"], [912, 420, 68, "wide"], [932, 430, 59, "wideMid"], [956, 440, 62, "wideMid"]] as const)
+    for (const bottom of [0, 21]) {
+      const { rim } = tableLayout({ width, height, insets: { top: 0, right: side, bottom, left: side } });
+      assert.equal(clothCopyFor(rim, { width, height }, 3), copy, `${width}x${height}, ${bottom} under it`);
+      assert.ok(CLOTH_COPIES[copy].px >= (rim.w / RIM_ART.rimW) * 3);
+    }
+});
 
 test("the head of a table drawn past both sides of the window has a copy of its own", () => {
   const window = { width: 1920, height: 1080 };
