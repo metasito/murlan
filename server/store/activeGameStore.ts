@@ -1,4 +1,4 @@
-import { and, count, eq, lt, sql } from "drizzle-orm";
+import { and, count, eq, lt, sql, type Placeholder, type SQL } from "drizzle-orm";
 import { db, type Database, type Tx } from "./db.ts";
 import { activeGames, activeGameSettled, ownerEpochs } from "../../shared/schema.ts";
 import { now } from "../http/clock.ts";
@@ -48,6 +48,46 @@ const seatedUserIds = sql<string[]>`array(
   where jsonb_typeof(seat.value) = 'string' and seat.key ~ '^[0-9]+$'
   order by seat.key::numeric
 )`;
+
+const kept = sql`coalesce(${pending}, '[]'::jsonb)`;
+
+interface Written {
+  roomId: string | Placeholder;
+  gameState: PersistedEnvelope | Placeholder;
+  updatedAt: Date | Placeholder;
+  epoch: number | Placeholder;
+}
+
+const upsert = (database: Database, { roomId, gameState, updatedAt, epoch }: Written, pendingAfter: SQL) =>
+  database
+    .insert(activeGames)
+    .values({ roomId, gameState, updatedAt, ownerEpoch: epoch })
+    .onConflictDoUpdate({
+      target: activeGames.roomId,
+      set: { gameState: sql`jsonb_set(excluded.game_state, '{pendingResults}', ${pendingAfter})`, updatedAt: sql`excluded.updated_at` },
+      setWhere: sql`${activeGames.ownerEpoch} = excluded.owner_epoch`,
+    })
+    .returning({ roomId: activeGames.roomId });
+
+const prepareMoveWrite = (database: Database) =>
+  upsert(
+    database,
+    {
+      roomId: sql.placeholder("roomId"),
+      gameState: sql.placeholder("gameState"),
+      updatedAt: sql.placeholder("updatedAt"),
+      epoch: sql.placeholder("epoch"),
+    },
+    kept
+  ).prepare("active_game_write");
+const moveWrites = new WeakMap<Database, ReturnType<typeof prepareMoveWrite>>();
+
+/** The write every move makes, built once per pool and parsed once per connection. */
+function moveWrite(database: Database): ReturnType<typeof prepareMoveWrite> {
+  const made = moveWrites.get(database) ?? prepareMoveWrite(database);
+  moveWrites.set(database, made);
+  return made;
+}
 
 /** Outside the stores, only `retention.ts` reaches `active_games` past this (`tests/server/activeGameStoreScan.test.ts`). */
 export const activeGameStore = {
@@ -112,22 +152,15 @@ export const activeGameStore = {
    * holds it already; only the commit's fenced clear removes one.
    */
   async write(roomId: string, gameState: PersistedEnvelope, epoch: number, adding?: PendingResult): Promise<boolean> {
-    const updatedAt = new Date(now());
-    const kept = sql`coalesce(${pending}, '[]'::jsonb)`;
-    const stored = adding ? packPendingResult(adding) : undefined;
-    const pendingAfter = adding
-      ? sql`case when ${kept} @> jsonb_build_array(jsonb_build_object('round', ${adding.round}::bigint))
-          then ${kept} else ${kept} || jsonb_build_array(${JSON.stringify(stored)}::jsonb) end`
-      : kept;
-    const changed = await db()
-      .insert(activeGames)
-      .values({ roomId, gameState: { ...gameState, pendingResults: stored ? [stored] : [] }, updatedAt, ownerEpoch: epoch })
-      .onConflictDoUpdate({
-        target: activeGames.roomId,
-        set: { gameState: sql`jsonb_set(excluded.game_state, '{pendingResults}', ${pendingAfter})`, updatedAt },
-        setWhere: eq(activeGames.ownerEpoch, epoch),
-      })
-      .returning({ roomId: activeGames.roomId });
+    const written = { roomId, updatedAt: new Date(now()), epoch };
+    if (!adding) {
+      const changed = await moveWrite(db()).execute({ ...written, gameState: { ...gameState, pendingResults: [] } });
+      return changed.length > 0;
+    }
+    const stored = packPendingResult(adding);
+    const pendingAfter = sql`case when ${kept} @> jsonb_build_array(jsonb_build_object('round', ${adding.round}::bigint))
+      then ${kept} else ${kept} || jsonb_build_array(${JSON.stringify(stored)}::jsonb) end`;
+    const changed = await upsert(db(), { ...written, gameState: { ...gameState, pendingResults: [stored] } }, pendingAfter);
     return changed.length > 0;
   },
 
