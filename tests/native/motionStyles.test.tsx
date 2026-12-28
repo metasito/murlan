@@ -49,4 +49,8 @@ describe('lightInSteps', () => {
     expect([lightInSteps(0), lightInSteps(1)]).toEqual([0, 1]);
     for (let level = 0; level <= 1; level += 0.01) expect(Math.abs(lightInSteps(level) - level)).toBeLessThanOrEqual(1 / 30);
   });
+
+  it('leaves a light standing at the level it was given', () => {
+    for (const level of [0.35, 0.55, 0.6]) expect(lightInSteps(level)).toBeCloseTo(level, 10);
+  });
 });

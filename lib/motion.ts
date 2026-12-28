@@ -87,10 +87,10 @@ export function inSteps(share: number, steps: number): number {
   return Math.round(share * steps) / steps;
 }
 
-/** How a light comes and goes: no nearer than a sixteenth of it, which is less than its own quick middle takes at a frame. */
+/** How a light comes and goes: by twentieths, less than its own quick middle takes at a frame. The levels lights stand at are whole ones. */
 export function lightInSteps(level: number): number {
   "worklet";
-  return inSteps(level, 16);
+  return inSteps(level, 20);
 }
 
 /** `share` of a move of `reach` points, by thirds of a point: a pixel of the densest phones. */
