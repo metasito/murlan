@@ -10,6 +10,7 @@ import { act, screen, render, fireEvent, within } from '@testing-library/react-n
 import { makeMutable, ReduceMotion, ReducedMotionConfig } from 'react-native-reanimated';
 import { getAnimatedStyle } from './harness/animatedStyle';
 import { setReduceFlashes } from '@/lib/accessibility';
+import type { CardFrom } from '@/components/flightPose';
 import { setMotion } from './harness/env';
 import { touch } from './harness/touch';
 import { HandRow } from '@/components/table/handRow';
@@ -55,7 +56,7 @@ const stages = (receive: ExchangeStages['receive'], give: ExchangeStages['give']
   ready: false,
 });
 
-function view(exchange: { shown: ExchangeAnnounceData | null; stages: ExchangeStages }, moveTo = jest.fn(), moves = { seq: 0, ownPlay: false }, { hand = HAND, onTurn = false, lamp = makeMutable(1), scale = 1, store = storeOf() } = {}) {
+function view(exchange: { shown: ExchangeAnnounceData | null; stages: ExchangeStages }, moveTo = jest.fn(), moves = { seq: 0, ownPlay: false }, { hand = HAND, onTurn = false, lamp = makeMutable(1), scale = 1, store = storeOf(), onOrigins = (_: ReadonlyMap<string, CardFrom>) => {} } = {}) {
   return (
     <HandRow
       facts={{ ...facts, hand }}
@@ -67,7 +68,7 @@ function view(exchange: { shown: ExchangeAnnounceData | null; stages: ExchangeSt
       arrangement={{ arranged: hand, moveTo, order: hand.map((c) => c.id) }}
       exchange={{ ...exchange, giveableIds: undefined, lifted: makeMutable<string[]>([]) }}
       deal={{ key: 1, hand: undefined }}
-      geometry={{ availW: 600, roomW: 456, raise: 0, ceiling: Infinity, scale, onOrigins: () => {} }}
+      geometry={{ availW: 600, roomW: 456, raise: 0, ceiling: Infinity, scale, onOrigins }}
       selection={{ store, ui: stillSelection(), onActivate: () => {}, onClear: () => {} }}
     />
   );
@@ -283,6 +284,43 @@ describe('a hand growing into its turn', () => {
     expect(width()).toBeGreaterThan(small + 0.5);
     expect(light()).not.toBeNull();
     await end();
+  });
+
+  it('stays as soon there from a touch that comes before the row has followed the turn', async () => {
+    mockSlow.now = true;
+    const { lamp, small, end } = await turnComes();
+    await pass(16);
+    await touch(screen.getByTestId('hand-row'));
+    await act(async () => lamp.set(1));
+    await pass(116);
+    expect(width()).toBeLessThan(small + 0.5);
+    await pass(Motion.handResize + 32);
+    expect(grown()).toBe(true);
+    await end();
+  });
+
+  it('lets a card played before it has come leave from where that is drawn', async () => {
+    jest.useFakeTimers();
+    const none = { shown: null, stages: stages('waiting') };
+    const lamp = makeMutable(0);
+    let origins: ReadonlyMap<string, CardFrom> = new Map();
+    const shown = (onTurn: boolean) => view(none, undefined, undefined, { hand: [card('3'), card('4'), card('5')], onTurn, lamp, onOrigins: (o) => void (origins = o) });
+    const from = () => {
+      const { x, y, scale } = origins.get('3_spades')!;
+      return { x, y, scale };
+    };
+    const { rerender, unmount } = await render(shown(false));
+    await pass(100);
+    const [waiting, small] = [from(), width()];
+    await rerender(shown(true));
+    await pass(150);
+    expect(width()).toBeCloseTo(small, 3);
+    for (const key of ['x', 'y', 'scale'] as const) expect(from()[key]).toBeCloseTo(waiting[key], 3);
+    await act(async () => lamp.set(1));
+    await pass(200);
+    expect(from().scale / waiting.scale).toBeCloseTo(width() / small, 3);
+    await unmount();
+    jest.useRealTimers();
   });
 
   it('comes within 400 ms of the turn, whatever keeps the lamp', async () => {
