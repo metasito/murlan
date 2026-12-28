@@ -59,8 +59,10 @@ describe('a finger on the notification banner', () => {
     expect(travel()).toBeCloseTo(-40);
     await act(async () => swipe.end({ translationY: -40 }));
     await advance(16);
-    // What a browser does with a press that ends where it began.
-    await fireEvent.press(screen.getByRole('button', { name: 'online2. idle' }));
+    // What a browser does with a flick: the press it held back 50 ms, and a click where that began.
+    const body = screen.getByRole('button', { name: 'online2. idle' });
+    await fireEvent(body, 'pressIn');
+    await fireEvent.press(body);
     await advance(4 * SLIDE_DURATION);
     expect(onDismiss).toHaveBeenCalledTimes(1);
     expect(onPress).not.toHaveBeenCalled();
@@ -79,9 +81,8 @@ describe('a finger on the notification banner', () => {
     await advance(2 * SLIDE_DURATION);
     expect(travel()).toBeCloseTo(0);
     expect(onDismiss).not.toHaveBeenCalled();
-    const body = screen.getByRole('button', { name: 'online2. idle' });
-    await fireEvent(body, 'pressIn');
-    await fireEvent.press(body);
+    // A screen reader's: a click with no press before it.
+    await fireEvent.press(screen.getByRole('button', { name: 'online2. idle' }));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 

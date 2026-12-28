@@ -14,7 +14,7 @@ import Animated, {
   ReduceMotion,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { Enamel, Font, FontSize, IconSize, Layer, Opacity, Spacing, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
+import { Enamel, Font, FontSize, IconSize, Layer, Motion, Opacity, Spacing, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { noticeDuration, type NotificationType, type NotificationData } from "@/context/NotificationContext";
@@ -109,15 +109,22 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
   /** What a notice has left of its slide in, and then of its reading. */
   const time = useRef<{ of: NotificationData; slide: number; hold: number } | null>(null);
 
-  // A swipe away is no answer to the notice, and a browser ends it in a click.
-  const swiped = useRef(false);
-  const setSwiped = (value: boolean) => {
-    swiped.current = value;
+  // A swipe is no answer to the notice, and a browser ends it in a click, a finger's a few ms after it has gone.
+  const clicksUntil = useRef(-Infinity);
+  const swiping = () => {
+    clicksUntil.current = Infinity;
+  };
+  const swiped = () => {
+    clicksUntil.current = performance.now() + Motion.duration.tap;
+  };
+  const touched = () => {
+    clicksUntil.current = -Infinity;
+    setFingerOn(true);
   };
   const close = () => setLeaving(notification);
 
   function handlePress() {
-    if (swiped.current) return;
+    if (performance.now() < clicksUntil.current) return;
     close();
     notification?.onPress?.();
   }
@@ -129,12 +136,13 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
     enabled: notification !== null,
     activeOffsetX: [-STRAYED, STRAYED],
     activeOffsetY: [-DRAG_SLOP, STRAYED],
-    onBegin: () => scheduleOnRN(setFingerOn, true),
-    onActivate: () => scheduleOnRN(setSwiped, true),
+    onBegin: () => scheduleOnRN(touched),
+    onActivate: () => scheduleOnRN(swiping),
     onUpdate: (e) => {
       if (!reduceMotion) lift.value = Math.min(0, e.translationY);
     },
     onDeactivate: (e) => {
+      scheduleOnRN(swiped);
       const flicked = e.velocityY < -FLICK;
       const carried = e.translationY < -CARRIED && e.velocityY <= 0;
       if (!e.canceled && (flicked || carried)) scheduleOnRN(close);
@@ -228,10 +236,7 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
         <Pressable
           onPress={handlePress}
           onLongPress={rested}
-          onPressIn={() => {
-            setSwiped(false);
-            setPressed(true);
-          }}
+          onPressIn={() => setPressed(true)}
           onPressOut={() => setPressed(false)}
           style={[styles.body, narrow && styles.low]}
           accessibilityRole="button"
