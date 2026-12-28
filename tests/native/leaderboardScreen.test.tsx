@@ -100,6 +100,33 @@ describe('the ladder rows', () => {
     await view.unmount();
   });
 
+  it('sets every name of the list in one size, with a figure beside all of them or none', async () => {
+    route('GET', ME, { body: PROVISIONAL });
+    for (const [long, faces] of [['Era', 5], ['Bardhyl-Kastrioti-i-Shkodres', 0]] as const) {
+      queryClient.clear();
+      route('GET', '/api/ratings/leaderboard', { body: ladder(['A1', 'A2', 'A3', 'Drin', long, 'Gent', 'Besa']) });
+      const view = await show();
+      await setWindow({ width: 390, height: 844, fontScale: 1 });
+      await settled(view, '/api/ratings/leaderboard', locale['ladder.loadingA11yLabel']);
+      await settled(view, ME, locale['ladder.meLoadingA11yLabel']);
+      const list = within(view.getByTestId('ladder-board'));
+      const sizes = ['Drin', long, 'Gent', 'Besa', 'Ana'].map((name) => StyleSheet.flatten(list.getByText(name, { includeHiddenElements: true }).props.style).fontSize);
+      expect(new Set(sizes).size).toBe(1);
+      expect(list.queryAllByTestId('figure', { includeHiddenElements: true })).toHaveLength(faces);
+      await view.unmount();
+    }
+  });
+
+  it('says under the name why the viewer has no place yet', async () => {
+    route('GET', ME, { body: { ...PROVISIONAL, rounds: 2 } });
+    route('GET', '/api/ratings/leaderboard', { body: ladder(['A1', 'A2', 'A3', 'Drin']) });
+    const view = await show();
+    await setWindow({ width: 390, height: 844, fontScale: 1 });
+    await settled(view, ME, locale['ladder.meLoadingA11yLabel']);
+    expect(within(view.getByTestId('ladder-mine')).getByText(locale['ladder.provisionalShort'], { includeHiddenElements: true })).toBeTruthy();
+    await view.unmount();
+  });
+
   it("says which row is the viewer's own, in words", async () => {
     route('GET', ME, { status: 404 });
     route('GET', '/api/ratings/leaderboard', {

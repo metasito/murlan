@@ -170,8 +170,14 @@ export function AuthScreen() {
           title={t(verified ? "auth.checkEmailVerifiedTitle" : "auth.checkEmailTitle")}
           body={t(verified ? "auth.checkEmailVerifiedBody" : "auth.checkEmailBody")}
         >
-          <MenuButton label={on} onPress={continueFromCheckEmail} variant="primary" />
-          {!verified && <FormLink label={t("auth.checkEmailVerifyNow")} onPress={() => router.push({ pathname: "/verify-email", params: { email } })} />}
+          {verified ? (
+            <MenuButton label={on} onPress={continueFromCheckEmail} variant="primary" />
+          ) : (
+            <>
+              <MenuButton label={t("auth.checkEmailVerifyNow")} onPress={() => router.push({ pathname: "/verify-email", params: { email } })} variant="primary" />
+              <FormLink label={on} onPress={continueFromCheckEmail} />
+            </>
+          )}
         </CardTold>
       </AccountPage>
     );

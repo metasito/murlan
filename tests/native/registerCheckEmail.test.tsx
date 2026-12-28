@@ -74,6 +74,17 @@ describe('registering signs this device in', () => {
     view.unmount();
   });
 
+  it('puts the code it asks for on the first key, and the way on after it', async () => {
+    const view = await mount();
+    await fillAndSubmitRegister();
+    await waitFor(() => expect(screen.getByText(locale['auth.checkEmailTitle'], { includeHiddenElements: true })).toBeTruthy());
+    const keys = screen.getAllByRole('button').map((key) => key.props.accessibilityLabel);
+    const [code, on] = [keys.indexOf(locale['auth.checkEmailVerifyNow']), keys.indexOf(locale['auth.checkEmailContinue'])];
+    expect(code).toBeGreaterThanOrEqual(0);
+    expect(on).toBeGreaterThan(code);
+    view.unmount();
+  });
+
   it('continues into the app on request, not on its own', async () => {
     const view = await mount();
     await fillAndSubmitRegister();

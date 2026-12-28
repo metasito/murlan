@@ -139,13 +139,17 @@ export function placeAt({ landscape, places: { x, y, rowH, span, w, gap } }: Row
 }
 
 const TRAY_IN = 8;
+const trayPad = ({ k, places: { gap } }: RowLayout) => Math.min(TRAY_IN * k, gap * 0.3);
 
-/** The hollow the first two or the last two stand in, theirs together. */
-export function pairBox(layout: RowLayout, pair: number, count: number): Box {
-  const { k, places: { w, gap, keyY, keyH } } = layout;
+/** How wide the name under a frame of a pair may be, clear of their hollow's edge and of the other's name. */
+export const pairNameRoom = (layout: RowLayout): number => layout.places.w + Math.min(2 * trayPad(layout), layout.places.gap * 0.5) - 4;
+
+/** The hollow the first two or the last two stand in, theirs together; it ends under their names where nobody has a key (`keys`). */
+export function pairBox(layout: RowLayout, pair: number, count: number, keys = true): Box {
+  const { places: { w, keyY, keyH } } = layout;
   const [from, to] = [placeAt(layout, pair * 2, count, true), placeAt(layout, pair * 2 + 1, count, true)];
-  const pad = Math.min(TRAY_IN * k, gap * 0.3);
-  return { x: from.x - w / 2 - pad, y: from.y - pad, w: to.x - from.x + w + 2 * pad, h: keyY + keyH + 2 * pad };
+  const pad = trayPad(layout);
+  return { x: from.x - w / 2 - pad, y: from.y - pad, w: to.x - from.x + w + 2 * pad, h: keyY + (keys ? keyH : 0) + 2 * pad };
 }
 
 export interface WaitingLayout extends PlacesLayout {

@@ -87,6 +87,8 @@ describe('the room screen matchmaking toggle', () => {
         jest.advanceTimersByTime(COUNTDOWN_STEP_MS);
       });
       expect(view.getByText(hint(29))).toBeTruthy();
+      // The number never starts a line of its own.
+      expect(view.getByText(hint(29)).props.children).toContain('\u00a029');
 
       await act(async () => {
         jest.advanceTimersByTime(BOTS_OFFERED_AFTER_MS - COUNTDOWN_STEP_MS);

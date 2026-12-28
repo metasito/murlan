@@ -35,6 +35,10 @@ describe("copy findings hold in every locale", () => {
       }
     });
 
+    test(`${name}: a refused code is one short sentence, for the field it is said in`, () => {
+      for (const key of ["server.INVALID_TOKEN", "server.INVALID_RESET_TOKEN"]) assert.ok(c[key].length <= 40, c[key]);
+    });
+
     test(`${name}: the sign-in header is the profile, not an account`, () => {
       assert.ok(!("auth.headerTitle" in c));
     });

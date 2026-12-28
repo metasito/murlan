@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hubLayout } from "../../components/rooms/hubLayout.ts";
-import { placeAt, placesLayout, SEATS, waitingLayout } from "../../components/rooms/placesLayout.ts";
+import { pairBox, pairNameRoom, placeAt, placesLayout, SEATS, waitingLayout } from "../../components/rooms/placesLayout.ts";
 import { lookPlaces } from "../../components/lookPlaces.ts";
 import { lineCutsOf } from "../../components/parts/trackCuts.ts";
 import { switchRow } from "../../components/switchRows.ts";
@@ -104,6 +104,18 @@ test("the online room's places, lines and keys stand clear of each other and ins
       standClear(`${name} for ${count}${pairs ? " in teams" : ""}`, window, { back, format, line, code, share, bots, action, ...seats }, ["back", "code", "share", "bots", "action"]);
       standClear(`${name} for ${count} with nobody there yet`, window, { back, format, line, code, share, status: room.status, ...seats }, ["back", "code", "share"]);
     }
+  }
+});
+
+test("a pair's hollow holds both names clear of its edge and of each other, and ends under them where nobody has a key", () => {
+  for (const { name, window } of named) {
+    const room = placesLayout(window, window.insets);
+    const names = pairNameRoom(room);
+    const [first, second] = [0, 1].map((slot) => placeAt(room, slot, 4, true));
+    const [keyed, bare] = [pairBox(room, 0, 4), pairBox(room, 0, 4, false)];
+    assert.ok(names > room.places.w && first.x - names / 2 > bare.x && second.x + names / 2 < bare.x + bare.w, `${name}: a name reaches the hollow's edge`);
+    assert.ok(first.x + names / 2 < second.x - names / 2, `${name}: two partners' names touch`);
+    assert.ok(Math.abs(keyed.h - bare.h - room.places.keyH) < 0.01 && bare.y + bare.h >= first.y + room.places.nameY + room.places.nameSize, `${name}: the hollow cuts the names or keeps the keys' height`);
   }
 });
 

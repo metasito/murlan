@@ -118,6 +118,8 @@ export function PlayerSheet({
   /** The steps that ask nothing: they are about the player, and close from the corner. */
   const named = step === "menu" || step === "record";
 
+  const more = step === "record" && <IconButton name="ellipsis-horizontal-outline" label={t("playerMenu.openA11yLabel", { username })} onPress={() => onStep("menu")} testID="player-menu" />;
+
   return (
     <AppModal visible={step !== null} onRequestClose={close} onBackdropPress={close} accessibilityLabel={username}>
       <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={[styles.backdrop, step === "report" && styles.reportBackdrop]} pointerEvents="box-none">
@@ -127,6 +129,7 @@ export function PlayerSheet({
           title={titles[step]}
           titleLines={named ? 1 : undefined}
           lead={named && <Avatar name={username} size="md" />}
+          more={!onInvite && more}
           close={named ? { label: t("common.close"), onPress: close } : undefined}
           style={step === "report" && styles.reportCard}
         >
@@ -161,9 +164,9 @@ export function PlayerSheet({
           {step === "record" && (
             <>
               <FriendRecord friend={player} />
-              <View style={styles.actions}>
-                <IconButton name="ellipsis-horizontal-outline" label={t("playerMenu.openA11yLabel", { username })} onPress={() => onStep("menu")} testID="player-menu" />
-                {onInvite && (
+              {onInvite && (
+                <View style={styles.actions}>
+                  {more}
                   <View style={styles.action}>
                     <MenuButton style={styles.fill}
                       size="sm"
@@ -176,8 +179,8 @@ export function PlayerSheet({
                       }}
                     />
                   </View>
-                )}
-              </View>
+                </View>
+              )}
             </>
           )}
 

@@ -32,6 +32,7 @@ jest.mock('@/lib/device/pushRegistration', () => ({
 
 
 import FriendsScreen from '@/app/(online)/friends';
+import { FriendFigure, lineOf } from '@/components/FriendFigure';
 
 
 async function mount() {
@@ -57,6 +58,17 @@ function expectPainted(words: RegExp) {
     expect(style?.display).not.toBe('none');
   }
 }
+
+describe('the line under a name', () => {
+  // As wide as on a phone lying down, where a second line pushed the keys under it off the page.
+  it.each(['Marrë 42 min më parë', 'Ricevuta 42 min fa', 'Dërguar 59 min më parë'])('keeps to one line where a row takes it whole: %s', async (whole) => {
+    const [w, between] = [114, 14.9];
+    const words = lineOf(w, between, whole, '42 min');
+    const view = await renderApp(<FriendFigure name="Fatmir" w={w} between={between} words={words} />);
+    expect(screen.getByText(words, { includeHiddenElements: true }).props.numberOfLines).toBe(1);
+    await view.unmount();
+  });
+});
 
 describe('a friend row carries presence by text, not only by the avatar dot', () => {
   it('shows and speaks the online friend’s status text', async () => {

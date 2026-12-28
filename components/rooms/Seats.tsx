@@ -17,7 +17,7 @@ import { useFlight } from "@/components/rooms/Arriving";
 import { PairTray } from "@/components/rooms/PairTray";
 import { useLane } from "@/components/rooms/useLane";
 import type { TableDraft } from "@/components/rooms/useTableSetup";
-import { pairBox, placeAt, SEATS, type RowLayout } from "@/components/rooms/placesLayout";
+import { pairBox, pairNameRoom, placeAt, SEATS, type RowLayout } from "@/components/rooms/placesLayout";
 import type { PlayerSetupConfig } from "@/context/GameContext";
 import { a11yGroup, a11yHidden, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -81,7 +81,6 @@ type SeatRow = RowLayout["places"];
 /** A name's box: the portrait's width and what is between it and the next. */
 const NAME_APART = 2;
 const TEAM_DOT = 0.5;
-const nameRoom = ({ w, gap }: SeatRow) => w + gap - NAME_APART;
 
 function wordsIn({ w }: SeatRow, k: number, levels: readonly string[]): SeatWords {
   const letters = Math.max(...levels.map((level) => level.length));
@@ -111,6 +110,7 @@ interface SeatProps {
   /** It is the figure on home's front card. */
   hero: boolean;
   box: SeatRow;
+  nameRoom: number;
   k: number;
   /** The middle of its place along the line, and its upper edge. */
   at: { x: number; y: number };
@@ -127,7 +127,7 @@ interface SeatProps {
   onPersonality: (id: BotPersonalityId) => void;
 }
 
-function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, from, seated, leaving, onLeft, attention, words: set, onPersonality, flight, home }: SeatProps & { flight: Flight | null; home: SeatsFrom | null }) {
+function SeatBody({ seat, called, player, look, hero, box, nameRoom, k, at, slot, team, from, seated, leaving, onLeft, attention, words: set, onPersonality, flight, home }: SeatProps & { flight: Flight | null; home: SeatsFrom | null }) {
   const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
   const { w } = box;
@@ -224,10 +224,10 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
   const dot = team ? box.nameSize * TEAM_DOT : 0;
   const under = (
     <Animated.View style={[StyleSheet.absoluteFill, words]} {...a11yHidden(!!bot)}>
-      <View style={{ position: "absolute", top: box.nameY, left: (w - nameRoom(box)) / 2, width: nameRoom(box), alignItems: "center" }}>
+      <View style={{ position: "absolute", top: box.nameY, left: (w - nameRoom) / 2, width: nameRoom, alignItems: "center" }}>
         <View style={styles.named}>
           {team && <TeamDot team={team} size={dot} />}
-          <PortraitName name={called} room={nameRoom(box) - 2 * dot} k={box.nameSize / UNDER_FRAME.name} />
+          <PortraitName name={called} room={nameRoom - 2 * dot} k={box.nameSize / UNDER_FRAME.name} />
         </View>
       </View>
       {bot && (
@@ -342,7 +342,7 @@ export function Seats({
   return (
     <>
       <SeatsLabel flight={flight}>
-        {teams && [0, 1].map((pair) => <PairTray key={pair} own={pair === 0} box={pairBox(layout, pair, count)} k={k} />)}
+        {teams && [0, 1].map((pair) => <PairTray key={pair} own={pair === 0} box={pairBox(layout, pair, count, players.some(({ type }) => type === "bot"))} k={k} />)}
       </SeatsLabel>
       {cast.map((player, seat) => (
         <SeatBody
@@ -353,6 +353,7 @@ export function Seats({
           look={looks[seat]}
           hero={seat === hero}
           box={box}
+          nameRoom={teams ? pairNameRoom(layout) : box.w + box.gap - NAME_APART}
           k={k}
           at={atOf(seat)}
           slot={slotOf(seat)}

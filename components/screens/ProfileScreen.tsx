@@ -325,7 +325,7 @@ function Profile() {
     <Answered first={statsQuery} others={[ratingQuery, historyQuery]} has={stats !== undefined} says={{ loading: t("profile.statsLoadingA11yLabel"), title: t("profile.statsErrorTitle"), retry: t("profile.retryStatsA11yLabel") }}>
       {!(fresh && lying && h < RENAME_AIRY_H) && <RatingKey rating={ratingQuery.data} w={w} h={H.rating * text * grown} />}
       {fresh ? (
-        <Panel style={lying && h < RENAME_AIRY_H ? styles.emptyTight : styles.empty}><NoRounds /></Panel>
+        <Panel style={lying && h < RENAME_AIRY_H ? styles.emptyTight : styles.empty}><NoRounds room={h - accountH - H.rating * text * grown} /></Panel>
       ) : (
         stats && <KnownKey stats={stats} h={H.figure * text * grown} />
       )}

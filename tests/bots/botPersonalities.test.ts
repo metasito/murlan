@@ -8,6 +8,7 @@ import {
   BOT_PERSONALITIES,
   DEFAULT_BOT_PERSONALITY,
   botBlurbKey,
+  botIntro,
   botSeatNames,
   difficultyLabelKey,
   getBotPersonality,
@@ -305,6 +306,7 @@ test("the personalities rules.faq.a17 singles out are still the hard ones", () =
 
 test("each personality has its own blurb and each tier its own label", () => {
   assert.deepEqual(BOT_PERSONALITIES.map((p) => botBlurbKey(p.id)), ["bot.luanBlurb", "bot.besnikBlurb", "bot.gentBlurb"]);
+  assert.equal(botIntro("besnik", "Contests every trick"), "Besnik: contests every trick");
   assert.deepEqual(
     BOT_PERSONALITIES.map((p) => difficultyLabelKey(p.difficulty)),
     ["bot.difficultyEasy", "bot.difficultyNormal", "bot.difficultyHard"]
