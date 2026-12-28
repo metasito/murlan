@@ -81,6 +81,8 @@ export function arrivingCard(
 interface HandArrival {
   /** Drawn although the state has already moved it: the viewer's exchanged card, until its leg leaves the hand. */
   lent?: Card;
+  /** The lent card, if the viewer chose it: it stands lifted until its leg takes it from there. */
+  leavingId?: string;
   /** Kept out of the fan, because a flier is drawing them. */
   withheldIds: string[];
   /** The slot the row parts at: set only while the card flies in. */
@@ -120,8 +122,10 @@ export function readHandArrival(input: {
   if (incoming && inStage !== "landed" && holds(incoming)) withheldIds.push(incoming.id);
   if (outgoing && outStage !== "waiting" && holds(outgoing)) withheldIds.push(outgoing.id);
   const slot = incoming && inStage === "tuck" ? hand.findIndex((c) => c.id === incoming.id) : -1;
+  const lent = outgoing && outStage === "waiting" && !holds(outgoing) ? outgoing : undefined;
   return {
-    lent: outgoing && outStage === "waiting" && !holds(outgoing) ? outgoing : undefined,
+    lent,
+    leavingId: winner ? lent?.id : undefined,
     withheldIds,
     // A card the ceremony names but the hand does not hold parts nothing: a gap
     // with nothing ever descending into it would stay open all game.

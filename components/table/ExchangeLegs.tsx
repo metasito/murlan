@@ -35,12 +35,12 @@ const BACK_CARD: Card = { id: "exchange-back", suit: null, rank: "3", isJoker: f
 /** The points of the receive, the give and the two Jokers, in that order. */
 type Points = LegPoints[];
 
-interface Run { origin: number; stage: number[]; ready: boolean; done: boolean }
-interface Report { cue: (at: number) => void; stage: (leg: number, stage: number) => void; ready: () => void; done: () => void }
+interface Run { origin: number; stage: number[]; called: boolean; ready: boolean; done: boolean }
+interface Report { cue: (at?: number) => void; stage: (leg: number, stage: number) => void; ready: () => void; done: () => void }
 
 /**
  * One clock for the exchange: the receive (or both Jokers) shows `beat` after the go, the give
- * `giveWait` after the choice and never before the receive has landed and been read. A one-way
+ * on the choice and never before the receive has landed and been read. A one-way
  * exchange has no give: it opens the choice's moment all the same, and closes a beat after it.
  */
 function stepper(
@@ -76,8 +76,13 @@ function stepper(
     }
     const t = frame.timestamp - r.origin;
     if (!jokers && shows.value[1] === Infinity && choiceAt.value >= 0) {
-      shows.value = legShows(Math.min(frame.timestamp, choiceAt.value) - r.origin, reduced.value);
-      scheduleOnRN(report.cue, r.origin + shows.value[1]);
+      // Its flier comes with the choice and is drawn a frame after it: shown any sooner, the card is nowhere for that frame.
+      if (r.called) {
+        shows.value = legShows(t, reduced.value);
+        // On this very frame, unless it still waits for the receive: as a time, it would be late by the time the engine has it.
+        scheduleOnRN(report.cue, shows.value[1] > t ? r.origin + shows.value[1] : undefined);
+      }
+      r.called = true;
     }
     clock.value = t;
     for (let leg = 0; leg < 2; leg++) {
@@ -216,7 +221,7 @@ export function ExchangeLegs({
     calls.current = { onStage, onReady, onDismiss, key };
   });
 
-  const run = useSharedValue<Run>({ origin: -1, stage: [0, 0], ready: false, done: false });
+  const run = useSharedValue<Run>({ origin: -1, stage: [0, 0], called: false, ready: false, done: false });
   const goAt = useSharedValue(-1);
   const choiceAt = useSharedValue(-1);
   const clock = useSharedValue(0);
@@ -232,7 +237,7 @@ export function ExchangeLegs({
   });
   const pointsValue = useSharedValue<Points>(initial);
   const holdRef = useRef(holdMsOverride);
-  const cue = useCallback((at: number) => event([{ kind: "exchange" }], at), []);
+  const cue = useCallback((at?: number) => event([{ kind: "exchange" }], at), []);
   const stage = useCallback(
     (leg: number, s: number) => calls.current.onStage(calls.current.key, leg === 0 ? "receive" : "give", STAGES[s]),
     []

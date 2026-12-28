@@ -67,6 +67,16 @@ for (const { name, leg } of LEGS) {
   });
 }
 
+test("a card from the viewer's own hand is on its way from its first frame, and one turning over at a fan waits for its turn", () => {
+  const gone = (leg: LegPoints) => Math.hypot(legPose(100, leg).x - leg.from.x, legPose(100, leg).y - leg.from.y);
+  assert.ok(gone({ ...LEGS[1].leg, from: { ...SLOT, x: 200 } }) > 20);
+  assert.equal(gone(LEGS[0].leg), 0);
+});
+
+test("a choice made while it is open sends its card off at once", () => {
+  for (const reduced of [false, true]) assert.equal(legShows(choiceOpensAt(reduced) + 700, reduced)[1], choiceOpensAt(reduced) + 700);
+});
+
 test("a leg's stages follow its pose: flying, at rest, leaving, landed", () => {
   assert.deepEqual(
     [-1, 0, LEG.rest - 1, LEG.rest, LEG.tuck - 1, LEG.tuck, LEG.end - 1, LEG.end].map((t) => legStage(t, LEG)),

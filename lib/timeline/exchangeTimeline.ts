@@ -56,25 +56,19 @@ export function legPose(t: number, p: LegPoints, reduced = false): ExchangePose 
   if (t < 0) return { ...p.from, visible: false, face: p.fromFace, flip: 1 };
   if (t >= times.end) return { ...p.to, visible: false, face: p.toFace, flip: 1 };
   const { from, rest, to } = p;
+  // One out of the viewer's own hand is lifted and face up already: standing there to grow, it would read as one that stays.
+  const still = p.fromFace ? 0 : X.lift;
   if (t >= times.rest && t < times.tuck) return { ...rest, visible: true, face: true, flip: 1 };
-  if (t < X.lift) {
-    const k = t / X.lift;
-    return {
-      ...from,
-      scale: mix(from.scale, rest.scale, eased(clamp01(k), "out")),
-      visible: true,
-      face: p.fromFace || k >= 0.5,
-      flip: p.fromFace ? 1 : turn(k),
-    };
-  }
+  const lifted = clamp01(t / X.lift);
+  if (t < still) return { ...from, scale: mix(from.scale, rest.scale, eased(lifted, "out")), visible: true, face: lifted >= 0.5, flip: turn(lifted) };
   if (t < times.rest) {
-    const k = (t - X.lift) / X.fly;
+    const k = (t - still) / (times.rest - still);
     const e = eased(clamp01(k / ASIDE), "out");
     return {
       x: mix(from.x, rest.x, e),
       y: mix(from.y, rest.y, eased(clamp01((k - UP_FROM) / (1 - UP_FROM)), "inOut")),
       rot: mix(from.rot, rest.rot, e),
-      scale: rest.scale,
+      scale: mix(from.scale, rest.scale, eased(lifted, "out")),
       visible: true,
       face: true,
       flip: 1,
