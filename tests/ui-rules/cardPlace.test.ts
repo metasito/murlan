@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { forgetPress, lastPress, liftPose, notePress } from "../../components/cardLift.ts";
-import { cardPlace, EMPTY_NEEDS, FORM, FORM_NEEDS, formRows, type Left } from "../../components/cardPlace.ts";
+import { cardPlace, EMPTY_NEEDS, FOOT_NEEDS, FORM, FORM_NEEDS, formRows, type Left } from "../../components/cardPlace.ts";
 import type { Page } from "../../components/pageFrame.ts";
 import { FRAME_TALL } from "../../components/parts/frameModel.ts";
 import { stageChrome } from "../../components/rooms/stageChrome.ts";
@@ -40,6 +40,14 @@ test("the card is whole in what there is of the window, clear of the way back, a
       assert.ok(column.w >= 200 && column.x + column.w <= place.w && column.y + column.h <= place.h + 0.5, `${where}: the words of ${what} have ${column.w}`);
       if (leaf) assert.ok(place.along === "x" ? column.x >= leaf.w : column.y >= leaf.h, `${where}: the words of ${what} lie over the figure`);
     }
+  }
+});
+
+test("upright, a view with words under its key has a card as much taller, and the figure and the fields stay where they were", () => {
+  for (const { where, page } of cases.filter(({ page }) => !page.lying)) {
+    const [without, footed] = [false, true].map((stands) => cardPlace(page, { needs: FORM_NEEDS, rows: FORM_ROWS, foot: { h: FOOT_NEEDS, stands } }));
+    assert.deepEqual([without!.y, without!.leaf, without!.column.y], [footed!.y, footed!.leaf, footed!.column.y], where);
+    if (footed!.leaf) assert.equal(footed!.h - without!.h, FOOT_NEEDS, where);
   }
 });
 

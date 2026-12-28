@@ -162,8 +162,7 @@ def glint(w, h):
 
 
 def pieces(src, out):
-    """The thrown suits (pieces.py), and under them in white what is coloured as it is drawn: a puff, and the
-    light that runs in the rim's steel."""
+    """The thrown suits (pieces.py), and under them in white, to be coloured as it is drawn, a puff."""
     cell = 96
     suits = Image.open(f"{src}/pieces.png").convert("RGBA")
     sheet = Image.new("RGBA", (suits.width, suits.height + cell))
@@ -171,9 +170,8 @@ def pieces(src, out):
     y, x = np.mgrid[0:cell, 0:cell] - (cell - 1) / 2
     away = np.hypot(x, y) / 46
     puff = np.interp(away, [0, 0.5, 1], [1, 0.45, 0])
-    row = np.concatenate([puff, glint(2 * cell, cell)], 1)
-    white = np.full((*row.shape, 4), 255, "u1")
-    white[..., 3] = np.round(row * 255)
+    white = np.full((*puff.shape, 4), 255, "u1")
+    white[..., 3] = np.round(puff * 255)
     sheet.paste(Image.fromarray(white, "RGBA"), (0, suits.height))
     sheet.save(f"{out}/pieces.webp", quality=88, alpha_quality=90, method=6)
 

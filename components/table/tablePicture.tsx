@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Image, StyleSheet, View, type ViewStyle } from "react-native";
-import Animated, { ReduceMotion, useAnimatedReaction, useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
+import Animated, { ReduceMotion, useAnimatedReaction, useAnimatedStyle, useDerivedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import type { Point, Rect } from "@/components/tableLayout";
 import { clothCopyFor, clothOf, CLOTH_COPIES, RIM_ART, SUIT_GLOW, TABLE_ART, type ClothCopy } from "./clothRect";
 import { royalPress } from "@/components/impact";
@@ -13,9 +13,9 @@ import { useOrientedWindow } from "@/lib/device/orientation";
 import { usePicture } from "@/lib/pictures";
 import { webDeps } from "@/lib/platform";
 import { useBrought, useDensity } from "@/lib/sharp";
-import { FeltGradients, Motion, motionMs, over, Scrim, TableLook, TablePlain, withAlpha } from "@/lib/theme";
+import { Motion, motionMs, Scrim, TablePlain, withAlpha } from "@/lib/theme";
 import { useCloth } from "./cloth";
-import { ROYAL_SUIT_ART, SUIT_LIGHT_ART, TABLE_COPIES } from "./tableArt";
+import { ROYAL_SUIT_ART, TABLE_COPIES } from "./tableArt";
 import type { LandingSignal } from "./useFlightClock";
 import type { Shown } from "./showClock";
 import { useLandingClock } from "./useLandingReaction";
@@ -81,13 +81,16 @@ const dealLight = (ms: number, clock: number): number => {
   const left = Math.min(1, (DEAL.stays + DEAL.out - ms) / DEAL.out);
   return up * (2 - up) * left * left;
 };
-/** The carved suit's light while letting go of the held cards would play them. */
+/** The light where the cards will land while letting go of the held cards would play them. */
 const READY_LIGHT = 0.6;
 
-/** A play's light over the whole cloth: from under its cards to nothing at `reach`, a share of the cloth's width. */
-const POOL = { reach: 0.62, warm: 0.32, stops: [[0, 0.78], [0.22, 0.5], [0.5, 0.2], [0.78, 0.05], [1, 0]] } as const;
-const poolOf = (lit: string, at: Point, w: number) =>
-  ({ backgroundImage: `radial-gradient(circle ${POOL.reach * w}px at ${at.x}px ${at.y}px, ${POOL.stops.map(([to, a]) => `${withAlpha(over(lit, TableLook.lamp, POOL.warm), a)} ${100 * to}%`).join(", ")})` }) as ViewStyle;
+/** A play's light on the cloth, from the middle of its cards to nothing at `reach`, a share of the cloth's width: near them, and over the whole of it. */
+const NEAR = { reach: 0.27, stops: [[0, 1], [0.38, 0.86], [0.62, 0.42], [0.84, 0.1], [1, 0]] } as const;
+const POOL = { reach: 0.62, stops: [[0, 0.8], [0.22, 0.54], [0.5, 0.22], [0.78, 0.05], [1, 0]] } as const;
+const poolOf = (lit: string, at: Point, w: number, { reach, stops }: typeof NEAR | typeof POOL): ViewStyle => {
+  const r = reach * w;
+  return { left: at.x - r, top: at.y - r, width: 2 * r, height: 2 * r, backgroundImage: `radial-gradient(circle ${r}px at ${r}px ${r}px, ${stops.map(([to, a]) => `${withAlpha(lit, a)} ${100 * to}%`).join(", ")})` } as ViewStyle;
+};
 
 type Box = { left: number; top: number; width: number; height: number };
 
@@ -104,12 +107,9 @@ function RoyalSuit({ suit, box, landing }: { suit: Suit; box: Box; landing: Shar
   return <Animated.Image testID="royal-suit" source={ROYAL_SUIT_ART[suit]()} resizeMode="stretch" fadeDuration={0} style={[styles.at, box, pressed]} {...a11yHidden()} />;
 }
 
-/** Light on the cloth: out of the carved suit and over the cloth round the cards as a play lands (`show`), a breath of it for a deal, and the suit alone while a play stands ready. A royal straight presses its own suit in. None of it leaves the cloth. */
-export function ClothLight({ rim, pile, landing, show, armed, deal, royal }: { rim: Rect; /** Where the cards land. */ pile: Point; landing: SharedValue<LandingSignal>; show: Pick<Shown, "pile" | "cloth">; armed: SharedValue<boolean>; /** The deal's clock, and when on it the first card leaves. */ deal: { clock: SharedValue<number>; startMs: number }; /** The suit of the royal straight on the pile. */ royal: Suit | null }) {
+/** Light on the cloth, in its own colour and from under the middle of the cards: as a play lands (`show`), a breath of it for a deal, and near them alone while a play stands ready. A royal straight presses its own suit in. None of it leaves the cloth. */
+export function ClothLight({ rim, pile, landing, show, armed, deal, royal }: { rim: Rect; /** Where the cards land. */ pile: Point; landing: SharedValue<LandingSignal>; show: Pick<Shown, "pile" | "cloth" | "lies">; armed: SharedValue<boolean>; /** The deal's clock, and when on it the first card leaves. */ deal: { clock: SharedValue<number>; startMs: number }; /** The suit of the royal straight on the pile. */ royal: Suit | null }) {
   const reduceMotion = usePrefersReducedMotion();
-  const unit = rim.w / ART.rimW;
-  const cloth = clothOf(rim);
-  const box = { left: cloth.w / 2 - (ART.suitW / 2 + ART.suitGlow) * unit, top: rim.y - cloth.y + (ART.suitY - ART.suitH / 2 - ART.suitGlow) * unit, width: (ART.suitW + 2 * ART.suitGlow) * unit, height: (ART.suitH + 2 * ART.suitGlow) * unit };
   const answer = motionMs("tap", reduceMotion);
   const id = useCloth();
   const ready = useOwnedValue(0);
@@ -121,18 +121,30 @@ export function ClothLight({ rim, pile, landing, show, armed, deal, royal }: { r
     webDeps([armed, ready, answer])
   );
   const { clock: dealt, startMs } = deal;
-  const under = useAnimatedStyle(() => faded(inSteps(Math.max(reduceMotion ? 0 : show.pile.value, DEAL_BREATH * dealLight(dealt.value - startMs, dealt.value), ready.value), 60)));
-  const round = useAnimatedStyle(() => faded(inSteps(Math.max(reduceMotion ? 0 : show.cloth.value, DEAL.cloth * dealLight(dealt.value - startMs, dealt.value)), 60)));
+  const cloth = clothOf(rim);
+  /** Out from under the cards where they lie, and as wide as they are. */
+  const reach = NEAR.reach * cloth.w;
+  const lies = useDerivedValue(() => {
+    if (show.pile.value === 0 && show.cloth.value === 0) return { x: 0, y: 0, wide: 1 };
+    const { x, y, span } = show.lies.value;
+    return { x: x - pile.x, y: y - pile.y, wide: 1 + Math.max(0, span - reach) / (2 * reach) };
+  });
+  const under = useAnimatedStyle(() => ({ transform: [{ translateX: lies.value.x }, { translateY: lies.value.y }, { scaleX: lies.value.wide }], ...faded(inSteps(Math.max(reduceMotion ? 0 : show.pile.value, DEAL_BREATH * dealLight(dealt.value - startMs, dealt.value), ready.value), 60)) }));
+  const round = useAnimatedStyle(() => ({ transform: [{ translateX: lies.value.x }, { translateY: lies.value.y }], ...faded(inSteps(Math.max(reduceMotion ? 0 : show.cloth.value, DEAL.cloth * dealLight(dealt.value - startMs, dealt.value)), 60)) }));
   // The suit outlasts its play, whose answer may land over it.
   const [pressed, setPressed] = useState(royal);
   if (royal !== null && royal !== pressed) setPressed(royal);
+  const { lit } = TablePlain[id];
+  const middle = { x: pile.x - cloth.x, y: pile.y - cloth.y };
+  const unit = rim.w / ART.rimW;
+  const box = { left: cloth.w / 2 - (ART.suitW / 2 + ART.suitGlow) * unit, top: rim.y - cloth.y + (ART.suitY - ART.suitH / 2 - ART.suitGlow) * unit, width: (ART.suitW + 2 * ART.suitGlow) * unit, height: (ART.suitH + 2 * ART.suitGlow) * unit };
   return (
     <View
-      testID="suit-light-cloth"
+      testID="light-cloth"
       style={[styles.at, styles.clip, { ...boxStyle(cloth), borderTopLeftRadius: cloth.corner, borderTopRightRadius: cloth.corner }]}
     >
-      <Animated.View testID="cloth-light" style={[StyleSheet.absoluteFill, poolOf(FeltGradients[id][0], { x: pile.x - cloth.x, y: pile.y - cloth.y }, cloth.w), round]} />
-      <Animated.Image testID="suit-light" source={SUIT_LIGHT_ART[id]()} resizeMode="stretch" fadeDuration={0} style={[styles.at, box, under]} {...a11yHidden()} />
+      <Animated.View testID="cloth-light" style={[styles.at, poolOf(lit, middle, cloth.w, POOL), round]} />
+      <Animated.View testID="pile-light" style={[styles.at, poolOf(lit, middle, cloth.w, NEAR), under]} />
       {pressed && <RoyalSuit suit={pressed} box={box} landing={landing} />}
     </View>
   );

@@ -1,11 +1,12 @@
 // tests/native/showClock.test.tsx — the one clock of a play's light: the lamps sink under a bomb's fall, are given back whole, and are nobody's in between.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, renderHook } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 import { makeMutable } from 'react-native-reanimated';
 import type { FlyDirection } from '@/components/seatLayout';
 import { useLamps } from '@/components/table/lamps';
 import { OVER, SHOWS, standingOf, type Cue } from '@/components/table/playShow';
-import { useShowClock } from '@/components/table/showClock';
+import { fallsOn, stopsFalling, useShowClock, type Falling } from '@/components/table/showClock';
 import { NO_LANDING } from '@/components/table/useFlightClock';
 import { setReduceFlashes } from '@/lib/accessibility';
 import { setMotion } from './harness/env';
@@ -23,7 +24,7 @@ async function table() {
     return [lamps.dip, lamps.swell, dark, pile, over, ...Object.values(lamps.own)].map((v) => v.get());
   };
   await pass(400);
-  const falls = (ms: number) => act(async () => result.current.falling.set({ key: 'thrown', rollMs: 0, force: 'bomb', height: 0, by: 'top', ms }));
+  const falls = (ms: number) => act(async () => result.current.falling.set({ key: 'thrown', rollMs: 0, force: 'bomb', height: 0, by: 'top', lies: { x: 400, y: 170, span: 150 }, ms }));
   const cloth = () => result.current.cloth.get();
   const cue = (of: Cue) => act(async () => result.current.cue(of, 'left'));
   return { landing, pass, lit, cloth, falls, cue, unmount };
@@ -84,6 +85,60 @@ describe("a play's light", () => {
     await unmount();
   });
 
+  it('hands over what a fall had darkened when it lands as another show', async () => {
+    const { landing, pass, lit, falls, unmount } = await table();
+    await act(async () => fireLanding(landing, { cards: 4, tier: 'bomb' }));
+    await pass(960);
+    await falls(-60);
+    expect(lit()[0]).toBe(1);
+    await act(async () => fireLanding(landing, { cards: 4, tier: 'bomb' }));
+    let was = lit()[0];
+    expect(was).toBeGreaterThan(0.8);
+    for (let ms = 0; ms < 240; ms += 16) {
+      await pass(16);
+      expect(was - lit()[0]).toBeLessThan(0.21);
+      was = lit()[0];
+    }
+    expect(was).toBe(0);
+    await unmount();
+  });
+
+  it('leaves the light to the newest throw when an older play comes to rest or goes', async () => {
+    const of = (key: string, ms: number): Falling => ({ key, rollMs: 0, force: 'bomb', height: 0, by: 'top', lies: { x: 0, y: 0, span: 0 }, ms });
+    const falling = makeMutable<Falling | null>(null);
+    fallsOn(falling, of('older', -20));
+    fallsOn(falling, of('newer', -200));
+    fallsOn(falling, of('older', OVER));
+    stopsFalling(falling, 'older');
+    expect(falling.get()).toEqual(of('newer', -200));
+    fallsOn(falling, of('newer', OVER));
+    expect(falling.get()?.ms).toBe(OVER);
+    stopsFalling(falling, 'newer');
+    expect(falling.get()).toBeNull();
+  });
+
+  it('takes no cue under a brighter play or while nothing is drawn, and says so', async () => {
+    const landing = makeMutable(NO_LANDING);
+    const { result, unmount } = await renderHook(() => useShowClock(landing, useLamps('right'), 'right'));
+    const cued = async () => {
+      let took = false;
+      await act(async () => void (took = result.current.cue('pass', 'left')));
+      return took;
+    };
+    expect(await cued()).toBe(true);
+    const seen = AppState.currentState;
+    AppState.currentState = 'background';
+    try {
+      expect(await cued()).toBe(false);
+    } finally {
+      AppState.currentState = seen;
+    }
+    await act(async () => fireLanding(landing, { cards: 4, tier: 'bomb' }));
+    await act(async () => void jest.advanceTimersByTime(48));
+    expect(await cued()).toBe(false);
+    await unmount();
+  });
+
   it('lights a taken trick and leaves a bomb its light', async () => {
     const { landing, pass, lit, cue, unmount } = await table();
     await cue('pass');
@@ -120,7 +175,7 @@ describe("a play's light", () => {
     expect(left()).toBe(kept);
     await act(async () => result.current.hurry(1));
     await pass(400);
-    expect(result.current.dark.get()).toBeGreaterThan(0.2);
+    expect(result.current.late.get()).toBeGreaterThan(0.9);
     await act(async () => result.current.hurry(0));
     await rerender({ lasts: [] });
     await pass(700);

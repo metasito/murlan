@@ -263,14 +263,14 @@ export const Handoff = {
 export const BombFx = {
   pieceCount: 14,
   /** Their radii: one in every `nearEvery` is near the eye. */
-  pieceSizes: [9, 11],
-  nearSizes: [16, 19],
+  pieceSizes: [10, 13],
+  nearSizes: [18, 23],
   nearEvery: 3,
   pieceLifeSec: [0.8, 1.25],
 } as const;
 
 /** A Joker's pieces: a bomb's in little. */
-export const JokerFx = { pieceCount: 7, sizes: [7, 10], lifeSec: [0.6, 0.85] } as const;
+export const JokerFx = { pieceCount: 7, sizes: [8, 12], lifeSec: [0.6, 0.85] } as const;
 
 /** A royal straight's own suit: `deep` in the cloth, `piece` as it flies. */
 const ROYAL_SUITS = {
@@ -280,7 +280,14 @@ const ROYAL_SUITS = {
   diamonds: { deep: '#C0140C', piece: '#EE2A1F' },
 } as const;
 /** A royal straight's pieces, of its own suit: `least` of them and `perCard` more, each `larger` by this share for every card over five. */
-export const RoyalFx = { least: 8, perCard: 2, sizes: [8, 13], larger: 0.05, lifeSec: [0.9, 1.4], suits: ROYAL_SUITS } as const;
+export const RoyalFx = { least: 8, perCard: 1.4, sizes: [10, 16], larger: 0.05, lifeSec: [0.9, 1.4], suits: ROYAL_SUITS } as const;
+
+/** The light that is held (components/table/moodLight.tsx). `last`: a seat's amber with one card left; `match`: the gold of who can win the match. `reach` is a share of the lamp's place, `rim` how far along the rim it runs either way, in the picture's units. `late`: the dark round a seat, or round the viewer's hand, and how far it stands open there. */
+export const MoodLook = {
+  last: { colour: '#FF9A24', reach: 0.42, rim: 165, stops: [[0, 0.72], [0.28, 0.56], [0.62, 0.2], [1, 0]] },
+  match: { colour: '#FFC84A', reach: 0.3, rim: 250, stops: [[0, 0.34], [0.4, 0.2], [0.75, 0.05], [1, 0]] },
+  late: { colour: '#050102', seat: [0.7, 0.8], hand: [0.72, 1.1], stops: [[0, 0], [0.4, 0], [0.72, 0.42], [1, 0.7]] },
+} as const;
 
 /** The light a play sends along the rim (components/table/playShow.ts): a red suit's own red, and a black one's the white of its cards. */
 export const RimLight = { steel: '#FFF4E2', gold: '#FFC84A', suits: { hearts: '#FF5A44', diamonds: '#FF5A44', spades: '#E6ECF7', clubs: '#E6ECF7' } } as const;
@@ -369,15 +376,15 @@ export const FeltGradients = {
   petrolio: ['#219482', '#197A6B', '#125F53', '#0B473E', '#062D28'],
 } as const;
 
-/** Per felt: its room and its cloth in the flat, under the table's picture while it loads, and the dust a card raises off it, which is also the tint of its light. */
+/** Per felt: its room and its cloth in the flat, under the table's picture while it loads, the dust a card raises off it, and `lit`, the cloth's own colour with a play's light on it. */
 export const TablePlain = {
-  verde:    { room: '#1C513A', cloth: '#1E6241', dust: '#C4E8CE' },
-  blu:      { room: '#1D2779', cloth: '#1D39B9', dust: '#C6D4FA' },
-  bordeaux: { room: '#5D1E31', cloth: '#9A1A3F', dust: '#F0CCD4' },
-  rosso:    { room: '#731608', cloth: '#9E2111', dust: '#F6D2BE' },
-  notte:    { room: '#212940', cloth: '#37455B', dust: '#CCD6E8' },
-  petrolio: { room: '#1B453C', cloth: '#106C58', dust: '#BFE9DF' },
-} as const satisfies Record<keyof typeof FeltGradients, { room: string; cloth: string; dust: string }>;
+  verde:    { room: '#1C513A', cloth: '#1E6241', dust: '#C4E8CE', lit: '#35B56E' },
+  blu:      { room: '#1D2779', cloth: '#1D39B9', dust: '#C6D4FA', lit: '#3D66FF' },
+  bordeaux: { room: '#5D1E31', cloth: '#9A1A3F', dust: '#F0CCD4', lit: '#D42A5C' },
+  rosso:    { room: '#731608', cloth: '#9E2111', dust: '#F6D2BE', lit: '#F03A18' },
+  notte:    { room: '#212940', cloth: '#37455B', dust: '#CCD6E8', lit: '#7390AC' },
+  petrolio: { room: '#1B453C', cloth: '#106C58', dust: '#BFE9DF', lit: '#22AF9B' },
+} as const satisfies Record<keyof typeof FeltGradients, { room: string; cloth: string; dust: string; lit: string }>;
 
 /** Card backs: one drawing, near black, each in its own tint from the middle to the edge, with its line in its ink. */
 export const CardBacks = {

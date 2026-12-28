@@ -203,11 +203,18 @@ export function stampedWord(t: number): { opacity: number; scale: number } {
   return { opacity, scale: 1 - 0.05 * Math.exp(-11 * rung) * Math.cos(28 * rung) };
 }
 
-/** A grand play's word `elapsedMs` after its landing: stamped down onto the cloth, held, and gone. `still` leaves only the fades. */
-export function playWordPose(elapsedMs: number, still: boolean): { opacity: number; scale: number } {
+/** How far off level a play's word lies, in degrees, how much farther aslant it falls, and how far it springs past its lean and its size. */
+const LEAN = { rest: -2.2, falls: -5, springs: 3, grows: 0.09 };
+
+/** A grand play's word `elapsedMs` after its landing: stamped down onto the cloth, where it springs a moment and lies a little aslant, held, and gone. `still` leaves only the fades. */
+export function playWordPose(elapsedMs: number, still: boolean): { opacity: number; scale: number; turn: number } {
   "worklet";
   const t = elapsedMs - WORD.lead;
-  if (t <= 0 || elapsedMs >= WORD.end) return { opacity: 0, scale: 1 };
-  const stamped = stampedWord(t);
-  return { opacity: Math.min(stamped.opacity, (WORD.end - elapsedMs) / WORD.out), scale: still ? 1 : stamped.scale };
+  if (t <= 0 || elapsedMs >= WORD.end) return { opacity: 0, scale: 1, turn: LEAN.rest };
+  const opacity = Math.min(1, t / WORD.in, (WORD.end - elapsedMs) / WORD.out);
+  if (still) return { opacity, scale: 1, turn: LEAN.rest };
+  if (t < WORD.stamp) return { opacity, scale: 1.4 - 0.4 * Math.pow(t / WORD.stamp, 2), turn: LEAN.rest + LEAN.falls * (1 - t / WORD.stamp) };
+  const rung = (t - WORD.stamp) / 1000;
+  const spring = Math.exp(-10 * rung) * Math.sin(26 * rung);
+  return { opacity, scale: 1 - LEAN.grows * spring, turn: LEAN.rest + LEAN.springs * spring };
 }

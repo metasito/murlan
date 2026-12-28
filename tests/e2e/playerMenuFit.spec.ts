@@ -78,7 +78,6 @@ test("the report's reasons are whole words in a dialog inside the window, and Ca
         }
       }
       await cancel.click();
-      await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
     }
   }

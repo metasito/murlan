@@ -151,6 +151,7 @@ import { HandGleam } from "@/components/table/handGleam";
 import { useShowClock } from "@/components/table/showClock";
 import { standingOf, type Cue } from "@/components/table/playShow";
 import { TableLamps } from "@/components/table/tableLamps";
+import { MoodLight } from "@/components/table/moodLight";
 import { ClothDark, ClothLight, TablePicture } from "@/components/table/tablePicture";
 import { refuses } from "@/components/table/floatModel";
 import { OpponentSeat, usePassedSeats } from "@/components/table/seats";
@@ -1162,10 +1163,10 @@ export function GameTable({
   const callsMatch = matchScore && !matchScore.single && !gameState.roundOver
     ? players.flatMap((p, seat) => ((matchScore.scores[isTeamMode ? (p.team ?? "") : p.id] ?? 0) + most >= matchScore.target ? [seatDirection(seat, viewerSeat, players.length)] : []))
     : [];
-  const show = useShowClock(landingSignal, lamps, lightOn, standingOf(gameState.roundOver ? [] : OPPONENT_SIDES.filter((side) => lasts.includes(side)), callsMatch));
+  const oneLeft = gameState.roundOver ? [] : OPPONENT_SIDES.filter((side) => lasts.includes(side));
+  const show = useShowClock(landingSignal, lamps, lightOn, standingOf(oneLeft, callsMatch));
   const lights = (of: Cue, by: FlyDirection) => {
-    show.cue(of, by);
-    effects.current?.cue(of, by);
+    if (show.cue(of, by)) effects.current?.cue(of, by);
   };
   const { swept } = trick;
   const litFor = useRef(swept);
@@ -1243,6 +1244,7 @@ export function GameTable({
             <TableLamps rim={layout.rim} places={layout.turnLight} lamps={lamps} on={lightOn} />
           </TablePicture>
           <ClothDark dark={show.dark} />
+          <MoodLight rim={layout.rim} places={layout.turnLight} lamps={lamps} lasts={oneLeft} match={callsMatch} on={lightOn} late={show.late} />
           <Hurry clock={countdown} tell={show.hurry} />
           <ClothLight rim={layout.rim} pile={anchors.pile} landing={landingSignal} show={show} armed={dropArmed} deal={deal} royal={grade?.suit ?? null} />
           <WhoStartsWords at={layout.turnWord.under} room={cloth.w * OPENING_ROOM} scale={furniture} who={linkDown || deal.dealing || noteUp ? null : opening} arriving={arrival ? standing : undefined} />
@@ -1638,7 +1640,7 @@ export function GameTable({
                 />
               )}
               </A11yVeil>
-              <HandGleam on={turnShown && !wentOut} w={layout.handWindow.w} h={handVisibleH(handCardH)} />
+              <HandGleam on={turnCalls && !wentOut} w={layout.handWindow.w} h={handVisibleH(handCardH)} />
               </Animated.View>
 
               {watched && viewer && (

@@ -20,7 +20,7 @@ import { Placing } from "@/components/PlaceMedal";
 import { useSettingsDoor } from "@/components/useSettingsDoor";
 import { SettingsSlot } from "@/components/menuSlots";
 import { useRoomMode } from "@/components/roomMode";
-import { Strip } from "@/components/parts/Strip";
+import { Strip, useStripH } from "@/components/parts/Strip";
 import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
 import { MedalWall } from "@/components/profile/MedalWall";
 import { ABREAST_UP_TO, Figured, NoRounds, Statistics } from "@/components/profile/Statistics";
@@ -49,11 +49,14 @@ const NUMBERS = "numbers";
 
 /** Under the player's card: their name and the key beside it. */
 const NAME_H = 56;
-/** The key to an account, small in the title row. */
-const SIGN_IN = { w: 176, words: 14 };
+/** The key to an account, small in the title row, and upright with one word on it. */
+const SIGN_IN = { w: 176, upright: 96, words: 14 };
 /** The three things beside the card, or under it upright. */
 const H = { rating: 60, figure: 84, form: 68 };
-const GROWN = 1.35;
+/** What stands in the place of the last two while no round has been played, upright. */
+const EMPTY_H = 320;
+/** How much larger they stand with the height for it, and how much smaller where the way to the account stands over them. */
+const GROWN = { least: 0.8, most: 1.35 };
 const BESIDE_H = H.rating + H.figure + H.form + 2 * Spacing.sm;
 /** The narrowest an upright window draws the card. */
 const CARD_LEAST = 84;
@@ -202,12 +205,12 @@ function AccountKey({ word, onPress }: { word: string; onPress: () => void }) {
 }
 
 /** The player themself: the card that turns, and the name they go by. */
-function Own({ username, drawn, page, onRename }: { username: string; /** The name the figure is drawn for. */ drawn: string; page: Page; onRename?: () => void }) {
+function Own({ username, drawn, page, under, onRename }: { username: string; /** The name the figure is drawn for. */ drawn: string; page: Page; /** How tall what stands under it upright is. */ under: number; onRename?: () => void }) {
   const { t } = useTranslation();
   const { cardBack } = useSettings();
   const text = useTextRoom();
   const { lying, w: room, h } = page;
-  const w = lying ? frameWidth(page, SHADE_H * text) : Math.max(CARD_LEAST, frameWidth({ w: room, h: h - BESIDE_H * text - Spacing.md }, NAME_H * text));
+  const w = lying ? frameWidth(page, SHADE_H * text) : Math.max(CARD_LEAST, frameWidth({ w: room, h: h - under - Spacing.md }, NAME_H * text));
   return (
     <View style={[styles.own, lying && { width: room, height: h, justifyContent: "center", alignSelf: "flex-start" }]}>
       <OwnCard name={drawn} back={cardBack} w={w} label={t("profile.turnCardA11yLabel")} />
@@ -273,6 +276,7 @@ function Profile() {
   const { user, loading } = useAuth();
   const reduceMotion = usePrefersReducedMotion();
   const text = useTextRoom();
+  const stripH = useStripH();
   const page = usePage();
 
   const room = useRoomMode();
@@ -300,7 +304,9 @@ function Profile() {
   const { lying, h } = laid;
   const w = lying ? page.slab : page.across;
   // Beside the card the three have its height, as far as that suits them; what else stands there takes from it.
-  const grown = lying && !unproved ? Math.max(1, Math.min(GROWN, (h - LIP - 2 * Spacing.sm) / ((BESIDE_H - 2 * Spacing.sm) * text))) : 1;
+  const accountH = unproved ? stripH + Spacing.sm : 0;
+  const beside = h - LIP - 2 * Spacing.sm - accountH;
+  const grown = lying ? Math.max(unproved ? GROWN.least : 1, Math.min(GROWN.most, beside / ((BESIDE_H - 2 * Spacing.sm) * text))) : 1;
   const entering = reduceMotion ? undefined : FadeIn.duration(Motion.duration.travel);
 
   const views = [
@@ -319,7 +325,7 @@ function Profile() {
     <Answered first={statsQuery} others={[ratingQuery, historyQuery]} has={stats !== undefined} says={{ loading: t("profile.statsLoadingA11yLabel"), title: t("profile.statsErrorTitle"), retry: t("profile.retryStatsA11yLabel") }}>
       {!(fresh && lying && h < RENAME_AIRY_H) && <RatingKey rating={ratingQuery.data} w={w} h={H.rating * text * grown} />}
       {fresh ? (
-        <NoRounds />
+        <Panel style={lying && h < RENAME_AIRY_H ? styles.emptyTight : styles.empty}><NoRounds /></Panel>
       ) : (
         stats && <KnownKey stats={stats} h={H.figure * text * grown} />
       )}
@@ -336,8 +342,8 @@ function Profile() {
             tabs={signedIn ? <Track views options={views} value={view} onChange={turnTo} a11yLabel={t("profile.title")} /> : undefined}
             right={
               signedOut ? (
-                <SlabKey label={t("profile.signedOutAction")} onPress={() => router.push("/auth")} style={styles.signIn}>
-                  <SlabText size={SIGN_IN.words} lines={2}>{t("profile.signedOutAction")}</SlabText>
+                <SlabKey label={t("profile.signedOutAction")} onPress={() => router.push("/auth")} style={{ width: page.lying ? SIGN_IN.w : SIGN_IN.upright, height: TOUCH_TARGET_MIN }}>
+                  <SlabText size={SIGN_IN.words} lines={2}>{t(page.lying ? "profile.signedOutAction" : "auth.tabLogin")}</SlabText>
                 </SlabKey>
               ) : undefined
             }
@@ -351,7 +357,7 @@ function Profile() {
         {look && <LookStage page={laid} />}
         {user && view === "me" && (
           <View style={lying ? [styles.beside, { minHeight: h }] : styles.under}>
-            <Own username={user.username} drawn={draft?.trim() || user.username} page={laid} onRename={draft === null ? () => setDraft(user.username) : undefined} />
+            <Own username={user.username} drawn={draft?.trim() || user.username} page={laid} under={(fresh ? H.rating + Spacing.sm + EMPTY_H : BESIDE_H) * text + accountH} onRename={draft === null ? () => setDraft(user.username) : undefined} />
             {draft !== null ? (
               // At once: what is still arriving on the web is hidden, and a field that is hidden takes no focus.
               <View style={[styles.board, lying && { width: w }]}>
@@ -403,7 +409,6 @@ const styles = StyleSheet.create({
   own: { alignItems: "center" },
   named: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, maxWidth: "100%", height: NAME_H },
   name: { flexShrink: 1 },
-  signIn: { width: SIGN_IN.w, height: TOUCH_TARGET_MIN },
   abreast: { flex: 1, flexDirection: "row", alignItems: "flex-start" },
   known: { flex: 1 },
   label: { ...Type.body, color: Colors.text },
@@ -413,6 +418,8 @@ const styles = StyleSheet.create({
   words: { flex: 1, alignItems: "flex-start", gap: Spacing.xxs },
   rating: { fontFamily: Font.title, fontSize: FontSize.hero, lineHeight: FontSize.hero, color: Colors.text, fontVariant: ["tabular-nums"] },
   medals: { flexDirection: "row", gap: Spacing.xs },
+  empty: { paddingHorizontal: Spacing.wide, paddingVertical: Spacing.xs },
+  emptyTight: { paddingHorizontal: Spacing.sm },
   rename: { padding: Spacing.wide, gap: Spacing.sm },
   tight: { padding: Spacing.sm, gap: Spacing.slim },
   actions: { flexDirection: "row", gap: Spacing.sm },

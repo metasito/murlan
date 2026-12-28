@@ -48,11 +48,11 @@ test("a seat whose high card is beaten flinches, less than from a bomb, and no o
 });
 
 test("a figure looks to the seat that is on move and down at the play on its own turn, a small way", () => {
-  assert.ok(glance("left", "right").x > 2 && glance("right", "left").x < -2);
+  assert.ok(glance("left", "right").x > 7 && glance("right", "left").x < -7);
   assert.ok(glance("left", "top").y < 0 && glance("left", "bottom").y > 0);
   assert.ok(glance("top", "bottom").y > 1 && Math.abs(glance("top", "pile").x) < 0.01);
   for (const side of ["left", "top", "right"] as const) {
     assert.deepEqual(glance(side, side), glance(side, "pile"));
-    for (const at of ["left", "top", "right", "bottom", "pile"] as const) assert.ok(Math.hypot(glance(side, at).x, glance(side, at).y) <= 3.5);
+    for (const at of ["left", "top", "right", "bottom", "pile"] as const) assert.ok(Math.abs(glance(side, at).x) <= 8 && Math.abs(glance(side, at).y) <= 2.601);
   }
 });

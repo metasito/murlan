@@ -1,4 +1,4 @@
-// Bakes the table's lights into assets/images/table/: the carved suit's, once per cloth and in the cloth's own light; the piece of every table a cloth is chosen by; and once for all of them
+// Bakes the table's lights into assets/images/table/: the piece of every table a cloth is chosen by; and once for all of them
 // each suit as a royal straight presses it in.
 //
 //   node scripts/bake-table-light.mjs
@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { FeltGradients, over, RoyalFx, TableLook } from "../lib/tokens.ts";
+import { FeltGradients, over, RoyalFx } from "../lib/tokens.ts";
 import { suitMarksPath } from "../components/cardFaceModel.ts";
 import { CLOTH_COPIES, GROOVE_PIXELS, SUIT_GLOW, TABLE_ART } from "../components/table/clothRect.ts";
 import { LOW_LAMP } from "../components/table/lampLight.ts";
@@ -16,8 +16,8 @@ const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "as
 const skiaRequire = createRequire(createRequire(import.meta.url).resolve("@shopify/react-native-skia/package.json"));
 const CK = await skiaRequire("canvaskit-wasm/bin/full/canvaskit.js")({ locateFile: (f) => skiaRequire.resolve(`canvaskit-wasm/bin/full/${f}`) });
 
-/** The suit as a swell of light in the cloth, at its own size with `SUIT_GLOW` round it for the light to run out in. */
-const SUIT = { w: 185, h: 199, pixels: 3, tint: 0.32, strength: 0.8, soft: 6.5 };
+/** The suit carved in the cloth, in the table's units. */
+const SUIT = { w: 185, h: 199 };
 
 /** A royal straight's suit laid into the cloth: lit along its foot, and under the shade of the cloth's edge at its head. */
 const INLAY = { lit: 0.16, deep: 0.45, edge: { wide: 9, soft: 3.5, strength: 0.55, down: 2.5 } };
@@ -56,15 +56,6 @@ function bakeSample(felt) {
   surface.getCanvas().drawColor(rgba("#000000", LOW_LAMP));
   return surface.makeImageSnapshot();
 }
-const bakeSuit = (lit) =>
-  onSuit(SUIT.pixels, (canvas, suit) => {
-    const { tint, strength, soft } = SUIT;
-    const light = new CK.Paint();
-    light.setAntiAlias(true);
-    light.setColor(rgba(over(lit, TableLook.lamp, tint), strength));
-    light.setMaskFilter(CK.MaskFilter.MakeBlur(CK.BlurStyle.Normal, soft, true));
-    canvas.drawPath(suit, light);
-  });
 
 const bakeInlay = (colour, of) =>
   onSuit(GROOVE_PIXELS, (canvas, suit, unit) => {
@@ -90,7 +81,6 @@ const rgba = (hex, a) => CK.Color(...[1, 3, 5].map((i) => parseInt(hex.slice(i, 
 for (const [of, { deep }] of Object.entries(RoyalFx.suits)) {
   writeFileSync(path.join(OUT, `royal_${of}.webp`), bakeInlay(deep, of).encodeToBytes(CK.ImageFormat.WEBP, 82));
 }
-for (const [felt, [lit]] of Object.entries(FeltGradients)) {
+for (const felt of Object.keys(FeltGradients)) {
   writeFileSync(path.join(OUT, `sample_${felt}.webp`), bakeSample(felt).encodeToBytes(CK.ImageFormat.WEBP, 92));
-  writeFileSync(path.join(OUT, `light_suit_${felt}.webp`), bakeSuit(lit).encodeToBytes(CK.ImageFormat.WEBP, 88));
 }

@@ -14,7 +14,8 @@ import { Enamel, Font, FontSize, IconSize, Opacity, Radius, Spacing, TEXT_FIT_MI
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback, type TapHaptic } from "@/lib/device/feedback";
 
-type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'ivory';
+/** `warning` leads to a question whose own key is the `danger`. */
+type Variant = 'primary' | 'secondary' | 'danger' | 'warning' | 'ghost' | 'ivory';
 /** `md` on a page, `sm` in a dialog and beside a line of words. */
 type Size = 'sm' | 'md';
 
@@ -42,7 +43,7 @@ interface MenuButtonProps {
 }
 
 /** Which enamel a button is made of. */
-const TONE = { primary: 'gold', danger: 'red', secondary: 'slab', ghost: 'slab', ivory: 'ivory' } as const satisfies Record<Variant, string>;
+const TONE = { primary: 'gold', danger: 'red', warning: 'redOff', secondary: 'slab', ghost: 'slab', ivory: 'ivory' } as const satisfies Record<Variant, string>;
 /** The enamels that shade from head to foot, with the light on their upper edge; the plain ones are `KeyFace`'s. */
 const SHADED = {
   slab: [Enamel.slab.lit, Enamel.slab.foot, Enamel.slab.lip],

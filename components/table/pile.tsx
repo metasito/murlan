@@ -35,8 +35,8 @@ import { beatenPose, cardLandsMs, flightAir, fieldSlots, flightPose, reachesPast
 import { a11yHidden } from "@/lib/a11y";
 import { landingPulsesFor } from "@/lib/device/moments";
 import { OVER, showMs, SHOWS } from "./playShow";
-import type { Falling } from "./showClock";
-import { AT_REST, flightSpec, inBackground, useFlightClock, type FlightClock, type FlightSpec, type LandingPayload, type LandingSignal } from "./useFlightClock";
+import { fallsOn, stopsFalling, type Falling } from "./showClock";
+import { NO_LANDING, AT_REST, flightSpec, inBackground, useFlightClock, type FlightClock, type FlightSpec, type LandingPayload, type LandingSignal } from "./useFlightClock";
 import { useLandingReaction } from "./useLandingReaction";
 import type { TableTimeline } from "./tableTimeline";
 import { designRect, pileCard, type GroupPose, type WobblePose } from "./cardRects";
@@ -221,6 +221,7 @@ function PlayGroup({ play, flight, role, leaving, beyond, sweep, sweepTop, hidde
   const by = play.dir;
   const leads = armed !== null && SHOWS[force][height].leadMs > 0 && !still && !spec.catchUp;
   const { contact } = spec;
+  const { x, y, span } = armed?.landing ?? NO_LANDING;
   const setsOut = leads && SHOWS[force][height].rolls ? cardLandsMs(contact, 0, spec.n, spec.catchUp, spec.native) : 0;
   useAnimatedReaction(
     () => {
@@ -229,11 +230,12 @@ function PlayGroup({ play, flight, role, leaving, beyond, sweep, sweepTop, hidde
       return t === AT_REST ? OVER : showMs(SHOWS[force][height], t, contact, setsOut);
     },
     (ms, was) => {
-      if (ms !== null && ms !== was) falling.set({ key: spec.key, rollMs: setsOut > 0 ? contact - setsOut : 0, force, height, by, ms });
+      if (ms !== null && ms !== was) fallsOn(falling, { key: spec.key, rollMs: setsOut > 0 ? contact - setsOut : 0, force, height, by, lies: { x, y, span }, ms });
     },
-    webDeps([clock, leads, force, height, by, contact, setsOut, spec, falling])
+    webDeps([clock, leads, force, height, by, x, y, span, contact, setsOut, spec, falling])
   );
-  useEffect(() => (leads ? () => falling.set(null) : undefined), [leads, falling]);
+  const { key: thrownAs } = spec;
+  useEffect(() => (leads ? () => stopsFalling(falling, thrownAs) : undefined), [leads, falling, thrownAs]);
 
   const beaten = role === "beaten";
   const buried = role === "buried";

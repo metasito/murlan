@@ -95,7 +95,7 @@ export function ChangePasswordDialog({ open, onClose }: Asked) {
               {...submitField}
               testID="input-new-password"
             />
-            {!errors.fields.newPassword && <Text style={styles.modalHint}>{rule}</Text>}
+            {!errors.any && <Text style={styles.modalHint}>{t("auth.passwordRuleShort", { min: PASSWORD_MIN })}</Text>}
 
             {errors.form && <FieldError text={errors.form} testID="change-password-error" />}
             </DialogBody>

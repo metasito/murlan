@@ -20,7 +20,7 @@ FONT = ROOT / "assets/fonts/Ionicons.subset.ttf"
 GLYPHMAP = "node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Ionicons.json"
 PEN = 1 / 10 - 1 / 16
 # All line, whatever the lack of "-outline" in their names says.
-LINES = {"arrow-forward", "refresh", "search", "swap-horizontal"}
+LINES = {"arrow-forward", "refresh", "swap-horizontal"}
 MARK = "Murlan heavy"
 
 font = TTFont(FONT)

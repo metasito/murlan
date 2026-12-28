@@ -22,4 +22,7 @@ test("a page that stalls picks its burst up where it was", () => {
   const { live } = scene.s;
   stepBurst(scene, 4000);
   assert.equal(scene.s.live, live);
+  assert.ok(scene.bands.length > 0 && scene.rim.some((v, i) => i % 4 === 3 && v > 0));
+  for (let ms = 0; ms < 3000; ms += 16) stepBurst(scene, 16);
+  assert.equal(burstIdle(scene), true);
 });

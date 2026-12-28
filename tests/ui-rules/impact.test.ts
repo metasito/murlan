@@ -291,10 +291,11 @@ describe("a grand play's word", () => {
     const held = playWordPose(800, false);
     assert.equal(held.opacity, 1);
     assert.ok(Math.abs(held.scale - 1) < 0.001);
+    assert.ok(held.turn < -1.5 && held.turn > -3, `it lies ${held.turn} degrees aslant`);
   });
 
   test("less motion keeps the word and drops the stamp", () => {
-    for (let ms = 0; ms <= Motion.landing.word.end; ms++) assert.equal(playWordPose(ms, true).scale, 1);
+    for (let ms = 0; ms <= Motion.landing.word.end; ms++) assert.deepEqual([playWordPose(ms, true).scale, playWordPose(ms, true).turn], [1, playWordPose(0, true).turn]);
     assert.equal(playWordPose(800, true).opacity, 1);
   });
 });

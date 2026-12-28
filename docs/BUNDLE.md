@@ -6,7 +6,7 @@ Regenerate with `node scripts/bundle-report.mjs > docs/BUNDLE.md` after adding/r
 
 ## Assets (`assets/`)
 
-Total: **15.02 MB** across 400 files.
+Total: **14.79 MB** across 394 files.
 
 | File | Size |
 |---|---|
@@ -26,8 +26,8 @@ Total: **15.02 MB** across 400 files.
 | assets/images/table/sharp/head_large_blu.webp | 124.4 KB |
 | assets/images/table/sharp/head_large_bordeaux.webp | 121.8 KB |
 | assets/images/table/sharp/head_large_petrolio.webp | 121.1 KB |
+| assets/images/table/pieces.webp | 118.6 KB |
 | assets/images/table/sharp/head_large_verde.webp | 118.4 KB |
-| assets/images/table/pieces.webp | 116.1 KB |
 | assets/images/table/sharp/head_large_notte.webp | 109.5 KB |
 | assets/images/home/opening.webp | 107.4 KB |
 | assets/images/home/room_passAndPlay.webp | 107.0 KB |
@@ -88,18 +88,12 @@ Total: **15.02 MB** across 400 files.
 | assets/images/home/large/room_online.webp | 42.3 KB |
 | assets/images/home/large/front_online.webp | 42.2 KB |
 | assets/images/home/large/front_friends.webp | 42.2 KB |
-| assets/images/table/light_suit_rosso.webp | 41.8 KB |
 | assets/images/home/large/front_bots.webp | 41.5 KB |
-| assets/images/table/light_suit_blu.webp | 41.4 KB |
-| assets/images/table/light_suit_verde.webp | 41.2 KB |
 | assets/images/room/large/bots_tall.webp | 41.0 KB |
-| assets/images/table/light_suit_bordeaux.webp | 40.9 KB |
-| assets/images/table/light_suit_petrolio.webp | 40.7 KB |
 | assets/images/room/friends_mid.webp | 40.5 KB |
 | assets/images/room/large/bots_mid.webp | 40.4 KB |
 | assets/images/room/friends_wide.webp | 40.0 KB |
 | assets/images/room/bots_wide.webp | 39.8 KB |
-| assets/images/table/light_suit_notte.webp | 39.8 KB |
 | assets/images/room/large/friends_mid.webp | 39.6 KB |
 | assets/images/room/bots_mid.webp | 39.3 KB |
 | assets/images/home/room_bots.webp | 38.9 KB |
@@ -159,7 +153,7 @@ Total: **15.02 MB** across 400 files.
 | assets/images/table/large/lit_bot_crown_right.webp | 19.8 KB |
 | assets/images/table/large/lit_bot_crown_left.webp | 19.6 KB |
 | assets/images/table/large/bust_top.webp | 19.6 KB |
-| assets/fonts/Ionicons.subset.ttf | 19.4 KB |
+| assets/fonts/Ionicons.subset.ttf | 19.2 KB |
 | assets/images/table/bomb_en.webp | 18.9 KB |
 | assets/images/table/large/lit_person_horns_right.webp | 18.6 KB |
 | assets/images/cards/large/back_smeraldo.webp | 18.4 KB |
@@ -413,7 +407,7 @@ Total: **15.02 MB** across 400 files.
 
 ## Production dependencies (installed size in `node_modules/`)
 
-Total: **127.09 MB** across 50 declared dependencies.
+Total: **127.10 MB** across 50 declared dependencies.
 
 | Package | Installed size |
 |---|---|

@@ -75,6 +75,20 @@ describe('a quickmatch request', () => {
     await act(async () => view.unmount());
   });
 
+  it('says one thing at a time: once the server is known not to answer, not that players are looked for', async () => {
+    const view = await mount();
+    await act(async () => socket().drop('transport close'));
+    const pass = (ms: number) => act(async () => void (await jest.advanceTimersByTimeAsync(ms)));
+    await pass(Reading.notice - 100);
+    await pickOneVsOne();
+    expect(searching()).toBe(true);
+    await pass(200);
+    expect(screen.getByRole('alert')).toHaveTextContent(en['home.serverSilent']);
+    expect(searching()).toBe(false);
+    expect(screen.getByRole('button', { name: en['common.cancel'] })).toBeTruthy();
+    await act(async () => view.unmount());
+  });
+
   it('is not offered past a server that does not answer: that is said, and asked anew', async () => {
     const view = await mount();
     await act(async () => socket().drop('transport close'));

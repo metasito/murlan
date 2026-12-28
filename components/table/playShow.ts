@@ -6,7 +6,7 @@
 import type { FlyDirection } from "../seatLayout.ts";
 import type { ImpactTier } from "../impact.ts";
 import type { PlayHeight } from "../../lib/playGrade";
-import { glintRun, LAMP_SIDES } from "./lampLight.ts";
+import { glintRun, LAMP_SIDES, RIM_RUN as WHOLE } from "./lampLight.ts";
 import { CLOSES_MS, FLIES_MS } from "./trick.ts";
 import { Motion } from "../../lib/tokens.ts";
 
@@ -221,7 +221,7 @@ export function lampsEased(next: Told, was: Told, sinceMs: number): Told {
 
 /** What the light says for as long as it is so: `dark`, how much darker the table lies; `own`, what each seat's lamp keeps. */
 export interface Standing { dark: number; own: Readonly<Record<FlyDirection, number>> }
-const CALLED = { last: 0.65, match: 0.55, dark: 0.2 };
+const CALLED = { last: 0.65, match: 0.6, dark: 0.26 };
 /** `lasts`: who holds one card. `match`: who can win the match with this round, for whom the table draws in. */
 export function standingOf(lasts: readonly FlyDirection[], match: readonly FlyDirection[]): Standing {
   const own = { bottom: 0, right: 0, top: 0, left: 0 };
@@ -229,9 +229,9 @@ export function standingOf(lasts: readonly FlyDirection[], match: readonly FlyDi
   for (const side of lasts) own[side] = CALLED.last;
   return { dark: match.length > 0 ? CALLED.dark : 0, own };
 }
-/** The table going dark with a turn's last seconds, one step a second. */
-const HURRY = { from: 5, step: 0.055 };
-export const hurryDark = (secondsLeft: number): number => (secondsLeft <= 0 ? 0 : Math.max(0, HURRY.from + 1 - secondsLeft) * HURRY.step);
+/** How far the light has drawn in round who has to move, 0 to 1: one step a second over a turn's last five. */
+const HURRY = { from: 5, first: 0.4, step: 0.15 };
+export const drawnIn = (secondsLeft: number): number => (secondsLeft <= 0 || secondsLeft > HURRY.from ? 0 : HURRY.first + (HURRY.from - secondsLeft) * HURRY.step);
 
 /** How much darker than its own rest the whole table is with every lamp sunk. */
 const DEEPER = 0.3;
@@ -240,9 +240,6 @@ export function clothDark({ dip, swell }: Told): number {
   return DEEPER * dip * Math.max(0, 1 - swell);
 }
 
-/** Steps of light a run lays along the whole rim. */
-const STEPS = 36;
-const WHOLE = glintRun("bottom", "top").from;
 const seatOn = (side: FlyDirection): number => {
   "worklet";
   return glintRun(side, "top").from;
@@ -251,9 +248,9 @@ const seatOn = (side: FlyDirection): number => {
 /** How far off to either side the light sets out to the seat over the pile. */
 const TO_TOP = 170;
 
-interface Leg { from: number; dir: 1 | -1; far: number }
+export interface Leg { from: number; dir: 1 | -1; far: number }
 
-function legsOf(way: RimRun["way"], by: FlyDirection): readonly Leg[] {
+export function legsOf(way: RimRun["way"], by: FlyDirection): readonly Leg[] {
   "worklet";
   const seat = by === "bottom" ? 0 : seatOn(by);
   if (way === "round") return [{ from: 0, dir: 1, far: WHOLE }];
@@ -269,27 +266,50 @@ function legsOf(way: RimRun["way"], by: FlyDirection): readonly Leg[] {
   return [{ from: seat, dir: 1, far: WHOLE - seat }, { from: seat, dir: -1, far: seat }];
 }
 
-/** How far each step's light reaches either way along the rim, in the picture's units: into the next. */
-export const rimStepLength = (few: boolean): number => {
+/** How far along the rim a run's light takes to come up, at its head, at the ends of its way and at the rim's own two. */
+const SOFT = 58;
+const smooth = (k: number): number => {
   "worklet";
-  return (1.4 * WHOLE) / (few ? STEPS / 2 : STEPS);
+  const c = Math.min(1, Math.max(0, k));
+  return c * c * (3 - 2 * c);
+};
+const wayOf = (run: RimRun, legs: readonly Leg[]): number => {
+  "worklet";
+  return Math.max(...legs.map((leg) => leg.far)) * run.reach;
+};
+/** How a run picks up its pace: what goes to a seat, as a taken trick's cards do. */
+const paceOf = (run: RimRun): number => {
+  "worklet";
+  return run.way === "to" ? 1.5 : 1;
+};
+/** When a run's head has come `far` along its way, after it set out. */
+const passesMs = (run: RimRun, far: number, longest: number): number => {
+  "worklet";
+  return run.runMs * (far / longest) ** (1 / paceOf(run));
 };
 
-export interface RimStep { s: number; atMs: number; light: number }
-
-/** The light a run lays along the rim: where along it (`rimAt`), when after contact each step comes on, and how strong it is. `few`: half as many, for a phone that runs late. */
-export function rimSteps(run: RimRun, by: FlyDirection, few = false): RimStep[] {
+/** When a run's last light is out, after contact. */
+export function bandEnds(run: RimRun, legs: readonly Leg[]): number {
   "worklet";
-  const gap = WHOLE / (few ? STEPS / 2 : STEPS);
-  const legs = legsOf(run.way, by);
-  const longest = Math.max(...legs.map((leg) => leg.far)) * run.reach;
-  const out: RimStep[] = [];
+  const longest = wayOf(run, legs);
+  return run.fromMs + passesMs(run, longest + SOFT, longest) + run.staysMs;
+}
+
+/** How bright a run has the rim at `s` along it (`rimAt`), `ms` after contact: up as its head comes by, and sinking behind it. */
+export function bandLight(run: RimRun, legs: readonly Leg[], s: number, ms: number): number {
+  "worklet";
+  const longest = wayOf(run, legs);
+  let light = 0;
   for (const { from, dir, far } of legs) {
-    // What goes to a seat ends on it.
-    for (let d = run.way === "to" ? far % gap : gap / 2; d <= Math.min(far, longest) + 1e-6; d += gap) {
-      const k = d / longest;
-      out.push({ s: from + dir * d, atMs: run.fromMs + run.runMs * (run.way === "to" ? Math.sqrt(k) : k), light: run.light * (run.reach < 1 ? 1 - k * k : 1) });
-    }
+    const d = dir * (s - from);
+    const end = Math.min(far, longest);
+    const off = Math.max(0, -d, d - end);
+    if (off >= SOFT) continue;
+    const k = Math.min(end, Math.max(0, d)) / longest;
+    const head = longest * (Math.max(0, ms - run.fromMs) / run.runMs) ** paceOf(run);
+    const since = ms - run.fromMs - passesMs(run, k * longest + SOFT, longest);
+    const left = 1 - Math.min(1, Math.max(0, since) / run.staysMs);
+    light = Math.max(light, smooth((head - k * longest) / SOFT) * left ** 1.6 * smooth(1 - off / SOFT) * (run.reach < 1 ? 1 - k * k : 1));
   }
-  return out;
+  return run.light * light * smooth(Math.min(s, WHOLE - s) / SOFT);
 }

@@ -199,7 +199,7 @@ describe('the account controls', () => {
   it('state the new password rule, and put a refusal of it in its place', async () => {
     const refusal = { code: 'PASSWORD_TOO_SHORT', message: '', params: { min: PASSWORD_MIN } };
     route('POST', '/api/auth/change-password', { status: 400, body: { ...refusal, fields: { newPassword: refusal } } });
-    const rule = t('auth.passwordRule', { min: PASSWORD_MIN });
+    const rule = t('auth.passwordRuleShort', { min: PASSWORD_MIN });
     const view = await show([]);
     await openAccount(view);
     await fireEvent.press(view.getByLabelText(t('profile.changePasswordAction')));

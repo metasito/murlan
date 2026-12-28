@@ -123,7 +123,8 @@ export function HelpKeys({ page, rows, foot, onTutorial }: { page: Page; rows: r
       <View style={styles.whose}>
         <CardFan cards={FAN} w={w} h={fan} />
         <MenuButton
-          label={t("settings.tutorialAgain")}
+          label={t("tutorial.headerTitle")}
+          accessibilityLabel={t("settings.tutorialAgain")}
           onPress={onTutorial}
           icon={<Ionicons name="school" size={IconSize.m} color={Colors.actionInk} {...a11yHidden()} />}
           style={{ width: w }}

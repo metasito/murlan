@@ -61,9 +61,9 @@ function Stamp({ word, at, landing, elapsed }: { word: Stamped; at: WordPlace; l
   const h = w / aspect;
   const { centreX } = at;
   const style = useAnimatedStyle(() => {
-    const { opacity, scale } = playWordPose(elapsed.value, reduceMotion);
+    const { opacity, scale, turn } = playWordPose(elapsed.value, reduceMotion);
     const { x, span } = landing.value;
-    return { opacity: landedWord(landing.value) === word ? opacity : 0, transform: [{ translateX: counted ? x + span / 2 + (COUNT.past - 0.5) * w - centreX : 0 }, ...evenly(scale)] };
+    return { opacity: landedWord(landing.value) === word ? opacity : 0, transform: [{ translateX: counted ? x + span / 2 + (COUNT.past - 0.5) * w - centreX : 0 }, { rotate: `${counted ? 0 : turn}deg` }, ...evenly(scale)] };
   });
   const { asked, missing, onError, onLoad } = usePicture(art());
   const name = typeof word === "number" ? (counted ? `${word}` : `${t(COMBO_NAME_KEYS.straight)} ${word}`) : t(COMBO_NAME_KEYS[word]);
