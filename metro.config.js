@@ -84,9 +84,9 @@ if (WEB_EXPORT) {
   // to the minifier, all read alike, and gzip packs both loads some 4% smaller.
   config.transformer.unstable_disableNormalizePseudoGlobals = true;
   config.transformer.minifierPath = require.resolve("./scripts/metro/minify");
-  // Every browser the page serves reads ES2020; terser otherwise writes for ES5.
+  // Every browser the page serves reads ES2020, and the page says it is UTF-8; terser otherwise writes for ES5, and Metro has it escape every accent.
   const { minifierConfig } = config.transformer;
-  config.transformer.minifierConfig = { ...minifierConfig, ecma: 2020, compress: { ...minifierConfig.compress, passes: 3 } };
+  config.transformer.minifierConfig = { ...minifierConfig, ecma: 2020, output: { ...minifierConfig.output, ascii_only: false }, compress: { ...minifierConfig.compress, passes: 3 } };
 }
 
 // Opened by a development or an e2e build alone (lib/captureRoute.ts), and in the table's file with all its states.

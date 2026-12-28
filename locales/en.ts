@@ -461,6 +461,7 @@ export const en = {
 
   // -------------------------------------------------------------- gameTable.*
   "gameTable.seatReconnecting": "{{username}} is coming back",
+  "gameTable.loadFailedTitle": "The table didn't load",
   "gameTable.rotateTitle": "Turn your device sideways",
   "gameTable.rotateBody": "The table needs the long edge.",
   "gameTable.rotateUnlockBody": "If it stays upright, switch off your phone's rotation lock.",
