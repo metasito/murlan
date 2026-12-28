@@ -304,6 +304,21 @@ test("resuming again after a move goes back to the live table, not the save the 
   await unmount(r);
 });
 
+test("a match the device cannot save plays on, and the player is told so", async () => {
+  await AsyncStorage.setItem(OFFLINE_SAVE_KEY, freeLeadSave());
+  const setItem = jest.mocked(AsyncStorage.setItem);
+  const stores = setItem.getMockImplementation();
+  setItem.mockRejectedValue(new Error("QuotaExceededError"));
+  const r = await mount();
+  await waitFor(() => expect(textOf(r, "saved")).toBe("true"));
+  await press(r, "resume");
+  await waitFor(() => expect(textOf(r, "notice")).toBe(t("offlineGame.saveFailedTitle")));
+  await press(r, "playFirst");
+  expect(textOf(r, "hand")).toBe("1");
+  setItem.mockImplementation(stores!);
+  await unmount(r);
+});
+
 // GameTable mounts a restored table at rest; a live one it remounts would throw its last play and deal again.
 test("resuming the live table mounts it at rest", async () => {
   await AsyncStorage.setItem(OFFLINE_SAVE_KEY, freeLeadSave());

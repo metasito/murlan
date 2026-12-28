@@ -195,6 +195,8 @@ export const it: Record<keyof typeof en, string> = {
   "settings.guest": "Ospite",
   "settings.noAccount": "Senza account",
   "settings.signInWhy": "Con un account giochi online, ritrovi gli amici e tieni le tue medaglie.",
+  "settings.saveFailedTitle": "Impostazioni non salvate",
+  "settings.saveFailedBody": "Forse la memoria del dispositivo è piena.",
   "settings.signIn": "Accedi o registrati",
   "settings.signedIn": "Account attivo",
   "settings.closeA11yLabel": "Chiudi impostazioni",
@@ -495,6 +497,8 @@ export const it: Record<keyof typeof en, string> = {
   "gameTable.roundFinished": "Hai chiuso {{position}}",
   "gameTable.roundPointsA11yLabel_one": "{{count}} punto in questa smazzata, {{total}} in totale",
   "gameTable.roundPointsA11yLabel_other": "{{count}} punti in questa smazzata, {{total}} in totale",
+  "gameTable.medalsWon_one": "Nuova medaglia",
+  "gameTable.medalsWon_other": "{{count}} nuove medaglie",
   "gameTable.a11yMatchOver": "Partita finita.",
   "gameTable.a11yEmptyTable": "Nessuna carta sul tavolo.",
   "gameTable.a11yYouPlayed": "Hai giocato {{label}}.",
@@ -562,6 +566,8 @@ export const it: Record<keyof typeof en, string> = {
   "offlineGame.saveDiscardedBody": "Dopo un aggiornamento la partita offline in corso non si può riprendere.",
   "offlineGame.resumeUnavailableBody": "La tua partita offline in sospeso non è più disponibile.",
   "offlineGame.saveNewerBody": "La partita salvata è stata creata da una versione più recente di Murlan. Aggiorna l’app per riprenderla: nel frattempo è al sicuro.",
+  "offlineGame.saveFailedTitle": "Partita non salvata",
+  "offlineGame.saveFailedBody": "Forse la memoria è piena. Non chiudere Murlan.",
 
   // -------------------------------------------------------------- onlineGame.*
   "onlineGame.reconnecting": "Riconnessione…",

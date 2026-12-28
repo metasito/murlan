@@ -77,6 +77,7 @@ import { matchPieces, tableRng, type ParticleEmitter } from "@/components/table/
 import { useRoomMode } from "@/components/roomMode";
 import { LeavingRoom, useArrival, useStanding, useTableRise, useTableSinking, type Leaving } from "@/components/table/arrival";
 import { MatchBoard, MatchRoom, warmMatchBoard, type MatchBoardActions, type MatchRating, type RowFigures, type Seated } from "@/components/table/matchBoard";
+import { MedalsWon } from "@/components/table/medalsWon";
 import { RoundPodium, seatOutOf, standsOf, useMakesWay, usePodium, warmPodium, type Stands } from "@/components/table/roundPodium";
 import { PODIUM_FROM } from "@/components/table/roundPodiumModel";
 import { matchEndingOnsets } from "@/lib/timeline/matchEnding";
@@ -258,6 +259,8 @@ export interface GameTableProps {
   /** Present where a match ends on the table: the score pill becomes the board, with these. */
   matchActions?: MatchBoardActions;
   matchRating?: MatchRating;
+  /** The achievements the viewer has just unlocked, said once the round's or the match's ending has been (online only). */
+  unlocked?: readonly string[];
   /** Seat the table is drawn from. Always rendered at the bottom. */
   viewerSeat: number;
   /**
@@ -360,6 +363,7 @@ export function GameTable({
   matchScore,
   matchActions,
   matchRating,
+  unlocked,
   viewerSeat,
   spectating = false,
   hand = "faces",
@@ -1291,6 +1295,17 @@ export function GameTable({
               wayBack && <LeftTable {...wayBack} at={layout.slab} scale={furniture} veil={behindVeil} />
             )}
           </View>
+        )}
+
+        {unlocked && unlocked.length > 0 && (podiumNow || matchOnTable) && (
+          <MedalsWon
+            ids={unlocked}
+            podium={podiumNow?.note}
+            layout={layout}
+            ending={podiumNow ? roundEnding.clock : matchEnding.clock}
+            givesWay={noteUp && podiumNow !== null}
+            veil={behindVeil}
+          />
         )}
 
         {podium && <RoundPodium podium={podium} seats={layout.seats} clock={roundEnding.clock} veil={behindVeil} />}

@@ -170,6 +170,8 @@ interface OnlineGameContextValue {
   roundRecorded: boolean;
   /** Each rated seat's standing after the round just played, by user id; empty when it rated nobody. */
   ratingsAfter: Record<string, RatingAfter>;
+  /** The achievements the viewer has unlocked since the last deal. */
+  unlocked: readonly string[];
   matchState: OnlineMatchState;
   exchangeAnnouncing: boolean;
   exchangeAnnounceData: ExchangeAnnounceData | null;
@@ -298,6 +300,7 @@ type MatchSlice = Pick<
   | "ratingDeltas"
   | "roundRecorded"
   | "ratingsAfter"
+  | "unlocked"
   | "rematchVoteState"
   | "endMatchVoteState"
   | "voteRematch"
@@ -373,6 +376,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
   const [ratingDeltas, setRatingDeltas] = useState<Record<string, number>>({});
   const [roundRecorded, setRoundRecorded] = useState(false);
   const [ratingsAfter, setRatingsAfter] = useState<Record<string, RatingAfter>>({});
+  const [unlocked, setUnlocked] = useState<readonly string[]>([]);
   const [matchState, setMatchState] = useState<OnlineMatchState>(INITIAL_MATCH);
   const [rejoinFailed, setRejoinFailed] = useState(false);
   const [leftTable, setLeftTableState] = useState<SeatLoss | null>(null);
@@ -496,6 +500,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     setRatingDeltas({});
     setRoundRecorded(false);
     setRatingsAfter({});
+    setUnlocked([]);
   }, [rejoin, setLeftTable]);
 
   /** The table this client is at. Its room and its state come in either order. */
@@ -714,6 +719,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       setGameState(state);
       if (!sameResults) setRematchVoteState(null);
       if (!state.roundOver) setPlacementPointsCurrent(false);
+      if (!state.roundOver && prev?.roundOver) setUnlocked([]);
 
       // Held between rounds too: only `game:round_over` says the match ended, and it follows this
       // state, so results re-sent must not take back what it said.
@@ -892,6 +898,10 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
 
     const onAwaySummary = (summary: AwaySummary) => showNotification(awaySummaryNotice(summary));
 
+    // A rejoin hears the same ones again, and an unlock is once for ever.
+    const onUnlocked = ({ achievementIds }: { achievementIds: string[] }) =>
+      setUnlocked((cur) => (achievementIds.every((id) => cur.includes(id)) ? cur : [...new Set([...cur, ...achievementIds])]));
+
     const onPlayerDisconnected = (
       payload: ServerPayload & { userId: string; seatIndex?: number | null }
     ) => {
@@ -985,6 +995,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     socket?.on("game:player_left", onPlayerLeft);
     socket?.on("game:seat_bot_takeover", onSeatBotTakeover);
     socket?.on("game:away_summary", onAwaySummary);
+    socket?.on("game:achievements_unlocked", onUnlocked);
     socket?.on("game:player_disconnected", onPlayerDisconnected);
     socket?.on("game:player_reconnected", onPlayerReconnected);
     socket?.on("game:rejoin_failed", onRejoinFailed);
@@ -1008,6 +1019,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       socket?.off("game:player_left", onPlayerLeft);
       socket?.off("game:seat_bot_takeover", onSeatBotTakeover);
       socket?.off("game:away_summary", onAwaySummary);
+      socket?.off("game:achievements_unlocked", onUnlocked);
       socket?.off("game:player_disconnected", onPlayerDisconnected);
       socket?.off("game:player_reconnected", onPlayerReconnected);
       socket?.off("game:rejoin_failed", onRejoinFailed);
@@ -1274,12 +1286,13 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       ratingDeltas,
       roundRecorded,
       ratingsAfter,
+      unlocked,
       rematchVoteState,
       endMatchVoteState,
       voteRematch,
       voteToEndMatch,
     }),
-    [matchState, cumulativeScores, placementPoints, placementPointsCurrent, ratingDeltas, roundRecorded, ratingsAfter, rematchVoteState, endMatchVoteState, voteRematch, voteToEndMatch]
+    [matchState, cumulativeScores, placementPoints, placementPointsCurrent, ratingDeltas, roundRecorded, ratingsAfter, unlocked, rematchVoteState, endMatchVoteState, voteRematch, voteToEndMatch]
   );
 
   const exchangeValue = useMemo(

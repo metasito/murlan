@@ -212,6 +212,8 @@ export async function announceRejoin(
     // tally across a finished table re-sent.
     emitVoteState(rt.out.user(userId), game);
   }
+  const achievementIds = game.unlocked?.[userId];
+  if (achievementIds) rt.out.user(userId).emit("game:achievements_unlocked", { achievementIds });
   emitEndMatchVoteState(rt.out.user(userId), game);
   for (const other of Object.values(game.playerMap)) {
     const deadline = timerDeadline("disconnect", seatKey(roomId, other));

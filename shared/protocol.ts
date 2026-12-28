@@ -141,6 +141,11 @@ export interface ServerToClientEvents {
   "game:player_reconnected": (seat: MaybeSeated & ServerPayload) => void;
   /** To the reclaiming player alone, once the reclaim is applied, and only when something changed; it may arrive before that table's `game:state`. */
   "game:away_summary": (summary: AwaySummary) => void;
+  /**
+   * To the player alone, once the commit of the round that earned them lands: after `game:round_over`,
+   * and where that commit was retried, possibly in a later round. A rejoin before the next deal hears it again.
+   */
+  "game:achievements_unlocked": (unlocked: { achievementIds: string[] }) => void;
   "game:rejoin_failed": (refusal: RejoinRefusal) => void;
   "game:reaction": (reaction: { emoji: string } & Speaker) => void;
   /** Not a shape of `game:reaction`: a phrase is words, a reaction is an emoji. */
