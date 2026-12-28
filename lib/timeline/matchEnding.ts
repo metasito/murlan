@@ -25,7 +25,7 @@ export function matchEndingOnsets(rows: number): MatchOnsets {
     room: P.room,
     landed: P.frame + P.frameFor,
     live: P.actions + P.actionsFor,
-    settled: Math.max(P.cheer + P.cheerFor, P.gain + (rows - 1) * P.gainStep + P.countFor, P.rate + P.rateFor),
+    settled: Math.max(P.cheer + P.cheerFor, matchTakes(rows - 2) + P.takeFor, P.gain + (rows - 1) * P.gainStep + P.countFor, P.rate + P.rateFor),
   };
 }
 
@@ -78,8 +78,15 @@ export function matchRated(e: number): number {
   return easeOut(clamp01((e - P.rate) / P.rateFor));
 }
 
-/** When the winner takes in that they won, and the viewer beside them their own place. */
-export const MATCH_TAKES = { winner: P.smile, beside: P.beside + P.besideFor / 3 } as const;
+/** When the winner takes in that they won. */
+export const MATCH_TAKES = { winner: P.smile } as const;
+/** When the `at`th of the others to be dealt takes in their place, on their way to it. */
+export const matchTakes = (at: number): number => P.row + at * P.rowStep + P.rowFor / 2;
+/** Milliseconds since the `at`th of them stood there, negative before. */
+export function matchDealt(e: number, at: number): number {
+  "worklet";
+  return e - P.row - at * P.rowStep - P.rowFor;
+}
 
 /** The winner's hop, 0 before it and 1 once they stand again. */
 export function matchCheer(e: number): number {
@@ -91,12 +98,6 @@ export function matchCheer(e: number): number {
 export function matchMedal(e: number): number {
   "worklet";
   return e - P.medal;
-}
-
-/** The viewer's own portrait beside another's win, settled at 1. */
-export function matchBeside(e: number): number {
-  "worklet";
-  return easeOut(clamp01((e - P.beside) / P.besideFor));
 }
 
 /** The keys, which take a press only at 1. */

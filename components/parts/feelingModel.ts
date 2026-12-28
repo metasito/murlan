@@ -54,3 +54,8 @@ export function feelingOf(order: number, of: number): Exclude<Feeling, "champion
   if (order === of - 1) return "downcast";
   return order === 1 ? "content" : "shrug";
 }
+
+/** The same by `place` among all of them, 1 for the first: who shares the last of `places` is as downcast as one alone in it. */
+export function feelingAt(place: number, places: readonly number[]): Exclude<Feeling, "champion"> {
+  return feelingOf(place > 1 && place === Math.max(...places) ? places.length - 1 : place - 1, places.length);
+}

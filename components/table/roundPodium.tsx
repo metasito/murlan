@@ -1,14 +1,12 @@
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import { useAnimatedReaction, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { tableFontSize } from "@/components/cardFaceModel";
 import { stampedWord } from "@/components/impact";
 import { feelingOf, type Feeling } from "@/components/parts/feelingModel";
 import { botDifficultyOf, type Figure } from "@/components/parts/figureModel";
-import { FRAME_TALL } from "@/components/parts/Frame";
-import { Portrait, portraitPictures } from "@/components/parts/Portrait";
-import { OPPONENT_SIDES, SEAT_AWAY, type FlyDirection, type OpponentSide } from "@/components/seatLayout";
+import { portraitPictures } from "@/components/parts/Portrait";
+import { OPPONENT_SIDES, type FlyDirection, type OpponentSide } from "@/components/seatLayout";
 import type { Rect, TableLayout } from "@/components/tableLayout";
 import { a11yGroup, a11yHidden, A11yVeil } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -17,18 +15,15 @@ import type { PillRow } from "@/lib/game/scorePill";
 import { useTranslation } from "@/lib/i18n";
 import { positionLabel } from "@/lib/placement";
 import { webDeps } from "@/lib/platform";
-import { ROUND_STEPS, roundRowPop, roundRowTotal } from "@/lib/timeline/roundEnding";
-import { Colors, Enamel, Font, Layer, TableLook, withAlpha, type Team } from "@/lib/theme";
-import { TeamDot } from "@/components/TeamMark";
+import { ROUND_STEPS, roundRowPop } from "@/lib/timeline/roundEnding";
+import { Layer, type Team } from "@/lib/theme";
 import { vacatedOf } from "@/shared/protocol";
-import { MedalFace, medalPictures } from "./medal";
+import { medalPictures } from "./medal";
 import { SeatAwaySpoken } from "./notices/seatMarks";
 import { turnStyle } from "./arrivalModel";
 import { PODIUM, podiumAt, podiumClears, podiumGone, podiumLands, podiumPlace, podiumPose, podiumStamp, podiumWords, type PodiumPlace, type PodiumStand } from "./roundPodiumModel";
 import { fetchPictures } from "@/lib/pictures";
-import { TableText } from "./TableText";
-import { boxStyle } from "@/components/boxStyle";
-import { Slab } from "@/components/parts/Slab";
+import { Stand, StandPlate, StandPoints } from "./standing";
 import { evenly } from "@/lib/evenly";
 
 /** What a podium of `seats` is drawn from, fetched while the last cards are still being played: by the widest frame it can have on a table with furniture this large. */
@@ -197,75 +192,52 @@ function StandingPortrait({ who, seat, of, clock, window }: { who: Standing; sea
     return { opacity, transform: [...evenly(scale)] };
   });
   return (
-    <Animated.View testID="podium-portrait" style={[styles.at, { left: frame.x, top: frame.y, width: frame.w, height: frame.w * FRAME_TALL }, comes]}>
-      <View style={who.reconnecting && styles.dim}>
-        <Portrait name={who.name} look={who.look} difficulty={botDifficultyOf(who.name)} w={frame.w} takes={{ feeling: who.feeling, clock, from: podiumLands(order) }} />
-      </View>
-      <Animated.View style={[styles.at, { left: medal.x - frame.x, top: medal.y - frame.y }, stamped]}>
-        <MedalFace testID={who.mine && place < of ? "round-result-trophy" : "podium-medal"} place={place} seats={of} size={medal.w} />
-      </Animated.View>
-    </Animated.View>
+    <Stand
+      testID="podium-portrait"
+      medalID={who.mine && place < of ? "round-result-trophy" : "podium-medal"}
+      name={who.name}
+      look={who.look}
+      difficulty={botDifficultyOf(who.name)}
+      at={{ frame, medal }}
+      place={place}
+      of={of}
+      takes={{ feeling: who.feeling, clock, from: podiumLands(order) }}
+      comes={comes}
+      stamped={stamped}
+      dim={who.reconnecting}
+    />
   );
 }
-
-function Points({ row, target, order, mine, unit: u, clock }: { row: PillRow; target: number | undefined; order: number; mine: boolean; unit: number; clock: SharedValue<number> }) {
-  const { before, total: after } = row;
-  const [total, setTotal] = useState(before);
-  useAnimatedReaction(
-    () => roundRowTotal(clock.value, { before, total: after, order }, ROUND_STEPS),
-    (now, was) => {
-      if (now !== was) scheduleOnRN(setTotal, now);
-    },
-    webDeps([clock, before, after, order])
-  );
-  const pop = useAnimatedStyle(() => {
-    const k = roundRowPop(clock.value, order, ROUND_STEPS);
-    return { opacity: Math.min(1, k), transform: [...evenly(k)] };
-  });
-  const h = PODIUM.plate.points * u;
-  const small = [styles.number, mine ? styles.mineInk : styles.ink, { fontSize: tableFontSize(PODIUM.total, u), lineHeight: h }];
-  return (
-    <View style={[styles.points, { height: h, gap: GAP * u }]}>
-      <Animated.View style={pop}>
-        <TableText testID={mine ? "round-result-gain" : "podium-gain"} style={[styles.number, mine ? styles.mineInk : after === before ? styles.nothing : styles.gain, { fontSize: tableFontSize(PODIUM.gain, u), lineHeight: h }]}>{`+${total - before}`}</TableText>
-      </Animated.View>
-      <View style={styles.sum}>
-        <TableText testID={mine ? "round-result-total" : "podium-total"} style={small}>{`${total}`}</TableText>
-        {target !== undefined && <TableText style={small}>{`/${target}`}</TableText>}
-      </View>
-    </View>
-  );
-}
-
-const GAP = 7;
-const DOT = 9;
-/** How much of white a gain of nothing is written in. */
-const NOTHING = 0.8;
 
 function Plate({ group, target, unit: u, clock }: { group: Together; target: number | undefined; unit: number; clock: SharedValue<number> }) {
   const still = usePrefersReducedMotion();
   const { t, tn } = useTranslation();
-  const { plate: at, order, orders, mine, team, names, row, away } = group;
+  const { plate, order, orders, mine, team, names, row, away } = group;
   const places = orders.map((o) => positionLabel(o + 1, t)).join(" · ");
   const spoken = [names, team && t("lobby.team", { team }), t("seat.finishedA11yLabel", { position: places }), row && tn("gameTable.roundPointsA11yLabel", row.gain, { total: row.total })].filter(Boolean).join(". ");
   const shown = useAnimatedStyle(() => ({ opacity: podiumWords(clock.value, order, still) }));
-  const { plate } = PODIUM;
+  const pop = useAnimatedStyle(() => {
+    const k = roundRowPop(clock.value, order, ROUND_STEPS);
+    return { opacity: Math.min(1, k), transform: [...evenly(k)] };
+  });
   return (
-    <Animated.View testID={mine ? "podium-mine" : "podium-plate"} style={[styles.at, { ...boxStyle(at), paddingVertical: plate.padY * u, paddingHorizontal: (plate.wide / 3) * u }, shown]}>
-      {mine && <Slab of="ivory" k={u} corner={plate.radius} style={StyleSheet.absoluteFill} />}
-      <View {...a11yGroup(spoken)}>
-        <View {...a11yHidden()}>
-          <View style={[styles.names, { height: plate.name * u, gap: GAP * u }]}>
-            {team && <TeamDot team={team} size={DOT * u} />}
-            <TableText numberOfLines={1} style={[styles.name, mine ? styles.mineInk : styles.ink, { fontSize: tableFontSize(PODIUM.name, u) }]}>
-              {names}
-            </TableText>
-          </View>
-          {row && <Points row={row} target={target} order={order} mine={mine} unit={u} clock={clock} />}
+    <StandPlate
+      testID={mine ? "podium-mine" : "podium-plate"}
+      at={plate}
+      unit={u}
+      mine={mine}
+      team={team}
+      names={names}
+      shown={shown}
+      wrap={(said) => (
+        <View {...a11yGroup(spoken)}>
+          <View {...a11yHidden()}>{said}</View>
         </View>
-      </View>
-      {away && <SeatAwaySpoken username={away.username} returning={away.clock !== undefined} />}
-    </Animated.View>
+      )}
+      after={away && <SeatAwaySpoken username={away.username} returning={away.clock !== undefined} />}
+    >
+      {row && <StandPoints row={row} target={target} order={order} steps={ROUND_STEPS} mine={mine} unit={u} clock={clock} pop={pop} gainID={mine ? "round-result-gain" : "podium-gain"} totalID={mine ? "round-result-total" : "podium-total"} />}
+    </StandPlate>
   );
 }
 
@@ -300,15 +272,4 @@ export function seatOutOf(podium: Podium | null, side: OpponentSide | null, cloc
 
 const styles = StyleSheet.create({
   podium: { zIndex: Layer.moment, overflow: "hidden" },
-  at: { position: "absolute", justifyContent: "center" },
-  names: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
-  name: { flexShrink: 1, fontFamily: Font.tableBold, textAlign: "center" },
-  dim: { opacity: SEAT_AWAY },
-  points: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
-  sum: { flexDirection: "row" },
-  number: { fontFamily: Font.tableBold, fontVariant: ["tabular-nums"] },
-  ink: { color: TableLook.ivory },
-  mineInk: { color: Enamel.ivory.ink },
-  gain: { color: Colors.accentTextBright },
-  nothing: { color: withAlpha(Colors.white, NOTHING) },
 });
