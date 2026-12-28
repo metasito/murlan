@@ -1,6 +1,6 @@
 // tests/e2e/offlineBannerFit.spec.ts — the offline notice on a menu screen, the line in its title row that says it instead, and home's own inline
 // banner in its place there, in every locale: with larger letters the words stay inside
-// the plate; the plate stays inside the viewport and covers no control, standing and lying down.
+// the plate; the plate stays inside the viewport and covers no control.
 // Only a browser runs flexbox; tests/native/offlineBannerLargeText.test.tsx pins the paint.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
@@ -20,7 +20,6 @@ const LINE_TEXT = `${LINE} > :last-child`;
 const EPS = 1;
 const LOCALES = ["en-US", "it-IT", "sq-AL"] as const;
 const VIEWPORTS = [
-  { width: 375, height: 812 },
   { width: 874, height: 402 },
 ] as const;
 

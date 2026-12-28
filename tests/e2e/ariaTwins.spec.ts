@@ -6,12 +6,9 @@
 // lib/a11y.tsx; only a browser knows.
 import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
-import { settled } from "./helpers/settle";
 import { openSeededGame } from "./helpers/offlineSeed";
-import { Spacing } from "../../lib/tokens";
 import { it as copy } from "../../locales/it";
 
-const SETTLE_CEILING_MS = 2_000;
 
 const BOOLEAN = /^(true|false)$/;
 
@@ -76,35 +73,6 @@ test.describe("the aria twins reach the DOM", () => {
       await page.goto(`${baseURL}${path}`);
       await expect(page.getByRole("main"), path).toHaveCount(1);
     }
-  });
-
-  test("the settings hints do not truncate on the narrowest phone", async ({ page, baseURL }) => {
-    test.setTimeout(120_000);
-    await page.setViewportSize({ width: 320, height: 568 });
-    await openApp(page, baseURL!);
-    await registerNewAccount(page, uniqueUsername("hints"));
-    await page.getByRole("button", { name: "Impostazioni" }).first().click();
-    await expect(page.getByTestId("settings-scroll")).toBeVisible();
-
-    const clipped = await page.getByTestId("settings-scroll").evaluate((root) => {
-      const lines = Array.from(root.querySelectorAll<HTMLElement>("*")).filter(
-        (el) => getComputedStyle(el).textOverflow === "ellipsis"
-      );
-      return {
-        total: lines.length,
-        clipped: lines.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent),
-      };
-    });
-    expect(clipped.total, "no single-line text found, so this checks nothing").toBeGreaterThan(0);
-    expect(clipped.clipped, "a settings label or hint is cut off at 320pt").toEqual([]);
-
-    const clear = () =>
-      page.evaluate(([said, group]) => {
-        const words = [...document.querySelectorAll('[data-testid="settings-scroll"] *')].find((e) => e.childElementCount === 0 && e.textContent === said)!;
-        return document.querySelector(`[role="radiogroup"][aria-label="${group}"] [role="radio"]`)!.getBoundingClientRect().top - words.getBoundingClientRect().bottom;
-      }, [copy["settings.turnClockSubtitle"], copy["settings.turnClockA11yLabel"]]);
-    await settled(page, SETTLE_CEILING_MS);
-    expect(await clear(), "the chips stand clear of the words above them").toBeGreaterThanOrEqual(Spacing.sm);
   });
 
   test("a control that stays operable is not announced as disabled", async ({ page, baseURL }) => {

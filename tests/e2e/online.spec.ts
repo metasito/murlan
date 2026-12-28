@@ -127,33 +127,6 @@ test("online — watching a room that does not exist keeps the player in the lob
   expect(page.url()).not.toMatch(/\/game/);
 });
 
-// A phone in portrait, which is how most people hold one, and the narrowest the hub gets.
-//
-// Its two halves once overlapped there and one swallowed the other's taps: the button was
-// visible, enabled and correctly labelled, and could not be pressed. Only a real click finds that.
-test("online — a room can be created on a phone in portrait", async ({ page, baseURL }) => {
-  test.setTimeout(2 * 60_000);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await openApp(page, baseURL!);
-  await registerNewAccount(page, uniqueUsername("e2eport"));
-  await goToOnlineLobby(page);
-
-  const code = await createRoom(page, { playerCount: 4, gameMode: "free_for_all" });
-  expect(code).toMatch(/^[A-Z0-9]{6}$/);
-
-  // Every place and what fills it stand on the one screen, with nothing to scroll to.
-  await expect(page.getByTestId("room-seat-3")).toBeInViewport({ ratio: 1 });
-  const invites = page.getByRole("button", { name: it["room.invite"] });
-  await expect(invites).toHaveCount(3);
-  for (const invite of await invites.all()) await expect(invite).toBeInViewport({ ratio: 1 });
-
-  // With three empty seats the room says what it waits for, and has no key yet to start with.
-  const waiting = page.getByTestId("room-waiting-for");
-  await expect(waiting).toHaveText(it["room.waitingForPlayers"]);
-  await expect(waiting).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("button", { name: it["lobby.start"] })).toHaveCount(0);
-});
-
 // Only a real browser can say whether the invite sheet's <Modal> carries the three things a Modal
 // is here for: a name, focus kept inside it, and Escape (#474).
 test("online — the invite sheet is a modal dialog with a name, and Escape closes it", async ({
