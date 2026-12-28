@@ -868,6 +868,8 @@ export const Hold = {
   mark: 1000,
   /** Two words over the table, or a figure with its new medal: a notice's time would leave them on it into the play. */
   word: 900,
+  /** The most the finished logo stands for home's pictures, before it hands home over without them. */
+  logo: 1200,
   /** Before a portrait turns over: whoever was there is seen, or the last letter of a name is typed. */
   glance: 420,
 } as const;

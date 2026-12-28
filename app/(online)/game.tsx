@@ -22,7 +22,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { SheetSwitch } from "@/components/table/settingsSheetSlot";
-import { GameTable } from "@/components/GameTable";
+import { atTable, GameTable } from "@/components/gameTableSlot";
 import { returnFocusToMenu } from "@/components/table/useTableKeys";
 import { linkNote } from "@/components/table/connectionNote";
 import { MatchStopped } from "@/components/table/MatchStopped";
@@ -54,7 +54,13 @@ import { useLiveMatchAwake } from "@/lib/device/keepAwake";
  */
 const OVERLAY_LAYER_Z = Layer.overlay;
 
-export default function OnlineGameScreen() {
+/** The way the room this table belongs to is played. */
+function useRoom(): HomeMode {
+  const { room } = useOnlineRoom();
+  return room && !room.autoStart ? "friends" : "online";
+}
+
+function OnlineGameScreen() {
   const { t, translateServerPayload } = useTranslation();
   const { user } = useAuth();
   const {
@@ -71,6 +77,7 @@ export default function OnlineGameScreen() {
   } = useOnlineTable();
   const { turnRemainingMs, turnDeadlineMs } = useOnlineTurnClock();
   const { room, isSpectator, entrySource, leaveRoom } = useOnlineRoom();
+  const mode = useRoom();
   const {
     pill,
     reconnectNotice,
@@ -141,7 +148,6 @@ export default function OnlineGameScreen() {
   // coming, because the request that would have produced it was refused. The
   // two are indistinguishable from here, so the screen offers what is right
   // either way — a way off it.
-  const mode: HomeMode = room && !room.autoStart ? "friends" : "online";
   if (!gameState) {
     return (
       <RoomWait room={mode}>
@@ -361,6 +367,8 @@ export default function OnlineGameScreen() {
 /** Keeps the lone button off the screen edges in landscape, where it is the
  *  full width of a phone lying down. */
 const CONNECTING_ACTION_W = 280;
+
+export default atTable(OnlineGameScreen, useRoom);
 
 const styles = StyleSheet.create({
   connectingText: {

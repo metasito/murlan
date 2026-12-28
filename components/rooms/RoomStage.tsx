@@ -1,9 +1,10 @@
-import React, { useState, type ReactNode } from "react";
+import React, { useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNamePlace } from "@/components/bannerPlace";
+import { fetchTable } from "@/components/gameTableSlot";
 import { homeLayout, placesBehind, wordsPose, type Box } from "@/components/homeCardField";
 import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
 import { ModeObject } from "@/components/ModeObject";
@@ -201,6 +202,7 @@ export function RoomStage({
   const window = useOrientedWindow();
   const height = roomWindow(window).height * useTextRoom();
   const tall = height / window.height;
+  useEffect(fetchTable, []);
   useStandsUnderPages(flight ? null : mode, null);
   useScreenKeys(onBack, useInFront() && !flight);
   return (

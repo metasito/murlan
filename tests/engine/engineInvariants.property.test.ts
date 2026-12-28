@@ -104,8 +104,14 @@ function assertHolds(state: GameState, dealt: string[], played: Card[]) {
   }
 }
 
+/** A move shares with the state it came from whatever it left alone, so writing to either would change both. */
+function frozen<T>(value: T): T {
+  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) Object.values(Object.freeze(value)).forEach(frozen);
+  return value;
+}
+
 function playRound(start: GameState, choices: number[], rng: () => number): GameState {
-  let state = start;
+  let state = frozen(start);
   const dealt = handIds(start).sort();
   const played: Card[] = [];
   assertHolds(state, dealt, played);
@@ -116,7 +122,7 @@ function playRound(start: GameState, choices: number[], rng: () => number): Game
     const { next, played: landed } = apply(state, steps[choice % steps.length], rng);
     assert.notEqual(next, state, "a legal step left the state untouched");
     played.push(...landed);
-    state = next;
+    state = frozen(next);
     assertHolds(state, dealt, played);
   }
   return state;

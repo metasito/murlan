@@ -137,16 +137,25 @@ describe('the opening', () => {
   it('gives home up to the player when the film does not arrive', async () => {
     load.mockReturnValue(new Promise(() => {}));
     const r = await open();
-    await wait(700);
+    await wait(4900);
     expect(stage()).toBe('covered');
     await wait(200);
     expect(stage()).toBe('done');
     await r.unmount();
   });
 
+  it('keeps no player who asked for less motion waiting for a film they will not see', async () => {
+    await setStoredMotion('on');
+    load.mockReturnValue(new Promise(() => {}));
+    const r = await open();
+    await wait(100);
+    expect(stage()).toBe('done');
+    await r.unmount();
+  });
+
   it('gives home up when the film never has its pictures', async () => {
     const r = await open();
-    await wait(900);
+    await wait(5100);
     expect(stage()).toBe('done');
     await r.unmount();
   });

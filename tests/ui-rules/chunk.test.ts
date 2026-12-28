@@ -2,7 +2,7 @@
 // idle, or at once when a player actually opens what is in it.
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { chunk } from "../../lib/chunk.ts";
+import { chunk, lineClear, preloadAfter } from "../../lib/chunk.ts";
 
 type IdleAsk = { run: () => void; timeout?: number; cancelled: boolean };
 type IdleHost = {
@@ -103,4 +103,20 @@ test("opening a chunk calls its timer preload off too", async (t) => {
   assert.deepEqual(await wanted.load(), { n: 1 });
   t.mock.timers.tick(10_000);
   assert.equal(downloads, 1);
+});
+
+test("a preload waits for what must be on the line first, and opening it does not", async (t) => {
+  const idle = idleHost(t);
+  let clear!: () => void;
+  const made = { waits: 0, opened: 0 };
+  chunk(async () => ({ n: ++made.waits }));
+  const opened = chunk(async () => ({ n: ++made.opened }));
+  preloadAfter(new Promise<void>((resolve) => (clear = resolve)));
+  idle.splice(0).forEach(({ run }) => run());
+  await opened.load();
+  assert.deepEqual(made, { waits: 0, opened: 1 });
+  clear();
+  await lineClear();
+  idle.forEach(({ run }) => run());
+  assert.deepEqual(made, { waits: 1, opened: 1 });
 });

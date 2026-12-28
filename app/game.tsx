@@ -15,7 +15,7 @@ import {
 import { useOfflineDriver } from "@/context/offlineDriver";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { useDialogScale } from "@/components/DialogCard";
-import { GameTable } from "@/components/GameTable";
+import { atTable, GameTable } from "@/components/gameTableSlot";
 import { returnFocusToHand, returnFocusToMenu } from "@/components/table/useTableKeys";
 import { useRooms } from "@/components/rooms/roomsSlot";
 import { riseInto } from "@/components/rooms/flightPlan";
@@ -25,6 +25,7 @@ import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
 import { routeErrorBoundary } from "@/components/RouteErrorBoundary";
 import { useNotification } from "@/context/NotificationContext";
+import type { GameState } from "@/lib/game/gameEngine";
 import { holdsLiveTable } from "@/lib/tableHandles";
 import { TABLE_AGAIN } from "@/context/onlineRouting";
 import { awaySummaryNotice } from "@/context/awaySummary";
@@ -34,7 +35,15 @@ export const ErrorBoundary = routeErrorBoundary("offline");
 
 const HAND_OFF_W = 104;
 
-export default function GameScreen() {
+/** The way the match on this device is played. */
+const roomOf = ({ players }: GameState) => (players.some((p) => p.type === "bot") ? "offline" : "passAndPlay");
+
+function useRoom() {
+  const { gameState } = useLocalTable();
+  return gameState && roomOf(gameState);
+}
+
+function GameScreen() {
   const { t } = useTranslation();
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
   const { gameState, restored, playCards, passTurn } = useLocalTable();
@@ -63,6 +72,7 @@ export default function GameScreen() {
   if (!gameState) return null;
 
   const { players } = gameState;
+  const mode = roomOf(gameState);
   const next = driver.handOff && { name: players[driver.handOff.to].name };
   const handOff: ConfirmRequest | null = driver.handOff && next && {
     title: t("offlineGame.handOffTitle", next),
@@ -75,7 +85,6 @@ export default function GameScreen() {
   const rounds = match.rounds ?? [];
   const lastPlacementPoints = rounds[rounds.length - 1]?.pointsAwarded ?? {};
 
-  const mode = gameState.players.some((p) => p.type === "bot") ? "offline" : "passAndPlay";
   const goHome = () => {
     going.current = true;
     resetGame();
@@ -147,3 +156,5 @@ export default function GameScreen() {
     </RoomModeProvider>
   );
 }
+
+export default atTable(GameScreen, useRoom);

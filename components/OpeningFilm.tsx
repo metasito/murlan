@@ -1,8 +1,9 @@
-import React, { useState, type ReactNode } from "react";
+import React, { useEffect, useRef, useState, type ReactNode } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import type { HomeLayout } from "@/components/homeCardField";
+import { OPENING_ART } from "@/components/openingChunk";
 import { HomeBackdrop } from "@/components/HomeBackdrop";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { FIRST_UNDER_HAT, GLOW_CUT, HAT, LETTERS, PLATE, SEAT, SHEET, SUIT_CUTS, type Piece, type Quad } from "@/components/openingArt";
@@ -12,10 +13,9 @@ import { Wordmark } from "@/components/Wordmark";
 import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
-import { Menu } from "@/lib/theme";
+import { smallPicturesIn } from "@/lib/sharp";
+import { Hold, Menu } from "@/lib/theme";
 import { evenly } from "@/lib/evenly";
-
-const ART = require("../assets/images/home/opening.webp") as number;
 
 const GLOW = 1024;
 
@@ -38,16 +38,17 @@ const FLYING: readonly Flying[] = [
 ].map(([angle, reach, size]) => ({ angle, reach, size }));
 
 /** One piece of the sheet, filling its parent. */
-function Cutting({ cut: [x, y, w, h], width, height, onLoad }: { cut: Quad; width: number; height: number; onLoad?: () => void }) {
+function Cutting({ cut: [x, y, w, h], width, height, onLoad, onError }: { cut: Quad; width: number; height: number; onLoad?: () => void; onError?: () => void }) {
   const sx = width / w;
   const sy = height / h;
   return (
     <View style={{ width, height, overflow: "hidden" }}>
       <Image
-        source={ART}
+        source={OPENING_ART}
         resizeMode="stretch"
         fadeDuration={0}
         onLoad={onLoad}
+        onError={onError}
         style={{ position: "absolute", left: -x * sx, top: -y * sy, width: SHEET.w * sx, height: SHEET.h * sy }}
       />
     </View>
@@ -187,20 +188,36 @@ export function OpeningFilm({
   const [begun, setBegun] = useState(false);
   const [logoIn, setLogoIn] = useState(false);
   const t = useOwnedValue(cut.from);
+  /** Just short of handing home over: the logo is whole, its room is in, and nothing moves. */
+  const still = cut.reveal - 0.01;
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  const run = (to: number, from: number) => withTiming(to, { duration: (to - from) * 1000, easing: Easing.linear, reduceMotion: ReduceMotion.Never });
+  const hold = () => {
+    void Promise.race([smallPicturesIn(), new Promise((late) => setTimeout(late, Hold.logo))]).then(() => {
+      if (live.current) t.set(run(cut.end, still));
+    });
+  };
   const begin = () => {
     if (begun) return;
     setBegun(true);
     onStart();
-    t.set(withTiming(cut.end, { duration: (cut.end - cut.from) * 1000, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
+    t.set(run(still, cut.from));
   };
   const reveal = () => onReveal();
   const end = () => onEnd();
   useAnimatedReaction(
-    () => (t.get() >= cut.end ? 2 : t.get() >= cut.reveal ? 1 : 0),
+    () => (t.get() >= cut.end ? 3 : t.get() >= cut.reveal ? 2 : t.get() >= still ? 1 : 0),
     (step, before) => {
       if (before === null || step === before) return;
-      if (before === 0) scheduleOnRN(reveal);
-      if (step === 2) scheduleOnRN(end);
+      if (step === 1) scheduleOnRN(hold);
+      if (before < 2 && step >= 2) scheduleOnRN(reveal);
+      if (step === 3) scheduleOnRN(end);
     }
   );
 
@@ -253,7 +270,7 @@ export function OpeningFilm({
         </Animated.View>
         <Animated.View style={[styles.whole, styles.night, dark]} />
         <Animated.View style={[{ position: "absolute", left: seat.x - (GLOW * k) / 2, top: seat.y - (GLOW * k) / 2 }, flash]}>
-          <Cutting cut={GLOW_CUT} width={GLOW * k} height={GLOW * k} onLoad={begin} />
+          <Cutting cut={GLOW_CUT} width={GLOW * k} height={GLOW * k} onLoad={begin} onError={begun ? undefined : onEnd} />
         </Animated.View>
         {FLYING.map((flying, i) => (
           <Suit key={i} flying={flying} i={i} t={t} k={k} x={seat.x} y={seat.y} />
