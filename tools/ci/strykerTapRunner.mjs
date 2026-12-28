@@ -61,6 +61,14 @@ export class ParallelTapRunner extends TapTestRunner {
     };
   }
 
+  /** Stock, a report cut short of its plan reads as a red file with no reason given: it holds no failed test to name. */
+  tapResultToTestResult(testFile, read, timeSpentMs) {
+    const ran = super.tapResultToTestResult(testFile, read, timeSpentMs);
+    if (read.result.ok || read.failedTests.length > 0) return ran;
+    const why = read.result.failures.map((failure) => failure.tapError).join(", ");
+    return { ...ran, failureMessage: `no test failed; its report does not add up (${why}) after ${read.result.count} tests` };
+  }
+
   /** Times the whole process: the stock figure leaves its start out, trusting the overhead a parallel run cannot report. */
   async runFile(testFile, testOptions) {
     const before = performance.now();
