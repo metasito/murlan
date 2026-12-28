@@ -121,8 +121,8 @@ export function ClothLight({ rim, pile, landing, show, armed, deal, royal }: { r
     webDeps([armed, ready, answer])
   );
   const { clock: dealt, startMs } = deal;
-  const under = useAnimatedStyle(() => faded(inSteps(Math.max(reduceMotion ? 0 : show.pile.value, DEAL_BREATH * dealLight(dealt.value - startMs, dealt.value), ready.value), 100)));
-  const round = useAnimatedStyle(() => faded(inSteps(Math.max(reduceMotion ? 0 : show.cloth.value, DEAL.cloth * dealLight(dealt.value - startMs, dealt.value)), 100)));
+  const under = useAnimatedStyle(() => faded(inSteps(Math.max(reduceMotion ? 0 : show.pile.value, DEAL_BREATH * dealLight(dealt.value - startMs, dealt.value), ready.value), 60)));
+  const round = useAnimatedStyle(() => faded(inSteps(Math.max(reduceMotion ? 0 : show.cloth.value, DEAL.cloth * dealLight(dealt.value - startMs, dealt.value)), 60)));
   // The suit outlasts its play, whose answer may land over it.
   const [pressed, setPressed] = useState(royal);
   if (royal !== null && royal !== pressed) setPressed(royal);

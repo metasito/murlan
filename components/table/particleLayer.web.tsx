@@ -18,6 +18,8 @@ import { useLandingReaction } from "./useLandingReaction";
 /** A denser canvas than this costs more to clear than its small shapes gain. */
 const MAX_DENSITY = 1.5;
 
+const OPENED_MS = 1000;
+
 const offscreen = (width: number, height: number): HTMLCanvasElement => Object.assign(document.createElement("canvas"), { width, height });
 
 /** The picture decoded onto a canvas of its own: the first burst then waits for no decode. */
@@ -87,14 +89,17 @@ export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }:
     return !burstIdle(scene);
   });
   const wake = useDuring(frame, false);
-  // Brought at mount, outside any burst. A table whose picture does not come plays on without its pieces.
+  // Outside any burst, and once the table has opened, whose first frames have enough to draw. A table whose picture does not come plays on without its pieces.
   useEffect(() => {
-    brought().then(
-      (sheet) => {
-        paint.current.sheet = sheet;
-      },
-      () => {}
-    );
+    const opened = setTimeout(() => {
+      brought().then(
+        (sheet) => {
+          paint.current.sheet = sheet;
+        },
+        () => {}
+      );
+    }, OPENED_MS);
+    return () => clearTimeout(opened);
   }, []);
   useEffect(() => {
     const cv = canvas.current;
