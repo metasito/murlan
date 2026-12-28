@@ -8,7 +8,7 @@ import type { ViewedGameState } from "@/shared/protocol";
 import { useCountdown } from "./countdown";
 import type { SelectionStore } from "./selection";
 
-/** A second tap this soon after a pass belongs to the pass: it must neither make it stand nor lift it. A one-off off the scale: how fast a finger taps twice, which nothing drawn, read or held lasts. */
+/** A second tap this soon after a pass or its lifting belongs to the first, and a press this soon after the turn came was meant for the key as it stood before. A one-off off the scale: how fast a finger taps twice, which nothing drawn, read or held lasts. */
 const SAME_PRESS_MS = 400;
 
 /** The viewer's pass for the rest of the trick: `press` arms and lifts it, and each turn it meets is passed once, a beat after it came or at a press. */
@@ -35,12 +35,21 @@ export function useStandingPass({ table, seat, held, selection, onPass }: {
     });
   }, [armed, selection]);
 
+  const pressedAt = useRef(-Infinity);
+  const liftedAt = useRef(-Infinity);
+  const turn = turnOf(table);
+  const cameAt = useRef(-Infinity);
+  useEffect(() => {
+    if (onMove) cameAt.current = performance.now();
+  }, [onMove, turn]);
+
   /** The turn this pass last answered, which it answers once. */
   const answered = useRef<number | null>(null);
   const answer = useCallback(() => {
     const { seq } = table.lastMove;
     if (answered.current === seq) return;
     answered.current = seq;
+    pressedAt.current = performance.now();
     // A pass that was not taken gives the turn back rather than leave it uncalled.
     void Promise.resolve(onPass(table.lastMove)).then((taken) => {
       if (taken === false) setStanding((now) => (now?.seq === seq ? null : now));
@@ -49,27 +58,28 @@ export function useStandingPass({ table, seat, held, selection, onPass }: {
 
   useCountdown({
     seconds: standingPassMs(table) / 1000,
-    resetKey: turnOf(table),
+    resetKey: turn,
     running: armed && onMove,
     held,
     onExpire: answer,
   });
 
-  const pressedAt = useRef(-Infinity);
   /** Whether the press was the standing pass's; any other is the turn's own. */
   const press = useCallback(() => {
     const at = performance.now();
     if (!armed && !offered) {
+      if (at - liftedAt.current < SAME_PRESS_MS) return true;
       pressedAt.current = at;
       return false;
     }
-    if (armed && onMove) {
+    if (armed && onMove && (answered.current === table.lastMove.seq || at - cameAt.current >= SAME_PRESS_MS)) {
       pressedAt.current = at;
       if (answered.current !== table.lastMove.seq) uiFeedback("light");
       answer();
       return true;
     }
     if (at - pressedAt.current < SAME_PRESS_MS) return true;
+    if (armed) liftedAt.current = at;
     uiFeedback("light");
     answered.current = null;
     selection.set({ ...selection.get(), ids: [] });

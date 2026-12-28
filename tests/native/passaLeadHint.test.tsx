@@ -225,6 +225,7 @@ describe('a pass that stands until the trick ends', () => {
     await pressPassa();
     await r.rerender(tableOf(MINE, onPass));
     expect(key().props.accessibilityLabel).toBe(t('gameTable.passA11yStandingNow'));
+    await wait(500);
     await pressPassa();
     await pressPassa();
     expect(onPass.mock.calls).toEqual([[MINE.lastMove]]);
@@ -239,6 +240,38 @@ describe('a pass that stands until the trick ends', () => {
     await wait(500);
     await pressPassa();
     expect(pressed()).toBe(false);
+    await r.unmount();
+  });
+
+  it('is lifted, not used, by a press on its way as the turn came, and by that press doubled', async () => {
+    const onPass = jest.fn<() => void>();
+    const r = await render(tableOf(THEIRS, onPass));
+    await pressPassa();
+    await wait(500);
+    await r.rerender(tableOf(MINE, onPass));
+    await wait(50);
+    await pressPassa();
+    await pressPassa();
+    expect(pressed()).toBeFalsy();
+    await wait(3 * BOT_THINK_MS);
+    expect(onPass).not.toHaveBeenCalled();
+
+    await pressPassa();
+    expect(onPass).toHaveBeenCalledTimes(1);
+    await r.unmount();
+  });
+
+  it('is not lifted by a press that comes just after it passed by itself', async () => {
+    const onPass = jest.fn<() => void>();
+    const r = await render(tableOf(THEIRS, onPass));
+    await pressPassa();
+    await r.rerender(tableOf(MINE, onPass));
+    await wait(BOT_THINK_MS);
+    expect(onPass).toHaveBeenCalledTimes(1);
+    await r.rerender(tableOf(trick(2, { seq: 7, kind: 'pass', seat: 0, closedTrick: false }), onPass));
+    await wait(50);
+    await pressPassa();
+    expect(pressed()).toBe(true);
     await r.unmount();
   });
 
