@@ -57,6 +57,27 @@ describe('a press on a view that has moved', () => {
     expect(await presses([on, away, edge, { pageX: 535, pageY: 320 }])).toBe(0);
   });
 
+  it('is measured anew for a touch React Native tells in the last move\'s own event', async () => {
+    const onPress = jest.fn();
+    const view = await render(<Pressable testID="key" onPress={onPress} />);
+    const pooled = {
+      nativeEvent: { pageX: 450, pageY: 320 },
+      persist() {},
+      currentTarget: { measure: (told: (...box: number[]) => void) => told(0, 0, STOOD.w, STOOD.h, STOOD.x, STOOD.y) },
+    };
+    const tell = (handler: string, pageX: number) => {
+      pooled.nativeEvent = { pageX, pageY: 320 };
+      return act(async () => view.getByTestId('key').props[handler](pooled));
+    };
+    await tell('onResponderGrant', 450);
+    await tell('onResponderMove', 452);
+    await tell('onResponderTerminate', 452);
+    await tell('onResponderGrant', 700);
+    await tell('onResponderMove', 706);
+    await tell('onResponderRelease', 706);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
   it('strays from the hit slop where it lands in that', async () => {
     expect(await presses([{ pageX: 525, pageY: 320 }, { pageX: 545, pageY: 320 }], 30)).toBe(1);
     expect(await presses([{ pageX: 525, pageY: 320 }, { pageX: 555, pageY: 320 }], 30)).toBe(0);
