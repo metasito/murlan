@@ -200,12 +200,12 @@ export function reachOf(a: readonly (readonly [number, number])[], b: readonly (
   return Math.max(...b.map(([x, y], i) => Math.hypot(x - a[i][0], y - a[i][1])));
 }
 
-/** `lift`: 1 the hand held up toward its player's eyes, below 0 drawn back. `low`: 1 the hand let down, out of the trick. */
+/** `lift`: 1 the hand held nearer, below 0 drawn back. `low`: 1 the hand let down, out of the trick. */
 export interface HandPose { lift: number; low: number }
 export const REST: HandPose = { lift: 0, low: 0 };
 
-/** What a hand held all the way up does: draws this much larger, and rises this far; and how far one let down stands lower. In points of the furniture. */
-const HELD_UP = { nearer: 0.04, rise: 1.5, drop: 3 } as const;
+/** What a hand held all the way up does: draws this much larger, and no higher, where its player's eyes are; and how far one let down stands lower, in points of the furniture. */
+const HELD_UP = { nearer: 0.04, drop: 3 } as const;
 
 /** What a pose does to a hand: scaled about its grip, and moved down the screen. */
 export interface HandShift { s: number; dy: number }
@@ -213,7 +213,7 @@ export interface HandShift { s: number; dy: number }
 /** `u` is one point of the furniture (`keyScale`). */
 export function handShift({ lift, low }: HandPose, u: number): HandShift {
   "worklet";
-  return { s: 1 + HELD_UP.nearer * lift, dy: (HELD_UP.drop * low - HELD_UP.rise * lift) * u };
+  return { s: 1 + HELD_UP.nearer * lift, dy: HELD_UP.drop * low * u };
 }
 
 /** A point of a hand, from its grip, where `shift` draws it. */

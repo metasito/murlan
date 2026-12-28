@@ -48,8 +48,8 @@ export function actAtLanding({ by, struck, tier, goingOut, catchUp }: { by: numb
 
 export type Watched = FlyDirection | "pile";
 const PLACES: Readonly<Record<Watched, { x: number; y: number }>> = { left: { x: -1, y: -0.15 }, right: { x: 1, y: -0.15 }, top: { x: 0, y: -0.9 }, bottom: { x: 0, y: 1 }, pile: { x: 0, y: 0 } };
-/** How far a figure's eyes go to look at something, in points of the furniture: to the edge of its visor. */
-const GLANCE = { x: 7.5, y: 2.6 };
+/** How far a figure's eyes go to look at something, in points of the furniture: to the edge of its visor, and `down` from the top seat, whose hand is right under them. */
+const GLANCE = { x: 7.5, y: 2.6, down: 1.2 };
 /** How far its head turns after them, in degrees. */
 const HEAD_TURNS = 5;
 /** Where the eyes of the figure on this side stand as it looks at `at`: at the play while the turn is its own. */
@@ -58,7 +58,7 @@ export function glance(side: OpponentSide, at: Watched): { x: number; y: number;
   const [from, to] = [PLACES[side], PLACES[at === side ? "pile" : at]];
   const [dx, dy] = [to.x - from.x, to.y - from.y];
   const far = Math.hypot(dx, dy);
-  return { x: (GLANCE.x * dx) / far, y: (GLANCE.y * dy) / far, head: dx / far };
+  return { x: (GLANCE.x * dx) / far, y: ((side === "top" ? GLANCE.down : GLANCE.y) * dy) / far, head: dx / far };
 }
 
 /** The turn of the head as it follows its eyes `head` of the way to one side, -1 to 1. Never a step aside too: it stays so for a whole turn, and the table's rim is close by. */
