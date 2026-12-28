@@ -46,8 +46,8 @@ test("an EAS iPhone build compiles every library whose flags or iOS sources this
   const has = (name: string) => existsSync(path.join(prebuilt, name));
   assert.ok(has("react-native-reanimated"), "Expo no longer lists what it prebuilds here");
   const patched = readdirSync(path.join(ROOT, "patches")).map((file) => file.replace(/\+[^+]+\.patch$/, "").replaceAll("+", "/"));
+  assert.ok(patched.some(has), "no patched library was found among the prebuilt ones");
   const ours = new Set(["react-native-reanimated", "react-native-worklets", ...patched.filter(has)]);
-  assert.ok(ours.has("@shopify/react-native-skia"), "no patched library was found among the prebuilt ones");
   assert.deepEqual([...ours].sort(), json(path.join(ROOT, "package.json")).expo.autolinking.ios.buildFromSource.toSorted());
 });
 
