@@ -1,7 +1,7 @@
 /**
  * Applies `patches/` after an install. patch-package is a dev dependency, so `npm ci --omit=dev` has
- * none to run: the patches are for the client build and the tests, and the one on a server package,
- * skia's, reaches only its iOS sources (tests/server/productionInstall.test.ts).
+ * none to run: the patches are for the client build and the tests, and none is on a server package
+ * (tests/server/productionInstall.test.ts).
  */
 import { findPackageJSON } from "node:module";
 import { spawnSync } from "node:child_process";
