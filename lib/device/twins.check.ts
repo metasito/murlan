@@ -20,8 +20,6 @@ import type * as flushSync from "../flushSync";
 import * as flushSyncWeb from "../flushSync.web";
 import type * as saveAccountExport from "../saveAccountExport";
 import * as saveAccountExportWeb from "../saveAccountExport.web";
-import type * as Surface from "../diagnostics/surface/Surface";
-import * as SurfaceWeb from "../diagnostics/surface/Surface.web";
 
 export const twins: [
   typeof audioEngine,
@@ -34,5 +32,4 @@ export const twins: [
   typeof pushRegistration,
   typeof flushSync,
   typeof saveAccountExport,
-  typeof Surface,
-] = [audioEngineWeb, deviceLocaleWeb, fontsWeb, hapticsEngineWeb, inviteTapsWeb, keepAwakeWeb, musicTracksWeb, pushRegistrationWeb, flushSyncWeb, saveAccountExportWeb, SurfaceWeb];
+] = [audioEngineWeb, deviceLocaleWeb, fontsWeb, hapticsEngineWeb, inviteTapsWeb, keepAwakeWeb, musicTracksWeb, pushRegistrationWeb, flushSyncWeb, saveAccountExportWeb];
