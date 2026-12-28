@@ -448,19 +448,19 @@ Total: **17.16 MB** across 435 files.
 
 ## Production dependencies (installed size in `node_modules/`)
 
-Total: **127.10 MB** across 50 declared dependencies.
+Total: **127.17 MB** across 50 declared dependencies.
 
 | Package | Installed size |
 |---|---|
-| react-native | 22.37 MB |
-| react-native-worklets | 17.12 MB |
+| react-native | 22.35 MB |
+| react-native-worklets | 17.10 MB |
 | @shopify/react-native-skia | 11.11 MB |
 | drizzle-orm | 10.03 MB |
-| react-native-audio-api | 9.14 MB |
+| react-native-audio-api | 9.12 MB |
 | react-dom | 7.77 MB |
 | zod | 5.86 MB |
 | @expo/vector-icons | 5.74 MB |
-| react-native-reanimated | 4.88 MB |
+| react-native-reanimated | 4.87 MB |
 | expo-router | 4.07 MB |
 | react-native-svg | 3.65 MB |
 | react-native-screens | 3.52 MB |
@@ -480,6 +480,7 @@ Total: **127.10 MB** across 50 declared dependencies.
 | expo-clipboard | 262.1 KB |
 | react-native-safe-area-context | 243.5 KB |
 | expo-asset | 217.3 KB |
+| socket.io-adapter | 208.8 KB |
 | expo-screen-orientation | 185.3 KB |
 | source-map | 181.3 KB |
 | @prometheus-io/client | 181.0 KB |
@@ -498,7 +499,6 @@ Total: **127.10 MB** across 50 declared dependencies.
 | @socket.io/redis-streams-adapter | 73.5 KB |
 | expo-keep-awake | 66.8 KB |
 | react-native-turbo-haptics | 59.4 KB |
-| socket.io-adapter | 57.7 KB |
 | rate-limit-redis | 47.5 KB |
 | connect-pg-simple | 23.8 KB |
 | @socket.io/component-emitter | 8.8 KB |

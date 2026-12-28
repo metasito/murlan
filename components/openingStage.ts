@@ -34,6 +34,15 @@ export const useOpening = (): Opening => useSyncExternalStore(subscribe, read, r
 export const setOpeningStage = (stage: OpeningStage): void => {
   if (now.stage !== stage) set({ stage });
 };
+/** Settles when no opening stands over home any more. */
+export const openingOver = (): Promise<void> =>
+  new Promise((over) => {
+    const leave = subscribe(() => {
+      if (now.stage !== "done") return;
+      leave();
+      over();
+    });
+  });
 export const setOpeningRoom = (room: HomeMode): void => {
   if (now.room !== room) set({ room });
 };
@@ -45,6 +54,9 @@ function returning(): boolean {
   return entry !== undefined && entry.type !== "navigate";
 }
 
+/** Whether an app started here opens with the logo. */
+export const opensAt = (pathname: string): boolean => !(pathname !== "/" || DIAGNOSTICS || (E2E_FAST && !e2e.opening) || returning());
+
 /**
  * Whether this launch opens with the logo: once, and only when the app starts at home. To be called
  * before home first renders, which then stands undealt from its first frame.
@@ -52,7 +64,7 @@ function returning(): boolean {
 export function beginOpening(pathname: string): boolean {
   if (begun) return false;
   begun = true;
-  if (pathname !== "/" || DIAGNOSTICS || (E2E_FAST && !e2e.opening) || returning()) return false;
+  if (!opensAt(pathname)) return false;
   now = { ...now, stage: "covered" };
   return true;
 }

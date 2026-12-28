@@ -112,7 +112,13 @@ export function startAudio(): Promise<void> {
   document.addEventListener("visibilitychange", () => {
     if (ctx) void (document.hidden ? ctx.suspend() : ctx.resume());
   });
-  return Promise.all(FILES.map((f) => fetchOnce(SOUND_FILES[f]()))).then(() => undefined);
+  return fetchInTurn();
+}
+
+// One at a time: all at once they take every connection from the language, the opening and home's pictures.
+// None can sound before the first gesture, and that asks for all that has not come (`unlock`).
+async function fetchInTurn(): Promise<void> {
+  for (const f of FILES) await fetchOnce(SOUND_FILES[f]());
 }
 
 // The stamp is of the sample now leaving the speaker, so a time mapped through it is already early by the output latency.
