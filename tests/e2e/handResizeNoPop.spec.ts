@@ -122,16 +122,18 @@ test("a hand card moves between its two sizes on every frame of a turn change, w
   for (const series of ["wrapper", "face"] as const) {
     const found = resizes(frames, series, big, trace);
     for (const { from, to, since, frames: r } of found) {
+      // Its last fifth moves less than the size tolerance.
+      const lasts = to > from ? 0.8 * Motion.handRise : Motion.handResize;
       const lo = Math.min(from, to);
       const hi = Math.max(from, to);
       const reached = r[r.length - 1];
-      expect(reached.t - since, `${series}: the new size ${to.toFixed(2)} drawn before its time, on ${frameText(reached, t0)}: ${trace}`).toBeGreaterThanOrEqual(Motion.handResize - STEP_MS);
+      expect(reached.t - since, `${series}: the new size ${to.toFixed(2)} drawn before its time, on ${frameText(reached, t0)}: ${trace}`).toBeGreaterThanOrEqual(lasts - STEP_MS);
       const inside = r.slice(1, -1);
       for (const f of inside) {
         const d = drawn(f, series);
         expect(d > lo && d < hi, `${series}: drawn ${d.toFixed(2)} outside ${lo.toFixed(2)}..${hi.toFixed(2)} on ${frameText(f, t0)}: ${trace}`).toBe(true);
       }
-      expect(inside.length, `${series}: frames inside the resize: ${trace}`).toBeGreaterThanOrEqual(Math.floor(Motion.handResize / STEP_MS) - 2);
+      expect(inside.length, `${series}: frames inside the resize: ${trace}`).toBeGreaterThanOrEqual(Math.floor(lasts / STEP_MS) - 2);
       for (let k = 1; k < r.length; k++) {
         const step = (drawn(r[k], series) - drawn(r[k - 1], series)) * Math.sign(to - from);
         expect(step, `${series}: the drawn width moves toward ${to.toFixed(2)} on ${frameText(r[k], t0)}: ${trace}`).toBeGreaterThan(0);

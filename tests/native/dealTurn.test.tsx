@@ -60,13 +60,14 @@ describe("the viewer's turn waits for the deal to land", () => {
     await advance(0);
     expect(haptics()).toContain('impactLight');
     await advance(16);
+    expect(giocaIsGiven()).toBe(true);
     expect(handCardW() / dealtW).toBeCloseTo(HAND_SCALE_ON_TURN / HAND_SCALE, 2);
     expect(handCardScale()).toBeLessThan(0.95);
+    await advance(152);
+    expect(wordShows()).toBe(true);
     await advance(Motion.turnLight);
     await advance(Motion.handRise + 32);
-    expect(wordShows()).toBe(true);
     expect(handCardScale()).toBeCloseTo(1, 2);
-    expect(giocaIsGiven()).toBe(true);
     await view.unmount();
   });
 

@@ -859,6 +859,8 @@ export const Hold = {
   mark: 1000,
   /** Two words over the table, or a figure with its new medal: a notice's time would leave them on it into the play. */
   word: 900,
+  /** The longest the viewer's hand keeps its size for its lamp once the turn is theirs: the light may stay on the seat before them. */
+  lamp: 400,
   /** Before a portrait turns over: whoever was there is seen, or the last letter of a name is typed. */
   glance: 420,
 } as const;
