@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Easing, ReduceMotion, useAnimatedReaction, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import type { PlayForce } from "@/components/impact";
 import type { FlyDirection } from "@/components/seatLayout";
@@ -7,22 +8,31 @@ import type { PlayHeight } from "@/lib/playGrade";
 import { webDeps } from "@/lib/platform";
 import { LAMP_SIDES } from "./lampLight";
 import type { Lamps } from "./lamps";
-import { clothDark, isCue, lampsAt, lampsEased, NO_LIGHT, OVER, showOf, soonAfter, type Cue, type Told } from "./playShow";
+import { clothDark, hurryDark, isCue, lampsAt, lampsEased, NO_LIGHT, OVER, showOf, soonAfter, standingOf, type Cue, type Standing, type Told } from "./playShow";
 import { useLandingReaction } from "./useLandingReaction";
 import type { LandingSignal } from "./useFlightClock";
 
 /** A play on its way down whose light begins before it lands: `ms` is its show's own time (`showMs`), under 0, or `OVER` once its throw is withdrawn; `rollMs`: how long its cards take to touch, first to last, where its light `rolls` with them, else 0. */
 export interface Falling { key: string; rollMs: number; force: PlayForce; height: PlayHeight; by: FlyDirection; ms: number }
 
+/** How long what stands takes to come and to go. */
+const STANDS_MS = 600;
+function standsAt({ from, to }: { from: Standing; to: Standing }, k: number): Standing {
+  "worklet";
+  if (k === 1) return to;
+  const mixed = (a: number, b: number) => a + (b - a) * k;
+  return { dark: mixed(from.dark, to.dark), own: { bottom: mixed(from.own.bottom, to.own.bottom), right: mixed(from.own.right, to.own.right), top: mixed(from.own.top, to.own.top), left: mixed(from.own.left, to.own.left) } };
+}
+
 /** `pile` and `cloth`: the light on the cloth, near the cards and all over it (`ClothLight`); `dark`: its going dark (`ClothDark`). */
-export interface Shown { falling: SharedValue<Falling | null>; dark: SharedValue<number>; pile: SharedValue<number>; cloth: SharedValue<number>; /** Lights what is no landing, for the player on this side. */ cue: (of: Cue, by: FlyDirection) => void }
+export interface Shown { falling: SharedValue<Falling | null>; dark: SharedValue<number>; pile: SharedValue<number>; cloth: SharedValue<number>; /** Lights what is no landing, for the player on this side. */ cue: (of: Cue, by: FlyDirection) => void; /** The seconds left of a turn that runs out, 0 once it does not. */ hurry: (secondsLeft: number) => void }
 
 /**
  * The one clock of the light a play sets off: driven by the flight until its cards touch, by itself after that. It alone moves
  * the lamps' `dip`, `swell` and `own` for a play, writes only what changes, and hands what is left of a show that is cut short
  * over to the next one.
  */
-export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, /** Whose lamp burns now. */ turn: FlyDirection | null): Shown {
+export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, /** Whose lamp burns now. */ turn: FlyDirection | null, standing: Standing = standingOf([], [])): Shown {
   const reduceMotion = usePrefersReducedMotion();
   const gentle = useReduceFlashes() || reduceMotion;
   const ms = useOwnedValue(OVER);
@@ -62,6 +72,18 @@ export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, 
     ms.set(0);
     ms.set(withTiming(endMs, { duration: endMs, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
   });
+  const stood = useSharedValue({ from: standing, to: standing });
+  const settled = useOwnedValue(1);
+  const hurried = useOwnedValue(0);
+  const keys = JSON.stringify(standing);
+  useEffect(() => {
+    const to = JSON.parse(keys) as Standing;
+    if (JSON.stringify(stood.get().to) === keys) return;
+    stood.set({ from: standsAt(stood.get(), settled.get()), to });
+    settled.set(0);
+    settled.set(withTiming(1, { duration: STANDS_MS, easing: Easing.inOut(Easing.quad), reduceMotion: ReduceMotion.Never }));
+  }, [keys, stood, settled]);
+  const hurry = (secondsLeft: number) => hurried.set(withTiming(hurryDark(secondsLeft), { duration: secondsLeft > 0 ? 320 : 160, reduceMotion: ReduceMotion.Never }));
   const cue = (of: Cue, by: FlyDirection) => {
     // A play on its way down or still lit outranks it.
     const now = ms.get();
@@ -74,21 +96,26 @@ export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, 
     ms.set(withTiming(endMs, { duration: endMs, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
   };
   useAnimatedReaction(
-    () => ms.value,
-    (now) => {
+    () => ({ now: ms.value, k: settled.value, hurry: hurried.value }),
+    ({ now, k, hurry: late }) => {
       const { tier, height, by, calm } = play.value;
       const was = told.value;
       const next = lampsEased(lampsAt(showOf(tier, height, calm), now, by, turn), left.value.light, now - left.value.atMs);
       if (next.dip !== was.dip) lamps.dip.set(next.dip);
       if (next.swell !== was.swell) lamps.swell.set(next.swell);
-      for (const side of LAMP_SIDES) if (next.own[side] !== was.own[side]) lamps.own[side].set(next.own[side]);
-      const shade = clothDark(next);
+      // What stands gives way to a bomb's dark, and to its light.
+      const stands = standsAt(stood.value, k);
+      for (const side of LAMP_SIDES) {
+        const own = next.own[side] + stands.own[side] * (1 - next.dip);
+        if (own !== lamps.own[side].value) lamps.own[side].set(own);
+      }
+      const shade = clothDark(next) + (stands.dark + late) * (1 - next.swell) * (1 - next.dip);
       if (shade !== dark.value) dark.set(shade);
       if (next.pile !== was.pile) pile.set(next.pile);
       if (next.cloth !== was.cloth) cloth.set(next.cloth);
       told.set(next);
     },
-    webDeps([ms, play, told, left, lamps, turn, dark, pile, cloth])
+    webDeps([ms, settled, hurried, stood, play, told, left, lamps, turn, dark, pile, cloth])
   );
-  return { falling, dark, pile, cloth, cue };
+  return { falling, dark, pile, cloth, cue, hurry };
 }

@@ -24,6 +24,7 @@ import {
   sortHand,
   type Card,
   type StartReason,
+  placementPoints as pointsFor,
 } from "@/lib/game/gameEngine";
 import { isOneWay, type ExchangeAnnounceData, type ExchangeHold } from "@/lib/game/sharedGameFlow";
 import {
@@ -142,14 +143,14 @@ import { PlayWord, playWordOf } from "@/components/table/playWord";
 import { isGrandTier } from "@/components/impact";
 import { playGrade } from "@/lib/playGrade";
 import { WhoStartsGate, WhoStartsWords, type WhoStarts } from "@/components/table/whoStarts";
-import { LastSeconds } from "@/components/table/keyClock";
+import { Hurry, LastSeconds } from "@/components/table/keyClock";
 import { YourTurn } from "@/components/table/yourTurn";
 import { useCloth } from "@/components/table/cloth";
 import { ParticleLayer } from "@/components/table/particleLayer";
 import { clothOf } from "@/components/table/clothRect";
 import { useLamps } from "@/components/table/lamps";
 import { useShowClock } from "@/components/table/showClock";
-import type { Cue } from "@/components/table/playShow";
+import { standingOf, type Cue } from "@/components/table/playShow";
 import { TableLamps } from "@/components/table/tableLamps";
 import { ClothDark, ClothLight, TablePicture } from "@/components/table/tablePicture";
 import { refuses } from "@/components/table/floatModel";
@@ -1141,7 +1142,12 @@ export function GameTable({
   const seatWords = { top: seatLines(layout, "top", heard), left: seatLines(layout, "left"), right: seatLines(layout, "right") };
   const lasts = OPPONENT_SIDES.filter((side) => opponents[side] && handCountOf(opponents[side].player) === 1).join(" ");
   const lamps = useLamps(lightOn, lasts);
-  const show = useShowClock(landingSignal, lamps, lightOn);
+  // The most one round is worth to a side, and who would win the match with it.
+  const most = pointsFor(0, players.length) + (isTeamMode ? pointsFor(1, players.length) : 0);
+  const callsMatch = matchScore && !matchScore.single && !gameState.roundOver
+    ? players.flatMap((p, seat) => ((matchScore.scores[isTeamMode ? (p.team ?? "") : p.id] ?? 0) + most >= matchScore.target ? [seatDirection(seat, viewerSeat, players.length)] : []))
+    : [];
+  const show = useShowClock(landingSignal, lamps, lightOn, standingOf(gameState.roundOver ? [] : OPPONENT_SIDES.filter((side) => lasts.includes(side)), callsMatch));
   const lights = (of: Cue, by: FlyDirection) => {
     show.cue(of, by);
     effects.current?.cue(of, by);
@@ -1222,6 +1228,7 @@ export function GameTable({
             <TableLamps rim={layout.rim} places={layout.turnLight} lamps={lamps} on={lightOn} />
           </TablePicture>
           <ClothDark dark={show.dark} />
+          <Hurry clock={countdown} tell={show.hurry} />
           <ClothLight rim={layout.rim} pile={anchors.pile} landing={landingSignal} show={show} armed={dropArmed} deal={deal} royal={grade?.suit ?? null} />
           <WhoStartsWords at={layout.turnWord.under} room={cloth.w * OPENING_ROOM} scale={furniture} who={linkDown || deal.dealing || noteUp ? null : opening} arriving={arrival ? standing : undefined} />
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, arrival && standing]}>

@@ -2,8 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, renderHook } from '@testing-library/react-native';
 import { makeMutable } from 'react-native-reanimated';
+import type { FlyDirection } from '@/components/seatLayout';
 import { useLamps } from '@/components/table/lamps';
-import { OVER, SHOWS, type Cue } from '@/components/table/playShow';
+import { OVER, SHOWS, standingOf, type Cue } from '@/components/table/playShow';
 import { useShowClock } from '@/components/table/showClock';
 import { NO_LANDING } from '@/components/table/useFlightClock';
 import { setReduceFlashes } from '@/lib/accessibility';
@@ -97,6 +98,33 @@ describe("a play's light", () => {
     await cue('taken');
     await pass(32);
     expect(lit()[1]).toBeGreaterThan(0.5);
+    await unmount();
+  });
+
+  it('keeps a light on who is down to one card, under a play and after it, and lets it go', async () => {
+    const landing = makeMutable(NO_LANDING);
+    const { result, rerender, unmount } = await renderHook(({ lasts }: { lasts: FlyDirection[] }) => {
+      const lamps = useLamps('right');
+      return { lamps, ...useShowClock(landing, lamps, 'right', standingOf(lasts, [])) };
+    }, { initialProps: { lasts: [] as FlyDirection[] } });
+    const pass = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
+    const left = () => result.current.lamps.own.left.get();
+    await pass(100);
+    expect(left()).toBe(0);
+    await rerender({ lasts: ['left'] });
+    await pass(700);
+    const kept = left();
+    expect(kept).toBeGreaterThan(0.2);
+    await act(async () => fireLanding(landing, { cards: 1, tier: 'single' }));
+    await pass(700);
+    expect(left()).toBe(kept);
+    await act(async () => result.current.hurry(1));
+    await pass(400);
+    expect(result.current.dark.get()).toBeGreaterThan(0.2);
+    await act(async () => result.current.hurry(0));
+    await rerender({ lasts: [] });
+    await pass(700);
+    expect([left(), result.current.dark.get()]).toEqual([0, 0]);
     await unmount();
   });
 
