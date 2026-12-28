@@ -86,21 +86,23 @@ async function measure(page: Page): Promise<Measured[]> {
         const wrap = pressable.closest('[data-testid^="hand-card-"]')!;
         const me = wrap.getAttribute("data-testid")!;
         const box = wrap.querySelector<HTMLElement>('[data-testid="card-box"]')!;
-        const w = box.offsetWidth;
         const index = indexes[me.replace("hand-card-", "")];
         // The fan tilts every card, and a tilted box's bounding rect overhangs its corners, so the
         // index is placed in the card's own frame and rotated onto the screen about its middle.
         let tilt = 0;
+        let by = 1;
         for (let el: Element | null = box; el && el !== document.body; el = el.parentElement) {
           const t = getComputedStyle(el).transform;
           if (t !== "none") {
             const m = new DOMMatrix(t);
             tilt += Math.atan2(m.b, m.a);
+            by *= Math.hypot(m.a, m.b);
           }
         }
+        const w = box.offsetWidth * by;
         const drawn = box.getBoundingClientRect();
         const at = (x: number, y: number): [number, number] => {
-          const [dx, dy] = [x * w - w / 2, y * w - box.offsetHeight / 2];
+          const [dx, dy] = [x * w - w / 2, y * w - (box.offsetHeight * by) / 2];
           return [
             (drawn.left + drawn.right) / 2 + dx * Math.cos(tilt) - dy * Math.sin(tilt),
             (drawn.top + drawn.bottom) / 2 + dx * Math.sin(tilt) + dy * Math.cos(tilt),

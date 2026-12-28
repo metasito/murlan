@@ -107,9 +107,8 @@ async function costPerMove(): Promise<Cost[]> {
     const sideSeats = (mockRenders['OpponentSeat:left'] ?? 0) + (mockRenders['OpponentSeat:right'] ?? 0);
     const play = s.lastPlayedCombination;
     const thrown = play && ids(play) !== ids(prev.lastPlayedCombination) ? play.cards.length : 0;
-    // Each thrown card is drawn on the pile and, small, in the bar.
-    const resized = (prev.currentTurnIndex === 0) !== (s.currentTurnIndex === 0);
-    const art = 2 * thrown + (resized ? Math.max(prev.players[0].hand.length, s.players[0].hand.length) : 0);
+    // Each thrown card is drawn on the pile and, small, in the bar. The turn coming or going, and a card leaving the hand, draw none of the hand's.
+    const art = 2 * thrown;
     // The hand draws a change as it comes and again as its row follows (`useLaidHand`): the move, and with cards of its own gone the selection.
     const hand = prev.players[0].hand.length === s.players[0].hand.length ? 2 : 4;
     costs.push({ commits, table: mockRenders.GameTable ?? 0, topSeat, sideSeats, LivePile, StraightHand, hand, Svg, art });

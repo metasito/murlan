@@ -43,7 +43,7 @@ export function heldSize(size: HandCardSize, n: number, availW: number): HandCar
   const near = nearCardW(size);
   const fit = availW / (near + handStepFloor(size) * Math.max(0, n - 1));
   if (fit >= 1 || near * fit * INDEX_W < MIN_STRIP_PT) return size;
-  return { ...size, scale: size.scale * fit, w: size.w * fit, h: size.h * fit };
+  return { ...size, scale: size.scale * fit, laid: size.laid * fit, w: size.w * fit, h: size.h * fit };
 }
 
 /**
@@ -143,6 +143,8 @@ export const SELECT_TILT = -3;
 export const LIFT_SHARE = 0.306;
 /** How far under the screen's edge a chosen card's foot stays, for its gold edge and its tilted corner. */
 const FOOT_HIDDEN = 0.05;
+/** What a card's stock is lengthened by at a time, of its height: every count of cards wants another length, and a new one draws its shadow anew. */
+const TAIL_STEP = 0.15;
 
 /** How far a chosen card rises: `LIFT_SHARE` of its height, cut to the `room` it has, and never negative. */
 export function chosenLift(cardH: number, room: number): number {
@@ -283,7 +285,7 @@ export function layoutHandRow(input: {
   const reach = baseOverFloor + full.cards.reduce((m, at) => Math.max(m, visibleH - at.y + overhang(at.rot)), 0);
   const foot = crop - baseOverFloor + full.cards.reduce((m, at) => Math.min(m, at.y), Infinity) - (input.raise ?? 0);
   const lift = chosenLift(h, input.ceiling - reach);
-  const tail = Math.max(0, lift - foot + FOOT_HIDDEN * h);
+  const tail = Math.max(0, Math.ceil((lift - foot) / h / TAIL_STEP + FOOT_HIDDEN / TAIL_STEP - 1e-6)) * TAIL_STEP * h;
   const fanRise = arcRise + lift;
   const width = scrollable ? totalW : Math.min(totalW, availW);
   const mid = width / 2;

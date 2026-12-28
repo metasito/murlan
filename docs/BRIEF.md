@@ -71,12 +71,13 @@ Before citing or changing a decided game rule, read its row in `docs/GAME-DECISI
 
 ### 3.2 How the hand changes size
 
-`HAND_SCALE` off the viewer's turn and `HAND_SCALE_ON_TURN` on it are both real layout: the card's
-own width and height, and the air between cards, are computed from that number, and at rest nothing
-is scaled. A turn change lays the row out once at its new size. Each card then starts from where it
-stood and how large it was, and one transform carries place and size together to the new ones
-(`Motion.handResize`, `components/table/hand.tsx`). `tests/e2e/handResizeNoPop.spec.ts` holds that no
-frame shows the new size early.
+`HAND_SCALE` off the viewer's turn and `HAND_SCALE_ON_TURN` on it are two layouts of the row: where each
+card stands and the air between cards are computed from that number. A card's own views are laid out at
+the turn's size alone, so on the turn nothing is scaled, and off it one transform holds the card smaller:
+a turn change then draws no card anew. Each card starts from where it stood and how large it was, and
+that transform carries place and size together to the new ones (`Motion.handRise` and `Motion.handResize`,
+`components/table/hand.tsx`). `tests/e2e/handResizeNoPop.spec.ts` holds that no frame shows the new size
+early.
 
 **A `scale` over text is still to be avoided on web**, which rasterises text before transforming it:
 `tests/e2e/a11yOverlays.spec.ts` measures a glyph's ink against the box that clips it, and reported 32

@@ -5,7 +5,7 @@ import { StyleSheet } from 'react-native';
 import { getAnimatedStyle } from './harness/animatedStyle';
 
 import { HAND_SCALE, HAND_SCALE_ON_TURN } from '@/components/cardFaceModel';
-import { type CardRect, type CardRects } from '@/components/table/cardRects';
+import { type CardRect, type CardRects, type Felt } from '@/components/table/cardRects';
 import { Motion } from '@/lib/theme';
 import { bootFeedback } from './helpers/feedback';
 import { advance, dealing, freshDeal, table } from './helpers/dealTurnTable';
@@ -18,7 +18,8 @@ jest.mock('@/lib/e2eConfig', () =>
 /** The middle of a card's head: a landed card is drawn longer than a dealt one, down past the screen's edge. */
 const head = ({ x, y, h, rot }: CardRect) => {
   const turn = (rot * Math.PI) / 180;
-  return { x: x + (h / 2) * Math.sin(turn), y: y - (h / 2) * Math.cos(turn) };
+  const { s, sx, sy } = (globalThis as unknown as { murlanCardFelt: () => Felt }).murlanCardFelt();
+  return { x: x + ((h / 2) * s * Math.sin(turn)) / sx, y: y - ((h / 2) * s * Math.cos(turn)) / sy };
 };
 
 describe('the landed cards grow into the turn size', () => {

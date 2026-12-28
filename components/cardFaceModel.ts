@@ -74,10 +74,12 @@ export const BACK_SCALE = 0.8;
 /**
  * A hand card as the row draws it: `scale` and the box CardView paints at it (a spectated hand
  * paints backs, their own aspect), the share of the row's room it aims at, and `restH`, the resting
- * face's height, which the hand zone stands on whatever the turn.
+ * face's height, which the hand zone stands on whatever the turn. `laid` is the scale its views are
+ * laid out at, the turn's own: off the turn a transform draws them smaller, so no turn lays a card out anew.
  */
 export interface HandCardSize {
   scale: number;
+  laid: number;
   w: number;
   h: number;
   reach: number;
@@ -88,6 +90,7 @@ export function handCardSize(tableScale: number, onTurn: boolean, faceDown: bool
   const scale = tableScale * (onTurn ? HAND_SCALE_ON_TURN : HAND_SCALE);
   return {
     scale,
+    laid: tableScale * HAND_SCALE_ON_TURN,
     w: faceDown ? CARD_BACK_W(scale) : CARD_W(scale),
     h: faceDown ? CARD_BACK_H(scale) : CARD_H(scale),
     reach: onTurn ? HAND_NEAR_RATIO : 1,

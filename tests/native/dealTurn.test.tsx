@@ -18,14 +18,15 @@ const chipSays = (key: keyof typeof en) => within(screen.getByTestId('game-hud-s
 /** Whether "your turn" is being said on the cloth. */
 const wordShows = () => Number((getAnimatedStyle(within(screen.getByTestId('your-turn', HIDDEN_TOO)).getByText(en['gameShared.yourTurn'], HIDDEN_TOO).parent!) as { opacity?: number }).opacity) > 0;
 const giocaIsGiven = () => screen.queryByTestId('gioca-slot', HIDDEN_TOO)?.props.pointerEvents !== 'none' && screen.queryByTestId('btn-gioca', HIDDEN_TOO) !== null;
-const handCardW = () => {
-  const [card] = screen.getAllByTestId(/^hand-card-/, HIDDEN_TOO);
-  return StyleSheet.flatten(card.props.style).width as number;
-};
 const handCardScale = () => {
   const [card] = screen.getAllByTestId(/^hand-card-/, HIDDEN_TOO);
   const { transform = [] } = getAnimatedStyle(card) as { transform?: Record<string, number>[] };
   return transform.find((t) => 'scaleX' in t)?.scaleX ?? 1;
+};
+/** As drawn. */
+const handCardW = () => {
+  const [card] = screen.getAllByTestId(/^hand-card-/, HIDDEN_TOO);
+  return (StyleSheet.flatten(card.props.style).width as number) * handCardScale();
 };
 const tableSays = (key: keyof typeof en) => JSON.stringify(screen.toJSON()).includes(en[key]);
 
@@ -51,22 +52,22 @@ describe("the viewer's turn waits for the deal to land", () => {
     expect(tableSays('gameTable.a11yYourTurn')).toBe(false);
     expect(JSON.stringify(screen.toJSON())).not.toContain(en['gameTable.a11yTurnOf'].replace('{{name}}', 'P0'));
     expect(haptics()).not.toContain('impactLight');
-    const dealtW = handCardW();
 
     for (let ms = 0; dealing() && ms < 3000; ms += 160) await advance(160);
     expect(dealing()).toBe(false);
+    const landedW = handCardW();
     expect(chipSays('gameTable.a11yYourTurn')).toBe(true);
     expect(tableSays('gameTable.a11yYourTurn')).toBe(true);
     await advance(0);
     expect(haptics()).toContain('impactLight');
     await advance(16);
     expect(giocaIsGiven()).toBe(true);
-    expect(handCardW() / dealtW).toBeCloseTo(HAND_SCALE_ON_TURN / HAND_SCALE, 2);
     expect(handCardScale()).toBeLessThan(0.95);
     await advance(152);
     expect(wordShows()).toBe(true);
     await advance(Motion.turnLight);
     await advance(Motion.handRise + 32);
+    expect(handCardW() / landedW).toBeCloseTo(HAND_SCALE_ON_TURN / HAND_SCALE, 2);
     expect(handCardScale()).toBeCloseTo(1, 2);
     await view.unmount();
   });
@@ -78,8 +79,8 @@ describe("the viewer's turn waits for the deal to land", () => {
     for (let ms = 0; dealing() && ms < 3000; ms += 160) await advance(160);
     const waitingW = handCardW();
     await view.rerender(table({ ...state, currentTurnIndex: 0 }));
-    expect(handCardW() / waitingW).toBeCloseTo(HAND_SCALE_ON_TURN / HAND_SCALE, 2);
     await advance(16);
+    expect(handCardW() / waitingW).toBeCloseTo(HAND_SCALE_ON_TURN / HAND_SCALE, 2);
     expect(handCardScale()).toBeCloseTo(1, 2);
     await view.unmount();
   });
