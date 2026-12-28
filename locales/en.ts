@@ -278,11 +278,12 @@ export const en = {
   "legal.privacyShort": "Privacy",
   "legal.termsShort": "Terms",
   "legal.backToApp": "Back to Murlan Royale",
+  "legal.licences": "Open-source licences",
   "legal.opensInBrowserA11yHint": "Opens in your browser",
   "legal.openFailedTitle": "Couldn't open the page",
   "legal.openFailedBody": "No browser opened it. Please try again in a moment.",
-  "legal.agreeOnRegister": "By creating an account you agree to the Terms of use and the Privacy policy.",
-  "legal.agreeOnRegisterShort": "By signing up you accept the Terms and Privacy.",
+  "legal.agreeOnRegister": "You confirm you are 13+ and accept the Terms of use and the Privacy policy.",
+  "legal.agreeOnRegisterShort": "You are 13+ and accept Terms and Privacy.",
 
   // ----------------------------------------------------------------- home.*
   "brand.logoLabel": "Murlan Royale",

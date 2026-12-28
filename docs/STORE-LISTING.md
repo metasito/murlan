@@ -285,7 +285,8 @@ exist for it:
   case, separators and leetspeak) is refused at sign-up and on rename (`shared/username.ts`
   `isOffensiveUsername`, applied by `shared/httpSchemas.ts`).
 - **Reporting.** Report, under the "…" beside a player on the Friends screen
-  (`components/PlayerMenu.tsx`), with a reason and optional words; the owner reads reports on
+  (`components/PlayerMenu.tsx`; the same menu opens from a room's seats and the ranking), with a reason
+  and optional words; the owner reads reports on
   `/admin` (`server/http/adminPage.ts`).
 - **Blocking.** Block, under the same "…"; it ends the friendship, hides the pair from each other's
   search and friend requests, and keeps quick match from seating them at one table
@@ -378,7 +379,7 @@ Reasoning for the contentious items:
 - **Crash data is linked.** `PRIVACY.md` says reports are tied to the signed-in account, so the
   "linked to identity" box is ticked even though it is a diagnostic.
 - **Optional data.** Everything above exists only if the user creates an account (the push token
-  only if they also enable notifications). Offline play collects nothing.
+  only if they also enable notifications). A player who has no account sends nothing; a signed-in one still sends crash reports while playing offline.
 - Third parties (Resend for email, Expo for push, which hands each notification to Apple's push
   service or Google's Firebase Cloud Messaging, and the hosting provider) process data on our
   behalf; none uses it for its own purposes. Apple does not require a separate "shared with third
@@ -389,8 +390,7 @@ Reasoning for the contentious items:
 
 Privacy policy URL, for both stores: `https://$PUBLIC_HOST/privacy`. The server serves
 `docs/PRIVACY.md` there (`server/http/legalPages.ts`), and the terms at `/terms`; the app links
-both from Settings and the sign-up form. The contact address in it is still the placeholder
-"privacy@ (address to be filled in at publication)" and must be filled in before submission.
+both from Settings and the sign-up form. The contact address in it is info@metasito.ch.
 
 ---
 
@@ -505,7 +505,7 @@ phrases at the table. There is no free-text chat. The only content a player writ
 checked against a filter of slurs and obscenities at sign-up and on every rename.
 
 Report and Block: on the Friends screen, tap the "..." beside any player row (a friend, a search
-result, or an incoming friend request) and choose Report (pick a reason, optionally add words) or
+result, or an incoming friend request), or tap a player in a room's seats or in the ranking, and choose Report (pick a reason, optionally add words) or
 Block. Every report is reviewed, and accounts that break the terms of use may be removed. A blocked
 player cannot find the blocker in search, send them friend requests or game invites, or be seated
 at the same table by quick match; where the two share a table anyway, the blocker sees and hears
@@ -523,13 +523,15 @@ Apple asks about Guideline 1.2, the note under section 2.2 names where each safe
 ## 6. Owner fills in
 
 - Support URL (required by Apple and Play) and marketing URL (optional on Apple).
-- The privacy contact address in `docs/PRIVACY.md` (it is still "privacy@ (to be filled in)",
-  #44), which `https://$PUBLIC_HOST/privacy` then serves; and the production host itself (#1107).
-- `docs/TERMS.md`: a legal read of the draft, and its governing law.
+- The production host (#1107).
+- `docs/TERMS.md`: a legal read of the draft.
+- Play's target-audience answer: 13-15, 16-17 and 18+, nothing under 13 (accounts start at 13, and
+  choosing a younger bracket brings Play's Families policy). The content rating stays suitable for
+  all ages.
 - Mail in production (#875), so a player can confirm an address and reset a password.
 - FCM credentials for the Android build, without which no push reaches an Android phone.
-- Contact email and phone for App Review and Play; the developer contact email shown on Play.
-- Copyright holder name for the App Store listing ("2026 <name>").
+- A contact phone number for App Review and Play. The email is info@metasito.ch.
+- Copyright line for the App Store listing: "2026 Ylber Meta".
 - Demo account credentials for App Review (section 5), created on the production server before
   submission, with email confirmed.
 - Screenshots: iPhone only (`supportsTablet: false`), sizes 6.9-inch and 6.5-inch for App Store
@@ -548,13 +550,13 @@ Apple asks about Guideline 1.2, the note under section 2.2 names where each safe
 
 - Usernames are answered as Guideline 1.2 user-generated content (section 2.2); whether Apple
   agrees is a judgement the code does not settle. The safeguards exist either way. A player can be
-  reported and blocked only from the Friends screen, not from a seat at the table; a stranger met
-  at a quick-match table is reached through Friends search by their username.
+  reported and blocked from the Friends screen, a room's seats and the ranking, not from a seat at
+  the table during play.
 - The Apple App Privacy "Device ID" classification of the Expo push token is a judgement, explained
   in section 3.
 - HTTPS-only on the production host is assumed, not verified: the host is undecided (#1107).
-- `docs/PRIVACY.md` still has a placeholder contact address, and `docs/TERMS.md` a placeholder
-  governing law; the store answers assume both are filled before submission.
+- Whether a Swiss developer offering the service in the EU must appoint an EU representative
+  (GDPR Article 27) is not settled here; ask the lawyer who reads the texts.
 - The claim that push permission is requested only from Friends and Settings is read from the call sites
   of `registerForPush`; a runtime check was not performed.
 - Apple App Store Connect has no Albanian store localization as far as this file knows; confirm in

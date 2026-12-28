@@ -271,11 +271,12 @@ export const it: Record<keyof typeof en, string> = {
   "legal.privacyShort": "Privacy",
   "legal.termsShort": "Termini",
   "legal.backToApp": "Torna a Murlan Royale",
+  "legal.licences": "Licenze open source",
   "legal.opensInBrowserA11yHint": "Si apre nel browser",
   "legal.openFailedTitle": "La pagina non si è aperta",
   "legal.openFailedBody": "Nessun browser l'ha aperta. Riprova tra un momento.",
-  "legal.agreeOnRegister": "Creando un account accetti Termini d'uso e Informativa sulla privacy.",
-  "legal.agreeOnRegisterShort": "Creando un account accetti Termini e Privacy.",
+  "legal.agreeOnRegister": "Confermi di avere 13+ anni e accetti Termini d'uso e Informativa sulla privacy.",
+  "legal.agreeOnRegisterShort": "Hai 13+ anni e accetti Termini e Privacy.",
 
   // ----------------------------------------------------------------- home.*
   "brand.logoLabel": "Murlan Royale",

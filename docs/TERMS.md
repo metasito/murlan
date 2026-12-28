@@ -1,9 +1,8 @@
 # Murlan — Terms of Use
 
-*Last updated: 2026-11-30*
+*Last updated: 2026-12-28*
 
-> **Draft for the owner's legal review.** Nothing here has been checked by a lawyer. The
-> governing law and the contact address are placeholders to fill in before publication.
+> **Draft for the owner's legal review.** Nothing here has been checked by a lawyer.
 
 These terms apply when you use Murlan, the app and the online service behind it. By creating an
 account or playing online you agree to them. How we handle your data is set out separately, in
@@ -63,10 +62,51 @@ but we do not promise that it will always be available, free of errors, or that 
 progress will never be lost. To the extent the law allows, we are not liable for any loss that
 comes from using or being unable to use the service.
 
+Nothing in these terms takes away a right that consumer law gives you and that cannot be given up by
+agreement, or limits liability that the law does not allow to be limited, such as for death or
+personal injury caused by negligence, for fraud, or for intentional or grossly negligent harm.
+
 ## Governing law
 
-These terms are governed by the law of **[to be filled in by the owner]**.
+These terms are governed by the law of **Switzerland**. If you are a consumer living elsewhere, you
+keep the protection of the mandatory rules of your own country and may bring a claim in its courts.
+
+## Open-source software
+
+The app and the service are built with open-source software and fonts. Their names and licences are
+listed at `/licences` on the same host as this page.
+
+## Who may play
+
+Anyone may play without an account: the game is suitable for all ages. You must be at least 13
+years old, or older where the law of your country asks for it, to create an
+account. A younger child may use an account only with a parent's or guardian's permission and under
+their supervision.
+
+## Ownership and your licence to use it
+
+Murlan Royale, including its name, art, music and code, belongs to its developer, except the
+third-party parts listed above. You may install and use it on your own devices for your own,
+non-commercial enjoyment. Copying, selling or modifying it is not allowed, except where the law or a
+third-party licence says otherwise.
+
+## Ending your use
+
+You may stop at any time and delete your account. If we suspend or delete an account, you may ask us
+why, and ask us to look again, at the contact address.
+
+## Apps from the App Store and Google Play
+
+These terms are between you and the developer of Murlan Royale, not Apple or Google. Neither is
+responsible for the app, its support, or any claim about it, including product liability, legal
+compliance or intellectual property. Your use of a downloaded app also follows the store's own
+terms. For the iPhone app, Apple and its subsidiaries may enforce these terms against you as third
+party beneficiaries, and if the app fails to meet any warranty that applies, you may tell Apple,
+which may refund any price paid; Apple has no other warranty obligation. You confirm that you are
+not in a country under a United States embargo and are not on a United States list of restricted
+parties.
 
 ## Contact
 
-Questions about these terms: the contact address in the privacy policy.
+Murlan Royale is provided by Ylber Meta, Switzerland. Questions about these terms:
+[info@metasito.ch](mailto:info@metasito.ch).

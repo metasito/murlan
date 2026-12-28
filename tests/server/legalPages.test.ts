@@ -13,7 +13,7 @@ import { LEGAL_PAGES, type LegalPage } from "../../shared/legalPages.ts";
 
 const SHELL = "<!doctype html><title>the SPA shell</title>";
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
-const SOURCES: Record<LegalPage, string> = { privacy: "docs/PRIVACY.md", terms: "docs/TERMS.md" };
+const SOURCES: Record<Exclude<LegalPage, "licences">, string> = { privacy: "docs/PRIVACY.md", terms: "docs/TERMS.md" };
 const roots: string[] = [];
 const servers: http.Server[] = [];
 const ports = { web: 0, bare: 0 };
@@ -65,7 +65,7 @@ test("the fixture's SPA shell answers an unknown path, so a fall-through would s
   assert.equal(res.body, SHELL);
 });
 
-for (const page of Object.keys(LEGAL_PAGES) as LegalPage[]) {
+for (const page of Object.keys(SOURCES) as (keyof typeof SOURCES)[]) {
   const source = readFileSync(path.join(repoRoot, SOURCES[page]), "utf8");
   const headings = [...source.matchAll(/^#{1,2} (.+)$/gm)].map((m) => m[1]!.replace(/^Murlan /, "Murlan Royale "));
 
@@ -82,6 +82,20 @@ for (const page of Object.keys(LEGAL_PAGES) as LegalPage[]) {
     });
   }
 }
+
+test("/licences names every package the app depends on, with the licence texts", async () => {
+  const { dependencies } = JSON.parse(readFileSync(path.join(repoRoot, "package.json"), "utf8")) as { dependencies: Record<string, string> };
+  const names = Object.keys(dependencies);
+  assert.ok(names.length > 20, `package.json lists ${names.length} dependencies; the check would read nothing`);
+  const res = await get(ports.web, LEGAL_PAGES.licences);
+  assert.equal(res.status, 200);
+  assert.deepEqual(names.filter((name) => !res.body.includes(`${name} `)), [], "run node scripts/build-notices.mjs");
+  for (const text of ["Permission is hereby granted", "Apache License", "SIL OPEN FONT LICENSE"]) assert.ok(res.body.includes(text), text);
+});
+
+test("a sibling page named in backticks is a link", () => {
+  assert.ok(renderLegalPage("see `/licences`, not `/x`").includes('<a href="/licences">/licences</a>, not <code>/x</code>'));
+});
 
 test("markup in a document reaches the page as text", () => {
   const html = renderLegalPage("# A <b>title</b>\n\n<script>alert(1)</script> & more");
