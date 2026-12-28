@@ -66,7 +66,7 @@ export function ClothDark({ dark }: { dark: SharedValue<number> }) {
   return <Animated.View testID="cloth-dark" style={[pastWindow, styles.dark, style]} />;
 }
 
-/** The light the deal comes out of: up on the cloth as the pack is shuffled, and gone before the last is down. */
+/** The light the deal comes out of: up on the cloth as the pack is shuffled, and gone as the hand lies open. */
 const DEAL = { up: 180, stays: 1300, out: 900, cloth: 0.55 };
 const DEAL_BREATH = 0.55;
 const dealLight = (ms: number, clock: number): number => {

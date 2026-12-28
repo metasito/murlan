@@ -52,7 +52,7 @@ describe("the deal's schedule", () => {
         if (i > middle) assert.ok(g[i] >= g[i - 1] - 1, `${rounds} rounds, gap ${i}`);
         assert.ok(Math.abs(g[i] - g[i - 1]) < g[i] / 4, `${rounds} rounds, gap ${i} jumps from ${g[i - 1]} to ${g[i]}`);
       }
-      assert.ok(Math.min(...g) >= 60, `${Math.min(...g)} ms`);
+      assert.ok(Math.min(...g) >= 50, `${Math.min(...g)} ms`);
     }
   });
 

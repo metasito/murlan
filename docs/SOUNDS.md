@@ -78,8 +78,8 @@ So each round has its own sound, sent just ahead off the clock the cards move by
 ## What they hold decoded
 
 Measured from the files (`tests/tooling/decodedAudioBudget.test.ts`): the 37 effects are
-27.64 frame-seconds of mono, encoder padding included — 5.06 MiB as float32 at the native
-engine's 48 kHz, 10.12 MiB if a decoder upmixes to stereo. Both engines hold them in a
+27.53 frame-seconds of mono, encoder padding included — 5.04 MiB as float32 at the native
+engine's 48 kHz, 10.08 MiB if a decoder upmixes to stereo. Both engines hold them in a
 byte-capped LRU cache (`EffectCache` in `lib/device/audioShared.ts`, cap 12 MiB, the
 repeating takes plus `deal` and `turn` pinned), so today's inventory never evicts and no
 play waits on a re-decode, and growth past the cap evicts the least recently played idle

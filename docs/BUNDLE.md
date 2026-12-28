@@ -307,7 +307,6 @@ Total: **17.37 MB** across 440 files.
 | assets/images/cards/faces/10_of_hearts.webp | 7.5 KB |
 | assets/images/cards/faces/8_of_clubs_green.webp | 7.4 KB |
 | assets/images/table/lit_person_topper_right.webp | 7.4 KB |
-| assets/sounds/deal.mp3 | 7.3 KB |
 | assets/sounds/trick_start.mp3 | 7.3 KB |
 | assets/images/table/lit_person_nightcap_left.webp | 7.3 KB |
 | assets/images/table/lit_person_nightcap_right.webp | 7.3 KB |
@@ -344,6 +343,7 @@ Total: **17.37 MB** across 440 files.
 | assets/images/table/bot_cone.webp | 6.3 KB |
 | assets/images/table/signs/clubs_left.webp | 6.2 KB |
 | assets/images/cards/faces/6_of_clubs_green.webp | 6.2 KB |
+| assets/sounds/deal.mp3 | 6.1 KB |
 | assets/images/cards/faces/9_of_diamonds.webp | 6.1 KB |
 | assets/images/cards/faces/ace_of_diamonds_blue.webp | 6.1 KB |
 | assets/images/table/signs/spades_left.webp | 6.1 KB |

@@ -176,7 +176,7 @@ const EXPECTED: Record<string, { seconds: number; lufs: number }> = {
   "royal.mp3": { seconds: 1.468, lufs: -17.9 },
   "combo.mp3": { seconds: 0.315, lufs: -23.6 },
   "combo_2.mp3": { seconds: 0.294, lufs: -23.7 },
-  "deal.mp3": { seconds: 0.569, lufs: -28.5 },
+  "deal.mp3": { seconds: 0.446, lufs: -28.5 },
   "dealt.mp3": { seconds: 0.172, lufs: -29.9 },
   "dealt_2.mp3": { seconds: 0.178, lufs: -29.9 },
   "dealt_3.mp3": { seconds: 0.175, lufs: -29.9 },
