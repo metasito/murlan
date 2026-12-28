@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 
-type Listener = (state: { isConnected: boolean | null }) => void;
+type Listener = (state: { isConnected: boolean | null; type?: string }) => void;
 
 export function netInfoListeners(): Set<Listener> {
   const g = globalThis as { __netInfoListeners?: Set<Listener> };

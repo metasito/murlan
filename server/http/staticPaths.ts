@@ -19,6 +19,7 @@ const SHELL_FILES = new Set([
   "apple-touch-icon.png",
   "app-icon-192.png",
   "app-icon-512.png",
+  "app-icon-maskable-512.png",
   "share-card.png",
 ]);
 

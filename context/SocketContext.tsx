@@ -455,7 +455,15 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
       if (socket.connected && away > PROBE_AFTER_AWAY_MS) probe();
       else retryNow();
     });
-    const stopNetInfo = NetInfo.addEventListener(retryNow);
+    // A phone that moves from Wi-Fi to mobile data leaves a socket that still says it is connected
+    // until the heartbeat gives up, longer than a turn.
+    let network: string | null = null;
+    const stopNetInfo = NetInfo.addEventListener(({ type }) => {
+      const moved = network !== null && type !== network;
+      network = type;
+      if (!socket.connected) retryNow();
+      else if (moved && type !== "none") probe();
+    });
 
     // The server pushes this on every connect. Anything that happened while the socket was down
     // was pushed to nobody, and no second attempt is ever made: the rows are the truth, so a

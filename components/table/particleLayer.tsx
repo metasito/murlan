@@ -108,7 +108,8 @@ export function ParticleLayer({ ref, scale, rim, dust, landing, falling }: Effec
   });
   const transforms = useRSXformBuffer(PARTICLE_BUDGET, (t, i) => {
     "worklet";
-    const { d } = scene.value;
+    const { s, d } = scene.value;
+    if (i >= s.live) return;
     const o = i * DRAW_STRIDE;
     t.set(d[o + D.scos], d[o + D.ssin], d[o + D.tx], d[o + D.ty]);
   });
@@ -128,7 +129,7 @@ export function ParticleLayer({ ref, scale, rim, dust, landing, falling }: Effec
   });
   const unit = rim.w / RIM_ART.rimW;
 
-  if (!sheet) return null;
+  if (!sheet || reduced) return null;
   return (
     <Canvas style={StyleSheet.absoluteFill} pointerEvents="none" testID="particles">
       <Group transform={[{ translateX: rim.x }, { translateY: rim.y }, ...evenly(unit)]}>

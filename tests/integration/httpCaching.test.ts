@@ -51,6 +51,8 @@ describe("static asset compression and caching", { skip: hasDatabase() ? false :
     fs.writeFileSync(path.join(distDir, "index.html"), FIXTURE_INDEX_HTML);
     fs.writeFileSync(path.join(distDir, "favicon.ico"), FIXTURE_FAVICON);
     fs.writeFileSync(path.join(assetDir, ASSET_NAME), FIXTURE_JS);
+    fs.mkdirSync(path.join(distDir, "fonts"));
+    fs.writeFileSync(path.join(distDir, "fonts", "Fixture.woff2"), "wOF2");
 
     process.chdir(sandbox);
     server = await startTestServer();
@@ -156,6 +158,12 @@ describe("static asset compression and caching", { skip: hasDatabase() ? false :
       cacheControl && /no-cache/.test(cacheControl),
       `expected a no-cache directive on /favicon.ico, got ${cacheControl}`
     );
+  });
+
+  test("a font the page names by a fixed address is reused for a day without asking", async () => {
+    const res = await fetch(`${server.url}/fonts/Fixture.woff2`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("cache-control"), "public, max-age=86400, stale-while-revalidate=604800");
   });
 
   test("the SPA catch-all serves the app shell for a client-side route", async () => {

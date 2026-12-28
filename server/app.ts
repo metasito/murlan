@@ -117,20 +117,30 @@ function setupBodyParsing(app: express.Application) {
   app.use(express.urlencoded({ extended: false, limit: BODY_LIMIT_BYTES }));
 }
 
+/** The fonts and opening pictures `public/index.html` names by a fixed address. */
+const OPENING_ART = /\.(woff2|webp)$/;
+
 /**
  * Cache-Control for one file under `dist/`. Content-hashed files get a year;
  * everything else — `index.html`, `favicon.ico`, `metadata.json` — keeps its
  * URL across deploys, so caching it long pins the client to a build that no
- * longer exists, with no recovery short of a hard refresh.
+ * longer exists, with no recovery short of a hard refresh. The opening art names
+ * no build, so an old copy is only an old picture: a day without asking.
  */
 function setDistCacheControl(res: Response, filePath: string) {
+  const name = path.basename(filePath);
   res.setHeader(
     "Cache-Control",
-    CONTENT_HASHED.test(path.basename(filePath))
+    CONTENT_HASHED.test(name)
       ? "public, max-age=31536000, immutable"
-      : "no-cache"
+      : OPENING_ART.test(name)
+        ? "public, max-age=86400, stale-while-revalidate=604800"
+        : "no-cache"
   );
 }
+
+/** Longer than a proxy keeps an idle connection (60 s is the usual), or it reuses one this end is closing and answers 502. */
+const KEEP_ALIVE_MS = 75_000;
 
 /**
  * The built page, with the share card's address made absolute: a crawler does not resolve
@@ -269,7 +279,7 @@ export async function createApp(): Promise<CreatedApp> {
   configureWebBuild(app);
 
   mountApi(app);
-  const server = createServer(app);
+  const server = createServer({ keepAliveTimeout: KEEP_ALIVE_MS }, app);
 
   const { io, rt } = setupSocket(server, sessionMiddleware);
 

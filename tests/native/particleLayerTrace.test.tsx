@@ -16,7 +16,9 @@ jest.mock('@shopify/react-native-skia', () => {
   const React = require('react') as typeof import('react');
   const call: object = new Proxy(function () {}, { get: (_, key) => (key === 'then' ? undefined : call), apply: () => call });
   const element = ({ children }: { children?: React.ReactNode }) => React.createElement(React.Fragment, null, children);
-  return new Proxy({ Skia: call, TileMode: {} } as Record<string | symbol, unknown>, {
+  const { View } = require('react-native') as typeof import('react-native');
+  const Canvas = ({ testID }: { testID?: string }) => React.createElement(View, { testID });
+  return new Proxy({ Skia: call, TileMode: {}, Canvas } as Record<string | symbol, unknown>, {
     get: (known, key) => (key === '__esModule' ? true : key in known ? known[key] : element),
   });
 });
@@ -85,6 +87,7 @@ describe('the native effects layer', () => {
       landing.value = { ...landing.value, seq: 1, tier: 'bomb', cards: 4 };
     });
     expect(live()).toBe(0);
+    expect(view.queryByTestId('particles')).not.toBeNull();
     await view.unmount();
     await setMotion('on');
     const still = makeMutable(NO_LANDING);
@@ -92,6 +95,8 @@ describe('the native effects layer', () => {
     await act(async () => fireLanding(still, { cards: 4, heavy: true }));
     expect(live()).toBe(0);
     expect(await frames(10)).toBe(0);
+    // No window-sized surface held for a layer that never draws.
+    expect(again.queryByTestId('particles')).toBeNull();
     await again.unmount();
   });
 });
