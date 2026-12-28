@@ -71,7 +71,7 @@ export function chunk<T extends object>(download: () => Promise<T>): Chunk<T> {
   return { current: () => loaded, load };
 }
 
-/** `wanted`'s contents once they are in, and whether asking for them has failed. */
+/** `wanted`'s contents once they are in, and whether asking for them has failed: until the line comes back, when they are asked for again. */
 export function useChunk<T extends object>(wanted: Chunk<T>): { loaded: T | null; failed: boolean } {
   const [state, setState] = useState<{ loaded: T | null; failed: boolean }>(() => ({ loaded: wanted.current(), failed: false }));
   const settled = state.loaded !== null || state.failed;
@@ -86,5 +86,11 @@ export function useChunk<T extends object>(wanted: Chunk<T>): { loaded: T | null
       live = false;
     };
   }, [settled, wanted]);
+  useEffect(() => {
+    if (!state.failed) return;
+    const again = () => setState({ loaded: null, failed: false });
+    globalThis.addEventListener?.("online", again);
+    return () => globalThis.removeEventListener?.("online", again);
+  }, [state.failed]);
   return state;
 }

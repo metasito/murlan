@@ -445,7 +445,7 @@ export const sq: Record<keyof typeof en, string> = {
   "game.autoExchangedYou": "Koha mbaroi: letra u zgjodh për ty",
   "game.autoPlayTitle": "Lojë automatike",
   "game.autoPlayed": "{{username}} nuk përgjigjet: lojë automatike",
-  "game.seatLeft": "{{username}} s'është, një bot luan në vend",
+  "game.seatLeft": "{{username}} mungon, një bot luan për të",
   "gameTable.watching": "Po shikon",
   "game.endMatchVoteButton": "Voto për të përfunduar ndeshjen",
   "game.endMatchVoteShort": "Voto mbylljen",
