@@ -278,13 +278,8 @@ export const Handoff = {
   clockInMs: 100,
 } as const;
 
-// The bomb's beat after its landing: the mockup's `bombFx` and `flash` (#1263).
+// The bomb's beat after its landing: the mockup's `bombFx` (#1263).
 export const BombFx = {
-  /** The cloth lit from under the cards, and nothing of it past `reach`: shares of the way to the farthest corner. */
-  flash: { core: 0.85, bloom: 0.36, bloomAt: 0.2, reach: 0.5 },
-  flashMs: 280,
-  /** The least between two flashes, for a player light can hurt. */
-  flashGapMs: 1000,
   pieceCount: 14,
   /** Their radii: one in every `nearEvery` is near the eye. */
   pieceSizes: [9, 11],
@@ -301,7 +296,7 @@ const ROYAL_SUITS = {
   diamonds: { deep: '#C0140C', piece: '#EE2A1F' },
 } as const;
 /** A royal straight's pieces, of its own suit: `least` of them and `perCard` more, each `larger` by this share for every card over five. */
-export const RoyalFx = { least: 8, perCard: 2, sizes: [8, 13], larger: 0.05, lifeSec: [0.9, 1.4], gold: '#FFC31F', suits: ROYAL_SUITS } as const;
+export const RoyalFx = { least: 8, perCard: 2, sizes: [8, 13], larger: 0.05, lifeSec: [0.9, 1.4], suits: ROYAL_SUITS } as const;
 
 /** The light a play sends along the rim (components/table/playShow.ts): a red suit's own red, and a black one's the white of its cards. */
 export const RimLight = { steel: '#FFF4E2', gold: '#FFC84A', suits: { hearts: '#FF5A44', diamonds: '#FF5A44', spades: '#E6ECF7', clubs: '#E6ECF7' } } as const;
@@ -733,8 +728,8 @@ export const Motion = {
   mark: { enter: 100, exit: 100 },
   /** The beaten play knocked aside by the one that beats it, and the one before it gone from under them; at once under reduced motion. */
   beaten: 220,
-  /** What a landing sets off (components/impact.ts): the carved suit's light, the dust, and a grand play's word from its lead to its end. */
-  landing: { breath: 280, groove: 480, royal: 1000, lit: 180, bombLight: 620, word: { lead: 60, in: 60, stamp: 200, out: 170, end: 1130 } },
+  /** What a landing sets off (components/impact.ts): the carved suit's light at a deal, a royal straight's suit, and a grand play's word from its lead to its end. */
+  landing: { breath: 280, royal: 1000, word: { lead: 60, in: 60, stamp: 200, out: 170, end: 1130 } },
   /** The turn's light on its way to the next seat, with the ring and the bar; at once under reduced motion. */
   turnLight: 280,
   /** The seat's light spreading as its player comes down to one card, once. */

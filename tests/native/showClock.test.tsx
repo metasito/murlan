@@ -6,6 +6,7 @@ import { useLamps } from '@/components/table/lamps';
 import { OVER, SHOWS } from '@/components/table/playShow';
 import { useShowClock } from '@/components/table/showClock';
 import { NO_LANDING } from '@/components/table/useFlightClock';
+import { setReduceFlashes } from '@/lib/accessibility';
 import { setMotion } from './harness/env';
 import { fireLanding } from './helpers/landing';
 
@@ -17,14 +18,15 @@ async function table() {
   });
   const pass = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
   const lit = () => {
-    const { lamps, dark } = result.current;
-    return [lamps.dip, lamps.swell, dark, ...Object.values(lamps.own)].map((v) => v.get());
+    const { lamps, dark, pile, cloth: over } = result.current;
+    return [lamps.dip, lamps.swell, dark, pile, over, ...Object.values(lamps.own)].map((v) => v.get());
   };
   await pass(400);
   const falls = (ms: number) => act(async () => result.current.falling.set({ force: 'bomb', height: 0, by: 'top', ms }));
-  return { landing, pass, lit, falls, unmount };
+  const cloth = () => result.current.cloth.get();
+  return { landing, pass, lit, cloth, falls, unmount };
 }
-const REST = [0, 0, 0, 0, 0, 0, 0];
+const REST = [0, 0, 0, 0, 0, 0, 0, 0, 0];
 
 describe("a play's light", () => {
   beforeEach(() => void jest.useFakeTimers());
@@ -57,6 +59,26 @@ describe("a play's light", () => {
     await act(async () => fireLanding(landing, { cards: 1, tier: 'single' }));
     await pass(400);
     expect(lit()).toEqual(REST);
+    await unmount();
+  });
+
+  it('lights the cloth in full for one of two bombs within a second, and never for a player whom flashes trouble', async () => {
+    const { landing, pass, cloth, unmount } = await table();
+    const lands = async (after: number) => {
+      await pass(after);
+      await act(async () => fireLanding(landing, { cards: 4, tier: 'bomb' }));
+      await pass(48);
+      return cloth();
+    };
+    expect(await lands(0)).toBeGreaterThan(0.6);
+    await pass(332);
+    const left = cloth();
+    expect(await lands(0)).toBeLessThanOrEqual(left);
+    expect(await lands(1000)).toBeGreaterThan(0.6);
+    await act(async () => setReduceFlashes(true));
+    expect(await lands(2000)).toBeLessThan(0.1);
+    await act(async () => setReduceFlashes(false));
+    expect(await lands(2000)).toBeGreaterThan(0.6);
     await unmount();
   });
 

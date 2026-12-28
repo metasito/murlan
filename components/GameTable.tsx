@@ -136,7 +136,6 @@ import { useSameCards } from "@/components/useSameCards";
 import { PileLayer, usePileFlight } from "@/components/table/pile";
 import { topPlay } from "@/components/table/trick";
 import { HeldCardArt, useWarmCardArt } from "@/components/CardView";
-import { BombFlash } from "@/components/table/bombFlash";
 import { PlayWord, playWordOf } from "@/components/table/playWord";
 import { isGrandTier } from "@/components/impact";
 import { playGrade } from "@/lib/playGrade";
@@ -1192,7 +1191,7 @@ export function GameTable({
             <TableLamps rim={layout.rim} places={layout.turnLight} lamps={lamps} on={lightOn} />
           </TablePicture>
           <ClothDark dark={show.dark} />
-          <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} deal={deal} royal={grade?.suit ?? null} />
+          <ClothLight rim={layout.rim} pile={anchors.pile} landing={landingSignal} show={show} armed={dropArmed} deal={deal} royal={grade?.suit ?? null} />
           <WhoStartsWords at={layout.turnWord.under} room={cloth.w * OPENING_ROOM} scale={furniture} who={linkDown || deal.dealing || noteUp ? null : opening} arriving={arrival ? standing : undefined} />
           <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) && refused === null : noteUp} scale={furniture} turn={turnCalled} taken={opening !== null || shownExchange !== null} afterMs={top && (isGrandTier(top.combo.type) || playGrade(top.combo).run === 3) ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
           {keys.gioca && turn.clock.active && (shownTurnIsMine || exchange.open) && <LastSeconds clock={countdown} at={layout.turnWord[pileOpen ? "open" : "under"]} scale={furniture} />}
@@ -1393,7 +1392,6 @@ export function GameTable({
         </View>
 
 
-        <BombFlash at={anchors.pile} tint={dust} landing={landingSignal} />
         {/* The light on the rim shakes with the rim. */}
         <Animated.View testID="effects" pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: matchOnTable ? Layer.matchPieces : Layer.particles }, shakeStyle]}>
           <ParticleLayer room={layout.window} scale={scale} rim={layout.rim} dust={dust} landing={landingSignal} ref={effects} />

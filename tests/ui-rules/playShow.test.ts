@@ -67,7 +67,7 @@ describe("a play's show", () => {
     const low = (ms: number) => lampsEased(lampsAt(SHOWS.single[0], ms, "right", "right"), cut, ms);
     assert.deepEqual([low(0).dip, low(0).swell], [cut.dip, cut.swell]);
     for (let ms = 0; ms < 200; ms += 16) assert.ok(low(ms).dip - low(ms + 16).dip <= 0.11, `the dark drops at ${ms} ms`);
-    assert.deepEqual(low(200), NO_LIGHT);
+    assert.deepEqual(low(SHOWS.single[0].endMs), NO_LIGHT);
     assert.deepEqual([soonAfter("bomb", 900), soonAfter("bomb_on_bomb", 1100), soonAfter("single", 10)], [true, false, false]);
   });
 

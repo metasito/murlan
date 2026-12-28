@@ -1,11 +1,11 @@
-// The impact a landing earns: its tier, the table's shake, the light out of the carved suit, a bomb's word and
+// The impact a landing earns: its tier, the table's shake, a royal straight's suit, a play's word and
 // the landed group's wobble.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import type { Combination } from "@/lib/game/gameEngine";
 import { LANDING_PULSES } from "../lib/device/moments.ts";
-import type { PlayHeight, RunGrade } from "../lib/playGrade";
+import type { PlayHeight } from "../lib/playGrade";
 import { Motion } from "../lib/tokens.ts";
 
 // ─── Flight and impact timing ─────────────────────────────────────────────────
@@ -50,23 +50,21 @@ interface Impact {
   ms: number;
   /** How much dust, how fast and how far. */
   dust: number;
-  /** The carved suit's light at contact. */
-  light: number;
   /** How far the play beneath is knocked past its own place, 1 the whole way. */
   knock: number;
 }
 
 /** One ladder of force: each rung is plainly stronger than the last, and a bomb outranks the round or match it closes, being the surprise (#101). */
 const LADDER: Record<ImpactTier, Impact> = {
-  single: { dip: 1.2, sway: 0, turn: 0, punch: 0, ms: 200, dust: 0.3, light: 0.22, knock: 0 },
-  pair: { dip: 1.9, sway: 0, turn: 0, punch: 0, ms: 200, dust: 0.42, light: 0.32, knock: 0.1 },
-  triple: { dip: 2.7, sway: 0.8, turn: 0, punch: 0, ms: 220, dust: 0.55, light: 0.45, knock: 0.2 },
-  straight: { dip: 3, sway: 1.4, turn: 0, punch: 0, ms: 240, dust: 0.62, light: 0.55, knock: 0.2 },
-  royal_straight: { dip: 5, sway: 4, turn: 0.2, punch: 0.007, ms: 420, dust: 0.62, light: 0.9, knock: 0.6 },
-  roundWon: { dip: 4, sway: 4, turn: 0.2, punch: 0.004, ms: 360, dust: 0.62, light: 0.75, knock: 0.2 },
-  matchWon: { dip: 5, sway: 5.5, turn: 0.3, punch: 0.007, ms: 440, dust: 0.8, light: 0.8, knock: 0.45 },
-  bomb: { dip: 7, sway: 9, turn: 0.5, punch: 0.012, ms: 500, dust: 1, light: 0.95, knock: 1 },
-  bomb_on_bomb: { dip: 9, sway: 13, turn: 0.8, punch: 0.018, ms: 620, dust: 1, light: 1, knock: 1 },
+  single: { dip: 1.2, sway: 0, turn: 0, punch: 0, ms: 200, dust: 0.3, knock: 0 },
+  pair: { dip: 1.9, sway: 0, turn: 0, punch: 0, ms: 200, dust: 0.42, knock: 0.1 },
+  triple: { dip: 2.7, sway: 0.8, turn: 0, punch: 0, ms: 220, dust: 0.55, knock: 0.2 },
+  straight: { dip: 3, sway: 1.4, turn: 0, punch: 0, ms: 240, dust: 0.62, knock: 0.2 },
+  royal_straight: { dip: 5, sway: 4, turn: 0.2, punch: 0.007, ms: 420, dust: 0.62, knock: 0.6 },
+  roundWon: { dip: 4, sway: 4, turn: 0.2, punch: 0.004, ms: 360, dust: 0.62, knock: 0.2 },
+  matchWon: { dip: 5, sway: 5.5, turn: 0.3, punch: 0.007, ms: 440, dust: 0.8, knock: 0.45 },
+  bomb: { dip: 7, sway: 9, turn: 0.5, punch: 0.012, ms: 500, dust: 1, knock: 1 },
+  bomb_on_bomb: { dip: 9, sway: 13, turn: 0.8, punch: 0.018, ms: 620, dust: 1, knock: 1 },
 };
 
 /** How high a play's cards are thrown, 1 the plain throw; past `SLAM_FROM` they come down harder than they went up (`flightPose`). */
@@ -89,7 +87,7 @@ function impactOf(tier: ImpactTier, height: PlayHeight): Impact {
   if (!raise || by === 0) return own;
   const over = LADDER[raise.to];
   const up = (key: keyof Impact) => own[key] + (over[key] - own[key]) * by;
-  return { dip: up("dip"), sway: up("sway"), turn: up("turn"), punch: up("punch"), ms: Math.round(up("ms")), dust: up("dust"), light: up("light"), knock: up("knock") };
+  return { dip: up("dip"), sway: up("sway"), turn: up("turn"), punch: up("punch"), ms: Math.round(up("ms")), dust: up("dust"), knock: up("knock") };
 }
 
 export function throwHeight(force: PlayForce, height: PlayHeight = 0): number {
@@ -166,72 +164,15 @@ export function tableShake(elapsedMs: number, tier: ImpactTier, height: PlayHeig
   return { x, y, rot, scale: 1 + near };
 }
 
-const { breath: BREATH_FOR, groove: GROOVE_FOR, royal: ROYAL_FOR, bombLight: BOMB_LIGHT_FOR, word: WORD } = Motion.landing;
-
-/** How much larger than the carved suit a grand play presses it into the cloth, and in how long. */
-const PRESSED = { bomb: 1.35, royal: 1.6, from: 0.25, ms: 120 };
-
-/** The carved suit's light `elapsedMs` after a landing: a swell as bright as the play is strong, or the whole suit pressed large into the cloth. */
-export function landingLight(elapsedMs: number, tier: ImpactTier, height: PlayHeight = 0): { opacity: number; scale: number } {
-  "worklet";
-  const grand = isGrandTier(tier);
-  const left = 1 - Math.min(1, elapsedMs / (grand ? BOMB_LIGHT_FOR : BREATH_FOR));
-  const { light } = impactOf(tier, height);
-  if (left === 0) return { opacity: 0, scale: 1 };
-  if (grand) {
-    const over = PRESSED.from * Math.pow(1 - Math.min(1, elapsedMs / PRESSED.ms), 2);
-    return { opacity: light * Math.pow(left, 1.4), scale: (isBombTier(tier) ? PRESSED.bomb : PRESSED.royal) * (1 + over) };
-  }
-  return { opacity: light * Math.pow(left, 1.6), scale: 1.03 - 0.06 * left };
-}
-
-/** How wide the lit groove stands as a play lands, 1 the carved suit itself: out from under a play that would cover it. */
-const GROOVE_AT: Partial<Record<ImpactTier, number>> = { triple: 1.12, straight: 1.32, roundWon: 1.12, matchWon: 1.32 };
-const GROOVE = { least: 0.62, held: 0.3, press: 0.86, pressMs: 90 };
-
-/** The light in the carved suit's groove `elapsedMs` after a landing: it leaps to the play's own strength, stands a moment and sinks back. `lit`: how much of it burns yet, from the left. */
-export function grooveLight(elapsedMs: number, tier: ImpactTier, run: RunGrade = 0, height: PlayHeight = run): { opacity: number; scale: number; lit: number } {
-  "worklet";
-  const grand = isGrandTier(tier);
-  const at = Math.min(1, elapsedMs / (grand ? BOMB_LIGHT_FOR : GROOVE_FOR));
-  if (at === 1) return { opacity: 0, scale: 1, lit: 1 };
-  const { light } = impactOf(tier, height);
-  const left = Math.min(1, (1 - at) / (1 - GROOVE.held));
-  const opacity = (GROOVE.least + (1 - GROOVE.least) * light) * Math.pow(left, 1.4);
-  if (grand) return { opacity, scale: landingLight(elapsedMs, tier).scale, lit: 1 };
-  const pressed = 1 - Math.pow(1 - Math.min(1, elapsedMs / GROOVE.pressMs), 2);
-  return { opacity, scale: (run > 0 ? GROOVE_AT.straight! : (GROOVE_AT[tier] ?? 1)) * (GROOVE.press + (1 - GROOVE.press) * pressed), lit: run > 0 ? Math.min(1, elapsedMs / Motion.landing.lit) : 1 };
-}
-
-/** The outline that runs over the cloth, from the groove to `rim`, where it meets the table's; `strong` as it sets out. */
-const WAVE = { from: 1.32, rim: 3.1, after: 90, out: 330, back: 200, strong: { run: 0.62, great: 0.8, grand: 0.95 } };
-
-/** The suit's outline on its way over the cloth `elapsedMs` after a landing: out of a grand play and a long run to the rim, and off it back into the groove for the longest runs. */
-export function waveLight(elapsedMs: number, tier: ImpactTier, run: RunGrade = 0): { opacity: number; scale: number } {
-  "worklet";
-  const { from, rim, after, out, back, strong } = WAVE;
-  if (isGrandTier(tier)) {
-    const at = Math.min(1, elapsedMs / BOMB_LIGHT_FOR);
-    return { opacity: strong.grand * Math.pow(1 - at, 1.3), scale: 1 + (rim - 1) * (1 - Math.pow(1 - at, 2)) };
-  }
-  const gone = elapsedMs - after;
-  const great = run === 3;
-  if (run < 2 || gone < 0 || gone >= out + (great ? back : 0)) return { opacity: 0, scale: 1 };
-  if (gone < out) {
-    const at = gone / out;
-    return { opacity: great ? strong.great * (1 - 0.6 * at) : strong.run * (1 - at), scale: from + (rim - from) * (1 - Math.pow(1 - at, 2)) };
-  }
-  const at = (gone - out) / back;
-  return { opacity: strong.great * (0.4 + 0.6 * at) * Math.min(1, (1 - at) * 4), scale: rim - (rim - from) * at * at };
-}
+const { royal: ROYAL_FOR, word: WORD } = Motion.landing;
 
 /** The played suit pressed into the cloth by a royal straight, a longer one's larger, `elapsedMs` after it lands. */
-const ROYAL = { size: 1.3, more: 0.05, held: 0.45 };
+const ROYAL = { size: 1.3, more: 0.05, held: 0.45, from: 0.25, ms: 120 };
 export function royalPress(elapsedMs: number, cards: number): { opacity: number; scale: number } {
   "worklet";
   const at = Math.min(1, elapsedMs / ROYAL_FOR);
   if (at === 1) return { opacity: 0, scale: 1 };
-  const over = PRESSED.from * Math.pow(1 - Math.min(1, elapsedMs / PRESSED.ms), 2);
+  const over = ROYAL.from * Math.pow(1 - Math.min(1, elapsedMs / ROYAL.ms), 2);
   return { opacity: Math.min(1, (1 - at) / (1 - ROYAL.held)), scale: (ROYAL.size + ROYAL.more * Math.max(0, cards - 5)) * (1 + over) };
 }
 

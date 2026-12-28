@@ -1,7 +1,7 @@
 import { Easing, ReduceMotion, useAnimatedReaction, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import type { PlayForce } from "@/components/impact";
 import type { FlyDirection } from "@/components/seatLayout";
-import { useReduceFlashes } from "@/lib/accessibility";
+import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import type { PlayHeight } from "@/lib/playGrade";
 import { webDeps } from "@/lib/platform";
@@ -14,13 +14,17 @@ import type { LandingSignal } from "./useFlightClock";
 /** A play on its way down whose light begins before it lands: `ms` is its show's own time (`showMs`), under 0, or `OVER` once its throw is withdrawn. */
 export interface Falling { force: PlayForce; height: PlayHeight; by: FlyDirection; ms: number }
 
+/** `pile` and `cloth`: the light on the cloth, near the cards and all over it (`ClothLight`); `dark`: its going dark (`ClothDark`). */
+export interface Shown { falling: SharedValue<Falling | null>; dark: SharedValue<number>; pile: SharedValue<number>; cloth: SharedValue<number> }
+
 /**
  * The one clock of the light a play sets off: driven by the flight until its cards touch, by itself after that. It alone moves
  * the lamps' `dip`, `swell` and `own` for a play, writes only what changes, and hands what is left of a show that is cut short
  * over to the next one.
  */
-export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, /** Whose lamp burns now. */ turn: FlyDirection | null): { falling: SharedValue<Falling | null>; dark: SharedValue<number> } {
-  const gentle = useReduceFlashes();
+export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, /** Whose lamp burns now. */ turn: FlyDirection | null): Shown {
+  const reduceMotion = usePrefersReducedMotion();
+  const gentle = useReduceFlashes() || reduceMotion;
   const ms = useOwnedValue(OVER);
   const play = useSharedValue<{ tier: LandingSignal["tier"]; height: PlayHeight; by: FlyDirection; calm: boolean }>({ tier: "single", height: 0, by: "bottom", calm: false });
   const told = useSharedValue<Told>(NO_LIGHT);
@@ -28,6 +32,8 @@ export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, 
   const brightAt = useSharedValue(Number.NEGATIVE_INFINITY);
   const falling = useSharedValue<Falling | null>(null);
   const dark = useSharedValue(0);
+  const pile = useSharedValue(0);
+  const cloth = useSharedValue(0);
 
   useAnimatedReaction(
     () => falling.value,
@@ -67,9 +73,11 @@ export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, 
       for (const side of LAMP_SIDES) if (next.own[side] !== was.own[side]) lamps.own[side].set(next.own[side]);
       const shade = clothDark(next);
       if (shade !== dark.value) dark.set(shade);
+      if (next.pile !== was.pile) pile.set(next.pile);
+      if (next.cloth !== was.cloth) cloth.set(next.cloth);
       told.set(next);
     },
-    webDeps([ms, play, told, left, lamps, turn, dark])
+    webDeps([ms, play, told, left, lamps, turn, dark, pile, cloth])
   );
-  return { falling, dark };
+  return { falling, dark, pile, cloth };
 }

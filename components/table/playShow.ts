@@ -49,9 +49,11 @@ const show = (s: Partial<Show>): Show => ({ leadMs: 0, endMs: 480, dip: NEVER, s
 const low = show({ endMs: 280, pile: breath(0.35, 280) });
 const court = show({ endMs: 340, pile: breath(0.6, 340), cloth: breath(0.12, 340) });
 const high = show({ own: [[0, 0], [90, 0.35, "out"], [480, 0, "inOut"]], pile: breath(0.75, 420), cloth: breath(0.2, 420), rim: [run("both", 0.3, 130, 0.75)] });
-const joker = show({ endMs: 620, own: [[0, 0], [80, 0.45, "out"], [560, 0, "inOut"]], swell: [[0, 0], [90, 0.15, "out"], [420, 0, "inOut"]], pile: breath(0.9, 460), cloth: breath(0.3, 460), rim: [run("both", 1, 240, 0.95)] });
+const joker = show({ endMs: 620, own: [[0, 0], [80, 0.45, "out"], [560, 0, "inOut"]], swell: [[0, 0], [90, 0.15, "out"], [420, 0, "inOut"]], pile: breath(0.8, 460), cloth: breath(0.26, 460), rim: [run("both", 1, 240, 0.95)] });
 
 const pair = show({ endMs: 320, pile: breath(0.6, 320), cloth: breath(0.14, 320) });
+/** Three aces or three twos. */
+const threeHigh = show({ ...high, pile: breath(0.88, 420), cloth: breath(0.32, 420) });
 const three = show({ endMs: 380, pile: breath(0.8, 380), cloth: breath(0.28, 380), rim: [run("both", 0.16, 90, 0.5)] });
 
 /** A straight's own light under each of its cards is the pile's; the rim takes the last of it on. */
@@ -76,13 +78,14 @@ const bomb = show({
   dip: [[-380, 0], [-85, 1, "in"], [420, 1], [900, 0, "inOut"]],
   swell: [[0, 0], [30, 0.8, "out"], [170, 0.34, "inOut"], [214, 0.55, "out"], [640, 0, "inOut"]],
   pile: [[0, 0], [30, 1, "out"], [490, 0, "inOut"]],
-  cloth: [[0, 0], [40, 1, "out"], [170, 0.55, "inOut"], [214, 0.75, "out"], [620, 0, "inOut"]],
+  cloth: [[0, 0], [40, 0.9, "out"], [170, 0.5, "inOut"], [214, 0.68, "out"], [620, 0, "inOut"]],
   rim: [run("hit", 1, 170, 1, { staysMs: 430 })],
   back: BACK,
 });
 const bombOnBomb = show({
   ...bomb, endMs: 1400,
   swell: [[0, 0], [30, 1, "out"], [170, 0.4, "inOut"], [214, 0.8, "out"], [760, 0, "inOut"]],
+  cloth: [[0, 0], [40, 1, "out"], [170, 0.55, "inOut"], [214, 0.85, "out"], [760, 0, "inOut"]],
   rim: [run("hit", 1, 150, 1, { staysMs: 430 }), run("hit", 1, 210, 1, { metal: "gold", fromMs: 194, staysMs: 560 })],
   back: { ...BACK, fromMs: 560 },
 });
@@ -99,7 +102,7 @@ const won = show({
 export const SHOWS: Readonly<Record<ImpactTier, readonly [Show, Show, Show, Show]>> = {
   single: [low, court, high, joker],
   pair: [pair, pair, high, joker],
-  triple: [three, three, high, high],
+  triple: [three, three, threeHigh, threeHigh],
   straight: [straight(0.6, 0.8, 0.3), straight(0.6, 0.8, 0.3), straight(0.8, 0.9, 0.4), straight(1, 1, 0.5, LONGEST)],
   royal_straight: [royal, royal, royal, royal],
   bomb: [bomb, bomb, bomb, bomb],
@@ -135,7 +138,7 @@ export function showMs(show: Show, elapsedMs: number, contactMs: number): number
   return since >= 0 || contactMs <= 0 ? Math.max(0, since) : (since / contactMs) * Math.max(show.leadMs, 1);
 }
 
-/** What the lamps are told at `ms`: `turn` is whose lamp stays when a bomb's have come back. */
+/** What the table is told at `ms`: `turn` is whose lamp stays when a bomb's have come back. */
 export function lampsAt(show: Show, ms: number, by: FlyDirection, turn: FlyDirection | null): Told {
   "worklet";
   const own = { bottom: 0, right: 0, top: 0, left: 0 };
@@ -154,7 +157,7 @@ export function lampsAt(show: Show, ms: number, by: FlyDirection, turn: FlyDirec
       own[side] += eased("out", up) * (stays ? dip : 1 - eased("inOut", gone));
     }
   }
-  return { dip, swell: at(show.swell, ms), own };
+  return { dip, swell: at(show.swell, ms), own, pile: at(show.pile, ms), cloth: at(show.cloth, ms) };
 }
 
 /** The same show for a player whom flashes trouble: one slow rise and fall of half the light, no dark before it and no run along the rim. */
@@ -182,9 +185,9 @@ export function soonAfter(tier: ImpactTier, sinceMs: number): boolean {
 
 /** A show's time when none is on. */
 export const OVER = 1e6;
-/** What the lamps have been told. */
-export interface Told { dip: number; swell: number; own: Readonly<Record<FlyDirection, number>> }
-export const NO_LIGHT: Told = { dip: 0, swell: 0, own: { bottom: 0, right: 0, top: 0, left: 0 } };
+/** What the lamps have been told, and the cloth: `pile`, the light out from under the cards; `cloth`, over the whole of it. */
+export interface Told { dip: number; swell: number; pile: number; cloth: number; own: Readonly<Record<FlyDirection, number>> }
+export const NO_LIGHT: Told = { dip: 0, swell: 0, pile: 0, cloth: 0, own: { bottom: 0, right: 0, top: 0, left: 0 } };
 
 /** How long what is left of one show takes to go under the next. */
 const HAND_OVER_MS = 160;
@@ -196,7 +199,8 @@ export function lampsEased(next: Told, was: Told, sinceMs: number): Told {
   if (k === 0) return next;
   const own = { ...next.own };
   for (const side of LAMP_SIDES) own[side] = Math.max(own[side], k * was.own[side]);
-  return { dip: Math.max(next.dip, k * was.dip), swell: Math.max(next.swell, k * was.swell), own };
+  const most = (part: "dip" | "swell" | "pile" | "cloth") => Math.max(next[part], k * was[part]);
+  return { dip: most("dip"), swell: most("swell"), pile: most("pile"), cloth: most("cloth"), own };
 }
 
 /** How much darker than its own rest the whole table is with every lamp sunk. */
