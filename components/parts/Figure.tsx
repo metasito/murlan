@@ -134,8 +134,8 @@ export function Figure({
   waits?: boolean;
   /** How strongly the lamp over it burns, 0 to 1. Left out off the table, where no lamp is. */
   lit?: SharedValue<number>;
-  /** Moves its eyes, where it follows what goes on. */
-  looking?: ComponentProps<typeof Animated.View>["style"];
+  /** Moves its eyes and its head, where it follows what goes on. */
+  looking?: Readonly<Record<"eyes" | "head", ComponentProps<typeof Animated.View>["style"]>>;
   /** The side its lamp shines from, which is the table's. */
   litFrom?: "left" | "right";
   testID?: string;
@@ -178,11 +178,13 @@ export function Figure({
           </Text>
         </View>
       )}
-      <Image key={asked} testID="figure-bust" source={picture} onError={onError} onLoad={onLoad} resizeMode="stretch" fadeDuration={0} style={[styles.bust, bust, shaded]} />
-      {!out && tint}
-      {lit && !missing && <Bust testID="figure-lit" on={lit} out={out} of={LIT[litFrom][who][hat]()} w={bust.width} style={bust} />}
-      {!missing && <Eyes x={bust.left + tall * eyes.x} y={bust.top + tall * eyes.y} w={tall * EYES_FOR} who={who} gaze={who === "person" ? "person" : (botDifficultyOf(name) ?? "medium")} mood={mood} looking={looking} style={out || !lit ? shaded : undefined} />}
-      {out && tint}
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.head, looking?.head]}>
+        <Image key={asked} testID="figure-bust" source={picture} onError={onError} onLoad={onLoad} resizeMode="stretch" fadeDuration={0} style={[styles.bust, bust, shaded]} />
+        {!out && tint}
+        {lit && !missing && <Bust testID="figure-lit" on={lit} out={out} of={LIT[litFrom][who][hat]()} w={bust.width} style={bust} />}
+        {!missing && <Eyes x={bust.left + tall * eyes.x} y={bust.top + tall * eyes.y} w={tall * EYES_FOR} who={who} gaze={who === "person" ? "person" : (botDifficultyOf(name) ?? "medium")} mood={mood} looking={looking?.eyes} style={out || !lit ? shaded : undefined} />}
+        {out && tint}
+      </Animated.View>
     </View>
   );
 }
@@ -216,6 +218,7 @@ const styles = StyleSheet.create({
   instead: { alignItems: "center", justifyContent: "center" },
   initial: { fontFamily: Font.display, color: TableLook.onIvory },
   bust: { position: "absolute", pointerEvents: "none" },
+  head: { transformOrigin: `50% ${100 * CHEST}%` },
   over: { transform: [{ scaleX: -1 }] },
   rim: { position: "absolute", backgroundColor: TableLook.medal.rim, borderColor: TableLook.medal.edge },
   veil: { position: "absolute", backgroundColor: TableLook.out.tint, opacity: TableLook.out.of },
