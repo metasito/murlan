@@ -25,7 +25,7 @@ on:
         default: chrome,webkit
 
 concurrency:
-  group: render-spike-${{ github.ref }}
+  group: render-spike-${{ github.ref }}-${{ inputs.platform }}
   cancel-in-progress: true
 
 permissions:
