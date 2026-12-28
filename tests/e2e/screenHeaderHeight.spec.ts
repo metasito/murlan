@@ -13,6 +13,8 @@ const HALF_PT = 0.5;
 async function headerHeight(page: Page, where: string): Promise<number> {
   const header = page.locator(HEADER);
   await expect(header, `${where} shows no screen header`).toHaveCount(1);
+  // While a page's code is fetched its waiting has a header too, which goes with it.
+  await expect(page.getByRole("progressbar"), `${where} never came`).toHaveCount(0);
   // As laid out: a screen's first steps into its room draw it a little smaller.
   return header.evaluate((el) => (el as HTMLElement).offsetHeight);
 }

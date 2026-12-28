@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, expect, it, jest } from "@jest/globals";
 import { useEffect, useState } from "react";
 import { act, render } from "@testing-library/react-native";
+import { NavigationContext } from "expo-router/react-navigation";
 import { useSharedValue, withTiming } from "react-native-reanimated";
 import { CAMERA_MS, PAGE_MS, type Bound, type Flight } from "@/components/parts/camera";
 import { flownOut, flyPast, usePageFlight, useStandsUnderPages } from "@/components/pageFlight";
@@ -55,6 +56,20 @@ it("lets the page itself fly on from where its waiting was", async () => {
   expect(home.clock.get()).toBeGreaterThan(passed);
   await pass(CAMERA_MS.in * 2);
   expect(home.clock.get()).toBe(0);
+});
+
+it("draws a page opened by its address at rest from its first frame, in the place of its waiting", async () => {
+  const drawn: number[] = [];
+  function Seen() {
+    const { arrival } = usePageFlight(undefined, false);
+    const [first] = useState(() => arrival.clock.get());
+    useEffect(() => void drawn.push(first), [first]);
+    return null;
+  }
+  const screen = { setOptions: () => {}, isFocused: () => true, addListener: () => () => {}, getParent: () => undefined, getState: () => ({ index: 0 }) } as never;
+  const at = await render(<NavigationContext.Provider value={screen}><Seen key="waiting" /></NavigationContext.Provider>);
+  await at.rerender(<NavigationContext.Provider value={screen}><Seen key="page" /></NavigationContext.Provider>);
+  expect(drawn).toEqual([CAMERA_MS.in, CAMERA_MS.in]);
 });
 
 it("leaves once however often Back is pressed on the way out", async () => {

@@ -6,6 +6,8 @@ import { router } from "expo-router";
 import { MenuButton } from "@/components/MenuButton";
 import { usePage } from "@/components/pageFrame";
 import { PAGE_MS } from "@/components/parts/camera";
+import { PageShell } from "@/components/PageShell";
+import { LoadingBlock } from "@/components/PageState";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { LessonMarks } from "@/components/tutorial/LessonMarks";
 import type { Felt } from "@/components/tutorial/LessonPile";
@@ -117,7 +119,8 @@ export function TutorialScreen() {
   const gone = useOwnedValue(0);
   const left = useAnimatedStyle(() => ({ opacity: 1 - gone.get(), transform: [...evenly(1 + NEARER * gone.get())] }));
 
-  if (!loaded) return null;
+  // The first lesson takes several frames to lay out, and its waiting is seen for as long.
+  if (!loaded) return <PageShell title={t("tutorial.headerTitle")}><LoadingBlock label={t("common.loading")} /></PageShell>;
 
   const beat = BEATS[stepIndex];
 

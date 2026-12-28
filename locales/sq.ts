@@ -291,6 +291,7 @@ export const sq: Record<keyof typeof en, string> = {
   "legal.openFailedTitle": "Faqja nuk u hap",
   "legal.openFailedBody": "Asnjë shfletues nuk e hapi. Provo sërish pas pak.",
   "legal.agreeOnRegister": "Duke krijuar një llogari, pranon dy dokumente: Kushtet e përdorimit dhe Politika e privatësisë.",
+  "legal.agreeOnRegisterShort": "Me llogarinë pranon: Kushtet dhe Privatësia.",
 
   // ----------------------------------------------------------------- home.*
   "brand.logoLabel": "Murlan Royale",
