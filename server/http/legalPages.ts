@@ -1,4 +1,5 @@
-// The privacy policy and the terms, each served from its one copy under docs/ as a branded page.
+// The privacy policy and the terms, each served from its one copy under docs/ as a branded page, and the
+// generated open-source notices beside them.
 // A sibling `PRIVACY.it.md` / `PRIVACY.sq.md` is served to a reader of that language; until there is one, the
 // page's head is in theirs round the text there is. The app names its language (`?lang=`); a browser, its own.
 import { existsSync, readFileSync } from "node:fs";
@@ -9,11 +10,12 @@ import { DEFAULT_LOCALE, SUPPORTED_LOCALES, translate, type Locale } from "../..
 import { Colors, Enamel, Font, Menu, Radius, RoomGround } from "../../lib/tokens.ts";
 import { escapeHtml } from "./escapeHtml.ts";
 import { markdownToHtml } from "./markdownHtml.ts";
+import { THIRD_PARTY_NOTICES } from "./thirdPartyNotices.ts";
 
-const SOURCES: Record<LegalPage, string> = { privacy: "PRIVACY", terms: "TERMS" };
+const SOURCES: Record<Exclude<LegalPage, "licences">, string> = { privacy: "PRIVACY", terms: "TERMS" };
 const BRAND = "Murlan Royale";
 
-const TITLES = { privacy: "legal.privacyPolicy", terms: "legal.terms" } as const satisfies Record<LegalPage, string>;
+const TITLES = { privacy: "legal.privacyPolicy", terms: "legal.terms", licences: "legal.licences" } as const satisfies Record<LegalPage, string>;
 
 const FACES = [...new Set([Font.display, Font.title, Font.name, Font.text])]
   .map((face) => `@font-face { font-family: "${face}"; src: url("/fonts/${face}.woff2") format("woff2"); font-display: swap; }`)
@@ -40,6 +42,7 @@ const CSS = `
   li { margin: 0.25rem 0; }
   blockquote { margin: 1rem 0; padding: 0.25rem 1rem; border-left: 3px solid ${Colors.edge}; background: ${Colors.fill}; }
   code { font: inherit; }
+  pre { font: inherit; font-size: 0.85rem; white-space: pre-wrap; }
   hr { border: 0; border-top: 1px solid ${Colors.edgeSoft}; margin: 2rem 0; }
   table { display: block; overflow-x: auto; border-collapse: collapse; margin: 1rem 0; }
   th, td { text-align: left; vertical-align: top; padding: 0.5rem 0.75rem; border-bottom: 1px solid ${Colors.edgeSoft}; }
@@ -71,12 +74,17 @@ ${markdownToHtml(branded)}
 
 /** Reads each document once, at boot: a deploy that left docs/ behind fails to start rather than serving nothing. */
 export function registerLegalPages(app: express.Application, docs: URL): void {
+  const written = (page: LegalPage, locale: Locale): [Locale, string] => {
+    if (page === "licences") return [DEFAULT_LOCALE, THIRD_PARTY_NOTICES];
+    const source = (of: Locale) => new URL(`${SOURCES[page]}${of === DEFAULT_LOCALE ? "" : `.${of}`}.md`, docs);
+    const of = locale === DEFAULT_LOCALE || existsSync(source(locale)) ? locale : DEFAULT_LOCALE;
+    return [of, readFileSync(source(of), "utf8")];
+  };
   for (const page of Object.keys(LEGAL_PAGES) as LegalPage[]) {
-    const source = (locale: Locale) => new URL(`${SOURCES[page]}${locale === DEFAULT_LOCALE ? "" : `.${locale}`}.md`, docs);
     const byLocale = new Map<Locale, string>(
       SUPPORTED_LOCALES.map((locale) => {
-        const written = locale === DEFAULT_LOCALE || existsSync(source(locale)) ? locale : DEFAULT_LOCALE;
-        return [locale, renderLegalPage(readFileSync(source(written), "utf8"), locale, { page, written })];
+        const [of, markdown] = written(page, locale);
+        return [locale, renderLegalPage(markdown, locale, { page, written: of })];
       })
     );
     app.get(LEGAL_PAGES[page], (req: Request, res: Response) => {

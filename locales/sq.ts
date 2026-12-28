@@ -287,6 +287,7 @@ export const sq: Record<keyof typeof en, string> = {
   "legal.privacyShort": "Privatësia",
   "legal.termsShort": "Kushtet",
   "legal.backToApp": "Kthehu te Murlan Royale",
+  "legal.licences": "Licencat me burim të hapur",
   "legal.opensInBrowserA11yHint": "Hapet në shfletues",
   "legal.openFailedTitle": "Faqja nuk u hap",
   "legal.openFailedBody": "Asnjë shfletues nuk e hapi. Provo sërish pas pak.",

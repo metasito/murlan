@@ -278,6 +278,7 @@ export const en = {
   "legal.privacyShort": "Privacy",
   "legal.termsShort": "Terms",
   "legal.backToApp": "Back to Murlan Royale",
+  "legal.licences": "Open-source licences",
   "legal.opensInBrowserA11yHint": "Opens in your browser",
   "legal.openFailedTitle": "Couldn't open the page",
   "legal.openFailedBody": "No browser opened it. Please try again in a moment.",

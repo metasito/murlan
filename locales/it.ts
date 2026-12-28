@@ -271,6 +271,7 @@ export const it: Record<keyof typeof en, string> = {
   "legal.privacyShort": "Privacy",
   "legal.termsShort": "Termini",
   "legal.backToApp": "Torna a Murlan Royale",
+  "legal.licences": "Licenze open source",
   "legal.opensInBrowserA11yHint": "Si apre nel browser",
   "legal.openFailedTitle": "Impossibile aprire la pagina",
   "legal.openFailedBody": "Nessun browser l'ha aperta. Riprova tra un momento.",

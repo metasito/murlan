@@ -1,12 +1,17 @@
 # Murlan — Privacy Policy
 
-*Last updated: 2026-12-22*
+*Last updated: 2026-12-28*
 
 Murlan is a card game. This policy describes what the app and its server collect, why, how long
 it is kept, and how to have it deleted. It matches the code that runs the service as of the date
 above. It is published at `/privacy` on the service's own address, the one the app connects to,
 and the terms of use beside it at `/terms`; both are linked from the app's Settings and from its
 sign-up form.
+
+## Who is responsible
+
+The developer of Murlan Royale is the controller of the personal data described here:
+**[developer's legal name]**, reachable at the address under Contact below.
 
 ## What we collect
 
@@ -159,6 +164,40 @@ the code. So are a block or a
 report another player made against you: it is theirs, and handing it over would tell you who
 blocked or reported you. If you cannot sign in, write to us at the address below and we will send you
 the same copy.
+
+## Why we are allowed to use it
+
+For people in the European Economic Area, the United Kingdom and places with similar law:
+
+- **To provide the game you asked for** (performance of a contract): your account, email
+  confirmation and password reset, games being played, friends, match history, ratings and
+  achievements.
+- **Your consent:** push notifications. Withdraw it at any time in your device's settings.
+- **Our legitimate interest in a service that works and is not abused:** crash and bug reports,
+  usage events, server logs, rate limiting, blocks, player reports and backups.
+
+You may ask to see, correct, delete or receive a copy of your data, to restrict or object to how it
+is used, and to withdraw consent. Deleting your account and downloading your data are in Settings;
+for anything else, write to the address below. You may also complain to the data protection
+authority where you live.
+
+## Where your data goes
+
+Resend and Expo are companies in the United States, so the data named under Third parties is
+processed there, and our hosting provider may process data outside your country. Where the law asks
+for a safeguard for such a transfer, it rests on the European Commission's standard contractual
+clauses or an equivalent adequacy decision.
+
+## Children
+
+Murlan is not directed at children. You must be at least 14, or older where your country's law asks
+for it, to create an account. Offline play needs no account. If you believe a child has created an
+account without a parent's permission, write to us and we will delete it.
+
+## Changes to this policy
+
+If this policy changes, the new text is published on this page and the date at the top changes with
+it.
 
 ## Retention summary
 

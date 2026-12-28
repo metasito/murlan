@@ -2,6 +2,7 @@
 export const LEGAL_PAGES = {
   privacy: "/privacy",
   terms: "/terms",
+  licences: "/licences",
 } as const;
 
 export type LegalPage = keyof typeof LEGAL_PAGES;

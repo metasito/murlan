@@ -22,9 +22,9 @@ const cells = (line: string) => line.trim().replace(/^\||\|$/g, "").split("|").m
 const row = (line: string, tag: "th" | "td") => `<tr>${cells(line).map((c) => `<${tag}>${inline(c)}</${tag}>`).join("")}</tr>`;
 
 const startsBlock = (line: string) =>
-  /^#{1,6} /.test(line) || line.startsWith(">") || line.startsWith("|") || RULE.test(line) || BULLET.test(line) || NUMBERED.test(line);
+  /^#{1,6} /.test(line) || line.startsWith(">") || line.startsWith("|") || line.startsWith("```") || RULE.test(line) || BULLET.test(line) || NUMBERED.test(line);
 
-/** Line-based: the headings, lists, quotes, tables, rules, emphasis, code and links the legal documents use. Everything else is text. */
+/** Line-based: the headings, lists, quotes, tables, rules, emphasis, code, fenced blocks and links the legal documents use. Everything else is text. */
 export function markdownToHtml(markdown: string): string {
   const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
   const out: string[] = [];
@@ -38,6 +38,11 @@ export function markdownToHtml(markdown: string): string {
     } else if (heading) {
       out.push(`<h${heading[1]!.length}>${inline(heading[2]!)}</h${heading[1]!.length}>`);
       i++;
+    } else if (line.startsWith("```")) {
+      const fenced: string[] = [];
+      for (i++; i < lines.length && !lines[i]!.startsWith("```"); i++) fenced.push(lines[i]!);
+      i++;
+      out.push(`<pre>${escapeHtml(fenced.join("\n"))}</pre>`);
     } else if (RULE.test(line)) {
       out.push("<hr>");
       i++;
