@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { ImpactTier } from "../../components/impact.ts";
 import { LAMP_SIDES, rimAt } from "../../components/table/lampLight.ts";
-import { at, calmShow, lampsAt, rimSteps, SHOWS, showMs, type Show } from "../../components/table/playShow.ts";
+import { at, calmShow, lampsAt, lampsEased, NO_LIGHT, soonAfter, rimSteps, SHOWS, showMs, type Show } from "../../components/table/playShow.ts";
 
 const ALL = (Object.entries(SHOWS) as [ImpactTier, readonly Show[]][]).flatMap(([tier, rows]) => rows.map((show, height) => ({ name: `${tier} ${height}`, show })));
 const MOVING = ["dip", "swell", "own", "pile", "cloth"] as const;
@@ -60,6 +60,15 @@ describe("a play's show", () => {
     assert.ok(first(0) < first(1) && first(1) < first(2), `${[first(0), first(1), first(2)]}`);
     assert.deepEqual(lit(1239).map((v) => Math.round(v)), [0, 0, 1]);
     for (let ms = 700; ms < 1240; ms++) assert.ok(lit(ms)[2] > 0.95, `the lamp that stays sinks at ${ms} ms`);
+  });
+
+  test("a show cut short sinks away under the next, and two bombs in a second are not both bright", () => {
+    const cut = lampsAt(SHOWS.bomb[0], 200, "top", "right");
+    const low = (ms: number) => lampsEased(lampsAt(SHOWS.single[0], ms, "right", "right"), cut, ms);
+    assert.deepEqual([low(0).dip, low(0).swell], [cut.dip, cut.swell]);
+    for (let ms = 0; ms < 200; ms += 16) assert.ok(low(ms).dip - low(ms + 16).dip <= 0.11, `the dark drops at ${ms} ms`);
+    assert.deepEqual(low(200), NO_LIGHT);
+    assert.deepEqual([soonAfter("bomb", 900), soonAfter("bomb_on_bomb", 1100), soonAfter("single", 10)], [true, false, false]);
   });
 
   test("nothing brightens more than three times in a second, and a calm show only once, by half, slowly", () => {

@@ -62,7 +62,7 @@ export function TablePicture({ rim, rise, cloth: shown, children }: { rim: Rect;
 /** As long as the longest of what a landing lights. */
 const SUIT_LIGHT_FOR = Motion.landing.royal;
 
-/** The cloth going dark under a bomb on its way down. */
+/** The table going dark with its lamps (showClock.ts). */
 export function ClothDark({ dark }: { dark: SharedValue<number> }) {
   const style = useAnimatedStyle(() => ({ opacity: dark.value }));
   return <Animated.View testID="cloth-dark" style={[StyleSheet.absoluteFill, styles.dark, style]} />;
@@ -79,9 +79,9 @@ interface Landed { elapsed: SharedValue<number>; tier: SharedValue<ImpactTier>; 
 function Groove({ picture, box, of, landed: { elapsed, tier, grade }, testID }: { picture: number; box: { left: number; top: number; width: number; height: number }; of: Suit | null; landed: Landed; testID: string }) {
   const w = box.width;
   const lit = useDerivedValue(() => {
-    const { suit, run, cards } = grade.value;
+    const { suit, run, height, cards } = grade.value;
     if (suit !== of) return { opacity: 0, scale: 1, lit: 1 };
-    const light = grooveLight(elapsed.value, tier.value, run);
+    const light = grooveLight(elapsed.value, tier.value, run, height);
     return suit === null ? light : { ...royalPress(elapsed.value, cards), lit: 1 };
   });
   // The groove burns from the left: its box comes in from there, and the picture in it stands still.
@@ -139,8 +139,8 @@ export function ClothLight({ rim, landing, armed, deal, royal }: { rim: Rect; la
   const { elapsed, tier, grade } = landed;
   const { clock: dealt, startMs } = deal;
   const style = useAnimatedStyle(() => {
-    const { suit, run } = grade.value;
-    const { opacity, scale } = landingLight(elapsed.value, tier.value, run);
+    const { suit, height } = grade.value;
+    const { opacity, scale } = landingLight(elapsed.value, tier.value, height);
     const breath = dealt.value > startMs ? landingLight(dealt.value - startMs, DEAL_BREATH).opacity : 0;
     return { opacity: Math.max(suit === null ? opacity : 0, breath, ready.value), transform: [...evenly(suit === null ? scale : 1)] };
   });

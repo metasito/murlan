@@ -241,18 +241,6 @@ export function dustOf(tier: ImpactTier, height: PlayHeight = 0): number {
   return impactOf(tier, height).dust;
 }
 
-/** How much of a grand play's dark the cloth takes under the longest runs. */
-const RUN_DARK = 0.42;
-
-/** How dark the cloth is while a grand play or one of the longest runs falls, and as it lifts again after `contact`. */
-export function bombDark(elapsedMs: number, contact: number, run: RunGrade = 0): number {
-  "worklet";
-  const { clears } = Motion.landing.dark;
-  const peak = Motion.landing.dark.peak * (run === 3 ? RUN_DARK : 1);
-  if (elapsedMs < contact) return peak * Math.pow(elapsedMs / contact, 2);
-  return peak * (1 - Math.min(1, (elapsedMs - contact) / clears));
-}
-
 export function knockOf(tier: ImpactTier, height: PlayHeight = 0): number {
   "worklet";
   return impactOf(tier, height).knock;

@@ -31,7 +31,7 @@ export function throwInto(v: BurstScene, spawns: readonly ParticleSpawn[]): void
 
 export function landInto(v: BurstScene, l: Landed, dust: string, k: number, rng: Rng): void {
   "worklet";
-  throwInto(v, landingSpawns(l, dust, k, rng));
+  throwInto(v, landingSpawns(l, dust, k, rng, v.s.cap < PARTICLE_BUDGET));
 }
 
 /** Steps the scene by a frame of `frameMs` and lays it out into `v.d`. */

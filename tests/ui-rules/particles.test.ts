@@ -7,7 +7,7 @@ import { mulberry32 } from "../support/game.ts";
 
 const DT = 1 / 60;
 const DUST = "#C4E8CE";
-const landed = (tier: ImpactTier, cards = 2): Landed => ({ tier, grade: { height: 0, run: 0, cards, suit: null }, cards, x: 422, y: 175, w: 60 + 30 * (cards - 1), h: 88 });
+const landed = (tier: ImpactTier, cards = 2): Landed => ({ tier, grade: { height: 0, run: 0, cards, suit: null }, cards, x: 422, y: 175, w: 60 + 30 * (cards - 1), h: 88, from: "left", rim: { x: 138, y: 60, w: 576 } });
 const thrown = (tier: ImpactTier, cards?: number, seed = 1) => landingSpawns(landed(tier, cards), DUST, 1, mulberry32(seed));
 
 function trace(seed: number): number[] {
@@ -123,6 +123,18 @@ describe("what a landing throws", () => {
   test("the fullest moment fits the budget", () => {
     for (const all of [thrown("bomb_on_bomb", 4), matchPieces({ x: 200, y: 180 }, 844, 1, mulberry32(3))]) assert.ok(all.length <= PARTICLE_BUDGET, String(all.length));
   });
+});
+
+test("a high play's light runs along the rim from its thrower, half as many lengths of it on a phone that runs late, and none for whom it troubles", () => {
+  const of = (l: Landed, few = false) => landingSpawns(l, DUST, 1, mulberry32(1), few).filter((p) => p.shape === "glint");
+  const joker: Landed = { ...landed("single", 1), grade: { height: 3, run: 0, cards: 1, suit: null } };
+  const all = of(joker);
+  assert.ok(all.length > 25 && of(joker, true).length <= all.length / 2 + 1);
+  assert.ok(all.every((p) => p.x >= 138 && p.x <= 714 && p.y >= 60));
+  const first = all.reduce((a, b) => (b.delay! < a.delay! ? b : a));
+  assert.ok(first.x < 160, "it sets out beside the player on the left");
+  assert.equal(of({ ...joker, rim: null }).length, 0);
+  assert.equal(of(landed("single", 1)).length, 0);
 });
 
 test("a won match throws its pieces from the winner's frame, then rains the rest from over the window, across all of it", () => {

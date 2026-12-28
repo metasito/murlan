@@ -303,6 +303,9 @@ const ROYAL_SUITS = {
 /** A royal straight's pieces, of its own suit: `least` of them and `perCard` more, each `larger` by this share for every card over five. */
 export const RoyalFx = { least: 8, perCard: 2, sizes: [8, 13], larger: 0.05, lifeSec: [0.9, 1.4], gold: '#FFC31F', suits: ROYAL_SUITS } as const;
 
+/** The light a play sends along the rim (components/table/playShow.ts): a red suit's own red, and a black one's the white of its cards. */
+export const RimLight = { steel: '#FFF4E2', gold: '#FFC84A', suits: { hearts: '#FF5A44', diamonds: '#FF5A44', spades: '#E6ECF7', clubs: '#E6ECF7' } } as const;
+
 /** A won match's pieces: thrown from the winner's frame, then falling over the whole table. */
 export const SuitPieces = {
   thrown: 26,
@@ -730,8 +733,8 @@ export const Motion = {
   mark: { enter: 100, exit: 100 },
   /** The beaten play knocked aside by the one that beats it, and the one before it gone from under them; at once under reduced motion. */
   beaten: 220,
-  /** What a landing sets off (components/impact.ts): the carved suit's light, the dust, and a bomb's: the cloth dark under its fall, and its word from its lead to its end. */
-  landing: { breath: 280, groove: 480, royal: 1000, lit: 180, bombLight: 620, dark: { peak: 0.46, clears: 240 }, word: { lead: 60, in: 60, stamp: 200, out: 170, end: 1130 } },
+  /** What a landing sets off (components/impact.ts): the carved suit's light, the dust, and a grand play's word from its lead to its end. */
+  landing: { breath: 280, groove: 480, royal: 1000, lit: 180, bombLight: 620, word: { lead: 60, in: 60, stamp: 200, out: 170, end: 1130 } },
   /** The turn's light on its way to the next seat, with the ring and the bar; at once under reduced motion. */
   turnLight: 280,
   /** The seat's light spreading as its player comes down to one card, once. */

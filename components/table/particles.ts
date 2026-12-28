@@ -3,8 +3,12 @@
 // passes through it.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
-import { BombFx, RoyalFx, SuitPieces } from "../../lib/tokens.ts";
+import { BombFx, RimLight, RoyalFx, SuitPieces } from "../../lib/tokens.ts";
 import { dustOf, isBombTier, type ImpactTier } from "../impact.ts";
+import type { FlyDirection } from "../seatLayout.ts";
+import { RIM_ART } from "./clothRect.ts";
+import { rimAt } from "./lampLight.ts";
+import { rimSteps, rimStepLength, showOf } from "./playShow.ts";
 import type { PlayGrade } from "../../lib/playGrade";
 import { E2E_FAST } from "../../lib/e2eConfig.ts";
 
@@ -179,6 +183,9 @@ export interface Landed {
   y: number;
   w: number;
   h: number;
+  from: FlyDirection;
+  /** Where the table's rim lies, null where none of it is to be lit. */
+  rim: { x: number; y: number; w: number } | null;
 }
 
 /** How long each kind lives, in seconds, from and to. */
@@ -236,10 +243,28 @@ function royalSpawns(l: Landed, suit: (typeof SUITS)[number], k: number, rng: Rn
   return out;
 }
 
-/** Everything one landing throws, what matters most first: what the cap leaves out is the dust. */
-export function landingSpawns(l: Landed, dust: string, k: number, rng: Rng): ParticleSpawn[] {
+/** The light a play sends along the rim: lengths of it that come on one after another and go out where they are. `few`: fewer and longer, for a phone that runs late. */
+export function rimSpawns(l: Landed, few: boolean): ParticleSpawn[] {
   "worklet";
-  return [...(isBombTier(l.tier) ? bombSpawns(l, k, rng) : l.grade.suit ? royalSpawns(l, l.grade.suit, k, rng) : []), ...dustSpawns(l, dust, k, rng)];
+  const { rim } = l;
+  if (!rim) return [];
+  const unit = rim.w / RIM_ART.rimW;
+  const size = rimStepLength(few) * unit;
+  const out: ParticleSpawn[] = [];
+  for (const run of showOf(l.tier, l.grade.height, false).rim) {
+    const col = run.metal === "suit" ? RimLight.suits[l.grade.suit ?? "hearts"] : RimLight[run.metal];
+    for (const { s, atMs, light } of rimSteps(run, l.from, few)) {
+      const { x, y, turn } = rimAt(s);
+      out.push({ x: rim.x + x * unit, y: rim.y + y * unit, turn: (turn * Math.PI) / 180, delay: atMs / 1000, life: run.staysMs / 1000, size, alpha: light, col, shape: "glint" });
+    }
+  }
+  return out;
+}
+
+/** Everything one landing throws, what matters most first: what the cap leaves out is the dust. */
+export function landingSpawns(l: Landed, dust: string, k: number, rng: Rng, few = false): ParticleSpawn[] {
+  "worklet";
+  return [...(isBombTier(l.tier) ? bombSpawns(l, k, rng) : l.grade.suit ? royalSpawns(l, l.grade.suit, k, rng) : []), ...rimSpawns(l, few), ...dustSpawns(l, dust, k, rng)];
 }
 
 /** A won match: suit pieces thrown out from `at` as the frame lands there, and more of them coming down over a room `w` wide. */

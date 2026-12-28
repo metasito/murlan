@@ -4,7 +4,7 @@ import { PixelRatio } from "react-native";
 import { Asset } from "expo-asset";
 import type { FrameInfo } from "react-native-reanimated";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
-import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
 import { useDuring } from "@/lib/motion";
 import type { PictureSource } from "@/lib/pictures";
 import { isBombTier } from "@/components/impact";
@@ -69,11 +69,12 @@ function paintScene(c: CanvasRenderingContext2D, cv: HTMLCanvasElement, scene: B
   c.globalAlpha = 1;
 }
 
-export function ParticleLayer({ ref, room, scale, dust, landing, layer }: EffectsProps) {
+export function ParticleLayer({ ref, room, scale, rim, dust, landing }: EffectsProps) {
   const [scene] = useState(createBurstScene);
   const [rng] = useState(tableRng);
   const paint = useRef<Paint>({ sheet: null, rows: new Map() });
   const reduced = usePrefersReducedMotion();
+  const gentle = useReduceFlashes();
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const density = Math.min(MAX_DENSITY, PixelRatio.get());
   const [frame] = useState(() => (info: FrameInfo): boolean => {
@@ -102,7 +103,7 @@ export function ParticleLayer({ ref, room, scale, dust, landing, layer }: Effect
   useLandingReaction(landing, (l) => {
     "worklet";
     if (reduced || l.catchUp) return;
-    landInto(scene, landedOf(l, scale), dust, scale, rng);
+    landInto(scene, landedOf(l, scale, gentle ? null : rim), dust, scale, rng);
     wake();
     if (isBombTier(l.tier)) traceOnset("moment", "bombFx");
   });
@@ -122,7 +123,7 @@ export function ParticleLayer({ ref, room, scale, dust, landing, layer }: Effect
       ref={canvas}
       data-testid="particles"
       aria-hidden
-      style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: layer }}
+      style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%", pointerEvents: "none" }}
     />
   );
 }

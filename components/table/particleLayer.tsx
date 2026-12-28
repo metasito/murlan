@@ -14,7 +14,7 @@ import { useSharedValue, type FrameInfo, type SharedValue } from "react-native-r
 import { scheduleOnRN } from "react-native-worklets";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { useDuring } from "@/lib/motion";
-import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
 import { isBombTier } from "@/components/impact";
 import { burstIdle, createBurstScene, landInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
 import { landedOf, type EffectsProps } from "./effects";
@@ -33,18 +33,19 @@ function stepper(scene: SharedValue<BurstScene>) {
   };
 }
 
-export function ParticleLayer({ ref, scale, dust, landing, layer }: EffectsProps) {
+export function ParticleLayer({ ref, scale, rim, dust, landing }: EffectsProps) {
   const sheet = useImage(PIECES_ART());
   const [initial] = useState(createBurstScene);
   const scene = useSharedValue(initial);
   const reduced = usePrefersReducedMotion();
+  const gentle = useReduceFlashes();
   // The compiler drops a `useCallback` around a worklet.
   const [onFrame] = useState(() => stepper(scene));
   const wake = useDuring(onFrame);
   useLandingReaction(landing, (l) => {
     "worklet";
     if (reduced || l.catchUp) return;
-    const landed = landedOf(l, scale);
+    const landed = landedOf(l, scale, gentle ? null : rim);
     scene.modify((v) => {
       "worklet";
       landInto(v, landed, dust, scale, Math.random);
@@ -94,7 +95,7 @@ export function ParticleLayer({ ref, scale, dust, landing, layer }: EffectsProps
 
   if (!sheet) return null;
   return (
-    <Canvas style={[StyleSheet.absoluteFill, { zIndex: layer }]} pointerEvents="none" testID="particles">
+    <Canvas style={StyleSheet.absoluteFill} pointerEvents="none" testID="particles">
       <Atlas image={sheet} sprites={sprites} transforms={transforms} colors={colors} colorBlendMode="modulate" />
     </Canvas>
   );

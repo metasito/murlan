@@ -29,7 +29,7 @@ import type { ParticleEmitter } from '@/components/table/particles';
 import { fireLanding } from './helpers/landing';
 import { setMotion } from './harness/env';
 
-const PLACE = { room: { width: 844, height: 390 }, cloth: { x: 140, y: 80, w: 560, h: 310, corner: 90 }, scale: 1, dust: '#C4E8CE', layer: 2 };
+const PLACE = { room: { width: 844, height: 390 }, rim: { x: 140, y: 80, w: 560, h: 310 }, scale: 1, dust: '#C4E8CE' };
 const running = () => mockControllers.filter((c) => c.isActive).length;
 
 type Node = { props?: Record<string, unknown>; children?: (Node | string)[] | null };

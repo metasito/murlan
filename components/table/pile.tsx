@@ -17,6 +17,7 @@ import { CardView, useWarmStock } from "@/components/CardView";
 import { CardGlow, Colors, RoundMoment, motionMs, Shadow, Layer } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
+import { webDeps } from "@/lib/platform";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { DIAGNOSTICS, diag } from "@/lib/diagnostics";
 import { readFlightFromDom } from "./flightTrace";
@@ -24,7 +25,7 @@ import type { Card, Combination, LastMove } from "@/lib/game/gameEngine";
 import { CARD_W, CARD_H, cardRadius } from "@/components/cardFaceModel";
 import { seatDirection, type FlyDirection } from "@/components/seatLayout";
 import { playGrade } from "@/lib/playGrade";
-import { bombDark, isGrandTier, knockOf, landingTier, LAND_WOBBLE_MS, landWobble, playForce, throwHeight, type PlayForce } from "@/components/impact";
+import { knockOf, landingTier, LAND_WOBBLE_MS, landWobble, playForce, throwHeight, type PlayForce } from "@/components/impact";
 import { comboKey } from "@/components/passes";
 import { moveSince } from "@/lib/game/moves";
 import { fanCard, readThrownPlay } from "@/components/table/throws";
@@ -33,6 +34,8 @@ import { clearTrick, NO_TRICK, playOnto, roleOf, SWEEP_MS, sweepEnded, sweepPose
 import { beatenPose, cardLandsMs, flightAir, fieldSlots, flightPose, reachesPast, throwStaggerMs, type CardFrom } from "@/components/flightPose";
 import { a11yHidden } from "@/lib/a11y";
 import { landingPulsesFor } from "@/lib/device/moments";
+import { OVER, showMs, SHOWS } from "./playShow";
+import type { Falling } from "./showClock";
 import { AT_REST, flightSpec, inBackground, useFlightClock, type FlightClock, type FlightSpec, type LandingPayload, type LandingSignal } from "./useFlightClock";
 import { useLandingReaction } from "./useLandingReaction";
 import type { TableTimeline } from "./tableTimeline";
@@ -151,7 +154,7 @@ const CAST_COLOR = "rgba(0,0,0,0.8)";
  * One play's cards, from the throw to the sweep: they fly on the play's own
  * clock, rest on the felt, are knocked aside by the play that beats them, go out under the one after it and are swept on these same views.
  */
-function PlayGroup({ play, flight, role, leaving, beyond, sweep, sweepTop, hidden, drawn, dark, lit, signal, report, scale, roomW }: {
+function PlayGroup({ play, flight, role, leaving, beyond, sweep, sweepTop, hidden, drawn, falling, lit, signal, report, scale, roomW }: {
   play: TrickPlay;
   /** Its top card is lit. */
   lit: boolean;
@@ -168,8 +171,8 @@ function PlayGroup({ play, flight, role, leaving, beyond, sweep, sweepTop, hidde
   hidden: boolean;
   /** The whole pile's opacity: a pile faded out casts nothing on the felt. */
   drawn: SharedValue<boolean>;
-  /** How dark the cloth is: written by a bomb on its way down. */
-  dark: SharedValue<number>;
+  /** Written by a play whose light begins before it lands. */
+  falling: SharedValue<Falling | null>;
   signal: SharedValue<LandingSignal>;
   report: Report;
   scale: number;
@@ -210,16 +213,23 @@ function PlayGroup({ play, flight, role, leaving, beyond, sweep, sweepTop, hidde
     return { transform: [...evenly(w.scale), { rotate: `${w.rot}deg` }] };
   });
 
-  const run = armed === null || isGrandTier(armed.force) ? 0 : armed.landing.grade.run;
-  const darkens = armed !== null && (isGrandTier(armed.force) || run === 3) && !still && !spec.catchUp;
+  const force = armed?.force ?? "single";
+  const height = armed?.landing.grade.height ?? 0;
+  const by = play.dir;
+  const leads = armed !== null && SHOWS[force][height].leadMs > 0 && !still && !spec.catchUp;
   const { contact } = spec;
   useAnimatedReaction(
-    () => (darkens ? bombDark(clock.elapsed.value, contact, run) : -1),
-    (now, was) => {
-      if (now >= 0 && now !== was) dark.set(now);
-    }
+    () => {
+      const t = clock.elapsed.value;
+      if (!leads || t <= 0 || (t >= contact && t !== AT_REST)) return null;
+      return t === AT_REST ? OVER : showMs(SHOWS[force][height], t, contact);
+    },
+    (ms, was) => {
+      if (ms !== null && ms !== was) falling.set({ force, height, by, ms });
+    },
+    webDeps([clock, leads, force, height, by, contact, falling])
   );
-  useEffect(() => (darkens ? () => dark.set(0) : undefined), [darkens, dark]);
+  useEffect(() => (leads ? () => falling.set(null) : undefined), [leads, falling]);
 
   const beaten = role === "beaten";
   const buried = role === "buried";
@@ -410,8 +420,8 @@ export interface PileLayerProps {
   opacity?: SharedValue<number>;
   /** The viewer won the trick: the top play's top card is lit. */
   lit?: boolean;
-  /** How dark a bomb on its way down makes the cloth. */
-  dark?: SharedValue<number>;
+  /** The play on its way down whose light has begun (showClock.ts). */
+  falling?: SharedValue<Falling | null>;
 }
 
 /**
@@ -427,8 +437,8 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
   const shown = props.opacity ?? opaque;
   const fadeStyle = useAnimatedStyle(() => ({ opacity: shown.value }));
   const drawn = useDerivedValue(() => shown.value > 0);
-  const ownDark = useSharedValue(0);
-  const dark = props.dark ?? ownDark;
+  const ownFalling = useSharedValue<Falling | null>(null);
+  const falling = props.falling ?? ownFalling;
 
   const on = useRef(props);
   useEffect(() => {
@@ -501,7 +511,7 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
             hidden={hidden}
             lit={lit && motion === null && play.key === top?.key}
             drawn={drawn}
-            dark={dark}
+            falling={falling}
             signal={signal}
             report={report}
             scale={scale}
@@ -728,6 +738,7 @@ export function usePileFlight({
 
     const landing: LandingPayload = {
       by: lastPlayedBy,
+      from: thrown.dir,
       tier: landingTier({ force, roundOver: roundOver, ...closureRef.current }),
       grade,
       cards: thrown.cards.length,

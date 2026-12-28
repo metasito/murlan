@@ -34,7 +34,7 @@ import { NO_LANDING } from '@/components/table/useFlightClock';
 import { fireLanding } from './helpers/landing';
 import { setMotion } from './harness/env';
 
-const PLACE = { room: { width: 844, height: 390 }, cloth: { x: 140, y: 80, w: 560, h: 310, corner: 90 }, scale: 1, dust: '#C4E8CE', layer: 2 };
+const PLACE = { room: { width: 844, height: 390 }, rim: { x: 140, y: 80, w: 560, h: 310 }, scale: 1, dust: '#C4E8CE' };
 const DUST: ParticleSpawn = { x: 0, y: 0, life: 1, size: 1 };
 const live = () => mockSources.get('live')?.() as number;
 

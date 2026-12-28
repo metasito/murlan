@@ -132,6 +132,7 @@ const VEILED_UNDER: Record<string, Record<Reason, boolean>> = {
 const ROLE: Record<string, keyof typeof VEILED_UNDER | 'silent'> = {
   'bomb-word': 'silent',
   'bomb-flash': 'silent',
+  effects: 'silent',
   'grey-scrim': 'silent',
   'start-reason-gate': 'silent',
   'notice-errorToast': 'silent',

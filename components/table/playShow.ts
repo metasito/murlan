@@ -5,6 +5,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { FlyDirection } from "../seatLayout.ts";
 import type { ImpactTier } from "../impact.ts";
+import type { PlayHeight } from "../../lib/playGrade";
 import { glintRun, LAMP_SIDES } from "./lampLight.ts";
 
 type Curve = "line" | "in" | "out" | "inOut";
@@ -54,7 +55,9 @@ const pair = show({ endMs: 320, pile: breath(0.6, 320), cloth: breath(0.14, 320)
 const three = show({ endMs: 380, pile: breath(0.8, 380), cloth: breath(0.28, 380), rim: [run("both", 0.16, 90, 0.5)] });
 
 /** A straight's own light under each of its cards is the pile's; the rim takes the last of it on. */
-const straight = (reach: number, light: number, cloth: number) => show({ endMs: 640, pile: breath(0.8, 420), cloth: breath(cloth, 420), rim: [run("on", reach, 210, light)] });
+const straight = (reach: number, light: number, cloth: number, more: Partial<Show> = {}) => show({ ...more, endMs: 640, pile: breath(0.8, 420), cloth: breath(cloth, 420), rim: [run("on", reach, 210, light)] });
+/** Under the longest runs the lamps sink a little too. */
+const LONGEST: Partial<Show> = { leadMs: 260, dip: [[-260, 0], [-60, 0.42, "in"], [0, 0.42], [90, 0, "out"]] };
 
 const royal = show({
   leadMs: 260, endMs: 1150,
@@ -97,7 +100,7 @@ export const SHOWS: Readonly<Record<ImpactTier, readonly [Show, Show, Show, Show
   single: [low, court, high, joker],
   pair: [pair, pair, high, joker],
   triple: [three, three, high, high],
-  straight: [straight(0.6, 0.8, 0.3), straight(0.6, 0.8, 0.3), straight(0.8, 0.9, 0.4), straight(1, 1, 0.5)],
+  straight: [straight(0.6, 0.8, 0.3), straight(0.6, 0.8, 0.3), straight(0.8, 0.9, 0.4), straight(1, 1, 0.5, LONGEST)],
   royal_straight: [royal, royal, royal, royal],
   bomb: [bomb, bomb, bomb, bomb],
   bomb_on_bomb: [bombOnBomb, bombOnBomb, bombOnBomb, bombOnBomb],
@@ -133,7 +136,7 @@ export function showMs(show: Show, elapsedMs: number, contactMs: number): number
 }
 
 /** What the lamps are told at `ms`: `turn` is whose lamp stays when a bomb's have come back. */
-export function lampsAt(show: Show, ms: number, by: FlyDirection, turn: FlyDirection | null): { dip: number; swell: number; own: Record<FlyDirection, number> } {
+export function lampsAt(show: Show, ms: number, by: FlyDirection, turn: FlyDirection | null): Told {
   "worklet";
   const own = { bottom: 0, right: 0, top: 0, left: 0 };
   own[by] = at(show.own, ms);
@@ -154,12 +157,53 @@ export function lampsAt(show: Show, ms: number, by: FlyDirection, turn: FlyDirec
   return { dip, swell: at(show.swell, ms), own };
 }
 
-/** The same show for a player whom flashes trouble: one slow rise and fall of half the light, no run along the rim, and the lamps back together. */
+/** The same show for a player whom flashes trouble: one slow rise and fall of half the light, no dark before it and no run along the rim. */
 export function calmShow(show: Show): Show {
   const peak = (keys: readonly Key[]) => 0.5 * Math.max(...keys.map(([, value]) => value));
   const slow = (keys: readonly Key[]): readonly Key[] => (peak(keys) === 0 ? NEVER : [[0, 0], [260, peak(keys), "inOut"], [900, 0, "inOut"]]);
-  const dips = peak(show.dip) > 0;
-  return { ...show, endMs: 900, dip: dips ? [[-show.leadMs, 0], [0, peak(show.dip), "inOut"], [700, 0, "inOut"]] : NEVER, swell: slow(show.swell), own: slow(show.own), pile: slow(show.pile), cloth: slow(show.cloth), rim: [], back: null };
+  return { ...show, leadMs: 0, endMs: 900, dip: NEVER, swell: slow(show.swell), own: slow(show.own), pile: slow(show.pile), cloth: slow(show.cloth), rim: [], back: null };
+}
+
+type Table = Readonly<Record<ImpactTier, readonly [Show, Show, Show, Show]>>;
+const CALM = Object.fromEntries(Object.entries(SHOWS).map(([tier, rows]) => [tier, rows.map(calmShow)])) as unknown as Table;
+
+/** What a landing's light does, `calm` for whom flashes trouble. */
+export function showOf(tier: ImpactTier, height: PlayHeight, calm: boolean): Show {
+  "worklet";
+  return (calm ? CALM : SHOWS)[tier][height];
+}
+
+/** The least between two bombs' full light: each brightens the table twice, and nothing may do so more than three times in a second. */
+const APART_MS = 1000;
+export function soonAfter(tier: ImpactTier, sinceMs: number): boolean {
+  "worklet";
+  return SHOWS[tier][0].back !== null && sinceMs < APART_MS;
+}
+
+/** A show's time when none is on. */
+export const OVER = 1e6;
+/** What the lamps have been told. */
+export interface Told { dip: number; swell: number; own: Readonly<Record<FlyDirection, number>> }
+export const NO_LIGHT: Told = { dip: 0, swell: 0, own: { bottom: 0, right: 0, top: 0, left: 0 } };
+
+/** How long what is left of one show takes to go under the next. */
+const HAND_OVER_MS = 160;
+
+/** `next` with what is left of the light it took over from, `sinceMs` after it did: a show that is cut short sinks away, it never goes out. */
+export function lampsEased(next: Told, was: Told, sinceMs: number): Told {
+  "worklet";
+  const k = 1 - Math.min(1, Math.max(0, sinceMs / HAND_OVER_MS));
+  if (k === 0) return next;
+  const own = { ...next.own };
+  for (const side of LAMP_SIDES) own[side] = Math.max(own[side], k * was.own[side]);
+  return { dip: Math.max(next.dip, k * was.dip), swell: Math.max(next.swell, k * was.swell), own };
+}
+
+/** How much darker than its own rest the whole table is with every lamp sunk. */
+const DEEPER = 0.3;
+export function clothDark({ dip, swell }: Told): number {
+  "worklet";
+  return DEEPER * dip * Math.max(0, 1 - swell);
 }
 
 /** Steps of light a run lays along the whole rim. */
@@ -182,6 +226,12 @@ function legsOf(way: RimRun["way"], by: FlyDirection): readonly Leg[] {
   if (by === "bottom") return [{ from: 0, dir: 1, far: WHOLE / 2 }, { from: WHOLE, dir: -1, far: WHOLE / 2 }];
   return [{ from: seat, dir: 1, far: WHOLE - seat }, { from: seat, dir: -1, far: seat }];
 }
+
+/** How far each step's light reaches either way along the rim, in the picture's units: into the next. */
+export const rimStepLength = (few: boolean): number => {
+  "worklet";
+  return (1.4 * WHOLE) / (few ? STEPS / 2 : STEPS);
+};
 
 export interface RimStep { s: number; atMs: number; light: number }
 

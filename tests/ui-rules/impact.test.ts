@@ -7,7 +7,6 @@ import path from "node:path";
 import {
   landWobble,
   LAND_WOBBLE_MS,
-  bombDark,
   playWordPose,
   royalPress,
   waveLight,
@@ -336,17 +335,6 @@ test("a royal straight presses its suit in as large as it is long, longer than a
   assert.equal(royalPress(Motion.landing.royal, 13).opacity, 0);
   assert.ok(Motion.landing.royal <= Motion.landing.word.end);
 });
-});
-
-describe("a bomb on the cloth", () => {
-  test("the cloth darkens while the bomb falls, is darkest at contact and clears after it", () => {
-    const contact = 420;
-    const dark = Array.from({ length: contact + Motion.landing.dark.clears + 1 }, (_, ms) => bombDark(ms, contact));
-    assert.equal(dark[0], 0);
-    assert.equal(Math.max(...dark), Motion.landing.dark.peak);
-    assert.equal(dark.indexOf(Motion.landing.dark.peak), contact);
-    assert.equal(dark.at(-1), 0);
-  });
 });
 
 describe("a grand play's word", () => {

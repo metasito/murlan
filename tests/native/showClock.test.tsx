@@ -1,0 +1,79 @@
+// tests/native/showClock.test.tsx — the one clock of a play's light: the lamps sink under a bomb's fall, are given back whole, and are nobody's in between.
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { act, renderHook } from '@testing-library/react-native';
+import { makeMutable } from 'react-native-reanimated';
+import { useLamps } from '@/components/table/lamps';
+import { OVER, SHOWS } from '@/components/table/playShow';
+import { useShowClock } from '@/components/table/showClock';
+import { NO_LANDING } from '@/components/table/useFlightClock';
+import { setMotion } from './harness/env';
+import { fireLanding } from './helpers/landing';
+
+async function table() {
+  const landing = makeMutable(NO_LANDING);
+  const { result, unmount } = await renderHook(() => {
+    const lamps = useLamps('right');
+    return { lamps, ...useShowClock(landing, lamps, 'right') };
+  });
+  const pass = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
+  const lit = () => {
+    const { lamps, dark } = result.current;
+    return [lamps.dip, lamps.swell, dark, ...Object.values(lamps.own)].map((v) => v.get());
+  };
+  await pass(400);
+  const falls = (ms: number) => act(async () => result.current.falling.set({ force: 'bomb', height: 0, by: 'top', ms }));
+  return { landing, pass, lit, falls, unmount };
+}
+const REST = [0, 0, 0, 0, 0, 0, 0];
+
+describe("a play's light", () => {
+  beforeEach(() => void jest.useFakeTimers());
+  afterEach(async () => {
+    jest.useRealTimers();
+    await setMotion('off');
+  });
+
+  it('is dark before a bomb touches, bright on its contact, and leaves every lamp as it found it', async () => {
+    const { landing, pass, lit, falls, unmount } = await table();
+    await falls(-60);
+    expect(lit().slice(0, 2)).toEqual([1, 0]);
+    expect(lit()[2]).toBeGreaterThan(0.2);
+    await act(async () => fireLanding(landing, { cards: 4, tier: 'bomb' }));
+    await pass(48);
+    expect(lit()[1]).toBeGreaterThan(0.6);
+    await pass(SHOWS.bomb[0].endMs + 64);
+    expect(lit()).toEqual(REST);
+    await unmount();
+  });
+
+  it('gives the lamps back when a throw is withdrawn, and when a low card cuts a bomb short', async () => {
+    const { landing, pass, lit, falls, unmount } = await table();
+    await falls(-60);
+    await falls(OVER);
+    await pass(32);
+    expect(lit()).toEqual(REST);
+    await act(async () => fireLanding(landing, { cards: 4, tier: 'bomb' }));
+    await pass(300);
+    await act(async () => fireLanding(landing, { cards: 1, tier: 'single' }));
+    await pass(400);
+    expect(lit()).toEqual(REST);
+    await unmount();
+  });
+
+  it('never goes dark and only half as bright under reduced motion, and says nothing for a play caught up on', async () => {
+    await setMotion('on');
+    const { landing, pass, lit, unmount } = await table();
+    await act(async () => fireLanding(landing, { cards: 4, tier: 'bomb' }));
+    const seen: number[][] = [];
+    for (let i = 0; i < 60; i++) {
+      await pass(16);
+      seen.push(lit());
+    }
+    expect(Math.max(...seen.map(([dip]) => dip))).toBe(0);
+    expect(Math.max(...seen.map(([, swell]) => swell))).toBeLessThanOrEqual(0.4);
+    await act(async () => { landing.value = { ...landing.value, seq: landing.value.seq + 1, catchUp: true }; });
+    await pass(48);
+    expect(lit()).toEqual(REST);
+    await unmount();
+  });
+});
