@@ -10,7 +10,7 @@ import { it } from "../../locales/it.ts";
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
 
 const SETTLE_CEILING_MS = 5_000;
-const SHARP = /\/(table\/sharp|cards\/large)\//;
+const SHARP = /\/(table\/sharp|cards\/(mid|large))\//;
 /** The table and the opponents' backs: a face has one picture for every size. */
 const DRAWN = ["table-picture", "seat-back"].map((id) => `[data-testid="${id}"]`);
 /** What must not move: the table's picture is another piece of the same table, so its rim stands for it. */
