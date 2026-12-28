@@ -44,7 +44,8 @@ const EXCUSED: Record<string, string> = {
   "components/table/seats.tsx: react": CALLERS,
   "components/table/useHandDrag.ts: tapSelection": "`useSelection`'s `tap`, a worklet",
   "components/table/noticeClock.ts: inner": "a Reanimated animation, whose factory is a worklet",
-  "components/table/particleLayer.tsx: wake": "the worklet `useDuring` returns",
+  "components/table/useBurst.ts: wake": "the worklet `useDuring` returns",
+  "components/table/useBurst.ts: draw": "given on the web alone, whose worklets are plain functions",
   "components/table/tableLamps.tsx: wake": "the worklet `useDuring` returns",
   "components/table/useCardRects.ts: read": CALLERS,
   "components/table/useLandingReaction.ts: starts": CALLERS,
@@ -239,7 +240,7 @@ test("the scan follows a name the worklet itself declares, and passes a function
 });
 
 test("an excuse for a callee the scan cannot follow does not cover a plain function of that name", () => {
-  const wake = { file: "components/table/particleLayer.tsx", line: 1, name: "wake" };
+  const wake = { file: "components/table/useBurst.ts", line: 1, name: "wake" };
   assert.equal(unexcused({ ...wake, is: undefined }), false);
   assert.equal(unexcused({ ...wake, is: "plain" }), true);
 });

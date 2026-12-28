@@ -21,7 +21,8 @@ const [IN, FOOT] = [rim / 2, rimAt(0).y];
 /** The middle the gradient turns about, half a turn from the rim's left foot over its head to its right one. */
 export const RIM_MIDDLE = { x: rimW / 2, y: FOOT };
 export const RIM_PATH = `M${IN} ${FOOT}V${corner}A${corner - IN} ${corner - IN} 0 0 1 ${corner} ${IN}H${rimW - corner}A${corner - IN} ${corner - IN} 0 0 1 ${rimW - IN} ${corner}V${FOOT}`;
-const KNOT_S = Array.from({ length: KNOTS }, (_, i) => (i * RIM_RUN) / (KNOTS - 1));
+/** How far along the rim each knot stands. */
+export const KNOT_S = Array.from({ length: KNOTS }, (_, i) => (i * RIM_RUN) / (KNOTS - 1));
 /** Where each knot stands on the whole turn, 0 at the left foot. */
 export const KNOT_TURNS = KNOT_S.map((s) => {
   const { x, y } = rimAt(s);

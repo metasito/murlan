@@ -287,6 +287,10 @@ const passesMs = (run: RimRun, far: number, longest: number): number => {
   return run.runMs * (far / longest) ** (1 / paceOf(run));
 };
 
+/** Whether a run ever has light at `s`. */
+export const everLit = (run: RimRun, legs: readonly Leg[], s: number): boolean =>
+  legs.some(({ from, dir, far }) => Math.max(-dir * (s - from), dir * (s - from) - Math.min(far, wayOf(run, legs))) < SOFT);
+
 /** When a run's last light is out, after contact. */
 export function bandEnds(run: RimRun, legs: readonly Leg[]): number {
   "worklet";
