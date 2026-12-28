@@ -179,9 +179,16 @@ def glint(w, h):
     return np.clip((streak + bloom) * end, 0, 1)
 
 
-#: What flies in a cluster, by its share of the cluster's radius: across it, along the edge it leaves, and its own radius.
-DUST = [(-.04, -.5, .5), (.06, .02, .58), (-.08, .5, .48)]
+#: The grains that fly in a cluster, by its share of the cluster's radius: across it, along the edge it leaves, and its own radius.
 GRAINS = [(.3, -.72, .1), (-.2, -.24, .085), (.42, .2, .11), (-.12, .74, .09)]
+
+
+def wisp(x, y):
+    """Dust off a cloth: longer along the edge it leaves than it is deep, uneven, and out before the picture ends."""
+    rng = np.random.default_rng(11)
+    away = np.clip(np.hypot(x / .74, y / .98), 0, 1)
+    uneven = sum(s * np.exp(-((x - u) ** 2 + (y - v) ** 2) / (2 * r * r)) for u, v, r, s in zip(rng.uniform(-.5, .5, 26), rng.uniform(-.8, .8, 26), rng.uniform(.12, .3, 26), rng.uniform(.4, 1, 26)))
+    return np.cos(away * np.pi / 2) ** 2 * (.45 + .55 * uneven / uneven.max())
 
 
 def loose(cell):
@@ -189,7 +196,7 @@ def loose(cell):
     y, x = (np.mgrid[0:cell, 0:cell] - (cell - 1) / 2) / (cell * 46 / 96)
     soft = lambda at: np.interp(np.hypot(x - at[0], y - at[1]) / at[2], [0, .5, 1], [1, .45, 0])
     white = np.full((cell, 2 * cell, 4), 255, "u1")
-    white[..., 3] = np.round(255 * np.hstack([1 - np.prod([1 - soft(at) for at in of], axis=0) for of in (DUST, GRAINS)]))
+    white[..., 3] = np.round(255 * np.hstack([wisp(x, y), 1 - np.prod([1 - soft(at) for at in GRAINS], axis=0)]))
     return Image.fromarray(white, "RGBA")
 
 

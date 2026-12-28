@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { alpha, createParticles, landingSpawns, LATE, matchPieces, P, pace, PARTICLE_BUDGET, rgb, spawn, step, STRIDE, type Landed, type Particles } from "../../components/table/particles.ts";
+import { alpha, createParticles, FIRST_SUIT, keepNewest, landingSpawns, LATE, matchPieces, P, pace, PARTICLE_BUDGET, rgb, SHAPES, spawn, step, STRIDE, type Landed, type Particles } from "../../components/table/particles.ts";
 import { bandOver, KNOT_TURNS, KNOTS, landedLights, layBands, rimBands, type RimBand } from "../../components/table/rimBand.ts";
 import { POOLS } from "../../components/table/particleSprites.ts";
 import { RIM_LIGHTS } from "../../components/table/rimLights.ts";
@@ -153,6 +153,25 @@ describe("what a landing throws", () => {
       if (cards < 3 && grade.height < 3) assert.ok(all.length + RIM_LIGHTS.length <= 30, `${tier} ${grade.height}`);
     }
     assert.ok(RIM_LIGHTS.length + POOLS.dust + POOLS.grains + 2 * POOLS.pieces <= 90);
+  });
+
+  test("of two plays at once the newer keeps every view it needs, and what the older gives up never comes back", () => {
+    const s = createParticles();
+    const [bomb, over] = [thrown("bomb", 4, 1), thrown("bomb_on_bomb", 4, 2)];
+    const [first, last] = [FIRST_SUIT, SHAPES.length - 1];
+    const seen = () => Array.from({ length: s.live }, (_, i) => i * STRIDE).filter((o) => s.f[o + P.life] > 0 && s.f[o + P.shape] >= first).map((o) => s.f[o + P.nth]);
+    for (const p of bomb) spawn(s, p);
+    for (let i = 0; i < 6; i++) step(s, DT);
+    for (const p of over) spawn(s, p);
+    keepNewest(s, first, last, POOLS.pieces);
+    const kept = seen();
+    assert.equal(kept.length, POOLS.pieces);
+    assert.equal(kept.filter((nth) => nth >= bomb.length).length, over.filter((p) => SHAPES.indexOf(p.shape!) >= first).length);
+    for (let i = 0; i < 90; i++) {
+      step(s, DT);
+      keepNewest(s, first, last, POOLS.pieces);
+      assert.ok(seen().every((nth) => kept.includes(nth)));
+    }
   });
 
   test("what a straight shakes loose keeps the lamps' own colour", () => {

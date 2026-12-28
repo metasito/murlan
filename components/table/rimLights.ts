@@ -1,5 +1,5 @@
-// The rim's light as the app draws it: a few still pictures laid along it, each lit as much as the rim is at its own middle and gone
-// at the next one's, so that a light that comes by passes from one to the next. The web strokes the same knots with one gradient
+// The rim's light as the app draws it: a few still pictures laid along it, each lit by the brightest of the rim it covers and gone
+// at the next one's middle, so that a light that comes by passes from one to the next. The web strokes the same knots with one gradient
 // (particleLayer.web.tsx).
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
@@ -47,14 +47,22 @@ export const rimLightsIn = (rim: Pick<Rect, "x" | "y" | "w">) => {
 export interface Lit { light: number; colour: string }
 export const DARK: Lit = { light: 0, colour: "#ffffff" };
 
-/** How brightly and in what colour the rim is lit at `s`, out of its knots (`layBands`). */
+/** How far to either side a light takes what the rim has, and how many knots that is. */
+const COVERS = 76;
+const KNOTS_COVERED = Math.ceil((COVERS / RIM_RUN) * (KNOTS - 1));
+
+/** How brightly and in what colour the light at `s` shows its stretch of the rim (`layBands`): as its own middle or the brightest knot in it, less the farther off that is, or a light shorter than the way between two would fall between them. */
 export function litAt(knots: Float32Array, s: number): Lit {
   "worklet";
   const at = (s / RIM_RUN) * (KNOTS - 1);
-  const o = 4 * Math.min(KNOTS - 2, Math.floor(at));
-  const share = at - o / 4;
-  const mix = (i: number) => knots[o + i] * (1 - share) + knots[o + 4 + i] * share;
-  const light = mix(3);
+  const own = Math.min(KNOTS - 2, Math.floor(at));
+  let light = knots[4 * own + 3] * (1 - at + own) + knots[4 * own + 7] * (at - own);
+  let of = Math.round(at);
+  for (let i = Math.max(0, Math.ceil(at) - KNOTS_COVERED); i <= Math.min(KNOTS - 1, Math.floor(at) + KNOTS_COVERED); i++) {
+    const off = ((i - at) * RIM_RUN) / (KNOTS - 1) / COVERS;
+    const here = knots[4 * i + 3] * (1 - off * off);
+    if (here > light) [light, of] = [here, i];
+  }
   if (light === 0) return DARK;
-  return { light, colour: `rgb(${Math.round(255 * mix(0))},${Math.round(255 * mix(1))},${Math.round(255 * mix(2))})` };
+  return { light, colour: `rgb(${Math.round(255 * knots[4 * of])},${Math.round(255 * knots[4 * of + 1])},${Math.round(255 * knots[4 * of + 2])})` };
 }

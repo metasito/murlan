@@ -56,13 +56,15 @@ export interface ParticleSpawn {
 
 export const PARTICLE_BUDGET = 200;
 
-/** Offsets into one particle's `STRIDE` floats of `Particles.f`; `shape` indexes `SHAPES`, `r`…`a` are 0–1, and `life` stands above `max` until its delay is over. */
-export const P = { x: 0, y: 1, vx: 2, vy: 3, g: 4, drag: 5, life: 6, max: 7, size: 8, grow: 9, turn: 10, spin: 11, shape: 12, r: 13, gr: 14, b: 15, a: 16, tumble: 17, gold: 18 } as const;
-export const STRIDE = 19;
+/** Offsets into one particle's `STRIDE` floats of `Particles.f`; `shape` indexes `SHAPES`, `r`…`a` are 0–1, `life` stands above `max` until its delay is over, and `nth` tells which came first. */
+export const P = { x: 0, y: 1, vx: 2, vy: 3, g: 4, drag: 5, life: 6, max: 7, size: 8, grow: 9, turn: 10, spin: 11, shape: 12, r: 13, gr: 14, b: 15, a: 16, tumble: 17, gold: 18, nth: 19 } as const;
+export const STRIDE = 20;
 
 /** The live particles are `f`'s first `live × STRIDE` floats, in no particular order. */
 export interface Particles {
   live: number;
+  /** How many have been spawned. */
+  thrown: number;
   dropped: number;
   /** How many may be live: the budget, or less where frames ran late (`pace`). */
   cap: number;
@@ -86,7 +88,7 @@ export interface ParticleEmitter {
 }
 
 export function createParticles(budget: number = PARTICLE_BUDGET): Particles {
-  return { live: 0, dropped: 0, cap: budget, f: new Float32Array(budget * STRIDE) };
+  return { live: 0, thrown: 0, dropped: 0, cap: budget, f: new Float32Array(budget * STRIDE) };
 }
 
 export function rgb(col: string): [number, number, number] {
@@ -125,8 +127,20 @@ export function spawn(s: Particles, p: ParticleSpawn): boolean {
   f[o + P.a] = p.alpha ?? 1;
   f[o + P.tumble] = p.tumble ?? 0;
   f[o + P.gold] = p.gold ? 1 : 0;
+  f[o + P.nth] = s.thrown++;
   s.live++;
   return true;
+}
+
+/** Of the live particles whose shape is from `first` to `last`, the newest `most` stay: the others are spent, so that none comes back into sight once there is room again. */
+export function keepNewest(s: Particles, first: number, last: number, most: number): void {
+  "worklet";
+  const { f } = s;
+  const of: number[] = [];
+  for (let o = 0; o < s.live * STRIDE; o += STRIDE) if (f[o + P.life] > 0 && f[o + P.shape] >= first && f[o + P.shape] <= last) of.push(o);
+  if (of.length <= most) return;
+  of.sort((a, b) => f[b + P.nth] - f[a + P.nth]);
+  for (const o of of.slice(most)) f[o + P.life] = 0;
 }
 
 export function step(s: Particles, dt: number): void {
@@ -192,8 +206,9 @@ export interface Landed {
 /** How long each kind lives, in seconds, from and to. */
 const LIFE = { puff: [0.3, 0.5], thrown: [1.1, 1.8], falling: [1.5, 2.1] } as const;
 /** How dense a puff is, off a card laid down and off a bomb. */
-const PUFF_ALPHA = [0.18, 0.42] as const;
-const CLOUDS = { least: 4, more: 5, size: [26, 33], grow: 62 } as const;
+const PUFF_ALPHA = [0.18, 0.36] as const;
+/** The dust: how many clouds, each wide enough to lie over the ones beside it. */
+const CLOUDS = { least: 5, more: 5, size: [40, 66], grow: 58, lean: 0.5, strength: [0.6, 1.15] } as const;
 /** The grains that the light catches in the dust: from this force on, and how many clusters more at the full. */
 const GRAINS = { from: 0.2, more: 5, alpha: 0.9, size: [20, 27], grow: 34, lifeSec: [0.45, 0.9] } as const;
 
@@ -217,12 +232,14 @@ function dustSpawns(l: Landed, dust: string, k: number, rng: Rng): ParticleSpawn
   const first = rng();
   for (let i = 0; i < clouds + grains; i++) {
     const cloud = i < clouds;
-    const from = leaves(first + (cloud ? (i + 0.3 + 0.4 * rng()) / clouds : (i - clouds + 0.2 + 0.6 * rng()) / grains));
+    const from = leaves(first + (cloud ? (i + 0.15 + 0.7 * rng()) / clouds : (i - clouds + 0.2 + 0.6 * rng()) / grains));
     const far = Math.hypot(from.x, from.y);
     const [c, s] = [from.x / far, from.y / far];
     if (cloud) {
       const v = R(55, 95) * (0.3 + 1.3 * force) * k;
-      out.push({ x: l.x + from.x - 5 * k * c, y: l.y + from.y - 5 * k * s, vx: c * v, vy: s * v, drag: 0.9, turn: from.turn, life: R(...LIFE.puff) * (0.8 + 0.5 * force), size: R(...CLOUDS.size) * (0.85 + 0.35 * force) * k, grow: CLOUDS.grow * force * k, col: dust, alpha: PUFF_ALPHA[0] + (PUFF_ALPHA[1] - PUFF_ALPHA[0]) * force, shape: "dust" });
+      const under = R(1, 8) * k;
+      const turn = from.turn + R(-CLOUDS.lean, CLOUDS.lean) + (rng() < 0.5 ? Math.PI : 0);
+      out.push({ x: l.x + from.x - under * c, y: l.y + from.y - under * s, vx: c * v, vy: s * v, drag: 0.9, turn, life: R(...LIFE.puff) * (0.8 + 0.5 * force), size: R(...CLOUDS.size) * (0.85 + 0.35 * force) * k, grow: CLOUDS.grow * force * k, col: dust, alpha: (PUFF_ALPHA[0] + (PUFF_ALPHA[1] - PUFF_ALPHA[0]) * force) * R(...CLOUDS.strength), shape: "dust" });
     } else {
       const v = R(110, 260) * (0.3 + force) * k;
       out.push({ x: l.x + from.x, y: l.y + from.y, vx: c * v, vy: s * v, drag: 0.92, turn: from.turn, life: R(...GRAINS.lifeSec), size: R(...GRAINS.size) * k, grow: GRAINS.grow * k, col: dust, alpha: GRAINS.alpha, shape: "grains" });

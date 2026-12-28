@@ -76,9 +76,11 @@ function paintScene(c: CanvasRenderingContext2D, cv: HTMLCanvasElement, scene: B
   c.clearRect(0, 0, cv.width, cv.height);
   if (scene.bands.length > 0) paintRim(c, scene.rim, rim, density);
   const draws = scene.d;
-  for (let i = 0; i < scene.s.live; i++) {
-    const d = i * DRAW_STRIDE;
-    if (!draws[d + D.a]) continue;
+  const { live } = scene.s;
+  // The dust lies on the cloth: it goes under the pieces, which are thrown before it.
+  for (let n = 0; n < 2 * live; n++) {
+    const d = (n % live) * DRAW_STRIDE;
+    if (!draws[d + D.a] || draws[d + D.y] >= TINTED.y !== n < live) continue;
     let from = paint.sheet!;
     let y = draws[d + D.y];
     if (y >= TINTED.y) {
