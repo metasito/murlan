@@ -169,7 +169,9 @@ export function Slider({
         {...webKeyProps}
       >
         <View style={[styles.track, { height: TRACK_H * scale }]} {...a11yHidden()}>
-          <Animated.View style={[styles.fill, fillStyle]} />
+          <View style={styles.clip}>
+            <Animated.View style={[styles.fill, fillStyle]} />
+          </View>
         </View>
         <Animated.View style={[styles.thumb, { width: thumb, height: thumb }, thumbStyle]} {...a11yHidden()} />
       </View>
@@ -185,8 +187,9 @@ const styles = StyleSheet.create({
   track: {
     borderRadius: Radius.full,
     ...Surface.sunk,
-    overflow: "hidden",
   },
+  /** Apart from the shadow over it (components/parts/Frame.tsx). */
+  clip: { flex: 1, borderRadius: Radius.full, overflow: "hidden" },
   fill: {
     flex: 1,
     borderRadius: Radius.full,

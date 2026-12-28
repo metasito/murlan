@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, jest } from '@jest/globals';
 
+import { assertNoClippedShadow, watchHostViews } from './clippedShadow';
 import { assertWholeNumbers } from './fabricIntProps';
 import { FRAME_MS } from './helpers/frames';
 
@@ -8,6 +9,9 @@ import { FRAME_MS } from './helpers/frames';
 // resolve synchronously. Without it every component that animates throws on
 // render rather than reporting a real failure.
 require('react-native-reanimated').setUpTests?.();
+
+watchHostViews(require('react'), [require('react/jsx-runtime'), require('react/jsx-dev-runtime')]);
+afterEach(assertNoClippedShadow);
 
 // After setUpTests, which loads worklets' own jest rAF: a 0 ms setTimeout that fake timers fire every
 // millisecond, a thousand frames of every running animation per second settled.

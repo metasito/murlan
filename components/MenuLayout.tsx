@@ -113,7 +113,7 @@ export function MenuFrame({ children, header, aside: thing, open = false, card, 
     <View pointerEvents="box-none" style={[tall ? styles.partsTall : styles.parts, beside && styles.beside]}>
       {aside ? <Comes beat="thing" style={beside ? [!tall && !(roomy && head) && styles.asideBeside, { width: page.w }] : undefined}>{aside}</Comes> : null}
       <Comes beat="board" style={tall ? styles.slabTall : [styles.slabRoom, roomy && !head && styles.middle]}>
-        <Panel style={!tall && styles.slab}>
+        <Panel clips={!tall} style={!tall && styles.slab}>
           <OnSlab.Provider value>
             {head ? <View style={styles.head}>{head}</View> : null}
             {scrolling}
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   middle:   { justifyContent: 'center' },
   /** The slab is as tall as what is on it, up to the room there is. */
   slabRoom: { flex: 1, minHeight: 0 },
-  slab:     { flexShrink: 1, minHeight: 0, overflow: 'hidden' },
+  slab:     { flexShrink: 1, minHeight: 0 },
   head:     { padding: Spacing.sm, paddingBottom: Spacing.xs },
   within:   { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   onSlab:   { padding: Spacing.md },
