@@ -100,6 +100,18 @@ const OUTLINE_STEPS = 30;
 
 const cut = ({ turn, ...box }: Turned): ViewStyle => ({ ...box, transform: [{ rotate: `${turn}deg` }] });
 
+/**
+ * `box` with its two upper corners as round as they can be, and what lies in it as if it were not there. A circle made flatter
+ * and not `50%` of two corners, which iOS would cut by a mask (`isMasked`, tests/native/clippedShadow.test.tsx). Its lower
+ * corners are under the box's foot.
+ */
+function vault({ turn, left, top, width, height }: Turned): { round: ViewStyle; level: ViewStyle } {
+  return {
+    round: { left, top, width, height: 1.5 * width, borderRadius: width / 2, transform: [{ rotate: `${turn}deg` }, { scaleY: height / width }] },
+    level: { width, height, transform: [{ scaleY: width / height }] },
+  };
+}
+
 /** Laid out and painted once, for the hand as it waited its turn, `calm`, and scaled up with it: at rest nothing of it is written. */
 function Light({ calm: fan, fan: now, left, side, near, fades, onGone }: { calm: LitFan; fan: LitFan; left: SharedValue<number>; side: SharedValue<LightFrom | null>; near: boolean; fades: boolean; onGone: () => void }) {
   const rises = useOwnedValue(false);
@@ -114,7 +126,7 @@ function Light({ calm: fan, fan: now, left, side, near, fades, onGone }: { calm:
       })
     );
   }, [fades, gathers, onGone]);
-  const { box, left: along, right: across, curve, light, w: wide, h } = useMemo(() => {
+  const { box, left: along, right: across, round, level, light, w: wide, h } = useMemo(() => {
     const { width, height, x, y, reach, stops } = lightPicture(fan);
     const colours = stops.map(({ at: to, rgb, a }) => `rgba(${rgb.join(",")},${a.toFixed(4)}) ${(100 * to).toFixed(4)}%`);
     const clip = fanClip(fan);
@@ -122,7 +134,7 @@ function Light({ calm: fan, fan: now, left, side, near, fades, onGone }: { calm:
       box: { left: fan.x, top: fan.top },
       left: cut(clip.left),
       right: cut(clip.right),
-      curve: cut(clip.curve),
+      ...vault(clip.curve),
       light: { left: clip.curve.width / 2 - x, top: -y, width, height, backgroundImage: `radial-gradient(ellipse ${reach}px ${reach}px at ${x}px ${y}px, ${colours.join(", ")})` } as ViewStyle,
       w: fan.w,
       h: fan.h,
@@ -148,8 +160,10 @@ function Light({ calm: fan, fan: now, left, side, near, fades, onGone }: { calm:
     <Animated.View testID="hand-lamplight" style={[styles.fan, box, grows]} {...a11yHidden()}>
       <View style={[styles.cut, along]}>
         <View style={[styles.cut, across]}>
-          <View style={[styles.cut, styles.curve, curve]}>
-            <Animated.View style={[styles.light, light, passes]} />
+          <View style={[styles.cut, round]}>
+            <View style={[styles.level, level]}>
+              <Animated.View style={[styles.light, light, passes]} />
+            </View>
           </View>
         </View>
       </View>
@@ -161,6 +175,6 @@ const styles = StyleSheet.create({
   /** Over every card of the hand, and under one that is held. */
   fan: { position: "absolute", zIndex: Layer.held - 1, width: 0, height: 0, pointerEvents: "none" },
   cut: { position: "absolute", overflow: "hidden", transformOrigin: "0 0" },
-  curve: { borderTopLeftRadius: "50%", borderTopRightRadius: "50%" },
+  level: { position: "absolute", left: 0, top: 0, transformOrigin: "0 0" },
   light: { position: "absolute" },
 });
