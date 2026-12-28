@@ -5,7 +5,12 @@ import { setWindow } from './harness/env';
 import { render, fireEvent } from '@testing-library/react-native';
 
 import { Track } from '@/components/parts/Track';
+import { matchLengthOptions } from '@/lib/matchLengthLabel';
+import type { TFn } from '@/lib/i18n';
 import { FontSize, TOUCH_TARGET_MIN } from '@/lib/theme';
+import { en } from '@/locales/en';
+import { it as italian } from '@/locales/it';
+import { sq } from '@/locales/sq';
 
 const OPTIONS = [
   { value: 'match', label: 'MATCH', detail: 'first to 100' },
@@ -59,6 +64,23 @@ describe('Track', () => {
               if (words) expect(steps).toContain(StyleSheet.flatten(view.getByText(words, { includeHiddenElements: true }).props.style).fontSize);
           await view.unmount();
         }
+      }
+    }
+  });
+
+  it('says a match length on one line in every language, and whole wherever its keys have the room', async () => {
+    await setWindow({ width: 844, height: 390, fontScale: 1 });
+    for (const locale of [en, italian, sq]) {
+      const options = matchLengthOptions(4, ((key: keyof typeof en) => locale[key]) as TFn);
+      for (const width of [190, 220, 312, 344]) {
+        const view = await render(<Track byLabel options={options} value="match" onChange={() => {}} width={width} />);
+        const said = options.map(({ label, short = label }) => {
+          const as = (words: string) => view.queryByText(words, { includeHiddenElements: true, normalizer: (text) => text });
+          if (width > 300) return as(label);
+          return as(label.replaceAll(' ', '\u00a0')) ?? as(short.replaceAll(' ', '\u00a0'));
+        });
+        expect(said).not.toContain(null);
+        await view.unmount();
       }
     }
   });

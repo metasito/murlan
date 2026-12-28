@@ -2,8 +2,8 @@
 // round history, achievements, the replay and the room's status, in one transaction that also
 // clears the round from the table's row (ADR 0014, decision 1).
 import { now } from "../http/clock.ts";
-import { eq, sql } from "drizzle-orm";
-import { transaction } from "../store/db.ts";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { db, transaction } from "../store/db.ts";
 import { lockUsers } from "../store/userLock.ts";
 import type { TableStore } from "./tableRuntime.ts";
 import { rooms, roundHistory, roundReplays, userAchievements, userRatings, userStats } from "../../shared/schema.ts";
@@ -20,10 +20,31 @@ import type { RoundOverPayload } from "../../shared/protocol.ts";
 /** What the commit did to the ladder, as `game:round_over` states it. */
 export type CommittedRatings = Pick<RoundOverPayload, "ratingDeltas" | "ratingsAfter">;
 
+/** The achievements a round unlocked, by user id; a player it unlocked none for is not in it. */
+export type UnlockedAchievements = Record<string, string[]>;
+
 /** `absent`: the row holds no such round at this epoch, and nothing was written. */
-export type ResultsCommit = { kind: "committed"; ratings: CommittedRatings } | { kind: "absent" };
+export type ResultsCommit = { kind: "committed"; ratings: CommittedRatings; unlocked: UnlockedAchievements } | { kind: "absent" };
 
 const ABSENT = Symbol("absent");
+
+function byUser(rows: readonly { userId: string; achievementId: string }[]): UnlockedAchievements {
+  const unlocked: UnlockedAchievements = {};
+  for (const { userId, achievementId } of rows) (unlocked[userId] ??= []).push(achievementId);
+  return unlocked;
+}
+
+/** What `entry` unlocked, read back once its commit landed and its answer was lost: the commit dates each row at the round's own end. */
+export async function unlockedBy(entry: PendingResult): Promise<UnlockedAchievements> {
+  const humans = entry.results.map((r) => r.userId).filter((id) => !isBotSeatKey(id));
+  if (humans.length === 0) return {};
+  return byUser(
+    await db()
+      .select({ userId: userAchievements.userId, achievementId: userAchievements.achievementId })
+      .from(userAchievements)
+      .where(and(inArray(userAchievements.userId, humans), eq(userAchievements.unlockedAt, new Date(entry.finishedAt))))
+  );
+}
 
 /**
  * Commits one pending round under `epoch`. Its statement count is fixed, whatever the seat
@@ -39,7 +60,7 @@ export async function commitRoundResults(
   const finishedAt = new Date(entry.finishedAt);
   const humans = entry.results.filter((r) => !isBotSeatKey(r.userId));
   try {
-    const ratings = await transaction(async (tx) => {
+    const { unlocked, ...ratings } = await transaction(async (tx) => {
       const live = await lockUsers(tx, humans.map((r) => r.userId));
       const seated = humans.filter((r) => live.has(r.userId));
 
@@ -63,6 +84,7 @@ export async function commitRoundResults(
           });
       }
 
+      let unlocked: UnlockedAchievements = {};
       if (seated.length > 0) {
         // The inserted row is this round alone; the update folds it into the stored one.
         await tx
@@ -122,8 +144,16 @@ export async function commitRoundResults(
             ) ranked WHERE kept > ${MAX_HISTORY_ROWS_PER_USER}
           )`);
 
-        const earned = seated.flatMap((r) => evaluateAchievements(r).map((achievementId) => ({ userId: r.userId, achievementId })));
-        if (earned.length > 0) await tx.insert(userAchievements).values(earned).onConflictDoNothing();
+        const earned = seated.flatMap((r) => evaluateAchievements(r).map((achievementId) => ({ userId: r.userId, achievementId, unlockedAt: finishedAt })));
+        if (earned.length > 0) {
+          unlocked = byUser(
+            await tx
+              .insert(userAchievements)
+              .values(earned)
+              .onConflictDoNothing()
+              .returning({ userId: userAchievements.userId, achievementId: userAchievements.achievementId })
+          );
+        }
       }
 
       const playerIds = replayPlayerIdsOf(entry.seats);
@@ -146,9 +176,10 @@ export async function commitRoundResults(
       return {
         ratingDeltas: Object.fromEntries(after.map((a) => [a.userId, a.delta])),
         ratingsAfter: Object.fromEntries(after.map((a) => [a.userId, { rating: a.rating, rounds: a.rounds }])),
+        unlocked,
       };
     });
-    return { kind: "committed", ratings };
+    return { kind: "committed", ratings, unlocked };
   } catch (err) {
     if (err === ABSENT) return { kind: "absent" };
     throw err;

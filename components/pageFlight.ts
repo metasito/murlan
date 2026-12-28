@@ -189,14 +189,15 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
       }
       if (leaving) return;
       leaving = true;
+      // Still `leaving` then: a press in the frames before the page is taken away would fly home out of sight again.
+      const home = () => {
+        rest(past, 0);
+        if (over) then();
+      };
       if (arriving) {
         arriving = false;
         clearTimeout(soon);
-        turnRound([past, arrival], setOff === null ? 0 : performance.now() - setOff, () => {
-          leaving = false;
-          rest(past, 0);
-          if (over) then();
-        });
+        turnRound([past, arrival], setOff === null ? 0 : performance.now() - setOff, home);
         if (!over) then();
         return;
       }
@@ -208,11 +209,6 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
         flight.clock.set(0);
       }
       see(true);
-      const home = () => {
-        leaving = false;
-        rest(past, 0);
-        if (over) then();
-      };
       drawn(() => {
         run([past, arrival], -1, home);
         if (!over) then();

@@ -112,6 +112,6 @@ Another agent is working in this repository, on this machine, right now.
 The owner's standing instructions, 2026-12-25, for the loop and every other session.
 
 54. **An agent that did not write a code change reviews it before its pull request is ready**: `loop-review` in the loop, `/code-review medium` elsewhere. Fix each confirmed bug, then review the fix. A change to prose alone is read by its author.
-55. **A change a player can see also passes `ui-review`** (`.claude/agents/ui-review.md`, the Impeccable critique and audit) before it is pushed, on captures of each changed screen in motion and at rest. Its P0 and P1 findings are fixed; the rest go in the PR body.
+55. **A change a player can see also passes `ui-review`** (`.claude/agents/ui-review.md`, the Impeccable critique and audit) before it is pushed, on captures of each changed screen at rest, in motion and interrupted. Its P0 and P1 findings are fixed; the rest go in the PR body.
 56. **Plan a large job whole, then split its independent parts across sub-agents that run at once**, each in its own worktree, briefed with goal, files, limits and report length. The main session keeps its context for deciding, reads each result before merging it and never redoes the work. A job of a few calls is done directly.
 57. **Spend tokens on the decision, not on finding it**: start from `docs/MAP.md`, search before opening, read ranges, print only failures. Write down what the next session would have to work out again, in the one doc that owns it.

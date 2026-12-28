@@ -33,8 +33,8 @@ export function tableKey(
     if (at.onTurn) return { kind: "play" };
     return at.focus === "card" ? { kind: "hold" } : null;
   }
-  // Only from a card (WCAG 2.1.4): speech input types words at a page, and a pass cannot be taken back.
-  if (key.key.toLowerCase() === "p" && at.focus === "card" && at.onTurn) return { kind: "pass" };
+  // On any turn, since PASSA itself knows whether it answers. Only from a card (WCAG 2.1.4): speech input types words at a page, and a pass cannot be taken back.
+  if (key.key.toLowerCase() === "p" && at.focus === "card") return { kind: "pass" };
   return null;
 }
 

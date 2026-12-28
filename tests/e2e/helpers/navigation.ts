@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
 import { E2E_NO_FLIGHT_KEY, TUTORIAL_SEEN_KEY } from "../../../lib/storageKeys.ts";
 import { it } from "../../../locales/it.ts";
 import { DEFAULT_MATCH_LENGTH, type MatchLength } from "../../../lib/game/gameEngine.ts";
-import { MATCH_LENGTH_TITLE } from "../../../lib/matchLengthLabel.ts";
+import { MATCH_LENGTH_START, MATCH_LENGTH_TITLE } from "../../../lib/matchLengthLabel.ts";
 
 /**
  * A chip whose accessible name starts with `label`, and not a longer label that starts the same way:
@@ -80,7 +80,7 @@ export async function startOfflineGame(page: Page, setup: OfflineSetup): Promise
     await page.getByRole("radio", { name: chipName(it[MATCH_LENGTH_TITLE[setup.format]]) }).click();
   }
 
-  await page.getByRole("button", { name: it["lobby.start"] }).click();
+  await page.getByRole("button", { name: it[MATCH_LENGTH_START[setup.format ?? DEFAULT_MATCH_LENGTH]] }).click();
   await page.locator('[data-testid="game-table"]').waitFor({ timeout: 60_000 });
   await dismissStartAnnouncement(page);
 }

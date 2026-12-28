@@ -1,13 +1,16 @@
-// tests/native/slider.test.tsx — the drag itself needs a real gesture
+// tests/native/slider.test.tsx — that a finger reaches the drag needs a real gesture
 // recognizer to prove, which only tests/e2e (Playwright) can drive. What this
-// suite can see is the a11y contract #342 is built around: VoiceOver/TalkBack
+// suite can see is what the drag does once it is one, and the a11y contract #342 is built around: VoiceOver/TalkBack
 // reach the control as "adjustable" with a live value, and the same
 // increment/decrement path a screen reader uses is exercised directly.
 import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { createGestureController, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
 import { Slider } from '@/components/Slider';
+import { getAnimatedStyle } from './harness/animatedStyle';
+import { bootFeedback, haptics } from './helpers/feedback';
 
 function Probe({
   initial,
@@ -44,7 +47,44 @@ async function decrement() {
   });
 }
 
+const TRAVEL = 200;
+const THUMB = 24;
+const laidOut = () => fireEvent(screen.getByLabelText('Sound effect volume'), 'layout', { nativeEvent: { layout: { width: TRAVEL + THUMB } } });
+
 describe('Slider', () => {
+  it('draws neither its thumb nor its fill before it knows where they stand', async () => {
+    await render(<Probe initial={0.5} />);
+    const moving = () => {
+      const [track, thumb] = screen.getByLabelText('Sound effect volume').children as ReturnType<typeof screen.getByLabelText>[];
+      return [thumb, track.children[0] as typeof track].map((part) => getAnimatedStyle(part as never) as { opacity: number; transform: object[] });
+    };
+    expect(moving().map(({ opacity }) => opacity)).toEqual([0, 0]);
+    await act(async () => void laidOut());
+    await act(async () => void (await new Promise((done) => setTimeout(done, 50))));
+    expect(moving().map(({ opacity }) => opacity)).toEqual([1, 1]);
+    expect(moving()[0]!.transform).toEqual([{ translateX: TRAVEL / 2 }]);
+  });
+
+  it('ticks once as a drag reaches silence and once as it reaches full, and nowhere between', async () => {
+    await bootFeedback();
+    await render(<Probe initial={0.5} />);
+    await act(async () => void laidOut());
+    const drag = createGestureController(getByGestureTestId('Sound effect volume'));
+    const to = (translationX: number) => act(async () => drag.update({ translationX }));
+    await act(async () => {
+      drag.begin();
+      drag.activate({ translationX: 0 });
+    });
+    await to(-50);
+    expect(haptics()).toEqual([]);
+    for (const past of [-110, -130, -150]) await to(past);
+    expect(haptics()).toEqual(['impactLight']);
+    await to(0);
+    for (const past of [110, 130]) await to(past);
+    expect(haptics()).toEqual(['impactLight', 'impactLight']);
+    await act(async () => drag.end());
+  });
+
   it('is reachable as an adjustable control with a live value', async () => {
     await render(<Slider value={0.65} onValueChange={() => {}} a11yLabel="Music volume" valueText="65%" />);
     const control = screen.getByLabelText('Music volume');

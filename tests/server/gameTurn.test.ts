@@ -10,8 +10,9 @@ import { activeGames, type OnlineGameState } from "../../server/game/gameRoom.ts
 import { arm, clearRoomTimers, deadline, pending, seatKey } from "../../server/game/gameTimers.ts";
 import { castRematchVote } from "../../server/game/matchLedger.ts";
 import { installClock } from "../../server/http/clock.ts";
-import { actingSeat, createDeck, startRound, type GameState, type Opening } from "../../lib/game/gameEngine.ts";
+import { actingSeat, buildCombination, createDeck, startRound, type GameState, type Opening } from "../../lib/game/gameEngine.ts";
 import { autoMoveForSeat } from "../../lib/game/autoMove.ts";
+import { BOT_THINK_MS, turnSchedule } from "../../lib/game/turnSchedule.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 import { scraped } from "../helpers/scrape.ts";
 
@@ -248,6 +249,22 @@ describe("armTurn on a vacant seat", () => {
     assert.equal(game.gameState.lastMove.seq, seq, "the bot moved before its think was over");
     clock.advance(1);
     assert.equal(game.gameState.lastMove.seq > seq, true, "the bot never moved");
+  });
+
+  test("waits longer after a bomb than after any other play, as the schedule has it", () => {
+    const { rt, clock } = setup();
+    delete process.env.MURLAN_BOT_MOVE_DELAY_MS;
+    const game = playing([]);
+    const { gameState } = game;
+    assert.equal(gameState.lastMove.kind, "play");
+    armTurn(rt, ROOM);
+    assert.equal(deadline("bot", ROOM), clock.now() + BOT_THINK_MS);
+
+    game.gameState = { ...gameState, lastPlayedCombination: buildCombination(createDeck().filter((c) => c.rank === "9")) };
+    armTurn(rt, ROOM);
+    const slot = turnSchedule(game.gameState, "online", () => true);
+    assert.ok(slot && slot.thinkMs > BOT_THINK_MS);
+    assert.equal(deadline("bot", ROOM), clock.now() + slot.thinkMs);
   });
 
   test("plays nothing when the round has ended under its timer, and does not close the table", () => {

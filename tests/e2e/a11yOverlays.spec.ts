@@ -7,7 +7,8 @@
 // every control the moment needs is reachable and every card the rules refuse
 // is not. Either way it is only observable in a document that has focus in it.
 // What a large text setting does to the table's fixed card geometry is the
-// other question no renderer can answer: it needs real font metrics.
+// other question no renderer can answer: it needs real font metrics. The menus are
+// walked by keyboard here too: where focus is, and whether a player can see it.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp, openWay, registerNewAccount, startOfflineGame, uniqueUsername } from "./helpers/navigation";
@@ -303,4 +304,74 @@ test("every menu dialog has a name, takes focus onto something a reader can see,
     await expect(page.getByRole("dialog", { name, exact: true }), `${name} closes on its backdrop`).toHaveCount(0);
   }
   expect(found).toEqual(owed);
+});
+
+/** Tabs until focus comes round: how many controls it stopped at, and those that show the browser's own ring or none. A field is ringed by its row. */
+async function tabStops(page: Page): Promise<{ stops: number; bare: string[] }> {
+  const bare: string[] = [];
+  let stops = 0;
+  await page.evaluate(() => Object.assign(window, { murlanStops: new Set() }));
+  for (;;) {
+    await page.keyboard.press("Tab");
+    const stop = await page.evaluate(() => {
+      const seen = (window as unknown as { murlanStops: Set<Element> }).murlanStops;
+      const at = document.activeElement!;
+      if (seen.has(at)) return null;
+      seen.add(at);
+      if (at === document.body) return { name: "body", ringed: true };
+      const drawn = [at];
+      if (at.matches("input,textarea")) for (let up = at.parentElement; up && drawn.length < 4; up = up.parentElement) drawn.push(up);
+      // A zoomed page says less than the two pixels it draws.
+      const ringed = drawn.some((el) => getComputedStyle(el).outlineStyle === "solid" && parseFloat(getComputedStyle(el).outlineWidth) >= 1);
+      return { name: at.getAttribute("aria-label") ?? at.tagName, ringed };
+    });
+    if (!stop) return { stops, bare };
+    if (stop.name !== "body") stops++;
+    if (!stop.ringed) bare.push(stop.name);
+  }
+}
+
+test("by keyboard every stop on the menus is ringed, a screen takes focus as it opens, and one Escape goes back once, to what opened it", async ({ page, baseURL }) => {
+  test.setTimeout(3 * 60_000);
+  await openApp(page, baseURL!);
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
+  const ringed = async (where: string, least: number) => {
+    const { stops, bare } = await tabStops(page);
+    expect(bare, `${where}: stops with no ring of the app's`).toEqual([]);
+    expect(stops, `${where}: controls Tab reaches`).toBeGreaterThanOrEqual(least);
+  };
+  const enter = async (name: string) => {
+    await page.getByRole("button", { name, exact: true }).locator("visible=true").first().focus();
+    await page.keyboard.press("Enter");
+  };
+  await page.keyboard.press("Tab");
+  await ringed("home", 5);
+  for (const [name, path, back, least] of [
+    [copy["lobby.titleVsBot"], "/lobby", copy["common.back"], 5],
+    [copy["home.customize"], "/profile", copy["common.back"], 3],
+    [copy["home.settingsA11yLabel"], "/", copy["settings.closeA11yLabel"], 5],
+  ] as const) {
+    await enter(name);
+    await expect.poll(focused, `${name} takes focus`).toBe(back);
+    expect(new URL(page.url()).pathname).toBe(path);
+    await ringed(name, least);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect.poll(focused, `home has its place back after ${name}`).toBe(name);
+    expect(new URL(page.url()).pathname, "and is still there after a second Escape").toBe("/");
+  }
+  await enter(copy["home.settingsA11yLabel"]);
+  await page.getByRole("tab", { name: copy["settings.viewHelp"] }).press("Enter");
+  await page.getByRole("dialog").getByRole("button", { name: copy["home.howToPlay"] }).press("Enter");
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/rules");
+  await expect.poll(focused, "the rules take focus").toBe(copy["common.back"]);
+  await page.keyboard.press("Escape");
+  await expect.poll(focused, "the settings stand again").toBe(copy["settings.closeA11yLabel"]);
+  await page.keyboard.press("Escape");
+  await expect.poll(focused, "home has its place back after the settings and a page out of them").toBe(copy["home.settingsA11yLabel"]);
+  for (const [path, least] of [["/rules", 3], ["/auth", 5]] as const) {
+    await page.goto(`${baseURL}${path}`);
+    await page.getByRole("button", { name: copy["common.back"], exact: true }).waitFor();
+    await ringed(path, least);
+  }
 });

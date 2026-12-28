@@ -50,6 +50,8 @@ interface HandRowProps {
   rejectX: SharedValue<number>;
   /** How a drag onto the table plays, and the light it is told by; absent where GIOCA is not there to be pressed. */
   drop?: PlayActions & { facts: TableFacts; armed: SharedValue<boolean> };
+  /** Called while a drag has a card out of the hand, and at once if it is given while one is. */
+  onCardHeld?: () => void;
 }
 
 /**
@@ -70,6 +72,7 @@ export const HandRow = memo(function HandRow({
   moves,
   rejectX,
   drop,
+  onCardHeld,
 }: HandRowProps) {
   const { t } = useTranslation();
   const spectating = viewerSeat === null;
@@ -141,6 +144,7 @@ export const HandRow = memo(function HandRow({
         // a drop would land a slot from where the finger let go.
         onReorder={spectating || holding ? undefined : arrange}
         play={spectating ? undefined : play}
+        onCardHeld={onCardHeld}
         arrivingIndex={arrivingIndex}
         descendingId={descendingId}
         receivedId={receivedId}

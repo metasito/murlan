@@ -53,7 +53,7 @@ export function LobbyScreen() {
   useRoomLeaving(back, landing !== null, pressed.back);
 
   return (
-    <RoomScreen fades={after === "lesson"}>
+    <RoomScreen mode={mode} fades={after === "lesson"}>
       <TableRoom mode={mode} setup={setup} ready={bootSettled} success={!hasSavedGame} onBack={back} onStart={start} />
       <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
     </RoomScreen>

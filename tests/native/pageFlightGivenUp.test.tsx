@@ -70,6 +70,12 @@ it("leaves once however often Back is pressed on the way out", async () => {
   expect(home.clock.get()).toBe(back);
   await pass(CAMERA_MS.out * 2);
   expect(gone).toHaveBeenCalledTimes(1);
+  // The page is not taken away in the frame it is let go in, and a press meets it once more.
+  await act(async () => flownOut(gone));
+  await pass(CAMERA_MS.drawn);
+  expect(home.heading.get()).toBe(1);
+  await pass(CAMERA_MS.out * 2);
+  expect(gone).toHaveBeenCalledTimes(1);
 });
 
 it("turns round on the way in from the frame it has got to, and leaves once however often Back is pressed", async () => {
