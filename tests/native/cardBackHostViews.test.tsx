@@ -1,12 +1,14 @@
 // tests/native/cardBackHostViews.test.tsx — a face-down card is a baked image, not a drawing
 // (#1418): it builds fewer host views than the SVG back did.
-import { describe, it, expect } from "@jest/globals";
+import { describe, it, expect, jest } from "@jest/globals";
 import { Platform, StyleSheet } from "react-native";
-import { render } from "@testing-library/react-native";
+import { act, render } from "@testing-library/react-native";
 
 import { CardView } from "@/components/CardView";
+import { CARD_H, CARD_W } from "@/components/cardFaceModel";
 import type { Card } from "@/lib/game/gameEngine";
 import { CARD_BACK_IDS } from "@/lib/cosmetics";
+import { AGAIN_AFTER_MS } from "@/lib/pictures";
 
 const CARD = { id: "3_spades", rank: "3", suit: "spades" } as Card;
 const SVG_BACK_HOST_VIEWS = Platform.select({ ios: 9, default: 10 });
@@ -46,7 +48,7 @@ describe("a card's baked art", () => {
 
   it("fills a face-up card's box rather than taking the asset's size", async () => {
     const view = await render(<CardView card={CARD} />);
-    expect(artSizesIn(view.toJSON(), "card-box")).toContainEqual({ width: "100%", height: "100%" });
+    expect(artSizesIn(view.toJSON(), "card-box")).toEqual([{ width: CARD_W(1), height: CARD_H(1) }]);
     await view.unmount();
   });
 });
@@ -67,9 +69,37 @@ describe("a face-down card", () => {
 });
 
 describe("a face-up card", () => {
-  it("is laid on the baked stock", async () => {
-    const view = await render(<CardView card={CARD} />);
-    expect(imagesIn(view.toJSON(), "card-box")).toContainEqual(expect.stringMatching(/stock\.webp$/));
+  const drawn = async (rank: string) => {
+    const view = await render(<CardView card={{ ...CARD, id: `${rank}_spades`, rank } as Card} />);
+    return {
+      view,
+      marks: () => view.queryAllByTestId("card-marks", { includeHiddenElements: true }).length,
+      image: () => hosts(view.toJSON()).find((n) => n.type === "Image")!.props as { onLoad?: () => void; onError: () => void },
+    };
+  };
+
+  it("shows its rank flat until its picture has come, then is that one picture alone, and from the start the next time", async () => {
+    const { view, marks, image } = await drawn("3");
+    expect(imagesIn(view.toJSON(), "card-box")).toEqual([expect.stringMatching(/faces\/3_of_spades\.webp$/)]);
+    expect(marks()).toBe(1);
+    await act(async () => image().onLoad!());
+    expect(marks()).toBe(0);
+    expect(imagesIn(view.toJSON(), "card-box")).toHaveLength(1);
     await view.unmount();
+    const again = await drawn("3");
+    expect(again.marks()).toBe(0);
+    await again.view.unmount();
+  });
+
+  it("asks again for a picture that failed, its rank standing meanwhile", async () => {
+    jest.useFakeTimers();
+    const { view, marks, image } = await drawn("4");
+    await act(async () => image().onError());
+    await act(async () => jest.advanceTimersByTime(AGAIN_AFTER_MS[0]));
+    expect(marks()).toBe(1);
+    await act(async () => image().onLoad!());
+    expect(marks()).toBe(0);
+    await view.unmount();
+    jest.useRealTimers();
   });
 });

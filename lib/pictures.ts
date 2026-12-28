@@ -9,11 +9,11 @@ export function fetchPictures(pictures: readonly number[]): void {
 }
 
 /** The same in groups, each once the one before it has come or failed: on a slow line what is needed first is there first. No further group is begun once nothing is `wanted`. */
-export async function fetchInTurn(groups: readonly (readonly number[])[], wanted: () => boolean): Promise<void> {
+export async function fetchInTurn(groups: readonly (readonly number[])[], wanted: () => boolean, came?: (picture: number) => void): Promise<void> {
   if (Platform.OS !== "web") return;
   for (const group of groups) {
     if (!wanted()) return;
-    await Promise.allSettled(group.map((picture) => Image.prefetch(Asset.fromModule(picture).uri)));
+    await Promise.allSettled(group.map((picture) => Image.prefetch(Asset.fromModule(picture).uri).then(() => came?.(picture))));
   }
 }
 

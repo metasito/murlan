@@ -113,13 +113,11 @@ const Palette = {
   emberLabel:   '#FFD2B8',
   emberCount:   '#FFB08A',
 
-  // Printed-stock face: warm white in the light, cooling toward the edge.
-  cardPaper:    '#FDFAF4',
-  cardPaperMid: '#FAF7F0',
-  cardPaperEdge:'#EAE6DC',
-  // Engraved line work on the face — neutral, so it never fights the suit colour.
+  // A card's paper, at its top and at its foot.
+  cardPaper:    '#FBFBF9',
+  cardPaperEdge:'#F1F1EE',
+  // The black Joker's ink.
   cardInk:      '#26323C',
-  cardEdge:     'rgba(90,78,52,0.45)',
   // The paper ramp's own shade seen edge-on: a card's lip, and the who-starts tile's.
   cardLip:      '#D6D0BC',
 
@@ -258,12 +256,8 @@ export const Highlight = {
   clear: 'rgba(255,255,255,0.12)',
 } as const;
 
-// Card face, lit from the top-left corner. Order is the gradient order.
-export const CardFaceGradient = [
-  Colors.cardPaper,
-  Colors.cardPaperMid,
-  Colors.cardPaperEdge,
-] as const;
+/** The paper of a face, top to foot. */
+export const CardFaceGradient = [Colors.cardPaper, Colors.cardPaperEdge] as const;
 
 // The won round's top card: the card-glow mockup's `.card.hi`.
 export const RoundMoment = {
@@ -324,12 +318,11 @@ export const LastCard = {
 // 2026-11-03 (#1966) overrides the lantern mockup's: cards lie skin to skin, so a card on a card casts
 // only `contact`, and on the felt `cast` falls a third of the mockup's (`fall`, `cast.blur`).
 export const CardShadow = {
-  cast: { blur: 3.5, alpha: 0.5 },
+  cast: { blur: 3, alpha: 0.34 },
   contact: { y: 0.5, blur: 1 },
-  alpha: { face: 0.3, back: 0.35, fan: 0.35 },
+  alpha: { face: 0.35, back: 0.35, fan: 0.35 },
   fall: { drop: 1 },
-  lifted: { y: 4, blur: 8, alpha: 0.3 },
-  held: { x: -3, y: 1, blur: 7, alpha: 0.34 },
+  lifted: { y: 5, blur: 12, alpha: 0.24 },
 } as const;
 
 // Design gate G1 (#1259 plan 4), tests/e2e/fixtures/card-glow: under a selected hand card and the going-out catch.

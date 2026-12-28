@@ -6,7 +6,7 @@ import { useBackArt } from "@/components/CardView";
 import { ART_FILL, cardRadius } from "@/components/cardFaceModel";
 import { between, flattened, type HeldBack } from "@/components/fanGeometry";
 import { a11yHidden } from "@/lib/a11y";
-import { cardEdge, TableLook } from "@/lib/theme";
+import { cardEdge, Colors } from "@/lib/theme";
 import type { CardBackId } from "@/lib/cosmetics";
 
 const WEB = Platform.OS === "web";
@@ -35,7 +35,7 @@ function placed(back: HeldBack): ViewStyle {
     top: -back.h / 2,
     width: back.w,
     height: back.h,
-    backgroundColor: TableLook.ivory,
+    backgroundColor: Colors.cardPaper,
     borderRadius: cardRadius(back.w),
     ...cardEdge(back.casts.map(({ x, y, blur, alpha }) => `${x}px ${y}px ${blur}px rgba(0,0,0,${alpha})`).join(", ")),
   } as ViewStyle;

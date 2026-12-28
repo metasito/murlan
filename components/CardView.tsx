@@ -1,13 +1,12 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { View, StyleSheet, Pressable, Image, Platform, type AccessibilityActionEvent, type KeyDownEvent } from "react-native";
 import { Asset } from "expo-asset";
-import Svg, { Path, G } from "react-native-svg";
+import Svg, { Path } from "react-native-svg";
 import { Card, Suit } from "@/lib/game/gameEngine";
 import {
   cardShadow,
   Colors,
   Layer,
-  TableLook,
 } from "@/lib/theme";
 import { CARD_BACK_IDS, cardBackId, useCardBackId, type CardBackId } from "@/lib/cosmetics";
 import { useTranslation } from "@/lib/i18n";
@@ -21,19 +20,18 @@ import {
   CARD_W,
   cardRadius,
   faceMarks,
-  HAND_NEAR_RATIO,
   INDEX_X,
   jokerIndex,
   jokerPath,
+  jokerStarPath,
   PICTURE_RANKS,
-  pictureRect,
   rankPath,
   suitMarksPath,
   ART_FILL,
 } from "@/components/cardFaceModel";
 import { a11yHidden, a11yState, a11yTabStop, useA11yHint } from "@/lib/a11y";
 import { byId, propsEqualExcept } from "@/lib/memo";
-import { fetchInTurn } from "@/lib/pictures";
+import { fetchInTurn, usePicture } from "@/lib/pictures";
 import { inDensities, useSharp, type Copy } from "@/lib/sharp";
 
 // Suit → colour. `Suit` is plural ("spades") while the theme tokens are singular
@@ -59,84 +57,81 @@ export function useSuitColors(): Record<Suit, string> {
 
 // ─── Card face art ────────────────────────────────────────────────────────────
 
-function CardFaceArtBase({
-  card,
-  color,
-  w,
-  h,
-  compact,
-}: {
-  card: Card;
-  color: string;
-  w: number;
-  h: number;
-  /** Too small for a pip field — one centred mark instead. */
-  compact: boolean;
-}) {
-  const suit = card.suit;
-  const indexX = w * INDEX_X;
+/** A face's marks drawn flat, where its picture has yet to come: a card is never without its rank. */
+function FlatMarks({ card, w, h }: { card: Card; w: number; h: number }) {
+  const suitColors = useSuitColors();
+  const { suit, rank } = card;
+  const color = suit ? suitColors[suit] : rank === "joker_colored" ? Colors.heart : Colors.cardInk;
   const { starSize, starY } = jokerIndex(w, h);
-  const filled = card.rank === "joker_colored";
-
+  const d = suit
+    ? `${rankPath(rank, w, h)} ${suitMarksPath(suit, faceMarks(rank, w, h))}`
+    : `${jokerPath(w, h)} ${jokerStarPath(w * INDEX_X, starY, starSize, rank === "joker_colored")}`;
   return (
     <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
-      {suit && <Path testID="card-marks" d={`${rankPath(card.rank, w, h)} ${suitMarksPath(suit, faceMarks(card.rank, w, h, compact))}`} fill={color} />}
-      {card.isJoker && (
-        <>
-          <Path d={jokerPath(w, h)} fill={color} />
-          <JokerStar x={indexX} y={starY} size={starSize} color={color} filled={filled} />
-        </>
-      )}
+      <Path testID="card-marks" d={d} fill={color} />
     </Svg>
-  );
-}
-
-const CardFaceArt = React.memo(
-  CardFaceArtBase,
-  (a, b) => a.card.id === b.card.id && a.color === b.color && a.w === b.w && a.h === b.h && a.compact === b.compact
-);
-
-// Red and black Joker differ by fill as well as by colour, so the two are still
-// distinguishable without colour vision.
-function JokerStar({
-  x, y, size, color, filled,
-}: { x: number; y: number; size: number; color: string; filled: boolean }) {
-  const k = size / 10;
-  return (
-    <G transform={`translate(${x},${y}) scale(${k})`}>
-      <Path
-        d="M0,-5 L1.5,-1.5 L5,-1.2 L2.3,1.3 L3.1,4.8 L0,2.8 L-3.1,4.8 L-2.3,1.3 L-5,-1.2 L-1.5,-1.5 Z"
-        fill={filled ? color : "none"}
-        stroke={color}
-        strokeWidth={filled ? 0 : 1.2}
-      />
-    </G>
   );
 }
 
 // ─── Pictures ─────────────────────────────────────────────────────────────────
 //
-// One flat picture per court, ace and joker (docs/CARD-ART.md). Its
-// enamel is the suit's, so a four-colour deck has its own clubs and diamonds.
+// One flat picture per card, paper, marks and figure (docs/CARD-ART.md), for every size it is drawn at.
+// A four-colour deck has its own clubs and diamonds.
 //
 // Each key is a function so Metro can statically resolve the require() calls,
 // the same shape lib/device/soundAssets.ts uses.
 const FACE_PICTURES: Record<string, () => number> = {
+  "2_clubs": () => require("../assets/images/cards/faces/2_of_clubs.webp") as number,
+  "3_clubs": () => require("../assets/images/cards/faces/3_of_clubs.webp") as number,
+  "4_clubs": () => require("../assets/images/cards/faces/4_of_clubs.webp") as number,
+  "5_clubs": () => require("../assets/images/cards/faces/5_of_clubs.webp") as number,
+  "6_clubs": () => require("../assets/images/cards/faces/6_of_clubs.webp") as number,
+  "7_clubs": () => require("../assets/images/cards/faces/7_of_clubs.webp") as number,
+  "8_clubs": () => require("../assets/images/cards/faces/8_of_clubs.webp") as number,
+  "9_clubs": () => require("../assets/images/cards/faces/9_of_clubs.webp") as number,
+  "10_clubs": () => require("../assets/images/cards/faces/10_of_clubs.webp") as number,
   J_clubs: () => require("../assets/images/cards/faces/jack_of_clubs.webp") as number,
-  J_diamonds: () => require("../assets/images/cards/faces/jack_of_diamonds.webp") as number,
-  J_hearts: () => require("../assets/images/cards/faces/jack_of_hearts.webp") as number,
-  J_spades: () => require("../assets/images/cards/faces/jack_of_spades.webp") as number,
   Q_clubs: () => require("../assets/images/cards/faces/queen_of_clubs.webp") as number,
-  Q_diamonds: () => require("../assets/images/cards/faces/queen_of_diamonds.webp") as number,
-  Q_hearts: () => require("../assets/images/cards/faces/queen_of_hearts.webp") as number,
-  Q_spades: () => require("../assets/images/cards/faces/queen_of_spades.webp") as number,
   K_clubs: () => require("../assets/images/cards/faces/king_of_clubs.webp") as number,
-  K_diamonds: () => require("../assets/images/cards/faces/king_of_diamonds.webp") as number,
-  K_hearts: () => require("../assets/images/cards/faces/king_of_hearts.webp") as number,
-  K_spades: () => require("../assets/images/cards/faces/king_of_spades.webp") as number,
   A_clubs: () => require("../assets/images/cards/faces/ace_of_clubs.webp") as number,
+  "2_diamonds": () => require("../assets/images/cards/faces/2_of_diamonds.webp") as number,
+  "3_diamonds": () => require("../assets/images/cards/faces/3_of_diamonds.webp") as number,
+  "4_diamonds": () => require("../assets/images/cards/faces/4_of_diamonds.webp") as number,
+  "5_diamonds": () => require("../assets/images/cards/faces/5_of_diamonds.webp") as number,
+  "6_diamonds": () => require("../assets/images/cards/faces/6_of_diamonds.webp") as number,
+  "7_diamonds": () => require("../assets/images/cards/faces/7_of_diamonds.webp") as number,
+  "8_diamonds": () => require("../assets/images/cards/faces/8_of_diamonds.webp") as number,
+  "9_diamonds": () => require("../assets/images/cards/faces/9_of_diamonds.webp") as number,
+  "10_diamonds": () => require("../assets/images/cards/faces/10_of_diamonds.webp") as number,
+  J_diamonds: () => require("../assets/images/cards/faces/jack_of_diamonds.webp") as number,
+  Q_diamonds: () => require("../assets/images/cards/faces/queen_of_diamonds.webp") as number,
+  K_diamonds: () => require("../assets/images/cards/faces/king_of_diamonds.webp") as number,
   A_diamonds: () => require("../assets/images/cards/faces/ace_of_diamonds.webp") as number,
+  "2_hearts": () => require("../assets/images/cards/faces/2_of_hearts.webp") as number,
+  "3_hearts": () => require("../assets/images/cards/faces/3_of_hearts.webp") as number,
+  "4_hearts": () => require("../assets/images/cards/faces/4_of_hearts.webp") as number,
+  "5_hearts": () => require("../assets/images/cards/faces/5_of_hearts.webp") as number,
+  "6_hearts": () => require("../assets/images/cards/faces/6_of_hearts.webp") as number,
+  "7_hearts": () => require("../assets/images/cards/faces/7_of_hearts.webp") as number,
+  "8_hearts": () => require("../assets/images/cards/faces/8_of_hearts.webp") as number,
+  "9_hearts": () => require("../assets/images/cards/faces/9_of_hearts.webp") as number,
+  "10_hearts": () => require("../assets/images/cards/faces/10_of_hearts.webp") as number,
+  J_hearts: () => require("../assets/images/cards/faces/jack_of_hearts.webp") as number,
+  Q_hearts: () => require("../assets/images/cards/faces/queen_of_hearts.webp") as number,
+  K_hearts: () => require("../assets/images/cards/faces/king_of_hearts.webp") as number,
   A_hearts: () => require("../assets/images/cards/faces/ace_of_hearts.webp") as number,
+  "2_spades": () => require("../assets/images/cards/faces/2_of_spades.webp") as number,
+  "3_spades": () => require("../assets/images/cards/faces/3_of_spades.webp") as number,
+  "4_spades": () => require("../assets/images/cards/faces/4_of_spades.webp") as number,
+  "5_spades": () => require("../assets/images/cards/faces/5_of_spades.webp") as number,
+  "6_spades": () => require("../assets/images/cards/faces/6_of_spades.webp") as number,
+  "7_spades": () => require("../assets/images/cards/faces/7_of_spades.webp") as number,
+  "8_spades": () => require("../assets/images/cards/faces/8_of_spades.webp") as number,
+  "9_spades": () => require("../assets/images/cards/faces/9_of_spades.webp") as number,
+  "10_spades": () => require("../assets/images/cards/faces/10_of_spades.webp") as number,
+  J_spades: () => require("../assets/images/cards/faces/jack_of_spades.webp") as number,
+  Q_spades: () => require("../assets/images/cards/faces/queen_of_spades.webp") as number,
+  K_spades: () => require("../assets/images/cards/faces/king_of_spades.webp") as number,
   A_spades: () => require("../assets/images/cards/faces/ace_of_spades.webp") as number,
   joker_colored: () => require("../assets/images/cards/faces/joker_colored.webp") as number,
   joker_bw: () => require("../assets/images/cards/faces/joker_bw.webp") as number,
@@ -144,39 +139,60 @@ const FACE_PICTURES: Record<string, () => number> = {
 
 const FOUR_COLOUR_PICTURES: Record<string, () => number> = {
   ...FACE_PICTURES,
+  "2_clubs": () => require("../assets/images/cards/faces/2_of_clubs_green.webp") as number,
+  "3_clubs": () => require("../assets/images/cards/faces/3_of_clubs_green.webp") as number,
+  "4_clubs": () => require("../assets/images/cards/faces/4_of_clubs_green.webp") as number,
+  "5_clubs": () => require("../assets/images/cards/faces/5_of_clubs_green.webp") as number,
+  "6_clubs": () => require("../assets/images/cards/faces/6_of_clubs_green.webp") as number,
+  "7_clubs": () => require("../assets/images/cards/faces/7_of_clubs_green.webp") as number,
+  "8_clubs": () => require("../assets/images/cards/faces/8_of_clubs_green.webp") as number,
+  "9_clubs": () => require("../assets/images/cards/faces/9_of_clubs_green.webp") as number,
+  "10_clubs": () => require("../assets/images/cards/faces/10_of_clubs_green.webp") as number,
   J_clubs: () => require("../assets/images/cards/faces/jack_of_clubs_green.webp") as number,
-  J_diamonds: () => require("../assets/images/cards/faces/jack_of_diamonds_blue.webp") as number,
   Q_clubs: () => require("../assets/images/cards/faces/queen_of_clubs_green.webp") as number,
-  Q_diamonds: () => require("../assets/images/cards/faces/queen_of_diamonds_blue.webp") as number,
   K_clubs: () => require("../assets/images/cards/faces/king_of_clubs_green.webp") as number,
-  K_diamonds: () => require("../assets/images/cards/faces/king_of_diamonds_blue.webp") as number,
   A_clubs: () => require("../assets/images/cards/faces/ace_of_clubs_green.webp") as number,
+  "2_diamonds": () => require("../assets/images/cards/faces/2_of_diamonds_blue.webp") as number,
+  "3_diamonds": () => require("../assets/images/cards/faces/3_of_diamonds_blue.webp") as number,
+  "4_diamonds": () => require("../assets/images/cards/faces/4_of_diamonds_blue.webp") as number,
+  "5_diamonds": () => require("../assets/images/cards/faces/5_of_diamonds_blue.webp") as number,
+  "6_diamonds": () => require("../assets/images/cards/faces/6_of_diamonds_blue.webp") as number,
+  "7_diamonds": () => require("../assets/images/cards/faces/7_of_diamonds_blue.webp") as number,
+  "8_diamonds": () => require("../assets/images/cards/faces/8_of_diamonds_blue.webp") as number,
+  "9_diamonds": () => require("../assets/images/cards/faces/9_of_diamonds_blue.webp") as number,
+  "10_diamonds": () => require("../assets/images/cards/faces/10_of_diamonds_blue.webp") as number,
+  J_diamonds: () => require("../assets/images/cards/faces/jack_of_diamonds_blue.webp") as number,
+  Q_diamonds: () => require("../assets/images/cards/faces/queen_of_diamonds_blue.webp") as number,
+  K_diamonds: () => require("../assets/images/cards/faces/king_of_diamonds_blue.webp") as number,
   A_diamonds: () => require("../assets/images/cards/faces/ace_of_diamonds_blue.webp") as number,
 };
 
 const deckPictures = (fourColour: boolean) => (fourColour ? FOUR_COLOUR_PICTURES : FACE_PICTURES);
 const useDeckPictures = () => deckPictures(useTableChoices().fourColourSuits);
 
+/** The faces whose picture can be drawn at once. */
+const arrived = new Set<number>();
+
 const warmed = new Set<boolean>();
 const WARM_AT_ONCE = 6;
 
 /**
- * Fetches the pictures of a deck, the backs and the stock once per session, so
+ * Fetches the pictures of a deck and the backs once per session, so
  * a card arriving from an opponent's hand is already decoded when it lands
  * rather than popping in a beat later (#838). Fire-and-forget: a rejected load
- * leaves a card with no art rather than throwing into the table.
+ * leaves a card with its flat marks rather than throwing into the table.
  */
 export function warmCardArt(fourColour: boolean): void {
   if (warmed.has(fourColour)) return;
   warmed.add(fourColour);
-  const art = [...Object.values(deckPictures(fourColour)), ...Object.values(BACK_ART), STOCK_ART, ...HELD_STOCK_ART].map((load) => load());
+  const art = [...Object.values(deckPictures(fourColour)), ...Object.values(BACK_ART)].map((load) => load());
   if (Platform.OS !== "web") {
     Asset.loadAsync(art).catch(() => undefined);
     return;
   }
   // The web's `Image` draws nothing on its first render for a picture its own loader has not had. A few at a time: all of them at once hold up a frame.
   const few = Array.from({ length: Math.ceil(art.length / WARM_AT_ONCE) }, (_, i) => art.slice(i * WARM_AT_ONCE, (i + 1) * WARM_AT_ONCE));
-  void fetchInTurn(few, () => true);
+  void fetchInTurn(few, () => true, (picture) => arrived.add(picture));
 }
 
 /** Warms the deck in play, and the other one once the player turns to it. */
@@ -186,12 +202,25 @@ export function useWarmCardArt(): void {
 }
 
 function FacePicture({ card, w, h }: { card: Card; w: number; h: number }) {
-  const source = useDeckPictures()[card.suit ? `${card.rank}_${card.suit}` : card.rank];
-  if (!source) return null;
-  return <Image source={source()} style={[styles.picture, pictureRect(w, h)]} resizeMode="contain" fadeDuration={0} {...a11yHidden()} />;
+  const picture = useDeckPictures()[card.suit ? `${card.rank}_${card.suit}` : card.rank]();
+  const { asked, onError, onLoad } = usePicture(picture);
+  const [came, setCame] = useState<number | null>(null);
+  // The compiler keeps what `arrived` answered until something this reads changes: the state has to say which came.
+  const here = came === picture || arrived.has(picture);
+  const land = () => {
+    arrived.add(picture);
+    setCame(picture);
+    onLoad?.();
+  };
+  return (
+    <>
+      {!here && <FlatMarks card={card} w={w} h={h} />}
+      <Image key={asked} source={picture} style={[styles.picture, { width: w, height: h }]} resizeMode="stretch" fadeDuration={0} onLoad={here ? undefined : land} onError={onError} {...a11yHidden()} />
+    </>
+  );
 }
 
-// ─── Card back and stock ──────────────────────────────────────────────────────
+// ─── Card back ────────────────────────────────────────────────────────────────
 //
 // Baked by scripts/bake-card-art.mjs; tests/tooling/cardArt.test.ts fails on a stale one.
 
@@ -223,51 +252,25 @@ const TURNED = 1.5;
 /** The picture of a back standing in a fan, sharp where it is drawn `w` across. */
 export const useBackArt = (id: CardBackId, w: number): number => useSharp(BACK_COPIES[id], w * TURNED);
 
-const STOCK_ART = () => require("../assets/images/cards/stock.webp") as number;
-/** The stock a hand holds, darker by a step towards the hand's ends. */
-const HELD_STOCK_ART = [
-  () => require("../assets/images/cards/stock_held.webp") as number,
-  () => require("../assets/images/cards/stock_held_out.webp") as number,
-  () => require("../assets/images/cards/stock_held_end.webp") as number,
-];
-const LARGE_STOCK_ART = () => require("../assets/images/cards/large/stock.webp") as number;
-const LARGE_HELD_STOCK_ART = [
-  () => require("../assets/images/cards/large/stock_held.webp") as number,
-  () => require("../assets/images/cards/large/stock_held_out.webp") as number,
-  () => require("../assets/images/cards/large/stock_held_end.webp") as number,
-];
-const stockCopies = (small: () => number, large: () => number): readonly Copy[] => [
-  { px: inDensities(CARD_W(BAKED.table)), picture: small },
-  { px: CARD_W(BAKED.largeStock), picture: large },
-];
-const STOCK_COPIES = stockCopies(STOCK_ART, LARGE_STOCK_ART);
-/** Brings the stock of a card about to be drawn face up at `scale`, so that the first one thrown is as sharp as the rest. */
-export const useWarmStock = (scale: number): void => void useSharp(STOCK_COPIES, CARD_W(scale));
-const HELD_STOCK_COPIES = HELD_STOCK_ART.map((small, i) => stockCopies(small, LARGE_HELD_STOCK_ART[i]));
-
 /**
  * Android decodes a picture off the main thread the first time it is drawn, so an opponent's king would leave
- * its fan without one. It draws at once a picture another view holds: this one holds every face's, and the stock of a card drawn at `scale`.
+ * its fan without its crown. It draws at once a picture another view holds: this one holds every figure's.
  */
-export function HeldCardArt({ scale }: { scale: number }) {
+export function HeldCardArt() {
   const pictures = useDeckPictures();
-  const stock = useSharp(STOCK_COPIES, CARD_W(scale));
   if (Platform.OS !== "android") return null;
-  const art = [...Object.values(pictures).map((load) => load()), stock];
+  const figures = Object.keys(pictures).filter((key) => PICTURE_RANKS.has(key.split("_")[0]) || key.startsWith("joker"));
   return (
     <View pointerEvents="none" style={styles.unseen} {...a11yHidden()}>
-      {art.map((source, i) => (
-        <Image key={i} testID="held-art" source={source} resizeMode="stretch" fadeDuration={0} style={styles.unseen} />
-      ))}
+      {figures.map((key) => {
+        const picture = pictures[key]();
+        return <Image key={key} testID="held-art" source={picture} resizeMode="stretch" fadeDuration={0} style={styles.unseen} onLoad={() => arrived.add(picture)} />;
+      })}
     </View>
   );
 }
 
 // ─── CardView ─────────────────────────────────────────────────────────────────
-
-/** The turn, in degrees, a card has at the far end of a full hand, where it has lost the most light. */
-const END_TURN = 7;
-const heldStock = (turn: number) => HELD_STOCK_COPIES[Math.round((HELD_STOCK_COPIES.length - 1) * Math.min(1, Math.abs(turn) / END_TURN) ** 2)];
 
 /** The finger-down acknowledgement: how far a pressed card rises, in points, and tips, in degrees. */
 export const PRESS_RISE = -3;
@@ -287,10 +290,6 @@ interface CardViewProps {
   scale?: number;
   /** Points of blank stock below a face laid out for `scale`: a hand's card runs on past the screen's edge. */
   tail?: number;
-  /** The turn, in degrees, the viewer's hand holds this card at: it shades the card at its left and is lit by its place in the hand. */
-  heldTurn?: number;
-  /** Too small for a pip field — one centred mark instead, and no picture but a joker's. */
-  compact?: boolean;
   faceDown?: boolean;
   /**
    * Draw a specific back rather than the one the player chose. For offering
@@ -348,8 +347,6 @@ function CardViewBase({
   onActivate,
   scale = 1,
   tail = 0,
-  heldTurn,
-  compact = false,
   faceDown = false,
   backId,
   disabled = false,
@@ -363,7 +360,6 @@ function CardViewBase({
   tabStop,
 }: CardViewProps) {
   const { t } = useTranslation();
-  const suitColors = useSuitColors();
   const selectedHint = useA11yHint(
     decorative ? undefined : (hint ?? (selected ? t("cardView.selectedA11yHint") : undefined))
   );
@@ -377,34 +373,21 @@ function CardViewBase({
 
   const w = faceDown ? CARD_BACK_W(scale) : CARD_W(scale);
   const h = faceDown ? CARD_BACK_H(scale) : CARD_H(scale);
-  const sheet = useSharp(
-    faceDown ? BACK_COPIES[backKey] : heldTurn === undefined ? STOCK_COPIES : heldStock(heldTurn),
-    heldTurn === undefined ? w : w * HAND_NEAR_RATIO
-  );
-  const shadow = cardShadow(faceDown ? "back" : selected ? "lifted" : heldTurn === undefined ? "face" : "held");
+  const back = useSharp(BACK_COPIES[backKey], w);
+  const stock = [styles.card, { width: w, height: h + tail, borderRadius: cardRadius(w) }, cardShadow(faceDown ? "back" : selected ? "lifted" : "face")];
 
   if (faceDown) {
-    const backStyle = {
-      borderRadius: cardRadius(w),
-      ...shadow,
-    };
     return (
       <View style={style}>
         <View
           testID="card-box-back"
-          style={[styles.card, { width: w, height: h }, styles.cardBack, backStyle]}
+          style={stock}
         >
-          <Image source={sheet} style={ART_FILL} resizeMode="stretch" fadeDuration={0} {...a11yHidden()} />
+          <Image source={back} style={ART_FILL} resizeMode="stretch" fadeDuration={0} {...a11yHidden()} />
         </View>
       </View>
     );
   }
-
-  const stockStyle = { borderRadius: cardRadius(w), ...shadow };
-
-  const color = card.isJoker
-    ? card.rank === "joker_colored" ? Colors.heart : Colors.cardInk
-    : card.suit ? suitColors[card.suit] : Colors.spade;
 
   const webKeys =
     Platform.OS === "web" && onActivate !== undefined
@@ -442,12 +425,10 @@ function CardViewBase({
         <View
           testID="card-box"
           pointerEvents="none"
-          style={[styles.card, styles.stock, heldTurn !== undefined && styles.heldStock, { width: w, height: h + tail }, stockStyle]}
+          style={stock}
         >
           {selectedHint.node}
-          <Image source={sheet} style={ART_FILL} resizeMode="stretch" fadeDuration={0} {...a11yHidden()} />
-          {(card.isJoker || (!compact && PICTURE_RANKS.has(card.rank))) && <FacePicture card={card} w={w} h={h} />}
-          <CardFaceArt card={card} color={color} w={w} h={h} compact={compact} />
+          <FacePicture card={card} w={w} h={h} />
         </View>
     </>
   );
@@ -515,21 +496,13 @@ const edgeAntialiased = Platform.select({ ios: { transform: [{ perspective: 1000
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: Colors.cardPaper,
-    borderWidth: 1,
-    borderColor: Colors.cardEdge,
+    // The paper's own foot, which a card's tail goes on from.
+    backgroundColor: Colors.cardPaperEdge,
     overflow: "hidden",
+    zIndex: Layer.table,
     ...edgeAntialiased,
   },
-  cardBack: {
-    backgroundColor: TableLook.ivory,
-    zIndex: Layer.table,
-  },
-  // A solid view under the card rather than a shadow layer: nothing to mask, on the felt or off it.
-  stock: { zIndex: Layer.table },
-  /** Its edge is in the picture. */
-  heldStock: { borderWidth: 0 },
-  picture: { position: "absolute" },
+  picture: { position: "absolute", left: 0, top: 0 },
   /** With a size, or Android would ask for no picture. */
   unseen: { position: "absolute", width: 1, height: 1, opacity: 0 },
 });

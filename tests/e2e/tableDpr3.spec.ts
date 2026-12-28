@@ -23,7 +23,9 @@ const SEED = 1255;
 /** Past the restored table's entrance. */
 const SETTLE = 120;
 const NO_TEXT = "* { color: transparent !important; text-shadow: none !important; }";
-const NO_MARKS = `${NO_TEXT} [data-testid="card-marks"] { visibility: hidden !important; }`;
+/** A card's face is one picture, its numeral and pips in it. */
+const FACES = '[data-testid="card-box"] img';
+const NO_MARKS = `${NO_TEXT} ${FACES} { visibility: hidden !important; }`;
 
 /**
  * Levels, in the worst channel, at which one point is off its DPR 2 twin: a one-device-pixel line
@@ -40,7 +42,7 @@ const RUN_LENGTH = 14;
 
 const drawnSharp = (page: Page) =>
   page.evaluate(() =>
-    ([["table-picture", "/table/sharp/"], ["seat-back", "/cards/large/"], ["card-box", "/cards/large/"]] as const).every(([of, from]) => {
+    ([["table-picture", "/table/sharp/"], ["seat-back", "/cards/large/"], ["card-box", "/cards/faces/"]] as const).every(([of, from]) => {
       const drawn = [...document.querySelectorAll<HTMLElement>(`[data-testid="${of}"]`)];
       return drawn.length > 0 && drawn.every((el) => (el.querySelector("img")?.src ?? getComputedStyle(el).backgroundImage).includes(from));
     })
@@ -79,7 +81,7 @@ async function tableAt(browser: Browser, baseURL: string, deviceScaleFactor: num
     await ownPictures(page);
     await stepFrames(page, SETTLE, "0");
     expect(await page.evaluate(() => devicePixelRatio)).toBe(deviceScaleFactor);
-    expect(await page.locator('[data-testid="card-marks"]').count(), "the cards' marks are drawn").toBeGreaterThan(0);
+    expect(await page.locator(FACES).count(), "the cards' faces are drawn").toBeGreaterThan(0);
     const [whole, unmarked] = [
       PNG.sync.read(await page.screenshot({ type: "png", style: NO_TEXT })),
       PNG.sync.read(await page.screenshot({ type: "png", style: NO_MARKS })),

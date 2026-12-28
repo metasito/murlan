@@ -1,4 +1,4 @@
-// tests/native/cardArtWarm.test.tsx — the face, back and stock bitmaps are fetched
+// tests/native/cardArtWarm.test.tsx — the face and back bitmaps are fetched
 // once, from the table's own mount, rather than on each card's first render
 // (#838). `warmCardArt` is exported from CardView.tsx because it is the only
 // module that knows the keys — this pins that the warm-up actually reaches all
@@ -13,14 +13,14 @@ import { render } from "@testing-library/react-native";
 import { HeldCardArt } from "@/components/CardView";
 import { CARD_BACK_IDS } from "@/lib/cosmetics";
 
-/** The courts, the aces and the jokers, and what a four-colour deck has of its own among them: its clubs and diamonds. */
-const FACES = 18;
-const FOUR_COLOUR_FACES = 8;
-/** Drawn flat, and as the viewer holds it: in the middle, further out and at the end. */
-const STOCK = 4;
+/** Every card of the deck, and what a four-colour deck has of its own among them: its clubs and diamonds. */
+const FACES = 54;
+const FOUR_COLOUR_FACES = 26;
+/** The courts, the aces and the jokers. */
+const FIGURES = 18;
 
 describe("warmCardArt", () => {
-  it("fetches the pictures of the deck in play, every back and the stock, and the other deck's own once it is turned to", () => {
+  it("fetches the pictures of the deck in play and every back, and the other deck's own once it is turned to", () => {
     const loadAsync = jest.fn((_modules: unknown[]) => Promise.resolve([]));
     let warm!: (fourColour: boolean) => void;
     jest.isolateModules(() => {
@@ -36,7 +36,7 @@ describe("warmCardArt", () => {
     expect(loadAsync).toHaveBeenCalledTimes(2);
 
     const [two, four] = loadAsync.mock.calls.map(([modules]) => new Set(modules));
-    const plain = CARD_BACK_IDS.length + STOCK;
+    const plain = CARD_BACK_IDS.length;
     expect(two.size).toBe(FACES + plain);
     expect(four.size).toBe(FACES + plain);
     expect(new Set([...two, ...four]).size).toBe(FACES + FOUR_COLOUR_FACES + plain);
@@ -67,21 +67,13 @@ describe("HeldCardArt", () => {
     Platform.OS = OS;
   });
 
-  it("holds every face's picture on Android, each at a size, and nothing elsewhere", async () => {
+  it("holds every figure's picture on Android, each at a size, and nothing elsewhere", async () => {
     Platform.OS = "android";
-    const held = await render(<HeldCardArt scale={1} />);
+    const held = await render(<HeldCardArt />);
     const pictures = held.getAllByTestId("held-art", { includeHiddenElements: true });
-    expect(new Set(pictures.map(({ props }) => JSON.stringify(props.source))).size).toBe(FACES + 1);
+    expect(new Set(pictures.map(({ props }) => JSON.stringify(props.source))).size).toBe(FIGURES);
     for (const { props } of pictures) expect(props.style).toMatchObject({ width: 1, height: 1 });
     Platform.OS = "ios";
-    expect((await render(<HeldCardArt scale={1} />)).toJSON()).toBeNull();
-  });
-
-  it("holds the large stock where the table draws its cards from that", async () => {
-    Platform.OS = "android";
-    const stock = async (scale: number) => (await render(<HeldCardArt scale={scale} />)).getAllByTestId("held-art", { includeHiddenElements: true }).at(-1)!.props.source;
-    const large = await stock(8);
-    expect(large).not.toEqual(await stock(1));
-    expect(JSON.stringify(large)).toMatch(/large/);
+    expect((await render(<HeldCardArt />)).toJSON()).toBeNull();
   });
 });

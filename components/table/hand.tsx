@@ -560,7 +560,6 @@ function CardItemBase({
         faceDown={faceDown}
         scale={size.scale}
         tail={tail}
-        heldTurn={Math.round(arcRot)}
         hitWidth={hitW}
         testID={isStartCard ? "card-start" : undefined}
         hint={hint}

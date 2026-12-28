@@ -13,7 +13,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { CardView, useWarmStock } from "@/components/CardView";
+import { CardView } from "@/components/CardView";
 import { CardGlow, Colors, RoundMoment, motionMs, Shadow, Layer } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
@@ -141,8 +141,8 @@ function pressAt(sinceMs: number): number {
 }
 
 /** The shadow a card throws while it is off the cloth, in shares of its height at the top of a plain throw. */
-const CAST = { x: 0.05, y: 0.16, grow: 0.06, opacity: 0.4 };
-const CAST_BLUR = 12;
+const CAST = { x: 0.05, y: 0.16, grow: 0.06, opacity: 0.28 };
+const CAST_BLUR = 16;
 const CAST_COLOR = "rgba(0,0,0,0.8)";
 
 // ─── PlayGroup ────────────────────────────────────────────────────────────────
@@ -422,7 +422,6 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
   const { trick, flights, signal, roomW, scale = 1, hidden = false, lit = false } = props;
   const reduceMotion = usePrefersReducedMotion();
   // A single card is drawn the largest.
-  useWarmStock(scale * pileScale(1));
   const opaque = useSharedValue(1);
   const shown = props.opacity ?? opaque;
   const fadeStyle = useAnimatedStyle(() => ({ opacity: shown.value }));
