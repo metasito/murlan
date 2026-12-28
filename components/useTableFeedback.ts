@@ -15,9 +15,10 @@ import type { LastMove } from "@/lib/game/gameEngine";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useScreenShakeEnabled } from "@/lib/screenShake";
 import { scheduleOnRN } from "react-native-worklets";
-import { shakeMs, tableShake } from "@/components/impact";
+import { shakeMs, swayShare, tableShake } from "@/components/impact";
 import { moveSince } from "@/lib/game/moves";
 import { cancelLandingPulses, runLandingPulses } from "@/lib/device/feedback";
+import { useOrientedWindow } from "@/lib/device/orientation";
 import type { RoundOutcome } from "@/lib/game/matchState";
 import { Hold, Motion } from "@/lib/theme";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
@@ -107,6 +108,7 @@ function useImpactFeedback(landing: SharedValue<LandingSignal>, reduceMotion: bo
   const giocaRejectX = useOwnedValue(0);
   const passaRejectX = useOwnedValue(0);
   const struck = useOwnedValue(Number.POSITIVE_INFINITY);
+  const sway = scale * swayShare(useOrientedWindow().width);
   const by = useSharedValue<Pick<LandingSignal, "tier" | "grade">>(NO_LANDING);
 
   const reduceMotionRef = useRef(reduceMotion);
@@ -135,7 +137,7 @@ function useImpactFeedback(landing: SharedValue<LandingSignal>, reduceMotion: bo
   const tableMotion = useDerivedValue<TableMotion>(() => {
     const s = tableShake(struck.value, by.value.tier, by.value.grade.height);
     // By steps of a pixel at the window's edge: the whole table is drawn anew at each.
-    return { ...TABLE_AT_REST, kx: inSteps(s.x * scale, 3), ky: inSteps(s.y * scale, 3), ks: inSteps(s.scale, 1000), shr: inSteps(s.rot, 20) };
+    return { ...TABLE_AT_REST, kx: inSteps(s.x * sway, 3), ky: inSteps(s.y * scale, 3), ks: inSteps(s.scale, 1000), shr: inSteps(s.rot, 20) };
   });
   const shakeStyle = useAnimatedStyle(() => {
     const { kx, ky, ks, shr } = tableMotion.value;
@@ -144,7 +146,7 @@ function useImpactFeedback(landing: SharedValue<LandingSignal>, reduceMotion: bo
   useTraceSource("shake", () => {
     "worklet";
     const s = tableShake(struck.value, by.value.tier, by.value.grade.height);
-    return { x: s.x * scale, y: s.y * scale, rotate: s.rot };
+    return { x: s.x * sway, y: s.y * scale, rotate: s.rot };
   });
 
   // A plain closure: the compiler refuses a function that writes a shared value if that function

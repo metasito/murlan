@@ -9,3 +9,7 @@ export function boxStyle({ x, y, w, h }: Box, unit = 1) {
 
 /** The same for a view that brings no style of its own. */
 export const absoluteBox = (box: Box, unit = 1) => ({ position: "absolute" as const, ...boxStyle(box, unit) });
+
+/** How far past the window a sheet over all of it goes, so that no landing shakes its edge into sight. */
+export const PAST_WINDOW = 36;
+export const pastWindow = { position: "absolute", left: -PAST_WINDOW, top: -PAST_WINDOW, right: -PAST_WINDOW, bottom: -PAST_WINDOW } as const;

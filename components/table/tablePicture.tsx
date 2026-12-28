@@ -19,7 +19,7 @@ import { ROYAL_SUIT_ART, TABLE_COPIES } from "./tableArt";
 import type { LandingSignal } from "./useFlightClock";
 import type { Shown } from "./showClock";
 import { useLandingClock } from "./useLandingReaction";
-import { boxStyle } from "@/components/boxStyle";
+import { boxStyle, pastWindow } from "@/components/boxStyle";
 import { evenly } from "@/lib/evenly";
 
 /** The picture's size, and in it the rim, its left and top edges, and the carved suit's middle and size, all in the picture's own units. */
@@ -67,7 +67,7 @@ export function TablePicture({ rim, cloth: shown, children }: { rim: Rect; /** S
 /** The table going dark with its lamps (showClock.ts). */
 export function ClothDark({ dark }: { dark: SharedValue<number> }) {
   const style = useAnimatedStyle(() => ({ opacity: dark.value }));
-  return <Animated.View testID="cloth-dark" style={[StyleSheet.absoluteFill, styles.dark, style]} />;
+  return <Animated.View testID="cloth-dark" style={[pastWindow, styles.dark, style]} />;
 }
 
 /** The light the deal comes out of: up on the cloth as the first card leaves, and gone before the last is down. */

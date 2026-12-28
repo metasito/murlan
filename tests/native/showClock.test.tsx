@@ -3,9 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act, renderHook } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { makeMutable } from 'react-native-reanimated';
-import type { FlyDirection } from '@/components/seatLayout';
 import { useLamps } from '@/components/table/lamps';
-import { OVER, SHOWS, standingOf, type Cue } from '@/components/table/playShow';
+import { OVER, SHOWS, type Cue } from '@/components/table/playShow';
 import { fallsOn, stopsFalling, useShowClock, type Falling } from '@/components/table/showClock';
 import { NO_LANDING } from '@/components/table/useFlightClock';
 import { setReduceFlashes } from '@/lib/accessibility';
@@ -156,30 +155,29 @@ describe("a play's light", () => {
     await unmount();
   });
 
-  it('keeps a light on who is down to one card, under a play and after it, and lets it go', async () => {
+  it('keeps the table darker for as long as it is told to, under a play and after it, and lets it go', async () => {
     const landing = makeMutable(NO_LANDING);
-    const { result, rerender, unmount } = await renderHook(({ lasts }: { lasts: FlyDirection[] }) => {
+    const { result, rerender, unmount } = await renderHook(({ stands }: { stands: number }) => {
       const lamps = useLamps('right');
-      return { lamps, ...useShowClock(landing, lamps, 'right', standingOf(lasts, [])) };
-    }, { initialProps: { lasts: [] as FlyDirection[] } });
+      return { lamps, ...useShowClock(landing, lamps, 'right', stands) };
+    }, { initialProps: { stands: 0 } });
     const pass = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
-    const left = () => result.current.lamps.own.left.get();
+    const dark = () => result.current.dark.get();
     await pass(100);
-    expect(left()).toBe(0);
-    await rerender({ lasts: ['left'] });
+    expect(dark()).toBe(0);
+    await rerender({ stands: 0.26 });
     await pass(700);
-    const kept = left();
-    expect(kept).toBeGreaterThan(0.2);
+    expect(dark()).toBe(0.26);
     await act(async () => fireLanding(landing, { cards: 1, tier: 'single' }));
     await pass(700);
-    expect(left()).toBe(kept);
+    expect(dark()).toBe(0.26);
     await act(async () => result.current.hurry(1));
     await pass(400);
     expect(result.current.late.get()).toBeGreaterThan(0.9);
     await act(async () => result.current.hurry(0));
-    await rerender({ lasts: [] });
+    await rerender({ stands: 0 });
     await pass(700);
-    expect([left(), result.current.dark.get()]).toEqual([0, 0]);
+    expect(dark()).toBe(0);
     await unmount();
   });
 

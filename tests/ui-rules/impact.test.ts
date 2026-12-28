@@ -14,11 +14,14 @@ import {
   landingTier,
   playForce,
   shakeMs,
+  swayShare,
   tableShake,
   throwHeight,
   type ImpactTier,
   type PlayForce,
 } from "../../components/impact.ts";
+import { PAST_WINDOW } from "../../components/boxStyle.ts";
+import { tableScale } from "../../components/cardFaceModel.ts";
 import type { PlayHeight } from "../../lib/playGrade.ts";
 import { LANDING_PULSES } from "../../lib/device/moments.ts";
 import { SHOWS } from "../../components/table/playShow.ts";
@@ -149,6 +152,24 @@ describe("what a landing earns", () => {
     for (const type of ["single", "pair", "triple", "straight", "royal_straight", "bomb"] as const) assert.equal(playForce(type), type);
     assert.equal(playForce("bomb", true), "bomb_on_bomb");
     assert.equal(playForce("pair", true), "pair");
+  });
+
+  test("no landing shakes the edge of a sheet over the whole window into sight, and a small phone's table sways less than half as far", () => {
+    for (const [width, height] of [[667, 375], [852, 393], [1112, 834], [1366, 1024]]) {
+      const unit = tableScale({ width, height });
+      const [across, down] = [width / 2 + PAST_WINDOW, height / 2 + PAST_WINDOW];
+      for (const tier of ALL_TIERS) {
+        for (let ms = 0; ms < shakeMs(tier, false, false); ms++) {
+          const { x, y, rot, scale } = tableShake(ms, tier);
+          const [sin, cos] = [Math.abs(Math.sin((rot * Math.PI) / 180)), Math.cos((rot * Math.PI) / 180)];
+          const left = scale * (across * cos - down * sin) - Math.abs(x * unit * swayShare(width)) - width / 2;
+          const top = scale * (down * cos - across * sin) - Math.abs(y * unit) - height / 2;
+          assert.ok(Math.min(left, top) >= 0, `${tier} at ${ms} ms uncovers ${-Math.min(left, top)} px of ${width}x${height}`);
+        }
+      }
+    }
+    assert.ok(swayShare(667) < 0.5);
+    assert.equal(swayShare(844), 1);
   });
 
   test("each rung falls from no less high, shakes harder, raises more dust and shines brighter than the one under it", () => {

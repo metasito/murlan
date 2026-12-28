@@ -149,9 +149,8 @@ import { useCloth } from "@/components/table/cloth";
 import { ParticleLayer } from "@/components/table/particleLayer";
 import { clothOf } from "@/components/table/clothRect";
 import { useLamps } from "@/components/table/lamps";
-import { HandGleam } from "@/components/table/handGleam";
 import { useShowClock } from "@/components/table/showClock";
-import { standingOf, type Cue } from "@/components/table/playShow";
+import { MATCH_DARK, type Cue } from "@/components/table/playShow";
 import { TableLamps } from "@/components/table/tableLamps";
 import { MoodLight } from "@/components/table/moodLight";
 import { ClothDark, ClothLight, TablePicture } from "@/components/table/tablePicture";
@@ -1175,7 +1174,7 @@ export function GameTable({
     ? players.flatMap((p, seat) => ((matchScore.scores[isTeamMode ? (p.team ?? "") : p.id] ?? 0) + most >= matchScore.target ? [seatDirection(seat, viewerSeat, players.length)] : []))
     : [];
   const oneLeft = gameState.roundOver ? [] : OPPONENT_SIDES.filter((side) => lasts.includes(side));
-  const show = useShowClock(landingSignal, lamps, lightOn, standingOf(oneLeft, callsMatch));
+  const show = useShowClock(landingSignal, lamps, lightOn, callsMatch.length > 0 ? MATCH_DARK : 0);
   const lights = (of: Cue, by: FlyDirection) => {
     if (show.cue(of, by)) effects.current?.cue(of, by);
   };
@@ -1652,7 +1651,6 @@ export function GameTable({
                 />
               )}
               </A11yVeil>
-              <HandGleam on={turnCalls && !wentOut} w={layout.handWindow.w} h={handVisibleH(handCardH)} />
               </Animated.View>
 
               {watched && viewer && (

@@ -219,16 +219,8 @@ export function lampsEased(next: Told, was: Told, sinceMs: number): Told {
   return { dip: most("dip"), swell: most("swell"), pile: most("pile"), cloth: most("cloth"), own };
 }
 
-/** What the light says for as long as it is so: `dark`, how much darker the table lies; `own`, what each seat's lamp keeps. */
-export interface Standing { dark: number; own: Readonly<Record<FlyDirection, number>> }
-const CALLED = { last: 0.65, match: 0.6, dark: 0.26 };
-/** `lasts`: who holds one card. `match`: who can win the match with this round, for whom the table draws in. */
-export function standingOf(lasts: readonly FlyDirection[], match: readonly FlyDirection[]): Standing {
-  const own = { bottom: 0, right: 0, top: 0, left: 0 };
-  for (const side of match) own[side] = CALLED.match;
-  for (const side of lasts) own[side] = CALLED.last;
-  return { dark: match.length > 0 ? CALLED.dark : 0, own };
-}
+/** How much darker the table lies for as long as somebody can win the match with this round. */
+export const MATCH_DARK = 0.26;
 /** How far the light has drawn in round who has to move, 0 to 1: one step a second over a turn's last five. */
 const HURRY = { from: 5, first: 0.4, step: 0.15 };
 export const drawnIn = (secondsLeft: number): number => (secondsLeft <= 0 || secondsLeft > HURRY.from ? 0 : HURRY.first + (HURRY.from - secondsLeft) * HURRY.step);
