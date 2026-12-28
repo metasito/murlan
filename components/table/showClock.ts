@@ -3,6 +3,7 @@ import { Easing, ReduceMotion, useAnimatedReaction, useSharedValue, withTiming, 
 import type { PlayForce } from "@/components/impact";
 import type { FlyDirection } from "@/components/seatLayout";
 import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
+import { Motion } from "@/lib/theme";
 import { useOwnedValue } from "@/lib/motion";
 import type { PlayHeight } from "@/lib/playGrade";
 import { webDeps } from "@/lib/platform";
@@ -15,8 +16,6 @@ import type { LandingSignal } from "./useFlightClock";
 /** A play on its way down whose light begins before it lands: `ms` is its show's own time (`showMs`), under 0, or `OVER` once its throw is withdrawn; `rollMs`: how long its cards take to touch, first to last, where its light `rolls` with them, else 0. */
 export interface Falling { key: string; rollMs: number; force: PlayForce; height: PlayHeight; by: FlyDirection; ms: number }
 
-/** How long what stands takes to come and to go. */
-const STANDS_MS = 600;
 function standsAt({ from, to }: { from: Standing; to: Standing }, k: number): Standing {
   "worklet";
   if (k === 1) return to;
@@ -72,6 +71,7 @@ export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, 
     ms.set(0);
     ms.set(withTiming(endMs, { duration: endMs, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
   });
+  const { bottom, right, top, left: leftLamp } = lamps;
   const stood = useSharedValue({ from: standing, to: standing });
   const settled = useOwnedValue(1);
   const hurried = useOwnedValue(0);
@@ -81,9 +81,9 @@ export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, 
     if (JSON.stringify(stood.get().to) === keys) return;
     stood.set({ from: standsAt(stood.get(), settled.get()), to });
     settled.set(0);
-    settled.set(withTiming(1, { duration: STANDS_MS, easing: Easing.inOut(Easing.quad), reduceMotion: ReduceMotion.Never }));
+    settled.set(withTiming(1, { duration: Motion.duration.reveal, easing: Easing.inOut(Easing.quad), reduceMotion: ReduceMotion.Never }));
   }, [keys, stood, settled]);
-  const hurry = (secondsLeft: number) => hurried.set(withTiming(hurryDark(secondsLeft), { duration: secondsLeft > 0 ? 320 : 160, reduceMotion: ReduceMotion.Never }));
+  const hurry = (secondsLeft: number) => hurried.set(withTiming(hurryDark(secondsLeft), { duration: secondsLeft === 0 ? Motion.duration.notice : Motion.duration.travel, reduceMotion: ReduceMotion.Never }));
   const cue = (of: Cue, by: FlyDirection) => {
     // A play on its way down or still lit outranks it.
     const now = ms.get();
@@ -96,17 +96,17 @@ export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, 
     ms.set(withTiming(endMs, { duration: endMs, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
   };
   useAnimatedReaction(
-    () => ({ now: ms.value, k: settled.value, hurry: hurried.value }),
-    ({ now, k, hurry: late }) => {
+    () => ({ now: ms.value, k: settled.value, hurry: hurried.value, lit: { bottom: bottom.value, right: right.value, top: top.value, left: leftLamp.value } }),
+    ({ now, k, hurry: late, lit }) => {
       const { tier, height, by, calm } = play.value;
       const was = told.value;
       const next = lampsEased(lampsAt(showOf(tier, height, calm), now, by, turn), left.value.light, now - left.value.atMs);
       if (next.dip !== was.dip) lamps.dip.set(next.dip);
       if (next.swell !== was.swell) lamps.swell.set(next.swell);
-      // What stands gives way to a bomb's dark, and to its light.
+      // What stands gives way to a bomb's dark and its light, and to the lamp of a seat that is on move.
       const stands = standsAt(stood.value, k);
       for (const side of LAMP_SIDES) {
-        const own = next.own[side] + stands.own[side] * (1 - next.dip);
+        const own = next.own[side] + stands.own[side] * (1 - next.dip) * (1 - Math.min(1, lit[side]));
         if (own !== lamps.own[side].value) lamps.own[side].set(own);
       }
       const shade = clothDark(next) + (stands.dark + late) * (1 - next.swell) * (1 - next.dip);
@@ -115,7 +115,7 @@ export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, 
       if (next.cloth !== was.cloth) cloth.set(next.cloth);
       told.set(next);
     },
-    webDeps([ms, settled, hurried, stood, play, told, left, lamps, turn, dark, pile, cloth])
+    webDeps([ms, bottom, right, top, leftLamp, settled, hurried, stood, play, told, left, lamps, turn, dark, pile, cloth])
   );
   return { falling, dark, pile, cloth, cue, hurry };
 }

@@ -8,6 +8,7 @@ import type { ImpactTier } from "../impact.ts";
 import type { PlayHeight } from "../../lib/playGrade";
 import { glintRun, LAMP_SIDES } from "./lampLight.ts";
 import { CLOSES_MS, FLIES_MS } from "./trick.ts";
+import { Motion } from "../../lib/tokens.ts";
 
 type Curve = "line" | "in" | "out" | "inOut";
 /** `value` is reached at `ms`, by `curve` from the key before it. */
@@ -196,10 +197,9 @@ export function showOf(tier: ImpactTier | Cue, height: PlayHeight, calm: boolean
 }
 
 /** The least between two bombs' full light: each brightens the table twice, and nothing may do so more than three times in a second. */
-const APART_MS = 1000;
 export function soonAfter(tier: ImpactTier | Cue, sinceMs: number): boolean {
   "worklet";
-  return SHOWS[tier][0].back !== null && sinceMs < APART_MS;
+  return SHOWS[tier][0].back !== null && sinceMs < Motion.duration.dwell;
 }
 
 /** A show's time when none is on. */
@@ -208,13 +208,10 @@ export const OVER = 1e6;
 export interface Told { dip: number; swell: number; pile: number; cloth: number; own: Readonly<Record<FlyDirection, number>> }
 export const NO_LIGHT: Told = { dip: 0, swell: 0, pile: 0, cloth: 0, own: { bottom: 0, right: 0, top: 0, left: 0 } };
 
-/** How long what is left of one show takes to go under the next. */
-const HAND_OVER_MS = 160;
-
 /** `next` with what is left of the light it took over from, `sinceMs` after it did: a show that is cut short sinks away, it never goes out. */
 export function lampsEased(next: Told, was: Told, sinceMs: number): Told {
   "worklet";
-  const k = 1 - Math.min(1, Math.max(0, sinceMs / HAND_OVER_MS));
+  const k = 1 - Math.min(1, Math.max(0, sinceMs / Motion.duration.notice));
   if (k === 0) return next;
   const own = { ...next.own };
   for (const side of LAMP_SIDES) own[side] = Math.max(own[side], k * was.own[side]);
@@ -224,7 +221,7 @@ export function lampsEased(next: Told, was: Told, sinceMs: number): Told {
 
 /** What the light says for as long as it is so: `dark`, how much darker the table lies; `own`, what each seat's lamp keeps. */
 export interface Standing { dark: number; own: Readonly<Record<FlyDirection, number>> }
-const CALLED = { last: 0.3, match: 0.24, dark: 0.12 };
+const CALLED = { last: 0.65, match: 0.55, dark: 0.2 };
 /** `lasts`: who holds one card. `match`: who can win the match with this round, for whom the table draws in. */
 export function standingOf(lasts: readonly FlyDirection[], match: readonly FlyDirection[]): Standing {
   const own = { bottom: 0, right: 0, top: 0, left: 0 };

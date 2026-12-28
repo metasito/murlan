@@ -49,7 +49,7 @@ export function actAtLanding({ by, struck, tier, goingOut, catchUp }: { by: numb
 export type Watched = FlyDirection | "pile";
 const PLACES: Readonly<Record<Watched, { x: number; y: number }>> = { left: { x: -1, y: -0.15 }, right: { x: 1, y: -0.15 }, top: { x: 0, y: -0.9 }, bottom: { x: 0, y: 1 }, pile: { x: 0, y: 0 } };
 /** How far a figure's eyes go to look at something, in points of the furniture. */
-const GLANCE = { x: 2.6, y: 1.8 };
+const GLANCE = { x: 3.4, y: 2.4 };
 /** Where the eyes of the figure on this side stand as it looks at `at`: at the play while the turn is its own. */
 export function glance(side: OpponentSide, at: Watched): { x: number; y: number } {
   "worklet";

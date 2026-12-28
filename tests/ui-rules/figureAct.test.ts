@@ -53,6 +53,6 @@ test("a figure looks to the seat that is on move and down at the play on its own
   assert.ok(glance("top", "bottom").y > 1 && Math.abs(glance("top", "pile").x) < 0.01);
   for (const side of ["left", "top", "right"] as const) {
     assert.deepEqual(glance(side, side), glance(side, "pile"));
-    for (const at of ["left", "top", "right", "bottom", "pile"] as const) assert.ok(Math.hypot(glance(side, at).x, glance(side, at).y) <= 2.7);
+    for (const at of ["left", "top", "right", "bottom", "pile"] as const) assert.ok(Math.hypot(glance(side, at).x, glance(side, at).y) <= 3.5);
   }
 });

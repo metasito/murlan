@@ -6,7 +6,7 @@ Regenerate with `node scripts/bundle-report.mjs > docs/BUNDLE.md` after adding/r
 
 ## Assets (`assets/`)
 
-Total: **15.41 MB** across 404 files.
+Total: **15.09 MB** across 400 files.
 
 | File | Size |
 |---|---|
@@ -26,14 +26,11 @@ Total: **15.41 MB** across 404 files.
 | assets/images/table/sharp/head_large_blu.webp | 124.4 KB |
 | assets/images/table/sharp/head_large_bordeaux.webp | 121.8 KB |
 | assets/images/table/sharp/head_large_petrolio.webp | 121.1 KB |
-| assets/images/table/outline_clubs.webp | 120.0 KB |
 | assets/images/table/sharp/head_large_verde.webp | 118.4 KB |
+| assets/images/table/pieces.webp | 116.1 KB |
 | assets/images/table/sharp/head_large_notte.webp | 109.5 KB |
 | assets/images/home/opening.webp | 107.4 KB |
 | assets/images/home/room_passAndPlay.webp | 107.0 KB |
-| assets/images/table/outline_spades.webp | 97.3 KB |
-| assets/images/table/outline_hearts.webp | 94.2 KB |
-| assets/images/table/light_groove.webp | 92.6 KB |
 | assets/images/room/passAndPlay_tall.webp | 90.6 KB |
 | assets/images/room/passAndPlay_wide.webp | 90.5 KB |
 | assets/images/table/sharp/tall_rosso.webp | 86.2 KB |
@@ -68,7 +65,6 @@ Total: **15.41 MB** across 404 files.
 | assets/images/room/large/depth.webp | 64.2 KB |
 | assets/images/table/sharp/head_notte.webp | 61.1 KB |
 | assets/images/table/sharp/table_notte.webp | 60.2 KB |
-| assets/images/table/outline_diamonds.webp | 57.3 KB |
 | assets/images/room/large/person_crown.webp | 55.8 KB |
 | assets/images/room/large/bot_crown.webp | 53.4 KB |
 | assets/images/room/large/person_horns.webp | 51.7 KB |
@@ -94,21 +90,21 @@ Total: **15.41 MB** across 404 files.
 | assets/images/home/large/room_online.webp | 42.3 KB |
 | assets/images/home/large/front_online.webp | 42.2 KB |
 | assets/images/home/large/front_friends.webp | 42.2 KB |
+| assets/images/table/light_suit_rosso.webp | 41.8 KB |
 | assets/images/home/large/front_bots.webp | 41.5 KB |
+| assets/images/table/light_suit_blu.webp | 41.4 KB |
+| assets/images/table/light_suit_verde.webp | 41.2 KB |
 | assets/images/room/large/bots_tall.webp | 41.0 KB |
+| assets/images/table/light_suit_bordeaux.webp | 40.9 KB |
+| assets/images/table/light_suit_petrolio.webp | 40.7 KB |
 | assets/images/room/friends_mid.webp | 40.5 KB |
 | assets/images/room/large/bots_mid.webp | 40.4 KB |
-| assets/images/table/light_suit_rosso.webp | 40.3 KB |
-| assets/images/table/light_suit_blu.webp | 40.3 KB |
 | assets/images/room/friends_wide.webp | 40.0 KB |
 | assets/images/room/bots_wide.webp | 39.8 KB |
-| assets/images/table/light_suit_petrolio.webp | 39.7 KB |
-| assets/images/table/light_suit_verde.webp | 39.6 KB |
+| assets/images/table/light_suit_notte.webp | 39.8 KB |
 | assets/images/room/large/friends_mid.webp | 39.6 KB |
-| assets/images/table/light_suit_bordeaux.webp | 39.4 KB |
 | assets/images/room/bots_mid.webp | 39.3 KB |
 | assets/images/home/room_bots.webp | 38.9 KB |
-| assets/images/table/light_suit_notte.webp | 38.8 KB |
 | assets/images/home/object_bots.webp | 38.7 KB |
 | assets/images/room/large/friends_tall.webp | 38.3 KB |
 | assets/images/table/run_en10.webp | 38.3 KB |
