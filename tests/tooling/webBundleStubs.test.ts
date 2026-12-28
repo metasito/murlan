@@ -149,6 +149,15 @@ test("the minifier never gives two things one name", () => {
   assert.deepEqual(names.filter((name) => !/^[a-zA-Z$_][\w$]*$/.test(name)), []);
 });
 
+test("a worklet's shortened hash is there, and tells it from every other in its module", () => {
+  const { shortHashes } = require(path.join(repoRoot, "scripts", "metro", "minify.js"));
+  const [a, sameDigits] = [12_345_678_901_234, 12_345_678_901_234 + 9_000];
+  const out = shortHashes(`f.__workletHash = ${a};g.__workletHash = ${sameDigits};h.__workletHash=${a};x = ${a};`) as string;
+  const [f, g, h] = [...out.matchAll(/__workletHash\s*=\s*(\d+)/g)].map((m) => Number(m[1]));
+  assert.ok(f && g && f < 100_000 && f !== g && f === h, out);
+  assert.ok(out.endsWith(`x = ${a};`), out);
+});
+
 test("native keeps the packages as they ship", () => {
   for (const file of [TABS, TABS_INDEX, HEAD, ANIMATED, ...LISTS, path.join(RNW, "cjs", "index.js")]) {
     for (const platform of ["ios", "android"]) assert.equal(at(file, platform).filePath, file);
