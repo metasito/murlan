@@ -8,7 +8,7 @@ import type { ViewedGameState } from "@/shared/protocol";
 import { useCountdown } from "./countdown";
 import type { SelectionStore } from "./selection";
 
-/** A second tap this soon after a pass belongs to the pass: it must not make it stand. */
+/** A second tap this soon after a pass belongs to the pass: it must not make it stand. A one-off off the scale: how fast a finger taps twice, which nothing drawn, read or held lasts. */
 const SAME_PRESS_MS = 400;
 
 /** The viewer's pass for the rest of the trick: `press` arms and lifts it, and each turn it meets is passed once, a beat after it came. */
