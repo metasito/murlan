@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import { AppModal } from "@/components/AppModal";
 import { MenuButton } from "@/components/MenuButton";
 import { DialogBody, DialogCard, dialogBackdrop, useDialogScale } from "@/components/DialogCard";
@@ -19,6 +19,8 @@ export interface ConfirmRequest {
   /** It neither loses anything nor leads into anything: gold is for what brings the player in. */
   plain?: boolean;
   onConfirm: () => void;
+  /** Where Android's back leads from a notice with no cancel: the modal keeps it from the screen behind. Not Escape, which leaves nothing. */
+  onBack?: () => void;
   /** Once it is gone, however it was answered: where focus goes back to depends on what asked. */
   onDismiss?: () => void;
   /** Whom it is about, standing in the slab beside its words. */
@@ -68,13 +70,15 @@ export function ConfirmDialog({
     />
   );
 
+  const back = Platform.OS === "android" ? request?.onBack : undefined;
+
   return (
     // A notice the player can only acknowledge answers Escape and ignores it:
     // there is no cancel to fall back to.
     <AppModal
       visible={asked !== null}
       accessibilityLabel={request?.title ?? ""}
-      onRequestClose={dismissable ? onClose : () => {}}
+      onRequestClose={dismissable ? onClose : (back ?? (() => {}))}
       onDismiss={request?.onDismiss}
       onBackdropPress={dismissable ? onClose : undefined}
     >
