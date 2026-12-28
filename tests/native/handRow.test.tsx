@@ -11,6 +11,7 @@ import { makeMutable, ReduceMotion, ReducedMotionConfig } from 'react-native-rea
 import { getAnimatedStyle } from './harness/animatedStyle';
 import { setMotion } from './harness/env';
 import { HandRow } from '@/components/table/handRow';
+import type { Pass } from '@/components/table/lamps';
 import type { TableFacts } from '@/lib/table/stagedPlay';
 import type { ExchangeStages } from '@/components/table/exchangeModel';
 import type { ExchangeAnnounceData } from '@/lib/game/sharedGameFlow';
@@ -53,6 +54,7 @@ function view(exchange: { shown: ExchangeAnnounceData | null; stages: ExchangeSt
       turnShown={false} handOnTurn={false} lit
       moves={moves}
       rejectX={makeMutable(0)}
+      glint={{ at: makeMutable(1), cards: makeMutable(3), pass: makeMutable<Pass | null>(null) }}
       viewerSeat={0}
       arrangement={{ arranged: HAND, moveTo, order: HAND.map((c) => c.id) }}
       exchange={{ ...exchange, giveableIds: undefined, lifted: makeMutable<string[]>([]) }}

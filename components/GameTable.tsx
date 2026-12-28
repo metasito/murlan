@@ -148,6 +148,7 @@ import { YourTurn } from "@/components/table/yourTurn";
 import { useCloth } from "@/components/table/cloth";
 import { ParticleLayer } from "@/components/table/particleLayer";
 import { clothOf } from "@/components/table/clothRect";
+import { useHandGlint } from "@/components/table/handGlint";
 import { useLamps } from "@/components/table/lamps";
 import { useShowClock } from "@/components/table/showClock";
 import { MATCH_DARK, type Cue } from "@/components/table/playShow";
@@ -1168,6 +1169,7 @@ export function GameTable({
   const seatWords = { top: seatLines(layout, "top", heard), left: seatLines(layout, "left"), right: seatLines(layout, "right") };
   const lasts = OPPONENT_SIDES.filter((side) => opponents[side] && handCountOf(opponents[side].player) === 1).join(" ");
   const lamps = useLamps(lightOn, lasts);
+  const handGlint = useHandGlint(turnCalls && !wentOut, viewer ? handCountOf(viewer) : 0, lamps);
   // The most one round is worth to a side, and who would win the match with it.
   const most = pointsFor(0, players.length) + (isTeamMode ? pointsFor(1, players.length) : 0);
   const callsMatch = matchScore && !matchScore.single && !gameState.roundOver
@@ -1621,6 +1623,7 @@ export function GameTable({
                 </View>
               ) : (
                 <HandRow
+                  glint={handGlint}
                   facts={facts}
                   turnShown={turnShown}
                   handOnTurn={handOnTurn}

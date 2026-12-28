@@ -31,6 +31,14 @@ and for the marks, about ten minutes:
 
 Either way `node scripts/bake-card-art.mjs` then makes the faces.
 
+## The light over the hand
+
+As the viewer's lamp comes up it runs once over their hand, and only the lacquer's edges mirror it
+(`components/table/handGlint.tsx`). `lacquer.py` renders the same marks a second time under a lamp passing on
+either side, into `glint.webp`; the bake keeps the crest of each edge, in gold, and lays it out as each face is,
+with a thin line along the card's upper edge: `assets/images/cards/glints/<face>_{left,right}.webp`. Paper stays
+paper, and no ink is made paler.
+
 `studio.py` holds the shapes, the enamel and the light; `crowned.py` the pictures; `finish.py` the
 shadow, the size and the quality. Where a face puts its picture is `PICTURE_BOX` in
 `components/cardFaceModel.ts`.

@@ -48,6 +48,7 @@ import { designRect, handCard, panShown, type Felt, type HandPlace, type TableMo
 import { useCardRect, useCardTable, type CardTable } from "./useCardRects";
 import { carriedPose, carriedShadow, homeOf, NO_OFFSET, playLine, type CardPose } from "./handCarry";
 import { useCarries, useHandDrag, type Carry, type HandPlay, type Held } from "./useHandDrag";
+import { CardGlint, type HandGlint } from "./handGlint";
 import { clamp01 } from "@/lib/timeline/easing";
 import { evenly } from "@/lib/evenly";
 
@@ -210,6 +211,7 @@ interface CardItemProps {
   /** Ids drawn by an exchange flier instead, set on the UI thread on the frame it shows. */
   hidden?: SharedValue<string[]>;
   rejectX?: SharedValue<number>;
+  glint?: HandGlint;
   rects?: HandRects;
   /** How far it rises when chosen: the row's `lift`. */
   lift: number;
@@ -285,6 +287,7 @@ function CardItemBase({
   nudge = 0,
   hidden,
   rejectX,
+  glint,
   rects,
   lift,
   tail,
@@ -581,6 +584,7 @@ function CardItemBase({
         decorative={held?.out}
         style={handStyles.cardLayer}
       />
+      {glint && !faceDown && <CardGlint card={card} order={zIndex} w={cardW} h={cardH} glint={glint} over={VEIL_Z} />}
       {turns && <TurningBack card={card} clock={turns} order={zIndex} scale={size.scale} tail={tail} />}
       {marked && (
         <View
@@ -737,6 +741,7 @@ export const StraightHand = React.memo(function StraightHand({
   markedId = null,
   lifted,
   rejectX,
+  glint,
   startCardId,
   ceiling,
   raise = 0,
@@ -807,6 +812,7 @@ export const StraightHand = React.memo(function StraightHand({
   lifted?: SharedValue<string[]>;
   /** The refused key's shake, which the chosen cards share. */
   rejectX?: SharedValue<number>;
+  glint?: HandGlint;
   /**
    * The card the opening play must include, when this seat has to open. Only
    * that one card is named, and only while it is still owed: a device flow
@@ -1130,6 +1136,7 @@ export const StraightHand = React.memo(function StraightHand({
           nudge={nudge?.id === card.id ? nudge.n : 0}
           hidden={lifted}
           rejectX={rejectX}
+          glint={glint}
           rects={handRow}
           lift={row.lift}
           tail={deal || descending || order !== -1 ? 0 : row.tail}

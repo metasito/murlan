@@ -6,6 +6,7 @@ import { useTranslation } from "@/lib/i18n";
 import type { ExchangeAnnounceData } from "@/lib/game/sharedGameFlow";
 import type { CardFrom } from "@/components/flightPose";
 import type { HandOrder } from "@/components/useHandOrder";
+import type { HandGlint } from "./handGlint";
 import type { ExchangeStages } from "./exchangeModel";
 import { StraightHand, useHandArrival, type HandDeal } from "./hand";
 import { useReceivedMark } from "./receivedMark";
@@ -48,6 +49,7 @@ interface HandRowProps {
   selection: { store: SettledSelection; ui: HandSelection; onActivate: (id: string) => void; onClear: () => void; onRefused?: () => void };
   /** Shakes the chosen cards as it shakes the key that refused them. */
   rejectX: SharedValue<number>;
+  glint: HandGlint;
   /** How a drag onto the table plays, and the light it is told by; absent where GIOCA is not there to be pressed. */
   drop?: PlayActions & { facts: TableFacts; armed: SharedValue<boolean> };
   /** Called while a drag has a card out of the hand, and at once if it is given while one is. */
@@ -71,6 +73,7 @@ export const HandRow = memo(function HandRow({
   selection,
   moves,
   rejectX,
+  glint,
   drop,
   onCardHeld,
 }: HandRowProps) {
@@ -158,6 +161,7 @@ export const HandRow = memo(function HandRow({
         markedId={markedId}
         lifted={exchange.lifted}
         rejectX={rejectX}
+        glint={glint}
         ceiling={geometry.ceiling}
         raise={geometry.raise}
         onOrigins={geometry.onOrigins}

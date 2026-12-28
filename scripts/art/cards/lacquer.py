@@ -1,9 +1,10 @@
 """Raises the marks of a card's face as drops of lacquer on white paper and lights them.
 
-    node lacquer.mjs /tmp/marks.png && python lacquer.py /tmp/marks.png lacquer.webp      SAMPLES=8 for a draft
+    node lacquer.mjs /tmp/marks.png && python lacquer.py /tmp/marks.png lacquer.webp glint.webp      SAMPLES=8 for a draft
 
 Written as two grey pictures, one over the other: how much light the paper and the lacquer's body keep, 1 where the paper
-lies open, and what the lacquer mirrors. scripts/bake-card-art.mjs gives them their colours.
+lies open, and what the lacquer mirrors. scripts/bake-card-art.mjs gives them their colours. On the second sheet, one over the
+other too, is what it mirrors of the viewer's own lamp as that comes up: along the edges to its left, and, once it has passed, to its right.
 """
 import os
 import sys
@@ -22,6 +23,9 @@ RISE, FOOT = .62, .15
 BODY = [((-3200, 3400, 4300), 1500, 1.0)]
 SHINE = [((-2300, 2500, 4600), 3400, 1.0), ((3000, -3300, 2900), 1300, .22)]
 WORLD = .55
+#: The passing lamp, low and narrow, so that only the steep rim of a drop finds it, and how smooth it finds that.
+PASSING = [[((-3900, 1500, 1900), 1300, 1.0)], [((3900, 1900, 1900), 1300, 1.0)]]
+SMOOTH = .22
 
 
 def swell(mark):
@@ -41,7 +45,7 @@ def soft(a, units):
     return a
 
 
-def lit(z, lamps, world, paper, mirror):
+def lit(z, lamps, world, paper, mirror, rough=.26):
     """The sheet under those lamps, in linear light."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
@@ -65,7 +69,7 @@ def lit(z, lamps, world, paper, mirror):
     b = m.node_tree.nodes["Principled BSDF"]
     b.inputs["Base Color"].default_value = (paper, paper, paper, 1)
     b.inputs["Specular IOR Level"].default_value = mirror
-    b.inputs["Roughness"].default_value = .26
+    b.inputs["Roughness"].default_value = rough
     mesh.materials.append(m)
     for place, size, power in lamps:
         d = bpy.data.lights.new("lamp", "AREA")
@@ -109,8 +113,17 @@ def finished(marks, body, shine):
     return np.clip(np.vstack([tone(1 + (np.minimum(body, 1) - 1) * near), tone((1 - np.exp(-1.4 * shine ** 1.25)) * inner)]), 0, 1)
 
 
+def glinting(marks, shine):
+    """An edge of light inside the mark, to nothing before its rim ends."""
+    inner = np.clip((soft(marks, .12) - .5) / .3, 0, 1)
+    shine = np.maximum(shine - np.median(shine[marks > .9]), 0) / np.percentile(shine[marks > .9], 98)
+    return tone(1 - np.exp(-3.6 * shine)) * inner
+
+
 if __name__ == "__main__":
     marks = np.asarray(Image.open(sys.argv[1]).convert("L"), float) / 255
     z = RISE * soft(swell(marks), FOOT)
     out = finished(marks, lit(z, BODY, WORLD, .8, 0), lit(z, SHINE, 0, 0, .8))
     Image.fromarray((out * 255).round().astype(np.uint8)).convert("RGB").save(sys.argv[2], quality=92, method=6)
+    glints = np.clip(np.vstack([glinting(marks, lit(z, lamp, 0, 0, .8, SMOOTH)) for lamp in PASSING]), 0, 1)
+    Image.fromarray((glints * 255).round().astype(np.uint8)).convert("RGB").save(sys.argv[3], quality=92, method=6)

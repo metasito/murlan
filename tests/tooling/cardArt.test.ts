@@ -28,12 +28,39 @@ test("every committed card WebP is byte-identical to a fresh bake, and none is m
     assert.deepEqual(large, backs.map((name) => `${name}.webp`).sort());
     const faces = webps(path.join(out, "faces"));
     assert.equal(faces.length, 80, "the 54 cards, and the four-colour deck's own clubs and diamonds");
-    for (const [folder, files] of [["", baked], ["large", large], ["faces", faces]] as const) assert.deepEqual(webps(path.join(committedDir, folder)), files);
-    for (const f of [...baked, ...large.map((name) => path.join("large", name)), ...faces.map((name) => path.join("faces", name))]) {
+    const glints = webps(path.join(out, "glints"));
+    assert.equal(glints.length, 108, "each of the 54 cards, lit from its left and from its right");
+    for (const [folder, files] of [["", baked], ["large", large], ["faces", faces], ["glints", glints]] as const) assert.deepEqual(webps(path.join(committedDir, folder)), files);
+    for (const f of [...baked, ...large.map((name) => path.join("large", name)), ...faces.map((name) => path.join("faces", name)), ...glints.map((name) => path.join("glints", name))]) {
       assert.ok(readFileSync(path.join(out, f)).equals(readFileSync(path.join(committedDir, f))), `${f} is stale`);
     }
   } finally {
     rmSync(out, { recursive: true, force: true });
+  }
+});
+
+const pixelsOf = (file: string) => {
+  const image = CK.MakeImageFromEncoded(readFileSync(file))!;
+  const [w, h] = [image.width(), image.height()];
+  return { w, h, px: image.readPixels(0, 0, { width: w, height: h, colorType: CK.ColorType.RGBA_8888, alphaType: CK.AlphaType.Unpremul, colorSpace: CK.ColorSpace.SRGB })! };
+};
+
+test("a light on a face is an edge along its ink: most of the index keeps its own colour, and the paper under it all of its white", () => {
+  for (const file of webps(path.join(committedDir, "glints"))) {
+    const face = pixelsOf(path.join(committedDir, "faces", file.replace(/_(left|right)\.webp$/, ".webp")));
+    const glint = pixelsOf(path.join(committedDir, "glints", file));
+    let [ink, lit, stained] = [0, 0, 0];
+    for (let y = Math.round(0.03 * glint.h); y < glint.h / 2; y++)
+      for (let x = 2; x < glint.w * INDEX_W; x++) {
+        const at = 4 * (Math.round((y * face.w) / glint.w) * face.w + Math.round((x * face.w) / glint.w));
+        const dark = face.px[at + 1] < 110;
+        const light = glint.px[4 * (y * glint.w + x) + 3] / 255;
+        if (dark) ink++;
+        if (dark && light > 0.35) lit++;
+        if (face.px[at + 1] > 235 && light > 0.35) stained++;
+      }
+    assert.ok(ink > 200 && lit / ink > 0.01 && lit / ink < 0.3, `${file}: ${((100 * lit) / ink).toFixed(1)} % of its ink is lit`);
+    assert.ok(stained < 0.03 * ink, `${file}: ${stained} pixels of its paper are lit`);
   }
 });
 
