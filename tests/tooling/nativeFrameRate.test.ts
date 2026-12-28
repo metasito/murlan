@@ -5,7 +5,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
-const REANIMATED = path.dirname(createRequire(path.join(ROOT, "package.json")).resolve("react-native-reanimated/package.json"));
+const packageRoot = (name: string) => path.dirname(createRequire(path.join(ROOT, "package.json")).resolve(`${name}/package.json`));
+const REANIMATED = packageRoot("react-native-reanimated");
 const json = (file: string) => JSON.parse(readFileSync(file, "utf8"));
 
 type Flags = Record<string, unknown>;
@@ -42,7 +43,7 @@ test("the builds read both synchronous UI-props flags as on", () => {
 
 // EAS links Expo's prebuilt binary of a library it has one for, which carries neither package.json's flags nor patches/.
 test("an EAS iPhone build compiles every library whose flags or iOS sources this repository changes", () => {
-  const prebuilt = path.join(ROOT, "node_modules/expo-modules-autolinking/external-configs/ios");
+  const prebuilt = path.join(packageRoot("expo-modules-autolinking"), "external-configs/ios");
   const has = (name: string) => existsSync(path.join(prebuilt, name));
   assert.ok(has("react-native-reanimated"), "Expo no longer lists what it prebuilds here");
   const patched = readdirSync(path.join(ROOT, "patches")).map((file) => file.replace(/\+[^+]+\.patch$/, "").replaceAll("+", "/"));
