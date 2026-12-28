@@ -85,7 +85,7 @@ test("a leg's stages follow its pose: flying, at rest, leaving, landed", () => {
   assert.equal(legStage(0, REDUCED_LEG), "rest");
 });
 
-test("the ceremony holds the table for the give's wait, the give and a read", () => {
+test("the server holds the table for the give, a read, and the wait a client may be behind by", () => {
   const landed = sample(LEGS[1].leg).findLast((p) => p.visible)!.t + 1;
   assert.equal(exchangeAnnounceMs(false), X.giveWait + landed + X.read);
   assert.equal(exchangeAnnounceMs(true), X.beat + landed + X.read);
@@ -132,7 +132,7 @@ test("a choice made once it opens has its give landed and read by the server's r
       assert.equal(ceremonyEndsAt(shows, reduced, false), read);
     }
   }
-  assert.equal(landedAt(legShows(choiceOpensAt(false), false)[1]) + X.read, choiceOpensAt(false) + exchangeAnnounceMs(false));
+  assert.equal(landedAt(legShows(choiceOpensAt(false), false)[1]) + X.read + X.giveWait, choiceOpensAt(false) + exchangeAnnounceMs(false));
   assert.ok(landedAt(legShows(0, false)[1]) + X.read > exchangeAnnounceMs(false), "an early give is held back past the re-arm");
 });
 

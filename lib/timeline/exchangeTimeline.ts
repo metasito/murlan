@@ -25,7 +25,7 @@ const turn = (k: number) => {
 export const LEG: LegTimes = { rest: X.lift + X.fly, tuck: X.lift + X.fly + Hold.reveal, end: X.lift + X.fly + Hold.reveal + X.tuck };
 /** Reduced motion keeps the rest, which is reading, and drops the travel either side of it. */
 export const REDUCED_LEG: LegTimes = { rest: 0, tuck: Hold.reveal, end: Hold.reveal };
-/** From the deal's end to the receive landing, and from the choice to the give landing. */
+/** From the deal's end to the receive landing, and from the choice to the last a give may land at. */
 const RECEIVE_MS = X.beat + LEG.end;
 export const GIVE_MS = X.giveWait + LEG.end;
 
@@ -97,7 +97,7 @@ export function choiceOpensAt(reduced: boolean): number {
 /** When the receive and the give first show, on the exchange's clock; `choice` is when the choice was seen, null before it. */
 export function legShows(choice: number | null, reduced: boolean): [number, number] {
   "worklet";
-  return [X.beat, choice === null ? Infinity : Math.max(choice + X.giveWait, choiceOpensAt(reduced))];
+  return [X.beat, choice === null ? Infinity : Math.max(choice, choiceOpensAt(reduced))];
 }
 
 /** When the ceremony closes: its last leg landed and read. */
@@ -117,7 +117,11 @@ export function exchangeGiveDelayMs(counts: readonly number[]): number {
   return dealEndMs(counts, DEAL_GATE_OFFSET_MS) + RECEIVE_MS + X.read;
 }
 
-/** From the choice to the ceremony's close; for both Jokers, from the deal's end. */
+/**
+ * How long the server holds the table for the ceremony, from the choice; for both Jokers, from the deal's end. The give leaves
+ * on the choice as each client hears of it, a trip later, so the server waits `giveWait` longer than the cards take: long
+ * enough, too, for the resend a client that never acknowledged the choice is owed (tests/server/exchangeVisibility.test.ts).
+ */
 export function exchangeAnnounceMs(jokers: boolean): number {
   return (jokers ? X.beat : X.giveWait) + LEG.end + X.read;
 }
