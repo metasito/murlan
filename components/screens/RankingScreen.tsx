@@ -65,12 +65,14 @@ type Entry = LeaderboardEntryDto;
 const spoken = (entry: Entry, self: boolean, t: TFn) =>
   t(self ? "ladder.rowSelfA11yLabel" : "ladder.rowA11yLabel", { rank: entry.rank, name: entry.username, rating: entry.rating });
 
-/** A strip's name in the room it has, and whether there is a figure beside it. */
-function stripName(name: string, w: number, text: number) {
+type Named = { faced: boolean; room: number; size: { fontSize: number } };
+
+/** The names of one list in the room a strip has, all of one size, and with a figure beside every one or beside none. */
+function stripNames(names: readonly string[], w: number, text: number): Named {
   const bare = w < NARROW ? STRIP_TAKES.narrow : STRIP_TAKES.bare;
-  const faced = nameFits(name, w - STRIP_TAKES.faced * text);
+  const faced = names.every((name) => nameFits(name, w - STRIP_TAKES.faced * text));
   const room = w - (faced ? STRIP_TAKES.faced : bare) * text;
-  return { faced, room, size: { fontSize: nameSet(name, room, FontSize.md, text) } };
+  return { faced, room, size: { fontSize: Math.min(...names.map((name) => nameSet(name, room, FontSize.md, text))) } };
 }
 
 /** How high the line about the player's rating is, which holds all of it. */
@@ -148,13 +150,13 @@ function WhatCounts({ me }: { me: RatingDto }) {
 }
 
 /** The player's own strip: their place or none yet, their name before anything else, and under it what stands behind their rating where that fits. */
-function Mine({ me, rank, name, w }: { me: RatingDto; rank?: number; name: string; w: number }) {
+function Mine({ me, rank, name, w, named }: { me: RatingDto; rank?: number; name: string; w: number; named: Named }) {
   const { t, tn } = useTranslation();
   const { short, spoken: said } = ratingWords(me, t, tn);
   const text = Math.max(1, useFontScale());
-  const { faced, room, size } = stripName(name, w, text);
+  const { faced, room, size } = named;
   const close = w < NARROW;
-  const told = rank !== undefined && nameFits(short, room, FontSize.sm * text);
+  const told = nameFits(short, room / text);
   return (
     <Strip own testID="ladder-mine" style={styles.strip}>
       <View style={[styles.told, close && styles.toldClose]} {...a11yGroup(rank === undefined ? said : `${rank}. ${said}`)}>
@@ -162,7 +164,7 @@ function Mine({ me, rank, name, w }: { me: RatingDto; rank?: number; name: strin
         {faced && <Avatar name={name} size="sm" />}
         <View style={styles.named} {...a11yHidden()}>
           <Text numberOfLines={1} style={[styles.name, styles.ink, size]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{name}</Text>
-          {told && <Text numberOfLines={1} style={[styles.rounds, styles.ink]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{short}</Text>}
+          {told && <Text numberOfLines={1} style={[styles.rounds, styles.ink, { fontSize: nameSet(short, room, FontSize.sm, text) }]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{short}</Text>}
         </View>
         <Text style={[styles.rating, close && styles.ratingClose, styles.ink]} {...a11yHidden()}>{me.rating}</Text>
       </View>
@@ -218,10 +220,11 @@ export function RankingScreen() {
   const w = lying ? across - podiumW - ASIDE_GAP : across;
   const place = board.findIndex((entry) => entry.userId === user?.id);
   const onPodium = place >= 0 && place < STAND.length;
-  const mine = me && user && !onPodium ? <Mine me={me} rank={board[place]?.rank} name={user.username} w={w} /> : null;
+  const rest = board.slice(STAND.length);
+  const named = stripNames([...rest.map((entry) => entry.username), ...(user && !onPodium ? [user.username] : [])], w, scale);
+  const mine = me && user && !onPodium ? <Mine me={me} rank={board[place]?.rank} name={user.username} w={w} named={named} /> : null;
   const underH = me && onPodium ? saidH(ratingWords(me, t, tn).rounds, w, text, stripH) + Spacing.sm : 0;
   const podium = podiumSize(podiumW, lying ? h : h - underH - Spacing.md - LIST_LEAST * (stripH + Spacing.sm), text);
-  const rest = board.slice(STAND.length);
   const own = place - STAND.length;
   const [drawn, setDrawn] = useState(DRAWN);
   const close = w < NARROW;
@@ -251,13 +254,12 @@ export function RankingScreen() {
           {rest.slice(0, drawn).map((entry) => {
             const self = entry.userId === user?.id;
             if (self && mine) return <React.Fragment key={entry.userId}>{mine}</React.Fragment>;
-            const { faced, size } = stripName(entry.username, w, scale);
             return (
               <Strip key={entry.userId} own={self} style={styles.strip}>
                 <View style={[styles.told, close && styles.toldClose]} {...a11yGroup(spoken(entry, self, t))}>
                   <Text style={[styles.rank, close && styles.rankClose, scale > 1 && { width: STRIP.place * scale }, self && styles.ink]} {...a11yHidden()}>{entry.rank}</Text>
-                  {faced && <Avatar name={entry.username} size="sm" />}
-                  <Text numberOfLines={1} style={[styles.name, size, self && styles.ink]} {...a11yHidden()} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{entry.username}</Text>
+                  {named.faced && <Avatar name={entry.username} size="sm" />}
+                  <Text numberOfLines={1} style={[styles.name, named.size, self && styles.ink]} {...a11yHidden()} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{entry.username}</Text>
                   <Text style={[styles.rating, close && styles.ratingClose, self && styles.ink]} {...a11yHidden()}>{entry.rating}</Text>
                 </View>
                 {self ? <View style={styles.menuSlot} /> : <PlayerMenu player={{ id: entry.userId, username: entry.username }} />}
@@ -293,12 +295,12 @@ export function RankingScreen() {
       scrollable={text > 1}
     >
       {failed && boardQuery.data === undefined ? (
-        <View style={[styles.failed, { minHeight: h }]}>{failed}</View>
+        <View style={[styles.middle, { minHeight: h }]}>{failed}</View>
       ) : empty ? (
         <View testID={`ladder-rows-${scope}`}>
           <OneCard place={card} name={user?.username}>
             <CardTold title={empty.title} body={empty.body}>
-              {me && user && <Mine me={me} rank={board[place]?.rank} name={user.username} w={card.column.w} />}
+              {me && user && <Mine me={me} rank={board[place]?.rank} name={user.username} w={card.column.w} named={stripNames([user.username], card.column.w, scale)} />}
               {loading}
               {ratingFailed}
               <MenuButton {...empty.key} variant="primary" />
@@ -306,13 +308,15 @@ export function RankingScreen() {
           </OneCard>
         </View>
       ) : (
-        <View testID={`ladder-rows-${scope}`} style={lying ? [styles.beside, { height: h }] : styles.under}>
-          <Podium entries={board.slice(0, STAND.length)} selfId={user?.id} size={podium} />
-          <View testID="ladder-board" style={[styles.board, { width: w }, !lying && styles.fills]}>
-            {list}
-            {rest.length === 0 && mine}
-            {me && onPodium && <OnPodium me={me} w={w} />}
-            {ratingFailed}
+        <View testID={`ladder-rows-${scope}`} style={lying && [styles.middle, { height: h }]}>
+          <View style={lying ? styles.beside : styles.under}>
+            <Podium entries={board.slice(0, STAND.length)} selfId={user?.id} size={podium} />
+            <View testID="ladder-board" style={[styles.board, { width: w }, !lying && styles.fills]}>
+              {list}
+              {rest.length === 0 && mine}
+              {me && onPodium && <OnPodium me={me} w={w} />}
+              {ratingFailed}
+            </View>
           </View>
         </View>
       )}
@@ -322,7 +326,7 @@ export function RankingScreen() {
 
 const styles = StyleSheet.create({
   beside: { flexDirection: "row", alignItems: "flex-end", gap: ASIDE_GAP },
-  failed: { justifyContent: "center" },
+  middle: { justifyContent: "center" },
   under: { gap: Spacing.md },
   board: { gap: Spacing.sm },
   fills: { flexShrink: 1 },

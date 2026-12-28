@@ -22,6 +22,8 @@ import type { TranslationKey, TranslationParams } from '@/shared/i18n';
 import * as i18n from '@/lib/i18n';
 import { signOf } from '@/components/profile/goalSigns';
 import { ACHIEVEMENTS } from '@/lib/achievements';
+import { StyleSheet } from 'react-native';
+
 import { PASSWORD_MIN } from '@/shared/passwordLength';
 
 import type { AuthUser } from '@/context/AuthContext';
@@ -290,6 +292,16 @@ describe('the account controls', () => {
     expect(httpRequests().filter((r) => r.path === '/api/auth/resend-verification').map((r) => [r.method, r.body])).toEqual([
       ['POST', { locale: 'it' }],
     ]);
+    await view.unmount();
+  });
+});
+
+describe('a new player with an address to verify', () => {
+  it('has the figure beside the words where the strips over them have taken the height', async () => {
+    user = { id: 'u1', username: 'Ana', email: 'ana@example.test', emailVerified: false };
+    const view = await show([], 0);
+    await setWindow({ width: 1280, height: 720 });
+    expect(StyleSheet.flatten(view.getByText(t('profile.statsEmptyTitle'), { includeHiddenElements: true }).props.style).textAlign).toBe('left');
     await view.unmount();
   });
 });

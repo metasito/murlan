@@ -31,7 +31,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { joinUrl } from "@/lib/deepLink";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOrientedWindow } from "@/lib/device/orientation";
-import { botBlurbKey, DEFAULT_BOT_PERSONALITY, type BotPersonalityId } from "@/lib/game/botPersonalities";
+import { botBlurbKey, botIntro, DEFAULT_BOT_PERSONALITY, type BotPersonalityId } from "@/lib/game/botPersonalities";
 import { isContestedTable } from "@/lib/game/contestedTable";
 import { DEFAULT_MATCH_LENGTH, modeFits, type MatchLength } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
@@ -80,7 +80,7 @@ function BotsComingHint({ startedAt, onDue, k }: { startedAt: number; onDue: () 
     }, COUNTDOWN_TICK_MS);
     return () => clearInterval(timer);
   }, [startedAt, onDue]);
-  return <RoomWords k={k}>{t("room.botsComingIn", { seconds: secondsToBots })}</RoomWords>;
+  return <RoomWords k={k}>{t("room.botsComingIn", { seconds: secondsToBots }).replace(/ (?=\d)/, "\u00a0")}</RoomWords>;
 }
 
 /** The code on its keys in a sunk board, which is pressed to copy it. */
@@ -323,7 +323,7 @@ export function WaitingRoomScreen() {
             ) : said === "unrecorded" ? (
               <RoomWords k={layout.lineK} testID="bots-unrecorded-note" role="alert">{t("room.botsUnrecordedNote")}</RoomWords>
             ) : said === "bots" ? (
-              <RoomWords k={layout.lineK}>{t(botBlurbKey(botPersonality))}</RoomWords>
+              <RoomWords k={layout.lineK}>{botIntro(botPersonality, t(botBlurbKey(botPersonality)))}</RoomWords>
             ) : said === "waiting" && waitingFor ? (
               <RoomWords k={layout.lineK} testID="room-waiting-for">{waitingFor}</RoomWords>
             ) : (

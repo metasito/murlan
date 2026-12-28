@@ -106,4 +106,14 @@ describe('a tap on a friend', () => {
     expect(await screen.findByLabelText('You 0, Ana 1')).toBeTruthy();
     await view.unmount();
   });
+
+  it('keeps the other things to do in the title row where the friend is away and nothing stands beside them', async () => {
+    route('GET', RECORD, { body: { won: 0, lost: 1 } });
+    const view = await mount();
+    await openRow();
+    await screen.findByLabelText('You 0, Ana 1');
+    const title = screen.getByRole('header', { name: 'You and Ana' }).parent!;
+    expect(title.queryAll((node) => node.props.testID === 'player-menu').length).toBeGreaterThan(0);
+    await view.unmount();
+  });
 });

@@ -344,7 +344,7 @@ export function FriendsScreen() {
   const nobody = !loading && count === 0;
   const alone = nobody && failed.length === 0;
   const asks = alone || adding;
-  const laid = [styles.places, row ? { columnGap: between } : styles.columns, rows === 2 && styles.two];
+  const laid = [styles.places, row ? [styles.row, { columnGap: between }] : styles.columns, rows === 2 && styles.two];
 
   const error = failed.length > 0 && !loading && (
     <ErrorBlock
@@ -496,5 +496,6 @@ const styles = StyleSheet.create({
   asking: { flexDirection: "row" },
   places: { flexGrow: 1, flexDirection: "row", gap: FIGURE_APART },
   columns: { flexWrap: "wrap", rowGap: Spacing.lg },
-  two: { flexGrow: 0, flexWrap: "wrap", rowGap: TWO.apart },
+  row: { flexGrow: 0 },
+  two: { flexWrap: "wrap", rowGap: TWO.apart },
 });

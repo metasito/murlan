@@ -32,13 +32,14 @@ export const dialogBackdrop: ViewStyle = {
 };
 
 /** Every dialog's one row above its body: the title, and the way out in the corner where nothing has to be answered. */
-export function DialogTitle({ title, lines, close, lead, style, k = 1 }: { title: string; k?: number; lines?: number; lead?: ReactNode; close?: { label: string; onPress: () => void }; style?: StyleProp<ViewStyle> }) {
+export function DialogTitle({ title, lines, close, lead, more, style, k = 1 }: { title: string; k?: number; lines?: number; lead?: ReactNode; more?: ReactNode; close?: { label: string; onPress: () => void }; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.titleRow, close && styles.titleRowClosable, style]}>
       {lead}
       <Text style={[styles.title, k !== 1 && { fontSize: styles.title.fontSize * k }]} accessibilityRole="header" numberOfLines={lines} adjustsFontSizeToFit={lines != null} minimumFontScale={TEXT_FIT_MIN_SCALE}>
         {title}
       </Text>
+      {more}
       {close && (
         <SlabKey label={close.label} onPress={close.onPress} plate={CLOSE}>
           <Ionicons name="close-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />
@@ -52,11 +53,13 @@ export function DialogTitle({ title, lines, close, lead, style, k = 1 }: { title
  * The one card every dialog is: a wide slab of black enamel, landing in its place. A Modal's own host
  * view is not an accessibility element on iOS, so this is what confines VoiceOver to the dialog.
  */
-export function DialogCard({ title, titleLines, close, lead, face, style, k = 1, children }: {
+export function DialogCard({ title, titleLines, close, lead, more, face, style, k = 1, children }: {
   title: string;
   titleLines?: number;
   /** Stands before the title: whose dialog it is. */
   lead?: ReactNode;
+  /** A key before the one that closes. */
+  more?: ReactNode;
   close?: { label: string; onPress: () => void };
   /** Whom it is about, in the slab at the left of everything it says. */
   face?: ReactNode;
@@ -70,7 +73,7 @@ export function DialogCard({ title, titleLines, close, lead, face, style, k = 1,
     <Animated.View style={[styles.card, face !== undefined && styles.faced, k !== 1 && { maxWidth: (CARD_MAX_W + (face !== undefined ? FACE_W : 0)) * k, padding: Spacing.lg * k, gap: Spacing.roomy * k }, style, lands]} accessibilityViewIsModal accessibilityRole="none">
       {face}
       <View style={[styles.says, face !== undefined && styles.beside, k !== 1 && { gap: Spacing.cosy * k }]}>
-        <DialogTitle title={title} lines={titleLines} close={close} lead={lead} k={k} />
+        <DialogTitle title={title} lines={titleLines} close={close} lead={lead} more={more} k={k} />
         {children}
       </View>
     </Animated.View>

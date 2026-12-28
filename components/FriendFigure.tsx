@@ -33,7 +33,7 @@ const asked = (w: number, between: number) => Math.max(w, Math.min(ASKED_W, w + 
 const LETTER = { line: 0.5, capital: 0.62, wide: 0.8, narrow: 0.29, key: 0.57 };
 const KEY_ENDS = 6;
 /** What a line keeps free, for letters wider than they are reckoned. */
-const SPARE = 1.03;
+const SPARE = 1.08;
 const lineW = (words: string) => [...words].reduce((sum, letter) => sum + (/[mw]/.test(letter) ? LETTER.wide : /[fijlrt ]/.test(letter) ? LETTER.narrow : /[\p{Lu}\d]/u.test(letter) ? LETTER.capital : LETTER.line), 0) * UNDER_FRAME.line * SPARE;
 
 /** How wide a friend's figure is where it has this height for all of it, with or without a line under the name. */
@@ -44,9 +44,9 @@ export const figureTall = (w: number) => w * (FRAME_TALL + HAT) + UNDER_FRAME.ga
 
 /** A line a little too long for its place is set smaller, down to this, before it takes a second: in a row that would lift the whole row off its lines. */
 const LINE_LEAST = 12;
-const lineSize = (room: number, words: string) => {
+const lineSet = (room: number, words: string) => {
   const fits = Math.floor((UNDER_FRAME.line * room) / lineW(words));
-  return fits < LINE_LEAST ? UNDER_FRAME.line : Math.min(UNDER_FRAME.line, fits);
+  return fits < LINE_LEAST ? { size: UNDER_FRAME.line, lines: 2 } : { size: Math.min(UNDER_FRAME.line, fits), lines: 1 };
 };
 
 /** The whole line where a figure this wide has room for it under its name, smaller if need be, or the short one. */
@@ -104,6 +104,7 @@ export function FriendFigure({
 }) {
   const room = under(w, between);
   const pair = asked(w, between);
+  const line = lineSet(room, words ?? "");
   const figure = (
     <>
       {away && <View testID="frame-dark" style={[styles.dark, { width: w, height: w * FRAME_TALL, borderRadius: w * FRAME_CORNER, top: w * HAT }]} />}
@@ -113,7 +114,7 @@ export function FriendFigure({
         {words !== undefined && (
           <View style={styles.line}>
             {mark}
-            <Text style={[styles.state, { fontSize: lineSize(room, words) }]} numberOfLines={2} {...(open && a11yHidden())} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{words}</Text>
+            <Text style={[styles.state, { fontSize: line.size }]} numberOfLines={line.lines} {...(open && a11yHidden())} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{words}</Text>
           </View>
         )}
       </View>

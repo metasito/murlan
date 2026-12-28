@@ -16,7 +16,7 @@ import { useLane } from "@/components/rooms/useLane";
 import { Arriving, useFlight } from "@/components/rooms/Arriving";
 import { useLeft, useStandsHere, useTaken } from "@/components/rooms/leaving";
 import { LINKS } from "@/components/rooms/CodeTiles";
-import { pairBox, placeAt, type RowLayout } from "@/components/rooms/placesLayout";
+import { pairBox, pairNameRoom, placeAt, type RowLayout } from "@/components/rooms/placesLayout";
 import { a11yGroup, a11yHidden, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
@@ -174,7 +174,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
         <Animated.View style={[styles.words, { top: nameY, left: (w - room) / 2, width: room, gap: dot * 0.6 }, said]} {...a11yHidden()}>
           {team && <TeamDot team={team} size={dot} />}
           <View style={styles.name}>
-            <PortraitName name={words} room={room - dot * 2} k={nameSize / UNDER_FRAME.name} style={!player && !held && styles.waits} />
+            <PortraitName name={words} room={(pairs ? Math.min(room, pairNameRoom(layout)) : room) - dot * 2} k={nameSize / UNDER_FRAME.name} style={!player && !held && styles.waits} />
           </View>
         </Animated.View>
       ) : null}

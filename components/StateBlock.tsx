@@ -23,9 +23,9 @@ const FACE = 76;
 const FIGURE = { over: 400, beside: 180 };
 
 /** One message in the room its page has: the figure over it, beside it, or on a low page not there, and what to do about it under the words, which are said as one: the key stays outside their group, which on iOS would seal it in. */
-function Said({ mood, title, body, children }: { mood: Mood; title: string; body?: string; children?: React.ReactNode }) {
+function Said({ mood, title, body, room, children }: { mood: Mood; title: string; body?: string; room?: number; children?: React.ReactNode }) {
   const { lying, h } = usePage();
-  const over = !lying || h >= FIGURE.over;
+  const over = !lying || (room ?? h) >= FIGURE.over;
   const beside = !over && h >= FIGURE.beside;
   return (
     <View style={[styles.block, !over && styles.low, beside && styles.beside]}>
@@ -101,18 +101,21 @@ export function EmptyBlock({
   title,
   body,
   mood = "calm",
+  room,
   action,
   children,
 }: {
   title: string;
   body?: string;
   mood?: Mood;
+  /** The height other things on the page leave it: too little for the figure over the words stands it beside them. */
+  room?: number;
   action?: { label: string; onPress: () => void };
   /** Keys that are more than the one to do about it. */
   children?: React.ReactNode;
 }) {
   return (
-    <Said mood={mood} title={title} body={body}>
+    <Said mood={mood} title={title} body={body} room={room}>
       {action && <MenuButton label={action.label} onPress={action.onPress} variant="secondary" size="sm" fullWidth={false} />}
       {children && <View style={styles.keys}>{children}</View>}
     </Said>

@@ -44,12 +44,13 @@ export function Figured({ value, label, line = false }: { value: string; label: 
 }
 
 /** In the place of the numbers of a player who has none yet. */
-export function NoRounds() {
+export function NoRounds({ room }: { room?: number }) {
   const { t } = useTranslation();
   return (
     <EmptyBlock
       title={t("profile.statsEmptyTitle")}
       body={t("profile.statsEmptyBody")}
+      room={room}
       action={{ label: t("quickmatch.title"), onPress: () => router.push("/(online)/quickmatch") }}
     />
   );
