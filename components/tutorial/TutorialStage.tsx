@@ -17,7 +17,9 @@ import { KeyClock } from "@/components/table/keyClock";
 import { WindowTurnChip } from "@/components/table/notices/hud";
 import { OpponentSeat } from "@/components/table/seats";
 import type { TakenBy } from "@/components/table/trick";
-import { TablePicture, TurnLight } from "@/components/table/tablePicture";
+import { useLamps } from "@/components/table/lamps";
+import { TableLamps } from "@/components/table/tableLamps";
+import { TablePicture } from "@/components/table/tablePicture";
 import { NO_LANDING, type LandingSignal } from "@/components/table/useFlightClock";
 import { RoomBackdrop } from "@/components/RoomBackdrop";
 import { useMoreBelow } from "@/components/useMoreBelow";
@@ -216,6 +218,8 @@ export function TutorialStage({
   useEffect(() => {
     taken.set(won === 0 ? null : { seat: LEFT, nth: won });
   }, [taken, won]);
+  const lightOn = played.length > 0 ? null : "bottom";
+  const lamps = useLamps(lightOn);
   useWarmCardArt();
   const layout = stageLayout(useOrientedWindow(), useSafeAreaInsets());
   const { k, lying, table, felt, seat, keys, header: head } = layout;
@@ -236,7 +240,7 @@ export function TutorialStage({
     <View testID="menu-content" style={[StyleSheet.absoluteFill, styles.stage, clipOverflow]} role="main" onStartShouldSetResponder={() => onGoOn !== undefined} onResponderRelease={onGoOn}>
       {lying ? (
         <TablePicture rim={table.rim}>
-          <TurnLight places={table.turnLight} on={played.length > 0 ? null : "bottom"} />
+          <TableLamps rim={table.rim} places={table.turnLight} lamps={lamps} on={lightOn} />
         </TablePicture>
       ) : (
         <RoomBackdrop />

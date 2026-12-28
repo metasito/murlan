@@ -1,7 +1,9 @@
 import type { TableFeltId } from "@/lib/cosmetics";
 import type { Suit } from "@/lib/game/gameEngine";
 import type { Locale } from "@/lib/i18n";
-import type { ClothCopy } from "./clothRect";
+import type { FlyDirection } from "@/components/seatLayout";
+import type { Rect } from "@/components/tableLayout";
+import { LAMP_GLINT, LAMP_RIM, TABLE_ART, type ClothCopy } from "./clothRect";
 
 /** Per cloth, the table seen from above in its room, in each of its copies (`clothCopyFor`): the head of it is what the page that chooses a cloth shows. */
 export const TABLE_COPIES: Record<TableFeltId, Record<ClothCopy, () => number>> = {
@@ -65,6 +67,29 @@ export const SUIT_LIGHT_ART: Record<TableFeltId, () => number> = {
   petrolio: () => require("../../assets/images/table/light_suit_petrolio.webp") as number,
 };
 
+/** A picture of a lamp's, and the piece of the table's it covers in that one's units; `over`: turned over, for the other side of the table. */
+export interface LampPiece extends Rect { art: () => number; over: boolean }
+
+const lampShade = (art: () => number, over = false): LampPiece => ({ art, over, x: 0, y: 0, w: TABLE_ART.w, h: TABLE_ART.h });
+const rimLeft = { art: () => require("../../assets/images/table/lamp_rim_left.webp") as number, ...LAMP_RIM.left };
+const rimTop = { art: () => require("../../assets/images/table/lamp_rim_top.webp") as number, ...LAMP_RIM.top };
+const rimHand = { art: () => require("../../assets/images/table/lamp_rim_hand.webp") as number, ...LAMP_RIM.hand };
+const shadeLeft = () => require("../../assets/images/table/lamp_left.webp") as number;
+
+/** Each seat's lamp: the shade round its light, and the light on the rim. */
+export const LAMP_ART: Record<FlyDirection, { shade: LampPiece; edges: readonly LampPiece[] }> = {
+  left: { shade: lampShade(shadeLeft), edges: [{ ...rimLeft, over: false }] },
+  right: { shade: lampShade(shadeLeft, true), edges: [{ ...rimLeft, over: true }] },
+  top: { shade: lampShade(() => require("../../assets/images/table/lamp_top.webp") as number), edges: [{ ...rimTop, over: false }] },
+  bottom: { shade: lampShade(() => require("../../assets/images/table/lamp_hand.webp") as number), edges: [{ ...rimHand, over: false }, { ...rimHand, over: true }] },
+};
+
+/** The light that runs along the rim, in the picture's units. */
+export const GLINT_ART = { art: () => require("../../assets/images/table/lamp_glint.webp") as number, ...LAMP_GLINT };
+
+/** The lamps' pictures, each once. */
+const lampPictures = (): number[] => [...new Set([...Object.values(LAMP_ART).flatMap(({ shade, edges }) => [shade, ...edges]), GLINT_ART].map(({ art }) => art()))];
+
 /** A royal straight's own suit: laid into the cloth in its colour, and its outline in gold; each picture as large as the carved suit's light. */
 export const ROYAL_SUIT_ART: Record<Suit, { inlay: () => number; outline: () => number }> = {
   spades: { inlay: () => require("../../assets/images/table/royal_spades.webp") as number, outline: () => require("../../assets/images/table/outline_spades.webp") as number },
@@ -113,6 +138,7 @@ export const playPictures = (locale: Locale): number[] =>
 /** What a table on one of these cloths is drawn from, to be fetched before it opens. */
 export const tablePictures = (cloths: readonly TableFeltId[], locale: Locale): number[] => [
   ...cloths.flatMap((id) => [TABLE_COPIES[id].whole(), SUIT_LIGHT_ART[id]()]),
+  ...lampPictures(),
   GROOVE_ART(),
   BOMB_ART[locale].art(),
   ROYAL_ART[locale].art(),

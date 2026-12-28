@@ -1,5 +1,6 @@
 import React, { type ReactNode } from "react";
-import { Image, Platform, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Image, Platform, StyleSheet, Text, View, type ImageStyle, type StyleProp, type ViewStyle } from "react-native";
+import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { Gradient } from "@/components/parts/Gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Eyes, type Mood } from "@/components/parts/Eyes";
@@ -7,7 +8,7 @@ import { botDifficultyOf, figureOf, type Figure as FigureOf, type Hat } from "@/
 import { a11yHidden } from "@/lib/a11y";
 import { nameInitial } from "@/lib/game/initials";
 import { usePicture } from "@/lib/pictures";
-import { inTwo, useSharpest } from "@/lib/sharp";
+import { inTwo, useDecoded, useSharpest } from "@/lib/sharp";
 import { Colors, Font, IconSize, Menu, TableLook } from "@/lib/theme";
 
 const WEB = Platform.OS === "web";
@@ -28,6 +29,43 @@ const BUST: Record<FigureOf["who"], Record<Hat, () => number>> = {
     topper: inTwo(300, () => require("../../assets/images/table/person_topper.webp") as number, () => require("../../assets/images/table/large/person_topper.webp") as number),
   },
 };
+
+/** The same figure in the light of the lamp of a seat on the move, by the side the table is on, in the same cut. */
+const LIT: Record<"left" | "right", typeof BUST> = {
+  left: {
+    bot: {
+      crown: inTwo(300, () => require("../../assets/images/table/lit_bot_crown_left.webp") as number, () => require("../../assets/images/table/large/lit_bot_crown_left.webp") as number),
+      horns: inTwo(300, () => require("../../assets/images/table/lit_bot_horns_left.webp") as number, () => require("../../assets/images/table/large/lit_bot_horns_left.webp") as number),
+      nightcap: inTwo(300, () => require("../../assets/images/table/lit_bot_nightcap_left.webp") as number, () => require("../../assets/images/table/large/lit_bot_nightcap_left.webp") as number),
+      cone: inTwo(300, () => require("../../assets/images/table/lit_bot_cone_left.webp") as number, () => require("../../assets/images/table/large/lit_bot_cone_left.webp") as number),
+      topper: inTwo(300, () => require("../../assets/images/table/lit_bot_topper_left.webp") as number, () => require("../../assets/images/table/large/lit_bot_topper_left.webp") as number),
+    },
+    person: {
+      crown: inTwo(300, () => require("../../assets/images/table/lit_person_crown_left.webp") as number, () => require("../../assets/images/table/large/lit_person_crown_left.webp") as number),
+      horns: inTwo(300, () => require("../../assets/images/table/lit_person_horns_left.webp") as number, () => require("../../assets/images/table/large/lit_person_horns_left.webp") as number),
+      nightcap: inTwo(300, () => require("../../assets/images/table/lit_person_nightcap_left.webp") as number, () => require("../../assets/images/table/large/lit_person_nightcap_left.webp") as number),
+      cone: inTwo(300, () => require("../../assets/images/table/lit_person_cone_left.webp") as number, () => require("../../assets/images/table/large/lit_person_cone_left.webp") as number),
+      topper: inTwo(300, () => require("../../assets/images/table/lit_person_topper_left.webp") as number, () => require("../../assets/images/table/large/lit_person_topper_left.webp") as number),
+    },
+  },
+  right: {
+    bot: {
+      crown: inTwo(300, () => require("../../assets/images/table/lit_bot_crown_right.webp") as number, () => require("../../assets/images/table/large/lit_bot_crown_right.webp") as number),
+      horns: inTwo(300, () => require("../../assets/images/table/lit_bot_horns_right.webp") as number, () => require("../../assets/images/table/large/lit_bot_horns_right.webp") as number),
+      nightcap: inTwo(300, () => require("../../assets/images/table/lit_bot_nightcap_right.webp") as number, () => require("../../assets/images/table/large/lit_bot_nightcap_right.webp") as number),
+      cone: inTwo(300, () => require("../../assets/images/table/lit_bot_cone_right.webp") as number, () => require("../../assets/images/table/large/lit_bot_cone_right.webp") as number),
+      topper: inTwo(300, () => require("../../assets/images/table/lit_bot_topper_right.webp") as number, () => require("../../assets/images/table/large/lit_bot_topper_right.webp") as number),
+    },
+    person: {
+      crown: inTwo(300, () => require("../../assets/images/table/lit_person_crown_right.webp") as number, () => require("../../assets/images/table/large/lit_person_crown_right.webp") as number),
+      horns: inTwo(300, () => require("../../assets/images/table/lit_person_horns_right.webp") as number, () => require("../../assets/images/table/large/lit_person_horns_right.webp") as number),
+      nightcap: inTwo(300, () => require("../../assets/images/table/lit_person_nightcap_right.webp") as number, () => require("../../assets/images/table/large/lit_person_nightcap_right.webp") as number),
+      cone: inTwo(300, () => require("../../assets/images/table/lit_person_cone_right.webp") as number, () => require("../../assets/images/table/large/lit_person_cone_right.webp") as number),
+      topper: inTwo(300, () => require("../../assets/images/table/lit_person_topper_right.webp") as number, () => require("../../assets/images/table/large/lit_person_topper_right.webp") as number),
+    },
+  },
+};
+const MEDAL_LIT = () => require("../../assets/images/table/lit_medal.webp") as number;
 
 /** The figure's picture in medals: its size, and where the medal's middle falls in it. */
 const BUST_IN_MEDALS = { w: 100 / 64, h: 116 / 64, x: 50 / 64, y: 80 / 64 };
@@ -72,6 +110,8 @@ export function Figure({
   mood,
   out = false,
   waits,
+  lit,
+  litFrom = "left",
   testID,
   style,
   children,
@@ -91,6 +131,10 @@ export function Figure({
   out?: boolean;
   /** Somebody else is on move: a shade darker. Left out by a figure that never waits, which is then drawn without the shade. */
   waits?: boolean;
+  /** How strongly the lamp over it burns, 0 to 1. Left out off the table, where no lamp is. */
+  lit?: SharedValue<number>;
+  /** The side its lamp shines from, which is the table's. */
+  litFrom?: "left" | "right";
   testID?: string;
   style?: StyleProp<ViewStyle>;
   /** Rings on the medal, which the figure stands in front of. */
@@ -105,12 +149,14 @@ export function Figure({
   const shaded = WEB && dark > 0 ? { filter: darkened(dark) } : undefined;
   const eyes = EYES[who][hat];
   const disc = { inset: -MEDAL.edge * u, borderRadius: size / 2 + MEDAL.edge * u };
+  const medalLit = { left: -MEDAL.edge * u, top: -MEDAL.edge * u, width: size + 2 * MEDAL.edge * u, height: size + 2 * MEDAL.edge * u };
   const bust = {
     left: size / 2 - tall * BUST_IN_MEDALS.x,
     top: size * CHEST - tall * (BUST_IN_MEDALS.y + CHEST - 0.5),
     width: tall * BUST_IN_MEDALS.w,
     height: tall * BUST_IN_MEDALS.h,
   };
+  const tint = !WEB && (out || waits !== undefined) && !missing && <Image source={picture} resizeMode="stretch" fadeDuration={0} tintColor={TableLook.out.tint} style={[styles.bust, bust, { opacity: dark }]} />;
   return (
     <View testID="figure" style={[{ width: size, height: size }, style]} {...a11yHidden()}>
       <View style={[styles.rim, disc, { borderWidth: (MEDAL.edge - MEDAL.rim) * u, boxShadow: `0px ${SHADE.y * u}px ${SHADE.blur * u}px ${TableLook.shade}` }]} />
@@ -119,6 +165,7 @@ export function Figure({
         colors={medal}
         style={{ width: size, height: size, borderRadius: size / 2 }}
       />
+      {lit && <Light testID="medal-lit" on={lit} out={out} source={MEDAL_LIT()} style={litFrom === "right" ? { ...medalLit, ...styles.over } : medalLit} />}
       {children}
       {out && <View testID="figure-out" style={[styles.veil, disc]} />}
       {missing && (
@@ -129,10 +176,25 @@ export function Figure({
         </View>
       )}
       <Image key={asked} testID="figure-bust" source={picture} onError={onError} onLoad={onLoad} resizeMode="stretch" fadeDuration={0} style={[styles.bust, bust, shaded]} />
-      {!missing && <Eyes x={bust.left + tall * eyes.x} y={bust.top + tall * eyes.y} w={tall * EYES_FOR} who={who} gaze={who === "person" ? "person" : (botDifficultyOf(name) ?? "medium")} mood={mood} style={shaded} />}
-      {!WEB && (out || waits !== undefined) && !missing && <Image source={picture} resizeMode="stretch" fadeDuration={0} tintColor={TableLook.out.tint} style={[styles.bust, bust, { opacity: dark }]} />}
+      {!out && tint}
+      {lit && !missing && <Bust testID="figure-lit" on={lit} out={out} of={LIT[litFrom][who][hat]()} w={bust.width} style={bust} />}
+      {!missing && <Eyes x={bust.left + tall * eyes.x} y={bust.top + tall * eyes.y} w={tall * EYES_FOR} who={who} gaze={who === "person" ? "person" : (botDifficultyOf(name) ?? "medium")} mood={mood} style={out || !lit ? shaded : undefined} />}
+      {out && tint}
     </View>
   );
+}
+
+interface Lit { testID: string; on: SharedValue<number>; /** Out of the trick, which no light hides. */ out: boolean; style: ViewStyle }
+
+/** A picture of light that comes up and goes with a lamp: always there, so that a turn builds nothing. */
+function Light({ testID, on, out, source, style }: Lit & { source: number }) {
+  const burns = useAnimatedStyle(() => ({ opacity: out ? 0 : on.get() }));
+  useDecoded(source);
+  return <Animated.Image testID={testID} source={source} resizeMode="stretch" fadeDuration={0} style={[styles.bust, style as ImageStyle, burns]} />;
+}
+
+function Bust({ of, w, ...light }: Lit & { of: number; w: number }) {
+  return <Light source={useSharpest(of, w)} {...light} />;
 }
 
 const EMPTY_GLYPH_LARGE_FROM = 60;
@@ -151,6 +213,7 @@ const styles = StyleSheet.create({
   instead: { alignItems: "center", justifyContent: "center" },
   initial: { fontFamily: Font.display, color: TableLook.onIvory },
   bust: { position: "absolute", pointerEvents: "none" },
+  over: { transform: [{ scaleX: -1 }] },
   rim: { position: "absolute", backgroundColor: TableLook.medal.rim, borderColor: TableLook.medal.edge },
   veil: { position: "absolute", backgroundColor: TableLook.out.tint, opacity: TableLook.out.of },
 });

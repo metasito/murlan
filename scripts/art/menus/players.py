@@ -1,4 +1,5 @@
-"""The ten players of the game, a bot or a person under each of five hats: <bot|person>_<crown|horns|nightcap|cone|topper>."""
+"""The ten players of the game, a bot or a person under each of five hats: <bot|person>_<crown|horns|nightcap|cone|topper>,
+and each again with `_left` and `_right`, in the light of the lamp of a seat that has the table on that side."""
 
 from scene import *
 
@@ -197,12 +198,22 @@ def stand(g, x, turn):
     return g
 
 
+def lamp(side):
+    """The lamp over a seat on the move, from above and from the table's `side` of it: a warm key, an edge of light behind it, and so little besides that the far side keeps its shadow."""
+    k = -1 if side == "left" else 1
+    area((k * 2.8, -1.6, 2.6), (0, 0, 0.2), 0.8, 205, "#FFF1DE", size_y=0.8)
+    area((k * 2.7, 1.5, 1.5), (0, 0, 0.25), 0.5, 300, "#FFE4BC", size_y=2.4)
+    area((k * 2.6, -0.8, -0.2), (0, 0, 0), 0.35, 30, "#FFE6C6", size_y=2.6)
+    a = area((-k * 1.2, -4.6, 0.6), (0, 0, 0), 3.4, 13, "#F1F2FF", size_y=2.4)
+    a.visible_glossy = False
+
+
 if __name__ == "__main__":
-    s, name, px = start([f"{who}_{hat}" for who in ("bot", "person") for hat in HATS], 1040, 16)
+    s, name, px = start([f"{who}_{hat}{lit}" for who in ("bot", "person") for hat in HATS for lit in ("", "_left", "_right")], 1040, 16)
     camera(s, PW, PH, px, D)
     room = portals("#9A9CA6", "#D4D7E0", "#E6E9F2")
-    studio("#FFFFFF")
-    who, hat = name.split("_")
+    who, hat, *side = name.split("_")
+    lamp(*side) if side else studio("#FFFFFF")
     g, x, turn = HATS[hat]()
     if who == "person":
         unmask(g)

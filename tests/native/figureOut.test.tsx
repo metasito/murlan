@@ -13,7 +13,7 @@ const seat = (passed: boolean) => <OpponentSeat place="left" player={PLAYER} isA
 
 const pictures = () => {
   const figure = screen.getByTestId('seat-figure', HIDDEN);
-  return figure.queryAll((n) => n.type === 'Image').map((n) => ({ source: n.props.source, tint: n.props.tintColor, style: StyleSheet.flatten(n.props.style) }));
+  return figure.queryAll((n) => n.type === 'Image' && !/-lit$/.test(n.props.testID ?? '')).map((n) => ({ source: n.props.source, tint: n.props.tintColor, style: StyleSheet.flatten(n.props.style) }));
 };
 
 describe('a player out of the trick', () => {
@@ -26,6 +26,7 @@ describe('a player out of the trick', () => {
     const box = ({ left, top, width, height }: Record<string, unknown>) => ({ left, top, width, height });
     expect(box(tint.style as Record<string, unknown>)).toEqual(box(bust.style as Record<string, unknown>));
     expect(tint.style.opacity).toBe(TableLook.out.of);
+    expect(StyleSheet.flatten(screen.getByTestId('figure-lit', HIDDEN).props.style).opacity).toBe(0);
     expect(within(screen.getByTestId('seat-figure', HIDDEN)).getByTestId('figure-out', HIDDEN)).toBeTruthy();
     for (const n of screen.getByTestId('seat-figure', HIDDEN).queryAll(() => true)) expect(StyleSheet.flatten(n.props.style)?.filter).toBeUndefined();
   });

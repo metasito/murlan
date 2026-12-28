@@ -6,13 +6,14 @@ import { Gradient } from "@/components/parts/Gradient";
 import { Room } from "@/components/parts/Room";
 import { roomCloth } from "@/components/parts/roomCloth";
 import { boxStyle } from "@/components/boxStyle";
+import { REST_SHADE } from "@/components/table/lampLight";
 import { useTablePicture } from "@/components/table/tablePicture";
 import { PIECES, pieceBox, pieceOnto, sheetAt, sheetOf, tableLit, tableSheet, wallDown, wallOnto, wallPose, type Piece, type Sheet } from "@/components/table/wallModel";
 import type { Rect } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { onePlane } from "@/lib/onePlane";
-import { Menu, TablePlain, withAlpha } from "@/lib/theme";
+import { Menu, Scrim, TablePlain, withAlpha } from "@/lib/theme";
 
 interface Plane {
   gone: SharedValue<number>;
@@ -40,6 +41,7 @@ function Slice({ piece, picture, plane: { gone, wall, table, height }, children 
       <View style={[styles.at, { left: at.left - box.x, top: at.top - box.y, width: at.width, height: at.height }]}>
         {piece === "floor" && <View style={[styles.wide, { backgroundColor: TablePlain[picture.id].room }]} />}
         <Image source={source} resizeMode="stretch" fadeDuration={0} style={[styles.at, { left: 0, top: 0, width: at.width, height: at.height }]} />
+        <View style={[styles.wide, styles.shade]} />
         {children}
       </View>
     </Animated.View>
@@ -92,6 +94,8 @@ const styles = StyleSheet.create({
   about: { position: "absolute", transformOrigin: "0% 0%" },
   /** The floor goes on where its picture ends to the sides. */
   wide: { position: "absolute", left: "-40%", right: "-40%", top: 0, bottom: 0 },
+  /** The table's own with no lamp lit, which it lies down into. */
+  shade: { backgroundColor: Scrim.solid, opacity: REST_SHADE },
   far: { position: "absolute", left: "-41%", right: "-41%", top: -2, height: "16%" },
   clip: { overflow: "hidden" },
   told: { position: "absolute", width: 1, height: 1, opacity: 0 },

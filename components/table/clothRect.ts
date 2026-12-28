@@ -41,3 +41,7 @@ export function clothOf(rim: Rect): Rect & { corner: number } {
 export const SUIT_GLOW = 20;
 /** How many pixels of the carved suit's lights, and of the suits a royal straight presses in, lie on one unit. */
 export const GROOVE_PIXELS = 4;
+
+/** The pieces of the rim each lamp's light is drawn on, the other side being the same turned over, and the light that runs along it: the pieces cloth.py renders (scripts/art/table). */
+export const LAMP_RIM = { left: { x: 204, y: 120, w: 120, h: 320 }, top: { x: 320, y: 120, w: 360, h: 40 }, hand: { x: 204, y: 220, w: 40, h: 420 } } as const;
+export const LAMP_GLINT = { w: 96, h: 32 } as const;
