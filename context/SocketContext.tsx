@@ -37,6 +37,7 @@ import { t, type ServerPayload } from "@/lib/i18n";
 import { Reading } from "@/lib/theme";
 import { DRAINING_SPREAD_MS, reconnectWaitMs } from "@/lib/reconnectDelay";
 import { event, uiFeedback } from "@/lib/device/feedback";
+import { goHome } from "@/lib/goHome";
 import { sendInvite, undelivered } from "@/lib/sendIntent";
 import type { FriendRequestAccepted, FriendRequestIncoming, GameInviteDto } from "@/shared/http";
 
@@ -329,7 +330,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
   const leaveReplaced = useCallback(() => {
     setSessionReplaced((cur) => cur && { ...cur, noticeOpen: false });
     if (leaveOnlineRef.current) leaveOnlineRef.current();
-    else router.replace("/");
+    else goHome();
   }, []);
   const replaced = sessionReplaced !== null;
   const replacedSession = useMemo(() => ({ replaced, leaveWith }), [replaced, leaveWith]);

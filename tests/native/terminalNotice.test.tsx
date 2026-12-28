@@ -8,7 +8,7 @@ import { en as locale } from '@/locales/en';
 
 const mockConfig: { android?: { package?: string } } = {};
 jest.mock('expo-constants', () => ({ __esModule: true, default: { get expoConfig() { return mockConfig; } } }));
-jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { dismissTo: jest.fn() } }));
 jest.mock('expo', () => ({ ...jest.requireActual<object>('expo'), reloadAppAsync: jest.fn(async () => {}) }));
 const reloadAppAsync = (require('expo') as { reloadAppAsync: jest.Mock }).reloadAppAsync;
 

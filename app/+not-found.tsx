@@ -1,12 +1,9 @@
-import { router, Stack } from "expo-router";
+import { Stack } from "expo-router";
+import { goHome } from "@/lib/goHome";
 import { useTranslation } from "@/lib/i18n";
 import { MenuButton } from "@/components/MenuButton";
 import { PageShell } from "@/components/PageShell";
 import { Stopped } from "@/components/PageState";
-
-// This screen is itself the fallback for a broken route, so "back" is not a
-// valid destination: replace, don't push.
-const goHome = () => router.replace("/");
 
 export default function NotFoundScreen() {
   const { t } = useTranslation();

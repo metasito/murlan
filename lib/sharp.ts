@@ -45,7 +45,7 @@ export function bring(picture: PictureSource): Promise<void> {
   const image = new window.Image();
   const uri = uriOf(picture);
   image.src = uri;
-  // react-native-web's `Image` draws nothing on its first render for a picture its own loader has not had, decoded or not.
+  // The prefetch keeps the file at hand once `held` lets the decoded pixels go.
   const came = Promise.all([image.decode(), Image.prefetch(uri)])
     .then(() => held.hold(picture, image, (image.naturalWidth || image.width) * (image.naturalHeight || image.height) * 4))
     .finally(() => coming.delete(picture));
