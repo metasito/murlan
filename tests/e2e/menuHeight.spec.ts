@@ -112,8 +112,8 @@ async function bottomAt(
 /**
  * Whether anything on the screen can actually be scrolled to.
  *
- * A box extending past the viewport is not the same question: `MenuCard` is
- * `overflow: 'hidden'`, so a card that grew past the window would report a
+ * A box extending past the viewport is not the same question: `MenuLayout`'s slab is
+ * `overflow: 'hidden'`, so one that grew past the window would report a
  * bottom far below it while silently clipping its own tail — and skipping on
  * that reading would excuse the one failure `grow` can cause.
  */
