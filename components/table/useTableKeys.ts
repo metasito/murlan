@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Platform } from "react-native";
 import { byTestId, restoreFocus } from "@/lib/focus";
 import { flushSync } from "@/lib/flushSync";
+import { RAIL_TESTID } from "./chrome";
 import type { SettledSelection } from "./selectionLeaves";
 import { tableKey, type KeyFocus } from "./tableKeys";
 
@@ -11,6 +12,8 @@ const CARDS = `${HAND} [role="button"]`;
 export const HAND_STOP = `${CARDS}[tabindex="0"]`;
 /** For a dialog over the table, whose opener has gone by the time it closes. */
 export const returnFocusToHand = () => restoreFocus([HAND_STOP]);
+/** The same for one asked from the menu, whose key is the rail's first. */
+export const returnFocusToMenu = () => restoreFocus([`${byTestId(RAIL_TESTID)} [role="button"]`, HAND_STOP]);
 /** A dialog still fading in has no role yet. */
 const LAYER_ABOVE = '[aria-modal="true"],[role="dialog"],[role="alertdialog"],[role="menu"]';
 const FIELD = 'input,textarea,select,[contenteditable="true"]';

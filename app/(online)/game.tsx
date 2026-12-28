@@ -23,7 +23,7 @@ import { useAuth } from "@/context/AuthContext";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { SheetSwitch } from "@/components/table/settingsSheetSlot";
 import { GameTable } from "@/components/GameTable";
-import { returnFocusToHand } from "@/components/table/useTableKeys";
+import { returnFocusToMenu } from "@/components/table/useTableKeys";
 import { linkNote } from "@/components/table/connectionNote";
 import { MatchStopped } from "@/components/table/MatchStopped";
 import type { MatchRating } from "@/components/table/matchBoard";
@@ -127,6 +127,7 @@ export default function OnlineGameScreen() {
             confirmLabel: t("onlineGame.quitConfirmConfirm"),
             destructive: true,
             onConfirm: leaveRoom,
+            onDismiss: returnFocusToMenu,
           }),
     [matchIsOver, t, leaveRoom]
   );
@@ -286,6 +287,7 @@ export default function OnlineGameScreen() {
                   confirmLabel: t("game.endMatchConfirmAction"),
                   destructive: true,
                   onConfirm: () => voteToEndMatch(true),
+                  onDismiss: returnFocusToMenu,
                 });
               },
             }
@@ -313,7 +315,7 @@ export default function OnlineGameScreen() {
           {/* A <Modal> renders above the settings sheet rather than behind it,
               so the veil would take away the confirmation the sheet just
               asked for. */}
-          <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} onDismiss={returnFocusToHand} />
+          <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
 
           {/* One veil for the whole slot: these are siblings of the table, and
               a layer added here later is behind the sheet by construction
