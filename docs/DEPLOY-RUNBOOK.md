@@ -403,6 +403,16 @@ psql "$DATABASE_URL" -c "UPDATE users SET is_admin = true WHERE username = '<use
 `docs/` folder beside `server_dist/` (`server/http/legalPages.ts`). A deploy ships `docs/` with
 the bundle, or the server refuses to start.
 
+## The service worker
+
+A browser that has been here keeps a worker and one build's files (ADR-0030). `/sw.js` is written at boot
+from `dist/`, with `Cache-Control: no-cache`; a proxy or CDN in front must not cache it for longer.
+
+To take it away from every player, set `WEB_SERVICE_WORKER=off` and restart: `/sw.js` then answers a script
+that deletes what was kept and unregisters itself. No build is needed. A browser asks for `/sw.js` at each
+visit, so each player is rid of it on their next one, and open tabs are not reloaded. Check with
+`curl -s https://<host>/sw.js | grep unregister`. Unset it and restart to have it back.
+
 ## The container
 
 `Dockerfile` is the whole container deploy, naming no host: `docker build -t murlan .`

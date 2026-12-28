@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 import { reloadAppAsync } from "expo";
 import { AppModal } from "@/components/AppModal";
 import { TerminalNotice } from "@/components/TerminalNotice";
+import { dropServiceWorker } from "@/lib/device/serviceWorker";
 import { useTranslation } from "@/lib/i18n";
 import { openStore, updateAction } from "@/lib/storeListing";
 import { useUpdateRequired } from "@/lib/updateRequired";
@@ -16,7 +17,7 @@ export function UpdateRequired() {
     action === "reload" ? "updateRequired.body" : Platform.OS === "ios" ? "updateRequired.bodyIos" : "updateRequired.bodyStore";
   const primary =
     action === "reload"
-      ? { label: t("updateRequired.reload"), onPress: () => void reloadAppAsync().catch(() => {}) }
+      ? { label: t("updateRequired.reload"), onPress: () => void dropServiceWorker().then(() => reloadAppAsync()).catch(() => {}) }
       : action === "store"
         ? { label: t("updateRequired.store"), onPress: () => void openStore().catch(() => {}) }
         : undefined;

@@ -19,9 +19,10 @@ import { connectRateLimits } from "./http/rateLimit.ts";
 import { ensureSchema } from "./store/schemaDdl.ts";
 import { ALLOWED_METHODS, allowedOrigins, isAllowedOrigin, publicOrigin, trustProxySetting } from "./http/cors.ts";
 import { checkMailConfigOnBoot } from "./http/mail.ts";
-import { ANSWERED_BY_SHELL, CONTENT_HASHED, isUnservedAsset } from "./http/staticPaths.ts";
+import { ANSWERED_BY_SHELL, CONTENT_HASHED, isUnservedAsset, OPENING_ART } from "./http/staticPaths.ts";
 import { isClientRoute } from "./http/clientRoutes.ts";
 import { servePrecompressed } from "./http/precompressed.ts";
+import { workerScript } from "./http/serviceWorker.ts";
 import { testOnlyEnv } from "./http/testOnlyEnv.ts";
 import { registerAppLinks } from "./http/appLinks.ts";
 import { registerLegalPages } from "./http/legalPages.ts";
@@ -117,9 +118,6 @@ function setupBodyParsing(app: express.Application) {
   app.use(express.urlencoded({ extended: false, limit: BODY_LIMIT_BYTES }));
 }
 
-/** The fonts and opening pictures `public/index.html` names by a fixed address. */
-const OPENING_ART = /\.(woff2|webp)$/;
-
 /**
  * Cache-Control for one file under `dist/`. Content-hashed files get a year;
  * everything else — `index.html`, `favicon.ico`, `metadata.json` — keeps its
@@ -186,6 +184,9 @@ function configureWebBuild(app: express.Application) {
     const shell = shellHtml(webIndexPath);
     const sendShell = (res: Response) => res.set("Cache-Control", "no-cache").type("html").send(shell);
     app.get("/index.html", (_req: Request, res: Response) => void sendShell(res));
+    const worker = workerScript(distPath, shell);
+    if (worker !== null)
+      app.get("/sw.js", (_req: Request, res: Response) => void res.set("Cache-Control", "no-cache").type("js").send(worker));
     app.use(express.static(distPath, { index: false, setHeaders: setDistCacheControl }));
     // Catch-all: any non-API path not matched by static files gets the shell, whose router draws
     // the screen or its own not-found page; only a path with a screen is a 200.
