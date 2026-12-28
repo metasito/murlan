@@ -42,7 +42,8 @@ export function TablePicture({ rim, cloth: shown, children }: { rim: Rect; /** S
   const { room, cloth } = TablePlain[id];
   const { asked, onError } = usePicture(picture);
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: room }]}>
+    <View style={StyleSheet.absoluteFill}>
+      <View testID="table-room" style={[pastWindow, { backgroundColor: room }]} />
       <View testID="table-cloth" style={[styles.at, { ...boxStyle(rim), borderTopLeftRadius: corner, borderTopRightRadius: corner, backgroundColor: cloth }]} />
       <Image
         key={asked}

@@ -288,8 +288,8 @@ export default function HomeScreen() {
   }, [cloth, density, height, homeFocused, locale, offline, rooms, settled, width]);
   useEffect(() => {
     // Of the room in front alone: each is a quarter of a megabyte, and only one is played next.
-    if (roomsIn && rooms && homeFocused && !offline) fetchPictures([rooms.sharpTableOf(menu.front, cloth, { width: wholeW, height: wholeH })]);
-  }, [cloth, homeFocused, menu.front, offline, rooms, roomsIn, wholeH, wholeW]);
+    if (roomsIn && rooms && homeFocused && !offline) fetchPictures([rooms.sharpTableOf(menu.front, cloth, { width: wholeW, height: wholeH }, insets)]);
+  }, [cloth, homeFocused, insets, menu.front, offline, rooms, roomsIn, wholeH, wholeW]);
   const arriving = useAnimatedStyle(() => {
     const here = clamp01((deal.get() - ARRIVE_AFTER) / (1 - ARRIVE_AFTER));
     return { opacity: here, transform: [{ translateY: (1 - here) * ARRIVE_FROM }] };
