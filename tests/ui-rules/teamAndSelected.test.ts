@@ -41,7 +41,7 @@ test("the lit FeltGradient stops are not covered: team B on a felt needs a plate
 });
 
 test("every screen showing a team draws the shared mark, and a seat at the table does not: gold there is the turn's", () => {
-  for (const file of ["components/rooms/Places.tsx", "components/rooms/Seats.tsx", "components/table/roundPodium.tsx", "components/table/matchBoard.tsx", "components/table/scorePill.tsx"]) {
+  for (const file of ["components/rooms/Places.tsx", "components/rooms/Seats.tsx", "components/table/standing.tsx", "components/table/scorePill.tsx"]) {
     assert.match(read(file), /<Team(?:Dot|Ring) team=\{team\}/, file);
     assert.doesNotMatch(read(file), /TeamColor\[team\]/, `${file} paints its own team colour, shape and all`);
   }

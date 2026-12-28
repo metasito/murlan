@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bearingAt, COVERS, feelingFor, feelingOf, type Feeling } from "../../components/parts/feelingModel.ts";
+import { bearingAt, COVERS, feelingAt, feelingFor, feelingOf, type Feeling } from "../../components/parts/feelingModel.ts";
 import { podiumLands } from "../../components/table/roundPodiumModel.ts";
-import { MATCH_TAKES, matchEndingOnsets } from "../../lib/timeline/matchEnding.ts";
+import { MATCH_TAKES, matchEndingOnsets, matchTakes } from "../../lib/timeline/matchEnding.ts";
 import { ROUND_STEPS } from "../../lib/timeline/roundEnding.ts";
 
 const FEELINGS: Feeling[] = ["champion", "proud", "content", "shrug", "downcast"];
@@ -33,5 +33,13 @@ test("everybody stands still again before the podium goes, and before the match'
   for (let order = 0; order < 4; order++) assert.ok(podiumLands(order) + feelingFor(feelingOf(order, 4)) <= ROUND_STEPS.close);
   const { settled } = matchEndingOnsets(4);
   assert.ok(MATCH_TAKES.winner + feelingFor("champion") <= settled);
-  for (const beside of [1, 2, 3]) assert.ok(MATCH_TAKES.beside + feelingFor(feelingOf(beside, 4)) <= settled);
+  for (const beside of [1, 2, 3]) assert.ok(matchTakes(beside - 1) + feelingFor(feelingOf(beside, 4)) <= settled);
+});
+
+test("whoever shares a place shares its feeling, and the last place there is is downcast however many stand in it", () => {
+  const felt = (places: number[]) => places.map((place) => feelingAt(place, places));
+  assert.deepEqual(felt([1, 2, 3, 3]), ["proud", "content", "downcast", "downcast"]);
+  assert.deepEqual(felt([1, 2, 2, 2]), ["proud", "downcast", "downcast", "downcast"]);
+  assert.deepEqual(felt([1, 2, 2, 4]), ["proud", "content", "content", "downcast"]);
+  assert.deepEqual(felt([1, 1]), ["proud", "proud"]);
 });

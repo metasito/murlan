@@ -50,18 +50,52 @@ export interface PodiumPlace {
   noteUnder: Rect;
 }
 
+/** One player, or partners side by side: how wide each one's frame is, and whether they stand raised over the others. */
+export interface RowGroup { frames: readonly number[]; leads: boolean }
+
+const rowApart = (row: readonly RowGroup[]) => (row.some(({ frames }) => frames.length > 1) ? PODIUM.teamsApart : PODIUM.apart);
+const widest = (row: readonly RowGroup[]) => Math.max(...row.flatMap(({ frames }) => frames));
+const PLATE_H = 2 * PODIUM.plate.padY + PODIUM.plate.name + PODIUM.plate.points;
+const under = (row: readonly RowGroup[]) => widest(row) * PODIUM.medal * PODIUM.hangs + PODIUM.plate.over;
+
+export const rowWide = (row: readonly RowGroup[]): number =>
+  row.reduce((sum, { frames }) => sum + frames.reduce((a, b) => a + b, 0) + (frames.length - 1) * PODIUM.apart, 0) + (row.length - 1) * rowApart(row);
+export const rowTall = (row: readonly RowGroup[]): number => widest(row) * (PODIUM.hat + FRAME_TALL) + 2 * PODIUM.raise + under(row) + PLATE_H;
+
+/** The players of a round's end and of a match's, on one line from `left`, their hats under `top`, each group over its plate. */
+export function layRow(row: readonly RowGroup[], unit: number, left: number, top: number): Pick<PodiumPlace, "stands" | "plates"> {
+  const P = PODIUM;
+  const foot = top + (widest(row) * (P.hat + FRAME_TALL) + P.raise) * unit;
+  const plateY = foot + under(row) * unit;
+  let x = left;
+  const plates: Rect[] = [];
+  const stands = row.map(({ frames, leads }) => {
+    const start = x;
+    const up = leads ? P.raise * unit : 0;
+    const group = frames.map((frame): PodiumStand => {
+      const w = frame * unit;
+      const m = w * P.medal;
+      const at = foot - up;
+      const one = { frame: { x, y: at - w * FRAME_TALL, w, h: w * FRAME_TALL }, medal: { x: x + (w - m) / 2, y: at - m * (1 - P.hangs), w: m, h: m } };
+      x += w + P.apart * unit;
+      return one;
+    });
+    const w = x - P.apart * unit - start;
+    const more = P.plate.wide * unit;
+    plates.push({ x: start - more / 2, y: plateY - up, w: w + more, h: PLATE_H * unit + 2 * up });
+    x += (rowApart(row) - P.apart) * unit;
+    return group;
+  });
+  return { stands, plates };
+}
+
 /** On `cloth`, inside the table's rim. `groups` are how many stand together, in the order the round was finished; the first of the first is its winner. Without the key that takes the table on, not `keyed`, all of the cloth is theirs. */
 export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furniture" | "corners" | "buttons" | "topRow">, cloth: Rect, groups: readonly number[], noteFrom: number, keyed = true): PodiumPlace {
   const { window, frame, furniture, corners, buttons, topRow } = layout;
   const P = PODIUM;
-  const widthOf = (group: number, at: number) => P.frame * (group === 0 && at === 0 ? P.lead : 1);
-  const teams = groups.some((n) => n > 1);
-  const apart = teams ? P.teamsApart : P.apart;
-  const wide = groups.reduce((sum, n, g) => sum + Array.from({ length: n }, (_, i) => widthOf(g, i)).reduce((a, b) => a + b, 0) + (n - 1) * P.apart, 0) + (groups.length - 1) * apart;
-  const lead = P.frame * P.lead;
-  const plateH = 2 * P.plate.padY + P.plate.name + P.plate.points;
-  const under = lead * P.medal * P.hangs + P.plate.over;
-  const tall = lead * (P.hat + FRAME_TALL) + 2 * P.raise + under + plateH;
+  const row = groups.map((n, g) => ({ frames: Array.from({ length: n }, (_, i) => P.frame * (g === 0 && i === 0 ? P.lead : 1)), leads: g === 0 }));
+  const wide = rowWide(row);
+  const tall = rowTall(row);
   const from = { x: cloth.x + P.edge.x * furniture, y: cloth.y + P.edge.y * furniture };
   const floor = Math.min(cloth.y + cloth.h, window.height - frame.surplus - frame.bottomPad);
   const room = { w: cloth.w - 2 * P.edge.x * furniture, h: floor - P.edge.y * furniture - from.y };
@@ -75,27 +109,7 @@ export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furn
   const unit = Math.max(above, Math.min(room.w / wide, (2 * beside) / (wide + P.plate.wide), high(room.h)));
   const free = unit === above ? Math.min(room.h, over) : room.h;
   const top = from.y + Math.max(0, (free - tall * unit) / 2);
-  const foot = top + (lead * (P.hat + FRAME_TALL) + P.raise) * unit;
-  const plateY = foot + under * unit;
-  let x = from.x + (room.w - wide * unit) / 2;
-  const plates: Rect[] = [];
-  const stands = groups.map((n, g) => {
-    const start = x;
-    const group = Array.from({ length: n }, (_, i): PodiumStand => {
-      const w = widthOf(g, i) * unit;
-      const m = w * P.medal;
-      const at = foot - (g === 0 ? P.raise * unit : 0);
-      const one = { frame: { x, y: at - w * FRAME_TALL, w, h: w * FRAME_TALL }, medal: { x: x + (w - m) / 2, y: at - m * (1 - P.hangs), w: m, h: m } };
-      x += w + P.apart * unit;
-      return one;
-    });
-    const w = x - P.apart * unit - start;
-    const more = P.plate.wide * unit;
-    const step = g === 0 ? P.raise * unit : 0;
-    plates.push({ x: start - more / 2, y: plateY - step, w: w + more, h: plateH * unit + 2 * step });
-    x += (apart - P.apart) * unit;
-    return group;
-  });
+  const { stands, plates } = layRow(row, unit, from.x + (room.w - wide * unit) / 2, top);
   const half = Math.min(mid - noteFrom, (corners.reactions?.x ?? window.width - frame.tableRight) - mid) - CLEAR.apart * furniture;
   const glass = Math.min(mid - frame.leftPad, window.width - frame.rightPad - mid) - CLEAR.edge;
   const rowFoot = topRow.y + topRow.h + CLEAR.apart * furniture;

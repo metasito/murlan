@@ -790,7 +790,7 @@ export const MatchEnding = {
   titleFor: 160,
   /** A win's moulded words are stamped down once the frame has landed. */
   stamp: 1020,
-  /** The list and the keys come together, after the word. */
+  /** The others and the keys come together, after the word. */
   row: 1060,
   rowStep: 30,
   rowFor: 280,
@@ -806,9 +806,8 @@ export const MatchEnding = {
   cheerFor: 560,
   /** The gold medal begins to be pressed onto their frame. */
   medal: 1600 - Motion.landing.word.stamp,
-  /** The viewer who lost settles beside them. */
-  beside: 1020,
-  besideFor: 400,
+  /** The longest anybody but the winner takes to show what they feel. */
+  takeFor: 600,
   /** The rating counts up to what the match made of it. */
   rate: 1110,
   rateFor: 490,

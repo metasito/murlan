@@ -69,12 +69,12 @@ import { clockIsActive, keysShown, passKeyOf, type TurnTimerConfig } from "@/com
 import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, type TableA11yOpponent, type TableNews } from "@/components/tableA11y";
 import { TableAnnouncer } from "@/components/table/tableAnnouncer";
 import { pillSays, ScorePill, standingName, standingsSpoken, usePillNeeds } from "@/components/table/scorePill";
-import { BOARD } from "@/components/table/matchBoardModel";
+import { matchStands } from "@/components/table/matchBoardModel";
 import { matchPieces, tableRng, type ParticleEmitter } from "@/components/table/particles";
 import { useRoomMode } from "@/components/roomMode";
 import { useLookUp } from "@/components/table/lookUp";
 import { LeavingRoom, useArrival, useStanding, useTableLit, type Leaving } from "@/components/table/arrival";
-import { MatchBoard, MatchRoom, warmMatchBoard, type MatchBoardActions, type MatchRating, type RowFigures, type Seated } from "@/components/table/matchBoard";
+import { MatchBoard, matchGroups, MatchRoom, warmMatchBoard, type MatchBoardActions, type MatchRating, type RowFigures, type Seated } from "@/components/table/matchBoard";
 import { MedalsWon } from "@/components/table/medalsSlot";
 import { RoundPodium, seatOutOf, standsOf, useMakesWay, usePodium, warmPodium, type Stands } from "@/components/table/roundPodium";
 import { PODIUM_FROM } from "@/components/table/roundPodiumModel";
@@ -626,7 +626,7 @@ export function GameTable({
   const { frame, handCardH } = layout;
   const seated = JSON.stringify(players.map((p): AtTable => ({ name: p.name, type: p.type, vacated: vacatedOf(p), guest: mode === "passAndPlay" })));
   const looks = useMemo(() => figuresAt(JSON.parse(seated) as AtTable[]), [seated]);
-  const seatFigures = useMemo(() => players.map((p, seat): Seated => ({ name: p.name, look: looks[seat], difficulty: botDifficultyOf(p.name) })), [players, looks]);
+  const seatFigures = useMemo(() => players.map((p, seat): Seated => ({ name: p.name, look: looks[seat], difficulty: botDifficultyOf(p.name), mine: p.id === ownId })), [players, looks, ownId]);
   const rowFigures: RowFigures = useMemo(() => {
     const rows: Record<string, Seated[]> = {};
     players.forEach((p, seat) => {
@@ -931,8 +931,9 @@ export function GameTable({
   const effectsOff = useEffectsOff();
   const wonMatch = matchOnTable && matchOutcome === "won";
   const rainPieces = () => {
-    const { box, unit } = layout.matchBoard;
-    effects.current?.emit(matchPieces({ x: box.x + (BOARD.column * unit) / 2, y: box.y + box.h / 2 }, layout.window.width, scale, tableRng()));
+    if (!matchBoard || !pillStandings) return;
+    const { frame } = matchStands(layout.matchBoard, matchGroups(pillStandings.rows, rowFigures, matchBoard.winnerKeys)).stands[0][0];
+    effects.current?.emit(matchPieces({ x: frame.x + frame.w / 2, y: frame.y + frame.h / 2 }, layout.window.width, scale, tableRng()));
   };
   useAnimatedReaction(
     () => matchEnding.clock.value >= FRAME_LANDED,
