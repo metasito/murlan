@@ -88,7 +88,7 @@ interface Finished {
   /** The key that takes the table on is there for this viewer. */
   keyed: boolean;
   cloth: Rect;
-  /** The score pill's left edge, which a note stands short of. */
+  /** The score pill's right edge, which a note keeps clear of. */
   noteFrom: number;
   you: string;
   disconnectedSeats: Record<number, Away["clock"]>;

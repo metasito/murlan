@@ -7,7 +7,7 @@ import { phrasePadX, phrasePlace, reactionPlace } from "../../components/phraseP
 import { chosenRect, heldRect, passaWord, phraseBubble, phraseRect, trayRect } from "../helpers/shownRects.ts";
 import { CARD_W, INDEX_W } from "../../components/cardFaceModel.ts";
 import { chosenLift } from "../../components/handLayout.ts";
-import type { FlyDirection } from "../../components/seatLayout.ts";
+import { CLEAR, type FlyDirection } from "../../components/seatLayout.ts";
 import { TRAY, trayPlace } from "../../components/trayPlace.ts";
 import { phraseSet } from "../../components/phraseSet.ts";
 import { faceWordsWidth } from "../../components/table/noticeWidth.ts";
@@ -281,6 +281,18 @@ describe("a phrase on the table", () => {
     assert.deepEqual(named(false), []);
     assert.deepEqual(named(true), ["bottom"]);
   });
+});
+
+test("a note at a round's end keeps a clear gap to the score pill and to the key across from it", () => {
+  for (const { width, height } of VIEWPORTS)
+    for (const reactions of [false, true]) {
+      const layout = tableLayout({ width, height, insets: { top: 0, bottom: 0, left: 0, right: 0 }, reactions });
+      const { note } = podiumPlace(layout, clothOf(layout.rim), [1, 1, 1, 1], noteFrom(layout));
+      const gap = CLEAR.apart * layout.furniture - 0.01;
+      const until = layout.corners.reactions?.x ?? width - layout.frame.tableRight;
+      assert.ok(note.x - noteFrom(layout) >= gap, `${width}x${height}: ${note.x - noteFrom(layout)} from the pill`);
+      assert.ok(until - note.x - note.w >= gap, `${width}x${height}: ${until - note.x - note.w} from the key across`);
+    }
 });
 
 test("without the key that takes the table on, a round's podium stands in the middle of its cloth, and no smaller", () => {
