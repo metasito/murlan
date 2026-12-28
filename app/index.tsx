@@ -294,10 +294,14 @@ export default function HomeScreen() {
     setRisen(null);
     setChosen(mode);
   };
-  const { flight, trip, passing, homeward, open, enter, dive, whenHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1, (mode) => {
+  const { flight, trip, passing, homeward, open, enter, dive, whenHome: onHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1, (mode) => {
     setRisen(mode);
     setChosen(mode);
   }, turn, useCovered(homeFocused));
+  const whenHome = (press: () => void) =>
+    onHome(() => {
+      if (!settings.isTaken()) press();
+    });
   const left = !!trip || !!passing || settingsVisible || !homeFocused;
   /** 0 where home was left with the opening's logo still on its way: there is one logo, which goes, until the camera comes back. */
   const ownLogo = useOwnedValue(1);
@@ -509,7 +513,7 @@ export default function HomeScreen() {
               onFriends={() => openPage("/(online)/friends")}
               onRanking={() => openPage("/(online)/leaderboard")}
               onRules={() => openPage("/rules")}
-              onSettings={settings.open}
+              onSettings={() => whenHome(settings.open)}
             />
           </Animated.View>
         </Animated.View>
