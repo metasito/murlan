@@ -101,7 +101,7 @@ export const reachesPast = (over: { at: number; reach: number }, under: { at: nu
 
 /** The beaten play's place beside the one that beat it, in shares of a card, and what a hard landing adds to it: out to the left and never up, where the top seat's hand hangs. */
 const BEATEN = { x: 0.3, y: 0.02, deg: 4 };
-const KNOCKED = { x: 0.6, y: 0.05, deg: 8 };
+const KNOCKED = { x: 0.6, y: 0.05, deg: 12 };
 const TURN_PER_CARD = 0.2;
 
 /** `under`: 1 lying beaten; `knock`: how far past that it was struck; `beyond`: `reachesPast` of the play over it, in points. */

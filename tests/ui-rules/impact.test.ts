@@ -7,14 +7,10 @@ import path from "node:path";
 import {
   landWobble,
   LAND_WOBBLE_MS,
-  bombDark,
   playWordPose,
   royalPress,
-  waveLight,
   dustOf,
   knockOf,
-  grooveLight,
-  landingLight,
   landingTier,
   playForce,
   shakeMs,
@@ -23,8 +19,9 @@ import {
   type ImpactTier,
   type PlayForce,
 } from "../../components/impact.ts";
+import type { PlayHeight } from "../../lib/playGrade.ts";
 import { LANDING_PULSES } from "../../lib/device/moments.ts";
-import type { RunGrade } from "../../lib/playGrade.ts";
+import { SHOWS } from "../../components/table/playShow.ts";
 import { Motion } from "../../lib/tokens.ts";
 import { blankComments, blankCommentsAndStrings } from "../helpers/sourceScan.ts";
 
@@ -95,6 +92,9 @@ const bareFlightTimers = (src: string): string[] => [
 ].filter((t) => t.endsWith(": FLIGHT_MS"));
 
 
+/** The most light a play lays on the cloth: under its cards and round them. */
+const shine = (tier: ImpactTier, height: PlayHeight = 0) => (["pile", "cloth"] as const).reduce((sum, part) => sum + Math.max(...SHOWS[tier][height][part].map(([, value]) => value)), 0);
+
 describe("the timer scans", () => {
   test("the call reader takes a timer's delay from the call, never from a comment beside it", () => {
     const planted = blankCommentsAndStrings(
@@ -159,9 +159,23 @@ describe("what a landing earns", () => {
       assert.ok(push(over) > push(under), `${over} shakes no harder than ${under}`);
       assert.ok(shakeMs(over, false, false) >= shakeMs(under, false, false), `${over} is over sooner`);
       assert.ok(dustOf(over) >= dustOf(under), `${over} raises less dust`);
-      assert.ok(landingLight(0, over).opacity > landingLight(0, under).opacity, `${over} is no brighter`);
+      assert.ok(shine(over) > shine(under), `${over} is no brighter`);
       assert.ok(knockOf(over) >= knockOf(under), `${over} knocks less`);
     }
+  });
+
+  test("a higher card of its kind lands harder in everything, and never as hard as the kind it reaches for", () => {
+    const push = (tier: ImpactTier, height: PlayHeight) => Math.max(...Array.from({ length: 700 }, (_, ms) => Math.hypot(tableShake(ms, tier, height).x, tableShake(ms, tier, height).y)));
+    const force = (type: PlayForce, height: PlayHeight) => [push(type, height), dustOf(type, height), shine(type, height), throwHeight(type, height), shakeMs(type, false, false, height)];
+    for (const [type, over, heights] of [["single", "triple", [0, 1, 2, 3]], ["pair", "straight", [0, 1, 2, 3]], ["triple", "royal_straight", [0, 1, 2]], ["straight", "royal_straight", [1, 2, 3]]] as const) {
+      const steps = heights.map((h) => force(type, h));
+      steps.forEach((step, i) => step.forEach((v, k) => {
+        if (i > 0) assert.ok(v >= steps[i - 1][k], `${type} ${heights[i]} is weaker in ${k}`);
+        assert.ok(v <= force(over, 0)[k], `${type} ${heights[i]} outdoes ${over} in ${k}`);
+      }));
+      assert.ok(steps.at(-1)![0] > steps[0][0] && steps.at(-1)![2] > steps[0][2]);
+    }
+    for (const height of [0, 1, 2, 3] as const) assert.deepEqual(force("bomb", height), force("bomb", 0));
   });
 
   // The round rung is `GameState.roundOver` (processPlay: "the round is
@@ -260,78 +274,13 @@ describe("what a landing earns", () => {
   });
 });
 
-describe("the light out of the carved suit", () => {
-  test("a landing breathes: all but still, and gone in a third of a second", () => {
-    for (let ms = 0; ms < 700; ms++) {
-      const { opacity, scale } = landingLight(ms, "pair");
-      assert.ok(opacity <= landingLight(0, "pair").opacity && Math.abs(scale - 1) <= 0.031, `${ms} ms: ${opacity}, ${scale}`);
-    }
-    assert.equal(landingLight(Motion.landing.breath, "pair").opacity, 0);
-  });
-
-  test("a bomb and a royal straight press the whole suit down large, the royal straight larger, and let it fade", () => {
-    for (const tier of ["bomb", "royal_straight"] as const) {
-      let before = { opacity: 1, scale: Infinity };
-      for (let ms = 0; ms < Motion.landing.bombLight; ms++) {
-        const now = landingLight(ms, tier);
-        assert.ok(now.scale <= before.scale && now.scale > 1.3, `${tier}, ${ms} ms: it lifts again`);
-        assert.ok(now.opacity <= before.opacity, `${tier}, ${ms} ms: it brightens again`);
-        before = now;
-      }
-      assert.equal(landingLight(Motion.landing.bombLight, tier).opacity, 0);
-    }
-    assert.ok(landingLight(300, "royal_straight").scale > landingLight(300, "bomb").scale);
-  });
-
-test("every landing lights the carved suit's groove, the stronger the play the brighter, and it is out again in half a second", () => {
-  const order = ["single", "pair", "triple", "straight", "royal_straight", "bomb"] as const;
-  order.forEach((tier, i) => {
-    assert.ok(grooveLight(60, tier).opacity >= 0.6, tier);
-    if (i > 0) assert.ok(grooveLight(0, tier).opacity > grooveLight(0, order[i - 1]).opacity, tier);
-  });
-  for (const tier of ["single", "pair"] as const) assert.equal(grooveLight(200, tier).scale, 1, `${tier}'s light runs in the groove itself`);
-  assert.equal(grooveLight(Motion.landing.groove, "straight").opacity, 0);
-  assert.equal(grooveLight(Motion.landing.bombLight, "bomb").opacity, 0);
-});
-
-test("a run lights the groove from the left as its cards land, a longer one brighter, and the bomb brighter than any", () => {
-  assert.equal(grooveLight(0, "straight", 1).lit, 0);
-  assert.equal(grooveLight(Motion.landing.groove / 2, "straight", 1).lit, 1);
-  assert.equal(grooveLight(0, "bomb").lit, 1);
-  const lights = [grooveLight(0, "straight", 1), grooveLight(0, "straight", 2), grooveLight(0, "straight", 3), grooveLight(0, "bomb")];
-  lights.slice(1).forEach(({ opacity }, i) => assert.ok(opacity > lights[i].opacity, `${i}`));
-});
-
-test("the outline runs over the cloth off a run of seven and up and off a grand play, comes back off one of ten, and is gone before the play's word", () => {
-  const seen = (tier: ImpactTier, run: RunGrade) => Array.from({ length: Motion.landing.word.end }, (_, ms) => waveLight(ms, tier, run)).filter((w) => w.opacity > 0);
-  assert.equal(seen("pair", 0).length + seen("straight", 1).length, 0, "a short run's light stays in its groove");
-  const [long, great, bomb] = [seen("straight", 2), seen("straight", 3), seen("bomb", 0)];
-  const peak = (of: typeof long) => Math.max(...of.map((w) => w.opacity));
-  const reach = (of: typeof long) => Math.max(...of.map((w) => w.scale));
-  assert.ok(peak(long) < peak(great) && peak(great) < peak(bomb));
-  for (const lights of [long, great, bomb]) assert.ok(reach(lights) > 2.9);
-  assert.ok(long.at(-1)!.scale > 2.9, "it runs out at the rim");
-  assert.ok(great.at(-1)!.scale < 1.6, "it comes home");
-  for (const [tier, run] of [["straight", 2], ["straight", 3], ["bomb", 0], ["royal_straight", 1]] as const) assert.equal(waveLight(Motion.landing.royal, tier, run).opacity, 0);
-});
-
-test("a royal straight presses its suit in as large as it is long, longer than a bomb's light stands, and is over with its word", () => {
+describe("a royal straight's suit in the cloth", () => {
+test("a royal straight presses its suit in as large as it is long, stands past the middle of its time, and is over with its word", () => {
   assert.ok(royalPress(200, 8).scale > royalPress(200, 5).scale);
-  assert.ok(royalPress(Motion.landing.bombLight, 5).opacity > 0);
+  assert.ok(royalPress(0.62 * Motion.landing.royal, 5).opacity > 0);
   assert.equal(royalPress(Motion.landing.royal, 13).opacity, 0);
   assert.ok(Motion.landing.royal <= Motion.landing.word.end);
 });
-});
-
-describe("a bomb on the cloth", () => {
-  test("the cloth darkens while the bomb falls, is darkest at contact and clears after it", () => {
-    const contact = 420;
-    const dark = Array.from({ length: contact + Motion.landing.dark.clears + 1 }, (_, ms) => bombDark(ms, contact));
-    assert.equal(dark[0], 0);
-    assert.equal(Math.max(...dark), Motion.landing.dark.peak);
-    assert.equal(dark.indexOf(Motion.landing.dark.peak), contact);
-    assert.equal(dark.at(-1), 0);
-  });
 });
 
 describe("a grand play's word", () => {

@@ -1,13 +1,13 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { alpha, createParticles, landingSpawns, LATE, matchPieces, P, pace, PARTICLE_BUDGET, rgb, spawn, step, STRIDE, type Landed, type Particles } from "../../components/table/particles.ts";
-import { SuitPieces } from "../../lib/tokens.ts";
+import { alpha, createParticles, landingSpawns, LATE, matchPieces, P, pace, PARTICLE_BUDGET, rgb, rimSpawns, spawn, step, STRIDE, type Landed, type Particles } from "../../components/table/particles.ts";
+import { RimLight, SuitPieces } from "../../lib/tokens.ts";
 import type { ImpactTier } from "../../components/impact.ts";
 import { mulberry32 } from "../support/game.ts";
 
 const DT = 1 / 60;
 const DUST = "#C4E8CE";
-const landed = (tier: ImpactTier, cards = 2): Landed => ({ tier, grade: { run: 0, cards, suit: null }, cards, x: 422, y: 175, w: 60 + 30 * (cards - 1), h: 88 });
+const landed = (tier: ImpactTier, cards = 2): Landed => ({ tier, grade: { height: 0, run: 0, cards, suit: null }, cards, x: 422, y: 175, w: 60 + 30 * (cards - 1), h: 88, from: "left", crowned: null, rim: { x: 138, y: 60, w: 576 } });
 const thrown = (tier: ImpactTier, cards?: number, seed = 1) => landingSpawns(landed(tier, cards), DUST, 1, mulberry32(seed));
 
 function trace(seed: number): number[] {
@@ -120,9 +120,37 @@ describe("what a landing throws", () => {
     assert.ok(all.slice(firstDust).every((p) => p.col === DUST));
   });
 
+  test("a straight's light walks along the rim with its cards and not again when the last is down", () => {
+    const run = { ...landed("straight", 5), rim: { x: 134, y: 74, w: 584, h: 400 } };
+    assert.equal(rimSpawns(run, false).length, 0);
+    const walked = rimSpawns(run, false, 240);
+    assert.ok(walked.length > 10 && Math.max(...walked.map((p) => p.delay!)) > 0.4);
+    assert.equal(rimSpawns({ ...run, tier: "bomb" }, false, 240).length, 0);
+    assert.ok(rimSpawns({ ...run, tier: "bomb" }, false).length > 10);
+  });
+
+  test("only a Joker throws pieces of all the single cards, a few of them and all red or gold", () => {
+    const pieces = (height: 0 | 1 | 2 | 3) => landingSpawns({ ...landed("single", 1), grade: { height, run: 0, cards: 1, suit: null } }, DUST, 1, mulberry32(4)).filter((p) => p.shape !== "soft" && p.shape !== "glint");
+    for (const height of [0, 1, 2] as const) assert.equal(pieces(height).length, 0);
+    assert.ok(pieces(3).length >= 4 && pieces(3).length <= 8);
+    assert.ok(pieces(3).every((p) => p.shape === "hearts" || p.shape === "diamonds"));
+  });
+
   test("the fullest moment fits the budget", () => {
     for (const all of [thrown("bomb_on_bomb", 4), matchPieces({ x: 200, y: 180 }, 844, 1, mulberry32(3))]) assert.ok(all.length <= PARTICLE_BUDGET, String(all.length));
   });
+});
+
+test("a high play's light runs along the rim from its thrower, half as many lengths of it on a phone that runs late, and none for whom it troubles", () => {
+  const of = (l: Landed, few = false) => landingSpawns(l, DUST, 1, mulberry32(1), few).filter((p) => p.shape === "glint");
+  const joker: Landed = { ...landed("single", 1), grade: { height: 3, run: 0, cards: 1, suit: null } };
+  const all = of(joker);
+  assert.ok(all.length > 25 && of(joker, true).length <= all.length / 2 + 1);
+  assert.ok(all.every((p) => p.x >= 138 && p.x <= 714 && p.y >= 60));
+  const first = all.reduce((a, b) => (b.delay! < a.delay! ? b : a));
+  assert.ok(first.x < 160, "it sets out beside the player on the left");
+  assert.equal(of({ ...joker, rim: null }).length, 0);
+  assert.equal(of(landed("single", 1)).length, 0);
 });
 
 test("a won match throws its pieces from the winner's frame, then rains the rest from over the window, across all of it", () => {
@@ -137,12 +165,21 @@ test("a won match throws its pieces from the winner's frame, then rains the rest
 
 test("a royal straight throws pieces of its own suit and gold, more and larger off a longer one, and a plain straight none", () => {
   const off = (cards: number, suit: "hearts" | null) =>
-    landingSpawns({ ...landed(suit ? "royal_straight" : "straight", cards), grade: { run: 1, cards, suit } }, DUST, 1, mulberry32(1)).filter((p) => p.shape === "hearts");
+    landingSpawns({ ...landed(suit ? "royal_straight" : "straight", cards), grade: { height: 1, run: 1, cards, suit } }, DUST, 1, mulberry32(1)).filter((p) => p.shape === "hearts");
   const [short, long] = [off(5, "hearts"), off(12, "hearts")];
   assert.ok(short.length >= 12 && long.length > short.length);
   const mean = (of: typeof short) => of.reduce((sum, p) => sum + (p.size ?? 0), 0) / of.length;
   assert.ok(mean(long) > mean(short));
-  assert.equal(new Set(short.map((p) => p.col)).size, 2);
+  assert.equal(new Set(short.map((p) => p.gold)).size, 2);
   assert.equal(off(12, null).length, 0);
-  assert.ok(landingSpawns({ ...landed("royal_straight", 13), grade: { run: 3, cards: 13, suit: "hearts" } }, DUST, 1, mulberry32(2)).length <= PARTICLE_BUDGET);
+  assert.ok(landingSpawns({ ...landed("royal_straight", 13), grade: { height: 3, run: 3, cards: 13, suit: "hearts" } }, DUST, 1, mulberry32(2)).length <= PARTICLE_BUDGET);
+});
+
+test("a round that ends sends its gold along the rim from whoever has won it, but a bomb that ends it keeps its own light", () => {
+  const rim = (l: Partial<Landed>) => landingSpawns({ ...landed("single"), ...l }, "#fff", 1, () => 0.5).filter((s) => s.shape === "glint");
+  const first = (l: Partial<Landed>) => rim(l).reduce((a, b) => ((b.delay ?? 0) < (a.delay ?? 0) ? b : a));
+  assert.equal(rim({ tier: "single" }).length, 0);
+  assert.ok(rim({ tier: "single", crowned: "right" }).every((s) => s.col === RimLight.gold));
+  assert.ok(first({ tier: "single", crowned: "right" }).x > first({ tier: "single", crowned: "left" }).x);
+  assert.deepEqual(rim({ tier: "bomb", crowned: "right" }), rim({ tier: "bomb" }));
 });

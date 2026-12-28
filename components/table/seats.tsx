@@ -28,7 +28,7 @@ import type { DealArrivals } from "./deal";
 import { standsIn } from "./saidActs";
 import { wonBy, type TakenBy } from "./trick";
 import { actAtLanding } from "./figureActModel";
-import { useFigureAct } from "./useFigureAct";
+import { useFigureAct, useGlance } from "./useFigureAct";
 import { NO_LANDING, type LandingSignal } from "./useFlightClock";
 import { useLandingReaction } from "./useLandingReaction";
 import { useClockFade } from "./useClockFade";
@@ -378,12 +378,13 @@ function SeatRing({
     transform: [...evenly(pingScale.value)],
   }));
 
-  const { risen, light } = useRise(lit, keyScale(scale), side, lamps);
+  const { risen, light, named } = useRise(lit, keyScale(scale), side, clock.shown !== null, lamps);
 
   const { t } = useTranslation();
   const u = keyScale(scale);
   const size = seatDisc(scale, side);
   const { style: acting, mood, play } = useFigureAct(side, u);
+  const looking = useGlance(side, u, landing, lamps);
   useLandingReaction(landing, (l) => {
     "worklet";
     const next = actAtLanding(l, seat, holdsOne);
@@ -412,12 +413,12 @@ function SeatRing({
       <Animated.View testID="seat-ring-ping" pointerEvents="none" style={[seatStyles.goldRing, ringAt, pingStyle]} />
       <Animated.View testID="seat-figure" style={[StyleSheet.absoluteFill, risen]}>
       <Animated.View style={[StyleSheet.absoluteFill, acting]}>
-        <Figure name={name} look={look} size={size} stature={SEAT_STATURE[side]} unit={u} mood={mood} out={passed} waits={waits || lit} lit={light} litFrom={side === "left" ? "right" : "left"} testID="seat-disc">
+        <Figure name={name} look={look} size={size} stature={SEAT_STATURE[side]} unit={u} mood={mood} out={passed} waits={waits || lit} lit={light} litFrom={side === "left" ? "right" : "left"} looking={looking} testID="seat-disc">
           {partner && <View testID="seat-partner-rim" pointerEvents="none" style={[seatStyles.partnerRim, { inset: -PARTNER_RIM * u, borderRadius: size / 2 + PARTNER_RIM * u, borderWidth: PARTNER_RIM * u }]} />}
           {/* Shown and hidden, never built: an SVG made anew on every bot's turn is what the move would wait for. */}
-          <View testID="seat-turn-ring" pointerEvents="none" style={[seatStyles.ring, { top: -SEAT_RING * u, left: -SEAT_RING * u, opacity: lit && !clock.shown ? 1 : 0 }]}>
+          <Animated.View testID="seat-turn-ring" pointerEvents="none" style={[seatStyles.ring, { top: -SEAT_RING * u, left: -SEAT_RING * u }, named]}>
             <OpenRing box={ringBox} stroke={RING_STROKE * u} colour={TableLook.gold} />
-          </View>
+          </Animated.View>
           {clock.shown && <CountdownRing size={size} clock={clock.shown} leaving={!countdown} scale={u} fade={clock.opacity} />}
           {away && !clock.shown && <AwayRing key={away.resetKey} {...away} size={size} scale={u} />}
         </Figure>
@@ -437,16 +438,18 @@ function SeatRing({
   );
 }
 
-/** The figure on move stands a little higher and nearer than the rest, in the light of the lamp over it. */
-function useRise(up: boolean, u: number, side: OpponentSide, lamps?: Lamps) {
+/** The figure on move stands a little higher and nearer than the rest, in the light of the lamp over it. Over a table that lamp alone says when: it stays a moment on a seat's last card, and nobody else may be named meanwhile. */
+function useRise(up: boolean, u: number, side: OpponentSide, /** Its clock stands where its ring would. */ timed: boolean, lamps?: Lamps) {
   const reduceMotion = usePrefersReducedMotion();
   const at = useOwnedValue(up ? 1 : 0);
   useEffect(() => {
     at.set(withTiming(up ? 1 : 0, { duration: motionMs("turnLight", reduceMotion), easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never }));
   }, [up, reduceMotion, at]);
-  const risen = useAnimatedStyle(() => ({ transform: [{ translateY: -RISE * u * at.value }, ...evenly(1 + NEARER * at.value)] }));
-  const light = useDerivedValue(() => (lamps ? shines(burning(at.value, lamps.dip.value, lamps.own[side].value), lamps.swell.value) : at.value));
-  return { risen, light };
+  const stands = lamps?.[side] ?? at;
+  const risen = useAnimatedStyle(() => ({ transform: [{ translateY: -RISE * u * stands.value }, ...evenly(1 + NEARER * stands.value)] }));
+  const named = useAnimatedStyle(() => ({ opacity: timed ? 0 : stands.value }));
+  const light = useDerivedValue(() => (lamps ? shines(burning(stands.value, lamps.dip.value, lamps.own[side].value), lamps.swell.value) : stands.value));
+  return { risen, light, named };
 }
 
 /** The last seconds of a seat's turn, on the medal's side away from the table: what stands before the figure is its hand. */

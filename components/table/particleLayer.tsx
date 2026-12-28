@@ -5,59 +5,23 @@ import { StyleSheet } from "react-native";
 import {
   Atlas,
   Canvas,
-  Skia,
-  TileMode,
   useColorBuffer,
+  useImage,
   useRectBuffer,
   useRSXformBuffer,
-  type SkImage,
 } from "@shopify/react-native-skia";
 import { useSharedValue, type FrameInfo, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { useDuring } from "@/lib/motion";
-import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
 import { isBombTier } from "@/components/impact";
-import { burstIdle, createBurstScene, landInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
-import { landedOf, type EffectsProps } from "./effects";
+import { burstIdle, createBurstScene, landInto, lightInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
+import { landedOf, rolledOf, useRoll, type EffectsProps } from "./effects";
 import { PARTICLE_BUDGET } from "./particles";
-import { CELLS, D, DRAW_STRIDE, ENAMEL, pieceFaces, SHEET } from "./particleSprites";
+import { D, DRAW_STRIDE } from "./particleSprites";
+import { PIECES_ART } from "./tableArt";
 import { useLandingReaction } from "./useLandingReaction";
-
-function bakeSheet(): SkImage | null {
-  const surface = Skia.Surface.Make(SHEET.width, SHEET.height);
-  if (!surface) return null;
-  const canvas = surface.getCanvas();
-  const white = Skia.Color("white");
-  const clear = Skia.Color("rgba(255,255,255,0)");
-  for (const cell of CELLS) {
-    const x = cell.x + cell.cx;
-    const y = cell.y + cell.cy;
-    const paint = Skia.Paint();
-    paint.setAntiAlias(true);
-    paint.setColor(white);
-    const path = cell.path && Skia.Path.MakeFromSVGString(cell.path);
-    if (path) {
-      const side = Skia.Paint();
-      side.setAntiAlias(true);
-      paint.setShader(Skia.Shader.MakeLinearGradient({ x: 0, y: -cell.r }, { x: 0, y: cell.r }, ENAMEL.map(([, grey]) => Skia.Color(grey)), ENAMEL.map(([at]) => at), TileMode.Clamp));
-      pieceFaces(cell.r).forEach(({ across, layers }, f) => {
-        for (const { dx, dy, grey } of layers) {
-          canvas.save();
-          canvas.translate(x + dx, y + f * cell.h + dy);
-          canvas.scale(across, 1);
-          if (grey) side.setColor(Skia.Color(grey));
-          canvas.drawPath(path, grey ? side : paint);
-          canvas.restore();
-        }
-      });
-    } else {
-      paint.setShader(Skia.Shader.MakeRadialGradient({ x, y }, cell.r, [white, Skia.Color("rgba(255,255,255,0.45)"), clear], [0, 0.5, 1], TileMode.Clamp));
-      canvas.drawCircle(x, y, cell.r, paint);
-    }
-  }
-  return surface.makeImageSnapshot();
-}
 
 function stepper(scene: SharedValue<BurstScene>) {
   return (frame: FrameInfo): boolean => {
@@ -69,18 +33,19 @@ function stepper(scene: SharedValue<BurstScene>) {
   };
 }
 
-export function ParticleLayer({ ref, scale, dust, landing, layer }: EffectsProps) {
-  const [sheet] = useState(bakeSheet);
+export function ParticleLayer({ ref, scale, rim, dust, landing, falling }: EffectsProps) {
+  const sheet = useImage(PIECES_ART());
   const [initial] = useState(createBurstScene);
   const scene = useSharedValue(initial);
   const reduced = usePrefersReducedMotion();
+  const gentle = useReduceFlashes();
   // The compiler drops a `useCallback` around a worklet.
   const [onFrame] = useState(() => stepper(scene));
   const wake = useDuring(onFrame);
   useLandingReaction(landing, (l) => {
     "worklet";
     if (reduced || l.catchUp) return;
-    const landed = landedOf(l, scale);
+    const landed = landedOf(l, scale, gentle ? null : rim);
     scene.modify((v) => {
       "worklet";
       landInto(v, landed, dust, scale, Math.random);
@@ -88,6 +53,18 @@ export function ParticleLayer({ ref, scale, dust, landing, layer }: EffectsProps
     }, true);
     wake();
     if (isBombTier(l.tier)) scheduleOnRN(traceOnset, "moment", "bombFx");
+  });
+
+  useRoll(falling, (f) => {
+    "worklet";
+    if (reduced || gentle) return;
+    const rolled = rolledOf(f, rim);
+    scene.modify((v) => {
+      "worklet";
+      lightInto(v, rolled, f.rollMs);
+      return v;
+    }, true);
+    wake();
   });
 
   useTraceSource("live", useCallback(() => scene.value.s.live, [scene]));
@@ -103,7 +80,16 @@ export function ParticleLayer({ ref, scale, dust, landing, layer }: EffectsProps
       }, true);
       wake();
     },
-  }), [scene, reduced, wake]);
+    cue(tier, from) {
+      if (reduced || gentle) return;
+      scene.modify((v) => {
+        "worklet";
+        lightInto(v, { tier, from, rim, grade: { height: 0, suit: null } });
+        return v;
+      }, true);
+      wake();
+    },
+  }), [scene, reduced, gentle, rim, wake]);
 
   const sprites = useRectBuffer(PARTICLE_BUDGET, (r, i) => {
     "worklet";
@@ -130,7 +116,7 @@ export function ParticleLayer({ ref, scale, dust, landing, layer }: EffectsProps
 
   if (!sheet) return null;
   return (
-    <Canvas style={[StyleSheet.absoluteFill, { zIndex: layer }]} pointerEvents="none" testID="particles">
+    <Canvas style={StyleSheet.absoluteFill} pointerEvents="none" testID="particles">
       <Atlas image={sheet} sprites={sprites} transforms={transforms} colors={colors} colorBlendMode="modulate" />
     </Canvas>
   );

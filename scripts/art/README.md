@@ -49,6 +49,7 @@ can change. The icon's own layers were set by hand from `mark`, `hat.webp` and a
 | Script | Makes | Command |
 | --- | --- | --- |
 | `table/cloth.py`, `table/finish.py` | `table/cloth_*`, `table/sharp/*`, `table/lamp_*`, `table/sample_*` | in the head of `table/cloth.py` |
+| `table/pieces.py`, `table/finish.py pieces` | `table/pieces` | in the head of `table/pieces.py` |
 | `cards/crowned.py`, `cards/finish.py` | `cards/figures/*`: the courts, aces and jokers, laid on their faces by `scripts/bake-card-art.mjs` | in the head of `cards/crowned.py` |
 | `cards/lacquer.mjs`, `cards/lacquer.py` | `cards/lacquer.webp`: every rank and suit as raised lacquer, for the same bake | in the head of `cards/lacquer.py` |
 | `back_hat*.webp` | the hat on the cards' backs | inputs, drawn by hand |

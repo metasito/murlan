@@ -40,7 +40,7 @@ const SEAT_LIGHT = { w: 460, h: 360, toCloth: 42, toHand: 36, up: 6 };
 const HAND_LIGHT = { w: 680, h: 236, up: 54 };
 const CLOTH_WORD_H = 39;
 /** A grand play's word, in points of the furniture: as tall as its name's length lets it be. */
-export const PLAY_WORD = { h: 66, w: 300 };
+export const PLAY_WORD = { h: 50, w: 236 };
 /** The top row's foot under the table's top line, in points of the furniture. */
 const TOP_ROW_FOOT = 38;
 /** The widest hand a table deals, which the pile stands high enough above for a chosen card to rise its whole lift (3 seats: 54 cards split three ways). */

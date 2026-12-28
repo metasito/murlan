@@ -57,6 +57,9 @@ export const TABLE_COPIES: Record<TableFeltId, Record<ClothCopy, () => number>> 
   },
 };
 
+/** What the effects throw and lay: every sprite of theirs, on one sheet (particleSprites.ts). */
+export const PIECES_ART = () => require("../../assets/images/table/pieces.webp") as number;
+
 /** The light of the carved suit, in each cloth's own. */
 export const SUIT_LIGHT_ART: Record<TableFeltId, () => number> = {
   verde: () => require("../../assets/images/table/light_suit_verde.webp") as number,
@@ -90,16 +93,13 @@ export const GLINT_ART = { art: () => require("../../assets/images/table/lamp_gl
 /** The lamps' pictures, each once. */
 const lampPictures = (): number[] => [...new Set([...Object.values(LAMP_ART).flatMap(({ shade, edges }) => [shade, ...edges]), GLINT_ART].map(({ art }) => art()))];
 
-/** A royal straight's own suit: laid into the cloth in its colour, and its outline in gold; each picture as large as the carved suit's light. */
-export const ROYAL_SUIT_ART: Record<Suit, { inlay: () => number; outline: () => number }> = {
-  spades: { inlay: () => require("../../assets/images/table/royal_spades.webp") as number, outline: () => require("../../assets/images/table/outline_spades.webp") as number },
-  hearts: { inlay: () => require("../../assets/images/table/royal_hearts.webp") as number, outline: () => require("../../assets/images/table/outline_hearts.webp") as number },
-  clubs: { inlay: () => require("../../assets/images/table/royal_clubs.webp") as number, outline: () => require("../../assets/images/table/outline_clubs.webp") as number },
-  diamonds: { inlay: () => require("../../assets/images/table/royal_diamonds.webp") as number, outline: () => require("../../assets/images/table/outline_diamonds.webp") as number },
+/** A royal straight's own suit: laid into the cloth in its colour, in a picture as large as the carved suit's light. */
+export const ROYAL_SUIT_ART: Record<Suit, () => number> = {
+  spades: () => require("../../assets/images/table/royal_spades.webp") as number,
+  hearts: () => require("../../assets/images/table/royal_hearts.webp") as number,
+  clubs: () => require("../../assets/images/table/royal_clubs.webp") as number,
+  diamonds: () => require("../../assets/images/table/royal_diamonds.webp") as number,
 };
-
-/** The carved suit's groove with light in it, on every cloth. */
-export const GROOVE_ART = () => require("../../assets/images/table/light_groove.webp") as number;
 
 /** A moulded word, and its width in shares of its height. */
 export interface WordArt { art: () => number; aspect: number }
@@ -133,13 +133,13 @@ export const RUN_COUNT_ART: Record<number, WordArt> = {
 
 /** What the rarer plays are drawn from, to be fetched once the table is up. */
 export const playPictures = (locale: Locale): number[] =>
-  [...Object.values(RUN_COUNT_ART), ...Object.values(LONG_RUN_ART[locale])].map(({ art }) => art()).concat(Object.values(ROYAL_SUIT_ART).flatMap(({ inlay, outline }) => [inlay(), outline()]));
+  [...Object.values(RUN_COUNT_ART), ...Object.values(LONG_RUN_ART[locale])].map(({ art }) => art()).concat(Object.values(ROYAL_SUIT_ART).map((art) => art()));
 
 /** What a table on one of these cloths is drawn from, to be fetched before it opens. */
 export const tablePictures = (cloths: readonly TableFeltId[], locale: Locale): number[] => [
   ...cloths.flatMap((id) => [TABLE_COPIES[id].whole(), SUIT_LIGHT_ART[id]()]),
   ...lampPictures(),
-  GROOVE_ART(),
+  PIECES_ART(),
   BOMB_ART[locale].art(),
   ROYAL_ART[locale].art(),
 ];
