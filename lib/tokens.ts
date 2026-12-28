@@ -725,7 +725,7 @@ export const Motion = {
   /** The turn's light on its way to the next seat, with the ring and the bar; at once under reduced motion. */
   turnLight: 280,
   /** The viewer's lamp passing once over the hand's lacquer as it comes up. */
-  handGlint: 560,
+  handGlint: 680,
   /** The seat's light spreading as its player comes down to one card, once. */
   lastCard: 600,
   /** The hand growing into its turn: the mockup's `.12s`. Off the ladder, a tap's length that travels; at once under reduced motion. */

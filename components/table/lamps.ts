@@ -53,7 +53,7 @@ export function useLamps(on: FlyDirection | null, /** The seats that hold one ca
     const over = (share: number) => ({ duration: Motion.lastCard * share, easing: GLOWS, reduceMotion: ReduceMotion.Never });
     stays.set(1);
     stays.set(withTiming(0, { duration: Motion.lastCard, reduceMotion: ReduceMotion.Never }));
-    swell.set(withSequence(withTiming(LAST_SWELL, over(0.3)), withTiming(0, over(0.7))));
+    swell.set(withSequence(withTiming(LAST_SWELL, over(0.45)), withTiming(0, over(0.55))));
   }, [lasts, lastOn, reduceMotion, stays, swell]);
   useEffect(() => next.set({ on, ms: motionMs("turnLight", reduceMotion) }), [on, reduceMotion, next]);
   useAnimatedReaction(

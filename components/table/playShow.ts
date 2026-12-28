@@ -81,17 +81,17 @@ const BACK = { fromMs: 420, stepMs: 100, upMs: 120, holdMs: 180, outMs: 260 };
 const bomb = show({
   leadMs: 380, endMs: 1240,
   dip: [[-380, 0], [-85, 1, "in"], [600, 1], [900, 0, "out"]],
-  swell: [[-16, 0], [0, 0.5], [30, 0.8, "out"], [170, 0.34, "cools"], [214, 0.55, "out"], [640, 0, "cools"]],
+  swell: [[-16, 0], [0, 0.5], [30, 0.8, "out"], [170, 0.34, "inOut"], [214, 0.55, "out"], [640, 0, "cools"]],
   pile: [[-16, 0], [0, 0.6], [30, 1, "out"], [490, 0, "cools"]],
-  cloth: [[-16, 0], [0, 0.45], [40, 0.9, "out"], [170, 0.5, "cools"], [214, 0.68, "out"], [620, 0, "cools"]],
+  cloth: [[-16, 0], [0, 0.45], [40, 0.9, "out"], [170, 0.5, "inOut"], [214, 0.68, "out"], [620, 0, "cools"]],
   rim: [run("hit", 1, 170, 1, { fromMs: 0, staysMs: 430 })],
   back: BACK,
 });
 const bombOnBomb = show({
   ...bomb, endMs: 1400,
   dip: [[-380, 0], [-85, 1, "in"], [740, 1], [1040, 0, "out"]],
-  swell: [[-16, 0], [0, 0.6], [30, 1, "out"], [170, 0.4, "cools"], [214, 0.8, "out"], [760, 0, "cools"]],
-  cloth: [[-16, 0], [0, 0.5], [40, 1, "out"], [170, 0.55, "cools"], [214, 0.85, "out"], [760, 0, "cools"]],
+  swell: [[-16, 0], [0, 0.6], [30, 1, "out"], [170, 0.4, "inOut"], [214, 0.8, "out"], [760, 0, "cools"]],
+  cloth: [[-16, 0], [0, 0.5], [40, 1, "out"], [170, 0.55, "inOut"], [214, 0.85, "out"], [760, 0, "cools"]],
   rim: [run("hit", 1, 150, 1, { fromMs: 0, staysMs: 430 }), run("hit", 1, 210, 1, { metal: "gold", fromMs: 194, staysMs: 560 })],
   back: { ...BACK, fromMs: 560 },
 });
