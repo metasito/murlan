@@ -175,7 +175,7 @@ export function warmCardArt(fourColour: boolean): void {
     Asset.loadAsync(art).catch(() => undefined);
     return;
   }
-  // The web's `Image` draws nothing on its first render for a picture its own loader has not had. A few at a time: all of them at once hold up a frame.
+  // A picture the browser has not fetched yet is a hole in its first frame. A few at a time: all of them at once hold up a frame.
   const few = Array.from({ length: Math.ceil(art.length / WARM_AT_ONCE) }, (_, i) => art.slice(i * WARM_AT_ONCE, (i + 1) * WARM_AT_ONCE));
   void fetchInTurn(few, () => true);
 }
