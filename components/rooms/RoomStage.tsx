@@ -23,6 +23,7 @@ import { a11yHidden } from "@/lib/a11y";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import type { UiFeedbackKind } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
+import { clipOverflow } from "@/lib/platform";
 import { useInFront } from "@/lib/useInFront";
 import { Enamel, Font, FontSize, IconSize, Menu, Spacing, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { along, mix } from "@/lib/timeline/easing";
@@ -207,7 +208,7 @@ export function RoomStage({
     <RoomModeProvider mode={mode}>
       <FlightProvider value={flight}>
         <LeavingProvider mode={mode} stands={!flight && tall === 1}>
-        <View style={styles.wholeRoom}>
+        <View style={[styles.wholeRoom, clipOverflow]}>
           <Inside mode={mode} flight={flight} />
           <View testID="room-things" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
           <TallRoom by={tall} height={height}>

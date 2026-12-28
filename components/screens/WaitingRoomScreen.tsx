@@ -280,7 +280,7 @@ export function WaitingRoomScreen() {
   const botsGap = (narrow ? BOTS_GAP.over : BOTS_GAP.beside) * k;
 
   return (
-    <RoomScreen>
+    <RoomScreen mode={mode}>
       <RoomStage mode={mode} layout={layout} title={t(dealsItself ? "quickmatch.title" : "onlineLobby.title")} backLabel={t("room.leaveA11yLabel")} action={action} onBack={handleLeave}>
         <View testID="room-body" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
           <RoomSeatList
