@@ -86,7 +86,7 @@ test.describe("the opponents' hands", () => {
     expect(Object.keys(by).sort()).toEqual(["left", "right", "top"]);
     expect(Math.abs(centre(by.top.box).x - by.top.ring.x), "the top hand is centred on its ring").toBeLessThanOrEqual(1);
     for (const { side, box, ring } of first.hands) {
-      const disc = seatDisc(tableScale(VIEWPORT), side);
+      const disc = seatDisc(tableScale(VIEWPORT));
       expect(Math.abs(centre(box).x - ring.x), `the ${side} hand is held before its own medal`).toBeLessThan(disc / 8);
       expect(box.top - ring.y, `the ${side} hand leaves its figure's eyes free`).toBeGreaterThan(0.18 * disc);
       expect(box.top - ring.y, `the ${side} hand covers its figure's collar`).toBeLessThan(0.5 * disc);

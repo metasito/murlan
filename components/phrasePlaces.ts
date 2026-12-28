@@ -7,7 +7,7 @@
 import { CARD_H } from "./cardFaceModel.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import type { Align } from "./flexAlign.ts";
-import { OWN_WORDS_OFF, phraseSet, REACTION_LEAST } from "./phraseSet.ts";
+import { lapsKey, OWN_WORDS_OFF, ownWordsH, phraseSet, REACTION_LEAST } from "./phraseSet.ts";
 import { figureReach, keyScale, pastPhone, SEAT_LINE, type FlyDirection } from "./seatLayout.ts";
 import { BOARD_OVER } from "./table/matchBoardModel.ts";
 import { PODIUM } from "./table/roundPodiumModel.ts";
@@ -40,21 +40,24 @@ const BOARD_ORDER: readonly FlyDirection[] = ["bottom", "left", "top", "right"];
 
 /** How far in from a side seat's middle its figure and its hand reach over the cloth. */
 const sideIn = ({ scale }: Pick<TableLayout, "scale">) => Math.max(drawnFanBounds(scale).sideReach, figureReach(scale, "left").half) + Spacing.xs;
-/** How far the pile reaches from its middle, up and down. */
+/** How far the pile reaches from its middle, up and down; a wide one, which alone comes near a side seat, lies smaller and turns its ends more. */
 const pileHalf = (scale: number) => CARD_H(scale * pileScale(1)) / 2 + PILE_TILT_OUT * scale;
-const topHalf = (scale: number) => drawnFanBounds(scale).topW / 2 + Spacing.xs;
+const wideHalf = (scale: number) => CARD_H(scale * pileScale(WIDE.cards)) / 2 + WIDE.tiltOut * scale;
+const WIDE = { cards: 13, tiltOut: 4.2 };
+const topHalf = ({ stands }: Pick<TableLayout, "stands">) => drawnFanBounds(stands.top).topW / 2 + Spacing.xs;
 
 /** How far a tilted end card of the widest hand reaches out of the window the hand is drawn in, at most, in points of the furniture. */
 const HAND_TILT = 6.5;
 /** Which side of what the viewer says their hand is on: PASSA is on the other. */
 const handSide = ({ buttons, anchors }: TableLayout) => (buttons.passa.x < anchors.bottom.x ? "right" : "left");
-/** The corner over PASSA, between a side seat's marks and the first card of the hand, where no card of theirs ever rises; a watcher's table has no key there. */
+/** The corner over PASSA, between a side seat's marks and the first card of the hand, where no card of theirs ever rises, and a low one with the bare top of the key; a watcher's table has no key there. */
 function ownRoom(layout: TableLayout, watching: boolean): Rect {
-  const { anchors, buttons, frame, handWindow, furniture: u, window } = layout;
-  const y = anchors.left.y + (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u;
-  const foot = watching ? window.height - frame.bottomPad : buttons.passa.y;
+  const { anchors, buttons, frame, handWindow, furniture: u, scale, window } = layout;
+  const y = anchors.left.y + (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u + OWN_WORDS_OFF.over;
+  const over = (watching ? window.height - frame.bottomPad : buttons.passa.y) - OWN_WORDS_OFF.under;
+  const foot = watching ? over : Math.max(over, Math.min(buttons.passa.y + lapsKey(scale), y + ownWordsH(scale)));
   const [x0, x1] = handSide(layout) === "right" ? [frame.leftPad, handWindow.x - HAND_TILT * u] : [handWindow.x + handWindow.w + HAND_TILT * u, window.width - frame.rightPad];
-  return { x: x0, y: y + OWN_WORDS_OFF.over, w: x1 - x0, h: foot - y - OWN_WORDS_OFF.over - OWN_WORDS_OFF.under };
+  return { x: x0, y, w: x1 - x0, h: foot - y };
 }
 
 export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: TableStage, watching: boolean): PhrasePlace {
@@ -91,7 +94,7 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
     const mid = anchors.top.x;
     if (dir === "top") {
       const x = anchors.left.x + inboard;
-      return { room: { x, y: topY, w: mid - topHalf(scale) - PHRASE_TAIL - x, h: sidesY - Spacing.xxs - topY }, across: "flex-end", down: "flex-start", named: null, tail: "right", ...set };
+      return { room: { x, y: topY, w: mid - topHalf(layout) - PHRASE_TAIL - x, h: sidesY - Spacing.xxs - topY }, across: "flex-end", down: "flex-start", named: null, tail: "right", ...set };
     }
     const w = mid - gap - anchors.left.x - inboard;
     return dir === "left"
@@ -99,10 +102,10 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
       : { room: { x: anchors.right.x - inboard - w, y: sidesY, w, h: lineH }, across: "flex-end", down: "center", named: null, tail: "right", ...set };
   }
 
-  // One line stands clear of PASSA; two stand in a low corner by the air round them.
+  // One line stands clear of PASSA; two stand in a low corner by the air round them, over the key's bare top.
   const room = ownRoom(layout, watching);
   const air = Math.max(0, Math.min(padY, (room.h - 2 * lineHeight) / 2));
-  return { room, across: handSide(layout) === "right" ? "flex-end" : "flex-start", down: "center", named: watching ? "over" : null, tail: null, padX: Spacing.xs, padY: air, grows: 1 };
+  return { room, across: handSide(layout) === "right" ? "flex-end" : "flex-start", down: !watching && room.y + room.h > layout.buttons.passa.y ? "flex-start" : "center", named: watching ? "over" : null, tail: null, padX: Spacing.xs, padY: air, grows: 1 };
 }
 
 export interface ReactionPlace {
@@ -125,13 +128,15 @@ const FROM = { bottom: { x: 0, y: 0.3 }, top: { x: 0.3, y: -0.1 }, left: { x: -0
 export function reactionPlace(layout: TableLayout, dir: FlyDirection, stage: TableStage, watching: boolean, stand?: Rect): ReactionPlace {
   const { scale, anchors, topRow } = layout;
   const leftX = anchors.left.x + sideIn(layout);
-  const reach = pileHalf(scale) + Spacing.xxs;
-  const most = Math.max(REACTION_LEAST, Math.min(REACTION.size * pastPhone(scale), REACTION.ofCloth * (anchors.top.x - topHalf(scale) - leftX)));
-  // Level with the face, or over the widest pile where that comes this far, and there no taller than keeps it beside the medal and leaves a line of the top seat's its place.
-  const beside = leftX + most < anchors.pile.x - layout.frame.fieldRoomW / 2 - PILE_TILT_OUT * scale;
+  const reach = wideHalf(scale) + Spacing.xxs;
+  const most = Math.max(REACTION_LEAST, Math.min(REACTION.size * pastPhone(scale), REACTION.ofCloth * (anchors.top.x - topHalf(layout) - leftX)));
+  // Level with the face, or over the widest pile where that comes this far, and there no taller than keeps it beside the medal and leaves a line of the top seat's its place: whichever leaves it larger.
+  const between = anchors.pile.x - layout.frame.fieldRoomW / 2 - PILE_TILT_OUT * scale - leftX;
   const top = phrasePlace(layout, "top", "play", false).room;
   const { lineHeight, padY } = phraseSet(scale);
-  const size = beside ? most : Math.max(REACTION_LEAST, Math.min(most, 2 * (anchors.pile.y - pileHalf(scale) - anchors.left.y) + layout.seats.left.h, anchors.pile.y - reach - top.y - lineHeight - 2 * padY - Spacing.xxs));
+  const over = Math.min(most, 2 * (anchors.pile.y - wideHalf(scale) - anchors.left.y) + layout.seats.left.h, anchors.pile.y - reach - top.y - lineHeight - 2 * padY - Spacing.xxs);
+  const beside = between > most || between > Math.max(REACTION_LEAST, over);
+  const size = beside ? Math.min(most, between) : Math.max(REACTION_LEAST, over);
   if (stage === "board") {
     const { room } = phrasePlace(layout, dir, stage, watching);
     const fits = Math.min(size, room.h - REACTION.name);
@@ -144,16 +149,15 @@ export function reactionPlace(layout: TableLayout, dir: FlyDirection, stage: Tab
   }
   if (dir === "bottom") {
     const room = ownRoom(layout, watching);
-    // In a low corner it reaches over the edge of PASSA, which takes no less of a tap for it.
     const fits = Math.max(REACTION_LEAST, Math.min(size, room.h - (watching ? REACTION.name : 0)));
     return { x: handSide(layout) === "right" ? room.x + room.w - fits : room.x, y: room.y + (watching ? 0 : Math.max(0, room.h - fits)), size: fits, named: watching ? "under" : null, from: FROM.bottom };
   }
-  const level = beside ? anchors.left.y - size / 2 : Math.min(anchors.left.y - size / 2, anchors.pile.y - pileHalf(scale) - size);
+  const level = beside ? anchors.left.y - size / 2 : Math.min(anchors.left.y - size / 2, anchors.pile.y - wideHalf(scale) - size);
   // The right seat's stands under the table's sentence, and is smaller where that leaves it less over the pile.
   const said = layout.sentence.y + layout.sentence.h + 1;
   const rightSize = beside ? size : Math.max(REACTION_LEAST, Math.min(size, anchors.pile.y - reach - said));
   const at = {
-    top: { x: anchors.top.x - topHalf(scale) - size, y: topRow.y + topRow.h },
+    top: { x: anchors.top.x - topHalf(layout) - size, y: topRow.y + topRow.h },
     left: { x: leftX, y: level },
     right: { x: anchors.right.x - sideIn(layout) - rightSize, y: Math.max(level, said) },
   }[dir];

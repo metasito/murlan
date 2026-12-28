@@ -69,7 +69,7 @@ test("at the peak of every beat a hand keeps the table's rules", () => {
             const drawn = { rects: { ...table.rects }, cards: { ...table.cards } };
             for (const [side, name] of SIDES) {
               const { pile } = layout.anchors;
-              const moved = fanCorners(layout.seatPoint(side), side, cards, layout.scale, pose).map((card) => card.map(([x, y]) => [pile.x + x, pile.y + y] as const));
+              const moved = fanCorners(layout.seatPoint(side), side, cards, layout.stands[side], pose).map((card) => card.map(([x, y]) => [pile.x + x, pile.y + y] as const));
               const [xs, ys] = [0, 1].map((axis) => moved.flat().map((p) => p[axis]!));
               drawn.cards[name] = moved;
               drawn.rects[name] = { x: Math.min(...xs!), y: Math.min(...ys!), w: Math.max(...xs!) - Math.min(...xs!), h: Math.max(...ys!) - Math.min(...ys!) };

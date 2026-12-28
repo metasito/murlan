@@ -7,10 +7,11 @@ import { aligned } from "../../components/flexAlign.ts";
 import { layoutHandRow } from "../../components/handLayout.ts";
 import { PHRASE_TAIL, phrasePlace } from "../../components/phrasePlaces.ts";
 import { phraseSet } from "../../components/phraseSet.ts";
-import type { FlyDirection, OpponentSide } from "../../components/seatLayout.ts";
-import { faceWordsWidth, type NoticeLocale } from "../../components/table/noticeWidth.ts";
+import { KEY_BORDER, type FlyDirection, type OpponentSide } from "../../components/seatLayout.ts";
+import { faceWordsWidth, keyLabelSize, keySubLine, keySubSize, type NoticeLocale } from "../../components/table/noticeWidth.ts";
 import type { Rect, TableLayout, TableStage } from "../../components/tableLayout.ts";
 import { trayPlace } from "../../components/trayPlace.ts";
+import { Spacing } from "../../lib/tokens.ts";
 import { SUPPORTED_LOCALES, translate } from "../../shared/i18n.ts";
 import { PHRASES, type Phrase } from "../../shared/reactions.ts";
 
@@ -46,6 +47,17 @@ export function phraseBubble(layout: TableLayout, dir: FlyDirection, stage: Tabl
   return { box: { x: aligned(across, room.x, room.w, w), y: aligned(down, room.y, room.h, h), w, h }, lines: lines.length, room, breaksAWord: w > room.w + 1e-6 };
 }
 
+/** Where PASSA's word begins, under its bare top: its capitals, over the line under it. */
+export function passaWord({ buttons: { passa }, scale }: TableLayout, locale: NoticeLocale): number {
+  const size = keyLabelSize(translate(locale, "gameTable.passLabel"), passa.w, scale);
+  const under = translate(locale, "gameTable.passStands");
+  const wide = faceWordsWidth("regular", { size: keySubSize(scale), tracking: 0, upper: false }, locale, under);
+  const words = LINE * size + Spacing.xxs + Math.ceil(wide / (passa.w - 2 * KEY_BORDER)) * keySubLine(scale);
+  return passa.y + (passa.h - words) / 2 + ((LINE - CAPS) / 2) * size;
+}
+/** Of the keys' type: a line's height and its capitals', in its own size. */
+const [LINE, CAPS] = [1.2, 0.72];
+
 /** The most a seat's phrase takes, whichever it is and in whichever language, its tail included. */
 export function phraseRect(layout: TableLayout, dir: FlyDirection, stage: TableStage = "play", watching = false): Rect {
   const { tail } = phrasePlace(layout, dir, stage, watching);
@@ -58,7 +70,7 @@ const POSES: readonly HandPose[] = [REST, { lift: 1, low: 0 }, { lift: 0, low: 1
 export function heldRect(layout: TableLayout, side: OpponentSide, cards?: number): Rect {
   const counts = cards === undefined ? Array.from({ length: 18 }, (_, i) => i + 1) : [cards];
   const { x, y } = layout.anchors.pile;
-  const corners = POSES.flatMap((pose) => counts.flatMap((n) => fanCorners(layout.seatPoint(side), side, n, layout.scale, pose).flat()));
+  const corners = POSES.flatMap((pose) => counts.flatMap((n) => fanCorners(layout.seatPoint(side), side, n, layout.stands[side], pose).flat()));
   return cover(corners.map(([dx, dy]) => [x + dx, y + dy] as const));
 }
 
