@@ -2,16 +2,17 @@
 import { afterEach, beforeEach, expect, it, jest } from "@jest/globals";
 import { act, render } from "@testing-library/react-native";
 import { useEffect } from "react";
-import { useSharedValue, type SharedValue } from "react-native-reanimated";
+import type { SharedValue } from "react-native-reanimated";
 import { fromTable } from "@/components/table/leftTable";
 import { useLookUp } from "@/components/table/lookUp";
+import { useRoundEnding } from "@/components/table/useRoundEnding";
 import { MATCH_BACK, matchRoom } from "@/lib/timeline/matchEnding";
 
 let ending: SharedValue<number>;
-function Table({ inRoom = false }: { inRoom?: boolean }) {
-  const clock = useSharedValue(-1);
+function Table({ ended = false, landed = null }: { ended?: boolean; landed?: number | null }) {
+  const { clock } = useRoundEnding({ ended, landed, match: true, pileEmpty: false });
   useEffect(() => void (ending = clock), [clock]);
-  useLookUp(clock, inRoom);
+  useLookUp(clock, ended);
   return null;
 }
 const pass = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
@@ -43,5 +44,18 @@ it("still gives the seat up when the table goes by itself on the way", async () 
   const leave = jest.fn();
   await act(async () => fromTable(leave));
   await table.unmount();
+  expect(leave).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ["the match ends", { ended: true }],
+  ["the throw that ended it lands", { ended: true, landed: 0 }],
+])("is still left when %s on the way", async (_, over) => {
+  const table = await render(<Table />);
+  const leave = jest.fn();
+  await act(async () => fromTable(leave));
+  await pass(MATCH_BACK.ms / 2);
+  await table.rerender(<Table {...over} />);
+  await pass(2 * MATCH_BACK.ms);
   expect(leave).toHaveBeenCalledTimes(1);
 });
