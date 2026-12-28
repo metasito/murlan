@@ -9,6 +9,7 @@ import { useTranslation } from "@/lib/i18n";
 import { FontSize, IconSize, Reading, TableLook } from "@/lib/theme";
 import { BoardButton } from "../matchBoard";
 import { ClothSlab, LineSlab } from "../ClothSlab";
+import { CLOTH_SLAB } from "../clothSlabModel";
 import type { ConnectionNote } from "../connectionNote";
 
 export type EndMatchVoteNote = { voted: boolean; votes: number; total: number; onPress: () => void };
@@ -17,13 +18,13 @@ export type LeftTableNote = { reclaiming: boolean; onReclaim: () => void; onLeav
 
 type OnCloth = { at: Rect; scale: number; veil?: AccessibilityProps };
 
-/** The viewer's own link is down: over a table that has lost its colour, with the one way back once it has given up by itself. */
+/** The viewer's own link is down: over a table that has lost its colour, with the one way back once it has given up by itself. It stands under the pile, which is what there is to answer. */
 export function LinkDown({ note, ...on }: OnCloth & { note: ConnectionNote }) {
   const { action, state, text } = note;
   const { scale } = on;
   return (
-    <ClothSlab {...on} testID="link-down" lead={<Ionicons name={state === "reconnecting" ? "refresh-outline" : "wifi-outline"} size={tableFontSize(IconSize.l, scale)} color={TableLook.ivory} {...a11yHidden()} />} sentence={text}>
-      {action && <BoardButton primary testID="btn-retry" label={action.label} a11yLabel={`${text}, ${action.label}`} onPress={action.onPress} unit={on.scale} live />}
+    <ClothSlab {...on} low testID="link-down" lead={<Ionicons name={state === "reconnecting" ? "refresh-outline" : "wifi-outline"} size={tableFontSize(IconSize.l, scale)} color={TableLook.ivory} {...a11yHidden()} />} sentence={text}>
+      {action && <BoardButton primary testID="btn-retry" label={action.label} a11yLabel={`${text}, ${action.label}`} onPress={action.onPress} unit={CLOTH_SLAB.lowKey * scale} live />}
     </ClothSlab>
   );
 }

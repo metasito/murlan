@@ -1359,7 +1359,7 @@ export function GameTable({
         {(linkDown || wayBack) && (
           <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: Layer.slab }]}>
             {linkDown ? (
-              <LinkDown key={linkDown.state} note={linkDown} at={layout.slab} scale={furniture} veil={behindVeil} />
+              <LinkDown key={linkDown.state} note={linkDown} at={layout.noteRoom.play} scale={furniture} veil={behindVeil} />
             ) : (
               wayBack && <LeftTable {...wayBack} at={layout.slab} scale={furniture} veil={behindVeil} />
             )}
