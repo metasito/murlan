@@ -38,13 +38,22 @@ function landedWord({ tier, grade }: LandingSignal): Stamped | null {
   return isBombTier(tier) ? "bomb" : tier === "royal_straight" ? tier : grade.run >= 2 ? grade.cards : null;
 }
 
+/** The milliseconds of the word a landing stamps. */
+export function usePlayWordClock(landing: SharedValue<LandingSignal>) {
+  return useLandingClock(landing, WORD_FOR, (l) => {
+    "worklet";
+    return landedWord(l) !== null && !l.catchUp;
+  }).elapsed;
+}
+export function wordStands(elapsed: SharedValue<number>): boolean {
+  "worklet";
+  return elapsed.value < WORD_FOR;
+}
+
 /** A bomb's, a royal straight's or a long run's name, stamped over the foot of its cards as they land; a run of seven to nine has its count alone, at its cards' end. It outlasts its `play`: the next one's stands ready beside it, and shows only once that lands. */
 export function PlayWord({ play, at, landing }: { play: Stamped | null; at: WordPlace; landing: SharedValue<LandingSignal> }) {
   const { locale } = useTranslation();
-  const { elapsed } = useLandingClock(landing, WORD_FOR, (l) => {
-    "worklet";
-    return landedWord(l) !== null && !l.catchUp;
-  });
+  const elapsed = usePlayWordClock(landing);
   useEffect(() => fetchPictures(playPictures(locale)), [locale]);
   const [words, setWords] = useState<readonly Stamped[]>([play ?? "bomb"]);
   if (play !== null && play !== words[0]) setWords([play, words[0]]);

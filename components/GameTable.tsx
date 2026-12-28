@@ -120,6 +120,7 @@ import { CardTableProvider, useCardTableValue, type HandPoses } from "@/componen
 import { designScale } from "@/components/table/designScale";
 import { useTableTimeline } from "@/components/table/tableTimeline";
 import { usePlayOutGate } from "@/components/table/usePlayOutGate";
+import { useShownGate } from "@/components/table/useShownGate";
 import { useRoundEnding } from "@/components/table/useRoundEnding";
 import { ROUND_IDLE, roundVoteShown } from "@/lib/timeline/roundEnding";
 import { roundOutcomeFor, matchOutcomeFor, onViewersSide, scoredOutcome } from "@/lib/game/matchState";
@@ -301,6 +302,8 @@ export interface GameTableProps {
    * catch-up's timing and hands the turn on as it lands, and this hears each throw leave (true) and land (false).
    */
   onPlayOutThrow?: (inAir: boolean) => void;
+  /** Hears the `seq` of each move once the table has shown it to its end. */
+  onShown?: (seq: number) => void;
   /** Present where the viewer moves the table on from a round's result: it holds the pill open, and a tap no control takes, settling nothing, continues. `clock` is the time the table leaves them before it moves on by itself. */
   roundResult?: { onContinue: () => void; clock?: CountdownClock };
 
@@ -387,6 +390,7 @@ export function GameTable({
   onMenuOpen,
   onRoundLanded,
   onPlayOutThrow,
+  onShown,
   roundResult,
   turnTimer,
   exchangeAnnouncement,
@@ -1182,6 +1186,7 @@ export function GameTable({
     moved.current = gameState.lastMove;
     if (move?.kind === "pass" && !scrubbed) lights("pass", seatDirection(move.seat, viewerSeat, players.length));
   });
+  useShownGate(onShown, { seq: gameState.lastMove.seq, turnPassed: shownTurnIndex === gameState.currentTurnIndex, timeline, landing: landingSignal, show });
   const clockAt = (seat: number) => (turn.clockSeat === seat ? countdown : undefined);
   const opponentSeat = (place: OpponentSide) => {
     const opponent = opponents[place];

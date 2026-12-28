@@ -29,6 +29,14 @@ export function stopsFalling(falling: SharedValue<Falling | null>, key: string):
 /** The middle of a play's cards on the cloth, in the window, and how far they reach across. */
 export interface Lies { x: number; y: number; span: number }
 
+interface Lit { tier: LandingSignal["tier"] | Cue; height: PlayHeight; by: FlyDirection; calm: boolean }
+/** Whether a show is on, or on its way down with its play. */
+export function showRuns({ ms, play }: Pick<Shown, "ms" | "play">): boolean {
+  "worklet";
+  const { tier, height, calm } = play.value;
+  return ms.value < showOf(tier, height, calm).endMs;
+}
+
 function standsAt({ from, to }: { from: Standing; to: Standing }, k: number): Standing {
   "worklet";
   if (k === 1) return to;
@@ -37,7 +45,7 @@ function standsAt({ from, to }: { from: Standing; to: Standing }, k: number): St
 }
 
 /** `pile` and `cloth`: the light on the cloth, near the cards and all over it (`ClothLight`); `dark`: its going dark (`ClothDark`); `late`: how far the light has drawn in on a turn that runs out (`MoodLight`). */
-export interface Shown { falling: SharedValue<Falling | null>; dark: SharedValue<number>; late: SharedValue<number>; pile: SharedValue<number>; cloth: SharedValue<number>; /** The cards whose light it is. */ lies: SharedValue<Lies>; /** Lights what is no landing, for the player on this side, and says whether it did: not under a brighter play, nor while nothing is drawn. */ cue: (of: Cue, by: FlyDirection) => boolean; /** The seconds left of a turn that runs out, 0 once it does not. */ hurry: (secondsLeft: number) => void }
+export interface Shown { falling: SharedValue<Falling | null>; dark: SharedValue<number>; late: SharedValue<number>; pile: SharedValue<number>; cloth: SharedValue<number>; /** The cards whose light it is. */ lies: SharedValue<Lies>; /** Lights what is no landing, for the player on this side, and says whether it did: not under a brighter play, nor while nothing is drawn. */ cue: (of: Cue, by: FlyDirection) => boolean; /** The seconds left of a turn that runs out, 0 once it does not. */ hurry: (secondsLeft: number) => void; /** A show's own time, and what it is for. */ ms: SharedValue<number>; play: SharedValue<Lit> }
 
 /**
  * The one clock of the light a play sets off: driven by the flight until its cards touch, by itself after that. It alone moves
@@ -48,7 +56,7 @@ export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, 
   const reduceMotion = usePrefersReducedMotion();
   const gentle = useReduceFlashes() || reduceMotion;
   const ms = useOwnedValue(OVER);
-  const play = useSharedValue<{ tier: LandingSignal["tier"] | Cue; height: PlayHeight; by: FlyDirection; calm: boolean }>({ tier: "single", height: 0, by: "bottom", calm: false });
+  const play = useSharedValue<Lit>({ tier: "single", height: 0, by: "bottom", calm: false });
   const told = useSharedValue<Told>(NO_LIGHT);
   const left = useSharedValue<{ light: Told; atMs: number }>({ light: NO_LIGHT, atMs: 0 });
   const brightAt = useSharedValue(Number.NEGATIVE_INFINITY);
@@ -137,5 +145,5 @@ export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, 
     },
     webDeps([ms, bottom, right, top, leftLamp, settled, stood, play, told, left, lamps, turn, dark, pile, cloth])
   );
-  return { falling, dark, late, pile, cloth, lies, cue, hurry };
+  return { falling, dark, late, pile, cloth, lies, cue, hurry, ms, play };
 }

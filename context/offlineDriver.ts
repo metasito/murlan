@@ -29,6 +29,8 @@ export interface OfflineDriver {
   /** What the viewer's hand shows: nobody's faces until the player on move holds the device. */
   hand: TableHand;
   handOff: HandOff | null;
+  /** The table is given up to whoever takes the device; while it still shows the last move, only the hand is. */
+  tableCovered: boolean;
   autoPassed: number;
   /** The table has shown the received card, so a bot winner's choice follows what was seen. */
   onExchangeReady: () => void;
@@ -37,6 +39,8 @@ export interface OfflineDriver {
   onRoundLanded: ((landsAt: number) => void) | undefined;
   /** Present once every human is out: the bots play on at the schedule's quicker pace, each once the throw before it has landed. */
   onPlayOutThrow: ((inAir: boolean) => void) | undefined;
+  /** Present where the device is shared: the table has shown the move of this `seq` to its end. */
+  onShown: ((seq: number) => void) | undefined;
   /** The round's result holds the table; `onContinue` deals the next round once the result has landed, and `clock` runs out into that deal. */
   roundResult: { onContinue: () => void; clock?: CountdownClock } | undefined;
   /** Absent while the player has the offline clock off. */
@@ -49,6 +53,7 @@ export interface OfflineDriver {
 /** What the table has shown, as the flags the screen reports it by. */
 export interface GatesSeen {
   inAir: boolean;
+  shown: boolean;
   dealing: boolean;
   announcing: boolean;
   received: boolean;
@@ -58,6 +63,7 @@ export interface GatesSeen {
 /** Whether each gate is past; a `Record` over `Gate`, so a gate added to the schedule fails to compile until it is answered here. */
 const PAST: Record<Gate, (seen: GatesSeen) => boolean> = {
   landing: (seen) => !seen.inAir,
+  show: (seen) => seen.shown,
   handoff: (seen) => seen.inHand,
   deal: (seen) => !seen.dealing,
   receive: (seen) => seen.received,
@@ -129,6 +135,7 @@ export function useOfflineDriver(asking = false): OfflineDriver {
     if (now) setDealTold(true);
   }, []);
   const [inAir, setInAir] = useState(false);
+  const [shown, setShown] = useState(gameState?.lastMove.seq ?? null);
   const exchangeOpen = gameState?.exchangePhase?.kind === "open";
   const [exchangeReady, setExchangeReady] = useState(false);
   if (!exchangeOpen && exchangeReady) setExchangeReady(false);
@@ -141,6 +148,7 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   const [holder, setHolder] = useState<{ seat: number; roundEnded: boolean } | null>(null);
   const roundOver = gameState?.roundOver === true;
   if (roundOver && dealTold) setDealTold(false);
+  if (roundOver && shown !== null) setShown(null);
   if (holder && holder.roundEnded !== roundOver) setHolder(roundOver ? { ...holder, roundEnded: true } : null);
   const phase = gameState?.exchangePhase;
   const givenBack = exchangeAnnouncing && phase?.kind === "settled" && !isOneWay(phase);
@@ -148,12 +156,13 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   const handOffTo = slot?.gates.includes("handoff") && slot.seat !== holder?.seat && !givenBack ? slot.seat : null;
   // The cards are dealt in everybody's sight, face down; whom the device goes to is asked over a table that rests.
   const dealt = !dealing && (dealTold || reduceMotion || gameState === null || !roundUnplayed(gameState));
+  const moveShown = slot?.gates.includes("show") !== true || shown === gameState?.lastMove.seq;
   const viewerSeat = holder?.seat ?? handOffTo ?? gameState?.players.findIndex((p) => p.type === "human") ?? -1;
   const onReveal = () => {
     if (handOffTo !== null) setHolder({ seat: handOffTo, roundEnded: false });
   };
 
-  const gatesObserved = !!slot && gatesPast(slot.gates, { inAir, dealing, announcing: exchangeAnnouncing, received: exchangeReady, inHand: slot.seat === holder?.seat });
+  const gatesObserved = !!slot && gatesPast(slot.gates, { inAir, shown: moveShown, dealing, announcing: exchangeAnnouncing, received: exchangeReady, inHand: slot.seat === holder?.seat });
   const menuHeld = !!slot?.menuHolds && asked;
   const held = menuHeld || handOffTo !== null;
   const botTurnKey = gameState && slot?.bot && gatesObserved && !menuHeld && !e2e.suspendBot ? turnOf(gameState) : null;
@@ -194,13 +203,16 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   return {
     viewerSeat,
     hand: handOffTo !== null ? "covered" : shared && holder === null ? "backs" : "faces",
-    handOff: handOffTo !== null && dealt ? { to: handOffTo, onReveal } : null,
+    // A menu opened over the last move keeps the table until it is closed.
+    handOff: handOffTo !== null && dealt && moveShown && !menuOpen ? { to: handOffTo, onReveal } : null,
+    tableCovered: handOffTo !== null && moveShown,
     autoPassed,
     onExchangeReady,
     onDealing,
     onMenuOpen: setMenuOpen,
     onRoundLanded: roundEnding ? onRoundLanded : undefined,
     onPlayOutThrow: gameState && playingOut(gameState, "offline", isBot) ? setInAir : undefined,
+    onShown: shared ? setShown : undefined,
     roundResult: roundEnding ? { onContinue: continueRound, clock: nextDeal ? dealClock : undefined } : undefined,
     // Nothing else is keeping this clock, so it can be stopped while an announcement holds the table.
     turnTimer: turnSeconds === null ? undefined : { seconds: turnSeconds, table: "offline", onExpire, held },

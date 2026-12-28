@@ -6,10 +6,10 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { activate } from './tapHelpers';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import type { Card, GameState } from '@/lib/game/gameEngine';
+import { buildCombination, type Card, type GameState } from '@/lib/game/gameEngine';
 import { useGameTable } from '@/context/GameContext';
 import { aThreePlayed, state } from '../support/game';
-import { setWindow } from './harness/env';
+import { setStoredMotion, setWindow } from './harness/env';
 import { offlineSave, renderAppHook } from './harness/renderApp';
 
 jest.mock('expo-router', () => ({
@@ -149,6 +149,8 @@ describe('pass and play', () => {
       await fireEvent.press(screen.getByTestId('btn-gioca'));
     });
     expect(view.result.current.gameState?.currentTurnIndex).toBe(1);
+    expect(inHand(SEAT0_REST)).toBe(false);
+    await coverAfter();
     expect(coverFor('Besi')).toBe(true);
     expect(inHand(SEAT0_REST)).toBe(false);
     expect(inHand(SEAT1_CARD)).toBe(false);
@@ -165,6 +167,89 @@ describe('pass and play', () => {
     expect(clockAt(HUMAN_TURN_SECONDS)).toBe(true);
     await wait(2000);
     expect(clockAt(HUMAN_TURN_SECONDS - 2)).toBe(true);
+    await view.unmount();
+  });
+
+  /** How long the cover took to come, in steps of 50 ms. */
+  const coverAfter = async () => {
+    for (let ms = 0; ms < 5000; ms += 50) {
+      if (cover() !== null) return ms;
+      expect(inHand(SEAT0_REST) || inHand(SEAT1_CARD)).toBe(false);
+      await wait(50);
+    }
+    return Infinity;
+  };
+
+  it('covers the hand at once and asks for the device only when the play has landed and been shown', async () => {
+    const view = await mount(LEADING);
+    await reveal();
+    await act(async () => view.result.current.playCards([SEAT0_LEAD.id]));
+    expect(cover()).toBeNull();
+    expect(inHand(SEAT0_REST)).toBe(false);
+    const single = await coverAfter();
+    expect(single).toBeGreaterThan(300);
+    expect(single).toBeLessThan(1500);
+    await view.unmount();
+  });
+
+  const BOMB = (['spades', 'hearts', 'clubs', 'diamonds'] as const).map((suit): Card => ({ id: `J_${suit}`, rank: 'J', suit, isJoker: false }));
+  const BOMBING: GameState = { ...LEADING, players: [{ ...LEADING.players[0], hand: [...BOMB, SEAT0_REST] }, LEADING.players[1]] };
+
+  it.each([['motion', false], ['reduced motion', true]])("keeps the device in the thrower's hand until a bomb's word is gone, under %s", async (_, reduced) => {
+    await setStoredMotion(reduced ? 'on' : 'off');
+    const view = await mount(BOMBING);
+    await reveal();
+    await act(async () => view.result.current.playCards(BOMB.map(({ id }) => id)));
+    expect(cover()).toBeNull();
+    const bomb = await coverAfter();
+    expect(bomb).toBeGreaterThanOrEqual(Motion.landing.word.end);
+    expect(bomb).toBeLessThan(3000);
+    expect(coverFor('Besi')).toBe(true);
+    await view.unmount();
+  });
+
+  it('shows a pass before it asks, and waits for a menu opened meanwhile', async () => {
+    const view = await mount(turnOfRound(LEADING, 0, { lastPlayedCombination: buildCombination([card('s2-3', '3')]), lastPlayedBy: 1, lastMove: { seq: 1, kind: 'play', seat: 1 } }));
+    expect(coverFor('Ana')).toBe(true);
+    await reveal();
+    await act(async () => view.result.current.passTurn());
+    expect(cover()).toBeNull();
+    await act(async () => { await fireEvent.press(screen.getByLabelText(t('gameTable.settingsA11yLabel'))); });
+    for (let i = 0; i < 60; i++) await wait(50);
+    expect(cover()).toBeNull();
+    expect(inHand(SEAT1_CARD)).toBe(false);
+    await act(async () => { await fireEvent.press(screen.getByLabelText(t('gameTable.settingsA11yLabel'), hideAll)); });
+    expect(coverFor('Besi')).toBe(true);
+    await view.unmount();
+  });
+
+  it("lands a bot's play before it asks for the next player", async () => {
+    const besi: Card = card('s2-J', 'J');
+    const view = await mount(turnOfRound(LEADING, 0, {
+      players: [
+        LEADING.players[0],
+        { id: 'player_1', name: 'Besi', hand: [besi, card('s2-6', '6')], type: 'human' },
+        { id: 'player_2', name: 'Luan', hand: [SEAT1_CARD, card('s1-5', '5')], type: 'bot', personality: 'luan' },
+      ],
+    }));
+    await reveal();
+    await act(async () => view.result.current.playCards([SEAT0_LEAD.id]));
+    for (let i = 0; i < 80 && view.result.current.gameState?.currentTurnIndex === 2; i++) await wait(50);
+    expect(view.result.current.gameState?.currentTurnIndex).toBe(1);
+    expect(cover()).toBeNull();
+    expect(inHand(besi)).toBe(false);
+    expect(await coverAfter()).toBeGreaterThan(200);
+    expect(coverFor('Besi')).toBe(true);
+    await view.unmount();
+  });
+
+  it('asks nobody once the last card has ended the round', async () => {
+    const view = await mount({ ...LEADING, players: [{ ...LEADING.players[0], hand: [SEAT0_LEAD] }, LEADING.players[1]] });
+    await reveal();
+    await act(async () => view.result.current.playCards([SEAT0_LEAD.id]));
+    expect(view.result.current.gameState?.roundOver).toBe(true);
+    for (let i = 0; i < 50; i++) await wait(50);
+    expect(cover()).toBeNull();
     await view.unmount();
   });
 
@@ -244,6 +329,8 @@ describe('pass and play', () => {
     expect(inHand(SEAT1_CARD)).toBe(false);
     const dialog = () => screen.getByTestId('modal-orientation-root', hideAll);
     const asking = dialog();
+    for (let i = 0; i < 30; i++) await wait(50);
+    expect(cover()).toBeNull();
 
     await act(async () => { await fireEvent.press(screen.getByTestId('confirm-cancel')); });
     expect(coverFor('Besi')).toBe(true);

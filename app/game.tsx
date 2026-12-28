@@ -111,7 +111,7 @@ export default function GameScreen() {
       }}
       viewerSeat={driver.viewerSeat}
       hand={driver.hand}
-      tableCovered={driver.hand === "covered"}
+      tableCovered={driver.tableCovered}
       onPlay={playCards}
       onPass={passTurn}
       onExchangeGive={chooseExchangeCard}
@@ -120,6 +120,7 @@ export default function GameScreen() {
       onMenuOpen={driver.onMenuOpen}
       onRoundLanded={driver.onRoundLanded}
       onPlayOutThrow={driver.onPlayOutThrow}
+      onShown={driver.onShown}
       roundResult={driver.roundResult}
       onQuit={() =>
         setConfirming({
