@@ -55,7 +55,7 @@ Needs `DATABASE_URL`, `REDIS_URL` and the three per-purpose secrets (`SESSION_CO
 without them. `node scripts/dev-stack.mjs env` prints a working local set. `server/CLAUDE.md`'s Production section has the full env contract (what's needed
 only in production, `PORT`'s default).
 
-**The web loads no CanvasKit.** The table's effects are drawn by Skia on iOS and Android
+**The web loads no CanvasKit.** The table's effects are ready-made pictures on iOS and Android
 (`components/table/particleLayer.tsx`) and by a plain 2D canvas on the web
 (`components/table/particleLayer.web.tsx`), so Metro's dev server (`:8081`) shows the same table as
 Express does. Nothing serves CanvasKit's wasm; no page asks for it.

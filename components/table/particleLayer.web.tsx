@@ -36,7 +36,7 @@ function sheetOf(paint: Paint): HTMLCanvasElement | null {
   return paint.sheet;
 }
 
-/** The sheet's one row that takes a colour, in that colour. */
+/** The sheet's cells that take a colour, in that colour. */
 function tinted(sheet: HTMLCanvasElement, rgb: string): HTMLCanvasElement {
   const { x, y, w, h } = TINTED;
   const out = offscreen(w, h);
@@ -95,7 +95,7 @@ function paintScene(c: CanvasRenderingContext2D, cv: HTMLCanvasElement, scene: B
   c.globalAlpha = 1;
 }
 
-export function ParticleLayer({ room, pile: _pile, ...props }: EffectsProps) {
+export function ParticleLayer({ room, rains: _rains, ...props }: EffectsProps) {
   const { rim } = props;
   const [rng] = useState(tableRng);
   const paint = useRef<Paint>({ picture: null, sheet: null, rows: new Map() });

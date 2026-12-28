@@ -82,7 +82,7 @@ test("no canvas asks for an opaque layer", () => {
   const files = trackedFiles(repoRoot).filter(
     (f) => /\.[jt]sx$/.test(f) && !f.split("/").slice(0, -1).some((d) => /^(node_modules|tests|dist|ios|android)$|^\./.test(d))
   );
-  assert.ok(files.includes("components/table/particleLayer.tsx"), "the scan no longer reaches components/");
+  assert.ok(files.includes("lib/diagnostics/surface/Surface.tsx"), "the scan no longer reaches the one canvas");
   assert.deepEqual(
     files.filter((f) => asksOpaque(read(f))),
     []

@@ -13,13 +13,13 @@ const LANDINGS = [
 ];
 const OFF = {
   effects: [
-    [NATIVE, "return ready === NOTHING ? null : <Views", "return ready !== null ? null : <Views"],
+    [NATIVE, "return ready ? <Views", "return ready === null ? <Views"],
     [WEB, 'visibility: "hidden" }}', 'visibility: "hidden", display: "none" }}'],
   ],
-  rim: [["components/table/rimBand.ts", "export const RIM_STROKES = [{ wide: 22, light: 0.14 }, { wide: 11, light: 0.3 }, { wide: 4.5, light: 0.95 }] as const;", "export const RIM_STROKES: { wide: number; light: number }[] = [];"], ["components/table/rimSteps.ts", "const gaps = KNOT_S.slice(1).map((_, knot) => bands.some(", "const gaps = KNOT_S.slice(1).map((_, knot) => bands.length < 0 && bands.some("]],
-  lamps: [[TABLE, "<TableLamps rim={layout.rim} places={layout.turnLight} lamps={lamps} on={lightOn} />", "{null}"]],
+  rim: [["components/table/rimBand.ts", "export const RIM_STROKES = [{ wide: 22, light: 0.14 }, { wide: 11, light: 0.3 }, { wide: 4.5, light: 0.95 }] as const;", "export const RIM_STROKES: { wide: number; light: number }[] = [];"], ["components/table/rimLights.ts", "if (light === 0) return DARK;", "if (light >= 0) return DARK;"]],
+  lamps: [[TABLE, "<TableLamps rim={layout.rim} places={layout.turnLight} lamps={lamps} on={on} />", "{null}"]],
   glows: [
-    [TABLE, "<MoodLight rim={layout.rim} places={layout.turnLight} lamps={lamps} lasts={oneLeft} match={callsMatch} on={lightOn} late={show.late} />", "{null}"],
+    [TABLE, "<MoodLight rim={layout.rim} places={layout.turnLight} lamps={lamps} lasts={oneLeft} match={callsMatch} on={on} late={show.late} />", "{null}"],
     [TABLE, "<ClothLight rim={layout.rim} pile={anchors.pile} show={show} armed={dropArmed} deal={deal} />", "{null}"],
   ],
   shake: [["components/impact.ts", "return reduceMotion || shakeOff ? 0 : strikes[", "return reduceMotion || shakeOff || strikes.length > 0 ? 0 : strikes["]],

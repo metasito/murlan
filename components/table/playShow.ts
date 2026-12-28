@@ -59,7 +59,7 @@ const joker = show({ endMs: 760, own: [[0, 0], [80, 0.5, "out"], [700, 0, "cools
 const pair = show({ endMs: 380, pile: breath(0.7, 380), cloth: breath(0.22, 380), rim: [run("both", 0.3, 130, 0.7)] });
 /** Three aces or three twos. */
 const threeHigh = show({ ...high, endMs: 700, swell: [[0, 0], [90, 0.26, "out"], [560, 0, "cools"]], pile: breath(0.98, 640), cloth: breath(0.54, 640), rim: [run("both", 1, 270, 1, { metal: "gold", staysMs: 420 })] });
-const three = show({ endMs: 640, swell: [[0, 0], [90, 0.2, "out"], [460, 0, "cools"]], own: [[0, 0], [90, 0.3, "out"], [520, 0, "cools"]], pile: breath(0.92, 500), cloth: breath(0.44, 500), rim: [run("both", 0.7, 230, 0.95)] });
+const three = show({ endMs: 640, swell: [[0, 0], [90, 0.2, "out"], [460, 0, "cools"]], own: [[0, 0], [90, 0.3, "out"], [520, 0, "cools"]], pile: breath(0.92, 500), cloth: breath(0.44, 500), rim: [run("both", 0.65, 220, 0.95)] });
 
 const ROLL = 260;
 /** A straight's light grows under its cards as they are put down, and runs on along the rim after the last. */
@@ -286,10 +286,6 @@ const passesMs = (run: RimRun, far: number, longest: number): number => {
   "worklet";
   return run.runMs * (far / longest) ** (1 / paceOf(run));
 };
-
-/** Whether a run ever has light at `s`. */
-export const everLit = (run: RimRun, legs: readonly Leg[], s: number): boolean =>
-  legs.some(({ from, dir, far }) => Math.max(-dir * (s - from), dir * (s - from) - Math.min(far, wayOf(run, legs))) < SOFT);
 
 /** When a run's last light is out, after contact. */
 export function bandEnds(run: RimRun, legs: readonly Leg[]): number {

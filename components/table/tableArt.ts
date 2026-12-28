@@ -78,9 +78,14 @@ export const TABLE_COPIES: Record<TableFeltId, Record<ClothCopy, () => number>> 
 /** What the effects throw and lay: every sprite of theirs, on one sheet (particleSprites.ts). */
 export const PIECES_ART = () => require("../../assets/images/table/pieces.webp") as number;
 
-/** The light a play sends along the rim, as the app draws it (`RIM_LIGHT`, rimSteps.ts); `RIM_TURN_ART` round a corner. */
-export const RIM_LIGHT_ART = () => require("../../assets/images/table/rim_light.webp") as number;
-export const RIM_TURN_ART = () => require("../../assets/images/table/rim_turn.webp") as number;
+/** The same dust and grains as the app draws them, each a picture of its own, and the lights along the rim: on a straight, where it goes into a corner, and round one (rimLights.ts). */
+export const DUST_ART = () => require("../../assets/images/table/dust.webp") as number;
+export const GRAINS_ART = () => require("../../assets/images/table/grains.webp") as number;
+export const RIM_LIGHT_ART = {
+  along: () => require("../../assets/images/table/rim_along.webp") as number,
+  into: () => require("../../assets/images/table/rim_into.webp") as number,
+  round: () => require("../../assets/images/table/rim_round.webp") as number,
+};
 
 /** A picture of a lamp's, and the piece of the table's it covers in that one's units; `over`: turned over, for the other side of the table. */
 export interface LampPiece extends Rect { art: () => number; over: boolean }
