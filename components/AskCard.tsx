@@ -36,7 +36,7 @@ function useSettled(name: string): string {
 export type Asked = Omit<ComponentProps<typeof CardForm>, "place" | "head" | "headH" | "title">;
 
 /** The card with something to fill in: who it is about on the one half, the fields and their key on the other. */
-export function AskCard({ place, title, tabs, name = "", mood, said, form }: { place: CardPlace; title: string; /** The form's views, which say the title themselves. */ tabs?: ReactNode; name?: string; mood?: Mood; said?: Said | null; form: Asked }) {
+export function AskCard({ place, title, tabs, name = "", mood, said, form }: { place: CardPlace; title: string; /** The form's views, which leave the title no row: the figure says it, while it has nothing else to say. */ tabs?: ReactNode; name?: string; mood?: Mood; said?: Said | null; form: Asked }) {
   const settled = useSettled(name);
   const onLeaf = place.leaf !== null && place.leaf.w >= SAYS_ON_LEAF && !place.strip;
   const over = !onLeaf && !place.strip && said;
@@ -44,9 +44,10 @@ export function AskCard({ place, title, tabs, name = "", mood, said, form }: { p
   // On the lowest phones the title gives its place to what is said rather than push the key out of sight.
   const both = FORM.head + Spacing.sm + saidH;
   const instead = over && !tabs && !formFits(form.rows ?? 3, place.column.h, both);
-  const heading = tabs ? <><A11yHeading>{title}</A11yHeading>{tabs}</> : <CardHeading>{title}</CardHeading>;
+  const titled = onLeaf && !!tabs && !said;
+  const heading = tabs ? <>{!titled && <A11yHeading>{title}</A11yHeading>}{tabs}</> : <CardHeading>{title}</CardHeading>;
   return (
-    <OneCard place={place} name={settled} mood={mood} says={onLeaf && said ? <Says {...said} /> : undefined}>
+    <OneCard place={place} name={settled} mood={mood} says={onLeaf && said ? <Says {...said} /> : titled ? <Says text={title} heading /> : undefined}>
       <CardForm
         {...form}
         place={place}

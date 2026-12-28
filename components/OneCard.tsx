@@ -34,7 +34,7 @@ const PAST = 160;
 /** How far open the card is when its words begin to show, and how far they come. */
 const WORDS = { from: 0.45, by: 18 };
 
-/** What is written on the card: it comes as its half has come out, and never past that half's edge: `room` slides with it, and what is in there against it. */
+/** What is written on the card: it comes as its half has come out, and never on the metal at that half's edge: `room` slides with it, and what is in there against it. */
 function Written({ open, toGo, sideways, room, within, children }: { open: SharedValue<number>; toGo: SharedValue<number>; sideways: boolean; room: ViewStyle; within: ViewStyle; children: ReactNode }) {
   const shown = useAnimatedStyle(() => {
     const seen = along(open.get(), WORDS.from, 1);
@@ -116,7 +116,7 @@ export function OneCard({ place, name = "", mood, says: told, children }: { plac
           <Rim w={sideways ? seam : wide} h={sideways ? wide : seam} of={of} open={sideways ? "right" : "bottom"} part={[0, alongRim(seam, long, of)]} />
         </View>
       )}
-      <Written open={open} toGo={toGo} sideways={sideways} room={across(seam, long - seam)} within={{ left: column.x - (sideways ? seam : 0), top: column.y - (sideways ? 0 : seam), width: column.w, height: column.h }}>
+      <Written open={open} toGo={toGo} sideways={sideways} room={across(seam, long - seam - FRAME_WINDOW.inset * of)} within={{ left: column.x - (sideways ? seam : 0), top: column.y - (sideways ? 0 : seam), width: column.w, height: column.h }}>
         {children}
       </Written>
     </View>

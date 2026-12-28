@@ -159,15 +159,13 @@ export function AuthScreen() {
     />
   );
 
-  const title = t(tab === "login" ? "auth.tabLogin" : "auth.tabRegister");
-
   if (checkEmail) {
     // Read from the account rather than from what was true when this state was set: returning
     // here after verifying must not still ask for something already done.
     const verified = user?.emailVerified;
     const on = t(checkEmail.signedIn ? "auth.checkEmailContinue" : "auth.checkEmailBackToSignIn");
     return (
-      <AccountPage title={title} room={reason?.room} name={username.trim()} mood={verified ? "glad" : undefined}>
+      <AccountPage title={t("auth.tabRegister")} room={reason?.room} name={username.trim()} mood={verified ? "glad" : undefined}>
         <CardTold
           title={t(verified ? "auth.checkEmailVerifiedTitle" : "auth.checkEmailTitle")}
           body={t(verified ? "auth.checkEmailVerifiedBody" : "auth.checkEmailBody")}
@@ -234,7 +232,7 @@ export function AuthScreen() {
   );
   return (
     <AccountPage
-      title={title}
+      title={t("auth.keeps")}
       tabs={tabs}
       room={reason?.room}
       name={username.trim()}

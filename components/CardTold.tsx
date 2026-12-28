@@ -42,12 +42,12 @@ export interface Said {
 export const saidTall = (text: string, w: number) => Math.ceil((text.length * LETTER * FontSize.sm) / w) * SAID_H;
 
 /** What the figure says, on the foot of its leaf or in the strip a keyboard leaves: said to a reader as it comes. */
-export function Says({ text, of, bare = false }: Said & { bare?: boolean }) {
+export function Says({ text, of, bare = false, heading = false }: Said & { bare?: boolean; heading?: boolean }) {
   const failed = of === "failed";
   return (
     <View style={[styles.says, !bare && styles.boxed]}>
       {of && <Mark of={of} />}
-      <Text testID={failed ? "form-error" : undefined} style={styles.saysWords} accessibilityRole={failed ? "alert" : undefined} accessibilityLiveRegion={of ? "polite" : undefined}>{text}</Text>
+      <Text testID={failed ? "form-error" : undefined} style={styles.saysWords} accessibilityRole={failed ? "alert" : heading ? "header" : undefined} accessibilityLiveRegion={of ? "polite" : undefined}>{text}</Text>
     </View>
   );
 }

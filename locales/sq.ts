@@ -128,6 +128,7 @@ export const sq: Record<keyof typeof en, string> = {
   "auth.whyFriends": "Hyr për të parë miqtë e tu",
   "auth.whyRanking": "Hyr për të parë renditjen",
   "auth.whyHistory": "Hyr për të parë sërish ndeshjet e tua",
+  "auth.keeps": "Renditja dhe miqtë në çdo pajisje",
   "auth.tabLogin": "Hyr",
   "auth.tabRegister": "Krijo llogari",
   "auth.usernameLabel": "Përdoruesi",

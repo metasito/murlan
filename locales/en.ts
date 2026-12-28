@@ -119,6 +119,7 @@ export const en = {
   "auth.whyFriends": "Sign in to see your friends",
   "auth.whyRanking": "Sign in to see the ranking",
   "auth.whyHistory": "Sign in to look back at your matches",
+  "auth.keeps": "Your ranking and friends on every device",
   "auth.tabLogin": "Sign in",
   "auth.tabRegister": "Sign up",
   "auth.usernameLabel": "Username",

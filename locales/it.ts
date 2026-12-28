@@ -112,6 +112,7 @@ export const it: Record<keyof typeof en, string> = {
   "auth.whyFriends": "Accedi per vedere i tuoi amici",
   "auth.whyRanking": "Accedi per vedere la classifica",
   "auth.whyHistory": "Accedi per rivedere le tue partite",
+  "auth.keeps": "Classifica e amici su ogni dispositivo",
   "auth.tabLogin": "Accedi",
   "auth.tabRegister": "Crea account",
   "auth.usernameLabel": "Nome utente",
