@@ -63,7 +63,10 @@ export async function toTable(page) {
   await page.getByTestId("game-table").waitFor();
 }
 
-/** The frames drawn while `act` runs and for `ms` after, as `dir/<n>_<ms>ms.jpg`. A frame missing is this machine's; a wrong one is the app's. */
+/**
+ * The frames drawn while `act` runs and for `ms` after, as `dir/<n>_<ms>ms.jpg`. A frame missing is this machine's; a wrong one is the app's.
+ * No screenshot inside `act`: from it on the film is drawn too high, over a white strip the page does not have.
+ */
 export async function film(page, dir, act, ms = 1500) {
   mkdirSync(dir, { recursive: true });
   const cdp = await page.context().newCDPSession(page);
