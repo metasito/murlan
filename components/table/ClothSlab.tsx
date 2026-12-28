@@ -77,7 +77,7 @@ export function LineSlab({ at, scale: u, testID, icon, text, label, onPress }: {
   const lands = useLanding();
   const px = LINE_SLAB;
   const words = (
-    <View style={[styles.line, { height: at.h, paddingHorizontal: px.side * u, gap: px.apart * u }]}>
+    <View style={[styles.line, { maxWidth: at.w, height: at.h, paddingHorizontal: px.side * u, gap: px.apart * u }]}>
       <Ionicons name={icon} size={tableFontSize(IconSize.s, u)} color={onPress ? TableLook.gold : TableLook.ivory} {...a11yHidden()} />
       <TableText numberOfLines={2} {...a11yHidden(onPress !== undefined)} style={[styles.lineText, { fontSize: tableFontSize(px.text, u), lineHeight: Math.max(px.line * u, tableFontSize(px.text, u) + 1) }]}>{text}</TableText>
     </View>

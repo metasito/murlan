@@ -450,7 +450,7 @@ export const sq: Record<keyof typeof en, string> = {
   "gameTable.watching": "Po shikon",
   "game.endMatchVoteButton": "Voto për të përfunduar ndeshjen",
   "game.endMatchVoteShort": "Voto për përfundimin",
-  "game.endMatchVoted": "Votove për përfundimin",
+  "game.endMatchVoted": "Votove ta mbyllim",
   "game.endMatchWithdrawButton": "Tërhiq votën për të përfunduar ndeshjen",
   "game.endMatchConfirmTitle": "Të përfundojë ndeshja?",
   "game.endMatchConfirmAction": "Përfundo ndeshjen",
