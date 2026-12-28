@@ -390,8 +390,7 @@ Reasoning for the contentious items:
 
 Privacy policy URL, for both stores: `https://$PUBLIC_HOST/privacy`. The server serves
 `docs/PRIVACY.md` there (`server/http/legalPages.ts`), and the terms at `/terms`; the app links
-both from Settings and the sign-up form. The contact address in it is still the placeholder
-"privacy@ (address to be filled in at publication)" and must be filled in before submission.
+both from Settings and the sign-up form. The contact address in it is info@metasito.ch.
 
 ---
 
@@ -524,15 +523,15 @@ Apple asks about Guideline 1.2, the note under section 2.2 names where each safe
 ## 6. Owner fills in
 
 - Support URL (required by Apple and Play) and marketing URL (optional on Apple).
-- The privacy contact address in `docs/PRIVACY.md` (it is still "privacy@ (to be filled in)",
-  #44), which `https://$PUBLIC_HOST/privacy` then serves; and the production host itself (#1107).
-- `docs/TERMS.md`: a legal read of the draft, and its governing law.
-- The developer's legal name in `docs/PRIVACY.md`, and confirmation of the minimum age of 14 both
-  documents state (the store age-target answers must agree with it).
+- The production host (#1107).
+- `docs/TERMS.md`: a legal read of the draft.
+- Play's target-audience answer: 13-15, 16-17 and 18+, nothing under 13 (accounts start at 14, and
+  choosing a younger bracket brings Play's Families policy). The content rating stays suitable for
+  all ages.
 - Mail in production (#875), so a player can confirm an address and reset a password.
 - FCM credentials for the Android build, without which no push reaches an Android phone.
-- Contact email and phone for App Review and Play; the developer contact email shown on Play.
-- Copyright holder name for the App Store listing ("2026 <name>").
+- A contact phone number for App Review and Play. The email is info@metasito.ch.
+- Copyright line for the App Store listing: "2026 Ylber Meta".
 - Demo account credentials for App Review (section 5), created on the production server before
   submission, with email confirmed.
 - Screenshots: iPhone only (`supportsTablet: false`), sizes 6.9-inch and 6.5-inch for App Store
@@ -556,8 +555,8 @@ Apple asks about Guideline 1.2, the note under section 2.2 names where each safe
 - The Apple App Privacy "Device ID" classification of the Expo push token is a judgement, explained
   in section 3.
 - HTTPS-only on the production host is assumed, not verified: the host is undecided (#1107).
-- `docs/PRIVACY.md` still has a placeholder contact address, and `docs/TERMS.md` a placeholder
-  governing law; the store answers assume both are filled before submission.
+- Whether a Swiss developer offering the service in the EU must appoint an EU representative
+  (GDPR Article 27) is not settled here; ask the lawyer who reads the texts.
 - The claim that push permission is requested only from Friends and Settings is read from the call sites
   of `registerForPush`; a runtime check was not performed.
 - Apple App Store Connect has no Albanian store localization as far as this file knows; confirm in

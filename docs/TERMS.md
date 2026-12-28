@@ -2,8 +2,7 @@
 
 *Last updated: 2026-12-28*
 
-> **Draft for the owner's legal review.** Nothing here has been checked by a lawyer. The
-> governing law and the contact address are placeholders to fill in before publication.
+> **Draft for the owner's legal review.** Nothing here has been checked by a lawyer.
 
 These terms apply when you use Murlan, the app and the online service behind it. By creating an
 account or playing online you agree to them. How we handle your data is set out separately, in
@@ -69,7 +68,8 @@ personal injury caused by negligence, for fraud, or for intentional or grossly n
 
 ## Governing law
 
-These terms are governed by the law of **[to be filled in by the owner]**.
+These terms are governed by the law of **Switzerland**. If you are a consumer living elsewhere, you
+keep the protection of the mandatory rules of your own country and may bring a claim in its courts.
 
 ## Open-source software
 
@@ -78,7 +78,8 @@ listed at [/licences](/licences).
 
 ## Who may play
 
-You must be at least 14 years old, or older where the law of your country asks for it, to create an
+Anyone may play without an account: the game is suitable for all ages. You must be at least 14
+years old, or older where the law of your country asks for it, to create an
 account. A younger child may use an account only with a parent's or guardian's permission and under
 their supervision.
 
@@ -107,4 +108,5 @@ parties.
 
 ## Contact
 
-Questions about these terms: the contact address in the privacy policy.
+Murlan Royale is provided by Ylber Meta, Switzerland. Questions about these terms:
+[info@metasito.ch](mailto:info@metasito.ch).

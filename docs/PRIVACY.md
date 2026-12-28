@@ -11,7 +11,7 @@ sign-up form.
 ## Who is responsible
 
 The developer of Murlan Royale is the controller of the personal data described here:
-**[developer's legal name]**, reachable at the address under Contact below.
+**Ylber Meta**, Switzerland, reachable at the address under Contact below.
 
 ## What we collect
 
@@ -167,7 +167,8 @@ the same copy.
 
 ## Why we are allowed to use it
 
-For people in the European Economic Area, the United Kingdom and places with similar law:
+This policy follows the Swiss Federal Act on Data Protection. For people in the European Economic
+Area, the United Kingdom and places with similar law, the legal grounds are:
 
 - **To provide the game you asked for** (performance of a contract): your account, email
   confirmation and password reset, games being played, friends, match history, ratings and
@@ -179,7 +180,8 @@ For people in the European Economic Area, the United Kingdom and places with sim
 You may ask to see, correct, delete or receive a copy of your data, to restrict or object to how it
 is used, and to withdraw consent. Deleting your account and downloading your data are in Settings;
 for anything else, write to the address below. You may also complain to the data protection
-authority where you live.
+authority where you live, or in Switzerland to the Federal Data Protection and Information
+Commissioner.
 
 ## Where your data goes
 
@@ -190,7 +192,8 @@ clauses or an equivalent adequacy decision.
 
 ## Children
 
-Murlan is not directed at children. You must be at least 14, or older where your country's law asks
+The game itself is suitable for all ages, but the online service is not directed at children. You
+must be at least 14, or older where your country's law asks
 for it, to create an account. Offline play needs no account. If you believe a child has created an
 account without a parent's permission, write to us and we will delete it.
 
@@ -222,4 +225,4 @@ it.
 ## Contact
 
 Questions about this policy, or a request for a copy of your data:
-**privacy@** *(address to be filled in at publication)*
+**[info@metasito.ch](mailto:info@metasito.ch)**
