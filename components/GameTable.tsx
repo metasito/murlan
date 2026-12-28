@@ -43,7 +43,7 @@ import {
 import { handCountOf, vacatedOf, type ViewedGameState } from "@/shared/protocol";
 import type { CardFrom } from "@/components/flightPose";
 import { NO_LANDING, type LandingSignal } from "@/components/table/useFlightClock";
-import { pileScale, seatLines, tableLayout, watchedSeat, type Rect, type Seating, type TableLayout, type TableStage } from "@/components/tableLayout";
+import { seatLines, tableLayout, watchedSeat, type Rect, type Seating, type TableLayout, type TableStage } from "@/components/tableLayout";
 import { useTableExchange } from "@/components/table/useTableExchange";
 import { FloatSlot } from "@/components/table/notices/floats";
 import { useTableFloat } from "@/components/table/useTableFloat";
@@ -1424,7 +1424,7 @@ export function GameTable({
         >
           <A11yVeil veil={behindVeil}>
           <Animated.View testID="table-content" style={[sharedTableStyles.tableContent, shakeStyle]}>
-            <HeldCardArt scale={scale * pileScale(1)} />
+            <HeldCardArt />
             <View testID="table-top-section" style={[sharedTableStyles.topSection, layout.placed.topBand]}>
               <View style={[sharedTableStyles.seat, layout.placed.seatTop]}>{opponentSeat("top")}</View>
             </View>

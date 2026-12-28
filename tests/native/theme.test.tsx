@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import { cardEdge, cardShadow, CardShadow, Enamel, enamelEdge, makeLayeredShadow, makeShadow, Shadow } from '@/lib/theme';
 
 /** Every way a card is drawn (`CardView`), each in two shadows; a `Shadow` token takes one, through the same `boxShadow` path. */
-const LAYERED = ['face', 'back', 'lifted', 'held'] as const;
+const LAYERED = ['face', 'back', 'lifted'] as const;
 type Kind = (typeof LAYERED)[number];
 
 function withAndroidVersion<T>(version: number, run: () => T): T {

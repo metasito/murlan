@@ -93,8 +93,12 @@ for (const { thrown, open, play } of [
   { thrown: "an opponent's cards", open: belowCapsTable, play: botMove },
 ]) {
   test(`${thrown}: no card is missing or without its picture between the hand and the pile`, async ({ page, baseURL }) => {
+    const faces = new Set<string>();
+    page.on("requestfinished", (r) => void (r.url().includes("/cards/faces/") && faces.add(r.url())));
     await installVirtualClock(page, 1259);
     await open(page, baseURL!);
+    // The deck comes over the real network while this clock stands still; a card thrown before it has shows its rank flat (cardBackHostViews.test.tsx).
+    await expect.poll(() => faces.size, { timeout: 30_000 }).toBe(54);
     await takeOver(page);
     const drawn = await countDrawnCards(page);
     await play(page);

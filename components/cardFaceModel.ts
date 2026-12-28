@@ -57,8 +57,8 @@ export const CARD_H = (s: number) => {
   "worklet";
   return FACE_H * s;
 };
-/** The scales a card's own pictures are baked at: the table's, in the screen's densities, and one for a card drawn larger than that (scripts/bake-card-art.mjs). */
-export const BAKED = { table: 2, largeStock: 11, largeBack: 22 };
+/** What scripts/bake-card-art.mjs bakes: a face's pixels across, one picture for every size it is drawn at, and the scales of a back, the table's in the screen's densities and one for a back drawn larger than that. */
+export const BAKED = { face: 416, table: 2, largeBack: 22 };
 export const CARD_BACK_W = (s: number) => BACK_W * s;
 export const CARD_BACK_H = (s: number) => BACK_H * s;
 
@@ -96,11 +96,9 @@ export function handCardSize(tableScale: number, onTurn: boolean, faceDown: bool
 }
 
 // ─── Card stock ─────────────────────────────────────────────────────────────
-//
-// A card is a physical object, not a flat swatch: a corner cut and a hairline edge. Values below are authored at 2x table scale,
-// like the rest of the card, and halved here to land at scale 1.
 
-const CARD_RADIUS_RATIO = 0.09;
+/** A printed deck's corner, 3.5 mm of its 63. */
+const CARD_RADIUS_RATIO = 0.056;
 export function cardRadius(w: number): number {
   return w * CARD_RADIUS_RATIO;
 }
@@ -150,10 +148,10 @@ export function indexBox(rank: string, w: number, h: number): Box {
 // the index entirely: a pip drawn over the rank character is the defect this
 // geometry exists to prevent.
 
-const PIP_COL = { left: 0.467, centre: 0.64, right: 0.813 } as const;
+const PIP_COL = { left: 0.452, centre: 0.65, right: 0.848 } as const;
 const PIP_TOP = 0.168;
 const PIP_BOTTOM = 0.832;
-const PIP_SIZE = 0.118;    // of card height
+const PIP_SIZE = 0.13;    // of card height
 
 type PipColumn = keyof typeof PIP_COL;
 export interface PipSpot {
@@ -260,10 +258,9 @@ export function placedPips(rank: Rank | string, w: number, h: number): PlacedPip
   }));
 }
 
-/** Every suit mark drawn on a face: the index's, then a compact face's one mark or the pip field. A picture carries its own. */
-export function faceMarks(rank: Rank | string, w: number, h: number, compact: boolean): PlacedPip[] {
+/** Every suit mark drawn on a face: the index's, then the pip field. A figure carries its own. */
+export function faceMarks(rank: Rank | string, w: number, h: number): PlacedPip[] {
   const index = { x: w * INDEX_X, y: h * INDEX_SUIT_Y, size: h * INDEX_SUIT_SIZE, flipped: false };
-  if (compact) return [index, { x: w * 0.64, y: h * 0.68, size: h * 0.3, flipped: false }];
   if (PICTURE_RANKS.has(rank)) return [index];
   return [index, ...placedPips(rank, w, h)];
 }
@@ -308,6 +305,14 @@ export function rankPath(rank: string, w: number, h: number): string {
 
 export function jokerPath(w: number, h: number): string {
   return placeGlyph(RANK_GLYPHS[JOKER_INDEX].d, jokerIndex(w, h).word);
+}
+
+const STAR = "M0,-5 L1.5,-1.5 L5,-1.2 L2.3,1.3 L3.1,4.8 L0,2.8 L-3.1,4.8 L-2.3,1.3 L-5,-1.2 L-1.5,-1.5 Z";
+/** The star again, smaller and wound the other way, which cuts it out. */
+const STAR_HOLE = "M0,-2.6 L-0.8,-0.6 L-2.7,-0.45 L-1.25,0.85 L-1.7,2.7 L0,1.6 L1.7,2.7 L1.25,0.85 L2.7,-0.45 L0.8,-0.6 Z";
+/** Red and black Joker differ by fill as well as by colour, so the two are told apart without colour vision. */
+export function jokerStarPath(x: number, y: number, size: number, filled: boolean): string {
+  return placeGlyph(filled ? STAR : `${STAR} ${STAR_HOLE}`, { x, y, size, flipped: false });
 }
 
 /** The marks as one path: each SVG element is a native view, and a ten of clubs drew sixty of them. */

@@ -121,7 +121,7 @@ test("on every cloth and in every room the names read, and a card and the gold s
   for (const id of TABLE_FELT_IDS) {
     const { room, cloth } = TablePlain[id];
     assert.ok(contrast(TableLook.ivory, room) >= 7, `a name in ${id}'s room: ${contrast(TableLook.ivory, room).toFixed(1)}`);
-    assert.ok(contrast(TableLook.ivory, cloth) >= 4.5, `a card on ${id}: ${contrast(TableLook.ivory, cloth).toFixed(1)}`);
+    assert.ok(contrast(Colors.cardPaper, cloth) >= 4.5, `a card on ${id}: ${contrast(Colors.cardPaper, cloth).toFixed(1)}`);
     assert.ok(contrast(Colors.accentTextBright, cloth) >= 3, `gold on ${id}: ${contrast(Colors.accentTextBright, cloth).toFixed(1)}`);
   }
 });
