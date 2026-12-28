@@ -25,6 +25,7 @@ import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
 import { routeErrorBoundary } from "@/components/RouteErrorBoundary";
 import { useNotification } from "@/context/NotificationContext";
+import type { GameState } from "@/lib/game/gameEngine";
 import { holdsLiveTable } from "@/lib/tableHandles";
 import { TABLE_AGAIN } from "@/context/onlineRouting";
 import { awaySummaryNotice } from "@/context/awaySummary";
@@ -35,7 +36,12 @@ export const ErrorBoundary = routeErrorBoundary("offline");
 const HAND_OFF_W = 104;
 
 /** The way the match on this device is played. */
-const useRoom = () => (useLocalTable().gameState?.players.some((p) => p.type === "bot") === false ? "passAndPlay" : "offline");
+const roomOf = ({ players }: GameState) => (players.some((p) => p.type === "bot") ? "offline" : "passAndPlay");
+
+function useRoom() {
+  const { gameState } = useLocalTable();
+  return gameState && roomOf(gameState);
+}
 
 function GameScreen() {
   const { t } = useTranslation();
@@ -46,7 +52,6 @@ function GameScreen() {
   const { match, startNewMatch } = useLocalMatch();
   const driver = useOfflineDriver(confirming !== null);
   useLiveMatchAwake(!!gameState && !gameState.roundOver && !match.over);
-  const mode = useRoom();
   const rooms = useRooms();
   const dialogScale = useDialogScale();
 
@@ -67,6 +72,7 @@ function GameScreen() {
   if (!gameState) return null;
 
   const { players } = gameState;
+  const mode = roomOf(gameState);
   const next = driver.handOff && { name: players[driver.handOff.to].name };
   const handOff: ConfirmRequest | null = driver.handOff && next && {
     title: t("offlineGame.handOffTitle", next),

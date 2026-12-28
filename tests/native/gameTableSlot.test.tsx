@@ -19,12 +19,20 @@ jest.mock('@/components/tableChunk', () => ({
 import { atTable } from '@/components/gameTableSlot.web';
 
 const ran = jest.fn();
+let mockRoom: 'offline' | null = 'offline';
 const Game = atTable(() => {
   ran();
   return <Text>the game</Text>;
-}, () => 'offline');
+}, () => mockRoom);
 
-it('offers the way back and another try where the table cannot be had, and runs the game only once it is in', async () => {
+it('runs a screen with no match at once, offers the way back and another try where the table cannot be had, and runs the game only once it is in', async () => {
+  mockRoom = null;
+  const sentOn = await renderApp(<Game />);
+  expect(sentOn.getByText('the game')).toBeTruthy();
+  await sentOn.unmount();
+  ran.mockClear();
+  mockRoom = 'offline';
+
   const failed = await renderApp(<Game />);
   expect(failed.getByLabelText(translate(DEFAULT_LOCALE, 'common.loading'))).toBeTruthy();
   expect(ran).not.toHaveBeenCalled();
