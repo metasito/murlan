@@ -21,6 +21,7 @@ import {
   type StartReason,
   placementPoints as pointsFor,
 } from "@/lib/game/gameEngine";
+import type { Laid } from "@/lib/game/replay";
 import { isOneWay, type ExchangeAnnounceData, type ExchangeHold } from "@/lib/game/sharedGameFlow";
 import {
   handRaised,
@@ -346,6 +347,8 @@ export interface GameTableProps {
   restored?: boolean;
   /** A replay reached this state by a rewind or a jump, not a move: no pass or trick-won sound, and the felt holds nothing. */
   scrubbed?: boolean;
+  /** With `scrubbed`: the trick that lies there, its newest play last. */
+  laid?: readonly Laid[];
   /** The viewer's own link; anything but `up` holds the table (#1268). */
   ownLink?: OwnLink;
   /**
@@ -410,6 +413,7 @@ export function GameTable({
   catchUp = false,
   restored = false,
   scrubbed = false,
+  laid,
   ownLink = "up",
   overlays,
   tableCovered = false,
@@ -841,6 +845,7 @@ export function GameTable({
     lastPlayedBy: gameState.lastPlayedBy,
     lastMove: gameState.lastMove,
     scrubbed,
+    laid,
     roundOver: gameState.roundOver,
     matchOver,
     viewerWon: (matchOver ? matchOutcome : outcome) === "won",
