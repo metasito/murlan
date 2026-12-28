@@ -24,7 +24,7 @@ test("every committed card WebP is byte-identical to a fresh bake, and none is m
     execFileSync(process.execPath, [path.join(repoRoot, "scripts", "bake-card-art.mjs"), out], { stdio: "pipe" });
     const backs = Object.keys(CardBacks).map((id) => `back_${id}`);
     const baked = webps(out);
-    assert.deepEqual(baked, [...backs.flatMap((name) => ["", "@2x", "@3x"].map((s) => `${name}${s}.webp`)), "glints.webp"].sort());
+    assert.deepEqual(baked, [...backs.flatMap((name) => ["", "@2x", "@3x"].map((s) => `${name}${s}.webp`)), "glint_corners.webp", "glint_edge.webp"].sort());
     const large = webps(path.join(out, "large"));
     assert.deepEqual(large, backs.map((name) => `${name}.webp`).sort());
     const faces = webps(path.join(out, "faces"));
@@ -45,8 +45,8 @@ const pixelsOf = (file: string) => {
 };
 
 test("a light on a face is an edge along its ink: most of the index keeps its own colour, and the paper under it all of its white", () => {
-  const sheet = pixelsOf(path.join(committedDir, "glints.webp"));
-  assert.deepEqual([sheet.w, sheet.h, GLINT_CARDS.length], [GLINT_SHEET.w, GLINT_SHEET.h, 52]);
+  const sheet = pixelsOf(path.join(committedDir, "glint_corners.webp"));
+  assert.deepEqual([sheet.w, sheet.h, GLINT_CARDS.length], [GLINT_SHEET.corner.w, GLINT_SHEET.corner.h, 52]);
   const named: Record<string, string> = { J: "jack", Q: "queen", K: "king", A: "ace" };
   const { corner } = GLINT_AT;
   for (const card of GLINT_CARDS) {

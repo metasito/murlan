@@ -6,7 +6,7 @@ Regenerate with `node scripts/bundle-report.mjs > docs/BUNDLE.md` after adding/r
 
 ## Assets (`assets/`)
 
-Total: **15.00 MB** across 413 files.
+Total: **15.00 MB** across 414 files.
 
 | File | Size |
 |---|---|
@@ -151,7 +151,6 @@ Total: **15.00 MB** across 413 files.
 | assets/images/table/signs/cloth_rosso.webp | 23.7 KB |
 | assets/images/table/bomb_it.webp | 23.2 KB |
 | assets/images/table/won_sq.webp | 21.5 KB |
-| assets/images/cards/glints.webp | 20.9 KB |
 | assets/images/table/large/lit_person_crown_right.webp | 20.7 KB |
 | assets/images/table/large/person_crown.webp | 20.3 KB |
 | assets/images/table/large/lit_person_crown_left.webp | 20.3 KB |
@@ -174,6 +173,7 @@ Total: **15.00 MB** across 413 files.
 | assets/sounds/royal.mp3 | 18.1 KB |
 | assets/images/cards/large/back_oro.webp | 18.0 KB |
 | assets/images/table/large/person_nightcap.webp | 17.8 KB |
+| assets/images/cards/glint_corners.webp | 17.7 KB |
 | assets/images/table/large/person_topper.webp | 17.5 KB |
 | assets/images/table/large/bust_left.webp | 17.4 KB |
 | assets/images/room/bot_crown.webp | 17.4 KB |
@@ -385,6 +385,7 @@ Total: **15.00 MB** across 413 files.
 | assets/sounds/room_full.mp3 | 4.3 KB |
 | assets/sounds/seat_fill.mp3 | 4.3 KB |
 | assets/images/favicon.png | 4.2 KB |
+| assets/images/cards/glint_edge.webp | 4.1 KB |
 | assets/images/cards/faces/4_of_diamonds.webp | 4.0 KB |
 | assets/images/cards/faces/3_of_diamonds.webp | 4.0 KB |
 | assets/images/cards/faces/4_of_diamonds_blue.webp | 4.0 KB |

@@ -35,10 +35,11 @@ Either way `node scripts/bake-card-art.mjs` then makes the faces.
 
 As the viewer's lamp comes up it runs once over their hand, and only the lacquer's edges mirror it
 (`components/table/handGlint.tsx`). `lacquer.py` renders the same marks a second time under a lamp passing on
-either side, into `glint.webp`; the bake keeps the crest of each edge, in gold. All of it is one sheet,
-`assets/images/cards/glints.webp`: every card's rank and suit twice, lit from its left and from its right, and one thin
-line for every card's upper edge (`components/table/glintSheet.ts`). Pips, figures and jokers have only that line. Paper stays paper, and
-no ink is made paler.
+either side, into `glint.webp`; the bake keeps the crest of each edge, in gold. They are two small sheets in
+`assets/images/cards/` (`components/table/glintSheet.ts`): `glint_corners.webp`, every card's rank and suit twice, lit
+from its left and from its right, and `glint_edge.webp`, one gilt edge for every card with its bloom on the cloth, which
+is what the eye catches on a phone. Pips, figures and jokers have only that edge. Paper stays paper, and no ink is made
+paler.
 
 ## Backs
 

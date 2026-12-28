@@ -54,7 +54,7 @@ function view(exchange: { shown: ExchangeAnnounceData | null; stages: ExchangeSt
       turnShown={false} handOnTurn={onTurn} lit
       moves={moves}
       rejectX={makeMutable(0)}
-      glint={{ at: makeMutable(1), cards: makeMutable(3), pass: makeMutable<Pass | null>(null) }}
+      glint={{ at: makeMutable(1), cards: makeMutable(3), pass: makeMutable<Pass | null>(null), out: () => {} }}
       viewerSeat={0}
       arrangement={{ arranged: hand, moveTo, order: hand.map((c) => c.id) }}
       exchange={{ ...exchange, giveableIds: undefined, lifted: makeMutable<string[]>([]) }}

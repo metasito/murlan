@@ -1614,7 +1614,10 @@ export function GameTable({
 
               <Animated.View
                 testID="hand-slot"
-                onStartShouldSetResponderCapture={passStands.onHandTouch}
+                onStartShouldSetResponderCapture={() => {
+                  handGlint.out();
+                  return passStands.onHandTouch();
+                }}
                 pointerEvents={podiumUp ? "none" : handFade.pointerEvents}
                 {...handVeil}
                 style={[styles.handSlot, layout.placed.handWindow, handFade.style, handAway]}

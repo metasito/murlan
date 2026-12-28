@@ -1,3 +1,12 @@
+import { Motion } from "../../lib/tokens.ts";
+
+/** How long the light is on its way over `n` cards: it goes from one to the next at much the same pace in any hand. */
+export function glintMs(n: number): number {
+  "worklet";
+  const { one, card, most } = Motion.handGlint;
+  return Math.min(most, one + (Math.max(1, n) - 1) * card);
+}
+
 /** In cards: how far ahead of the light a card begins to catch it on the edges it comes to, how far behind it lets go, and how much later the far edges do. */
 const EDGE = { before: 1.7, after: 1.9, lags: 1.2, sinks: 2.6 };
 /** The light starts and ends its way so far off the hand's ends that every card is dark at both. */
