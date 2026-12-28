@@ -24,7 +24,7 @@ export const PILE_MIN_H = 80;
 /** The least air between the pile's foot and a lifted hand card, at scale 1. */
 export const PILE_HAND_GAP = 6;
 /** What the table's sentence leaves the top seat of the head row: its name and count, and what became of it too where the row ends at the margin. */
-const NAME_KEEPS = { beside: 100, marked: 165 };
+const NAME_KEEPS = { beside: 91, marked: 156 };
 
 /** The most cards of a play that lie as large as in the hand. */
 const NEAR = 5;
