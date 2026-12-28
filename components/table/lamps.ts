@@ -9,10 +9,11 @@ import { LAMP_SIDES, type LampLevels } from "./lampLight";
 
 /**
  * The lamps over the table, one to a seat and the viewer's hand. `useLamps` alone moves the seats' own; whoever has something
- * to say with the light moves `swell` and `dip`, on the UI thread, and brings them back to 0. What the table, its rim and the
+ * to say with the light moves `swell`, `dip` and a seat's `own`, on the UI thread, and brings them back to 0. What the table, its rim and the
  * figures draw follows (lampLight.ts).
  */
-export interface Lamps extends Readonly<{ [level in keyof LampLevels]: SharedValue<number> }> {
+export interface Lamps extends Readonly<{ [level in Exclude<keyof LampLevels, "own">]: SharedValue<number> }> {
+  own: Readonly<Record<FlyDirection, SharedValue<number>>>;
   /** The seats the light last went between, null while it goes nowhere. */
   pass: SharedValue<Pass | null>;
 }
@@ -31,8 +32,12 @@ export function useLamps(on: FlyDirection | null, /** The seats that hold one ca
   const left = useOwnedValue(on === "left" ? 1 : 0);
   const swell = useOwnedValue(0);
   const dip = useOwnedValue(0);
+  const ownBottom = useOwnedValue(0);
+  const ownRight = useOwnedValue(0);
+  const ownTop = useOwnedValue(0);
+  const ownLeft = useOwnedValue(0);
   const pass = useOwnedValue<Pass | null>(null);
-  const lamps = useMemo(() => ({ bottom, right, top, left, swell, dip, pass }), [bottom, right, top, left, swell, dip, pass]);
+  const lamps = useMemo(() => ({ bottom, right, top, left, swell, dip, own: { bottom: ownBottom, right: ownRight, top: ownTop, left: ownLeft }, pass }), [bottom, right, top, left, swell, dip, ownBottom, ownRight, ownTop, ownLeft, pass]);
 
   const [lastOn, setLastOn] = useState(on);
   if (on !== null && on !== lastOn) setLastOn(on);
@@ -45,7 +50,8 @@ export function useLamps(on: FlyDirection | null, /** The seats that hold one ca
     had.current = lasts;
     if (!called || reduceMotion) return;
     const half = { duration: Motion.lastCard / 2, easing: GLIDE, reduceMotion: ReduceMotion.Never };
-    stays.set(withSequence(withTiming(1, { duration: 0 }), withDelay(Motion.lastCard, withTiming(0, { duration: 0 }))));
+    stays.set(1);
+    stays.set(withDelay(Motion.lastCard, withTiming(0, { duration: 0, reduceMotion: ReduceMotion.Never }), ReduceMotion.Never));
     swell.set(withSequence(withTiming(LAST_SWELL, half), withTiming(0, half)));
   }, [lasts, lastOn, reduceMotion, stays, swell]);
   useEffect(() => next.set({ on, ms: motionMs("turnLight", reduceMotion) }), [on, reduceMotion, next]);
@@ -65,5 +71,5 @@ export function useLamps(on: FlyDirection | null, /** The seats that hold one ca
 /** How strongly each lamp burns now. */
 export function levelsOf(lamps: Lamps): LampLevels {
   "worklet";
-  return { bottom: lamps.bottom.get(), right: lamps.right.get(), top: lamps.top.get(), left: lamps.left.get(), swell: lamps.swell.get(), dip: lamps.dip.get() };
+  return { bottom: lamps.bottom.get(), right: lamps.right.get(), top: lamps.top.get(), left: lamps.left.get(), swell: lamps.swell.get(), dip: lamps.dip.get(), own: { bottom: lamps.own.bottom.get(), right: lamps.own.right.get(), top: lamps.own.top.get(), left: lamps.own.left.get() } };
 }

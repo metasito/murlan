@@ -6,26 +6,45 @@
 import type { FlyDirection } from "../seatLayout.ts";
 import { RIM_ART } from "./clothRect.ts";
 
-/** How strongly the lamp over each seat burns, `bottom` being the viewer's hand; `swell` lifts the whole table towards full light, `dip` takes every lamp down. All 0 to 1. */
+/** How strongly the lamp over each seat burns, 0 to 1, `bottom` being the viewer's hand; `swell` lifts the whole table towards full light and `dip` takes every lamp down, 0 to 1; `own` is what is added to one seat's lamp alone, -1 to 1: past its full strength it lightens the shade round it. */
 export interface LampLevels extends Readonly<Record<FlyDirection, number>> {
   swell: number;
   dip: number;
+  own: Readonly<Record<FlyDirection, number>>;
 }
 
 export const LAMP_SIDES = ["bottom", "right", "top", "left"] as const satisfies readonly FlyDirection[];
 
 /** How dark the even shade is that the table lies in where no lamp burns: its pictures are painted in full light, and every lamp is the shade round it. */
-export const REST_SHADE = 0.4;
+export const REST_SHADE = 0.36;
+
+/** How strongly a lamp at `level` burns with what is done to it, which may be past 1. */
+export function burning(level: number, dip: number, own: number): number {
+  "worklet";
+  return Math.max(0, level * (1 - dip) + own);
+}
+
+/** How brightly a lamp that burns so shines on what stands under it: a swell lights what stands under the others too. */
+export function shines(burns: number, swell: number): number {
+  "worklet";
+  return Math.min(1, burns + swell);
+}
+
+const at = (side: FlyDirection, l: LampLevels) => {
+  "worklet";
+  return burning(l[side], l.dip, l.own[side]);
+};
 
 const allLit = (l: LampLevels) => {
   "worklet";
-  return (l.bottom + l.right + l.top + l.left) * (1 - l.dip);
+  return Math.min(1, at("bottom", l)) + Math.min(1, at("right", l)) + Math.min(1, at("top", l)) + Math.min(1, at("left", l));
 };
 
 /** The opacity of the shade a seat's lamp leaves round its light: several lamps at once share it out, so that two light more than one. */
 export function shadeOf(side: FlyDirection, l: LampLevels): number {
   "worklet";
-  return ((l[side] * (1 - l.dip)) / Math.max(1, allLit(l))) * (1 - l.swell);
+  const burns = at(side, l);
+  return (Math.min(1, burns) / Math.max(1, allLit(l))) * Math.max(0, 1 - l.swell - Math.max(0, burns - 1));
 }
 
 /** The opacity of the even shade the table lies in where no lamp burns. */
@@ -34,10 +53,10 @@ export function restOf(l: LampLevels): number {
   return REST_SHADE * Math.max(0, 1 - allLit(l)) * (1 - l.swell);
 }
 
-/** How brightly a seat's lamp shines on the rim and on its figure: a swell lights those of the others too. */
+/** How brightly a seat's lamp shines on the rim. */
 export function burnOf(side: FlyDirection, l: LampLevels): number {
   "worklet";
-  return Math.min(1, l[side] * (1 - l.dip) + l.swell);
+  return shines(at(side, l), l.swell);
 }
 
 const { rimW: WIDE, corner, rim } = RIM_ART;
