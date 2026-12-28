@@ -1,10 +1,10 @@
-// When each dealt card leaves the pile and lands, against the lantern mockup's `dealRun` (#1262).
+// When each dealt card leaves the pile and lands.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { DEAL_GATE_OFFSET_MS, dealArrivalsMs, dealEndMs, dealLeaveMs } from "../../lib/timeline/dealTimeline.ts";
+import { DEAL_FLIGHT_MS, DEAL_GATE_OFFSET_MS, dealArrivalsMs, dealEndMs, dealLeaveMs, dealOpensMs } from "../../lib/timeline/dealTimeline.ts";
 import { gateMs } from "../../lib/timeline/turnGates.ts";
 import { Motion } from "../../lib/tokens.ts";
 import { dealSlotOf } from "../../components/table/dealSlots.ts";
@@ -30,17 +30,41 @@ function dealEndOffsets(sources: [string, string][]): [string, string][] {
 const misplaced = (offsets: [string, string][]): string[] => offsets.filter(([, offset]) => !PLACED_BY.has(offset)).map(([file, offset]) => `${file}: ${offset}`);
 
 describe("the deal's schedule", () => {
-  for (const players of [2, 3, 4]) {
-    test(`${players} players, 13 cards: the viewer's card i leaves at 40 + 42i, slot j's at 40 + 42i + 10 + 10j, each lands 260 ms later`, () => {
-      for (let seat = 0; seat < players; seat++) {
-        const slot = dealSlotOf(seat, 0, players);
-        const lag = slot === null ? 0 : 10 + 10 * slot;
-        const leave = Array.from({ length: 13 }, (_, i) => dealLeaveMs(i, slot));
-        assert.deepEqual(leave, Array.from({ length: 13 }, (_, i) => 40 + 42 * i + lag), `seat ${seat}`);
-        assert.deepEqual(dealArrivalsMs(13, 600, slot), leave.map((ms) => 600 + ms + 260), `seat ${seat}`);
+  const gaps = (rounds: number) => Array.from({ length: rounds - 1 }, (_, i) => dealLeaveMs(i + 1, null, rounds) - dealLeaveMs(i, null, rounds));
+
+  test("the first card waits for the shuffle, and the rounds that follow take the mean step in all", () => {
+    for (const rounds of [13, 14]) {
+      assert.equal(dealLeaveMs(0, null, rounds), Motion.deal.shuffle);
+      assert.ok(Math.abs(dealLeaveMs(rounds - 1, null, rounds) - Motion.deal.shuffle - (rounds - 1) * Motion.stagger.deal) <= 1);
+    }
+  });
+
+  test("a longer hand is dealt faster, not for longer", () => {
+    assert.ok(Math.abs(dealLeaveMs(17, null, 18) - Motion.deal.shuffle - Motion.deal.most) <= 1);
+  });
+
+  test("the rhythm quickens to the middle and slows to the end, never by a jump, and never to a rattle", () => {
+    for (const rounds of [13, 14, 18]) {
+      const g = gaps(rounds);
+      const middle = Math.floor(g.length / 2);
+      for (let i = 1; i < g.length; i++) {
+        if (i < middle) assert.ok(g[i] <= g[i - 1] + 1, `${rounds} rounds, gap ${i}`);
+        if (i > middle) assert.ok(g[i] >= g[i - 1] - 1, `${rounds} rounds, gap ${i}`);
+        assert.ok(Math.abs(g[i] - g[i - 1]) < g[i] / 4, `${rounds} rounds, gap ${i} jumps from ${g[i - 1]} to ${g[i]}`);
       }
-    });
-  }
+      assert.ok(Math.min(...g) >= 60, `${Math.min(...g)} ms`);
+    }
+  });
+
+  test("each seat is dealt to in its turn, before the next round begins, and every card glides alike", () => {
+    const rounds = 14;
+    for (let round = 0; round < rounds - 1; round++) {
+      const turn = [null, 0, 1, 2].map((slot) => dealLeaveMs(round, slot, rounds));
+      assert.deepEqual([...turn].sort((a, b) => a - b), turn);
+      assert.ok(turn[3] < dealLeaveMs(round + 1, null, rounds) + 12, `round ${round}`);
+    }
+    assert.deepEqual(dealArrivalsMs(13, 600, 1, rounds), Array.from({ length: 13 }, (_, i) => 600 + dealLeaveMs(i, 1, rounds) + DEAL_FLIGHT_MS));
+  });
 
   test("slots run top, left, right whichever seat the viewer holds", () => {
     assert.deepEqual([0, 1, 2, 3].map((seat) => dealSlotOf(seat, 0, 4)), [null, 2, 0, 1]);
@@ -49,9 +73,8 @@ describe("the deal's schedule", () => {
     assert.deepEqual([0, 1, 2].map((seat) => dealSlotOf(seat, 0, 3)), [null, 2, 0]);
   });
 
-  test("ends 40 + n·42 + 320 after its offset, n the largest hand: 906 ms for 13", () => {
-    assert.equal(dealEndMs([13, 13, 13, 13], 0), 906);
-    assert.equal(dealEndMs([14, 13, 13, 14], 600), 600 + 40 + 14 * 42 + 320);
+  test("ends once the hand has fanned open, after the last card is down", () => {
+    assert.equal(dealEndMs([14, 13, 13, 14], 600), dealOpensMs(14, 600) + Motion.deal.open);
     assert.equal(dealEndMs([], 0), 0);
   });
 
@@ -82,8 +105,8 @@ describe("the deal's schedule", () => {
   test("ends after every seat's last card has landed", () => {
     for (const players of [2, 3, 4]) {
       const counts = Array(players).fill(13);
-      const lastLanding = Math.max(...counts.map((n, seat) => dealArrivalsMs(n, 0, dealSlotOf(seat, 0, players)).at(-1)!));
-      assert.ok(dealEndMs(counts, 0) >= lastLanding, `${players} players`);
+      const lastLanding = Math.max(...counts.map((n, seat) => dealArrivalsMs(n, 0, dealSlotOf(seat, 0, players), 13).at(-1)!));
+      assert.ok(dealOpensMs(13, 0) >= lastLanding, `${players} players`);
     }
   });
 });

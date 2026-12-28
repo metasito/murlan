@@ -2,8 +2,8 @@
 // decoded, measured from the files, held to a budget.
 //
 // The estimate this replaces put decoded audio at 20–43 MB with nothing
-// measuring it. Measured: the 32 effects are 26.83 frame-seconds of mono
-// (5.15 MiB as float32 at the native engine's 48 kHz, 10.30 MiB if a decoder
+// measuring it. Measured: the 37 effects are 27.64 frame-seconds of mono
+// (5.06 MiB as float32 at the native engine's 48 kHz, 10.12 MiB if a decoder
 // upmixes), and the music loops are the large resident — 14.65 and 21.97 MiB
 // stereo — of which the engines hold one, plus a fading one through a
 // crossfade. This file inventories the real files so the numbers cannot
@@ -66,8 +66,8 @@ describe("the decoded audio inventory", () => {
   const files = readdirSync(path.join(repoRoot, "assets", "sounds")).filter((f) => f.endsWith(".mp3"));
   const inventory = files.map((f) => ({ file: f, ...mp3Inventory(readFileSync(path.join(repoRoot, "assets", "sounds", f))) }));
 
-  test("every effect is mono 44.1 kHz and the set is the 32 files the engine loads", () => {
-    assert.equal(files.length, 32);
+  test("every effect is mono 44.1 kHz and the set is the 37 files the engine loads", () => {
+    assert.equal(files.length, 37);
     for (const { file, sampleRate, channels } of inventory) {
       assert.equal(sampleRate, 44100, file);
       assert.equal(channels, 1, file);
@@ -77,7 +77,7 @@ describe("the decoded audio inventory", () => {
   test("decoded effects fit the cache cap, mono and upmixed alike", () => {
     const seconds = inventory.reduce((a, b) => a + b.seconds, 0);
     const mono48k = seconds * 48000 * 4;
-    assert.ok(seconds > 26 && seconds < 27.5, `${seconds.toFixed(2)} frame-seconds`);
+    assert.ok(seconds > 27 && seconds < 28.5, `${seconds.toFixed(2)} frame-seconds`);
     assert.ok(mono48k < 5.5 * MiB, `${(mono48k / MiB).toFixed(2)} MiB mono at 48 kHz`);
     assert.ok(mono48k * 2 <= EFFECT_CACHE_CAP_BYTES, "even upmixed to stereo, nothing evicts");
     assert.ok(EFFECT_CACHE_CAP_BYTES <= 12 * MiB, "the cap itself does not creep");
@@ -149,7 +149,7 @@ describe("the effects cache", () => {
   });
 
   test("the pinned set is the repeating takes plus deal and turn", () => {
-    for (const file of ["select", "select_4", "play", "play_4", "combo_2", "pass_2", "deal", "turn"] as const) {
+    for (const file of ["select", "select_4", "play", "play_4", "combo_2", "pass_2", "dealt_4", "deal", "turn"] as const) {
       assert.ok(PINNED_EFFECTS.includes(file), file);
     }
     assert.ok(!PINNED_EFFECTS.includes("match_won"));

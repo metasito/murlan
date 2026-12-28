@@ -33,9 +33,9 @@ import { a11yHidden, a11yShortcuts, a11yToolbar } from "@/lib/a11y";
 import { KEY_SHORTCUTS } from "./tableKeys";
 import { HAND_CARD } from "@/lib/focus";
 import { useTableKeys } from "./useTableKeys";
-import { DEAL_FLIGHT_MS, dealLeaveMs } from "@/lib/timeline/dealTimeline";
+import { DEAL_FLIGHT_MS, dealLeaveMs, dealOpensMs } from "@/lib/timeline/dealTimeline";
 import { clipOverflow, webDeps } from "@/lib/platform";
-import { dealEase, handDealArc, handTurn, handTurnMs } from "@/components/table/dealPose";
+import { dealGlide, handDealArc, handGathered, handTurn, handTurnMs } from "@/components/table/dealPose";
 import { useCloth } from "@/components/table/cloth";
 import { CARD_BACK_H, CARD_BACK_W, CARD_H, CARD_W, cardRadius, FIELD_SCALE, handCardSize, type HandCardSize } from "@/components/cardFaceModel";
 import { CardMark } from "@/components/CardMark";
@@ -248,14 +248,14 @@ type Delta = { dx: number; dy: number };
  * arrival, over `Motion.exchange.descend`.
  */
 type CardEntry =
-  | { kind: "deal"; clock: SharedValue<number>; leaveMs: number; from: Delta; onDealt: (x: number, y: number) => void }
+  | { kind: "deal"; clock: SharedValue<number>; leaveMs: number; opensMs: number; from: Delta; onDealt: (x: number, y: number) => void }
   | { kind: "descend"; from: Delta };
 
 /** What a card's pose reads on the UI thread, each value handed in by the worklet that follows it. */
 interface PoseInputs { descent: number; arc: number; tilt: number; press: number; tip: number; shift: number; lift: number; gone: boolean }
 
 /** The deal under way, on its own clock: `pile` is where it flies from, off the hand zone's centre. */
-export interface HandDeal { offsetMs: number; clock: SharedValue<number>; pile: { dx: number; dy: number }; onDealt: (x: number, y: number) => void }
+export interface HandDeal { offsetMs: number; /** The longest hand dealt. */ rounds: number; clock: SharedValue<number>; pile: { dx: number; dy: number }; onDealt: (x: number, y: number) => void }
 
 /** The registry apart from the place: a mapper reading it would re-run on its own every write. */
 interface HandRects {
@@ -341,7 +341,7 @@ function CardItemBase({
   const dealClock = dealt?.clock;
   const onDealt = dealt?.onDealt;
   // One object for the card's life: a worklet capturing a fresh one each render would be rebuilt each render.
-  const arrival = useMemo(() => ({ from: mounted?.from ?? NO_OFFSET, leaveMs: dealt ? dealt.leaveMs : -1 }), [mounted, dealt]);
+  const arrival = useMemo(() => ({ from: mounted?.from ?? NO_OFFSET, leaveMs: dealt ? dealt.leaveMs : -1, opensMs: dealt?.opensMs ?? 0 }), [mounted, dealt]);
   const shift = useOwnedValue(shiftX);
 
   // The gap is not an effect laid over the fan; it is the fan, laid out around
@@ -467,11 +467,12 @@ function CardItemBase({
     const restRot = s.arc + s.tilt - s.press * s.tip * PRESS_TILT;
     const { dx: ahead, dy: ty } = risen(-s.lift - s.press * PRESS_RISE, s.arc);
     if (e.leaveMs >= 0) {
-      const t = dealEase(clamp01((now - e.leaveMs) / DEAL_FLIGHT_MS));
-      const a = handDealArc(t, restRot);
+      const t = dealGlide(clamp01((now - e.leaveMs) / DEAL_FLIGHT_MS));
+      const shut = handGathered(now - e.opensMs);
+      const a = handDealArc(t, restRot * (1 - shut));
       return {
         opacity: s.gone || now < e.leaveMs ? 0 : 1,
-        tx: e.from.dx * (1 - t) + s.shift + ahead,
+        tx: e.from.dx * (1 - t * (1 - shut)) + s.shift + ahead,
         ty: ty + e.from.dy * (1 - t) - a.lift,
         rot: a.rot,
         scale: a.scale,
@@ -1190,7 +1191,7 @@ export const StraightHand = React.memo(function StraightHand({
             descending
               ? { kind: "descend", from: entryOffset(row, place, NO_OFFSET) }
               : dealArmed && deal
-                ? { kind: "deal", clock: deal.clock, leaveMs: deal.offsetMs + dealLeaveMs(i, null), from: entryOffset(row, place, pile), onDealt: deal.onDealt }
+                ? { kind: "deal", clock: deal.clock, leaveMs: deal.offsetMs + dealLeaveMs(i, null, deal.rounds), opensMs: dealOpensMs(deal.rounds, deal.offsetMs), from: entryOffset(row, place, pile), onDealt: deal.onDealt }
                 : null
           }
           onActivate={onActivate}

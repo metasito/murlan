@@ -1,6 +1,6 @@
 # Sound effects
 
-The files `lib/device/soundAssets.ts` names: twenty-four sounds, four of them in several takes, so thirty-two
+The files `lib/device/soundAssets.ts` names: twenty-six sounds, five of them in several takes, so thirty-seven
 files. One family, felt and ivory: real cards on cloth, mallets on wood and metal bars, plucked strings, a
 hand on a drum skin. All of them but `match_won`
 (`scripts/sounds/music.py`) are made by `scripts/sounds/effects.py` from public-domain recordings and
@@ -34,7 +34,9 @@ deserves it.
 | `royal` | A royal straight | the music's motif in little, its leap on its own heavy pulse |
 | `pass`, `_2` | Pass | two knuckles: cajon and a small drum |
 | `bomb` | Bomb | four cards in one slap, a mallet drum, a bass drum and a falling thump in it, a softer second blow, bells out of it |
-| `deal` | The deal | eighteen cards leaving 42 ms apart and landing 260 ms later |
+| `deal` | The pack shuffled before a deal | its halves parted, run into each other by two thumbs, and squared on the cloth |
+| `dealt`, `_2`, `_3`, `_4` | A round of the deal comes down, each a little quieter | one card's slide, more than its slap, over a muted drum |
+| `fanned` | The viewer's dealt hand opens | a fan swept softly, and a hand laid on the cloth |
 | `exchange` | Card exchange | two cards over the cloth |
 | `turn` | Your turn | A4 to C5, marimba and vibraphone |
 | `clock_running_out` | Turn clock running out | woodblock and marimba, twice as fast at the end |
@@ -68,11 +70,16 @@ ffmpeg has to be on the path. Neither is needed to build the app: the output is 
 `lib/device/audioShared.ts` hands them out in turn for both engines, so none is heard twice running. Those sounds also vary a little in
 pitch and gain; the stings never do, which is what keeps each recognisable.
 
+## The deal
+
+One recording of the whole deal cannot follow it: hands differ in length, and a frame that comes late would part the two.
+So each round has its own sound, sent just ahead off the clock the cards move by (`dealStepper` in `components/table/deal.tsx`).
+
 ## What they hold decoded
 
-Measured from the files (`tests/tooling/decodedAudioBudget.test.ts`): the 32 effects are
-26.83 frame-seconds of mono, encoder padding included — 5.15 MiB as float32 at the native
-engine's 48 kHz, 10.30 MiB if a decoder upmixes to stereo. Both engines hold them in a
+Measured from the files (`tests/tooling/decodedAudioBudget.test.ts`): the 37 effects are
+27.64 frame-seconds of mono, encoder padding included — 5.06 MiB as float32 at the native
+engine's 48 kHz, 10.12 MiB if a decoder upmixes to stereo. Both engines hold them in a
 byte-capped LRU cache (`EffectCache` in `lib/device/audioShared.ts`, cap 12 MiB, the
 repeating takes plus `deal` and `turn` pinned), so today's inventory never evicts and no
 play waits on a re-decode, and growth past the cap evicts the least recently played idle

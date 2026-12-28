@@ -14,8 +14,8 @@ export type Moment =
   | { kind: "matchOver"; outcome: Outcome }
   /** `mine`: the viewer passed. */
   | { kind: "pass"; mine?: boolean }
-  /** `endsAt`: when the deal is over, in `performance.now()` ms; the shuffle fades there. `feltMs`: when a card is felt reaching the viewer's hand, from its start. */
-  | { kind: "deal"; endsAt?: number; feltMs?: readonly number[] }
+  /** The pack shuffled. `endsAt`: when its first card is down, in `performance.now()` ms; the shuffle fades there. */
+  | { kind: "deal"; endsAt?: number }
   /** `leadMs`: how long before the ticks start the warning is felt. */
   | { kind: "clockRunningOut"; leadMs?: number }
   /** `ms`: how long the camera is on its way from one screen of the menu to the next. */
@@ -213,7 +213,7 @@ export const MOMENTS = {
   seatFill: { priority: 47, afterSting: true, cue: () => sfx("seat_fill") },
   invited: { priority: 46, afterSting: true, cue: () => sfx("invited") },
   count: { priority: 28, cue: (m) => ticking(m.ms, m.points) },
-  deal: { priority: 50, cue: (m) => ({ ...sfx("deal", (m.feltMs ?? []).map((atMs) => ({ tap: "light", atMs }))), ...(m.endsAt !== undefined && { endsAt: m.endsAt }) }) },
+  deal: { priority: 50, cue: (m) => ({ ...sfx("deal"), ...(m.endsAt !== undefined && { endsAt: m.endsAt }) }) },
   trickStart: { priority: 45, cue: () => sfx("trick_start") },
   turn: { priority: 40, cue: () => sfx("turn", tap("light")) },
   clockRunningOut: { priority: 35, cue: (m) => sfx("clockRunningOut", [{ tap: "medium", atMs: 0 - (m.leadMs ?? 0) }]) },

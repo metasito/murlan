@@ -139,6 +139,19 @@ export function cancelLandingPulses(): void {
   scheduleOnUI(runLandingPulses, []);
 }
 
+/** A card of the deal down on the cloth, or the hand fanning open, at `at`: a run of its own, which no other cue masks nor it them. */
+export function dealHeard({ fans, gain, felt }: { fans: boolean; gain: number; felt: boolean }, at: number): void {
+  const now = performance.now();
+  if (soundVolume > 0) {
+    const id = fans ? "fanned" : "dealt";
+    play(id, { at, gain });
+    trace("sound", id, at, now);
+  }
+  if (!felt || !hapticsOn) return;
+  tap("light", at);
+  trace("haptic", "light", at, now);
+}
+
 export function uiFeedback(kind: UiFeedbackKind): void {
   if (kind === "seatFill" || kind === "roomFull") {
     if (soundVolume === 0) return;

@@ -116,10 +116,10 @@ export function msFromHit(e: Effect<Pcm> | undefined, spec: SoundSpec): number {
 }
 
 /**
- * The decoded-effects ceiling. The 32 files measure 26.83 frame-seconds of mono
+ * The decoded-effects ceiling. The 37 files measure 27.64 frame-seconds of mono
  * audio (`tests/tooling/decodedAudioBudget.test.ts`, encoder padding included,
- * since how much of it a decoder trims differs by platform): 5.15 MiB decoded at
- * 48 kHz, 10.30 MiB if a decoder upmixes to stereo. The cap sits above both, so
+ * since how much of it a decoder trims differs by platform): 5.06 MiB decoded at
+ * 48 kHz, 10.12 MiB if a decoder upmixes to stereo. The cap sits above both, so
  * today's inventory never evicts and no play waits on a re-decode; growth past it evicts
  * idle effects instead of silently taking the memory. Music is not in here: a loop
  * is 14.65–21.97 MiB decoded and the engines already hold only the playing one
