@@ -24,15 +24,15 @@ table. The build's files are 14 MB, three languages, six cloths and every size o
 2. **What is kept is one build, whole.** `/sw.js` is `public/sw.js` behind the list of this build's files,
    written by the server at boot (`server/http/serviceWorker.ts`), so a deploy is a new worker with a cache
    of its own name. Its page is kept only beside the scripts that page names; the page a visit is given
-   is never stored. The cache before it is deleted once no tab uses it, and the pictures both builds
+   is never stored. The cache before it is deleted once no tab uses it, one that never came into use when the next is installed, and the pictures both builds
    share are carried over.
 3. **Installed after the opening, at idle:** the page, its scripts, fonts and opening art, then one file at
    a time the other scripts and the small card faces and backs. Most is in the browser's cache by then;
    what is new on the line is 0.36 MB. A browser asking to save data keeps the first group only.
    Every other file of the build is kept once it is used, and an art file not yet kept has its drawn
    stand-in at the table.
-4. **A refused build lets go of the worker.** The reload in `components/UpdateRequired.tsx` unregisters
-   it first, so that the page comes from the server however slow the line.
+4. **A build that is refused or fails lets go of the worker.** Every reload the app offers
+   (`lib/device/freshReload.web.ts`) unregisters it first, so that the page comes from the server however slow the line.
 5. **The kill switch is `WEB_SERVICE_WORKER=off`** (`docs/DEPLOY-RUNBOOK.md` § The service worker).
 6. **Written by hand, not with Workbox**, which would be an install and a build step for about a hundred
    lines.

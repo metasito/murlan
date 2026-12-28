@@ -31,9 +31,13 @@ async function holdEach(paths) {
   }
 }
 
+const builds = async () => (await caches.keys()).filter((name) => name.startsWith(PREFIX));
+
+const drop = (names) => Promise.all(names.filter((name) => name !== CACHE).map((name) => caches.delete(name)));
+
 async function carryOver() {
-  for (const name of await caches.keys()) {
-    if (!name.startsWith(PREFIX) || name === CACHE) continue;
+  for (const name of await builds()) {
+    if (name === CACHE) continue;
     const old = await caches.open(name);
     for (const { url } of await old.keys()) {
       const path = new URL(url).pathname;
@@ -52,10 +56,12 @@ async function install() {
   if (!shell.ok || !BUILD.first.every((path) => html.includes(path))) throw new Error("the page is another build's");
   await cache.put("/", shell);
   if (!navigator.connection?.saveData) await holdEach(BUILD.play);
+  // The oldest is the active worker's, since activating drops the rest: open tabs play from it. Those between waited and never will be used.
+  await drop((await builds()).slice(1));
 }
 
 async function activate() {
-  for (const name of await caches.keys()) if (name.startsWith(PREFIX) && name !== CACHE) await caches.delete(name);
+  await drop(await builds());
   await self.clients.claim();
 }
 

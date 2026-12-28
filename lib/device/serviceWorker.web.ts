@@ -18,9 +18,3 @@ async function register(): Promise<void> {
 export function startServiceWorker(): void {
   if (offered()) register().catch(() => {});
 }
-
-/** The next load is the server's own page, however slow the line: a page kept from an older build would be refused again. */
-export async function dropServiceWorker(): Promise<void> {
-  const registered = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
-  await registered?.unregister().catch(() => undefined);
-}

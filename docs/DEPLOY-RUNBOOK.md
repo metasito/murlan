@@ -291,6 +291,10 @@ exists to make available, not one to reach for by default.
 rejects every password a login has already upgraded, so a rollback past it locks those accounts out
 until they reset.
 
+**Rolling back past the service worker (ADR-0030): switch it off first.** An older server answers `/sw.js`
+with a 404, which leaves an installed worker in place. Set `WEB_SERVICE_WORKER=off`, restart, and leave it for
+as long as most players take to come back, then roll back (§ The service worker).
+
 **Rolling back past an envelope version bump: drain first.** Only the current
 `GAME_SCHEMA_VERSION` (`shared/persistedEnvelope.ts`) is restored. An older build refuses
 newer rows and leaves them untouched: not lost, but frozen — unreachable, pending results

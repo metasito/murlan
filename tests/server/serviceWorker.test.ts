@@ -46,7 +46,7 @@ const online: Answer = (at) => new Response(at === "/" ? SHELL : `network ${at}`
 const offline: Answer = () => Promise.reject(new TypeError("no network"));
 
 function worker({ code = script, stores = new Map() as Store, full = false, saveData = false } = {}) {
-  const net = { answer: online, unregistered: false };
+  const net = { answer: online, unregistered: false, skipped: false, claimed: false };
   const listeners = new Map<string, (event: object) => void>();
   const at = (request: string | { url: string }) => new URL(typeof request === "string" ? request : request.url, ORIGIN).pathname;
   const fetch = async (request: string | { url: string }) => net.answer(at(request));
@@ -69,8 +69,8 @@ function worker({ code = script, stores = new Map() as Store, full = false, save
   const self = {
     location: { origin: ORIGIN },
     addEventListener: (type: string, listener: (event: object) => void) => void listeners.set(type, listener),
-    skipWaiting: () => {},
-    clients: { claim: async () => {} },
+    skipWaiting: async () => void (net.skipped = true),
+    clients: { claim: async () => void (net.claimed = true) },
     registration: { unregister: async () => (net.unregistered = true) },
   };
   const caches = { open, keys: async () => [...stores.keys()], delete: async (name: string) => stores.delete(name) };
@@ -171,17 +171,32 @@ test("a new build keeps the pictures it still uses, drops the build before it, a
   const gone = `/assets/old.${hash("9")}.webp`;
   const stores: Store = new Map([
     ["murlan-before", new Map([["/", new Response("old page")], [PICTURE, new Response("carried")], [gone, new Response("old")]])],
-    ["another-app", new Map()],
+    ["another-app", new Map([[SOUND, new Response("another app's")]])],
   ]);
   const w = worker({ stores });
   await w.happens("install");
+  assert.equal(w.net.skipped, false, "taking over an open tab would delete the files it still asks for");
   assert.ok(stores.has("murlan-before"), "a tab on the old build still plays from its own files");
   await w.happens("activate");
+  assert.equal(w.net.claimed, true);
   assert.deepEqual([...stores.keys()].filter((name) => !/^murlan-[0-9a-f]{16}$/.test(name)), ["another-app"]);
   w.net.answer = offline;
   assert.equal(await w.ask({ path: PICTURE }), "carried");
   assert.equal(await w.ask({ path: "/", mode: "navigate" }), SHELL);
   assert.equal(await w.ask({ path: gone }), null);
+  await assert.rejects(w.ask({ path: SOUND }), /no network/);
+});
+
+test("deploys under one open tab leave its build and the newest, and a failed one takes nothing away", async () => {
+  const stores: Store = new Map(["murlan-open", "another-app", "murlan-waited", "murlan-waited-too"].map((name) => [name, new Map()]));
+  const w = worker({ stores });
+  w.net.answer = (at) => (at === "/" ? new Response("down", { status: 502 }) : online(at));
+  await assert.rejects(w.happens("install"));
+  assert.ok(stores.has("murlan-waited-too"), "that build may still come into use");
+  w.net.answer = online;
+  await w.happens("install");
+  assert.deepEqual([...stores.keys()].filter((name) => !/^murlan-[0-9a-f]{16}$/.test(name)), ["murlan-open", "another-app"]);
+  assert.equal(stores.size, 3);
 });
 
 test("another build's page is never kept with this build's files", async () => {
