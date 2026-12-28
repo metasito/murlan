@@ -117,6 +117,8 @@ for (const sizes of RESULT_SIZES) {
       const [plate] = await boxes(page, NOTE);
       expect(plate, `${where}: the note is no longer up`).toBeTruthy();
       expect(await page.locator(NOTE).evaluate((el) => getComputedStyle(el).opacity), `${where}: the note is seen`).toBe("1");
+      const cut = await page.locator(NOTE).evaluate((el) => [...el.querySelectorAll("*")].filter((run) => run.scrollWidth > run.clientWidth && getComputedStyle(run).overflowX !== "visible").map((run) => run.textContent));
+      if (cut.length > 0) found.push(`${where}: the note cuts ${cut.join(", ")}`);
       if (plate!.x < 0 || plate!.x + plate!.w > width) found.push(`${where}: the note leaves the window`);
       for (const [name, selector] of [["the result", '[data-testid="round-onward"]'], ["a player", '[data-testid="podium-portrait"], [data-testid="podium-plate"], [data-testid="podium-mine"]'], ["the standings", '[data-testid="score-pill-plate"]']] as const) {
         const others = await boxes(page, selector);

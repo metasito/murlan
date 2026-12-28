@@ -15,7 +15,7 @@ const take = jest.fn();
 
 function Table({ h, notice }: { h: number; notice: NotificationData | null }) {
   const { float, noteGone } = useTableFloat({ gameState: STATE, error: null, autoPassed: 0, withdrawn: false, viewerSeat: 0, spectating: false, notice, takeNotice: take });
-  return <FloatSlot float={float} at={{ x: 0, y: 0 }} refusal={null} choice={CHOICE} between={{ x: 0, y: 0, w: 400, h }} onNoteGone={noteGone} scale={1} veiled={false} />;
+  return <FloatSlot float={float} at={{ x: 0, y: 0 }} refusal={null} choice={CHOICE} between={[{ x: 0, y: 0, w: 400, h }]} onNoteGone={noteGone} scale={1} veiled={false} />;
 }
 // `getAnimatedStyle` trips on the undefined `height` of a plate sized by `minHeight`.
 const seen = () => screen.queryAllByTestId(/^notice-tableNote/, { includeHiddenElements: true }).some((n) => ((n.props.jestAnimatedStyle as { value: { opacity?: number } }).value.opacity ?? 0) > 0);

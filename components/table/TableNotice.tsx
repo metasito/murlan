@@ -200,6 +200,7 @@ export function NoticeText({
   whole = false,
   align,
   testID,
+  size,
   children,
 }: {
   strong?: boolean;
@@ -207,6 +208,8 @@ export function NoticeText({
   whole?: boolean;
   align?: "left" | "right";
   testID?: string;
+  /** One line of words sized to their room, in place of the plate's own. */
+  size?: { fontSize: number; lineHeight: number };
   children: ReactNode;
 }) {
   const { paint, box } = useInk("NoticeText");
@@ -214,7 +217,7 @@ export function NoticeText({
   const run = noticeRun(box, role);
   return (
     <TableText
-      numberOfLines={whole ? undefined : box.lines}
+      numberOfLines={whole ? undefined : size ? 1 : box.lines}
       testID={testID}
       style={[
         styles.text,
@@ -222,9 +225,9 @@ export function NoticeText({
         run.tabular && styles.strong,
         {
           color: strong ? paint.strong : paint.ink,
-          fontSize: strong ? box.strongFontSize : box.fontSize,
+          fontSize: size?.fontSize ?? (strong ? box.strongFontSize : box.fontSize),
           letterSpacing: strong ? box.strongTracking : box.tracking,
-          lineHeight: box.lineHeight,
+          lineHeight: size?.lineHeight ?? box.lineHeight,
           textAlign: align,
         },
       ]}
