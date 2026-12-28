@@ -15,7 +15,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-it.each(['web', 'native'])('fetches a cloth, its light, the lamps, the groove and the two words a hand may bring ahead only on the web: %s', (on) => {
+it.each(['web', 'native'])('fetches a cloth, its light, the lamps, the pieces and the two words a hand may bring ahead only on the web: %s', (on) => {
   const fetched = jest.spyOn(Image, 'prefetch').mockResolvedValue(true);
   if (on === 'web') Platform.OS = 'web';
   fetchPictures(tablePictures(['rosso'], 'it'));

@@ -1,10 +1,4 @@
 // The one presentational game table.
-//
-// app/game.tsx (offline, local engine) and app/(online)/game.tsx (online,
-// server-authoritative socket state) were ~2,400 lines of parallel
-// implementation of this. They are now thin adapters: each maps its own state
-// source onto `GameTableProps` and passes its own extras through the slots.
-// Nothing below knows or cares which mode it is running in.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -621,14 +615,15 @@ export function GameTable({
   const { frame, handCardH } = layout;
   const seated = JSON.stringify(players.map((p): AtTable => ({ name: p.name, type: p.type, vacated: vacatedOf(p), guest: mode === "passAndPlay" })));
   const looks = useMemo(() => figuresAt(JSON.parse(seated) as AtTable[]), [seated]);
+  const seatFigures = useMemo(() => players.map((p, seat): Seated => ({ name: p.name, look: looks[seat], difficulty: botDifficultyOf(p.name) })), [players, looks]);
   const rowFigures: RowFigures = useMemo(() => {
     const rows: Record<string, Seated[]> = {};
     players.forEach((p, seat) => {
       const key = gameState.gameMode === "teams" ? (p.team ?? "") : p.id;
-      rows[key] = [...(rows[key] ?? []), { name: p.name, look: looks[seat], difficulty: botDifficultyOf(p.name) }];
+      rows[key] = [...(rows[key] ?? []), seatFigures[seat]];
     });
     return rows;
-  }, [players, looks, gameState.gameMode]);
+  }, [players, seatFigures, gameState.gameMode]);
   const pillStandings =
     matchScore &&
     scorePillStandings({
@@ -1146,7 +1141,6 @@ export function GameTable({
   };
   const inPile = (r: Rect): Rect => ({ ...r, x: r.x - layout.pile.x, y: r.y - layout.pile.y });
   const exchangePlaces = { pass: inPile(layout.exchangeSlab.pass), ask: inPile(layout.exchangeSlab.ask) };
-  const seatFigures = players.map((p, seat): Seated => ({ name: p.name, look: looks[seat], difficulty: botDifficultyOf(p.name) }));
   const says = exchangeSays({
     shown: shownExchange,
     stages,

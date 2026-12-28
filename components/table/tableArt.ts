@@ -139,6 +139,7 @@ export const playPictures = (locale: Locale): number[] =>
 export const tablePictures = (cloths: readonly TableFeltId[], locale: Locale): number[] => [
   ...cloths.flatMap((id) => [TABLE_COPIES[id].whole(), SUIT_LIGHT_ART[id]()]),
   ...lampPictures(),
+  PIECES_ART(),
   BOMB_ART[locale].art(),
   ROYAL_ART[locale].art(),
 ];
