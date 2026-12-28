@@ -121,12 +121,12 @@ test("a verdict stands only on a Release build with an embedded bundle; anything
   }
 });
 
-function soakRows(opts: { minutes: number; mbPerMin: number; lateSteps?: number; state?: string; playsPerMin?: number; rate?: number; name?: string }) {
+function soakRows(opts: { minutes: number; mbPerMin: number; lateSteps?: number; lostAt?: number[]; state?: string; playsPerMin?: number; rate?: number; name?: string }) {
   const rows: object[] = [];
   const end = opts.minutes * 60000;
   for (let t = 0; t <= end; t += 10000) {
     const late = opts.lateSteps && t > end / 2 && t % 60000 === 0 ? 30 : 0;
-    rows.push({ k: "engine", t, state: opts.state ?? "running", audioMs: t * (opts.rate ?? 1) + 5 + late, plays: 0 });
+    rows.push({ k: "engine", t, state: opts.state ?? "running", audioMs: t * (opts.rate ?? 1) + 5 + late - 60 * (opts.lostAt ?? []).filter((m) => t >= m * 60000).length, plays: 0 });
     rows.push({ k: "footprint", t, mb: 150 + (opts.mbPerMin * t) / 60000 });
   }
   const plays = Math.round(opts.minutes * (opts.playsPerMin ?? 50));
@@ -184,6 +184,13 @@ test("a soak fails on a 2 MB/min leak, growing lag jumps, a stopped context, too
   assert.equal(verdict(soakRows({ minutes: 30, mbPerMin: 0.2, state: "suspended" }), "soak")?.pass, false);
   assert.equal(verdict(soakRows({ minutes: 30, mbPerMin: 0.2, playsPerMin: 20 }), "soak")?.pass, false);
   assert.equal(verdict(soakRows({ minutes: 10, mbPerMin: 0.2 }), "soak")?.pass, false);
+});
+
+test("jumps scattered over the soak pass whichever half holds more of them; ten in the second half alone do not", () => {
+  const lost = (lostAt: number[]) => verdict(soakRows({ minutes: 30, mbPerMin: 0.2, lostAt }), "soak");
+  assert.deepEqual([lost([7, 20, 25])?.metrics.firstHalf, lost([7, 20, 25])?.metrics.secondHalf], [1, 2]);
+  assert.equal(lost([7, 20, 25])?.pass, true);
+  assert.equal(lost(Array.from({ length: 10 }, (_, i) => 16 + i))?.pass, false);
 });
 
 const LATENCY = { k: "latency", t: 0, outputMs: 8, ioMs: 5, inputMs: 10 };
