@@ -54,8 +54,10 @@ export function Stand({ testID, medalID, name, look, difficulty, at: { frame, me
   );
 }
 
+const asSaid = (said: ReactNode): ReactNode => said;
+
 /** What stands under one player, or under partners: who they are over their points. */
-export function StandPlate({ testID, nameID, at, unit: u, mine, team, names, shown, children, wrap = (said) => said, after }: {
+export function StandPlate({ testID, nameID, at, unit: u, mine, team, names, shown, children, wrap = asSaid, after }: {
   testID: string;
   nameID?: string;
   at: Rect;
