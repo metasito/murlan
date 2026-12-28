@@ -65,7 +65,7 @@ function Probe() {
 const openHelp = () => fireEvent.press(screen.getByLabelText(locale['settings.viewHelp']));
 const openAccount = () => fireEvent.press(screen.getByLabelText(locale['settings.viewAccount']));
 
-async function mount() {
+async function mount(id = 'u1') {
   await setWindow({ width: 568, height: 320 });
   return renderApp(
     <>
@@ -73,7 +73,7 @@ async function mount() {
       <SettingsModal />
       <ModalBanner />
     </>,
-    { user: { id: 'u1', username: 'Ana' } }
+    { user: { id, username: 'Ana' } }
   );
 }
 
@@ -235,6 +235,8 @@ describe('the settings', () => {
       ).toBe('stuck on the exchange screen');
       // And re-enabled, not left stuck on "Sending…" forever.
       expect(screen.getByLabelText(locale['settings.reportBugSend'])).toBeEnabled();
+      // The draft outlives the page, so the next test would open on it.
+      await fireEvent.changeText(screen.getByLabelText(locale['settings.reportBugFieldA11yLabel']), '');
       await view.unmount();
     });
 
@@ -256,6 +258,30 @@ describe('the settings', () => {
         expect(field()!.props.value).toBe('half a sentence');
       }
       expect(mockBack).not.toHaveBeenCalled();
+      await fireEvent.changeText(field()!, '');
+      await view.unmount();
+    });
+
+    it('keeps what was written when the page itself is left, and from the next account', async () => {
+      const report = async () => {
+        await openHelp();
+        await fireEvent.press(screen.getByLabelText(locale['settings.reportBug']));
+        return screen.getByLabelText(locale['settings.reportBugFieldA11yLabel']);
+      };
+      let view = await mount();
+      await fireEvent.changeText(await report(), 'half a sentence');
+      await view.unmount();
+
+      view = await mount();
+      expect((await report()).props.value).toBe('half a sentence');
+      await view.unmount();
+
+      view = await mount('u2');
+      expect((await report()).props.value).toBe('');
+      await view.unmount();
+
+      view = await mount();
+      await fireEvent.changeText(await report(), '');
       await view.unmount();
     });
 

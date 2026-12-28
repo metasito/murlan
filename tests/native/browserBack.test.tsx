@@ -121,4 +121,18 @@ describe("the browser's back under the guard", () => {
     expect(onBack).toHaveBeenCalledTimes(1);
     await under.unmount();
   });
+
+  it('asks at the next back again when the way forward never lands', async () => {
+    const onBack = jest.fn();
+    const under = await render(<Screen active onBack={onBack} />);
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    pop(); // the browser's own Forward: there is nothing further on to go to
+    clock.mockReturnValue(1_001_000);
+    pop();
+    expect(onBack).not.toHaveBeenCalled();
+    pop();
+    expect(onBack).toHaveBeenCalledTimes(1);
+    clock.mockRestore();
+    await under.unmount();
+  });
 });
