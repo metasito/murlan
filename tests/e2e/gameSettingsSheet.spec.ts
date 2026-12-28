@@ -161,7 +161,7 @@ test.describe("the rail's settings sheet", () => {
     expect(backsBefore, "no opponent seat rendered any cards to begin with").toBeGreaterThan(0);
 
     await page.getByRole("button", { name: "Impostazioni" }).click();
-    await page.getByRole("switch", { name: "Modalità focus" }).click();
+    await page.getByRole("switch", { name: "Senza distrazioni" }).click();
 
     // The two HUD chips fade rather than unmount — the turn countdown living
     // inside one of them must not be torn down by a toggle that is only
@@ -177,7 +177,7 @@ test.describe("the rail's settings sheet", () => {
     expect(await backs.count(), "the cards themselves must survive focus mode").toBe(backsBefore);
 
     // Turning it back off restores everything it hid.
-    await page.getByRole("switch", { name: "Modalità focus" }).click();
+    await page.getByRole("switch", { name: "Senza distrazioni" }).click();
     await expect.poll(() => opacityOf(comboChip)).toBeGreaterThan(0.95);
     expect(await names.count()).toBe(namesBefore);
     expect(await counts.count()).toBe(countsBefore);
@@ -240,8 +240,8 @@ test.describe("the rail's settings sheet", () => {
     // Scrolled to, the last row and the exit button are still reachable —
     // a fixed height that clipped mid-row would leave them unreachable
     // instead.
-    await page.getByRole("switch", { name: "Modalità focus" }).scrollIntoViewIfNeeded();
-    await expect(page.getByRole("switch", { name: "Modalità focus" })).toBeVisible();
+    await page.getByRole("switch", { name: "Senza distrazioni" }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole("switch", { name: "Senza distrazioni" })).toBeVisible();
     const clock = page.getByRole("radiogroup", { name: "Tempo per rispondere nelle partite contro i bot" });
     await clock.scrollIntoViewIfNeeded();
     await expect(clock).toBeVisible();

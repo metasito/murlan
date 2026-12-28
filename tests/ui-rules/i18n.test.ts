@@ -596,7 +596,7 @@ describe("translate() produces the expected output per locale", () => {
     );
     assert.equal(
       translate("sq", "friends.removeConfirmBody", { username: "Marco" }),
-      "Dëshiron ta heqësh Marco nga miqtë?"
+      "Dëshiron ta heqësh Marco nga shokët?"
     );
   });
 

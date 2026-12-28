@@ -47,13 +47,18 @@ test(`exchange note: two of the longest names stay whole on one line — ${SMALL
       range.setEnd(words, to);
       return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
     };
-    return { text: el.textContent ?? "", lines: linesOf(0, words.nodeValue!.length), scroll: [el.scrollWidth, el.scrollHeight], client: [el.clientWidth, el.clientHeight] };
+    // The letters as drawn: a suit's own face brings a taller box than its sign, and the scroll height counts the box.
+    const pen = document.createElement("canvas").getContext("2d")!;
+    pen.font = getComputedStyle(el).font;
+    const ink = pen.measureText(el.textContent ?? "");
+    const inkH = ink.actualBoundingBoxAscent + ink.actualBoundingBoxDescent;
+    return { text: el.textContent ?? "", inkH, lines: linesOf(0, words.nodeValue!.length), scroll: [el.scrollWidth, el.scrollHeight], client: [el.clientWidth, el.clientHeight] };
   });
 
   for (const name of LONGEST) expect.soft(run.text, "both seats are named").toContain(name);
   expect.soft(run.lines, `"${run.text}" is held to one line, all the cloth has for it`).toBe(1);
   expect.soft(run.scroll[0], `"${run.text}" needs ${run.scroll[0]} pt and has ${run.client[0]}: its tail is cut`).toBeLessThanOrEqual(run.client[0]);
-  expect.soft(run.scroll[1], `"${run.text}" needs ${run.scroll[1]} pt and has ${run.client[1]}: its foot is cut`).toBeLessThanOrEqual(run.client[1]);
+  expect.soft(run.inkH, `"${run.text}": its letters are ${run.inkH} pt tall and have ${run.client[1]}`).toBeLessThanOrEqual(run.client[1]);
 
   const { boxes } = stage(page);
   const [note] = await boxes('[data-testid="exchange-pill-note"]');

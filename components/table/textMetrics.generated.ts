@@ -595,8 +595,8 @@ export const TEXT_METRICS = {
         "text:gameShared.passedLabel": {
           "face": "regular",
           "tabular": false,
-          "units": 1953,
-          "chars": 5,
+          "units": 1420,
+          "chars": 3,
           "fallback": [],
           "slots": []
         }
@@ -615,16 +615,16 @@ export const TEXT_METRICS = {
         "text:gameShared.passedLabel": {
           "face": "regular",
           "tabular": false,
-          "units": 1953,
-          "chars": 5,
+          "units": 1420,
+          "chars": 3,
           "fallback": [],
           "slots": []
         },
         "text:game.autoPassTitle": {
           "face": "regular",
           "tabular": false,
-          "units": 7433,
-          "chars": 18,
+          "units": 8342,
+          "chars": 20,
           "fallback": [],
           "slots": []
         }

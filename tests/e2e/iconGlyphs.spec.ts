@@ -78,7 +78,7 @@ test("online screens render every icon glyph, across the states reachable once s
   await assertAllGlyphsRender(page, "quickmatch — before looking", 1);
   await page.getByRole("radio", { name: new RegExp(`^${copy["quickmatch.mode2Label"]}`) }).click();
   await page.getByRole("button", { name: new RegExp(`^${copy["quickmatch.start"]}`) }).click();
-  await expect(page.getByText("Cerco giocatori")).toBeVisible();
+  await expect(page.getByText("Stiamo cercando giocatori")).toBeVisible();
   await assertAllGlyphsRender(page, "quickmatch — looking", 1);
   releaseQuickmatch();
   // A full reload is the reliable way back to a known screen: an in-app "cancel" leaves the
