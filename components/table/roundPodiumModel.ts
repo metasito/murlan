@@ -2,6 +2,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import { FRAME_TALL } from "../parts/frameModel.ts";
+import { CLEAR } from "../seatLayout.ts";
 import type { Rect, TableLayout } from "../tableLayout.ts";
 import { clamp01, eased } from "../../lib/timeline/easing.ts";
 import { ROUND_STEPS } from "../../lib/timeline/roundEnding.ts";
@@ -95,7 +96,7 @@ export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furn
     x += (apart - P.apart) * unit;
     return group;
   });
-  const half = Math.min(mid - noteFrom, (corners.reactions?.x ?? window.width - frame.tableRight) - mid);
+  const half = Math.min(mid - noteFrom, (corners.reactions?.x ?? window.width - frame.tableRight) - mid) - CLEAR.apart * furniture;
   return {
     unit,
     stands,
