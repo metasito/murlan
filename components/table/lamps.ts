@@ -16,6 +16,8 @@ export interface Lamps extends Readonly<{ [level in Exclude<keyof LampLevels, "o
   own: Readonly<Record<FlyDirection, SharedValue<number>>>;
   /** The seats the light last went between, null while it goes nowhere. */
   pass: SharedValue<Pass | null>;
+  /** Whose lamp is to burn, before the light has got there. */
+  on: SharedValue<FlyDirection | null>;
 }
 export interface Pass { from: FlyDirection; to: FlyDirection }
 
@@ -24,9 +26,8 @@ const GLOWS = Easing.out(Easing.cubic);
 /** How far the table lightens once as a seat comes down to its last card. */
 const LAST_SWELL = 0.35;
 
-/** One lamp burns over the seat `on` the move, or over a round's winner, and none for null. The light stays on a seat that comes down to its last card for one swell, and only then moves on. */
-export function useLamps(on: FlyDirection | null, /** The seats that hold one card, a space between them. */ lasts = ""): Lamps {
-  const reduceMotion = usePrefersReducedMotion();
+/** The lamps as they stand with the light `on` a seat, for `useLampsFollow` to move. */
+export function useLampLevels(on: FlyDirection | null): Lamps {
   const bottom = useOwnedValue(on === "bottom" ? 1 : 0);
   const right = useOwnedValue(on === "right" ? 1 : 0);
   const top = useOwnedValue(on === "top" ? 1 : 0);
@@ -38,8 +39,14 @@ export function useLamps(on: FlyDirection | null, /** The seats that hold one ca
   const ownTop = useOwnedValue(0);
   const ownLeft = useOwnedValue(0);
   const pass = useOwnedValue<Pass | null>(null);
-  const lamps = useMemo(() => ({ bottom, right, top, left, swell, dip, own: { bottom: ownBottom, right: ownRight, top: ownTop, left: ownLeft }, pass }), [bottom, right, top, left, swell, dip, ownBottom, ownRight, ownTop, ownLeft, pass]);
+  const asked = useOwnedValue(on);
+  return useMemo(() => ({ bottom, right, top, left, swell, dip, own: { bottom: ownBottom, right: ownRight, top: ownTop, left: ownLeft }, pass, on: asked }), [bottom, right, top, left, swell, dip, ownBottom, ownRight, ownTop, ownLeft, pass, asked]);
+}
 
+/** One lamp burns over the seat `on` the move, or over a round's winner, and none for null. The light stays on a seat that comes down to its last card for one swell, and only then moves on. */
+export function useLampsFollow(lamps: Lamps, on: FlyDirection | null, /** The seats that hold one card, a space between them. */ lasts = ""): void {
+  const reduceMotion = usePrefersReducedMotion();
+  const { swell, pass, on: asked } = lamps;
   const [lastOn, setLastOn] = useState(on);
   if (on !== null && on !== lastOn) setLastOn(on);
   const had = useRef(lasts);
@@ -55,7 +62,10 @@ export function useLamps(on: FlyDirection | null, /** The seats that hold one ca
     stays.set(withTiming(0, { duration: Motion.lastCard, reduceMotion: ReduceMotion.Never }));
     swell.set(withSequence(withTiming(LAST_SWELL, over(0.45)), withTiming(0, over(0.55))));
   }, [lasts, lastOn, reduceMotion, stays, swell]);
-  useEffect(() => next.set({ on, ms: motionMs("turnLight", reduceMotion) }), [on, reduceMotion, next]);
+  useEffect(() => {
+    asked.set(on);
+    next.set({ on, ms: motionMs("turnLight", reduceMotion) });
+  }, [on, reduceMotion, next, asked]);
   useAnimatedReaction(
     () => (stays.get() > 0 ? null : next.get()),
     (goes) => {
@@ -66,6 +76,11 @@ export function useLamps(on: FlyDirection | null, /** The seats that hold one ca
     },
     webDeps([stays, next, lamps, pass])
   );
+}
+
+export function useLamps(on: FlyDirection | null, lasts?: string): Lamps {
+  const lamps = useLampLevels(on);
+  useLampsFollow(lamps, on, lasts);
   return lamps;
 }
 

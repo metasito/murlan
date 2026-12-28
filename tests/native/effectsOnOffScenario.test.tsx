@@ -97,7 +97,7 @@ it('plays on, off, off, on, then with the screen timed, then bare, and puts ever
   expect(lines.at(-1)).toBe('Heat warm to warm. Battery 100 % to 100 %. Low Power Mode off. Up to 120 a second.');
   expect(mockRows).toContainEqual(expect.objectContaining({ k: 'figures', text: said[0] }));
   const moments = mockRows.flatMap((r) => (r.k === 'stretch' && r.half === 'off' ? [r.moment] : []));
-  expect(moments).toEqual(['all', 'deal', 'rest', 'own card', 'three bots', 'bomb', 'joker', 'last card to podium', 'straight', 'pair', 'royal straight']);
+  expect(moments).toEqual(['all', 'deal', 'rest', 'own card', 'three bots', 'bomb', 'joker', 'last card to podium', 'next deal', 'straight', 'pair', 'royal straight']);
   const kept = saved.mock.calls[0][0].split('\n').map((line) => JSON.parse(line) as DiagRow);
   expect(kept[0]).toEqual({ k: 'figures', text: said[0] });
   expect(kept.filter((r) => r.k === 'phone')).toHaveLength(1);

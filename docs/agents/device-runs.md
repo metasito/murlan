@@ -118,7 +118,13 @@ Found by actually running these, not by writing the YAML:
   alone, which tells what the measuring costs. It ends on one page to photograph, printed on the PC too. Every row of
   `modules/murlan-diagnostics/ios/Meter.swift` (refreshes, waits for a drawable, threads, memory, energy) and a
   `stretch` row for each moment and half are in the NDJSON; "Share the full record" sends the same file without a PC.
+  `deal` mounts the table; `next deal` is dealt onto the one a finished round leaves, which is how most rounds begin.
   A counter that never moves is reported as not available, not as 0. The bench page has a button for the same test.
+- `--table --gpu` adds what no app can read of itself: how busy the graphics chip is and the frames the screen
+  showed, from Apple's developer services over USB (`scripts/lib/iosGpu.mjs`). One sample a second for the whole
+  phone, so a moment of two seconds rests on few; the turns' figures are the ones to compare. The reading
+  works the phone while the test measures it: compare a `--gpu` run only with another one. A phone that needs Apple's
+  developer image first must be on iOS 26.4 or later. `gpu` rows in the NDJSON.
 - `node scripts/diagnostics-verdict.mjs <file> all` computes every gate from the raw rows, and
   reports `pass: null` with `unrun` for any run not on a Release build with an embedded bundle:
   Debug and Release differ 2.6–3× on JS-thread stall (the lantern review, #1259), so a Debug

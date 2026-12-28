@@ -14,6 +14,7 @@ export const probe = {
   startMotion: (): boolean => native?.startMotion?.() ?? false,
   stopMotion: (): void => native?.stopMotion?.(),
   startMeter: (): Promise<void> => native?.startMeter?.() ?? Promise.resolve(),
+  countRefreshes: (on: boolean): Promise<void> => native?.countRefreshes?.(on) ?? Promise.resolve(),
   stopMeter: (): Promise<void> => native?.stopMeter?.() ?? Promise.resolve(),
   phone: (): Promise<Phone | null> => native?.phone?.() ?? Promise.resolve(null),
   census: (): Promise<Record<string, number> | null> => native?.census?.() ?? Promise.resolve(null),

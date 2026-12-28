@@ -133,6 +133,8 @@ public final class MurlanDiagnosticsModule: Module {
 
     AsyncFunction("stopMeter") { () -> Void in Meter.shared.stop() }.runOnQueue(.main)
 
+    AsyncFunction("countRefreshes") { (on: Bool) -> Void in Meter.shared.countRefreshes(on) }.runOnQueue(.main)
+
     AsyncFunction("phone") { () -> [String: Any] in Meter.phone() }.runOnQueue(.main)
 
     AsyncFunction("census") { () -> [String: Any] in Meter.census() }.runOnQueue(.main)

@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { useShownTurn, useTableFeedback } from '@/components/useTableFeedback';
 import { useTableTimeline } from '@/components/table/tableTimeline';
 import { act, render, type RenderResult } from '@testing-library/react-native';
@@ -119,7 +119,8 @@ export function useFeedbackOnTimeline({
 }: Omit<Parameters<typeof useTableFeedback>[0], 'timeline' | 'pileIsOurs' | 'viewerSeat' | 'spectating'> & { currentTurnIndex?: number; pileIsOurs?: boolean; viewerSeat?: number; spectating?: boolean }) {
   const timeline = useTableTimeline();
   const feedback = useTableFeedback({ ...state, pileIsOurs, viewerSeat, spectating, timeline });
-  const shownTurnIndex = useShownTurn(currentTurnIndex, timeline);
+  const { subscribe, now } = useShownTurn(currentTurnIndex, timeline);
+  const shownTurnIndex = useSyncExternalStore(subscribe, now);
   useEffect(() => timeline.flush());
   return { ...feedback, shownTurnIndex };
 }

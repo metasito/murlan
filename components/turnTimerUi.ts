@@ -133,6 +133,26 @@ export interface TurnPresentation {
   window: { seconds: number; resetKey: string; running: boolean; held: boolean; onExpire?: () => void };
 }
 
+type ClockFacts = Pick<Parameters<typeof turnPresentation>[0], "roundOver" | "exchange" | "timer" | "holdingForStart" | "isNewTrick" | "isMyTurn" | "isFinished">;
+
+/** Who the window runs for, and whether the viewer's own turn is under a deadline: of the true turn, whatever the table shows. */
+function turnRuns(i: ClockFacts) {
+  const { exchange, timer, roundOver } = i;
+  const announcementHolds = i.holdingForStart && timer?.table === "offline";
+  const giveHeld = !!timer && exchange.open && !TURN_POLICY[timer.table].give.timed;
+  const runs = (who: { isMyTurn: boolean; isFinished: boolean }) =>
+    !!timer &&
+    turnTimerActive({ ...who, roundOver, exchangeHolds: giveHeld, announcementHolds });
+  const action = turnAction({ exchangeOpen: exchange.open, leading: i.isNewTrick });
+  const timedHere = !!timer && underDeadline(timer.table, action, false);
+  return { active: timedHere && runs({ isMyTurn: i.isMyTurn, isFinished: i.isFinished }), seats: runs({ isMyTurn: true, isFinished: false }) };
+}
+
+/** `TurnPresentation.clock.active`, for who does not follow the shown turn. */
+export function clockIsActive(i: ClockFacts & { vote?: object | null }): boolean {
+  return !!i.vote || turnRuns(i).active;
+}
+
 /** The table's sentence, the viewer's clock and the seat ring's, from one reading of the turn. */
 export function turnPresentation(i: {
   roundOver: boolean;
@@ -163,21 +183,14 @@ export function turnPresentation(i: {
   const clockShown = i.shownTurnIsMine && !i.isFinished && !roundOver;
   const state = turnState({ roundOver, matchOver: i.matchOver, dealing: i.dealing, viewerOnMove: i.shownTurnIsMine });
   const say = (key: TranslationKey) => (state === "turnOf" ? i.t(key, { name: i.onMoveName }) : i.t(key));
-  const announcementHolds = i.holdingForStart && timer?.table === "offline";
   // The ring only ever sits on a seat whose turn it is, and never on one that has gone out:
   // `getNextActivePlayer` (lib/game/gameEngine.ts) steps over an empty hand.
-  const giveHeld = !!timer && exchange.open && !TURN_POLICY[timer.table].give.timed;
-  const runs = (who: { isMyTurn: boolean; isFinished: boolean }) =>
-    !!timer &&
-    turnTimerActive({ ...who, roundOver, exchangeHolds: giveHeld, announcementHolds });
+  const { active, seats } = turnRuns(i);
   const turnResetKey = `${i.turnToken}|${timer?.resetKey ?? ""}`;
-  const action = turnAction({ exchangeOpen: exchange.open, leading: i.isNewTrick });
-  const timedHere = !!timer && underDeadline(timer.table, action, false);
-  const active = timedHere && runs({ isMyTurn: i.isMyTurn, isFinished: i.isFinished });
   // The seat runs whenever the chip does and on more: offline, a lead runs the window though the
   // chip has no deadline there, so only an active chip's turn expires.
   const onClock = exchange.open ? exchange.winnerSeat : i.shownTurnSeat;
-  const seatClock = !!timer && (onClock === null || !i.isBot(onClock)) && runs({ isMyTurn: true, isFinished: false });
+  const seatClock = !!timer && (onClock === null || !i.isBot(onClock)) && seats;
   return {
     chip: {
       spoken: exchange.spoken ?? say(SPOKEN_KEYS[state]),

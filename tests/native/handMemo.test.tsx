@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
-import { act } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -88,14 +88,15 @@ describe('the hand is not rebuilt by a render that changes nothing about it', ()
     expect(mockCardRenders.n).toBe(1);
   });
 
-  // The reason GameTable stabilizes handleCardPress with useCallback: a fresh
-  // arrow per render defeats every comparator below it.
-  it('a new onActivate reference rebuilds every card', async () => {
+  it('a new onActivate reference draws no card again, and is the one a card then calls', async () => {
     const r = await mount(view(hand(), noop));
     mockCardRenders.n = 0;
 
-    await r.rerender(view(hand(), () => {}));
-    expect(mockCardRenders.n).toBe(RANKS.length);
+    const next = jest.fn();
+    await r.rerender(view(hand(), next));
+    expect(mockCardRenders.n).toBe(0);
+    await fireEvent(within(screen.getByTestId('hand-card-5_spades')).getByRole('button'), 'accessibilityAction', { nativeEvent: { actionName: 'activate' } });
+    expect(next).toHaveBeenCalledWith('5_spades');
   });
 });
 

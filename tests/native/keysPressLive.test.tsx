@@ -15,6 +15,7 @@ const mockBehind = { on: false };
 jest.mock('@/components/Later', () => {
   const { useState } = jest.requireActual('react') as typeof import('react');
   return {
+    ...jest.requireActual<object>('@/components/Later'),
     Later: ({ children }: { children: React.ReactNode }) => {
       const [drawn, setDrawn] = useState(children);
       if (!mockBehind.on && drawn !== children) setDrawn(children);

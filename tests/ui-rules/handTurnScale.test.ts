@@ -1,8 +1,8 @@
 // tests/ui-rules/handTurnScale.test.ts — the hand comes closer on the viewer's own turn.
 //
-// Two sizes, both real layout (`components/table/hand.tsx` picks between them
-// from `isMyTurn`); the transform only carries the change and is 1 at rest.
-// That makes what the hand *is* at each size pure geometry, which is what this
+// Two sizes of one row (`components/table/hand.tsx` picks between them from
+// `isMyTurn`), each placed by the layout; every card's views are laid out at the
+// near one and scaled to the far. That makes what the hand *is* at each size pure geometry, which is what this
 // file checks. What only a browser can see — that the near hand is still
 // centred, still cropped by the bottom edge, and actually renders bigger — is
 // tests/e2e/handParity.spec.ts.

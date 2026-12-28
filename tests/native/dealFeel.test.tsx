@@ -7,6 +7,7 @@ jest.mock('@/components/table/dealPose', () => {
 });
 
 import { handDealArc } from '@/components/table/dealPose';
+import { HAND_SCALE, HAND_SCALE_ON_TURN } from '@/components/cardFaceModel';
 import { along, frame, handPoses, table } from './helpers/dealTable';
 import { bootFeedback } from './helpers/feedback';
 import { setMotion } from './harness/env';
@@ -41,7 +42,8 @@ describe("how the viewer's hand is dealt", () => {
       const lifted = await firstShown(100);
       expect([lifted.i, lifted.k]).toEqual([flat.i, flat.k]);
       expect(lifted.ty - flat.ty).toBeCloseTo(-100);
-      expect([flat.rot, flat.scale]).toEqual(['33deg', 0.5]);
+      expect(flat.rot).toBe('33deg');
+      expect(flat.scale).toBeCloseTo((0.5 * HAND_SCALE) / HAND_SCALE_ON_TURN);
     } finally {
       jest.mocked(handDealArc).mockImplementation(actual.handDealArc);
     }

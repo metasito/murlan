@@ -15,9 +15,10 @@ const SIZE_TOLERANCE = 0.002;
 
 /**
  * `w` is the wrapper's laid-out width and `s` its transform scale; `faceW` is the painted face's
- * laid-out width inside it. Their products are the widths the player sees.
+ * laid-out width inside it. Their products are the widths the player sees. `left` is where the
+ * wrapper is laid out, which the commit of either size moves.
  */
-interface Frame { t: number; w: number; s: number; faceW: number }
+interface Frame { t: number; w: number; s: number; faceW: number; left: number }
 
 type Series = "wrapper" | "face";
 const laidOut = (f: Frame, series: Series) => (series === "wrapper" ? f.w : f.faceW);
@@ -33,7 +34,7 @@ async function press(page: Page, target: Locator) {
   await step(page);
 }
 
-/** `since` is the last frame laid out at the old size: the resize runs from that commit, and its first frame may still draw the old size. */
+/** `since` is the last frame laid out in the old size's place: the resize runs from that commit, and its first frame may still draw the old size. */
 interface Resize { from: number; to: number; since: number; frames: Frame[] }
 
 /** Every resize the trace holds, from its last settled frame to its first at the other size. */
@@ -53,7 +54,7 @@ function resizes(frames: Frame[], series: Series, big: number, trace: string): R
     while (j < frames.length && !near(drawn(frames[j], series), to)) j++;
     expect(j, `${series}: the resize from ${was.toFixed(2)} reaches ${to.toFixed(2)}: ${trace}`).toBeLessThan(frames.length);
     let k = i - 1;
-    while (k > 0 && near(laidOut(frames[k], series), laidOut(frames[i], series))) k--;
+    while (k > 0 && Math.abs(frames[k].left - frames[i].left) < 0.01) k--;
     out.push({ from: was, to, since: frames[k].t, frames: frames.slice(i - 1, j + 1) });
     i = j + 1;
   }
@@ -77,7 +78,7 @@ test("a hand card moves between its two sizes on every frame of a turn change, w
       const face = card?.querySelector<HTMLElement>('[data-testid="card-box"]');
       if (!card || !face) return;
       const m = new DOMMatrixReadOnly(getComputedStyle(card).transform);
-      w.__frames.push({ t: performance.now(), w: parseFloat(getComputedStyle(card).width), s: Math.hypot(m.a, m.b), faceW: parseFloat(getComputedStyle(face).width) });
+      w.__frames.push({ t: performance.now(), w: parseFloat(getComputedStyle(card).width), s: Math.hypot(m.a, m.b), faceW: parseFloat(getComputedStyle(face).width), left: parseFloat(getComputedStyle(card).left) });
     });
   }, WATCHED);
   // The viewer leads and the held bot answers when told: the turn ends, then begins.

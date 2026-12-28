@@ -1,5 +1,5 @@
 // tests/native/throwRenders.compiled.test.tsx — which cards a throw renders, under the React Compiler
-// the app ships with: the hand only as the viewer's turn starts or ends, a thrown card only as it
+// the app ships with: the hand's places only as the viewer's turn starts or ends and its faces only as a card leaves it, a thrown card only as it
 // leaves and as it lands.
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import React from 'react';
@@ -109,7 +109,7 @@ describe('a throw', () => {
       { ...throwOf, hand: once },
       { ...throwOf, hand: still },
       { inAir: 0, leaving: null, landing: null, hand: still, handAfter: still },
-      { ...throwOf, hand: once },
+      { ...throwOf, hand: { ...once, faces: all(0) } },
     ]);
     expect(actingSeat(s)).toBe(0);
     await view.unmount();
