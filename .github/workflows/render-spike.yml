@@ -235,7 +235,7 @@ jobs:
   debug-ios:
     if: inputs.platform == 'debug-ios'
     runs-on: macos-latest
-    timeout-minutes: 100
+    timeout-minutes: 120
     env:
       BEFORE: ${{ inputs.before }}
       EXPO_PUBLIC_DIAGNOSTICS: ""
@@ -282,16 +282,28 @@ jobs:
         run: |
           udid=$(xcrun simctl list devices available -j | node tools/ci/pick-simulator.mjs)
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl shutdown all 2>/dev/null || true
           xcrun simctl bootstatus "$udid" -b
+          # ios.yml says why: these alone fill the runner's memory, and the driver then never gets ready.
+          for label in $(sed -n '/SERVICES: >-/,/EXTENSIONS:/p' .github/workflows/ios.yml | grep -oE 'com[.]apple[.][A-Za-z.]+'); do
+            xcrun simctl spawn "$udid" launchctl disable "system/$label" || :
+            xcrun simctl spawn "$udid" launchctl bootout "system/$label" || :
+          done
+          pkill -f 'simruntime/.*[.]appex/' || :
       - name: Walk each build through the app
-        timeout-minutes: 60
+        timeout-minutes: 75
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000"
         run: |
           xcrun simctl install "$SIMULATOR_UDID" "$RUNNER_TEMP/apps/now/$APP_EXE.app"
-          # The first may fail on a fresh simulator, and the walk needs its driver up.
-          maestro --device "$SIMULATOR_UDID" test -e MAESTRO_APP_ID="$APP_ID" .maestro/_warmup.yaml ||
-            maestro --device "$SIMULATOR_UDID" test -e MAESTRO_APP_ID="$APP_ID" .maestro/_warmup.yaml
+          for attempt in 1 2 3; do
+            maestro --device "$SIMULATOR_UDID" test -e MAESTRO_APP_ID="$APP_ID" .maestro/_warmup.yaml && break
+            [ "$attempt" = 3 ] && { echo "::error::The warm-up failed three times."; exit 1; }
+            pkill -f "xcodebuild.*maestro-driver" || :
+            xcrun simctl shutdown "$SIMULATOR_UDID" || :
+            sleep 10
+            xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+          done
           builds=(now)
           [ "$BEFORE" = none ] || builds=(before now)
           bash tools/ci/real-table/debug-ios.sh "$RUNNER_TEMP/debug" "$RUNNER_TEMP/apps" "${builds[@]}"
