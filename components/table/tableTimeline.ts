@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { event } from "@/lib/device/feedback";
 import type { Moment } from "@/lib/device/moments";
 import { DIAGNOSTICS, diag } from "@/lib/diagnostics";
@@ -13,7 +13,8 @@ export interface TableTimeline {
   /** True from a throw's commit until landsAt has passed. */
   inFlight: boolean;
   moment(m: Moment, anchor?: Anchor, afterMs?: number): void;
-  awaitFlight(key: string): void;
+  /** `atOnce` where something may start as soon as nothing flies: otherwise the table is drawn with the throw in slices, `pending` telling of it meanwhile. */
+  awaitFlight(key: string, atOnce?: boolean): void;
   /** A taken trick is still on its way: the turn passes no sooner than `untilMs`. */
   holdTurn(untilMs: number): void;
   /** Read at call time, for an effect of the commit that held it. */
@@ -64,9 +65,11 @@ export function useTableTimeline(): TableTimeline {
     slot.moments.push(m);
     queued.current.set(key, slot);
   }, []);
-  const awaitFlight = useCallback((key: string) => {
+  const awaitFlight = useCallback((key: string, atOnce = false) => {
     awaiting.current = key;
-    setClock({ times: null, awaiting: key });
+    const taken = () => setClock({ times: null, awaiting: key });
+    if (atOnce) taken();
+    else startTransition(taken);
   }, []);
   const pending = useCallback(() => awaiting.current !== null, []);
   const holdTurn = useCallback((untilMs: number) => {

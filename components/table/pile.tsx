@@ -1,5 +1,5 @@
-import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Platform, View, StyleSheet } from "react-native";
+import { Fragment, memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Platform, View, StyleSheet, type StyleProp, type ViewProps, type ViewStyle } from "react-native";
 import Animated, {
   useAnimatedReaction,
   useAnimatedStyle,
@@ -322,7 +322,7 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, cardSc
 }) {
   const from = spec.from[i];
   const to = spec.to[i];
-  const landsAt = cardLandsMs(spec.contact, i, spec.n, spec.catchUp, spec.native);
+  const landsAt = cardLandsMs(spec.contact, i, spec.n, spec.catchUp, spec.native, spec.height);
   const table = useCardTable();
   const slotX = box.left + box.width / 2 - to.x;
   const slotY = box.top + box.height / 2 - to.y;
@@ -528,6 +528,50 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
   );
 });
 
+// ─── The pile's own state ─────────────────────────────────────────────────────
+
+interface PileState {
+  trick: Trick;
+  /** The plays in the air, each until its flight reports its end. */
+  flights: readonly Flight[];
+}
+
+/** Read by the pile alone, so that a throw is drawn without the table round it being drawn again. */
+export interface PileStore {
+  get: () => PileState;
+  subscribe: (listener: () => void) => () => void;
+}
+
+function createPile() {
+  let state: PileState = { trick: NO_TRICK, flights: [] };
+  const listeners = new Set<() => void>();
+  return {
+    get: () => state,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    change: (next: Partial<PileState>) => {
+      const was = state;
+      state = { ...was, ...next };
+      if (state.trick !== was.trick || state.flights !== was.flights) listeners.forEach((told) => told());
+    },
+  };
+}
+
+const usePile = (pile: PileStore): PileState => useSyncExternalStore(pile.subscribe, pile.get, pile.get);
+
+export function LivePile({ pile, ...props }: Omit<PileLayerProps, "trick" | "flights"> & { pile: PileStore }) {
+  const { trick, flights } = usePile(pile);
+  return <PileLayer {...props} trick={trick} flights={flights} />;
+}
+
+/** The band the pile lies in, `raised` while a play is in the air. */
+export function PileBand({ pile, style, raised, ...view }: ViewProps & { pile: PileStore; raised: StyleProp<ViewStyle> }) {
+  const inTheAir = usePile(pile).flights.length > 0;
+  return <View {...view} style={[style, inTheAir && raised]} />;
+}
+
 // ─── usePileFlight ────────────────────────────────────────────────────────────
 
 export interface PileFlightInput {
@@ -552,7 +596,7 @@ export interface PileFlightInput {
   /** The seat first out, -1 before anyone is. */
   winner: number;
   /** The table's one timeline: a throw's landing sound waits there for the flight's reported contact. */
-  timeline: Pick<TableTimeline, "awaitFlight" | "moment" | "holdTurn" | "flightStarted" | "drop" | "inFlight" | "landsAt">;
+  timeline: Pick<TableTimeline, "awaitFlight" | "pending" | "moment" | "holdTurn" | "flightStarted" | "drop" | "inFlight" | "landsAt">;
   playTrickStart: () => void;
   /** The viewer's hand cards as last drawn (`StraightHand`'s `onOrigins`), from the hand zone's centre. */
   handOrigins: { readonly current: ReadonlyMap<string, CardFrom> };
@@ -596,7 +640,7 @@ export function usePileFlight({
   restored,
 }: PileFlightInput) {
   const reduceMotion = usePrefersReducedMotion();
-  const { awaitFlight, moment, holdTurn, flightStarted, drop, inFlight, landsAt } = timeline;
+  const { awaitFlight, pending, moment, holdTurn, flightStarted, drop, inFlight, landsAt } = timeline;
   useTraceSource("flight", readFlightFromDom);
 
   // A closing pass leaves `lastPlayedBy` naming the trick's winner. The won cards go to them unless a
@@ -608,13 +652,17 @@ export function usePileFlight({
   const taken = useSharedValue<TakenBy | null>(null);
   const takenAs = useRef<TakenBy | null>(null);
   const trickClosedBy = watch.holds ? lastPlayedBy : null;
-  const [trick, setTrick] = useState<Trick>(NO_TRICK);
-  const [flights, setFlights] = useState<Flight[]>([]);
+  const [pile] = useState(createPile);
+  /** The trick as the table's words and endings read it: after the pile, in slices. */
+  const [trick, setSeen] = useState<Trick>(NO_TRICK);
+  const setTrick = useCallback(
+    (next: (was: Trick) => Trick) => {
+      pile.change({ trick: next(pile.get().trick) });
+      startTransition(() => setSeen(pile.get().trick));
+    },
+    [pile]
+  );
   const [endedAt, setEndedAt] = useState<number | null>(null);
-  const flightsRef = useRef(flights);
-  useLayoutEffect(() => {
-    flightsRef.current = flights;
-  });
   const touched = useRef(new Set<string>());
   const started = useRef(new Set<string>());
   // Non-null while the winning combination is held on the felt for its beat. Its presence is what
@@ -629,7 +677,7 @@ export function usePileFlight({
   const clocks = useRef(new Map<string, FlightClock>());
   useLayoutEffect(() => {
     closureRef.current = { matchOver, viewerWon, winner };
-    for (const f of flightsRef.current) {
+    for (const f of pile.get().flights) {
       if (touched.current.has(f.key)) continue;
       clocks.current.get(f.key)?.arm({
         ...f.landing,
@@ -645,7 +693,7 @@ export function usePileFlight({
         }),
       });
     }
-  }, [matchOver, viewerWon, winner]);
+  }, [matchOver, viewerWon, winner, pile]);
 
   useEffect(
     () => () => {
@@ -660,8 +708,11 @@ export function usePileFlight({
   useEffect(() => {
     if (endedSeen.current === roundOver) return;
     endedSeen.current = roundOver;
-    setEndedAt(roundOver ? performance.now() : null);
-  }, [roundOver]);
+    const tell = () => setEndedAt(roundOver ? performance.now() : null);
+    // A round closed over a throw the table has not been drawn with yet: told with it, or the ending would start over a card in the air.
+    if (pending()) startTransition(tell);
+    else tell();
+  }, [roundOver, pending]);
 
   // The dedupe on `prevComboKeyRef` comes before anything with an effect, so a
   // re-run for one of the other dependencies leaves the pile, the flying card
@@ -738,9 +789,9 @@ export function usePileFlight({
     }
 
     // The owner's ruling: throws queued while nothing was drawn land at once and in silence, all but the newest.
-    const unseen = new Set(flightsRef.current.filter((f) => f.hidden && !started.current.has(f.key)).map((f) => f.key));
+    const unseen = new Set(pile.get().flights.filter((f) => f.hidden && !started.current.has(f.key)).map((f) => f.key));
     unseen.forEach(drop);
-    awaitFlight(key);
+    awaitFlight(key, roundOver || catchUp || playingOut);
     const landed = {
       cards: thrown.cards.length,
       bomb: thrown.heavy,
@@ -773,7 +824,7 @@ export function usePileFlight({
     unseen.forEach((k) => clocks.current.delete(k));
     touched.current.delete(key);
     started.current.delete(key);
-    setFlights((f) => [...f.filter((x) => !unseen.has(x.key) && x.key !== key), { ...play, force, landing, roundOver: roundOver, hidden: inBackground() }]);
+    pile.change({ flights: [...pile.get().flights.filter((x) => !unseen.has(x.key) && x.key !== key), { ...play, force, landing, roundOver: roundOver, hidden: inBackground() }] });
   }, [
     lastPlayedCombination,
     lastPlayedBy,
@@ -793,6 +844,8 @@ export function usePileFlight({
     holdTurn,
     moment,
     drop,
+    pile,
+    setTrick,
   ]);
 
   const onFlightContact = useCallback(
@@ -812,8 +865,8 @@ export function usePileFlight({
     touched.current.delete(key);
     started.current.delete(key);
     clocks.current.delete(key);
-    setFlights((f) => f.filter((x) => x.key !== key));
-  }, []);
+    pile.change({ flights: pile.get().flights.filter((x) => x.key !== key) });
+  }, [pile]);
   const onFlightClock = useCallback((key: string, clock: FlightClock) => {
     clocks.current.set(key, clock);
   }, []);
@@ -821,15 +874,15 @@ export function usePileFlight({
   const endSweep = useCallback(() => {
     setTrick(sweepEnded);
     taken.set(takenAs.current);
-  }, [taken]);
+  }, [taken, setTrick]);
   const landedAt = endedAt === null || inFlight ? null : Math.max(landsAt ?? 0, endedAt);
   const ending = useMemo(() => (landedAt === null ? null : { landedAt }), [landedAt]);
 
   return {
     ending,
+    pile,
     trick,
     endSweep,
-    flights,
     taken,
     onFlightStart,
     onFlightContact,

@@ -10,13 +10,14 @@ import { glintRun, LAMP_SIDES, RIM_RUN as WHOLE } from "./lampLight.ts";
 import { CLOSES_MS, FLIES_MS } from "./trick.ts";
 import { Motion } from "../../lib/tokens.ts";
 
-type Curve = "line" | "in" | "out" | "inOut";
+/** A lamp comes up `out` and goes down as it `cools`: most of its light at once, the rest of it slowly. */
+type Curve = "line" | "in" | "out" | "inOut" | "cools";
 /** `value` is reached at `ms`, by `curve` from the key before it. */
 type Key = readonly [ms: number, value: number, curve?: Curve];
 
-/** Light along the rim. `on`: one way, from the thrower round to the far foot. `both`: from the thrower both ways. `hit`: from over the pile both ways down to the viewer's hand. `round`: from foot to foot. `to`: from over the pile to the seat, faster and faster, as a taken trick goes. */
+/** Light along the rim. `on`: one way, from the thrower round to the far foot. `both`: from the thrower both ways. `hit`: from over the pile both ways down to the viewer's hand. `to`: from over the pile to the seat, faster and faster, as a taken trick goes. */
 export interface RimRun {
-  way: "on" | "both" | "hit" | "round" | "to";
+  way: "on" | "both" | "hit" | "to";
   metal: "steel" | "gold" | "suit";
   /** The share of the way it goes. */
   reach: number;
@@ -46,14 +47,14 @@ export interface Show {
 }
 
 const NEVER: readonly Key[] = [[0, 0]];
-const breath = (light: number, ms: number): readonly Key[] => [[0, 0], [30, light, "out"], [ms, 0, "inOut"]];
+const breath = (light: number, ms: number): readonly Key[] => [[0, 0], [30, light, "out"], [ms, 0, "cools"]];
 const run = (way: RimRun["way"], reach: number, runMs: number, light: number, more: Partial<RimRun> = {}): RimRun => ({ way, metal: "steel", reach, fromMs: 10, runMs, staysMs: 320, light, ...more });
 const show = (s: Partial<Show>): Show => ({ leadMs: 0, rolls: false, endMs: 480, dip: NEVER, swell: NEVER, own: NEVER, pile: NEVER, cloth: NEVER, rim: [], back: null, ...s });
 
 const low = show({ endMs: 280, pile: breath(0.35, 280) });
 const court = show({ endMs: 340, pile: breath(0.6, 340), cloth: breath(0.12, 340) });
-const high = show({ own: [[0, 0], [90, 0.35, "out"], [480, 0, "inOut"]], pile: breath(0.75, 420), cloth: breath(0.2, 420), rim: [run("both", 0.3, 130, 0.75)] });
-const joker = show({ endMs: 620, own: [[0, 0], [80, 0.45, "out"], [560, 0, "inOut"]], swell: [[0, 0], [90, 0.15, "out"], [420, 0, "inOut"]], pile: breath(0.8, 460), cloth: breath(0.26, 460), rim: [run("both", 1, 240, 0.95)] });
+const high = show({ own: [[0, 0], [90, 0.35, "out"], [480, 0, "cools"]], pile: breath(0.75, 420), cloth: breath(0.2, 420), rim: [run("both", 0.3, 130, 0.75)] });
+const joker = show({ endMs: 620, own: [[0, 0], [80, 0.45, "out"], [560, 0, "cools"]], swell: [[0, 0], [90, 0.15, "out"], [420, 0, "cools"]], pile: breath(0.8, 460), cloth: breath(0.26, 460), rim: [run("both", 1, 240, 0.95)] });
 
 const pair = show({ endMs: 320, pile: breath(0.6, 320), cloth: breath(0.14, 320) });
 /** Three aces or three twos. */
@@ -62,54 +63,54 @@ const three = show({ endMs: 380, pile: breath(0.8, 380), cloth: breath(0.28, 380
 
 const ROLL = 260;
 /** A straight's light grows under its cards as they are put down, and runs on along the rim after the last. */
-const straight = (reach: number, light: number, cloth: number, more: Partial<Show> = {}) => show({ ...more, leadMs: ROLL, rolls: true, endMs: 640, pile: [[-ROLL, 0], [0, 0.8], [420, 0, "inOut"]], cloth: [[-ROLL, 0], [0, cloth], [420, 0, "inOut"]], rim: [run("on", reach, 210, light)] });
+const straight = (reach: number, light: number, cloth: number, more: Partial<Show> = {}) => show({ ...more, leadMs: ROLL, rolls: true, endMs: 640, pile: [[-ROLL, 0], [0, 0.8], [420, 0, "cools"]], cloth: [[-ROLL, 0], [0, cloth], [420, 0, "cools"]], rim: [run("on", reach, 210, light)] });
 /** Under the longest runs the lamps sink a little too. */
 const LONGEST: Partial<Show> = { dip: [[-ROLL, 0], [-60, 0.42, "in"], [0, 0.42], [90, 0, "out"]] };
 
 const royal = show({
   leadMs: 260, endMs: 1150,
   dip: [[-260, 0], [-60, 0.55, "in"], [0, 0.55], [60, 0, "out"]],
-  swell: [[0, 0], [120, 0.3, "out"], [900, 0, "inOut"]],
+  swell: [[0, 0], [120, 0.3, "out"], [900, 0, "cools"]],
   pile: breath(1, 700), cloth: breath(0.6, 800),
   rim: [
-    run("round", 1, 400, 1, { metal: "suit", fromMs: 0 }), run("round", 1, 400, 0.8, { metal: "gold", fromMs: 110 }),
-    run("round", 1, 440, 0.9, { metal: "suit", fromMs: 430 }), run("round", 1, 460, 0.7, { metal: "gold", fromMs: 540 }),
+    run("hit", 1, 260, 1, { metal: "suit", fromMs: 0, staysMs: 620 }), run("hit", 1, 420, 0.9, { metal: "gold", fromMs: 120, staysMs: 560 }),
   ],
 });
 
 const BACK = { fromMs: 420, stepMs: 100, upMs: 120, holdMs: 180, outMs: 260 };
 const bomb = show({
   leadMs: 380, endMs: 1240,
-  dip: [[-380, 0], [-85, 1, "in"], [420, 1], [900, 0, "inOut"]],
-  swell: [[0, 0], [30, 0.8, "out"], [170, 0.34, "inOut"], [214, 0.55, "out"], [640, 0, "inOut"]],
-  pile: [[0, 0], [30, 1, "out"], [490, 0, "inOut"]],
-  cloth: [[0, 0], [40, 0.9, "out"], [170, 0.5, "inOut"], [214, 0.68, "out"], [620, 0, "inOut"]],
-  rim: [run("hit", 1, 170, 1, { staysMs: 430 })],
+  dip: [[-380, 0], [-85, 1, "in"], [600, 1], [900, 0, "out"]],
+  swell: [[-16, 0], [0, 0.5], [30, 0.8, "out"], [170, 0.34, "inOut"], [214, 0.55, "out"], [640, 0, "cools"]],
+  pile: [[-16, 0], [0, 0.6], [30, 1, "out"], [490, 0, "cools"]],
+  cloth: [[-16, 0], [0, 0.45], [40, 0.9, "out"], [170, 0.5, "inOut"], [214, 0.68, "out"], [620, 0, "cools"]],
+  rim: [run("hit", 1, 170, 1, { fromMs: 0, staysMs: 430 })],
   back: BACK,
 });
 const bombOnBomb = show({
   ...bomb, endMs: 1400,
-  swell: [[0, 0], [30, 1, "out"], [170, 0.4, "inOut"], [214, 0.8, "out"], [760, 0, "inOut"]],
-  cloth: [[0, 0], [40, 1, "out"], [170, 0.55, "inOut"], [214, 0.85, "out"], [760, 0, "inOut"]],
-  rim: [run("hit", 1, 150, 1, { staysMs: 430 }), run("hit", 1, 210, 1, { metal: "gold", fromMs: 194, staysMs: 560 })],
+  dip: [[-380, 0], [-85, 1, "in"], [740, 1], [1040, 0, "out"]],
+  swell: [[-16, 0], [0, 0.6], [30, 1, "out"], [170, 0.4, "inOut"], [214, 0.8, "out"], [760, 0, "cools"]],
+  cloth: [[-16, 0], [0, 0.5], [40, 1, "out"], [170, 0.55, "inOut"], [214, 0.85, "out"], [760, 0, "cools"]],
+  rim: [run("hit", 1, 150, 1, { fromMs: 0, staysMs: 430 }), run("hit", 1, 210, 1, { metal: "gold", fromMs: 194, staysMs: 560 })],
   back: { ...BACK, fromMs: 560 },
 });
 
 const won = show({
   endMs: 1100,
-  own: [[0, 0], [260, 0.5, "out"], [700, 0.5], [1100, 0, "inOut"]],
-  swell: [[0, 0], [260, 0.3, "out"], [1000, 0, "inOut"]],
+  own: [[0, 0], [260, 0.5, "out"], [700, 0.5], [1100, 0, "cools"]],
+  swell: [[0, 0], [260, 0.3, "out"], [1000, 0, "cools"]],
   pile: breath(0.9, 420), cloth: breath(0.35, 600),
   rim: [run("both", 1, 420, 0.9, { metal: "gold", fromMs: 80, staysMs: 520 })],
 });
 
 /** A knock on the rim: a player who passes. */
-const pass = show({ endMs: 320, own: [[0, 0], [50, 0.12, "out"], [300, 0, "inOut"]], rim: [run("both", 0.1, 120, 0.6, { fromMs: 0, staysMs: 190 })] });
+const pass = show({ endMs: 320, own: [[0, 0], [50, 0.12, "out"], [300, 0, "cools"]], rim: [run("both", 0.1, 120, 0.6, { fromMs: 0, staysMs: 190 })] });
 /** A trick on its way to its winner, from the moment it leaves: the light goes along the rim with it, and lands on them. */
 const taken = show({
   endMs: 960,
-  own: [[0, 0], [CLOSES_MS + FLIES_MS - 20, 0], [CLOSES_MS + FLIES_MS + 60, 0.5, "out"], [960, 0, "inOut"]],
-  pile: [[0, 0], [90, 0.4, "out"], [CLOSES_MS + 200, 0, "inOut"]],
+  own: [[0, 0], [CLOSES_MS + FLIES_MS - 20, 0], [CLOSES_MS + FLIES_MS + 60, 0.5, "out"], [960, 0, "cools"]],
+  pile: [[0, 0], [90, 0.4, "out"], [CLOSES_MS + 200, 0, "cools"]],
   rim: [run("to", 1, FLIES_MS, 0.85, { fromMs: CLOSES_MS, staysMs: 200 })],
 });
 
@@ -131,10 +132,12 @@ export const SHOWS: Readonly<Record<ImpactTier | Cue, readonly [Show, Show, Show
   matchWon: [won, won, won, won],
 };
 
+const COOLS = 3;
 function eased(curve: Curve, k: number): number {
   "worklet";
   if (curve === "in") return k * k;
   if (curve === "out") return 1 - (1 - k) ** 3;
+  if (curve === "cools") return (1 - Math.exp(-COOLS * k)) / (1 - Math.exp(-COOLS));
   if (curve === "inOut") return k < 0.5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2;
   return k;
 }
@@ -174,7 +177,7 @@ export function lampsAt(show: Show, ms: number, by: FlyDirection, turn: FlyDirec
       const stays = side === turn;
       const gone = stays ? 0 : Math.min(1, Math.max(0, (since - upMs - holdMs) / outMs));
       // The lamp that stays hands over to its own turn's as the dip clears.
-      own[side] += eased("out", up) * (stays ? dip : 1 - eased("inOut", gone));
+      own[side] += eased("out", up) * (stays ? dip : 1 - eased("cools", gone));
     }
   }
   return { dip, swell: at(show.swell, ms), own, pile: at(show.pile, ms), cloth: at(show.cloth, ms) };
@@ -245,7 +248,6 @@ export interface Leg { from: number; dir: 1 | -1; far: number }
 export function legsOf(way: RimRun["way"], by: FlyDirection): readonly Leg[] {
   "worklet";
   const seat = by === "bottom" ? 0 : seatOn(by);
-  if (way === "round") return [{ from: 0, dir: 1, far: WHOLE }];
   if (way === "hit") return [{ from: WHOLE / 2, dir: 1, far: WHOLE / 2 }, { from: WHOLE / 2, dir: -1, far: WHOLE / 2 }];
   if (way === "on") return [by === "right" ? { from: seat, dir: -1, far: seat } : { from: seat, dir: 1, far: WHOLE - seat }];
   if (way === "to") {
@@ -274,6 +276,11 @@ const paceOf = (run: RimRun): number => {
   "worklet";
   return run.way === "to" ? 1.5 : 1;
 };
+/** How much less light the rim has at the end of a run's way than at its source; what goes along with a trick has its source with it. */
+const fallsOff = (run: RimRun): number => {
+  "worklet";
+  return run.way === "to" ? 0 : run.reach < 1 ? 1 : 0.5;
+};
 /** When a run's head has come `far` along its way, after it set out. */
 const passesMs = (run: RimRun, far: number, longest: number): number => {
   "worklet";
@@ -301,7 +308,7 @@ export function bandLight(run: RimRun, legs: readonly Leg[], s: number, ms: numb
     const head = longest * (Math.max(0, ms - run.fromMs) / run.runMs) ** paceOf(run);
     const since = ms - run.fromMs - passesMs(run, k * longest + SOFT, longest);
     const left = 1 - Math.min(1, Math.max(0, since) / run.staysMs);
-    light = Math.max(light, smooth((head - k * longest) / SOFT) * left ** 1.6 * smooth(1 - off / SOFT) * (run.reach < 1 ? 1 - k * k : 1));
+    light = Math.max(light, smooth((head - k * longest) / SOFT) * left ** 1.6 * smooth(1 - off / SOFT) * (1 - fallsOff(run) * k * k));
   }
   return run.light * light * smooth(Math.min(s, WHOLE - s) / SOFT);
 }

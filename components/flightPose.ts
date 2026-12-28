@@ -13,31 +13,32 @@ const SLAM = { from: 1.3, full: 2.1 };
 const MOCKUP_CARD_W = 65.97;
 const SLOT_ROT = 1.2;
 
-function timing(catchUp: boolean, native: boolean): { card: number; stagger: number } {
+/** A slammed play is one blow: its cards touch together, so that nothing of what the blow sets off can come after a card already lies there. */
+function timing(catchUp: boolean, native: boolean, height = 1): { card: number; stagger: number } {
   "worklet";
-  if (catchUp) return { card: Motion.throw.catchUpCard, stagger: Motion.throw.catchUpStagger };
-  return native ? Motion.nativeThrow : { card: Motion.throw.card, stagger: Motion.throw.stagger };
+  const { card, stagger } = catchUp ? { card: Motion.throw.catchUpCard, stagger: Motion.throw.catchUpStagger } : native ? Motion.nativeThrow : Motion.throw;
+  return { card, stagger: height >= SLAM.full ? 0 : stagger };
 }
 
 /** How long after one card of a play the next touches. */
 export const throwStaggerMs = (catchUp: boolean, native = false): number => timing(catchUp, native).stagger;
 
 /** When card `i` of a play that touches at `contact` touches itself. */
-export function cardLandsMs(contact: number, i: number, n: number, catchUp: boolean, native = false): number {
+export function cardLandsMs(contact: number, i: number, n: number, catchUp: boolean, native = false, height = 1): number {
   "worklet";
-  return contact - (n - 1 - i) * timing(catchUp, native).stagger;
+  return contact - (n - 1 - i) * timing(catchUp, native, height).stagger;
 }
 
-export function flightEndMs(n: number, catchUp: boolean, native = false): number {
+export function flightEndMs(n: number, catchUp: boolean, native = false, height = 1): number {
   "worklet";
-  const { card, stagger } = timing(catchUp, native);
+  const { card, stagger } = timing(catchUp, native, height);
   return card + (n - 1) * stagger;
 }
 
 /** How far card `i` has come, 0 to 1, and how high it stands over the cloth, 1 the top of a plain throw. */
 export function flightAir(elapsedMs: number, i: number, catchUp: boolean, native = false, height = 1): { e: number; arc: number } {
   "worklet";
-  const { card, stagger } = timing(catchUp, native);
+  const { card, stagger } = timing(catchUp, native, height);
   const k = Math.min(1, Math.max(0, (elapsedMs - i * stagger) / card));
   const e = 1 - Math.pow(1 - k, EASE_POWER);
   const slam = Math.min(1, Math.max(0, (height - SLAM.from) / (SLAM.full - SLAM.from)));
@@ -58,7 +59,7 @@ export function flightPose(elapsedMs: number, i: number, n: number, from: CardFr
 
 export function contactMs(n: number, from: CardFrom[], to: CardSlot[], catchUp: boolean, native = false, height = 1): number {
   "worklet";
-  const end = flightEndMs(n, catchUp, native);
+  const end = flightEndMs(n, catchUp, native, height);
   for (let t = 0; t < end; t++) {
     let touching = true;
     for (let i = 0; i < n && touching; i++) {
@@ -101,7 +102,7 @@ export const reachesPast = (over: { at: number; reach: number }, under: { at: nu
 
 /** The beaten play's place beside the one that beat it, in shares of a card, and what a hard landing adds to it: out to the left and never up, where the top seat's hand hangs. */
 const BEATEN = { x: 0.3, y: 0.02, deg: 4 };
-const KNOCKED = { x: 0.6, y: 0.05, deg: 12 };
+const KNOCKED = { x: 0.6, y: 0.07, deg: 11 };
 const TURN_PER_CARD = 0.2;
 
 /** `under`: 1 lying beaten; `knock`: how far past that it was struck; `beyond`: `reachesPast` of the play over it, in points. */

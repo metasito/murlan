@@ -27,7 +27,7 @@ for (const [width, height] of [[844, 390], [667, 375]] as const) {
   const w = CARD_W(scale * pileScale(1));
   const h = CARD_H(scale * pileScale(1));
   const fans = (["top", "left", "right"] as const).flatMap((side) =>
-    [1, 5, 13, 18].flatMap((count) => fanCorners(layout.seatPoint(side), side, count, scale).map((card) => ({ side, count, card: card as Card })))
+    [1, 5, 13, 18].flatMap((count) => fanCorners(layout.seatPoint(side), side, count, layout.stands[side]).map((card) => ({ side, count, card: card as Card })))
   );
 
   test(`${width}x${height}: a play stands in the middle of the table or towards the side seat it came from, and a beaten one beside it meets no seat's hand`, () => {

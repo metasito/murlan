@@ -26,7 +26,7 @@ TALL = {"x": 280, "y": 0, "w": 440, "h": 880}
 FALLS_FOR = 57 * 4
 THREAD = {"long": 1.9, "thick": 0.32, "nap": 0.3, "strength": 0.019}
 #: The shade where no lamp reaches (`REST_SHADE` in components/table/lampLight.ts), how much light of a lamp lifts most of it and how fast that falls off, and how much deeper its own shadows go.
-REST, REACH, LOCAL, DEEPER = .46, .6, 1.45, .13
+REST, REACH, LOCAL, DEEPER = .58, .33, 1.2, .1
 WHITE = np.array([255, 243, 222], "f4") / 255
 #: Pixels to a unit of a lamp's shade.
 SHADE_PX = 1
@@ -114,9 +114,9 @@ def tall(table):
     return grown(np.concatenate([over, column]), TALL["h"] * px)
 
 
-def shade(lamp):
+def shade(lamp, light=None):
     """How dark each place is with this lamp alone lit: 0 where its light is full, `REST` where none comes, more in the shadows it casts inside its own light."""
-    y = read("light", lamp).mean(-1)
+    y = (read("light", lamp) if light is None else light).mean(-1)
     lit = (1 - np.exp(-2.3 * y / REACH)) ** LOCAL
     lit = lit / lit.max()
     # A shadow is where far less comes than comes round about.
@@ -139,10 +139,14 @@ RUNS_ON = {"left": ("right", "foot"), "top": ("left", "right"), "hand": ("head",
 LETS_OUT = 60 * 4
 
 
+#: How much of a lamp the steel gives back, over its render.
+GLEAMS = 5
+
+
 def edge(lamp):
     """The lamp in the steel: what brings the rim's own picture up to it, as light over it."""
     piece = f"rim_{lamp}"
-    dark, lit = (steel(read(piece, "ground") + k * read(piece, lamp)) for k in (0, 3))
+    dark, lit = (steel(read(piece, "ground") + k * read(piece, lamp)) for k in (0, GLEAMS))
     a = np.clip((lit - dark).mean(-1) / np.maximum(1 - dark.mean(-1), .1), 0, 1) * read(piece, "mask")[..., 2]
     y, x = np.mgrid[: a.shape[0], : a.shape[1]]
     to = {"left": x, "right": a.shape[1] - 1 - x, "head": y, "foot": a.shape[0] - 1 - y}
@@ -176,7 +180,50 @@ def pieces(src, out):
     sheet.save(f"{out}/pieces.webp", quality=88, alpha_quality=90, method=6)
 
 
+#: Where the carved sign lies in the picture (`SIGN_BOX` in components/table/tableArt.ts).
+SIGN = (376, 148, 624, 380)
+CARVED = {"spade": "spades", "heart": "hearts", "club": "clubs", "diamond": "diamonds"}
+
+
+def signs(src, cut, out):
+    """What turns the sign of the finished table into any suit, out of its renders and of `cut`/<suit>/sign_<light>.npy (cloth.py)."""
+    x0, y0, x1, y1 = SIGN
+    size, here = (x1 - x0, y1 - y0), np.s_[2 * y0 : 2 * y1, 2 * x0 : 2 * x1]
+    of = lambda suit, light: np.load(f"{cut}/{suit}/sign_{light}.npy").astype("f4")
+    plain = of("none", "ground").mean(-1)
+    edge = lambda suit: blurred(of(suit, "ground").mean(-1) / plain, 1, 1) ** FALLS["cloth"]
+    y, x = np.mgrid[: 2 * size[1], : 2 * size[0]]
+    rim = np.clip(np.minimum.reduce([x, y, x[:, ::-1], y[::-1]]) / 24, 0, 1)
+    for suit, name in CARVED.items():
+        write_alpha(np.where(edge(suit) < .985, 1 - edge(suit), 0) * rim, (0, 0, 0), f"{out}/{name}_ground.webp", (size[0] * 2, size[1] * 2))
+        for lamp in ("left", "top", "hand"):
+            light = read("light", lamp)
+            spade = shade(lamp)[here]
+            light[here] = of(suit, lamp)
+            write_alpha(spade + (shade(lamp, light)[here] - spade) * rim, (0, 0, 0), f"{out}/{name}_{lamp}.webp", (round(size[0] * SHADE_PX), round(size[1] * SHADE_PX)))
+    px = TABLE["px"]
+    up = lambda a: np.asarray(Image.fromarray(a.astype("f4")).resize((size[0] * px, size[1] * px), Image.BICUBIC))
+    line = up(edge("spade"))
+    over = np.clip(blurred((line < .985).astype("f4"), 1.2 * px, 1.2 * px) * 5, 0, 1)
+    clear = 1 - np.clip(over * 4, 0, 1)
+    smooth = lambda a: np.dstack([blurred(np.pad(a[..., i], 48, mode="edge"), 16, 16)[48:-48, 48:-48] for i in range(a.shape[-1])])
+    for cloth in FULL:
+        whole = Image.open(f"{out}/../sharp/table_large_{cloth}.webp").convert("RGB")
+        there = np.asarray(whole.crop([(v - TABLE[k]) * px for v, k in zip(SIGN, "xyxy")])).astype("f4")
+        # The line is healed with the light about it and the threads of the cloth beside it.
+        about = smooth(there * clear[..., None]) / np.maximum(smooth(clear[..., None]), 1e-3)
+        woven = np.roll(np.where(clear[..., None] > .99, there / about, 1), 13 * px, axis=1)
+        flat = np.where(over[..., None] > 0, about * woven, about.mean((0, 1)))
+        im = np.dstack([flat, over * 255]).round().clip(0, 255).astype("uint8")
+        im[..., :3][im[..., 3] < 2] = 0
+        Image.fromarray(im).resize((size[0] * 2, size[1] * 2), Image.LANCZOS).save(f"{out}/cloth_{cloth}.webp", quality=80, alpha_quality=80, method=6)
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "signs":
+        SRC = sys.argv[2]
+        signs(*sys.argv[2:5])
+        sys.exit()
     if sys.argv[1] == "pieces":
         pieces(*sys.argv[2:4])
         sys.exit()

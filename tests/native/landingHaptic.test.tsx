@@ -74,13 +74,13 @@ describe("a card landing's haptic", () => {
     expect(thrown(at) - before).toBeGreaterThan(2);
   });
 
-  it("rumbles another seat's bomb in three layers: rigid on impact, then heavy, then light", async () => {
+  it("rumbles another seat's bomb in three layers: heavy on impact, then medium, then light", async () => {
     const { land, unmount } = await mount();
     await land(4, true, "right");
     await settle(16);
-    expect(haptics()).toEqual(["rigid"]);
+    expect(haptics()).toEqual(["impactHeavy"]);
     await settle(LANDING_PULSES.bomb[2].offsetMs);
-    expect(haptics()).toEqual(["rigid", "impactHeavy", "impactLight"]);
+    expect(haptics()).toEqual(["impactHeavy", "impactMedium", "impactLight"]);
     await unmount();
   });
 
@@ -90,7 +90,7 @@ describe("a card landing's haptic", () => {
     await settle(100);
     await land(1, false, "top");
     await settle(1000);
-    expect(haptics()).toEqual(["rigid"]);
+    expect(haptics()).toEqual(["impactHeavy"]);
     await unmount();
   });
 
@@ -100,6 +100,6 @@ describe("a card landing's haptic", () => {
     await settle(16);
     await unmount();
     await settle(1000);
-    expect(haptics()).toEqual(["rigid"]);
+    expect(haptics()).toEqual(["impactHeavy"]);
   });
 });

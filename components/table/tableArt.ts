@@ -83,12 +83,43 @@ export const GLINT_ART = { art: () => require("../../assets/images/table/lamp_gl
 /** The lamps' pictures, each once. */
 const lampPictures = (): number[] => [...new Set([...Object.values(LAMP_ART).flatMap(({ shade, edges }) => [shade, ...edges]), GLINT_ART].map(({ art }) => art()))];
 
-/** A royal straight's own suit: laid into the cloth in its colour, in a picture as large as the carved suit's light. */
-export const ROYAL_SUIT_ART: Record<Suit, () => number> = {
-  spades: () => require("../../assets/images/table/royal_spades.webp") as number,
-  hearts: () => require("../../assets/images/table/royal_hearts.webp") as number,
-  clubs: () => require("../../assets/images/table/royal_clubs.webp") as number,
-  diamonds: () => require("../../assets/images/table/royal_diamonds.webp") as number,
+/** The piece of the table's picture its carved sign lies in, in the picture's units. */
+export const SIGN_BOX = { x: 376, y: 148, w: 248, h: 232 } as const;
+/** Each suit carved there: its edge in the light the table always stands in, and what each lamp leaves dark of it. The right lamp's is the left's turned over. */
+export const SIGN_ART: Record<Suit, Readonly<Record<"ground" | "left" | "top" | "hand", () => number>>> = {
+  spades: {
+    ground: () => require("../../assets/images/table/signs/spades_ground.webp") as number,
+    left: () => require("../../assets/images/table/signs/spades_left.webp") as number,
+    top: () => require("../../assets/images/table/signs/spades_top.webp") as number,
+    hand: () => require("../../assets/images/table/signs/spades_hand.webp") as number,
+  },
+  hearts: {
+    ground: () => require("../../assets/images/table/signs/hearts_ground.webp") as number,
+    left: () => require("../../assets/images/table/signs/hearts_left.webp") as number,
+    top: () => require("../../assets/images/table/signs/hearts_top.webp") as number,
+    hand: () => require("../../assets/images/table/signs/hearts_hand.webp") as number,
+  },
+  clubs: {
+    ground: () => require("../../assets/images/table/signs/clubs_ground.webp") as number,
+    left: () => require("../../assets/images/table/signs/clubs_left.webp") as number,
+    top: () => require("../../assets/images/table/signs/clubs_top.webp") as number,
+    hand: () => require("../../assets/images/table/signs/clubs_hand.webp") as number,
+  },
+  diamonds: {
+    ground: () => require("../../assets/images/table/signs/diamonds_ground.webp") as number,
+    left: () => require("../../assets/images/table/signs/diamonds_left.webp") as number,
+    top: () => require("../../assets/images/table/signs/diamonds_top.webp") as number,
+    hand: () => require("../../assets/images/table/signs/diamonds_hand.webp") as number,
+  },
+};
+/** The cloth without the edge of the spade its picture has there. */
+export const SIGN_CLOTH_ART: Record<TableFeltId, () => number> = {
+  verde: () => require("../../assets/images/table/signs/cloth_verde.webp") as number,
+  blu: () => require("../../assets/images/table/signs/cloth_blu.webp") as number,
+  bordeaux: () => require("../../assets/images/table/signs/cloth_bordeaux.webp") as number,
+  rosso: () => require("../../assets/images/table/signs/cloth_rosso.webp") as number,
+  notte: () => require("../../assets/images/table/signs/cloth_notte.webp") as number,
+  petrolio: () => require("../../assets/images/table/signs/cloth_petrolio.webp") as number,
 };
 
 /** A moulded word, and its width in shares of its height. */
@@ -122,8 +153,11 @@ export const RUN_COUNT_ART: Record<number, WordArt> = {
 };
 
 /** What the rarer plays are drawn from, to be fetched once the table is up. */
-export const playPictures = (locale: Locale): number[] =>
-  [...Object.values(RUN_COUNT_ART), ...Object.values(LONG_RUN_ART[locale])].map(({ art }) => art()).concat(Object.values(ROYAL_SUIT_ART).map((art) => art()));
+export const playPictures = (locale: Locale, cloth: TableFeltId): number[] => [
+  ...[...Object.values(RUN_COUNT_ART), ...Object.values(LONG_RUN_ART[locale])].map(({ art }) => art()),
+  ...Object.values(SIGN_ART).flatMap((of) => Object.values(of).map((art) => art())),
+  SIGN_CLOTH_ART[cloth](),
+];
 
 /** What a table on one of these cloths is drawn from, to be fetched before it opens. */
 export const tablePictures = (cloths: readonly TableFeltId[], locale: Locale): number[] => [

@@ -40,7 +40,7 @@ test("a hand is held up under its player's eyes: heads over feet, its middle car
       if (n > 2) assert.ok(heads[Math.floor(n / 2)]! < Math.min(heads[0]!, heads.at(-1)!), `${side} ${n}: no arch`);
       for (const pose of [REST, { lift: 1, low: 0 }, { lift: 0, low: 1 }]) {
         const highest = Math.min(...fanCorners({ dx: 0, dy: 0 }, side, n, 1, pose).flat().map(([, y]) => y));
-        assert.ok(highest > EYES * seatDisc(1, side), `${side} ${n}, lift ${pose.lift}: a card reaches ${highest}`);
+        assert.ok(highest > EYES * seatDisc(1), `${side} ${n}, lift ${pose.lift}: a card reaches ${highest}`);
       }
     }
 });

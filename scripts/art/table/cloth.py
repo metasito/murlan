@@ -37,7 +37,7 @@ TOP = -60
 UNIT = 50
 HEAD, FOOT = -2.54, 22
 #: How high the cloth's face lies, the way to the camera being down, and how far under it the carved suit's.
-FACE, SUNK = -.05, .215
+FACE, SUNK = -.05, .105
 SUIT_TALL = 3.9
 SPADE = [(-.6, -3.6, -4.6, -.6, -4.6, 1.6), (-4.6, 3.2, -3.4, 4, -2.4, 4), (-1.4, 4, -.7, 3.5, -.3, 2.8), (-.5, 3.9, -1.3, 4.6, -2.2, 5), (2.2, 5),
          (1.3, 4.6, .5, 3.9, .3, 2.8), (.7, 3.5, 1.4, 4, 2.4, 4), (3.4, 4, 4.6, 3.2, 4.6, 1.6), (4.6, -.6, .6, -3.6, 0, -4.9)]

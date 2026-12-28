@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import * as real from "../../components/flightPose.ts";
+import { throwHeight } from "../../components/impact.ts";
 import type { CardFrom, CardSlot } from "../../components/flightPose.ts";
 
 type Mod = typeof real;
@@ -93,6 +94,28 @@ test("a planted ease moves contact, and contactMs follows it", async () => {
   const after = sampledContact(planted, 2, from, to, false);
   assert.notEqual(after, before, "the planted ease did not move contact, so this test cannot see a guessed contact");
   assert.equal(planted.contactMs(2, from, to, false), after);
+});
+
+test("a bomb touches the table once: no card of it lies there before the moment its landing is told", () => {
+  const firstTouch = (catchUp: boolean, native: boolean, height: number): { first: number; contact: number } => {
+    const to = real.pileSlots(4, 66, 600, 92);
+    const from = [0, 1, 2, 3].map((i) => handFrom(i, 4));
+    const lies = (t: number, i: number) => {
+      const p = real.flightPose(t, i, 4, from[i], to[i], catchUp, native, height);
+      return Math.hypot(p.x - to[i].x, p.y - to[i].y) <= 1 && Math.abs(p.scale - 1) <= 0.01;
+    };
+    let first = 0;
+    while (![0, 1, 2, 3].some((i) => lies(first, i))) first++;
+    return { first, contact: real.contactMs(4, from, to, catchUp, native, height) };
+  };
+  for (const force of ["bomb", "bomb_on_bomb"] as const)
+    for (const native of [false, true])
+      for (const catchUp of [false, true]) {
+        const { first, contact } = firstTouch(catchUp, native, throwHeight(force));
+        assert.ok(contact - first <= 4, `${force}, native ${native}, caught up ${catchUp}: its first card lies there ${contact - first} ms before`);
+      }
+  const plain = firstTouch(false, false, throwHeight("triple"));
+  assert.ok(plain.contact - plain.first > 100, "cards laid one after another, and this cannot see it");
 });
 
 test("a native flight runs the native throw's length, and the web's the mockup's", () => {

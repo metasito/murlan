@@ -111,16 +111,22 @@ export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }:
   const drawnAt = useRef(1);
   const lies = useRef(rim);
   const density = Math.min(MAX_DENSITY, PixelRatio.get());
-  const [frame] = useState(() => (info: FrameInfo): boolean => {
-    stepBurst(scene, info.timeSincePreviousFrame ?? 0);
+  const [paintAfter] = useState(() => (ms: number): boolean => {
+    stepBurst(scene, ms);
     const cv = canvas.current;
     const c = cv?.getContext?.("2d");
-    if (cv && c && sheetOf(paint.current)) paintScene(c, cv, scene, paint.current, lies.current, drawnAt.current);
-    return !burstIdle(scene);
+    const over = burstIdle(scene);
+    if (cv && c && sheetOf(paint.current)) {
+      paintScene(c, cv, scene, paint.current, lies.current, drawnAt.current);
+      // Shown empty, the browser still keeps a screen's worth of memory for it and as much again for what lies over it.
+      cv.style.visibility = over ? "hidden" : "visible";
+    }
+    return !over;
   });
   useEffect(() => {
     lies.current = rim;
   }, [rim]);
+  const [frame] = useState(() => (info: FrameInfo): boolean => paintAfter(info.timeSincePreviousFrame ?? 0));
   const wake = useDuring(frame, false);
   // Its sheet is made once the opening table leaves a moment for it, or by a burst before that. A table whose picture does not come plays on without its pieces.
   useEffect(() => {
@@ -149,6 +155,8 @@ export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }:
     "worklet";
     if (reduced || l.catchUp) return;
     landInto(scene, landedOf(l, scale, gentle ? null : rim), dust, scale, rng);
+    // A frame callback registered now first runs a frame after the contact.
+    paintAfter(0);
     wake();
     if (isBombTier(l.tier)) traceOnset("moment", "bombFx");
   });
@@ -179,7 +187,7 @@ export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }:
       ref={canvas}
       data-testid="particles"
       aria-hidden
-      style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%", pointerEvents: "none" }}
+      style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%", pointerEvents: "none", visibility: "hidden" }}
     />
   );
 }

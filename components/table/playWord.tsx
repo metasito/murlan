@@ -12,6 +12,7 @@ import { fetchPictures, usePicture } from "@/lib/pictures";
 import type { PlayGrade } from "@/lib/playGrade";
 import { Layer, Motion } from "@/lib/theme";
 import { ClothWord } from "./clothWord";
+import { useCloth } from "./cloth";
 import { BOMB_ART, LONG_RUN_ART, playPictures, ROYAL_ART, RUN_COUNT_ART } from "./tableArt";
 import type { LandingSignal } from "./useFlightClock";
 import { useLandingClock } from "./useLandingReaction";
@@ -54,7 +55,8 @@ export function wordStands(elapsed: SharedValue<number>): boolean {
 export function PlayWord({ play, at, landing }: { play: Stamped | null; at: WordPlace; landing: SharedValue<LandingSignal> }) {
   const { locale } = useTranslation();
   const elapsed = usePlayWordClock(landing);
-  useEffect(() => fetchPictures(playPictures(locale)), [locale]);
+  const cloth = useCloth();
+  useEffect(() => fetchPictures(playPictures(locale, cloth)), [locale, cloth]);
   const [words, setWords] = useState<readonly Stamped[]>([play ?? "bomb"]);
   if (play !== null && play !== words[0]) setWords([play, words[0]]);
   return words.map((word) => <Stamp key={word} word={word} at={at} landing={landing} elapsed={elapsed} />);

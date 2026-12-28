@@ -271,7 +271,7 @@ def run_long():
 
 
 def royal():
-    """The bow (music.py) in little, its leap on the heavy pulse of `LANDING_PULSES.bomb` and its B on the light one."""
+    """The bow (music.py) in little, its leap on the heavy pulse of `LANDING_PULSES.royal` and its B on the light one."""
     m = fan_down(Mix(2.2), ((1, 0.7), (0, 0.45), (3, 0.4), (2, 0.35), (4, 0.3)), 0.02)
     tune = (("D4", 0, 0.1), ("D4", 0.097, 0.1), ("A4", 0.194, 0.16), ("B4", 0.354, 0.09), ("C5", 0.45, 0.13), ("E4", 0.6, 0.11), ("D5", 0.74, 0.6))
     for note, t, sec in tune:
@@ -292,19 +292,19 @@ def pass_(i):
     return Mix(0.26).add(knock).add(felt(i, 0.03, 0.15), 0, 0.22).add(knock[: int(0.12 * SR)], 0.082, 0.42).x
 
 
-BOOM_AFTER_SLAM = 0.189
+# The bomb's second pulse in `LANDING_PULSES`.
+AGAIN = 0.194
 
 
 def bomb():
-    """Four cards slam, then the weight lands where the heavy pulse of `LANDING_PULSES.bomb` is felt, and bells ring out of it."""
-    sec, slam = 1.62, 0.030
-    boom = slam + BOOM_AFTER_SLAM
+    """Four cards slam as one with their whole weight, on the heavy pulse of `LANDING_PULSES.bomb`; the table takes it once more, and bells ring out of it."""
+    sec, boom = 1.46, 0.004
     m = Mix(sec)
-    for which, t, gain in [(0, 0, 0.50), (3, 0.064, 0.42), (1, 0.128, 0.50)]:
-        y, hit = card(which, 0.012, 0.13, 0.03)
-        m.add(through(y, shelf(5000, 2)), slam + t - hit, gain).add(thump(180, 100, 0.03, 0.12, 0.012), slam + t, 0.28 * gain)
-    y, hit = card(2, 0.01, 0.16, 0.05)
-    m.add(y, boom - hit, 0.55)
+    for which, t, gain in [(2, 0, 0.62), (0, 0.006, 0.5), (3, 0.013, 0.36), (1, 0.021, 0.3)]:
+        y, hit = card(which, 0.003, 0.16, 0.05)
+        m.add(through(y, shelf(5000, 2)), max(0, boom + t - hit), gain)
+    m.add(thump(150, 70, 0.09, 0.4, 0.03), boom + AGAIN, 0.34)
+    m.add(through(np.tanh(3 * thump(300, 140, 0.07, 0.3, 0.025)), pass_filter("bp", [180, 1100], 1)), boom + AGAIN, 0.2)
     left = sec - boom
     big = fades(dying(struck(VSCO + "VSCO 1 Percussion/drums/other/ethnic/giant/mallet/EthnicLargeMallet_hit_ff_1.wav", 25), 0.42, left), 0.0004, 0.1)
     bass = fades(dying(struck(DRUMS + "Bass Drum 2/bassdrum_hit_ff.wav", 25), 0.5, left), 0.0004, 0.1)

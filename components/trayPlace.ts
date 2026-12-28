@@ -46,6 +46,7 @@ const SETS = [
   { size: FontSize.sm, broken: true, air: { pad: Spacing.sm, gap: Spacing.xs, words: Spacing.sm } },
   { size: FontSize.xs, broken: true, air: { pad: Spacing.xs, gap: Spacing.xxs, words: Spacing.slim } },
   { size: FontSize.xs, broken: true, air: { pad: Spacing.xxs, gap: Spacing.xxs, words: Spacing.xs } },
+  { size: FontSize.xs, broken: true, air: { pad: Spacing.xxs, gap: Spacing.xxs / 2, words: Spacing.xxs } },
 ] as const;
 /** On the cloth it may come smaller on a large table, before it goes over a player. */
 const ON_CLOTH = [...SETS.map((set) => ({ ...set, of: 1 })), ...SETS.map((set) => ({ ...set, of: 0.85 }))];
@@ -78,7 +79,7 @@ export function trayPlace(layout: TableLayout, locale: NoticeLocale): TrayPlace 
   // The last card of the pile keeps its index.
   const cloth = Math.min(right, anchors.right.x - Math.max(drawnFanBounds(scale).sideReach, figureReach(scale, "right").half) - CLEAR.apart);
   const small = ON_CLOTH.map(sized);
-  const opposite = anchors.top.x + figureReach(scale, "top").half + CLEAR.apart;
+  const opposite = anchors.top.x + figureReach(layout.stands.top, "top").half + CLEAR.apart;
   const clears = (cards: number) => small.find((s) => cloth - s.w >= Math.max(opposite, pileRight(cards) - cardW(cards) * (1 - INDEX_W)));
   const beside = clears(TRAY_CLEARS.most) ?? clears(TRAY_CLEARS.least);
   const under = SETS.map((set) => sized(set));
