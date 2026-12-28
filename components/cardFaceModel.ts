@@ -98,7 +98,7 @@ export function handCardSize(tableScale: number, onTurn: boolean, faceDown: bool
 // ─── Card stock ─────────────────────────────────────────────────────────────
 
 /** A printed deck's corner, 3.5 mm of its 63. */
-const CARD_RADIUS_RATIO = 0.056;
+const CARD_RADIUS_RATIO = 0.074;
 export function cardRadius(w: number): number {
   return w * CARD_RADIUS_RATIO;
 }
