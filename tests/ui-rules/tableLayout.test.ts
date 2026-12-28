@@ -386,6 +386,10 @@ describe("ownSlotFrom", () => {
   test("a card the hand never drew starts at the seat's point, upright, at the hand's size", () => {
     assert.deepEqual(ownSlotFrom(origin, undefined), { x: 12, y: 140, rot: 0, scale: HAND_SCALE / FIELD_SCALE });
   });
+
+  test("a card whose slot is no number starts there too, and is drawn all the way", () => {
+    for (const bad of [{ x: NaN }, { y: Infinity }, { rot: NaN }, { scale: NaN }]) assert.deepEqual(ownSlotFrom(origin, { x: -40, y: -6, rot: 4, scale: 1.1, ...bad }), ownSlotFrom(origin, undefined));
+  });
 });
 
 // `layout.anchors` is the only anchors computation: what a throw or an exchange leg starts from is a

@@ -100,24 +100,28 @@ export function OneCard({ place, name = "", mood, says: told, children }: { plac
       </View>
       {leaf && (
         <View pointerEvents="none" style={[styles.leaf, across(0, seam)]}>
-          <View style={[styles.leafInside, round, sideways ? styles.leftEnd : styles.topEnd]}>
-            <Gradient colors={CardInside[mode]} angle={140} style={styles.behind} />
-            <Animated.View style={[{ position: "absolute", left: (leaf.w - figureW) / 2, top: leaf.h - figureW * FRAME_TALL - lift }, givesWay]}>
-              <Portrait
-                name={name}
-                look={name ? undefined : NOBODY}
-                w={figureW}
-                mood={mood}
-                figureStyle={{ transform: [{ translateY: STANDS.y * figureW }, ...evenly(STANDS.scale)] }}
-                stand={(medal) => (
-                  <View style={{ position: "absolute", left: (figureW - leaf.w) / 2, top: figureW * FRAME_TALL + lift - leaf.h, width: leaf.w, height: leaf.h }}>
-                    <Gradient colors={medal} style={StyleSheet.absoluteFill} />
-                    <Depth w={leaf.w} h={leaf.h} />
-                  </View>
-                )}
-              />
-            </Animated.View>
-            {(told || cut) && <View onLayout={(e) => setSaidH(e.nativeEvent.layout.height)} style={[styles.spoken, { left: of * FRAME_WINDOW.inset + Spacing.slim, right: (sideways ? 0 : of * FRAME_WINDOW.inset) + Spacing.slim, bottom: (sideways ? of * FRAME_WINDOW.inset : 0) + Spacing.slim }]}>{cut}{told}</View>}
+          <View style={styles.leafInside}>
+            <View style={[styles.leafRound, round, sideways ? { width: seam + of * CORNER, height: wide } : { width: wide, height: seam + of * CORNER }]}>
+              <View style={[styles.leafRoom, across(0, seam)]}>
+                <Gradient colors={CardInside[mode]} angle={140} style={styles.behind} />
+                <Animated.View style={[{ position: "absolute", left: (leaf.w - figureW) / 2, top: leaf.h - figureW * FRAME_TALL - lift }, givesWay]}>
+                  <Portrait
+                    name={name}
+                    look={name ? undefined : NOBODY}
+                    w={figureW}
+                    mood={mood}
+                    figureStyle={{ transform: [{ translateY: STANDS.y * figureW }, ...evenly(STANDS.scale)] }}
+                    stand={(medal) => (
+                      <View style={{ position: "absolute", left: (figureW - leaf.w) / 2, top: figureW * FRAME_TALL + lift - leaf.h, width: leaf.w, height: leaf.h }}>
+                        <Gradient colors={medal} style={StyleSheet.absoluteFill} />
+                        <Depth w={leaf.w} h={leaf.h} />
+                      </View>
+                    )}
+                  />
+                </Animated.View>
+                {(told || cut) && <View onLayout={(e) => setSaidH(e.nativeEvent.layout.height)} style={[styles.spoken, { left: of * FRAME_WINDOW.inset + Spacing.slim, right: (sideways ? 0 : of * FRAME_WINDOW.inset) + Spacing.slim, bottom: (sideways ? of * FRAME_WINDOW.inset : 0) + Spacing.slim }]}>{cut}{told}</View>}
+              </View>
+            </View>
           </View>
           <Rim w={sideways ? seam : wide} h={sideways ? wide : seam} of={of} open={sideways ? "right" : "bottom"} part={[0, alongRim(seam, long, of)]} />
         </View>
@@ -138,9 +142,10 @@ const styles = StyleSheet.create({
   fall: { position: "absolute" },
   leaf: { position: "absolute" },
   leafInside: { ...StyleSheet.absoluteFill, overflow: "hidden" },
+  /** Round at all four corners and longer than the leaf by one: two round ones of four are cut by a mask on iOS (`isMasked`, tests/native/clippedShadow.test.tsx). */
+  leafRound: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
+  leafRoom: { position: "absolute" },
   behind: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 },
-  leftEnd: { borderTopRightRadius: 0, borderBottomRightRadius: 0 },
-  topEnd: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   offline: { padding: Spacing.sm, backgroundColor: Colors.overlayStrong },
   spoken: { position: "absolute", borderRadius: Radius.sm, overflow: "hidden" },
 });

@@ -422,9 +422,9 @@ export interface Seating {
   opponents: OpponentArrangement<Player>;
 }
 
-/** A hand card's starting pose from the pile: its drawn slot if the hand reported one, else the seat's point at hand scale. */
+/** A hand card's starting pose from the pile: its drawn slot if the hand reported one, else the seat's point at hand scale. A slot that is no number would stay in the card's transform for good, and iOS draws no such card. */
 export function ownSlotFrom(origin: Delta, own: CardFrom | undefined): CardFrom {
-  return own
+  return own && [own.x, own.y, own.rot, own.scale].every(Number.isFinite)
     ? { ...own, x: own.x + origin.dx, y: own.y + origin.dy }
     : { x: origin.dx, y: origin.dy, rot: 0, scale: HAND_SCALE / FIELD_SCALE };
 }
