@@ -101,13 +101,18 @@ describe('the tray and the settings sheet', () => {
     await pressMenuKnob();
     const going = sheet();
     const place = () => screen.queryByTestId('settings-place', hidden);
+    // The fade is short enough for a busy machine to run out between two presses.
+    jest.useFakeTimers();
     await pressMenuKnob();
     expect(place()?.props).toMatchObject({ pointerEvents: 'none', accessibilityElementsHidden: true });
     await pressMenuKnob();
     expect(sheet()).toBe(going);
     expect(place()?.props).toMatchObject({ pointerEvents: 'box-none', accessibilityElementsHidden: false });
     await pressMenuKnob();
-    await waitFor(() => expect(place()).toBeNull());
+    expect(place()).not.toBeNull();
+    await act(async () => void jest.advanceTimersByTime(1000));
+    expect(place()).toBeNull();
+    jest.useRealTimers();
   });
 
   it('leave one layer for one Escape', async () => {

@@ -131,11 +131,12 @@ export function GameSettingsSheet({
     <>
       {open && <SheetHolds onClose={onClose} />}
       {/* Two halves: the menu knob that opened this has to stay lit and reachable to close it again. */}
-      <Pressable testID="settings-veil-edge" pointerEvents={reach} onPress={onClose} {...a11yHidden()} {...a11yTabStop(false)} style={[sheetStyles.veil, { left: 0, width: rail, zIndex: Layer.rail - 1 }]}>
+      <Pressable testID="settings-veil-edge" accessible={false} pointerEvents={reach} onPress={onClose} {...a11yHidden()} {...a11yTabStop(false)} style={[sheetStyles.veil, { left: 0, width: rail, zIndex: Layer.rail - 1 }]}>
         <Animated.View style={[sheetStyles.shade, light]} />
       </Pressable>
       <Pressable
         testID="settings-veil"
+        accessible={false}
         pointerEvents={reach}
         onPress={onClose}
         {...a11yHidden()}
