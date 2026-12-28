@@ -13,7 +13,7 @@ import { keyScale, seatDisc, type OpponentSide } from "./seatLayout.ts";
  */
 export const FAN = {
   side: { card: 42 / 66, grip: 61 / 66, yaw: 22 },
-  top: { card: 39 / 46, grip: 50 / 46, yaw: 0 },
+  top: { card: 40 / 66, grip: 57 / 66, yaw: 0 },
   foot: 0.08,
   pitch: 10,
   perspective: 420,
@@ -85,7 +85,7 @@ export function onPage({ w, h, corners: [a, b, c, d] }: Pick<HeldBack, "w" | "h"
 
 /** A card's height in a seat's hand, before the hand's own turn; the last card, held alone, stands larger. */
 export function heldCardH(side: OpponentSide, scale: number): number {
-  return (side === "top" ? FAN.top : FAN.side).card * seatDisc(scale, side);
+  return (side === "top" ? FAN.top : FAN.side).card * seatDisc(scale);
 }
 
 /** How far a hand of `count` stands open, in degrees from its first card to its last: fewer cards, a flatter arch. */
@@ -137,7 +137,7 @@ export function heldFan(side: OpponentSide, count: number, scale: number): HeldF
   const alone = n === 1;
   const hold = side === "top" ? FAN.top : FAN.side;
   const mirror = side === "right" ? -1 : 1;
-  const disc = seatDisc(scale, side);
+  const disc = seatDisc(scale);
   const inHand = heldCardH(side, scale);
   const h = inHand * (alone ? ALONE.scale : 1);
   const w = h * (CARD_BACK_W(1) / CARD_BACK_H(1));

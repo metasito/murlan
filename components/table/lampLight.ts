@@ -16,7 +16,7 @@ export interface LampLevels extends Readonly<Record<FlyDirection, number>> {
 export const LAMP_SIDES = ["bottom", "right", "top", "left"] as const satisfies readonly FlyDirection[];
 
 /** How dark the even shade is that the table lies in where no lamp burns: its pictures are painted in full light, and every lamp is the shade round it. */
-export const REST_SHADE = 0.46;
+export const REST_SHADE = 0.58;
 /** How much darker all of a table is that one low lamp stands over and nobody plays at. */
 export const LOW_LAMP = 0.12;
 

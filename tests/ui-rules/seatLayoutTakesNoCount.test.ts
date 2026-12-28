@@ -17,7 +17,7 @@ const PROBE = at("tests", "ui-rules", "seatLayoutProbe.ts");
 const TWIN = at("tests", "ui-rules", "seatLayoutTwin.ts");
 const POSITIONS = ["tableLayout"];
 const GEOMETRY = new Set([
-  "scale", "backScale", "width", "height", "cardH", "rowRise", "leftInset", "topPad", "bottomPad", "surplus",
+  "scale", "backScale", "seatScale", "furniture", "width", "height", "cardH", "rowRise", "leftInset", "topPad", "bottomPad", "surplus",
   "handCardH", "handZoneH", "windowWidth", "windowHeight", "tableLeft", "tableRight", "tableTop", "chipsBottom", "inset", "margin", "nameW", "rise",
 ]);
 const EDGES = new Set(["top", "bottom", "left", "right"]);

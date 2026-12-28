@@ -13,7 +13,7 @@ test("a hand's cards are sized by the medal they are held before, and its last c
   const h = (side: "top" | "left" | "right", count: number, scale: number) => heldFan(side, count, scale).backs[0]!.h;
   for (const scale of [0.8, 1, 2]) {
     for (const side of ["top", "left", "right"] as const) {
-      const share = h(side, 13, scale) / seatDisc(scale, side);
+      const share = h(side, 13, scale) / seatDisc(scale);
       assert.ok(share > 0.6 && share < 0.9, `${side}: ${share}`);
       assert.ok(h(side, 1, scale) > 1.1 * h(side, 13, scale));
     }

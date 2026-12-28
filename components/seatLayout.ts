@@ -63,6 +63,11 @@ export function keyScale(scale: number): number {
   return scale <= CONTROL_FULL_SCALE ? scale : CONTROL_FULL_SCALE + (scale - CONTROL_FULL_SCALE) * CONTROL_GROWTH_PAST;
 }
 
+/** The table scale whose furniture is drawn at `furniture`: `keyScale` read backwards. */
+export function scaleFor(furniture: number): number {
+  return furniture <= CONTROL_FULL_SCALE ? furniture : CONTROL_FULL_SCALE + (furniture - CONTROL_FULL_SCALE) / CONTROL_GROWTH_PAST;
+}
+
 /** What a length held flat on every phone grows by on a larger table. */
 export function pastPhone(scale: number): number {
   return Math.max(1, scale / CONTROL_FULL_SCALE);
@@ -169,6 +174,8 @@ export const HAND_WIDTH_SHARE = 0.56;
  * `tb.width * .55`; #193's "45%" is a misquote of that line, not a target.
  */
 export const FIELD_WIDTH_SHARE = 0.55;
+/** And of the table the device leaves: a side seat's reaction stands between it and the widest play. */
+export const FIELD_TABLE_SHARE = 0.6;
 
 // ─── Seating ──────────────────────────────────────────────────────────────────
 
@@ -233,26 +240,37 @@ export function arrangeOpponents<T>(
   return out;
 }
 
-/** A side seat's medal, and the top seat's, which shares its row with the score and the keys. */
-const SEAT_DISC = { side: 66, top: 46 };
+/** A seat's medal, and the smallest share of it the top seat's is drawn at (`TableLayout.stands`): what that seat was on the row of the score and the keys alone. */
+const SEAT_DISC = 66;
+export const TOP_SEAT_LEAST = 46 / SEAT_DISC;
 /** How far a player recedes while they are reconnecting. */
 export const SEAT_AWAY = 0.62;
 /** How far off the medal the ring of a turn's clock stands. */
 export const SEAT_RING = 5;
-export function seatDisc(scale: number, place: OpponentSide): number {
-  return SEAT_DISC[place === "top" ? "top" : "side"] * keyScale(scale);
+export function seatDisc(scale: number): number {
+  return SEAT_DISC * keyScale(scale);
 }
-/** How large a seat's figure stands on its medal. */
+/** How large a seat's figure stands on its medal: the one across the table a little further off. */
 export const SEAT_STATURE: Record<OpponentSide, number> = { left: 1.1, right: 1.1, top: 1 };
 /** The widest and the tallest hat of the pictures `Figure` draws, from the medal's middle, and the eyes' foot under it, in medals for a stature of 1. */
 const FIGURE_REACH = { half: 0.57, over: 1.13, stands: 0.29, eyes: 0.12 };
 /** What a seat's figure covers of its medal and over it, whatever hat it wears: half its width, how far over the medal's middle, and how far under it the eyes end. */
-export function figureReach(scale: number, side: OpponentSide, width = seatDisc(scale, side)): { half: number; over: number; eyes: number } {
+export function figureReach(scale: number, side: OpponentSide, width = seatDisc(scale)): { half: number; over: number; eyes: number } {
   const tall = SEAT_STATURE[side];
   return { half: FIGURE_REACH.half * tall * width, over: (FIGURE_REACH.over * tall - FIGURE_REACH.stands) * width, eyes: FIGURE_REACH.eyes * width };
 }
+/** How much nearer the figure on move stands, and how much higher at most, in points of the furniture. */
+const RISEN = { nearer: 0.04, up: 5 };
+/** The most a side seat's figure on move rises. */
+export const seatRise = (scale: number) => RISEN.up * keyScale(scale);
+/** Where the figure on move stands from its place, scaled `s` about its medal's middle, its hat `rise` higher: a side one's edge beside the table's rim stays where it was. */
+export function risenBy(scale: number, side: OpponentSide, rise: number, width?: number): { dx: number; dy: number; s: number } {
+  const { half, over } = figureReach(scale, side, width);
+  const out = { left: -1, top: 0, right: 1 }[side];
+  return { dx: out * RISEN.nearer * half, dy: RISEN.nearer * over - rise, s: 1 + RISEN.nearer };
+}
 /** The last seconds on a seat's medal: how far past its side the bead stands, how far under its middle in shares of the medal, so that it covers no face, and its box. */
-export const SEAT_SECONDS = { low: 0.32, out: { top: 20, side: 12 }, w: 28, h: 22 } as const;
+export const SEAT_SECONDS = { low: 0.32, out: 12, w: 28, h: 22 } as const;
 /** The ring the viewer's own turn runs round GIOCA, and what it takes past the key. */
 export const KEY_RING = { off: 1.5, stroke: 3.5, groove: 4.5 };
 export const KEY_RING_REACH = KEY_RING.off + (KEY_RING.stroke + KEY_RING.groove) / 2;
@@ -266,8 +284,8 @@ export const KEY_SIDE = 5;
  * top seat's stand on the top row, its mark going on from its name, and end `toKey` short of the corner.
  */
 export const SEAT_LINE = {
-  top: { x: 40, toKey: 12 },
-  side: { name: 96.5, mark: 116.5 },
+  top: { x: 49, toKey: 12 },
+  side: { name: 94.5, mark: 114.5 },
   nameH: 20,
   markH: 16,
 } as const;

@@ -93,8 +93,8 @@ describe("the light on a seat that comes down to its last card", () => {
     await r.rerender(<Table on="left" lasts="top" />);
     const seen = () => {
       const ring = getAnimatedStyle(screen.getByTestId('seat-turn-ring', { includeHiddenElements: true }));
-      const [{ translateY }] = getAnimatedStyle(screen.getByTestId('seat-figure', { includeHiddenElements: true })).transform as unknown as [{ translateY: number }];
-      return { ring: ring.opacity, risen: translateY < -1 };
+      const [, , { scaleX }] = getAnimatedStyle(screen.getByTestId('seat-figure', { includeHiddenElements: true })).transform as unknown as [unknown, unknown, { scaleX: number }];
+      return { ring: ring.opacity, risen: scaleX > 1.02 };
     };
     await pass(Motion.lastCard / 2);
     expect(seen()).toEqual({ ring: 0, risen: false });

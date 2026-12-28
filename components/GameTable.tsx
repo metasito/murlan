@@ -1206,6 +1206,8 @@ export function GameTable({
           {...seatView(opponent.seat, opponent.player, seatTable)}
           dealArrivals={deal.arrivalsFor(opponent.seat)}
           at={layout.seats[place]}
+          stands={layout.stands[place]}
+          rises={layout.rises[place]}
           nameLine={seatWords[place].name}
           markLine={seatWords[place].mark}
           nameless={tray.open && place === "right" && trayPlace(layout, locale).covers}

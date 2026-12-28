@@ -99,7 +99,7 @@ export function stageLayout(window: { width: number; height: number }, insets: {
   const wordsW = Math.min(lying ? table.rim.w - 2 * (table.frame.pad + APART * k) - CORNER * Math.max(CORNER_LEAST, k - 1) : span, WORDS_W * k);
   const room = bottom - (WORDS_H + APART / 2) * Math.max(1, k) - headerFoot - APART * k;
   const u = table.furniture;
-  const disc = seatDisc(k, "left");
+  const disc = seatDisc(k);
   const upright = { x: (width - disc) / 2, y: headerFoot + HAT * u, w: disc, h: disc };
   const middle = upright.y + disc / 2;
   const line = (at: number): SeatLine => ({ left: table.tableBox.left, right: width - table.tableBox.right, centre: width / 2, y: middle + at * u });

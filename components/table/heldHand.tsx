@@ -116,7 +116,7 @@ export function HeldHand({ count, side, scale, ...state }: HandState & { count: 
   });
   // As much larger as the backs it is cast by, and about the grip as they are.
   const cast = useAnimatedStyle(() => ({ transform: EACH_NEARER ? [...evenly(nearer.get())] : [] }));
-  const middle = seatDisc(scale, side) / 2;
+  const middle = seatDisc(scale) / 2;
   return (
     <Animated.View
       testID="seat-hand"

@@ -26,8 +26,8 @@ export function dealLegs(layout: TableLayout, seating: Seating, deal: { key: num
   return SLOTS.flatMap((side, slot) => {
     const o = seating.opponents[side];
     if (!o) return [];
-    const held = heldCardH(side, layout.scale) / CARD_BACK_H(layout.scale * BACK_SCALE);
-    return fanSlots(layout.seatPoint(side), side, deal.counts[o.seat], layout.scale).map(({ x, y, rot }, round) => ({
+    const held = heldCardH(side, layout.stands[side]) / CARD_BACK_H(layout.scale * BACK_SCALE);
+    return fanSlots(layout.seatPoint(side), side, deal.counts[o.seat], layout.stands[side]).map(({ x, y, rot }, round) => ({
       key: `${deal.key}-${o.seat}-${round}`,
       leaveMs: deal.offsetMs + dealLeaveMs(round, slot),
       flightMs: DEAL_FLIGHT_MS,
