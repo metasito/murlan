@@ -88,7 +88,7 @@ function parted(name: string, parts: number): string[] {
   return [name.slice(0, at), ...parted(name.slice(at), parts - 1)];
 }
 
-/** `names` whole on a plate `w` wide: partners together or a line each, smaller first, and in up to `most` parts before too small to read. */
+/** `names` whole on a plate `w` wide: partners together or a line each, smaller first, and in up to `most` parts before too small to read. With one part alone it is cut there. */
 export function nameSet(names: readonly string[], w: number, u: number, team: boolean, most = 3): NameSet {
   const room = w - ((PODIUM.plate.wide * 2) / 3 + (team ? NAME.apart + NAME.dot : 0)) * u;
   const full = tableFontSize(PODIUM.name, u);
@@ -99,7 +99,8 @@ export function nameSet(names: readonly string[], w: number, u: number, team: bo
     return { size, lines, tall: Math.max(PODIUM.plate.name * u, lines.length * size * NAME.lead) };
   };
   const together = set([names.join(" · ")], 1);
-  if (most === 1 || together.size >= Math.min(full, NAME_LEAST[0])) return together;
+  if (most === 1) return { ...together, size: Math.max(together.size, Math.min(full, NAME_LEAST[1])) };
+  if (together.size >= Math.min(full, NAME_LEAST[0])) return together;
   const tries = Array.from({ length: most }, (_, i) => set(names, i + 1));
   return tries.find(({ size }, i) => size >= Math.min(full, NAME_LEAST[i] ?? 0)) ?? together;
 }

@@ -13,7 +13,7 @@ import { tableFontSize, tableScale } from "../../components/cardFaceModel.ts";
 import { OPEN_W, PILL_HEADER, pillUnit } from "../../components/table/scorePillModel.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
 import { clothOf } from "../../components/table/clothRect.ts";
-import { NAME, PODIUM, podiumPlace } from "../../components/table/roundPodiumModel.ts";
+import { NAME, nameSet, PODIUM, podiumPlace } from "../../components/table/roundPodiumModel.ts";
 import { BOARD, matchStands, titleSet } from "../../components/table/matchBoardModel.ts";
 import { roomCloth } from "../../components/parts/roomCloth.ts";
 import { IconSize } from "../../lib/tokens.ts";
@@ -200,6 +200,18 @@ test("everybody stands inside the board, clear of one another and of what is bes
       const [won, others] = [true, false].map((w) => groups.flatMap((g, i) => (g.won === w ? stands[i].map((s) => s.frame.w) : [])));
       if (won.length && others.length) assert.ok(Math.min(...won) >= 1.5 * Math.max(...others), `${label}, ${table}`);
     }
+});
+
+test("a round's end keeps a name on one line at a size that can be read", () => {
+  for (const u of [0.66, 1, 1.5]) {
+    const full = tableFontSize(PODIUM.name, u);
+    for (const name of LONGEST) {
+      const { size, lines } = nameSet([name], 110 * u, u, false, 1);
+      assert.deepEqual(lines, [name]);
+      assert.ok(size >= Math.min(full, 10), `${name} at ${u}: ${size}`);
+    }
+    assert.equal(nameSet(["Ana"], 110 * u, u, false, 1).size, full);
+  }
 });
 
 test("the longest names are whole on their plates, partners' too, and stand clear of the points", () => {
