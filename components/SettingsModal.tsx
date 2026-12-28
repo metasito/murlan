@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import Constants from "expo-constants";
@@ -25,6 +25,8 @@ import { leaveScreen } from "@/lib/goHome";
 import { fetchCatalogs, useTranslation } from "@/lib/i18n";
 import { clipOverflow } from "@/lib/platform";
 import { saveAccountExport } from "@/lib/saveAccountExport";
+import { useSystemBack } from "@/lib/useBackGuard";
+import { useInFront } from "@/lib/useInFront";
 import { a11yHidden } from "@/lib/a11y";
 import { Colors, Enamel, IconSize, Menu, Spacing, Type } from "@/lib/theme";
 
@@ -51,6 +53,9 @@ export function SettingsModal() {
   const [bugOpen, setBugOpen] = useState(false);
   const [asked, setAsked] = useState<"password" | "addEmail" | "verifyEmail" | null>(null);
   const [bugText, setBugText] = useState("");
+  const closeBug = useCallback(() => setBugOpen(false), []);
+  // Here and not in the form: what this screen asks to be told of Back stands over what the page under it asks.
+  useSystemBack(useInFront() && bugOpen, closeBug);
 
   useEffect(fetchCatalogs, []);
 
@@ -158,7 +163,7 @@ export function SettingsModal() {
 
   return (
     <View style={[styles.page, clipOverflow]} role="main">
-      <PressBeside onPress={leaveScreen} />
+      <PressBeside onPress={bugOpen ? closeBug : leaveScreen} />
       <PageRoom>
         {bugOpen ? (
           <BugForm
@@ -168,7 +173,7 @@ export function SettingsModal() {
               setBugOpen(false);
               setBugText("");
             }}
-            onBack={() => setBugOpen(false)}
+            onBack={closeBug}
           />
         ) : (
           <SettingsPage

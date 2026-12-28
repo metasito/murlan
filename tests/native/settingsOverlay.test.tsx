@@ -8,8 +8,22 @@ import { DeviceEventEmitter, Platform, StyleSheet, Text } from 'react-native';
 // Hoisted above the factory below, which is why it carries the `mock` prefix
 // jest requires for an out-of-scope reference.
 const mockPush = jest.fn<(...to: unknown[]) => void>();
+const mockBack = jest.fn();
+/** Who answers the system's Back, the last first. */
+const mockSystemBack: (() => void)[] = [];
+jest.mock('@/lib/useBackGuard', () => ({
+  ...jest.requireActual<object>('@/lib/useBackGuard'),
+  useSystemBack: (active: boolean, onBack: () => void) => {
+    const { useEffect } = jest.requireActual<typeof React>('react');
+    useEffect(() => {
+      if (!active) return;
+      mockSystemBack.push(onBack);
+      return () => void mockSystemBack.splice(mockSystemBack.indexOf(onBack), 1);
+    }, [active, onBack]);
+  },
+}));
 jest.mock('expo-router', () => ({
-  router: { push: (...to: unknown[]) => mockPush(...to), back: jest.fn(), canGoBack: () => true },
+  router: { push: (...to: unknown[]) => mockPush(...to), back: () => mockBack(), canGoBack: () => true },
   useLocalSearchParams: () => ({}),
   // The bug-report control sends the route it was opened from.
   usePathname: () => '/lobby',
@@ -221,6 +235,27 @@ describe('the settings', () => {
       ).toBe('stuck on the exchange screen');
       // And re-enabled, not left stuck on "Sending…" forever.
       expect(screen.getByLabelText(locale['settings.reportBugSend'])).toBeEnabled();
+      await view.unmount();
+    });
+
+    it('is put away by Back and by a press beside it, with what was written kept', async () => {
+      const view = await mount();
+      await openHelp();
+      const open = () => fireEvent.press(screen.getByLabelText(locale['settings.reportBug']));
+      const field = () => screen.queryByLabelText(locale['settings.reportBugFieldA11yLabel']);
+      await open();
+      await fireEvent.changeText(field()!, 'half a sentence');
+      const besides = () => view.container.queryAll(({ props }) => props.style === StyleSheet.absoluteFill && !!props.onResponderRelease);
+      const ways = [...besides().map((_, i) => () => besides()[i]!.props.onResponderRelease()), () => mockSystemBack.at(-1)!()];
+      expect(ways.length).toBeGreaterThan(2);
+      for (const goBack of ways) {
+        await act(async () => goBack());
+        expect(field()).toBeNull();
+        expect(mockSystemBack).toEqual([]);
+        await open();
+        expect(field()!.props.value).toBe('half a sentence');
+      }
+      expect(mockBack).not.toHaveBeenCalled();
       await view.unmount();
     });
 

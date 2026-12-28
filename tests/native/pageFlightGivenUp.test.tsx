@@ -175,3 +175,21 @@ it("opens one page however often its key is pressed, and another once the player
   await press();
   expect(mockPush).toHaveBeenCalledTimes(2);
 });
+
+it("opens a page at once after a visit to the tutorial, which never stood among the pages", async () => {
+  const told: Record<string, () => void> = {};
+  const screen = { isFocused: () => true, addListener: (to: string, on: () => void) => ((told[to] = on), () => {}) } as never;
+  let open!: (to: "/auth" | "/tutorial") => void;
+  function Key() {
+    const opens = useOpenPage();
+    useEffect(() => void (open = opens), [opens]);
+    return null;
+  }
+  await render(<NavigationContext.Provider value={screen}><Key /></NavigationContext.Provider>);
+  mockPush.mockClear();
+  await act(async () => open("/tutorial"));
+  await act(async () => told.blur!());
+  await act(async () => told.focus!());
+  await act(async () => open("/auth"));
+  expect(mockPush.mock.calls.map(([to]) => to)).toEqual(["/tutorial", "/auth"]);
+});
