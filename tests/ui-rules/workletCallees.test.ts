@@ -45,7 +45,7 @@ const EXCUSED: Record<string, string> = {
   "components/table/useHandDrag.ts: tapSelection": "`useSelection`'s `tap`, a worklet",
   "components/table/noticeClock.ts: inner": "a Reanimated animation, whose factory is a worklet",
   "components/table/useBurst.ts: wake": "the worklet `useDuring` returns",
-  "components/table/useBurst.ts: draw": "given on the web alone, whose worklets are plain functions",
+  "components/table/useBurst.ts: draw": "a worklet in the app's layer; on the web, where all runs on one thread, a plain function",
   "components/table/tableLamps.tsx: wake": "the worklet `useDuring` returns",
   "components/table/useCardRects.ts: read": CALLERS,
   "components/table/useLandingReaction.ts: starts": CALLERS,

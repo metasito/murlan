@@ -11,7 +11,7 @@ import { SuitPieces } from "@/lib/tokens";
 import type { Rect } from "@/components/tableLayout";
 import type { BurstScene } from "./burstScene";
 import type { EffectsProps } from "./effects";
-import { FIRST_SUIT, P, SHAPES, STRIDE } from "./particles";
+import { FIRST_SUIT, keepNewest, P, SHAPES, STRIDE } from "./particles";
 import { CELLS, D, DRAW_STRIDE, POOLS, SHEET } from "./particleSprites";
 import { DARK, litAt, RIM_LIGHTS, rimLightsIn, type Lit } from "./rimLights";
 import { DUST_ART, GRAINS_ART, PIECES_ART, RIM_LIGHT_ART } from "./tableArt";
@@ -32,7 +32,7 @@ const SIDE = 48;
 /** One thing in the air: its middle, turn, size to `SIDE` and opacity, and its colour, or the face it shows on the sheet. */
 interface Drawn { x: number; y: number; turn: number; scale: number; a: number; colour: string; faceX: number; faceY: number }
 /** What flies, by the views it is drawn with, and the rim's lights; empty at rest. Each is written only while there is some of it, so that what a play does not throw costs it nothing. */
-type Shown = Readonly<{ dust: SharedValue<Drawn[]>; grains: SharedValue<Drawn[]>; pieces: SharedValue<Drawn[]>; rim: SharedValue<Lit[]> }>;
+type Shown = Readonly<{ dust: SharedValue<Drawn[]>; grains: SharedValue<Drawn[]>; pieces: SharedValue<Drawn[]>; rim: SharedValue<Lit[]>; /** How many pieces there are views for. */ most: SharedValue<number> }>;
 
 function drawnAt({ s, d }: BurstScene, i: number): Drawn {
   "worklet";
@@ -52,11 +52,16 @@ function drawnAt({ s, d }: BurstScene, i: number): Drawn {
 }
 
 const DUST = SHAPES.indexOf("dust");
+const GRAINS = SHAPES.indexOf("grains");
 
-function showBurst(v: BurstScene, { dust, grains, pieces, rim }: Shown): void {
+function showBurst(v: BurstScene, { dust, grains, pieces, rim, most }: Shown): void {
   "worklet";
   const of: { dust: Drawn[]; grains: Drawn[]; pieces: Drawn[] } = { dust: [], grains: [], pieces: [] };
+  keepNewest(v.s, DUST, DUST, POOLS.dust);
+  keepNewest(v.s, GRAINS, GRAINS, POOLS.grains);
+  keepNewest(v.s, FIRST_SUIT, SHAPES.length, most.value);
   for (let i = 0; i < v.s.live; i++) {
+    if (v.s.f[i * STRIDE + P.life] <= 0) continue;
     const shape = v.s.f[i * STRIDE + P.shape];
     (shape >= FIRST_SUIT ? of.pieces : shape === DUST ? of.dust : of.grains).push(drawnAt(v, i));
   }
@@ -116,8 +121,8 @@ const Views = memo(function Views({ shown, rim, rains }: { shown: Shown; rim: Re
   return (
     <View testID="particles" pointerEvents="none" style={StyleSheet.absoluteFill}>
       {rimLightsIn(rim).map((at, nth) => <RimLightView key={`rim-${nth}`} of={shown.rim} nth={nth} at={at} />)}
-      {many(rains ? RAIN : POOLS.pieces, (nth) => <Piece key={`piece-${nth}`} of={shown.pieces} nth={nth} />)}
       {many(POOLS.dust, (nth) => <Loose key={`dust-${nth}`} art={DUST_ART} of={shown.dust} nth={nth} />)}
+      {many(rains ? RAIN : POOLS.pieces, (nth) => <Piece key={`piece-${nth}`} of={shown.pieces} nth={nth} />)}
       {many(POOLS.grains, (nth) => <Loose key={`grains-${nth}`} art={GRAINS_ART} of={shown.grains} nth={nth} />)}
     </View>
   );
@@ -128,7 +133,9 @@ export function ParticleLayer({ room: _room, rains = false, ...props }: EffectsP
   const grains = useSharedValue<Drawn[]>([]);
   const pieces = useSharedValue<Drawn[]>([]);
   const rim = useSharedValue<Lit[]>([]);
-  const [shown] = useState<Shown>(() => ({ dust, grains, pieces, rim }));
+  const most = useSharedValue<number>(POOLS.pieces);
+  useEffect(() => most.set(rains ? RAIN : POOLS.pieces), [rains, most]);
+  const [shown] = useState<Shown>(() => ({ dust, grains, pieces, rim, most }));
   const [draw] = useState(() => (v: BurstScene) => {
     "worklet";
     showBurst(v, shown);

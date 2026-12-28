@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { RIM_ART } from "../../components/table/clothRect.ts";
 import { glintRun, LAMP_SIDES, rimAt, RIM_RUN } from "../../components/table/lampLight.ts";
-import { KNOTS } from "../../components/table/rimBand.ts";
+import { SHOWS } from "../../components/table/playShow.ts";
+import { KNOTS, layBands, rimBands } from "../../components/table/rimBand.ts";
 import { DARK, litAt, RIM_BOXES, RIM_LIGHTS, rimLightsIn } from "../../components/table/rimLights.ts";
 
 const { rimW, corner, rim } = RIM_ART;
@@ -52,6 +53,27 @@ test("the app's lights lie along the whole rim, evenly, each on the rim's own li
     assert.ok(Math.hypot(placed[1][0] - middle.x, placed[1][1] - middle.y) < 0.6, `light ${i} is off its place`);
     for (const end of ends) assert.ok(Math.min(...[placed[0], placed[2]].map(([px, py]) => Math.hypot(px - end.x, py - end.y))) < 1.5, `light ${i} does not reach its neighbour`);
   });
+});
+
+test("whatever lights the rim, from whichever side, the app shows it there and about as brightly as the web", () => {
+  const knots = new Float32Array(4 * KNOTS);
+  for (const [tier, rows] of Object.entries(SHOWS)) {
+    for (const [height, show] of rows.entries()) {
+      for (const from of LAMP_SIDES) {
+        const lights = { tier: tier as keyof typeof SHOWS, from, rim: { x: 0, y: 0, w: rimW }, grade: { height: height as 0 | 1 | 2 | 3, suit: null } };
+        const bands = rimBands(lights, show.rolls ? 240 : 0);
+        const peak = { web: 0, app: 0, off: 0 };
+        for (let ms = 0; ms < 1400; ms += 16) {
+          layBands(bands.map((band) => ({ ...band, ms })), knots);
+          const web = Array.from({ length: KNOTS }, (_, i) => knots[4 * i + 3]);
+          const app = RIM_LIGHTS.map(({ s }) => litAt(knots, s).light);
+          const [most, shown] = [Math.max(...web), Math.max(...app)];
+          if (most > peak.web) Object.assign(peak, { web: most, app: shown, off: Math.min(...web.flatMap((l, i) => (l > 0.98 * most ? [Math.abs((i * RIM_RUN) / (KNOTS - 1) - RIM_LIGHTS[app.indexOf(shown)].s)] : []))) });
+        }
+        assert.ok(peak.app >= 0.75 * peak.web && peak.app <= peak.web + 1e-6 && peak.off < 40, `${tier} ${height} from the ${from}: ${JSON.stringify(peak)}`);
+      }
+    }
+  }
 });
 
 test("a rim lit all along is lit so in each of its lights, in its own colour, and a dark one in none", () => {
