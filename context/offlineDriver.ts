@@ -41,6 +41,8 @@ export interface OfflineDriver {
   roundResult: { onContinue: () => void; clock?: CountdownClock } | undefined;
   /** Absent while the player has the offline clock off. */
   turnTimer: { seconds: number; table: "offline"; onExpire: () => void; held: boolean } | undefined;
+  /** Whether the seat on move is held: by the menu, its question, or the device going from hand to hand. */
+  held: boolean;
   exchangeHold: ExchangeHold | undefined;
 }
 
@@ -152,6 +154,7 @@ export function useOfflineDriver(asking = false): OfflineDriver {
 
   const gatesObserved = !!slot && gatesPast(slot.gates, { inAir, dealing, announcing: exchangeAnnouncing, received: exchangeReady, inHand: slot.seat === holder?.seat });
   const menuHeld = !!slot?.menuHolds && asked;
+  const held = menuHeld || handOffTo !== null;
   const botTurnKey = gameState && slot?.bot && gatesObserved && !menuHeld && !e2e.suspendBot ? turnOf(gameState) : null;
   const thinkMs = E2E_FAST ? 0 : (slot?.thinkMs ?? 0);
   const think = useRef({ key: null as string | null, spent: 0 });
@@ -159,18 +162,18 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   useEffect(() => {
     if (botTurnKey === null) return;
     if (think.current.key !== botTurnKey) think.current = { key: botTurnKey, spent: 0 };
-    const held = think.current;
+    const thought = think.current;
     const started = Date.now();
     // Even at zero: the table raises the deal's flag in an effect of its own, and this commit still reads it down.
     let fired = false;
     const t = setTimeout(() => {
       fired = true;
-      held.spent = 0;
+      thought.spent = 0;
       runBotTurn();
-    }, thinkLeft(thinkMs, held.spent));
+    }, thinkLeft(thinkMs, thought.spent));
     return () => {
       clearTimeout(t);
-      if (!fired) held.spent += Date.now() - started;
+      if (!fired) thought.spent += Date.now() - started;
     };
   }, [botTurnKey, thinkMs, runBotTurn]);
 
@@ -199,7 +202,8 @@ export function useOfflineDriver(asking = false): OfflineDriver {
     onPlayOutThrow: gameState && playingOut(gameState, "offline", isBot) ? setInAir : undefined,
     roundResult: roundEnding ? { onContinue: continueRound, clock: nextDeal ? dealClock : undefined } : undefined,
     // Nothing else is keeping this clock, so it can be stopped while an announcement holds the table.
-    turnTimer: turnSeconds === null ? undefined : { seconds: turnSeconds, table: "offline", onExpire, held: menuHeld || handOffTo !== null },
+    turnTimer: turnSeconds === null ? undefined : { seconds: turnSeconds, table: "offline", onExpire, held },
+    held,
     exchangeHold: EXCHANGE_HOLD,
   };
 }

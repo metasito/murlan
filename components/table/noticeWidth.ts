@@ -97,6 +97,9 @@ export function keyLabelSize(words: string, keyW: number, scale: number): number
 const KEY_SUB_FS_MIN = 12;
 export const keySubSize = (scale: number): number => Math.max(KEY_SUB_FS_MIN, tableFontSize(KEY_SUB_FS, scale));
 
+/** Close enough that a label and two such lines stand clear of the smallest key's edges. */
+export const keySubLine = (scale: number): number => keySubSize(scale) * 1.1;
+
 /** GIOCA's sub-label as the key sets it: the words in at most two lines of the key's width, or null where they would be clipped. */
 export function keySub(words: string, scale: number, locale: NoticeLocale, keyW = actionBtnSize(scale) * KEY_ASPECT): string | null {
   const room = keyW - 2 * KEY_BORDER;

@@ -19,7 +19,7 @@ import { useTranslation } from "@/lib/i18n";
 import { Colors, Enamel, Font, Highlight, Layer, motionMs, Radius, Spacing, TableLook, withAlpha } from "@/lib/theme";
 import type { GiocaFace } from "@/lib/table/stagedPlay";
 import { KEY_BORDER, KEY_SIDE } from "@/components/seatLayout";
-import { keyLabelSize, keySubSize } from "./noticeWidth";
+import { keyLabelSize, keySubLine, keySubSize } from "./noticeWidth";
 import { evenly } from "@/lib/evenly";
 
 /**
@@ -52,7 +52,7 @@ interface KeySize {
 }
 
 /** One of the table's keys, sinking under the finger; `children` are the words on it. */
-function TableKey({ testID, faceTestID, tone, pose, flashStyle, behind, over, answers = true, onPress, a11yLabel, shortcuts, disabled, size, width, scale, children }: KeySize & {
+function TableKey({ testID, faceTestID, tone, pose, flashStyle, behind, over, answers = true, down, onPress, a11yLabel, shortcuts, disabled, size, width, scale, children }: KeySize & {
   testID: string;
   faceTestID?: string;
   tone: KeyTone;
@@ -62,13 +62,15 @@ function TableKey({ testID, faceTestID, tone, pose, flashStyle, behind, over, an
   over?: ReactNode;
   /** Whether it sinks: a key may take a press it has nothing to answer with. */
   answers?: boolean;
+  /** It stays down, as a toggle that is on; undefined where it is no toggle. */
+  down?: boolean;
   onPress: () => void;
   a11yLabel: string;
   shortcuts?: string;
   disabled?: boolean;
   children: ReactNode;
 }) {
-  const { sunk, sink } = useSink(KEY_TRAVEL * scale);
+  const { sunk, sink } = useSink(KEY_TRAVEL * scale, 0, down);
   return (
     // Named so a device hierarchy can say whether the wrapper or the control
     // inside it is what went missing (#685).
@@ -82,7 +84,7 @@ function TableKey({ testID, faceTestID, tone, pose, flashStyle, behind, over, an
         style={styles.target}
         accessibilityLabel={a11yLabel}
         {...(shortcuts && a11yShortcuts(shortcuts))}
-        {...a11yState({ role: "button", disabled })}
+        {...a11yState({ role: "button", disabled, selected: down })}
       >
         {behind}
         <KeyFace tone={tone} k={scale} sunk={sunk} testID={faceTestID} style={[styles.face, { height: size + SIDE * scale }]}>
@@ -159,7 +161,7 @@ export function GiocaButton({
       <TableText numberOfLines={keyLines(1)} style={[styles.label, ready ? styles.goldLabel : styles.offLabel, { fontSize: keyLabelSize(label, width, scale) }]}>{label}</TableText>
       {sub !== null && (
         <Animated.View style={!ready && asking}>
-          <TableText testID="btn-gioca-sub" numberOfLines={2} style={[styles.sub, !ready && styles.asks, { fontSize: keySubSize(scale) }]}>
+          <TableText testID="btn-gioca-sub" numberOfLines={2} style={[styles.sub, !ready && styles.asks, { fontSize: keySubSize(scale), lineHeight: keySubLine(scale) }]}>
             {sub}
           </TableText>
         </Animated.View>
@@ -197,7 +199,7 @@ export function OnwardKey({ ready, clock, onTouch, onPress, testID, a11yLabel, s
         over={clock && <KeyClock clock={clock} timed countsOut hurries={ready !== undefined} width={width} height={size + SIDE * scale} corner={KEY_CORNER * scale} scale={scale} colour={spent ? WAITING : TableLook.gold} />}
       >
         {spent ? (
-          <TableText numberOfLines={keyLines(2)} style={[styles.sub, styles.asks, { fontSize: keySubSize(scale) }]}>{t("roundOverOverlay.nextRoundWaiting", { count: ready!.votes, total: ready!.total })}</TableText>
+          <TableText numberOfLines={keyLines(2)} style={[styles.sub, styles.asks, { fontSize: keySubSize(scale), lineHeight: keySubLine(scale) }]}>{t("roundOverOverlay.nextRoundWaiting", { count: ready!.votes, total: ready!.total })}</TableText>
         ) : (
           <TableText numberOfLines={keyLines(1)} style={[styles.label, styles.goldLabel, { fontSize: keyLabelSize(t("result.nextRound"), width, scale) }]}>{t("result.nextRound")}</TableText>
         )}
@@ -216,8 +218,9 @@ export function OnwardKey({ ready, clock, onTouch, onPress, testID, a11yLabel, s
 
 export function PassaButton({
   canPass,
-  turn,
+  answers,
   onlyMove,
+  standing = null,
   flashStyle,
   rejectX,
   onPress,
@@ -227,10 +230,12 @@ export function PassaButton({
   scale,
 }: KeySize & {
   canPass: boolean;
-  /** The turn is the viewer's: the key answers a press, with the pass or with the reason it refuses. */
-  turn: boolean;
+  /** A press meets something: the pass, the reason it is refused, or the pass that stands. */
+  answers: boolean;
   /** Owned by GameTable — driven by the reject shake. */
   rejectX: SharedValue<number>;
+  /** The pass that stands until the trick ends: on, or there to be had while another seat is on move. */
+  standing?: "armed" | "offered" | null;
   /** The rules leave the viewer nothing to play, so PASSA carries the turn on its own. */
   onlyMove: boolean;
   flashStyle: AnimatedStyle<ViewStyle>;
@@ -238,27 +243,30 @@ export function PassaButton({
   a11yLabel: string;
 }) {
   const { t } = useTranslation();
+  const armed = standing === "armed";
   const line = (onlyMove ? LINE.onlyMove : LINE.all) * scale;
   const shake = useAnimatedStyle(() => ({ transform: [{ translateX: rejectX.value }] }));
 
   return (
     <TableKey
       testID="btn-passa"
-      tone={canPass ? "red" : "off"}
+      tone={canPass || armed ? "red" : "off"}
       pose={shake}
       flashStyle={flashStyle}
-      behind={canPass && <View testID="btn-passa-surface" style={[styles.line, { inset: -line, bottom: -line - SIDE * scale, borderWidth: line, borderRadius: KEY_CORNER * scale + line }]} />}
+      behind={canPass && !armed && <View testID="btn-passa-surface" style={[styles.line, { inset: -line, bottom: -line - SIDE * scale, borderWidth: line, borderRadius: KEY_CORNER * scale + line }]} />}
       onPress={onPress}
       a11yLabel={a11yLabel}
       shortcuts={KEY_SHORTCUTS.pass}
       // Operable on the viewer's turn even when leading: the press is answered with the shake and the
       // reason, which the name carries.
-      disabled={!turn}
+      disabled={!answers}
+      down={standing === null ? undefined : armed}
       size={size}
       width={width}
       scale={scale}
     >
-      <TableText numberOfLines={keyLines(1)} style={[styles.label, canPass ? styles.redLabel : styles.shutLabel, { fontSize: keyLabelSize(t("gameTable.passLabel"), width, scale) }]}>{t("gameTable.passLabel")}</TableText>
+      <TableText numberOfLines={keyLines(1)} style={[styles.label, canPass || armed ? styles.redLabel : standing ? styles.offLabel : styles.shutLabel, { fontSize: keyLabelSize(t("gameTable.passLabel"), width, scale) }]}>{t("gameTable.passLabel")}</TableText>
+      {(armed || (standing !== null && onlyMove)) && <TableText testID="btn-passa-stands" numberOfLines={2} style={[styles.sub, styles.asks, { fontSize: keySubSize(scale), lineHeight: keySubLine(scale) }]}>{t("gameTable.passStands")}</TableText>}
     </TableKey>
   );
 }

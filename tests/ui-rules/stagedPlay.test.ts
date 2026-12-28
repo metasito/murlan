@@ -293,11 +293,11 @@ describe("GIOCA's sub-label", () => {
     }
   });
 
-  test("says why a move was refused at 12 px or more on the smallest phone, whole, in every language", () => {
+  test("says why a move was refused, and that a pass stands, at 12 px or more on the smallest phone, whole, in every language", () => {
     const { scale } = tableLayout({ width: 568, height: 320, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
     assert.ok(keySubSize(scale) >= 12);
     for (const locale of SUPPORTED_LOCALES)
-      for (const key of Object.keys(catalogs[locale]).filter((k) => k.startsWith("gameTable.need.")) as TranslationKey[]) {
+      for (const key of Object.keys(catalogs[locale]).filter((k) => k.startsWith("gameTable.need.") || k === "gameTable.passStands") as TranslationKey[]) {
         const words = translate(locale, key, { card: "10♦", n: 12 });
         assert.equal(keySub(words, scale, locale), words, `${locale}: "${words}" is dropped`);
       }

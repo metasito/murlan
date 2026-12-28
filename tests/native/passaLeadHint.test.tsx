@@ -5,9 +5,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { bootFeedback, haptics, sounds } from './helpers/feedback';
 import { GameTable } from '@/components/GameTable';
+import { cardSpokenName } from '@/lib/cardNames';
+import { STANDING_PASS_MS } from '@/lib/game/turnSchedule';
 import { t } from '@/lib/i18n';
-import type { Card, Combination, GameState, Player } from '@/lib/game/gameEngine';
+import type { OwnLink } from '@/lib/ownLink';
+import type { Card, Combination, GameState, LastMove, Player } from '@/lib/game/gameEngine';
 import { aThreePlayed } from '../support/game';
+import { activate } from './tapHelpers';
 
 const METRICS = {
   frame: { x: 0, y: 0, width: 844, height: 390 },
@@ -34,8 +38,7 @@ const state = (over: Partial<GameState>): GameState => ({
   ...over,
 });
 
-const mount = (gameState: GameState, onPass: () => void) =>
-  render(
+const tableOf = (gameState: GameState, onPass: (turn?: LastMove) => void, over: { passHeld?: boolean; ownLink?: OwnLink } = {}) => (
     <SafeAreaProvider initialMetrics={METRICS}>
       <GameTable
         gameState={gameState}
@@ -44,9 +47,11 @@ const mount = (gameState: GameState, onPass: () => void) =>
         onPass={onPass}
         onQuit={() => {}}
         onExchangeGive={() => {}}
+        {...over}
       />
     </SafeAreaProvider>
-  );
+);
+const mount = (gameState: GameState, onPass: () => void) => render(tableOf(gameState, onPass));
 
 const hidden = { includeHiddenElements: true };
 
@@ -115,6 +120,105 @@ describe('tapping PASSA when the viewer must lead', () => {
     expect(onPass).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('notice-rejectFloat', hidden)).toBeNull();
 
+    await r.unmount();
+  });
+});
+
+describe('a pass that stands until the trick ends', () => {
+  const PLAYERS = [seat('player_0', 'Ana'), seat('player_1', 'Besi'), seat('player_2', 'Cimi')];
+  const trick = (currentTurnIndex: number, lastMove: LastMove) =>
+    state({ players: PLAYERS, currentTurnIndex, lastPlayedCombination: single(card('8', 'hearts')), lastPlayedBy: 2, lastMove });
+  /** Seat 2 has played an eight, seat 1 answers it, and then the viewer. */
+  const THEIRS = trick(1, { seq: 5, kind: 'play', seat: 2 });
+  const MINE = trick(0, { seq: 6, kind: 'pass', seat: 1, closedTrick: false });
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    jest.useFakeTimers();
+    await bootFeedback();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const key = () => screen.getByTestId('btn-passa', hidden);
+  const pressed = () => key().props.accessibilityState?.selected;
+  const pressPassa = () => act(async () => void fireEvent.press(key()));
+  const wait = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
+
+  it('is armed off the turn, says so, and passes the turn it meets once, a beat after it came', async () => {
+    const onPass = jest.fn<(turn?: LastMove) => void>();
+    const r = await render(tableOf(THEIRS, onPass));
+    expect(key().props.accessibilityLabel).toBe(t('gameTable.passA11yStand'));
+
+    await pressPassa();
+    expect(pressed()).toBe(true);
+    expect(key().props.accessibilityLabel).toBe(t('gameTable.passA11yStanding'));
+    expect(screen.getByTestId('btn-passa-stands', hidden)).toBeTruthy();
+    await wait(2 * STANDING_PASS_MS);
+    expect(onPass).not.toHaveBeenCalled();
+
+    await r.rerender(tableOf(MINE, onPass));
+    await wait(STANDING_PASS_MS - 1);
+    expect(onPass).not.toHaveBeenCalled();
+    await wait(1);
+    expect(onPass.mock.calls).toEqual([[MINE.lastMove]]);
+
+    await r.rerender(tableOf({ ...MINE }, onPass));
+    await wait(3 * STANDING_PASS_MS);
+    expect(onPass).toHaveBeenCalledTimes(1);
+    await r.unmount();
+  });
+
+  it.each<[string, () => Promise<void>, { ownLink?: OwnLink }]>([
+    ['the same press again', pressPassa, {}],
+    ['a card chosen', () => act(() => activate(screen.getByLabelText(cardSpokenName(HAND[0], t), hidden))), {}],
+    ['a hand on the cards in its turn', () => act(async () => void fireEvent(screen.getByTestId('hand-slot', hidden), 'startShouldSetResponderCapture')), {}],
+    ['the connection dropping', async () => {}, { ownLink: 'dropped' }],
+  ])('is lifted by %s, and the turn is the viewer\u2019s own again', async (_, lift, over) => {
+    const onPass = jest.fn();
+    const r = await render(tableOf(THEIRS, onPass));
+    await pressPassa();
+    await r.rerender(tableOf(MINE, onPass));
+    await wait(STANDING_PASS_MS / 2);
+
+    await lift();
+    await r.rerender(tableOf(MINE, onPass, over));
+    await r.rerender(tableOf(MINE, onPass));
+    await wait(3 * STANDING_PASS_MS);
+    expect(pressed()).toBeFalsy();
+    expect(onPass).not.toHaveBeenCalled();
+    await r.unmount();
+  });
+
+  it('waits while the table is held, with what was left of its beat', async () => {
+    const onPass = jest.fn();
+    const r = await render(tableOf(THEIRS, onPass));
+    await pressPassa();
+    await r.rerender(tableOf(MINE, onPass));
+    await wait(STANDING_PASS_MS - 100);
+
+    await r.rerender(tableOf(MINE, onPass, { passHeld: true }));
+    await wait(3 * STANDING_PASS_MS);
+    expect(onPass).not.toHaveBeenCalled();
+
+    await r.rerender(tableOf(MINE, onPass));
+    await wait(100);
+    expect(onPass).toHaveBeenCalledTimes(1);
+    await r.unmount();
+  });
+
+  it('is not armed by the second tap of a pass made on the turn', async () => {
+    const onPass = jest.fn();
+    const r = await render(tableOf(MINE, onPass));
+    await pressPassa();
+    await r.rerender(tableOf(trick(2, { seq: 7, kind: 'pass', seat: 0, closedTrick: false }), onPass));
+    await pressPassa();
+    expect(pressed()).toBe(false);
+
+    await wait(500);
+    await pressPassa();
+    expect(pressed()).toBe(true);
     await r.unmount();
   });
 });

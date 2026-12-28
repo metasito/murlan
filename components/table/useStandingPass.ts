@@ -1,0 +1,68 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { uiFeedback } from "@/lib/device/feedback";
+import type { LastMove } from "@/lib/game/gameEngine";
+import { turnOf } from "@/lib/game/moves";
+import { STANDING_PASS_MS } from "@/lib/game/turnSchedule";
+import { mayStand, standAt, standingAfter, type StandingPass } from "@/lib/table/standingPass";
+import type { ViewedGameState } from "@/shared/protocol";
+import { useCountdown } from "./countdown";
+import type { SelectionStore } from "./selection";
+
+/** A second tap this soon after a pass belongs to the pass: it must not make it stand. */
+const SAME_PRESS_MS = 400;
+
+/** The viewer's pass for the rest of the trick: `press` arms and lifts it, and each turn it meets is passed once, a beat after it came. */
+export function useStandingPass({ table, seat, held, selection, onPass }: {
+  table: ViewedGameState;
+  /** Null while nobody here may act for the seat. */
+  seat: number | null;
+  /** The table that keeps the clock is holding it, and the pass waits with it. */
+  held: boolean;
+  selection: SelectionStore;
+  onPass: (turn?: LastMove) => void;
+}): { armed: boolean; offered: boolean; press: () => boolean; onHandTouch: () => false } {
+  const [stood, setStanding] = useState<StandingPass | null>(null);
+  const standing = standingAfter(stood, table, seat);
+  if (standing !== stood) setStanding(standing);
+  const armed = standing !== null;
+  const onMove = table.currentTurnIndex === seat;
+  const offered = !armed && !onMove && mayStand(table, seat);
+
+  useEffect(() => {
+    if (!armed) return;
+    return selection.subscribe(() => {
+      if (selection.get().ids.length > 0) setStanding(null);
+    });
+  }, [armed, selection]);
+
+  useCountdown({
+    seconds: STANDING_PASS_MS / 1000,
+    resetKey: turnOf(table),
+    running: armed && onMove,
+    held,
+    onExpire: () => onPass(table.lastMove),
+  });
+
+  const pressedAt = useRef(-Infinity);
+  /** Whether the press was the standing pass's; any other is the turn's own. */
+  const press = useCallback(() => {
+    const at = performance.now();
+    if (!armed && !offered) {
+      pressedAt.current = at;
+      return false;
+    }
+    if (offered && at - pressedAt.current < SAME_PRESS_MS) return true;
+    uiFeedback("light");
+    selection.set({ ...selection.get(), ids: [] });
+    setStanding(armed ? null : standAt(table, seat));
+    return true;
+  }, [armed, offered, selection, table, seat]);
+
+  /** A hand reached for on its own turn means to play: a drag never goes through the selection. */
+  const onHandTouch = () => {
+    if (armed && onMove) setStanding(null);
+    return false as const;
+  };
+
+  return { armed, offered, press, onHandTouch };
+}

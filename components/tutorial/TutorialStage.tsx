@@ -170,7 +170,7 @@ function PassKey({ box, k, action }: { box: Rect; k: number; action: StageKey })
   const alive = !action.disabled;
   return (
     <View style={[styles.at, boxStyle(box)]}>
-      <PassaButton canPass={alive} onlyMove={alive} turn={alive} rejectX={still} flashStyle={UNLIT} onPress={action.onPress} a11yLabel={action.label} size={box.h} width={box.w} scale={k} />
+      <PassaButton canPass={alive} onlyMove={alive} answers={alive} rejectX={still} flashStyle={UNLIT} onPress={action.onPress} a11yLabel={action.label} size={box.h} width={box.w} scale={k} />
     </View>
   );
 }
