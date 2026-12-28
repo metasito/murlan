@@ -19,8 +19,13 @@ const ROOM_AT: Record<HomeMode, Href> = {
   friends: "/(online)",
 };
 
-/** One way in or back. On the way back, `left` takes the room's own screen from over home. */
-type Trip = { mode: HomeMode; way: "in"; taken: boolean } | { mode: HomeMode; way: "out"; draft: RoomDraft; left: () => void };
+/** The least a turn on the way in takes. */
+const TURN_MS = 160;
+/** It goes on for a moment at the speed it had, so that the camera swings round instead of jolting. */
+const TURNS = Easing.bezier(0.3, -0.3, 0.6, 1);
+
+/** One way in or back. `turned`: asked back on the way in, which is then flown backwards from where it was. On the way back, `left` takes the room's own screen from over home. */
+type Trip = { mode: HomeMode; way: "in"; taken: boolean; turned: boolean } | { mode: HomeMode; way: "out"; draft: RoomDraft; left: () => void };
 
 /**
  * Home's camera. It goes into the front card, hands over to that room's own screen once nothing moves
@@ -39,10 +44,19 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
   const [trip, setTrip] = useState<Trip | null>(null);
   /** Whose card the camera goes through, to a table or up from one. */
   const [passing, setPassing] = useState<HomeMode | null>(null);
+  const [rising, setRising] = useState(false);
   const last = useRef<HomeMode>("offline");
   /** What was pressed in the room before its own screen was there. */
   const asked = useRef<Omit<Landing, "draft"> & Partial<Pick<Landing, "draft">>>({ start: false, back: false });
   const waiting = useRef<(() => void) | null>(null);
+  /** When the way in set off, while it can still be turned round. */
+  const setOff = useRef<number | null>(null);
+  /** A second press may come before the first is rendered. */
+  const underWay = useRef<"off" | "home" | null>(null);
+  const homeward = trip ? trip.way === "out" || trip.turned : passing !== null && rising;
+  useLayoutEffect(() => {
+    underWay.current = homeward ? "home" : trip || passing ? "off" : null;
+  });
 
   // A push is not dropped for being the second: two quick presses would lay two screens over home.
   const gone = useRef(false);
@@ -74,6 +88,8 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
   );
   const home = useCallback(() => {
     setTrip(null);
+    setPassing(null);
+    underWay.current = null;
     const next = waiting.current;
     waiting.current = null;
     next?.();
@@ -83,18 +99,24 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
   // The room is drawn once over home at rest before anything moves, so its first frame costs the flight nothing.
   useLayoutEffect(() => {
     if (way !== "in") return;
-    const drawn = setTimeout(() =>
+    const drawn = setTimeout(() => {
+      if (asked.current.back) {
+        home();
+        return;
+      }
+      setOff.current = performance.now();
       fly(1, () => {
-        if (asked.current.back) {
-          fly(-1, home);
-          return;
-        }
+        if (asked.current.back) return;
+        setOff.current = null;
         const { draft } = asked.current;
         if (draft) land(Object.assign(asked.current, { draft }));
         open(() => router.push(ROOM_AT[last.current]));
-      }, FLOWN_MS.in), CAMERA_MS.drawn
-    );
-    return () => clearTimeout(drawn);
+      }, FLOWN_MS.in);
+    }, CAMERA_MS.drawn);
+    return () => {
+      clearTimeout(drawn);
+      setOff.current = null;
+    };
   }, [fly, home, open, way]);
 
   const left = trip?.way === "out" ? trip.left : undefined;
@@ -142,13 +164,16 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
       open(push);
       return;
     }
-    if (passing) return;
+    if (underWay.current) return;
+    underWay.current = "off";
     to.set("table");
+    setRising(false);
     setPassing(mode);
     fly(1, () => diveToTable(mode, () => open(push)), FLOWN_MS.table);
   };
   const latest = useRef(onRise);
   const pass = useRef(setPassing);
+  const rise = useRef(setRising);
   const again = useRef(setTrip);
   useLayoutEffect(() => {
     latest.current = onRise;
@@ -166,14 +191,16 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
     heading.set(-1);
     clock.set(0);
     pass.current(mode);
-    const drawn = setTimeout(() => fly(-1, () => setPassing(null)), CAMERA_MS.drawn);
+    rise.current(true);
+    const drawn = setTimeout(() => fly(-1, home), CAMERA_MS.drawn);
     return () => clearTimeout(drawn);
-  }, [clock, fly, focused, heading, reduceMotion, to]);
+  }, [clock, fly, focused, heading, home, reduceMotion, to]);
   // Covered by the table: home is itself again out of sight.
   if (covered && passing) setPassing(null);
 
   /** `taken`: from its place behind the front card. */
   const enter = (mode: HomeMode, taken = false) => {
+    if (underWay.current) return;
     last.current = mode;
     keepWay(mode);
     if (reduceMotion || !ready) {
@@ -182,12 +209,13 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
     }
     asked.current = { draft: keptDraft(mode), start: false, back: false };
     to.set("room");
-    setTrip({ mode, way: "in", taken });
+    underWay.current = "off";
+    setTrip({ mode, way: "in", taken, turned: false });
   };
-  /** Runs what a press on home asks for: at once, or when the camera is back if it is still on its way. */
+  /** Runs what a press on home asks for: at once, or when the camera is back if it is on its way there. The first press that leaves home is the one that counts. */
   const whenHome = (press: () => void) => {
-    if (!trip) press();
-    else if (trip.way === "out") waiting.current = press;
+    if (underWay.current === "home") waiting.current = press;
+    else if (!underWay.current && !gone.current) press();
   };
   const onDraft = useCallback((set: RoomDraft) => {
     keepDraft(set);
@@ -198,8 +226,20 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
   }, []);
   const onBack = useCallback(() => {
     asked.current.back = true;
-  }, []);
+    if (setOff.current === null) return;
+    const flown = Math.min(1, (performance.now() - setOff.current) / FLOWN_MS.in);
+    setOff.current = null;
+    setTrip((now) => (now?.way === "in" ? { ...now, turned: true } : now));
+    const duration = Math.max(TURN_MS, flown * CAMERA_MS.out);
+    event([{ kind: "camera", ms: duration }]);
+    clock.set(
+      withTiming(0, { duration, easing: TURNS, reduceMotion: ReduceMotion.Never }, (finished) => {
+        "worklet";
+        if (finished) scheduleOnRN(home);
+      })
+    );
+  }, [clock, home]);
   // On its way in the room has no screen of its own yet, so a way back would leave the game.
   useSystemBack(way === "in", onBack);
-  return { flight, trip, passing, open, enter, dive, whenHome, pressed: { onDraft, onStart, onBack } };
+  return { flight, trip, passing, homeward, open, enter, dive, whenHome, pressed: { onDraft, onStart, onBack } };
 }

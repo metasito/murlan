@@ -155,9 +155,22 @@ test("a press on the way into the room is not lost: back turns round, start deal
   await page.getByRole("button", { name: copy["common.back"] }).click();
   await settled(page, SETTLE_MS);
 
+  /** How wide the room ever stood open in its card, in windows, while no screen of its own lay over home. */
+  const watchOpening = () =>
+    page.evaluate(() => {
+      const seen = window as unknown as { widest: number };
+      seen.widest = 0;
+      const look = () => {
+        for (const el of document.querySelectorAll('[data-testid="room-opens"]')) seen.widest = Math.max(seen.widest, el.getBoundingClientRect().width / innerWidth);
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+  await watchOpening();
   for (const landed of [false, true]) {
     await enterAnd(copy["common.back"], landed);
     await settled(page, SETTLE_MS);
+    if (!landed) expect(await page.evaluate(() => (window as unknown as { widest: number }).widest), "the room was opened before the camera turned round").toBeLessThan(0.5);
     await expect(page.locator(HERO)).toBeVisible();
     expect(new URL(page.url()).pathname, "back was lost").toBe("/");
   }

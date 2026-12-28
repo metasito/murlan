@@ -285,7 +285,7 @@ export default function HomeScreen() {
     setRisen(null);
     setChosen(mode);
   };
-  const { flight, trip, passing, open, enter, dive, whenHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1, (mode) => {
+  const { flight, trip, passing, homeward, open, enter, dive, whenHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1, (mode) => {
     setRisen(mode);
     setChosen(mode);
   }, turn, useCovered(homeFocused));
@@ -314,7 +314,7 @@ export default function HomeScreen() {
   };
   const arrows = useRef(step);
   useEffect(() => {
-    arrows.current = step;
+    arrows.current = (by) => whenHome(() => step(by));
   });
   useEffect(() => {
     if (Platform.OS !== "web" || !homeFocused || settingsVisible) return;
@@ -328,12 +328,14 @@ export default function HomeScreen() {
 
   // Resuming restores the context first; the table renders from what it finds.
   const openPage = (to: Href) =>
-    open(() => {
-      // As a transition a page is made in slices, and what the camera goes past moves on meanwhile.
-      const push = () => router.push(to, { inTransition: true });
-      if (calm) push();
-      else flyPast(push);
-    });
+    whenHome(() =>
+      open(() => {
+        // As a transition a page is made in slices, and what the camera goes past moves on meanwhile.
+        const push = () => router.push(to, { inTransition: true });
+        if (calm) push();
+        else flyPast(push);
+      })
+    );
   const signInFor = (next: string) => () => openPage({ pathname: "/auth", params: { next } });
   const go: Record<HomeAction, () => void> = {
     returnToTable: () => dive("online", () => router.push("/(online)")),
@@ -483,7 +485,7 @@ export default function HomeScreen() {
           carried={trip?.way === "out" ? trip.draft : undefined}
           flight={flight}
           shown={!!trip}
-          leaving={trip?.way === "out"}
+          leaving={homeward}
           was={actionSet(actionText, layout.k)}
           {...pressed}
         />

@@ -41,7 +41,7 @@ export function Opening({ mode, flight }: { mode: HomeMode; flight: Flight }) {
     return { transform: [{ scaleX: deep / by }, { scaleY: deep / down }, { translateX: -at.x / deep }, { translateY: -at.y / deep }] };
   });
   return (
-    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.opening, opens]}>
+    <Animated.View testID="room-opens" pointerEvents="none" style={[StyleSheet.absoluteFill, styles.opening, opens]}>
       <Animated.View style={[StyleSheet.absoluteFill, still]}>
         <Room mode={mode} />
       </Animated.View>
