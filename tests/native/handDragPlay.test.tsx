@@ -289,6 +289,32 @@ describe('a card dragged up out of the hand', () => {
     expectWholeHand(left);
   });
 
+  it('is the card under the finger while the hand is still closing, though the row moves it on before the hold lifts it', async () => {
+    const full = (['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'] as const).map((rank) => card(rank, 'clubs'));
+    const [first, second] = full;
+    const holds = (hand: Card[], turn: number) => state({ players: [seat('player_0', hand), seat('player_1', [card('K', 'spades')])], currentTurnIndex: turn });
+    const view = await mount(holds(full, 0));
+    const left = full.slice(0, -1);
+    const painted = (c: Card) => {
+      const { x, y } = strip(c);
+      const { transform } = getAnimatedStyle(wrapper(c)) as unknown as { transform: Record<string, number>[] };
+      return { x: x + transform[0].translateX, y: y + transform[1].translateY };
+    };
+    await view.rerender(table(holds(left, 1)));
+    await step(32);
+    const at = painted(first);
+    expect(strip(first).x - at.x).toBeGreaterThan(8);
+    await send('onTouchesDown', touch(at));
+    await step(600);
+    expect(painted(first).x).toBeCloseTo(strip(first).x, 0);
+    await goTo({ x: at.x + 40, y: at.y });
+    expect(screen.queryByTestId(`hand-held-${first.id}`)).not.toBeNull();
+    await goTo({ x: at.x + 800, y: at.y });
+    await letGo();
+    await step(2500);
+    expect(order()).toEqual([second, ...left.slice(2), first].map((c) => c.id));
+  });
+
   it('held first, the picked group moves to one slot with its order kept', async () => {
     await mount(state({ currentTurnIndex: 1 }));
     await tap(FOUR);

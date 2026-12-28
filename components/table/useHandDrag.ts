@@ -17,7 +17,7 @@ import {
   type SharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
-import { cardUnder, risen, selectTilt, slotPlace, type HandRow } from "@/components/handLayout";
+import { cardUnder, movingStrips, risen, selectTilt, slotPlace, type HandRow, type Refan } from "@/components/handLayout";
 import { dropIndex } from "@/components/handOrder";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -48,6 +48,8 @@ const LEAN_MS = { in: 70, out: 240 };
 
 /** One card's part in a drag, for the life of the hand: its view follows these alone, so a finger's frame costs the cards it carries. */
 export interface Carry {
+  /** Its way to a new place as the row closes or opens, which a finger landing on it meets it on. */
+  refan: { from: SharedValue<Refan["from"]>; k: SharedValue<number> };
   by: SharedValue<number>;
   hold: SharedValue<{ x: number; y: number } & Offset>;
   lean: SharedValue<number>;
@@ -56,6 +58,7 @@ export interface Carry {
 export type Carries = Record<string, Carry>;
 
 const freshCarry = (): Carry => ({
+  refan: { from: makeMutable({ dx: 0, dy: 0, s: 1 }), k: makeMutable(0) },
   by: makeMutable(0),
   hold: makeMutable({ x: 0, y: 0, ...NO_OFFSET }),
   lean: makeMutable(0),
@@ -166,6 +169,8 @@ export function useHandDrag(i: {
   const armed = useSharedValue(false);
   const grabX = useSharedValue(0);
   const grabY = useSharedValue(0);
+  /** The card the finger landed on, and its centre off the finger: the row may have moved it on by the time the hold lifts it. */
+  const grabbed = useSharedValue<{ id: string; dx: number; dy: number } | null>(null);
   // Slide to pick: an unheld drag along a row that does not scroll sets every card it crosses to
   // the opposite of what the first one was, each card once, so a strip too narrow to aim at is
   // still picked by passing over it. Going back gives back what it took: the finger holds the span it stands at the end of.
@@ -197,9 +202,25 @@ export function useHandDrag(i: {
     "worklet";
     return { x: touch.x - grab.x, y: touch.y - grab.y };
   };
-  const fingerOn = (x: number, y: number): number | null => {
+  const drawnStrips = () => {
     "worklet";
-    return cardUnder(strips, x, y, size, { raised: shownIds.value, gone: lifted?.value ?? [], lift: liftH, tilt });
+    const refans = strips.ids.map((id) => {
+      const refan = carries[id]?.refan;
+      return refan ? { from: refan.from.value, k: refan.k.value } : { from: { dx: 0, dy: 0, s: 1 }, k: 0 };
+    });
+    return movingStrips(strips, refans, size);
+  };
+  const fingerOn = (x: number, y: number, at = drawnStrips()): number | null => {
+    "worklet";
+    return cardUnder(at, x, y, size, { raised: shownIds.value, gone: lifted?.value ?? [], lift: liftH, tilt });
+  };
+  const grabAt = (x: number, y: number) => {
+    "worklet";
+    const drawn = drawnStrips();
+    const at = fingerOn(x, y, drawn);
+    if (at === null) return null;
+    const up = risen(shownIds.value.includes(strips.ids[at]) ? liftH : 0, strips.rots[at]);
+    return { id: strips.ids[at], dx: drawn.lefts[at] + up.dx + cardW / 2 - x, dy: drawn.tops[at] + up.dy + cardH / 2 - y };
   };
 
   const follow = (x: number, y: number, lean: number) => {
@@ -276,15 +297,15 @@ export function useHandDrag(i: {
     holdTimer.value = 0;
   };
 
-  /** Takes the cards out of the hand, from where the finger landed: that is the card it chose, and the point of it they come up under. */
+  /** Takes the cards out of the hand by the one the finger landed on, at the point of it that it landed on. */
   const lift = (how: Exclude<Travel, "along">, x: number, y: number) => {
     "worklet";
-    const at = fingerOn(grabX.value, grabY.value);
-    if (at === null) return;
-    const moved = carriedIds(strips.ids, strips.ids[at], shownIds.value);
-    const up = risen(shownIds.value.includes(strips.ids[at]) ? liftH : 0, strips.rots[at]);
-    const dx = strips.lefts[at] + up.dx + cardW / 2 - grabX.value;
-    const dy = strips.tops[at] + up.dy + cardH / 2 - grabY.value - HELD_RISE;
+    const took = grabbed.value;
+    const at = took === null ? -1 : strips.ids.indexOf(took.id);
+    if (took === null || at === -1) return;
+    const moved = carriedIds(strips.ids, took.id, shownIds.value);
+    const dx = took.dx;
+    const dy = took.dy - HELD_RISE;
     const fan = closedFan(moved.length, moved.indexOf(strips.ids[at]), cardW);
     moved.forEach((id, k) => {
       const c = carries[id];
@@ -393,6 +414,7 @@ export function useHandDrag(i: {
       const touch = onRow(e.allTouches[0]);
       grabX.value = touch.x;
       grabY.value = touch.y;
+      grabbed.value = grabAt(touch.x, touch.y);
       panFrom.value = pan.value;
       along.value = false;
       spent.value = false;
@@ -432,7 +454,8 @@ export function useHandDrag(i: {
       if (panLimit > 0) pan.set(panFrom.value - dx);
       else if (canSlide && Math.abs(dx) > DRAG_SLOP) {
         sliding.value = true;
-        const first = fingerOn(grabX.value, grabY.value) ?? fingerOn(touch.x, touch.y);
+        const landed = grabbed.value === null ? -1 : strips.ids.indexOf(grabbed.value.id);
+        const first = landed === -1 ? fingerOn(touch.x, touch.y) : landed;
         slideOn.value = first === null || !shownIds.value.includes(strips.ids[first]);
         slideTo(first);
         slideTo(fingerOn(touch.x, touch.y));
@@ -483,8 +506,9 @@ export function useHandDrag(i: {
       // that element's own coordinates; the card's `onActivate` already answers both.
       if (e.pointerType === PointerType.KEY) return;
       const { x, y } = onRow(e);
-      const at = fingerOn(x, y);
-      if (at !== null) pressAt.value = pressSide(strips, at, x);
+      const drawn = drawnStrips();
+      const at = fingerOn(x, y, drawn);
+      if (at !== null) pressAt.value = pressSide(drawn, at, x);
       pressed.value = at === null || refused[at] ? null : strips.ids[at];
       refusedPress.value = at !== null && refused[at] ? strips.ids[at] : null;
     },
