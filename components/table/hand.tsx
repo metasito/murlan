@@ -219,6 +219,8 @@ interface CardItemProps {
   unlit: boolean;
   /** How long it waits to close a gap in the row, or to open one; null where none is. */
   waitMs: number | null;
+  /** Which gap that is, by count: a card waits for each only once, and later changes of its place or size are none of it. */
+  gapNth: number;
   /** Whether Tab lands here: one card of the row holds the stop. */
   tabStop: boolean | undefined;
   /** The clock of a hand turning over from its backs, while it does. */
@@ -292,6 +294,7 @@ function CardItemBase({
   tabStop,
   turns,
   waitMs,
+  gapNth,
 }: CardItemProps) {
   const { left, bottom, rot: arcRot, shift: shiftX, hitW, restX, restY } = place;
   const { w: cardW, h: cardH } = size;
@@ -434,10 +437,11 @@ function CardItemBase({
     };
   }, [by, lean, land, resizing]);
   const isHeld = held !== null;
-  const restRef = useRef({ x: restX, y: restY, w: cardW });
+  const restRef = useRef({ x: restX, y: restY, w: cardW, gapNth });
   useLayoutEffect(() => {
     const placed = restRef.current;
-    restRef.current = { x: restX, y: restY, w: cardW };
+    restRef.current = { x: restX, y: restY, w: cardW, gapNth };
+    const wait = placed.gapNth === gapNth ? null : waitMs;
     const put = isHeld ? NO_OFFSET : land.get();
     if (put.dx !== 0 || put.dy !== 0 || put.rot !== 0) land.set(NO_OFFSET);
     const was = { x: placed.x + put.dx, y: placed.y + put.dy, w: placed.w };
@@ -446,10 +450,10 @@ function CardItemBase({
     resizeFrom.set({ dx: was.x + from.dx * k - restX, dy: was.y + from.dy * k - restY, s: ((1 + (from.s - 1) * k) * was.w) / cardW });
     resizing.set(1);
     // The hand shrinks as its turn goes with the card: that closes the gap, and is no resizing by itself.
-    const resized = was.w !== cardW && waitMs === null;
+    const resized = was.w !== cardW && wait === null;
     const moves = withTiming(0, { duration: motionMs(resized ? "handResize" : "refan", reduceMotion), easing: resized ? RESIZE_EASING : REFAN_EASING, reduceMotion: ReduceMotion.Never });
-    resizing.set(reduceMotion || !waitMs ? moves : withDelay(waitMs, moves, ReduceMotion.Never));
-  }, [restX, restY, cardW, isHeld, land, reduceMotion, waitMs, resizeFrom, resizing]);
+    resizing.set(reduceMotion || !wait ? moves : withDelay(wait, moves, ReduceMotion.Never));
+  }, [restX, restY, cardW, isHeld, land, reduceMotion, waitMs, gapNth, resizeFrom, resizing]);
   // Handed the values rather than reading them: a worklet follows only the shared values it reads itself, never those a helper it calls reads.
   const poseOf = (e: typeof arrival, s: PoseInputs, now: number) => {
     "worklet";
@@ -998,9 +1002,11 @@ export const StraightHand = React.memo(function StraightHand({
   const gapShift = (i: number) => (gapAt === null ? 0 : i >= gapAt ? row.gapW / 2 : -row.gapW / 2);
   const places = row.cards.map((p, i) => (gapShift(i) === 0 ? p : { ...p, shift: p.shift + gapShift(i) }));
   const placeOf = new Map(rest.map((c, i) => [c.id, places[i]]));
-  // A hand that changes its size with the same cards closes no gap: the last play's would have it grow late and slowly.
-  const [ripple, setRipple] = useState<{ of: readonly Card[]; w: number; gaps: readonly number[] }>({ of: rest, w: cardW, gaps: [] });
-  if (ripple.of !== rest || ripple.w !== cardW) setRipple({ of: rest, w: cardW, gaps: gapsBetween(ripple.of.map((c) => c.id), rest.map((c) => c.id)) });
+  const [ripple, setRipple] = useState<{ of: readonly Card[]; gaps: readonly number[]; nth: number }>({ of: rest, gaps: [], nth: 0 });
+  if (ripple.of !== rest) {
+    const gaps = gapsBetween(ripple.of.map((c) => c.id), rest.map((c) => c.id));
+    setRipple(gaps.length === 0 ? { ...ripple, of: rest } : { of: rest, gaps, nth: ripple.nth + 1 });
+  }
   // A card that has gone leaves the stop with whichever now stands in its place.
   const cursorAt = rest.findIndex((c) => c.id === cursor.id);
   const standing = (c: Card) => !gone.includes(c.id);
@@ -1137,6 +1143,7 @@ export const StraightHand = React.memo(function StraightHand({
           unlit={!lit && order === -1}
           turns={turning > 0 ? turnClock : undefined}
           waitMs={rippleMs(i, ripple.gaps)}
+          gapNth={ripple.nth}
           tabStop={disabled ? undefined : i !== -1 && i === stopAt}
           // An ungiveable card during an exchange is a button that reports
           // itself unavailable, rather than one that silently does nothing.
