@@ -23,7 +23,7 @@ function mockProfiled(path: string, names: string[]) {
 }
 
 jest.mock('@/components/table/seats', () => mockProfiled('@/components/table/seats', ['OpponentSeat']));
-jest.mock('@/components/table/pile', () => mockProfiled('@/components/table/pile', ['PileLayer']));
+jest.mock('@/components/table/pile', () => mockProfiled('@/components/table/pile', ['LivePile']));
 jest.mock('@/components/table/hand', () => mockProfiled('@/components/table/hand', ['StraightHand']));
 const mockStandings = new Set<object>();
 const mockPresses = new Set<object>();
@@ -69,7 +69,7 @@ type Cost = {
   commits: number;
   topSeat: number;
   sideSeats: number;
-  PileLayer: number;
+  LivePile: number;
   StraightHand: number;
   hand: number;
   Svg: number;
@@ -96,7 +96,7 @@ async function costPerMove(): Promise<Cost[]> {
     for (const k of Object.keys(mockRenders)) delete mockRenders[k];
     await act(async () => view.rerender(table(s)));
     await settle(STEP_MS);
-    const { commits = 0, PileLayer = 0, StraightHand = 0, Svg = 0 } = mockRenders;
+    const { commits = 0, LivePile = 0, StraightHand = 0, Svg = 0 } = mockRenders;
     const topSeat = mockRenders['OpponentSeat:top'] ?? 0;
     const sideSeats = (mockRenders['OpponentSeat:left'] ?? 0) + (mockRenders['OpponentSeat:right'] ?? 0);
     const play = s.lastPlayedCombination;
@@ -106,7 +106,7 @@ async function costPerMove(): Promise<Cost[]> {
     const art = 2 * thrown + (resized ? Math.max(prev.players[0].hand.length, s.players[0].hand.length) : 0);
     // The hand draws a change as it comes and again as its row follows (`useLaidHand`): the move, and with cards of its own gone the selection.
     const hand = prev.players[0].hand.length === s.players[0].hand.length ? 2 : 4;
-    costs.push({ commits, topSeat, sideSeats, PileLayer, StraightHand, hand, Svg, art });
+    costs.push({ commits, topSeat, sideSeats, LivePile, StraightHand, hand, Svg, art });
     prev = s;
   }
   await view.unmount();
@@ -143,9 +143,9 @@ describe('one bot move', () => {
     expect(costs.filter((c) => c.Svg > c.art)).toEqual([]);
     expect(costs).toHaveLength(MOVES);
     expect(most(costs, 'commits')).toBeGreaterThanOrEqual(3);
-    expect(most(costs, 'PileLayer')).toBeGreaterThanOrEqual(2);
+    expect(most(costs, 'LivePile')).toBeGreaterThanOrEqual(2);
     expect(costs.filter((c) => c.StraightHand > c.hand)).toEqual([]);
-    expect(total(costs, 'PileLayer')).toBeLessThan(commits);
+    expect(total(costs, 'LivePile')).toBeLessThan(commits);
     expect(total(costs, 'topSeat')).toBeGreaterThan(0);
     expect(most(costs, 'topSeat')).toBeLessThanOrEqual(2);
     expect(most(costs, 'sideSeats')).toBeLessThanOrEqual(4);

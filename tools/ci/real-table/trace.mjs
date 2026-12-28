@@ -1,5 +1,5 @@
 // What each moment of a Chrome trace cost: work a thread, a frame, and how often each kind of drawing ran.
-const COUNTED = ["Layout", "UpdateLayoutTree", "PrePaint", "Paint", "RasterTask", "ImageDecodeTask", "Decode Image", "Decode LazyPixelRef", "Layerize", "Commit", "MinorGC", "MajorGC"];
+const COUNTED = ["Layout", "UpdateLayoutTree", "PrePaint", "Paint", "RasterTask", "ImageDecodeTask", "ImageUploadTask", "ImageRasterTask", "GpuImageDecodeCache::UploadImage", "Decode Image", "Decode LazyPixelRef", "Layerize", "Commit", "MinorGC", "MajorGC"];
 const LONG_MS = 25;
 
 const share = (values, limit) => (values.length ? +((100 * values.filter((v) => v > limit).length) / values.length).toFixed(1) : null);
@@ -20,8 +20,27 @@ export function readTrace({ traceEvents: events }) {
     until.set(key, e.ts + e.dur);
     outer.push(e);
   }
-  const frames = events.filter((e) => e.name === "BeginMainThreadFrame" && e.pid === page).map((e) => e.ts).sort((a, b) => a - b);
+  const began = events.some((e) => e.name === "BeginMainThreadFrame" && e.pid === page) ? "BeginMainThreadFrame" : "Commit";
+  const frames = events.filter((e) => e.name === began && e.pid === page && e.ph !== "E").map((e) => e.ts).sort((a, b) => a - b);
   const device = events.filter((e) => /gpu\.device/.test(e.cat ?? "") && e.dur);
+  const gpuWork = events.filter((e) => e.ph === "X" && thread.get(`${e.pid}:${e.tid}`) === "CrGpuMain").sort((a, b) => a.ts - b.ts || b.dur - a.dur);
+  const gpuMain = (from, to) => {
+    const spent = {};
+    const open = [];
+    const close = (e) => {
+      const from = e.args?.src_func ?? e.args?.task?.src_func;
+      const s = (spent[from ? `${e.name} ${from}` : e.name] ??= { ms: 0, n: 0 });
+      s.ms += (e.dur - e.inner) / 1000;
+      s.n++;
+    };
+    for (const e of gpuWork.filter((e) => e.ts >= from && e.ts < to)) {
+      while (open.length && open.at(-1).ts + open.at(-1).dur <= e.ts) close(open.pop());
+      if (open.length) open.at(-1).inner += e.dur;
+      open.push({ ...e, inner: 0 });
+    }
+    open.forEach(close);
+    return Object.entries(spent).sort((a, b) => b[1].ms - a[1].ms).slice(0, 14).map(([k, s]) => `${k}: ${s.ms.toFixed(0)} ms in ${s.n}`);
+  };
   return marks.filter((m) => m.name.startsWith("moment start")).map((m) => {
     const name = m.name.slice("moment start ".length);
     const end = marks.find((x) => x.ts > m.ts && x.name === `moment end ${name}`)?.ts ?? m.ts;
@@ -45,6 +64,7 @@ export function readTrace({ traceEvents: events }) {
       threads: Object.fromEntries(Object.entries(byThread).filter(([, t]) => t.ms > 5).sort((a, b) => b[1].ms - a[1].ms).slice(0, 10).map(([k, t]) => [k, { ms: Math.round(t.ms), longest: Math.round(t.longest), p50: at(t.frames, 0.5), p95: at(t.frames, 0.95), "over8.3%": share(t.frames, 8.33), "over16.7%": share(t.frames, 16.7) }])),
       gpuDeviceMs: device.length ? Math.round(device.filter(inside).reduce((s, e) => s + e.dur / 1000, 0)) : null,
       counts,
+      gpuMain: gpuMain(m.ts, end),
       longFrames: main.flatMap((ms, i) => (ms > LONG_MS ? [`${Math.round(ms)}ms@${Math.round((starts[i] - m.ts) / 1000)}`] : [])).slice(0, 12),
     };
   });

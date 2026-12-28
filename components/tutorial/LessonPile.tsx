@@ -1,10 +1,10 @@
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import { boxStyle } from "@/components/boxStyle";
 import type { CardFrom } from "@/components/flightPose";
 import { arrangeOpponents } from "@/components/seatLayout";
-import { PileLayer, usePileFlight } from "@/components/table/pile";
+import { LivePile, PileBand, usePileFlight } from "@/components/table/pile";
 import { useTableTimeline } from "@/components/table/tableTimeline";
 import type { HandPoses } from "@/components/table/useCardRects";
 import type { LandingSignal } from "@/components/table/useFlightClock";
@@ -45,7 +45,7 @@ export function LessonPile({ table, opponent, held, felt, origins, landing: sign
   const timeline = useTableTimeline();
   const by = felt.by === "player" ? VIEWER : LEFT;
   const lastMove: LastMove = felt.seq === 0 ? { seq: 0, kind: "deal" } : felt.combo ? { seq: felt.seq, kind: "play", seat: by } : { seq: felt.seq, kind: "pass", seat: LEFT - by, closedTrick: true };
-  const { trick, flights, endSweep, onFlightStart, onFlightContact, onFlightDone, onFlightClock } = usePileFlight({
+  const { pile, endSweep, onFlightStart, onFlightContact, onFlightDone, onFlightClock } = usePileFlight({
     layout: table,
     seating: { viewerSeat: VIEWER, players, opponents: arrangeOpponents(players, VIEWER) },
     lastPlayedCombination: felt.combo,
@@ -66,14 +66,15 @@ export function LessonPile({ table, opponent, held, felt, origins, landing: sign
   const { x, y } = table.anchors.pile;
   const w = table.frame.fieldRoomW;
   return (
-    <View
+    <PileBand
+      pile={pile}
       pointerEvents="none"
-      style={[styles.pile, boxStyle({ x: x - w / 2, y: y - PILE_MIN_H / 2, w, h: PILE_MIN_H }), flights.length > 0 && styles.inTheAir]}
+      style={[styles.pile, boxStyle({ x: x - w / 2, y: y - PILE_MIN_H / 2, w, h: PILE_MIN_H })]}
+      raised={styles.inTheAir}
       {...(felt.label ? a11yGroup(felt.label) : a11yHidden())}
     >
-      <PileLayer
-        trick={trick}
-        flights={flights}
+      <LivePile
+        pile={pile}
         signal={signal}
         onFlightStart={onFlightStart}
         onFlightContact={onFlightContact}
@@ -83,7 +84,7 @@ export function LessonPile({ table, opponent, held, felt, origins, landing: sign
         roomW={w}
         scale={table.scale}
       />
-    </View>
+    </PileBand>
   );
 }
 
