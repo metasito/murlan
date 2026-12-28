@@ -3,7 +3,7 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { activate } from './tapHelpers';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { buildCombination, type Card, type GameState } from '@/lib/game/gameEngine';
@@ -12,8 +12,9 @@ import { aThreePlayed, state } from '../support/game';
 import { setStoredMotion, setWindow } from './harness/env';
 import { offlineSave, renderAppHook } from './harness/renderApp';
 
+const mockHome = jest.fn();
 jest.mock('expo-router', () => ({
-  router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() },
+  router: { replace: jest.fn(), push: jest.fn(), back: jest.fn(), dismissTo: (to: string) => mockHome(to) },
 }));
 
 const card = (id: string, rank: Card['rank']): Card => {
@@ -337,6 +338,22 @@ describe('pass and play', () => {
     expect(dialog() === asking).toBe(true);
     await reveal();
     expect(cardShown(SEAT1_CARD)).toBe(true);
+    await view.unmount();
+  });
+
+  it("goes home on Android's back while the cover is up, the match kept and no hand seen; elsewhere the cover answers nothing", async () => {
+    mockHome.mockClear();
+    const view = await mount(LEADING);
+    expect(coverFor('Ana')).toBe(true);
+    await act(async () => { await fireEvent(screen.getByLabelText(t('offlineGame.handOffTitle', { name: 'Ana' })), 'requestClose'); });
+    for (let ms = 0; ms < 2000; ms += 50) {
+      expect(inHand(SEAT0_LEAD) || inHand(SEAT1_CARD)).toBe(false);
+      await wait(50);
+    }
+    expect(mockHome.mock.calls).toEqual(Platform.OS === 'android' ? [['/']] : []);
+    expect(view.result.current.gameState?.players[0].hand).toHaveLength(2);
+    // Nor is the way home a moment to press the cover open in.
+    expect(coverFor('Ana')).toBe(Platform.OS !== 'android');
     await view.unmount();
   });
 

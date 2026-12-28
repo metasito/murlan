@@ -149,3 +149,20 @@ it('the settings come back after the page opened out of them, and not once the p
   expect(result.current.asked).toBe(true);
   await unmount();
 });
+
+it('settings that are only drawn once another page has come do not open over it', async () => {
+  mockFocused = true;
+  const { result, rerender, unmount } = await renderHook(() => useSettingsDoor());
+  await act(async () => {
+    result.current.open();
+    mockFocused = false;
+  });
+  expect(result.current.visible).toBe(false);
+  mockFocused = true;
+  await rerender({});
+  expect(result.current.visible).toBe(false);
+  expect(result.current.isTaken()).toBe(false);
+  await act(async () => result.current.open());
+  expect(result.current.visible).toBe(true);
+  await unmount();
+});

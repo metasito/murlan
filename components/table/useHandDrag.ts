@@ -202,13 +202,14 @@ export function useHandDrag(i: {
     "worklet";
     return { x: touch.x - grab.x, y: touch.y - grab.y };
   };
+  const refanOf = (id: string): Refan => {
+    "worklet";
+    const refan = carries[id]?.refan;
+    return refan ? { from: refan.from.value, k: refan.k.value } : { from: { dx: 0, dy: 0, s: 1 }, k: 0 };
+  };
   const drawnStrips = () => {
     "worklet";
-    const refans = strips.ids.map((id) => {
-      const refan = carries[id]?.refan;
-      return refan ? { from: refan.from.value, k: refan.k.value } : { from: { dx: 0, dy: 0, s: 1 }, k: 0 };
-    });
-    return movingStrips(strips, refans, size);
+    return movingStrips(strips, strips.ids.map(refanOf), size);
   };
   const fingerOn = (x: number, y: number, at = drawnStrips()): number | null => {
     "worklet";
@@ -220,7 +221,9 @@ export function useHandDrag(i: {
     const at = fingerOn(x, y, drawn);
     if (at === null) return null;
     const up = risen(shownIds.value.includes(strips.ids[at]) ? liftH : 0, strips.rots[at]);
-    return { id: strips.ids[at], dx: drawn.lefts[at] + up.dx + cardW / 2 - x, dy: drawn.tops[at] + up.dy + cardH / 2 - y };
+    const { from, k } = refanOf(strips.ids[at]);
+    const half = (1 + (from.s - 1) * k) / 2;
+    return { id: strips.ids[at], dx: drawn.lefts[at] + up.dx + cardW * half - x, dy: drawn.tops[at] + up.dy + cardH * half - y };
   };
 
   const follow = (x: number, y: number, lean: number) => {
