@@ -110,12 +110,12 @@ registerBenchScenario("effectsOnOff", async (ctx) => {
   let text: string;
   try {
     const phone = await phoneLine();
-    // Its figures are not read: it pays for the pictures' first drawing, and the layers are counted in it.
+    // Of it only the counted layers are kept: it pays for the pictures' first drawing.
     await playRound(ctx, 0, true, async (moment) => {
       const of = await probe.census();
       if (of) diag({ k: "census", t: performance.now(), moment, of });
     });
-    rows.length = 0;
+    rows.splice(0, rows.length, ...rows.filter((row) => row.k === "phone" || row.k === "census"));
     const played: (Turn & Span)[] = [];
     let round = 1;
     for (const turn of turns) {

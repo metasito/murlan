@@ -8,7 +8,11 @@ import { fileURLToPath } from "node:url";
 
 export const E2E_BUILD_MARK = "murlan-e2e-build";
 export const DIAGNOSTICS_MARK = "murlan-diagnostics-recorder";
-const MARKS = { e2e: E2E_BUILD_MARK, diagnostics: DIAGNOSTICS_MARK };
+/** The phone meter's report file (modules/murlan-diagnostics/ios/Meter.swift): compiled into an iPhone's diagnostics build alone. */
+export const METER_MARK = "murlan-phone-test.ndjson";
+const MARKS = { e2e: () => [E2E_BUILD_MARK], diagnostics: (mode, dir) => (mode === "--absent" || dir.endsWith(".app") ? [DIAGNOSTICS_MARK, METER_MARK] : [DIAGNOSTICS_MARK]) };
+
+export const marksOf = (kind, mode, dir) => MARKS[kind](mode, dir);
 
 export function filesCarryingMark(dir, mark = E2E_BUILD_MARK) {
   return fs
@@ -33,14 +37,14 @@ export function assertMark(mode, dirs, mark = E2E_BUILD_MARK) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const at = args.indexOf("--mark");
-  const mark = at === -1 ? E2E_BUILD_MARK : MARKS[args[at + 1]];
+  const kind = at === -1 ? "e2e" : args[at + 1];
   const [mode, ...dirs] = at === -1 ? args : args.slice(0, at);
-  if (!mark || !["--absent", "--present"].includes(mode) || dirs.length === 0) {
+  if (!Object.hasOwn(MARKS, kind) || !["--absent", "--present"].includes(mode) || dirs.length === 0) {
     console.error("usage: e2eBuildMark.mjs --absent|--present <dir>... [--mark e2e|diagnostics]");
     process.exit(2);
   }
   try {
-    assertMark(mode, dirs, mark);
+    for (const dir of dirs) for (const mark of marksOf(kind, mode, dir)) assertMark(mode, [dir], mark);
   } catch (err) {
     console.error(err.message);
     process.exit(1);

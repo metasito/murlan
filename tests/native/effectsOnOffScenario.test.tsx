@@ -65,6 +65,9 @@ it('adds up a thread by its name, whatever second it last ran in', () => {
 
 it('plays on, off, off, on, then with the screen timed, then bare, and puts everything back', async () => {
   const off = jest.spyOn(diagnostics, 'setEffectsOff');
+  const { probe } = require('@/lib/diagnostics/probe') as typeof import('@/lib/diagnostics/probe');
+  jest.spyOn(probe, 'census').mockResolvedValue({ layers: 7 });
+  const saved = jest.spyOn(probe, 'saveReport').mockResolvedValue();
   const pace: boolean[] = [];
   const said: string[] = [];
   const ctx: BenchContext = {
@@ -72,7 +75,8 @@ it('plays on, off, off, on, then with the screen timed, then bare, and puts ever
     showTable: async () => {},
     showPace: (on) => void pace.push(on),
     report: (text) => void said.push(text),
-    sleep: async () => {},
+    // Of some length: a half is told from the next by the time between them.
+    sleep: () => new Promise((r) => setTimeout(r, 2)),
     frames: (on) => {
       if (on) return;
       const t = performance.now();
@@ -94,7 +98,12 @@ it('plays on, off, off, on, then with the screen timed, then bare, and puts ever
   expect(mockRows).toContainEqual(expect.objectContaining({ k: 'figures', text: said[0] }));
   const moments = mockRows.flatMap((r) => (r.k === 'stretch' && r.half === 'off' ? [r.moment] : []));
   expect(moments).toEqual(['all', 'deal', 'rest', 'own card', 'three bots', 'bomb', 'joker', 'last card to podium', 'straight', 'pair', 'royal straight']);
-  off.mockRestore();
+  const kept = saved.mock.calls[0][0].split('\n').map((line) => JSON.parse(line) as DiagRow);
+  expect(kept[0]).toEqual({ k: 'figures', text: said[0] });
+  expect(kept.filter((r) => r.k === 'phone')).toHaveLength(1);
+  expect(kept.flatMap((r) => (r.k === 'census' ? [[r.moment, r.of.layers]] : []))).toEqual([['deal', 7], ['own card', 7], ['three bots', 7], ['bomb', 7]]);
+  expect(kept.filter((r) => r.k === 'moment' && r.round === 0)).toEqual([]);
+  jest.restoreAllMocks();
 });
 
 it('the bench page ends on the figures and nothing else', async () => {

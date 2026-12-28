@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { assertMark, DIAGNOSTICS_MARK, E2E_BUILD_MARK } from "../../scripts/e2eBuildMark.mjs";
+import { assertMark, DIAGNOSTICS_MARK, E2E_BUILD_MARK, marksOf, METER_MARK } from "../../scripts/e2eBuildMark.mjs";
 import { blankCommentsAndStrings, sourcesUnder } from "../helpers/sourceScan.ts";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
@@ -60,4 +60,14 @@ test("the diagnostics mark is judged like the e2e one", () => {
   assert.throws(() => assertMark("--absent", [dir], DIAGNOSTICS_MARK), /a\.js/);
   assert.doesNotThrow(() => assertMark("--present", [dir], DIAGNOSTICS_MARK));
   assert.doesNotThrow(() => assertMark("--absent", [dir]));
+});
+
+test("a store app must hold neither the recorder nor the phone meter, and an iPhone's diagnostics build both", () => {
+  assert.deepEqual(marksOf("diagnostics", "--absent", "out/Murlan.app"), [DIAGNOSTICS_MARK, METER_MARK]);
+  assert.deepEqual(marksOf("diagnostics", "--present", "out/Murlan.app"), [DIAGNOSTICS_MARK, METER_MARK]);
+  assert.deepEqual(marksOf("diagnostics", "--present", "dist-diag"), [DIAGNOSTICS_MARK]);
+  const meter = readFileSync(path.join(root, "modules", "murlan-diagnostics", "ios", "Meter.swift"), "utf8");
+  const gated = meter.slice(meter.indexOf("#if MURLAN_DIAGNOSTICS"), meter.lastIndexOf("#endif"));
+  assert.ok(gated.includes(`"${METER_MARK}"`), "the meter no longer holds the string that tells it is there");
+  assert.match(readFileSync(path.join(root, ".github", "workflows", "ci.yml"), "utf8"), /e2eBuildMark\.mjs --absent "\$app" --mark diagnostics\n/);
 });
