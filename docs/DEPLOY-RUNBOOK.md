@@ -291,6 +291,10 @@ exists to make available, not one to reach for by default.
 rejects every password a login has already upgraded, so a rollback past it locks those accounts out
 until they reset.
 
+**Rolling back past the service worker (ADR-0030): switch it off first.** An older server answers `/sw.js`
+with a 404, which leaves an installed worker in place. Set `WEB_SERVICE_WORKER=off`, restart, and leave it for
+as long as most players take to come back, then roll back (§ The service worker).
+
 **Rolling back past an envelope version bump: drain first.** Only the current
 `GAME_SCHEMA_VERSION` (`shared/persistedEnvelope.ts`) is restored. An older build refuses
 newer rows and leaves them untouched: not lost, but frozen — unreachable, pending results
@@ -402,6 +406,16 @@ psql "$DATABASE_URL" -c "UPDATE users SET is_admin = true WHERE username = '<use
 `/privacy` and `/terms` serve `docs/PRIVACY.md` and `docs/TERMS.md`, read once at boot from the
 `docs/` folder beside `server_dist/` (`server/http/legalPages.ts`). A deploy ships `docs/` with
 the bundle, or the server refuses to start.
+
+## The service worker
+
+A browser that has been here keeps a worker and one build's files (ADR-0030). `/sw.js` is written at boot
+from `dist/`, with `Cache-Control: no-cache`; a proxy or CDN in front must not cache it for longer.
+
+To take it away from every player, set `WEB_SERVICE_WORKER=off` and restart: `/sw.js` then answers a script
+that deletes what was kept and unregisters itself. No build is needed. A browser asks for `/sw.js` at each
+visit, so each player is rid of it on their next one, and open tabs are not reloaded. Check with
+`curl -s https://<host>/sw.js | grep unregister`. Unset it and restart to have it back.
 
 ## The container
 

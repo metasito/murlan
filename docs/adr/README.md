@@ -35,10 +35,10 @@ An ADR is history and is never rewritten. A decision that no longer holds gets
 | [0026](0026-royale-identity-landscape-and-pacing.md) | Royale identity, landscape, tablet and bot pacing | Accepted | `com.metasito.murlan` from first submission; landscape, iPhone only; offline bots quicker, think held only after a play. |
 | [0028](0028-boot-ddl-single-baseline.md) | Boot DDL applies one baseline, with no schema history | Accepted | `shared/schema.ts` is the whole schema; boot applies only what the catalog shows missing; versioned migrations land before the first non-additive change against live data. |
 | [0029](0029-gain-staging-taper-track-trims-and-a-master.md) | Gain staging is a squared taper, per-track trims and a -3 dB master | Accepted | Stored volume is a slider position, gain its square; deck trims level the loops' 4.5 LU; buses sum through a -3 dB master, no limiter. |
+| [0030](0030-a-service-worker-keeps-one-build.md) | A service worker keeps one build | Accepted | Pages stay the server's; one opens offline. |
 
-Number 0027 is reserved by work not yet in this tree (Skia), hence the jump from 0026 to
-0028. It is not free to reuse, and nothing should cite it until its record lands; a new
-record takes the next number after the highest reserved or landed one.
+Number 0027 is reserved by work not yet in this tree (Skia): never reuse it, nor cite it before its
+record lands. A new record takes the next number after the highest.
 
 ## Writing one
 

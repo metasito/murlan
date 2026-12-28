@@ -28,6 +28,14 @@ export function landscapeHelp(): LandscapeHelp {
   return document.fullscreenEnabled && "lock" in (window.screen.orientation ?? {}) ? "turn" : "unlock";
 }
 
+/** Safari itself and no browser or in-app page built on it, whose agents put a name of their own around this. */
+const IPHONE_SAFARI = /\(iPhone;.* Version\/\S+ Mobile\/\S+ Safari\/\S+$/;
+
+/** Whether a player loses the browser's bars only by adding the page to the Home Screen, and has not yet. */
+export function gainsFromHomeScreen(): boolean {
+  return Platform.OS === "web" && IPHONE_SAFARI.test(navigator.userAgent) && !(navigator as { standalone?: boolean }).standalone;
+}
+
 let tookFullscreen = false;
 
 const leaveFullscreen = () => {

@@ -15,6 +15,7 @@ const SHELL_FILES = new Set([
   "favicon.ico",
   "metadata.json",
   "robots.txt",
+  "sw.js",
   "manifest.webmanifest",
   "apple-touch-icon.png",
   "app-icon-192.png",

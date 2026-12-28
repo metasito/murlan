@@ -5,6 +5,7 @@
   "id": "/",
   "start_url": "/",
   "display": "standalone",
+  "display_override": ["fullscreen"],
   "orientation": "landscape",
   "background_color": "#070B24",
   "theme_color": "#070B24",
