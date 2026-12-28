@@ -6,6 +6,7 @@ import { Spacing } from '@/lib/theme';
 import { keyboardBehavior } from '@/lib/device/keyboard';
 import { clipOverflow } from '@/lib/platform';
 import { BackdropFade, SlabFade } from '@/components/BackdropFade';
+import type { CardPlace } from '@/components/cardPlace';
 import { ASIDE_GAP, usePage, type Page } from '@/components/pageFrame';
 import { useOfflineBanner } from '@/components/OfflineBanner';
 import { OnSlab, Panel } from '@/components/Panel';
@@ -30,6 +31,8 @@ interface MenuFrameProps {
   aside?: (page: Page) => React.ReactNode;
   /** What is under the title row stands in the room itself, keys and tracks on no slab, and has all of it. */
   open?: boolean;
+  /** The page is one framed card (components/OneCard.tsx), which finds its own place: beside the way back where the window is low, and over a keyboard. */
+  card?: CardPlace;
   /** `false` for a form: its last key is never drawn half gone. */
   fades?: boolean;
   /** What stands at the head of the slab while the rest of it scrolls. */
@@ -59,7 +62,7 @@ interface MenuLayoutProps extends MenuFrameProps {
 }
 
 /** The inside of every screen that is not a game: a title row that stays, one large thing, and one slab whose inside scrolls. */
-export function MenuFrame({ children, header, aside: thing, open = false, fades = true, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, onBeside, onNear, scrollRef, scrollTestID }: MenuFrameProps) {
+export function MenuFrame({ children, header, aside: thing, open = false, card, fades = true, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, onBeside, onNear, scrollRef, scrollTestID }: MenuFrameProps) {
   const page = usePage();
   const { lying } = page;
   const aside = thing?.(page);
@@ -71,7 +74,6 @@ export function MenuFrame({ children, header, aside: thing, open = false, fades 
   const beside = lying && !!aside;
   const offline = useOfflineBanner();
   const over = Math.min(OVER.left, page.left);
-
 
   const inner = [centered && styles.centered, onSlab ? styles.onSlab : styles.bounded, style];
   const scrolls = (style: StyleProp<ViewStyle>, content: StyleProp<ViewStyle>, of: React.ReactNode) => (
@@ -99,7 +101,7 @@ export function MenuFrame({ children, header, aside: thing, open = false, fades 
   // A list taller than its slab otherwise ends flush at the edge and reads as
   // finished (#587). The platforms' own indicators do not answer it: they
   // appear once you already scroll, which is the thing being decided against.
-  const goesOn = fades && scrollable && hasMore && (
+  const goesOn = fades && scrollable && !card && hasMore && (
     onSlab && !tall ? (
       <SlabFade edge="foot" testID="menu-more-below" />
     ) : (
@@ -129,19 +131,19 @@ export function MenuFrame({ children, header, aside: thing, open = false, fades 
     <KeyboardAvoidingView
       style={styles.fill}
       pointerEvents="box-none"
-      behavior={avoidsKeyboard ? keyboardBehavior({ contentAdjustsInsets: scrollable }) : undefined}
+      behavior={avoidsKeyboard && !card ? keyboardBehavior({ contentAdjustsInsets: scrollable }) : undefined}
     >
-      <View testID="menu-page" pointerEvents="box-none" style={[styles.page, { paddingTop: page.head.y, paddingBottom: page.foot, paddingLeft: page.left, paddingRight: page.right }]}>
-        {header ? <Comes beat="head">{header}</Comes> : null}
-        {offline && !lying && <View style={styles.underPill} />}
+      <View testID="menu-page" pointerEvents="box-none" style={[styles.page, card?.beside && styles.pageBeside, { paddingTop: card?.beside ? card.ground.top : (card?.head ?? page.head.y), paddingBottom: card?.ground.foot ?? page.foot, paddingLeft: page.left, paddingRight: page.right }]}>
+        {header ? <Comes beat="head" style={card?.beside ? { width: page.head.back, marginTop: card.head - card.ground.top, marginRight: page.head.gap } : undefined}>{header}</Comes> : null}
+        {offline && !lying && !card && <View style={styles.underPill} />}
         {onSlab ? (
           <>
             {tall ? scrolls(styles.fill, undefined, parts) : parts}
             {tall && goesOn}
           </>
         ) : (
-          <Comes beat="board" style={styles.fill}>
-            {scrolling}
+          <Comes beat={card ? "card" : "board"} style={styles.fill}>
+            {card ? <View testID="menu-content" pointerEvents="box-none" style={{ marginLeft: card.x - card.ground.x, marginTop: card.y - card.ground.top, width: card.w, height: card.h }}>{children}</View> : scrolling}
             {goesOn}
           </Comes>
         )}
@@ -166,6 +168,7 @@ const styles = StyleSheet.create({
   fill:     { flex: 1 },
   scroll:   { flexGrow: 1 },
   page:     { flex: 1 },
+  pageBeside: { flexDirection: 'row', alignItems: 'flex-start' },
   // flexShrink defaults to 0 in React Native's flex model (unlike the web's
   // default of 1), so without it this container held its children's full
   // intrinsic height even when that exceeded the viewport, and pushed a fixed

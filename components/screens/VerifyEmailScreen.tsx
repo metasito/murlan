@@ -1,8 +1,9 @@
-import React, { useState } from "react";
-import { StyleSheet } from "react-native";
+import React, { useRef, useState } from "react";
+import { StyleSheet, type TextInputInstance } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { leaveScreen } from "@/lib/goHome";
-import { AccountKeys, AccountPage, AccountSaid, useRefusals } from "@/components/AccountPage";
+import { AccountPage } from "@/components/AccountPage";
+import { CardTold, type Said } from "@/components/CardTold";
 import { MenuButton } from "@/components/MenuButton";
 import { EmailInput, FieldInput, FormField, FormLink } from "@/components/FormField";
 import { useAuth } from "@/context/AuthContext";
@@ -10,7 +11,7 @@ import { getLocale, useTranslation } from "@/lib/i18n";
 import { api } from "@/lib/query-client";
 import { a11yInvalid } from "@/lib/a11y";
 import { useFormErrors } from "@/lib/useFormErrors";
-import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
+import { useGuardedSubmit, useReturnFocuses } from "@/lib/useGuardedSubmit";
 
 /**
  * Reachable signed-in or signed-out: the redeem route is public — the code
@@ -38,7 +39,10 @@ export function VerifyEmailScreen() {
   }
   const [verified, setVerified] = useState(false);
   const errors = useFormErrors(["email", "code"]);
-  const { refusal, under } = useRefusals(errors.fields);
+  const under = (field: "email" | "code") => ({ error: errors.fields[field], refused: errors.fields[field] });
+  const emailRef = useRef<TextInputInstance>(null);
+  const codeRef = useRef<TextInputInstance>(null);
+  const emailReturn = useReturnFocuses(codeRef);
   const [notice, setNotice] = useState<string | null>(null);
 
   const verify = useGuardedSubmit(async () => {
@@ -82,56 +86,65 @@ export function VerifyEmailScreen() {
   if (verified) {
     return (
       <AccountPage title={t("verifyEmail.title")} name={user?.username} mood="glad">
-        <AccountSaid title={t("verifyEmail.successTitle")} body={t("verifyEmail.successBody")}>
+        <CardTold title={t("verifyEmail.successTitle")} body={t("verifyEmail.successBody")}>
           <MenuButton label={t("verifyEmail.done")} onPress={leaveScreen} variant="primary" />
-        </AccountSaid>
+        </CardTold>
       </AccountPage>
     );
   }
+  const said: Said = errors.form ? { text: errors.form, of: "failed" } : notice ? { text: notice, of: "done" } : { text: t("verifyEmail.body") };
+  const emailField = (
+    <FormField label={t("auth.emailLabel")} icon="mail-outline" {...under("email")}>
+      <EmailInput
+        ref={emailRef}
+        value={email}
+        onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
+        {...emailReturn}
+        accessibilityLabel={t("auth.emailLabel")}
+        {...a11yInvalid(errors.bad("email"))}
+        testID="input-verify-email-address"
+      />
+    </FormField>
+  );
+  const codeField = (
+    <FormField label={t("verifyEmail.codeLabel")} icon="key-outline" {...under("code")}>
+      <FieldInput
+        ref={codeRef}
+        style={styles.code}
+        value={code}
+        onChangeText={(v) => { setCode(v); errors.dismiss(); }}
+        placeholder={t("verifyEmail.codePlaceholder")}
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="number-pad"
+        autoComplete="one-time-code"
+        textContentType="oneTimeCode"
+        maxLength={6}
+        returnKeyType="done"
+        {...verify.field}
+        editable={!verify.busy && !resending}
+        {...a11yInvalid(errors.bad("code"))}
+        accessibilityLabel={t("verifyEmail.codeA11yLabel")}
+        testID="input-verify-email-code"
+      />
+    </FormField>
+  );
   return (
-    <AccountPage title={t("verifyEmail.title")} name={user?.username} mood={errors.any ? "sour" : undefined} words={refusal ?? t("verifyEmail.body")} alert={!!refusal} failed={errors.form} done={notice}>
-      <FormField label={t("auth.emailLabel")} icon="mail-outline" {...under("email")}>
-        <EmailInput
-          value={email}
-          onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
-          accessibilityLabel={t("auth.emailLabel")}
-          {...a11yInvalid(errors.bad("email"))}
-          testID="input-verify-email-address"
-        />
-      </FormField>
-      <FormField label={t("verifyEmail.codeLabel")} icon="key-outline" {...under("code")}>
-        <FieldInput
-          style={styles.code}
-          value={code}
-          onChangeText={(v) => { setCode(v); errors.dismiss(); }}
-          placeholder={t("verifyEmail.codePlaceholder")}
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="number-pad"
-          autoComplete="one-time-code"
-          textContentType="oneTimeCode"
-          maxLength={6}
-          returnKeyType="done"
-          {...verify.field}
-          editable={!verify.busy && !resending}
-          {...a11yInvalid(errors.bad("code"))}
-          accessibilityLabel={t("verifyEmail.codeA11yLabel")}
-          testID="input-verify-email-code"
-        />
-      </FormField>
-      <AccountKeys>
-        <MenuButton
-          label={verify.busy ? t("verifyEmail.saving") : t("verifyEmail.submit")}
-          onPress={verify.submit}
-          variant="primary"
-          loading={verify.busy}
-          accessibilityLabel={t("verifyEmail.submit")}
-        />
-        {user?.emailVerified === false && (
-          <FormLink label={t("verifyEmail.resend")} busyLabel={resending ? t("verifyEmail.resending") : undefined} onPress={resend} disabled={resending} />
-        )}
-      </AccountKeys>
-    </AccountPage>
+    <AccountPage
+      title={t("verifyEmail.title")}
+      name={user?.username}
+      mood={errors.any ? "sour" : undefined}
+      said={said}
+      form={{
+        fields: [
+          { name: "email", ref: emailRef, node: emailField, error: errors.fields.email },
+          { name: "code", ref: codeRef, node: codeField, error: errors.fields.code },
+        ],
+        refused: errors.first,
+        submit: { label: verify.busy ? t("verifyEmail.saving") : t("verifyEmail.submit"), a11yLabel: t("verifyEmail.submit"), onPress: verify.submit, loading: verify.busy },
+        link: user?.emailVerified === false ? <FormLink label={t("verifyEmail.resend")} busyLabel={resending ? t("verifyEmail.resending") : undefined} onPress={resend} disabled={resending} /> : undefined,
+      }}
+    />
   );
 }
 

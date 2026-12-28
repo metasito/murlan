@@ -125,11 +125,10 @@ export const sq: Record<keyof typeof en, string> = {
   "server.NO_VACANCY_TO_END": "Ende s'ka njeri për të votuar përfundimin e ndeshjes",
 
   // ---------------------------------------------------------------- auth.*
-  "auth.subtitle": "Hyr për të luajtur online",
-  "auth.subtitleRegister": "Krijo një llogari për të luajtur online",
   "auth.whyFriends": "Hyr për të parë miqtë e tu",
   "auth.whyRanking": "Hyr për të parë renditjen",
   "auth.whyHistory": "Hyr për të parë sërish ndeshjet e tua",
+  "auth.keeps": "Renditja dhe miqtë në çdo pajisje",
   "auth.tabLogin": "Hyr",
   "auth.tabRegister": "Krijo llogari",
   "auth.usernameLabel": "Përdoruesi",
@@ -143,7 +142,9 @@ export const sq: Record<keyof typeof en, string> = {
   "auth.submitLogin": "Hyr",
   "auth.submitRegister": "Krijo llogari",
   "auth.usernameRule": "Nga {{min}} deri në {{max}} shenja: shkronja, numra dhe nënvija.",
+  "auth.usernameRuleShort": "{{min}}–{{max}} shkronja, numra\u00a0ose\u00a0_",
   "auth.passwordRule": "Të paktën {{min}} shenja. Fjalëkalimet e zakonshme nuk pranohen.",
+  "auth.passwordRuleShort": "Të paktën {{min}} shenja",
   "auth.missingFields": "Shkruaj emrin e përdoruesit dhe fjalëkalimin",
   "auth.missingFieldsRegister": "Shkruaj emrin e përdoruesit, email-in dhe fjalëkalimin",
   "auth.unknownError": "Gabim i panjohur",

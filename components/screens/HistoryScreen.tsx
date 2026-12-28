@@ -3,12 +3,17 @@ import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { HistoryRow } from "@/components/HistoryRow";
 import { MenuLayout } from "@/components/MenuLayout";
+import { useCardPlace } from "@/components/AskCard";
+import { CardTold } from "@/components/CardTold";
+import { MenuButton } from "@/components/MenuButton";
+import { OneCard } from "@/components/OneCard";
+import { useAuth } from "@/context/AuthContext";
 import { usePage } from "@/components/pageFrame";
 import { Sunk } from "@/components/parts/Track";
 import { StripList } from "@/components/parts/Strip";
 import { Placing } from "@/components/PlaceMedal";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/StateBlock";
+import { ErrorBlock, LoadingBlock } from "@/components/StateBlock";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import { positionLabel } from "@/lib/placement";
@@ -46,10 +51,20 @@ export function HistoryScreen() {
   const history = historyQuery.data ?? [];
   const [drawn, setDrawn] = useState(DRAWN);
   const { lying, h } = usePage();
+  const { user } = useAuth();
+  const place = useCardPlace();
+  const card = historyQuery.isSuccess && history.length === 0 ? place : undefined;
   const tally = history.length > 0 && <Tally hands={history} />;
 
   return (
-    <MenuLayout header={<ScreenHeader title={t("history.title")} right={lying && tally} />} open scrollable={false}>
+    <MenuLayout header={card ? <ScreenHeader bare={card.beside} /> : <ScreenHeader title={t("history.title")} right={lying && tally} />} open scrollable={false} card={card}>
+      {card ? (
+        <OneCard place={card} name={user?.username}>
+          <CardTold heading={t("history.title")} title={t("history.emptyTitle")} body={t("history.emptyBody")}>
+            <MenuButton label={t("quickmatch.title")} onPress={() => router.push("/(online)/quickmatch")} />
+          </CardTold>
+        </OneCard>
+      ) : (
       <View style={[styles.page, history.length === 0 && { minHeight: h }]}>
         {!lying && tally}
         {historyQuery.isLoading && <LoadingBlock label={t("history.loadingA11yLabel")} />}
@@ -61,19 +76,13 @@ export function HistoryScreen() {
             retry={{ label: t("common.retry"), a11yLabel: t("history.retryA11yLabel"), onPress: () => historyQuery.refetch() }}
           />
         )}
-        {historyQuery.isSuccess && history.length === 0 && (
-          <EmptyBlock
-            title={t("history.emptyTitle")}
-            body={t("history.emptyBody")}
-            action={{ label: t("quickmatch.title"), onPress: () => router.push("/(online)/quickmatch") }}
-          />
-        )}
         {history.length > 0 && (
           <StripList testID="history-list" h={lying ? h : h - TOUCH_TARGET_MIN - Spacing.sm} count={history.length} onNear={() => setDrawn((n) => Math.min(history.length, n + DRAWN))}>
             {history.slice(0, drawn).map((hand) => <HistoryRow key={hand.id} hand={hand} />)}
           </StripList>
         )}
       </View>
+      )}
     </MenuLayout>
   );
 }

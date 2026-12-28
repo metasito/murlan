@@ -32,7 +32,7 @@ async function searchFailingWith(answer: HttpReply | typeof unreachable) {
   for (const path of ['/api/friends', '/api/friends/requests', '/api/friends/sent']) route('GET', path, { body: [] });
   await setWindow({ width: 390, height: 844 });
   const view = await renderApp(<FriendsScreen />, { user: { id: 'u1', username: 'Ana' }, online: true });
-  await fireEvent.changeText(screen.getByPlaceholderText(locale['friends.usernamePlaceholder']), 'ghost');
+  await fireEvent.changeText(screen.getByLabelText(locale['friends.searchByUsername']), 'ghost');
   await fireEvent.press(screen.getByRole('button', { name: locale['friends.searchButtonA11yLabel'] }));
   return view;
 }
