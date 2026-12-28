@@ -116,6 +116,11 @@ const STAMP = 300;
 
 /** When the first portrait leaves its seat, in ms of the round's ending: they land as their points count in. */
 export const PODIUM_FROM = ROUND_STEPS.gain - COMES;
+/** When the one who came `order`th stands on the podium. */
+export function podiumLands(order: number): number {
+  "worklet";
+  return ROUND_STEPS.gain + order * ROUND_STEPS.gainStep;
+}
 /** When the last of `players` is back in its seat. */
 export function podiumGone(players: number, still: boolean): number {
   return still ? ROUND_STEPS.close + 1 : ROUND_STEPS.close + (players - 1) * LEAVES.apart + LEAVES.takes;
@@ -124,11 +129,10 @@ export function podiumGone(players: number, still: boolean): number {
 /** How far a player has come from the seat to the podium, `order` of them in: 0 is the seat, 1 the podium, past it on the way in. Reduced motion knows only the two. */
 export function podiumAt(e: number, order: number, still: boolean): number {
   "worklet";
-  const { gain, gainStep, close } = ROUND_STEPS;
+  const { close } = ROUND_STEPS;
   if (still) return e >= 0 && e <= close ? 1 : 0;
   if (e > close) return 1 - eased(clamp01((e - close - order * LEAVES.apart) / LEAVES.takes), "inOutSoft");
-  const lands = gain + order * gainStep;
-  return eased(clamp01((e - lands + COMES) / COMES), "back");
+  return eased(clamp01((e - podiumLands(order) + COMES) / COMES), "back");
 }
 
 /** The way from a seat to the podium, turning over from the one into the other. */
@@ -140,9 +144,9 @@ export function podiumPose(at: number, seat: { x: number; y: number; w: number }
 /** ms since the medal of the one who came `order`th began to be stamped on; it is off again before its portrait leaves. */
 export function podiumStamp(e: number, order: number, still: boolean): number {
   "worklet";
-  const { gain, gainStep, close } = ROUND_STEPS;
+  const { close } = ROUND_STEPS;
   if (still) return e >= 0 && e <= close ? STAMP * 10 : 0;
-  return Math.max(0, e - gain - order * gainStep - PRINT);
+  return Math.max(0, e - podiumLands(order) - PRINT);
 }
 
 /** How much of the hand the round left the viewer with has slid away: it lies there while the last play is read, and makes way as the first portrait is dealt. */

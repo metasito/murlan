@@ -6,6 +6,7 @@ import Animated, { useAnimatedReaction, useAnimatedStyle, useDerivedValue, type 
 import { scheduleOnRN } from "react-native-worklets";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
+import { feelingOf, type Feeling } from "@/components/parts/feelingModel";
 import type { Figure as FigureOf } from "@/components/parts/figureModel";
 import { KeyFace, KEY_TRAVEL, SIDE as KEY_SIDE } from "@/components/parts/GoldButton";
 import { FRAME_TALL } from "@/components/parts/frameModel";
@@ -22,7 +23,7 @@ import { Colors, Enamel, Font, IconSize, Layer, LastCard, TableLook, TEAM_RING, 
 import { withAlpha } from "@/lib/tokens";
 import type { MatchRating, PillRow, PillStandings } from "@/lib/game/scorePill";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
-import { MATCH_STEPS, matchActions, matchBeside, matchCheer, matchFrame, matchGain, matchMedal, matchRated, matchRoom, matchRow, matchSmile, matchStamp, matchTitle } from "@/lib/timeline/matchEnding";
+import { MATCH_STEPS, MATCH_TAKES, matchActions, matchBeside, matchCheer, matchFrame, matchGain, matchMedal, matchRated, matchRoom, matchRow, matchStamp, matchTitle } from "@/lib/timeline/matchEnding";
 import { roundRowTotal } from "@/lib/timeline/roundEnding";
 import { tn, useTranslation, type Locale } from "@/lib/i18n";
 import { nameFit } from "@/components/nameFit";
@@ -257,8 +258,8 @@ function MatchMedal({ w, ending }: { w: number; ending: SharedValue<number> }) {
   );
 }
 
-/** The viewer beside another's win: smaller, and not glad of it. */
-function OwnBeside({ who, unit: u, ending }: { who: Seated; unit: number; ending: SharedValue<number> }) {
+/** The viewer beside another's win: smaller, and as glad as their own place makes them. */
+function OwnBeside({ who, feeling, unit: u, ending }: { who: Seated; feeling: Feeling; unit: number; ending: SharedValue<number> }) {
   const { t } = useTranslation();
   const settles = useAnimatedStyle(() => {
     const k = matchBeside(ending.value);
@@ -266,7 +267,7 @@ function OwnBeside({ who, unit: u, ending }: { who: Seated; unit: number; ending
   });
   return (
     <Animated.View testID="match-own-portrait" style={settles}>
-      <Portrait name={who.name} look={who.look} difficulty={who.difficulty} w={BOARD.beside.own * u} mood="sour" />
+      <Portrait name={who.name} look={who.look} difficulty={who.difficulty} w={BOARD.beside.own * u} takes={{ feeling, clock: ending, from: MATCH_TAKES.beside }} />
       <FrameName name={t("gameShared.you")} w={BOARD.beside.own * u} unit={u} />
     </Animated.View>
   );
@@ -284,20 +285,13 @@ function FrameName({ name: said, w, unit: u, testID, under = 0 }: { name: string
 }
 
 /** The winner in the metal frame of the menu's cards, or everyone who shares the win, dropped in from above, by name where it is not the viewer; under them what there is to say of the viewer's rating. */
-function WinnerColumn({ winner, seated, own, unit: u, from, ending }: { winner: MatchWinner; seated: readonly Seated[]; own: Seated | undefined; unit: number; from: number; ending: SharedValue<number> }) {
+function WinnerColumn({ winner, seated, own, feeling = "downcast", unit: u, from, ending }: { winner: MatchWinner; seated: readonly Seated[]; own: Seated | undefined; /** `own`'s. */ feeling?: Feeling; unit: number; from: number; ending: SharedValue<number> }) {
   const shown = seated.slice(0, BOARD.frame.length);
   const named = !winner.mine;
   const { t } = useTranslation();
   const note = ratingNote(winner.rating, t);
   const w = winnerFrame(shown.length, note !== "", named, own !== undefined) * u;
   const hangs = shown.length === 1 ? w * BOARD.medal.w * BOARD.medal.hangs : 0;
-  const [glad, setGlad] = useState(false);
-  useAnimatedReaction(
-    () => matchSmile(ending.value),
-    (smiles, was) => {
-      if (smiles !== was) scheduleOnRN(setGlad, smiles);
-    }
-  );
   const across = shown.length * w + (shown.length - 1) * BOARD.framesApart * u;
   const drop = useAnimatedStyle(() => {
     const k = matchFrame(ending.value);
@@ -312,7 +306,7 @@ function WinnerColumn({ winner, seated, own, unit: u, from, ending }: { winner: 
       <Animated.View style={[styles.frames, { width: across, gap: BOARD.framesApart * u }, drop]}>
         {shown.map((who, at) => (
           <View key={at}>
-            <Portrait name={who.name} look={who.look} difficulty={who.difficulty} w={w} mood={glad ? "glad" : "calm"} figureStyle={hopping} />
+            <Portrait name={who.name} look={who.look} difficulty={who.difficulty} w={w} takes={{ feeling: winner.draw ? "proud" : "champion", clock: ending, from: MATCH_TAKES.winner }} figureStyle={hopping} />
             {winner.mine && <Glint w={w} ending={ending} />}
             {named && (
               <FrameName testID="match-frame-name" name={who.name} w={w} unit={u} under={hangs} />
@@ -321,7 +315,7 @@ function WinnerColumn({ winner, seated, own, unit: u, from, ending }: { winner: 
           </View>
         ))}
       </Animated.View>
-      {own && <OwnBeside who={own} unit={u} ending={ending} />}
+      {own && <OwnBeside who={own} feeling={feeling} unit={u} ending={ending} />}
       </View>
       {note !== "" && (
         <Animated.View style={[{ maxWidth: BOARD.column * u, marginTop: plate.below * u + (named ? 0 : hangs) }, rated]}>
@@ -345,7 +339,7 @@ export function matchTitleText(winner: MatchWinner, t: ReturnType<typeof useTran
   return place.charAt(0).toLocaleUpperCase() + place.slice(1);
 }
 
-function StandingRow({ row, name, seated, at, dealtAt: turn, gains, unit: u, ending, team, won }: { /** The match is this row's alone. */ won: boolean; row: PillRow; name: string; seated: readonly Seated[]; at: number; /** When it is dealt. */ dealtAt: number; /** Whether the round before the board gave anybody more than it was. */ gains: boolean; unit: number; ending: SharedValue<number>; team: Team | null }) {
+function StandingRow({ row, name, seated, feeling, at, dealtAt: turn, gains, unit: u, ending, team, won }: { /** The match is this row's alone. */ won: boolean; row: PillRow; name: string; seated: readonly Seated[]; feeling: Exclude<Feeling, "champion">; at: number; /** When it is dealt. */ dealtAt: number; /** Whether the round before the board gave anybody more than it was. */ gains: boolean; unit: number; ending: SharedValue<number>; team: Team | null }) {
   const { list: px } = BOARD;
   const [total, setTotal] = useState(row.before);
   useAnimatedReaction(
@@ -371,7 +365,7 @@ function StandingRow({ row, name, seated, at, dealtAt: turn, gains, unit: u, end
       <TableText style={[styles.place, ink, { width: px.place * u }, text]}>{row.place}</TableText>
       <View style={[styles.faces, { gap: (px.between / 2) * u }]}>
         {seated.map((who, i) => (
-          <Figure key={i} name={who.name} look={who.look} size={face} style={{ marginTop: (face * FIGURE_OVER_MEDAL) / 2 }}>
+          <Figure key={i} name={who.name} look={who.look} mood={feeling} size={face} style={{ marginTop: (face * FIGURE_OVER_MEDAL) / 2 }}>
             {team && <TeamRing team={team} size={face} stroke={TEAM_RING * u} />}
           </Figure>
         ))}
@@ -441,6 +435,7 @@ export function MatchBoard({
   const winners = winnerKeys.flatMap((key) => figures[key] ?? []);
   const mine = winner.finish && !standings.teams ? standings.rows.find((row) => row.mine) : undefined;
   const turns = dealtAt(standings.rows);
+  const feelings = standings.rows.map(({ place }) => feelingOf(place - 1, standings.rows.length));
   const gains = standings.rows.some((row) => row.before > 0);
   const heading = matchTitleText(winner, t);
   const rating = counted(winner.rating);
@@ -455,7 +450,7 @@ export function MatchBoard({
       <View {...a11yGroup([matchWinnerSpoken(winner, t), spoken].join(" "))} testID="match-said" pointerEvents="none" style={StyleSheet.absoluteFill} />
       {winners.length > 0 && (
         <View {...a11yHidden()} pointerEvents="none">
-          <WinnerColumn winner={winner} seated={winners} own={mine && figures[mine.key]?.[0]} unit={u} from={box.y + box.h} ending={ending} />
+          <WinnerColumn winner={winner} seated={winners} own={mine && figures[mine.key]?.[0]} feeling={mine && feelings[standings.rows.indexOf(mine)]} unit={u} from={box.y + box.h} ending={ending} />
         </View>
       )}
       <View pointerEvents="box-none" style={[styles.right, { width: right * u }]}>
@@ -474,7 +469,7 @@ export function MatchBoard({
           <Animated.View style={listed}>
             <Slab k={u} style={{ padding: list.pad * u }}>
             {standings.rows.map((row, at) => (
-              <StandingRow key={row.key} won={at === 0 && winner.name !== "" && !winner.draw} row={row} name={nameOf(row)} seated={figures[row.key] ?? []} at={at} dealtAt={turns[at]} gains={gains} unit={u} ending={ending} team={standings.teams ? (row.key as Team) : null} />
+              <StandingRow key={row.key} won={at === 0 && winner.name !== "" && !winner.draw} row={row} name={nameOf(row)} seated={figures[row.key] ?? []} feeling={feelings[at]} at={at} dealtAt={turns[at]} gains={gains} unit={u} ending={ending} team={standings.teams ? (row.key as Team) : null} />
             ))}
             </Slab>
           </Animated.View>

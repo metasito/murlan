@@ -4,6 +4,7 @@ import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } fro
 import { scheduleOnRN } from "react-native-worklets";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { stampedWord } from "@/components/impact";
+import { feelingOf, type Feeling } from "@/components/parts/feelingModel";
 import { botDifficultyOf, type Figure } from "@/components/parts/figureModel";
 import { FRAME_TALL } from "@/components/parts/Frame";
 import { Portrait, portraitPictures } from "@/components/parts/Portrait";
@@ -23,7 +24,7 @@ import { vacatedOf } from "@/shared/protocol";
 import { MedalFace, medalPictures } from "./medal";
 import { SeatAwaySpoken } from "./notices/seatMarks";
 import { turnStyle } from "./arrivalModel";
-import { PODIUM, podiumAt, podiumClears, podiumGone, podiumPlace, podiumPose, podiumStamp, podiumWords, type PodiumPlace, type PodiumStand } from "./roundPodiumModel";
+import { PODIUM, podiumAt, podiumClears, podiumGone, podiumLands, podiumPlace, podiumPose, podiumStamp, podiumWords, type PodiumPlace, type PodiumStand } from "./roundPodiumModel";
 import { fetchPictures } from "@/lib/pictures";
 import { TableText } from "./TableText";
 import { boxStyle } from "@/components/boxStyle";
@@ -43,6 +44,8 @@ interface Standing extends PodiumStand {
   look: Figure;
   /** Where they finished, 0 for the winner. */
   order: number;
+  /** Partners share theirs. */
+  feeling: Feeling;
   side: OpponentSide | null;
   mine: boolean;
   reconnecting: boolean;
@@ -114,7 +117,7 @@ function podiumOf(i: Finished): Podium {
     target: i.target,
     window: layout.window,
     standing: members.flatMap((group, g) =>
-      group.map(({ seat, order }, at) => ({ ...stands[g][at], name: players[seat].name, look: i.looks[seat], order, side: sideOf(seat), mine: mineAt(seat), reconnecting: !!i.disconnectedSeats[seat] }))
+      group.map(({ seat, order }, at) => ({ ...stands[g][at], name: players[seat].name, look: i.looks[seat], order, feeling: feelingOf(g, members.length), side: sideOf(seat), mine: mineAt(seat), reconnecting: !!i.disconnectedSeats[seat] }))
     ),
     groups: members.map((group, g) => ({
       key: keys[g],
@@ -196,7 +199,7 @@ function StandingPortrait({ who, seat, of, clock, window }: { who: Standing; sea
   return (
     <Animated.View testID="podium-portrait" style={[styles.at, { left: frame.x, top: frame.y, width: frame.w, height: frame.w * FRAME_TALL }, comes]}>
       <View style={who.reconnecting && styles.dim}>
-        <Portrait name={who.name} look={who.look} difficulty={botDifficultyOf(who.name)} w={frame.w} mood={order === 0 ? "glad" : place === of ? "sour" : "calm"} />
+        <Portrait name={who.name} look={who.look} difficulty={botDifficultyOf(who.name)} w={frame.w} takes={{ feeling: who.feeling, clock, from: podiumLands(order) }} />
       </View>
       <Animated.View style={[styles.at, { left: medal.x - frame.x, top: medal.y - frame.y }, stamped]}>
         <MedalFace testID={who.mine && place < of ? "round-result-trophy" : "podium-medal"} place={place} seats={of} size={medal.w} />
