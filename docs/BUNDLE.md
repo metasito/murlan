@@ -6,7 +6,7 @@ Regenerate with `node scripts/bundle-report.mjs > docs/BUNDLE.md` after adding/r
 
 ## Assets (`assets/`)
 
-Total: **15.91 MB** across 423 files.
+Total: **17.16 MB** across 435 files.
 
 | File | Size |
 |---|---|
@@ -27,19 +27,30 @@ Total: **15.91 MB** across 423 files.
 | assets/images/table/sharp/table_mid_bordeaux.webp | 151.8 KB |
 | assets/images/table/sharp/table_large_bordeaux.webp | 149.0 KB |
 | assets/images/table/sharp/head_large_rosso.webp | 133.4 KB |
+| assets/images/table/sharp/wide_mid_petrolio.webp | 131.0 KB |
 | assets/images/table/sharp/table_large_notte.webp | 130.7 KB |
 | assets/images/table/sharp/table_mid_notte.webp | 130.2 KB |
+| assets/images/table/sharp/wide_mid_verde.webp | 129.6 KB |
 | assets/images/table/sharp/head_large_blu.webp | 123.8 KB |
+| assets/images/table/sharp/wide_mid_rosso.webp | 122.8 KB |
 | assets/images/table/sharp/head_large_bordeaux.webp | 121.4 KB |
+| assets/images/table/sharp/wide_mid_blu.webp | 121.4 KB |
 | assets/images/table/sharp/head_large_petrolio.webp | 120.3 KB |
+| assets/images/table/sharp/wide_mid_bordeaux.webp | 118.9 KB |
 | assets/images/table/pieces.webp | 118.6 KB |
 | assets/images/table/sharp/head_large_verde.webp | 118.0 KB |
 | assets/images/table/sharp/head_large_notte.webp | 108.7 KB |
 | assets/images/home/opening.webp | 107.4 KB |
 | assets/images/home/room_passAndPlay.webp | 107.0 KB |
+| assets/images/table/sharp/wide_mid_notte.webp | 101.5 KB |
+| assets/images/table/sharp/wide_petrolio.webp | 100.5 KB |
+| assets/images/table/sharp/wide_verde.webp | 99.4 KB |
+| assets/images/table/sharp/wide_rosso.webp | 92.8 KB |
+| assets/images/table/sharp/wide_bordeaux.webp | 91.6 KB |
 | assets/images/room/passAndPlay_tall.webp | 90.6 KB |
 | assets/images/room/passAndPlay_wide.webp | 90.5 KB |
 | assets/images/table/sharp/tall_rosso.webp | 85.7 KB |
+| assets/images/table/sharp/wide_blu.webp | 85.7 KB |
 | assets/images/table/sharp/tall_petrolio.webp | 85.6 KB |
 | assets/sounds/match_won.mp3 | 84.5 KB |
 | assets/images/home/large/object_bots.webp | 83.6 KB |
@@ -52,6 +63,7 @@ Total: **15.91 MB** across 423 files.
 | assets/fonts/SpecialGothic_Title.ttf | 78.9 KB |
 | assets/fonts/SpecialGothic_Text.ttf | 78.9 KB |
 | assets/images/room/large/passAndPlay_tall.webp | 78.8 KB |
+| assets/images/table/sharp/wide_notte.webp | 78.3 KB |
 | assets/images/home/large/object_friends.webp | 77.7 KB |
 | assets/images/table/sharp/head_rosso.webp | 77.6 KB |
 | assets/images/room/passAndPlay_mid.webp | 75.2 KB |
