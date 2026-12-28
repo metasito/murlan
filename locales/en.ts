@@ -465,6 +465,7 @@ export const en = {
   "gameTable.rotateTitle": "Turn your device sideways",
   "gameTable.rotateBody": "The table needs the long edge.",
   "gameTable.rotateUnlockBody": "If it stays upright, switch off your phone's rotation lock.",
+  "gameTable.addToHomeScreen": "For the full screen: Share, then Add to Home Screen.",
   "gameTable.widenTitle": "Make the window wider",
   "gameTable.turnScreen": "Turn it for me",
   "gameTable.settingsA11yLabel": "Settings",

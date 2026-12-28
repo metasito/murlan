@@ -458,6 +458,7 @@ export const it: Record<keyof typeof en, string> = {
   "gameTable.rotateTitle": "Gira il dispositivo di lato",
   "gameTable.rotateBody": "Il tavolo ha bisogno del lato lungo.",
   "gameTable.rotateUnlockBody": "Se resta dritto, disattiva il blocco rotazione del telefono.",
+  "gameTable.addToHomeScreen": "Per lo schermo intero: Condividi, poi Aggiungi alla schermata Home.",
   "gameTable.widenTitle": "Allarga la finestra",
   "gameTable.turnScreen": "Giralo per me",
   "gameTable.settingsA11yLabel": "Impostazioni",
