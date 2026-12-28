@@ -64,7 +64,7 @@ interface Together {
   plate: Rect;
 }
 
-export interface Podium extends Pick<PodiumPlace, "unit" | "note"> {
+export interface Podium extends Pick<PodiumPlace, "unit" | "note" | "noteUnder"> {
   /** One podium's name against the next's. */
   id: string;
   window: TableLayout["window"];
@@ -103,13 +103,14 @@ function podiumOf(i: Finished): Podium {
   });
   const keys = [...new Set(finished.map((f) => f.key))];
   const members = keys.map((key) => finished.filter((f) => f.key === key));
-  const { unit, note, stands, plates } = podiumPlace(layout, i.cloth, members.map((m) => m.length), i.noteFrom, i.keyed);
+  const { unit, note, noteUnder, stands, plates } = podiumPlace(layout, i.cloth, members.map((m) => m.length), i.noteFrom, i.keyed);
   const sideOf = (seat: number) => OPPONENT_SIDES.find((side) => i.sides[side]?.seat === seat) ?? null;
   const mineAt = (seat: number) => players[seat].id === i.viewerId;
   return {
     id: [i.finishingOrder.join(), i.rows?.map((r) => `${r.key}${r.total}`).join(), layout.window.width, layout.window.height].join("|"),
     unit,
     note,
+    noteUnder,
     target: i.target,
     window: layout.window,
     standing: members.flatMap((group, g) =>

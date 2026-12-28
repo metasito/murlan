@@ -1425,7 +1425,8 @@ export function GameTable({
           at={{ x: anchors.pile.x, y: layout.floatTop }}
           refusal={pileOpen && refused === null ? layout.refusal : null}
           choice={shownSelection}
-          between={podiumNow ? podiumNow.note : layout.noteRoom[stage]}
+          between={podiumNow ? [podiumNow.note, podiumNow.noteUnder] : [layout.noteRoom[stage]]}
+          hushed={scoreOpen && podiumNow !== null}
           onNoteGone={noteGone}
           onSaid={said}
           scale={scale}

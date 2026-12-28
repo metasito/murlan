@@ -11,7 +11,9 @@ import { CLEAR, type FlyDirection } from "../../components/seatLayout.ts";
 import { TRAY, trayPlace } from "../../components/trayPlace.ts";
 import { phraseSet } from "../../components/phraseSet.ts";
 import { faceWordsWidth } from "../../components/table/noticeWidth.ts";
-import { Spacing, TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
+import { noticeBox } from "../../components/table/noticeModel.ts";
+import { noteRowH, setNote, type NoteLine } from "../../components/table/noteSet.ts";
+import { Spacing, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 import { clothOf } from "../../components/table/clothRect.ts";
 import type { EdgeInsets } from "../../components/tableFrame.ts";
 import { scorePillBox } from "../../components/table/scorePillModel.ts";
@@ -293,6 +295,50 @@ test("a note at a round's end keeps a clear gap to the score pill and to the key
       assert.ok(note.x - noteFrom(layout) >= gap, `${width}x${height}: ${note.x - noteFrom(layout)} from the pill`);
       assert.ok(until - note.x - note.w >= gap, `${width}x${height}: ${until - note.x - note.w} from the key across`);
     }
+});
+
+describe("what a seat is told of its time away", () => {
+  const ROOMY = [{ width: 1024, height: 768 }, { width: 1440, height: 900 }];
+  const away = (locale: Locale): NoteLine => ({
+    title: translate(locale, "onlineGame.awayTitle"),
+    text: [translate(locale, "onlineGame.awayPoints", { points: 128 }), translate(locale, "onlineGame.awayCards_other", { count: 13 }), translate(locale, "onlineGame.awayRounds_other", { count: 12 })].join(" · "),
+  });
+  for (const locale of SUPPORTED_LOCALES)
+    test(`is whole at every size, the largest text's too, and breaks only between its parts: ${locale}`, () => {
+      const said = away(locale);
+      const parts = said.text.split(" · ");
+      for (const { width, height } of [...VIEWPORTS, ...ROOMY])
+        // No phone under 812 points long has an iPhone's notch.
+        for (const [name, insets] of Object.entries(INSETS).filter(([, { left, right }]) => width >= 812 || Math.max(left, right) < 59))
+          for (const text of [1, 2]) {
+            const layout = tableLayout({ width, height, insets, reactions: true });
+            const grown = Math.min(text, TABLE_FONT_SCALE_MAX);
+            for (const [stage, rooms] of [["play", [[layout.noteRoom.play]]], ["result", podium(layout).map((p) => [p.note, p.noteUnder])]] as const)
+              for (const set of rooms.map((r) => setNote(said, r as [Rect, Rect], layout.scale, locale, text))) {
+                const what = `${width}x${height} ${name}, ${stage}, text ×${text}: ${JSON.stringify(set.lines)} at ${set.fontSize}`;
+                assert.deepEqual(set.lines.flatMap((l) => l.text.split(" · ")).filter(Boolean), parts, what);
+                if (set.kind === "tableNote") continue;
+                const box = noticeBox("tableNoteRow", layout.scale);
+                const w = (face: "bold" | "regular", words: string) => faceWordsWidth(face, { size: set.fontSize * grown, tracking: box.tracking * grown, upper: false }, locale, words, "linear");
+                const inner = set.room.w - 2 * (box.padX + 1) - box.fontSize - box.tracking - box.gap;
+                for (const l of set.lines) assert.ok((l.title ? w("bold", `${l.title}  `) : 0) + w("regular", l.text) <= inner + 0.01, `${what} in ${inner}`);
+                const over = noteRowH(set, layout.scale, text) - set.room.h;
+                if (stage !== "result") continue;
+                assert.ok(set.fontSize * grown >= box.fontSize * 0.89, `${what}: under nine tenths of its size`);
+                // The smallest table has no system bar or cutout on any phone, and with one its players reach up to the head row.
+                if (width > 568 || insets === INSETS["0/0"]) assert.ok(over < 2 * CLEAR.apart * layout.furniture + 0.01, `${what}: ${over} over its room, which keeps that much air`);
+              }
+          }
+    });
+
+  test("a short one is one line in the head row, and one a little long takes two of like length there", () => {
+    const layout = tableLayout({ width: 844, height: 390, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
+    const { note, noteUnder } = podium(layout)[0];
+    const short = setNote({ title: null, text: "Besi" }, [note, noteUnder], layout.scale, "it");
+    assert.deepEqual([short.room, short.lines.length], [note, 1]);
+    const two = setNote({ title: null, text: "Punti +12 · Hai giocato 3 smazzate" }, [note, noteUnder], layout.scale, "it");
+    assert.deepEqual([two.room, two.lines.map((l) => l.text)], [note, ["Punti +12", "Hai giocato 3 smazzate"]]);
+  });
 });
 
 test("without the key that takes the table on, a round's podium stands in the middle of its cloth, and no smaller", () => {
