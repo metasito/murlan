@@ -51,8 +51,7 @@ describe("static asset compression and caching", { skip: hasDatabase() ? false :
     fs.writeFileSync(path.join(distDir, "index.html"), FIXTURE_INDEX_HTML);
     fs.writeFileSync(path.join(distDir, "favicon.ico"), FIXTURE_FAVICON);
     fs.writeFileSync(path.join(assetDir, ASSET_NAME), FIXTURE_JS);
-    fs.mkdirSync(path.join(distDir, "fonts"));
-    fs.writeFileSync(path.join(distDir, "fonts", "Fixture.woff2"), "wOF2");
+    for (const file of ["word.webp", "Fixture.woff2"]) fs.writeFileSync(path.join(distDir, file), "bytes");
 
     process.chdir(sandbox);
     server = await startTestServer();
@@ -160,10 +159,12 @@ describe("static asset compression and caching", { skip: hasDatabase() ? false :
     );
   });
 
-  test("a font the page names by a fixed address is reused for a day without asking", async () => {
-    const res = await fetch(`${server.url}/fonts/Fixture.woff2`);
-    assert.equal(res.status, 200);
-    assert.equal(res.headers.get("cache-control"), "public, max-age=86400, stale-while-revalidate=604800");
+  test("the opening picture is reused for a day without asking, and a font, cut to its build's letters, is not", async () => {
+    for (const [file, expected] of [["word.webp", "public, max-age=86400, stale-while-revalidate=604800"], ["Fixture.woff2", "no-cache"]] as const) {
+      const res = await fetch(`${server.url}/${file}`);
+      assert.equal(res.status, 200, file);
+      assert.equal(res.headers.get("cache-control"), expected, file);
+    }
   });
 
   test("the SPA catch-all serves the app shell for a client-side route", async () => {

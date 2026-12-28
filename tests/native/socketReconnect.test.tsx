@@ -232,8 +232,8 @@ describe('the app coming back after a while in the background, its socket still 
 });
 
 describe('the phone moving to another network, its socket still calling itself connected', () => {
-  const on = (type: string) =>
-    act(async () => [...netInfoListeners()].forEach((listener) => listener({ isConnected: type !== 'none', type })));
+  const on = (type: string, isConnected = true) =>
+    act(async () => [...netInfoListeners()].forEach((listener) => listener({ isConnected, type })));
   const probes = () => lastSocket().acks.filter((ack) => ack.event === 'socket:probe');
 
   it('asks the server, and reconnects when the old link carried no answer', async () => {
@@ -252,7 +252,8 @@ describe('the phone moving to another network, its socket still calling itself c
   it('waits for a network before asking: with none, no answer can come', async () => {
     const view = await connected();
     await on('wifi');
-    await on('none');
+    // A desktop browser calls no network `unknown`.
+    for (const type of ['none', 'unknown']) await on(type, false);
     expect(probes()).toHaveLength(0);
     await on('wifi');
     expect(probes()).toHaveLength(1);

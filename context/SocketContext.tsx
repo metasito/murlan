@@ -458,11 +458,11 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
     // A phone that moves from Wi-Fi to mobile data leaves a socket that still says it is connected
     // until the heartbeat gives up, longer than a turn.
     let network: string | null = null;
-    const stopNetInfo = NetInfo.addEventListener(({ type }) => {
+    const stopNetInfo = NetInfo.addEventListener(({ type, isConnected }) => {
       const moved = network !== null && type !== network;
       network = type;
       if (!socket.connected) retryNow();
-      else if (moved && type !== "none") probe();
+      else if (moved && isConnected !== false) probe();
     });
 
     // The server pushes this on every connect. Anything that happened while the socket was down

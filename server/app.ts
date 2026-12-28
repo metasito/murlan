@@ -117,8 +117,8 @@ function setupBodyParsing(app: express.Application) {
   app.use(express.urlencoded({ extended: false, limit: BODY_LIMIT_BYTES }));
 }
 
-/** The fonts and opening pictures `public/index.html` names by a fixed address. */
-const OPENING_ART = /\.(woff2|webp)$/;
+/** The opening pictures `public/index.html` names by a fixed address. Not its fonts: a new build's words may need a letter the old subset lacks. */
+const OPENING_ART = /\.webp$/;
 
 /**
  * Cache-Control for one file under `dist/`. Content-hashed files get a year;
