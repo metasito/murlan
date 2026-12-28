@@ -1,7 +1,7 @@
 // Which screens of the menu lie over which, and the camera between them. A page never knows what it
 // was opened from: home, a room and another page each stand here for as long as they are mounted, and
 // the last of them is what a page opened now goes past.
-import { useCallback, useContext, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { cancelAnimation, Easing, ReduceMotion, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -143,6 +143,11 @@ let coming: { over: Place | undefined; by: number } | null = null;
  */
 export function useOpenPage(): (to: Href) => void {
   const calm = usePrefersReducedMotion() || e2e.noFlight;
+  const inFront = useInFront();
+  useEffect(() => {
+    // Back from what never stood here, as the tutorial's table does not.
+    if (inFront) coming = null;
+  }, [inFront]);
   return useCallback(
     (to) => {
       if (coming && coming.over === front() && performance.now() < coming.by) return;
