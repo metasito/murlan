@@ -3,7 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as feedback from "@/lib/device/feedback";
 import { SETTINGS_BACKUP_KEY, SETTINGS_KEY as STORAGE_KEY } from "@/lib/storageKeys";
 import { isMotionPreference, setMotionPreference, setReduceFlashes, type MotionPreference } from "@/lib/accessibility";
-import { decodeStoredSettings, encodeStoredSettings } from "@/lib/settingsEnvelope";
+import { encodeStoredSettings, usableSettings } from "@/lib/settingsEnvelope";
 import { flushOnBackground, settingsSlot } from "@/lib/saveSlots";
 import { setScreenShakeEnabled } from "@/lib/screenShake";
 import { DEFAULT_MUSIC_VOLUME, migrateAudio, withVolume, type AudioLevel } from "@/lib/audioLevel";
@@ -170,21 +170,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     Promise.all([AsyncStorage.getItem(STORAGE_KEY), AsyncStorage.getItem(SETTINGS_BACKUP_KEY)])
       .then(([primary, backup]) => {
         settingsSlot.prime(primary, backup);
-        const stored = decodeStoredSettings(primary);
-        // A newer envelope is refused and kept: defaults in memory, and the
-        // slot blocks every write, so nothing here overwrites it. A corrupt
-        // or missing primary falls back to the backup, the previous whole
-        // document; corrupt in both is simply defaults, never a crash.
-        const usable =
-          stored.kind === "ok"
-            ? stored
-            : stored.kind === "newer"
-              ? null
-              : decodeStoredSettings(backup);
-        if (usable?.kind === "ok") {
-          unknownRef.current = unknownFields(usable.settings);
-          setSettings({ ...defaults, ...parseStored(usable.settings) });
-        }
+        const usable = usableSettings(primary, backup);
+        if (!usable) return;
+        unknownRef.current = unknownFields(usable);
+        setSettings({ ...defaults, ...parseStored(usable) });
       },
       // A failed read primes empty: settings still persist for the session,
       // the floor the write gate below has always kept.
