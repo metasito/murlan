@@ -1,11 +1,11 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Platform, View, StyleSheet, useWindowDimensions, type LayoutChangeEvent, type ViewStyle } from "react-native";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { useIsFocused, type NativeStackNavigationProp } from "expo-router";
 import { NavigationContext, type ParamListBase } from "expo-router/react-navigation";
 import nativeOrientation from "@/modules/murlan-orientation";
 import { useOrientationRows } from "@/lib/diagnostics";
-import { leaveHidden } from "@/lib/focus";
+import { leaveHidden, rememberFocus } from "@/lib/focus";
 import { Colors } from "@/lib/theme";
 
 const RELOCK_MS = 1000;
@@ -220,11 +220,14 @@ const OWN_SIZE = new Set(["(online)", "game", "replay", "capture", "bench"]);
 /** The screens of one slab (components/MenuLayout.tsx). */
 const PAGES = new Set(["auth", "recover", "verify-email", "profile", "rules", "tutorial", "+not-found", "friends", "history", "leaderboard"]);
 
-/** The navigator hides a page laid behind another from a screen reader, and leaves the key that led on focused in it. */
+/** The navigator hides a page laid behind another from a screen reader, and leaves the key that led on focused in it: that is let go of, and focused again once the page is back. */
 function LaidBehind({ children }: { children: ReactNode }) {
   const inFront = useIsFocused();
+  const comesBack = useRef<ReturnType<typeof rememberFocus>>(undefined);
   useLayoutEffect(() => {
-    if (!inFront) leaveHidden();
+    if (inFront) return comesBack.current?.();
+    comesBack.current = rememberFocus();
+    leaveHidden();
   }, [inFront]);
   return children;
 }

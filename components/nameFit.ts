@@ -61,6 +61,11 @@ export function keyStep(words: string, room: number, full: number): number {
   return Math.min(stepped, Math.max(least, wordFits));
 }
 
-/** The size of a table key's one-line words in `room`: `full` while they fit, smaller rather than split or cut, to the shrink floor. */
-export const keyLabelSize = (words: string, room: number, full: number): number =>
-  fitSize([...words].length, room, { letter: KEY_LETTER, least: full * TEXT_FIT_MIN_SCALE, full });
+/** A letter's share of its size over a whole line of a key's face, which `KEY_LETTER` holds a single word to. */
+const KEY_LINE_LETTER = 0.5;
+
+/** `keyStep` for words with a picture before them: on one line for as long as they are read there. */
+export function picturedStep(words: string, room: number, full: number): number {
+  const line = stepDown(Math.min(full, room / (words.length * KEY_LINE_LETTER)));
+  return line >= FontSize.sm ? line : keyStep(words, room, full);
+}

@@ -48,3 +48,13 @@ export function decodeStoredSettings(raw: string | null): SettingsDecode {
   if (parsed.version !== SETTINGS_VERSION) return { kind: "corrupt" };
   return { kind: "ok", settings: parsed.settings };
 }
+
+/**
+ * The record to go by: the first copy's, or the backup's where that one is missing or corrupt. Null
+ * where neither has one, and where the first is a newer build's, whose backup is older than it.
+ */
+export function usableSettings(primary: string | null, backup: string | null): Record<string, unknown> | null {
+  const first = decodeStoredSettings(primary);
+  const decoded = first.kind === "ok" || first.kind === "newer" ? first : decodeStoredSettings(backup);
+  return decoded.kind === "ok" ? decoded.settings : null;
+}

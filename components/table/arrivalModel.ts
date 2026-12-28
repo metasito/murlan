@@ -6,6 +6,7 @@ import type { HomeMode } from "@/components/homeMenuModel";
 import type { Op } from "../../lib/flatMatrix.ts";
 import { along, eased, mix } from "../../lib/timeline/easing.ts";
 import { CAMERA_MS, FLOWN_MS } from "../parts/camera.ts";
+import { FRAME_PERSPECTIVE } from "../parts/frameModel.ts";
 
 /** A portrait's place in the room, in window points: its frame's top left corner and its width. */
 export interface PortraitPlace {
@@ -87,7 +88,6 @@ export function between(raw: number, k: number, from: { x: number; y: number; w:
 }
 
 /** In widths of what turns. */
-const TURN_PERSPECTIVE = 7;
 
 /** One side of the turn as it is drawn from where it stands itself, `at`: the seat's medal at `seat`, or the portrait. */
 export function turnStyle(pose: SeatPose, side: "medal" | "portrait", seat: { x: number; y: number }, at: { x: number; y: number; w: number }): { opacity: number; transform: Op[] } {
@@ -97,7 +97,7 @@ export function turnStyle(pose: SeatPose, side: "medal" | "portrait", seat: { x:
     transform: [
       { translateX: seat.x + pose.dx - at.x },
       { translateY: seat.y + pose.dy - at.y },
-      { perspective: at.w * TURN_PERSPECTIVE },
+      { perspective: at.w * FRAME_PERSPECTIVE },
       { rotateY: `${pose.turn}deg` },
       { scale: pose[side] },
     ],

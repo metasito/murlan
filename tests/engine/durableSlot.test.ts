@@ -186,6 +186,62 @@ test("a failed primary write is retried by the next, rotating the same previous 
   assert.equal(fake.data.get(BACKUP), "zero");
 });
 
+test("a run of failed changes is reported once, and the next run after a success is reported again", async () => {
+  const fake = fakeStorage();
+  let full = true;
+  const storage: SlotStorage = {
+    ...fake.storage,
+    setItem: async (key, value) => {
+      if (full) throw new Error("quota exceeded");
+      return fake.storage.setItem(key, value);
+    },
+  };
+  const slot = slotOf(storage);
+  let reports = 0;
+  const stop = slot.onFailure(() => {
+    reports++;
+    throw new Error("a listener's own fault");
+  });
+  const change = async (value: string, storageFull: boolean) => {
+    full = storageFull;
+    slot.write(value);
+    await slot.flush();
+    return reports;
+  };
+  assert.equal(await change("one", true), 1);
+  assert.equal(await change("two", true), 1, "the same run was reported twice");
+  assert.equal(await change("three", false), 1);
+  assert.equal(fake.data.get(PRIMARY), "three", "a listener's fault stopped the queue");
+  assert.equal(await change("four", true), 2, "a new run went unsaid");
+  await change("five", false);
+  stop();
+  assert.equal(await change("six", true), 2, "told after it stopped listening");
+});
+
+test("a refused discard is not reported, and leaves the next failed write to be", async () => {
+  const full = async () => {
+    throw new Error("storage unavailable");
+  };
+  const slot = slotOf({ ...fakeStorage({ [PRIMARY]: "one" }).storage, setItem: full, removeItem: full });
+  let reports = 0;
+  slot.onFailure(() => reports++);
+  slot.discard();
+  await slot.flush();
+  assert.equal(reports, 0, "a match left behind was said to be unsaved");
+  slot.write("two");
+  await slot.flush();
+  assert.equal(reports, 1);
+});
+
+test("a change refused to protect a newer build's document is not a failure", async () => {
+  const slot = slotOf(fakeStorage({ [PRIMARY]: "newer:doc" }).storage);
+  let reports = 0;
+  slot.onFailure(() => reports++);
+  slot.write("one");
+  await slot.flush();
+  assert.equal(reports, 0);
+});
+
 test("read waits for a queued write, so it never reports the state before it", async () => {
   const fake = fakeStorage();
   const slot = slotOf(fake.storage);

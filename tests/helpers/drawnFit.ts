@@ -53,7 +53,7 @@ export const HINT_PER_GLYPH = 0.5;
 
 const PRICED = new Set(Object.values(TEXT_METRICS.faces).flatMap((f) => Object.keys(f.advances)));
 const FALLBACK: Readonly<Record<string, number>> = TEXT_METRICS.fallbackEm;
-const WIDEST_EM = Math.max(...Object.values(TEXT_METRICS.faces).map((f) => f.widestGlyph / f.upem));
+const WIDEST_EM = Math.max(...(["regular", "bold"] as const).map((face) => TEXT_METRICS.faces[face].widestGlyph / TEXT_METRICS.faces[face].upem));
 const codepoint = (ch: string) => `U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`;
 
 /** How far short of the linear price the drawn words may fall: the price of each glyph no face holds. */

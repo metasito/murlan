@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { router, useIsFocused, type Href } from "expo-router";
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { actionSet, HomeActionButton } from "@/components/HomeAction";
 import { HomeBackdrop, backdropPictures } from "@/components/HomeBackdrop";
@@ -14,11 +14,12 @@ import { fitSize } from "@/components/nameFit";
 import { homeMenu, WAYS_TO_PLAY, type HomeAction, type HomeMode } from "@/components/homeMenuModel";
 import { HOME_MODES } from "@/components/homeModes";
 import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
-import { setOpeningRoom, useOpening } from "@/components/openingStage";
+import { setOpeningRoom, setOpeningStage, useOpening } from "@/components/openingStage";
 import { flownOut, flyPast, useStandsUnderPages } from "@/components/pageFlight";
 import { beatAt } from "@/components/parts/camera";
 import { Opening } from "@/components/rooms/Opening";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
+import { useRefusal } from "@/components/parts/useRefusal";
 import { useSettingsDoor } from "@/components/useSettingsDoor";
 import { keptDraft } from "@/components/rooms/flightPlan";
 import { lastWay } from "@/components/rooms/way";
@@ -37,6 +38,7 @@ import { A11yStatus, a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useChosenCloth } from "@/lib/cosmetics";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { clamp01 } from "@/lib/timeline/easing";
+import { event } from "@/lib/device/feedback";
 import { e2e } from "@/lib/e2eConfig";
 import { useFontScale, useOrientedWindow, useWholeWindow } from "@/lib/device/orientation";
 import { useDensity } from "@/lib/sharp";
@@ -44,6 +46,7 @@ import { resumeOrDiscard } from "@/lib/game/resumeOrDiscard";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
 import { fetchInTurn } from "@/lib/pictures";
+import { clipOverflow, webDeps } from "@/lib/platform";
 import { queryKey, useApi } from "@/lib/queries";
 import { holdsLiveTable } from "@/lib/tableHandles";
 import {
@@ -52,6 +55,7 @@ import {
   FontSize,
   Layer,
   Menu,
+  Motion,
   Radius,
   Spacing,
   TEXT_FIT_MIN_SCALE,
@@ -75,8 +79,9 @@ function useFriendRequestCount() {
 }
 
 /** No connection, or no answer from the server, said where the ways to play are, with the one that still works named. */
-function HomeOfflineNotice({ title, layout }: { title: string; layout: HomeLayout }) {
+function HomeOfflineNotice({ title, layout, refused }: { title: string; layout: HomeLayout; /** Counts the presses on a card it is the reason against. */ refused: number }) {
   const { t } = useTranslation();
+  const beats = useRefusal(refused);
   const body = t("offlineBanner.homeBody");
   const text = NOTICE_TEXT * Math.max(1, layout.k);
   const size = { fontSize: text, lineHeight: text * NOTICE_LEADING };
@@ -84,9 +89,11 @@ function HomeOfflineNotice({ title, layout }: { title: string; layout: HomeLayou
   return (
     <View testID="home-offline-banner" style={{ marginTop: Spacing.xxs, maxWidth: Math.min(w, Math.max(lineW * NOTICE_W, text * NOTICE_EMS)) }}>
       <A11yStatus label={`${title}. ${body}`} role="alert" />
-      <Text testID="home-offline-banner-body" style={[styles.noticeText, size]} {...a11yHidden()}>
-        <Text style={styles.noticeTitle}>{title}.</Text> {body}
-      </Text>
+      <Animated.View testID="home-offline-banner-beat" style={[styles.notice, beats]} {...a11yHidden()}>
+        <Text testID="home-offline-banner-body" style={[styles.noticeText, size]}>
+          <Text style={styles.noticeTitle}>{title}.</Text> {body}
+        </Text>
+      </Animated.View>
     </View>
   );
 }
@@ -241,7 +248,8 @@ export default function HomeScreen() {
   const deal = useOwnedValue(stage === "done" ? 1 : 0);
   useEffect(() => {
     if (stage === "reveal" && !reduceMotion) deal.set(withTiming(1, { duration: DEAL_MS, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
-    else if (stage !== "covered") deal.set(1);
+    // A hand half dealt deals itself out, whatever ended the opening.
+    else if (stage === "done" && deal.get() === 0) deal.set(1);
   }, [deal, reduceMotion, stage]);
   const [warm, setWarm] = useState(false);
   /** The front room has all it needs, so the ones behind may be drawn too. */
@@ -280,6 +288,7 @@ export default function HomeScreen() {
     const here = clamp01((deal.get() - ARRIVE_AFTER) / (1 - ARRIVE_AFTER));
     return { opacity: here, transform: [{ translateY: (1 - here) * ARRIVE_FROM }] };
   });
+  const [refused, setRefused] = useState(0);
   const [risen, setRisen] = useState<HomeMode | null>(null);
   const choose = (mode: HomeMode) => {
     setRisen(null);
@@ -289,6 +298,28 @@ export default function HomeScreen() {
     setRisen(mode);
     setChosen(mode);
   }, turn, useCovered(homeFocused));
+  const left = !!trip || !!passing || settingsVisible || !homeFocused;
+  /** 0 where home was left with the opening's logo still on its way: there is one logo, which goes, until the camera comes back. */
+  const ownLogo = useOwnedValue(1);
+  const leaveOpening = useCallback(() => {
+    if (stage !== "reveal") return;
+    ownLogo.set(0);
+    deal.set(withTiming(1, { duration: Motion.duration.tap, reduceMotion: ReduceMotion.Never }));
+    setOpeningStage("done");
+  }, [deal, ownLogo, stage]);
+  useEffect(() => {
+    if (left) leaveOpening();
+  }, [left, leaveOpening]);
+  useEffect(() => {
+    if (!left) ownLogo.set(1);
+  }, [left, ownLogo]);
+  useAnimatedReaction(
+    () => flight.heading.get() < 0,
+    (back) => {
+      if (back) ownLogo.set(1);
+    },
+    webDeps([flight, ownLogo])
+  );
   useStandsUnderPages(menu.front, flight);
   const leaveSettings = (to: "/rules" | "/tutorial" | "/auth") =>
     flownOut(() => {
@@ -298,7 +329,7 @@ export default function HomeScreen() {
   const logoGone = useAnimatedStyle(() => {
     const e = beatAt("home", flight.clock.get(), flight.heading.get());
     return {
-      opacity: stage === "done" ? 1 : 0,
+      opacity: stage === "done" ? ownLogo.get() : 0,
       transform: [{ translateX: -LOGO_OUT.x * width * e }, { translateY: -LOGO_OUT.y * height * e }, { rotate: `${-LOGO_OUT.turn * e}deg` }, ...evenly(1 + LOGO_OUT.grow * e)],
     };
   });
@@ -330,6 +361,7 @@ export default function HomeScreen() {
   const openPage = (to: Href) =>
     whenHome(() =>
       open(() => {
+        leaveOpening();
         // As a transition a page is made in slices, and what the camera goes past moves on meanwhile.
         const push = () => router.push(to, { inTransition: true });
         if (calm) push();
@@ -390,8 +422,13 @@ export default function HomeScreen() {
     if (action === mode && !actionNeedsAccount) enter(mode, true);
   };
 
+  const refuse = () => {
+    event([{ kind: "reject" }]);
+    setRefused((n) => n + 1);
+  };
+
   const underFront = offline ? (
-    <HomeOfflineNotice title={lost} layout={layout} />
+    <HomeOfflineNotice title={lost} layout={layout} refused={refused} />
   ) : menu.offersOwnRoom ? (
     <View style={[styles.wordKeys, { marginTop: layout.words.under }]}>
       {(!layout.landscape || layout.k > OWN_ROOM_FROM) && <WordKey testID="home-own-room" k={layout.k} text={t("home.ownRoom")} onPress={go.friends} />}
@@ -424,7 +461,7 @@ export default function HomeScreen() {
   const behind = trip?.mode ?? ready;
 
   return (
-    <View role="main" style={[styles.container, remembering && styles.unread]}>
+    <View role="main" style={[styles.container, clipOverflow, remembering && styles.unread]}>
       <HomeBackdrop mode={menu.front} turn={turn} warm={others && !offline} flight={flight} />
       <View testID="home-things" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <TallRoom by={tall} height={layout.links.y + linksTall + insets.bottom}>
@@ -440,6 +477,7 @@ export default function HomeScreen() {
         field={layout.cards}
         onChoose={(mode) => whenHome(() => choose(mode))}
         onTake={(mode) => whenHome(() => take(mode))}
+        onRefuse={refuse}
         onPlay={() => whenHome(act)}
       />
       <View testID="home-brand" style={styles.over}>
@@ -550,6 +588,7 @@ const styles = StyleSheet.create({
   },
   devBadgeText: { fontFamily: Font.small, fontSize: FontSize.xs, color: Colors.dangerInk },
 
+  notice: { transformOrigin: "left center" },
   noticeTitle: { fontFamily: Font.small, color: Menu.words },
   noticeText: { fontFamily: Font.textStrong, color: Menu.line },
   inviteLine: { flexDirection: "row", flexWrap: "wrap" },

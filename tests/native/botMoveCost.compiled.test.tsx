@@ -71,6 +71,7 @@ type Cost = {
   sideSeats: number;
   PileLayer: number;
   StraightHand: number;
+  hand: number;
   Svg: number;
   art: number;
 };
@@ -103,7 +104,9 @@ async function costPerMove(): Promise<Cost[]> {
     // Each thrown card is drawn on the pile and, small, in the bar.
     const resized = (prev.currentTurnIndex === 0) !== (s.currentTurnIndex === 0);
     const art = 2 * thrown + (resized ? Math.max(prev.players[0].hand.length, s.players[0].hand.length) : 0);
-    costs.push({ commits, topSeat, sideSeats, PileLayer, StraightHand, Svg, art });
+    // The hand draws a change as it comes and again as its row follows (`useLaidHand`): the move, and with cards of its own gone the selection.
+    const hand = prev.players[0].hand.length === s.players[0].hand.length ? 2 : 4;
+    costs.push({ commits, topSeat, sideSeats, PileLayer, StraightHand, hand, Svg, art });
     prev = s;
   }
   await view.unmount();
@@ -141,7 +144,7 @@ describe('one bot move', () => {
     expect(costs).toHaveLength(MOVES);
     expect(most(costs, 'commits')).toBeGreaterThanOrEqual(3);
     expect(most(costs, 'PileLayer')).toBeGreaterThanOrEqual(2);
-    expect(total(costs, 'StraightHand')).toBeLessThanOrEqual(commits / 2);
+    expect(costs.filter((c) => c.StraightHand > c.hand)).toEqual([]);
     expect(total(costs, 'PileLayer')).toBeLessThan(commits);
     expect(total(costs, 'topSeat')).toBeGreaterThan(0);
     expect(most(costs, 'topSeat')).toBeLessThanOrEqual(2);

@@ -29,7 +29,9 @@ THREAD = {"long": 1.9, "thick": 0.32, "nap": 0.3, "strength": 0.019}
 REST, REACH, LOCAL, DEEPER = .46, .6, 1.45, .13
 WHITE = np.array([255, 243, 222], "f4") / 255
 #: Pixels to a unit of a lamp's shade.
-SHADE_PX = .75
+SHADE_PX = 1
+#: How soft every edge of a shade is, in units: no finer than half its pixels can hold, so that it may be drawn over any number of them.
+SOFT = 4
 
 lin = lambda x: np.where(x <= 0.04045, x / 12.92, ((np.maximum(x, 0) + 0.055) / 1.055) ** 2.4)
 srgb = lambda x: np.where(x <= 0.0031308, x * 12.92, 1.055 * np.maximum(x, 0) ** (1 / 2.4) - 0.055)
@@ -120,7 +122,8 @@ def shade(lamp):
     # A shadow is where far less comes than comes round about.
     about = blurred(y, 24, 24)
     cast = np.clip(1 - y / np.maximum(about, 1e-4) * 1.6, 0, 1) * np.clip(about / .06, 0, 1) * read("light", "mask")[..., 0]
-    return REST * (1 - lit) + DEEPER * cast
+    pad = SOFT * 8
+    return blurred(np.pad(REST * (1 - lit) + DEEPER * cast, pad, mode="edge"), SOFT * 2, SOFT * 2)[pad:-pad, pad:-pad]
 
 
 def write_alpha(alpha, colour, path, size):

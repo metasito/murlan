@@ -148,6 +148,25 @@ test("an open settings sheet keeps the table's keys from the table", async ({ pa
   expect(await inHand(page)).toBe(false);
 });
 
+test("the menu, closed or left by the question it asks, gives focus back to its key", async ({ page, baseURL }) => {
+  await open(page, baseURL!, mustPass());
+  const menu = page.getByRole("button", { name: copy["gameTable.settingsA11yLabel"] });
+  await page.keyboard.press("Tab");
+  await menu.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await page.getByTestId("settings-exit").focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => focused(page)).toBe("confirm-cancel");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(menu).toBeFocused();
+});
+
 test("a round finished from the keyboard puts focus on its result", async ({ page, baseURL }) => {
   await open(page, baseURL!, seats({ holding: [["K_clubs"], THEIRS] }));
   for (const key of ["ArrowRight", "Space", "Enter"]) await page.keyboard.press(key);

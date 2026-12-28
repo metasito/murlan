@@ -24,6 +24,8 @@ import { a11yHidden } from "@/lib/a11y";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import type { UiFeedbackKind } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
+import { useScreenKeys } from "@/components/useScreenKeys";
+import { clipOverflow } from "@/lib/platform";
 import { useInFront } from "@/lib/useInFront";
 import { Enamel, Font, FontSize, IconSize, Menu, Spacing, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { along, mix } from "@/lib/timeline/easing";
@@ -39,8 +41,6 @@ export interface StageLayout {
 /** The one button of a room. */
 export interface StageAction {
   text: string;
-  /** Of the text, where the button is too narrow for all of it on one line. */
-  short?: string;
   /** Spoken instead of the text, which is part of it. */
   label?: string;
   hint?: string;
@@ -114,14 +114,13 @@ export interface ActionWas {
 }
 
 function Action({ action, was, flight, room, crossed }: { action: StageAction; was: ActionWas | null; flight: Flight | null; room: StageLayout; crossed: boolean }) {
-  const { label, hint, tone, disabled = false, feedback, testID, onPress } = action;
+  const { text, label, hint, tone, disabled = false, feedback, testID, onPress } = action;
   const from = homeLayout(useOrientedWindow(), useSafeAreaInsets()).action;
   const { action: to, k } = room;
   const arc = 16 * k;
   const large = Math.max(1, k);
   const inside = to.w / large - ENDS;
   const onOne = (words: string, size: number) => words.length * KEY_LETTER * size <= inside;
-  const text = action.short && !onOne(action.text, FontSize.xl) ? action.short : action.text;
   const step = keyStep(text, inside, FontSize.xl);
   const size = step * large;
   const gone = useLeft();
@@ -139,7 +138,7 @@ function Action({ action, was, flight, room, crossed }: { action: StageAction; w
   const before = useAnimatedStyle(() => ({ opacity: flight ? 1 - along(beatAt("action", flight.clock.get(), flight.heading.get()), 0.325, 0.45) : 0 }));
   return (
     <Animated.View style={[styles.action, box]}>
-      <GoldButton text={text} size={size} k={k} label={label ?? action.text} hint={hint} tone={tone} onPress={onPress} disabled={disabled} feedback={feedback} testID={testID} style={styles.fill}>
+      <GoldButton text={text} size={size} k={k} label={label ?? text} hint={hint} tone={tone} onPress={onPress} disabled={disabled} feedback={feedback} testID={testID} style={styles.fill}>
         <Animated.View style={[{ maxWidth: inside * large }, now]}>
           <GoldText text={text} size={size} lines={onOne(text, step) ? 1 : 2} color={Enamel[disabled ? "off" : (tone ?? "gold")].ink} />
         </Animated.View>
@@ -187,11 +186,12 @@ export function RoomStage({
   const height = roomWindow(window).height * useTextRoom();
   const tall = height / window.height;
   useStandsUnderPages(flight ? null : mode, null);
+  useScreenKeys(onBack, useInFront() && !flight);
   return (
     <RoomModeProvider mode={mode}>
       <FlightProvider value={flight}>
         <LeavingProvider mode={mode} stands={!flight && tall === 1}>
-        <View style={styles.wholeRoom}>
+        <View style={[styles.wholeRoom, clipOverflow]}>
           {flight ? <Opening mode={mode} flight={flight} /> : <Room mode={mode} />}
           <RoomThings>
           <TallRoom by={tall} height={height}>

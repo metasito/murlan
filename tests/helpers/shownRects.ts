@@ -1,20 +1,18 @@
 // What comes up over the resting table, in window points as it is drawn at its largest: what a seat says,
-// its reaction, its held hand at its widest, a chosen card and the open tray. `tableRects` names the rest.
-//
-// JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
+// its held hand at its widest, a chosen card and the open tray. `tableRects` names the rest.
 
-import { handCardSize } from "./cardFaceModel.ts";
-import { fanCorners, REST, type HandPose } from "./fanGeometry.ts";
-import { aligned } from "./flexAlign.ts";
-import { layoutHandRow } from "./handLayout.ts";
-import { PHRASE_TAIL, phrasePlace, reactionPlace } from "./phrasePlaces.ts";
-import { phraseSet } from "./phraseSet.ts";
-import type { FlyDirection, OpponentSide } from "./seatLayout.ts";
-import { faceWordsWidth, type NoticeLocale } from "./table/noticeWidth.ts";
-import type { Rect, TableLayout, TableStage } from "./tableLayout.ts";
-import { trayPlace } from "./trayPlace.ts";
-import { SUPPORTED_LOCALES, translate } from "../shared/i18n.ts";
-import { PHRASES, type Phrase } from "../shared/reactions.ts";
+import { handCardSize } from "../../components/cardFaceModel.ts";
+import { fanCorners, REST, type HandPose } from "../../components/fanGeometry.ts";
+import { aligned } from "../../components/flexAlign.ts";
+import { layoutHandRow } from "../../components/handLayout.ts";
+import { PHRASE_TAIL, phrasePlace } from "../../components/phrasePlaces.ts";
+import { phraseSet } from "../../components/phraseSet.ts";
+import type { FlyDirection, OpponentSide } from "../../components/seatLayout.ts";
+import { faceWordsWidth, type NoticeLocale } from "../../components/table/noticeWidth.ts";
+import type { Rect, TableLayout, TableStage } from "../../components/tableLayout.ts";
+import { trayPlace } from "../../components/trayPlace.ts";
+import { SUPPORTED_LOCALES, translate } from "../../shared/i18n.ts";
+import { PHRASES, type Phrase } from "../../shared/reactions.ts";
 
 function cover(points: readonly (readonly [number, number])[]): Rect {
   const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
@@ -53,12 +51,6 @@ export function phraseRect(layout: TableLayout, dir: FlyDirection, stage: TableS
   const { tail } = phrasePlace(layout, dir, stage, watching);
   const all = around(SUPPORTED_LOCALES.flatMap((locale) => PHRASES.map((phrase) => phraseBubble(layout, dir, stage, phrase, locale, { watching }).box)));
   return { ...all, x: all.x - (tail === "left" ? PHRASE_TAIL : 0), w: all.w + (tail ? PHRASE_TAIL : 0) };
-}
-
-/** A seat's reaction as it stands. */
-export function reactionRect(layout: TableLayout, dir: FlyDirection, stage: TableStage = "play", stand?: Rect): Rect {
-  const { x, y, size } = reactionPlace(layout, dir, stage, false, stand);
-  return { x, y, w: size, h: size };
 }
 
 const POSES: readonly HandPose[] = [REST, { lift: 1, low: 0 }, { lift: 0, low: 1 }];

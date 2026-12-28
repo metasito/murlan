@@ -183,6 +183,7 @@ describe('cardItemPropsEqual compares every prop it is given', () => {
     giveable: [false, true],
     hint: ['give this card', 'play this card'],
     isStartCard: [false, true],
+    opens: [false, true],
     a11yActions: [[{ name: 'left' }], [{ name: 'right' }]],
     onMove: [fn, () => {}],
     onDrawn: [fn, () => {}],

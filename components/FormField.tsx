@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Platform, Pressable, TextInput, type TextInputI
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { fitSize, nameWidth } from "@/components/nameFit";
+import { notePlace } from "@/components/parts/press";
 import { useShake } from "@/components/parts/useShake";
 import { useOnSlab } from "@/components/Panel";
 import { a11yHidden, a11yState } from "@/lib/a11y";
@@ -174,15 +175,6 @@ export function EmailInput({ value, style, ref, ...input }: Omit<TextInputProps,
   );
 }
 
-/** The fields of a form, one under the other, or `across` two to a line where the window is low. */
-export function FormRow({ across = false, children }: { across?: boolean; children: ReactNode }) {
-  return (
-    <View style={across ? styles.across : styles.down}>
-      {React.Children.map(children, (field) => field && <View style={across && styles.share}>{field}</View>)}
-    </View>
-  );
-}
-
 /** Why the server refused the field above it, or the one it stands `inside`. */
 export function FieldError({ text, testID = "field-error", inside = false }: { text: string; testID?: string; inside?: boolean }) {
   const onSlab = useOnSlab();
@@ -233,6 +225,7 @@ export function FormLink({ label, onPress, disabled = false, busyLabel }: {
 }) {
   return (
     <Pressable
+      onPressIn={notePlace}
       onPress={() => {
         uiFeedback("light");
         onPress();
@@ -247,8 +240,6 @@ export function FormLink({ label, onPress, disabled = false, busyLabel }: {
   );
 }
 
-/** Less than half, for the gap between two; one left over takes the whole line. */
-const TWO_ACROSS = "42%";
 /** One step above the touch floor: a form row is typed into, not just tapped. */
 const FIELD_H = 52;
 const TYPED_LEADING = 1.3;
@@ -287,9 +278,6 @@ export const fieldStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   field: { gap: Spacing.slim },
-  across: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: Spacing.sm },
-  down: { gap: Spacing.sm },
-  share: { flexGrow: 1, flexBasis: TWO_ACROSS },
   label: { position: "absolute", left: TEXT_INSET, top: LABEL_TOP, maxWidth: LABEL_MOST, pointerEvents: "none", transformOrigin: "left center" },
   labelWords: { fontFamily: Font.small, fontSize: FontSize.sm, lineHeight: LABEL_H, color: Colors.textMuted },
   row: {

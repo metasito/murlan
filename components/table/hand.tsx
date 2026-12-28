@@ -38,6 +38,7 @@ import { clipOverflow, webDeps } from "@/lib/platform";
 import { dealEase, handDealArc, handTurn, handTurnMs } from "@/components/table/dealPose";
 import { useCloth } from "@/components/table/cloth";
 import { CARD_BACK_H, CARD_BACK_W, CARD_H, CARD_W, cardRadius, FIELD_SCALE, handCardSize, type HandCardSize } from "@/components/cardFaceModel";
+import { CardMark } from "@/components/CardMark";
 import type { CardFrom } from "@/components/flightPose";
 import { readHandArrival } from "@/components/table/exchangeModel";
 import type { ExchangeStages } from "@/components/table/exchangeModel";
@@ -192,6 +193,8 @@ interface CardItemProps {
    * sort it last (#757).
    */
   isStartCard: boolean;
+  /** Marked as the one the opening play must hold, until it is chosen: `isStartCard`, once the deal is down. */
+  opens: boolean;
   /** The drag's discrete equivalents, for assistive technology (WCAG 2.5.7). */
   a11yActions?: { name: string; label?: string }[];
   /** Bound to this card's own id, the way `onPress` is. */
@@ -270,6 +273,7 @@ function CardItemBase({
   disabled,
   zIndex,
   isStartCard,
+  opens,
   faceDown = false,
   giveable,
   hint,
@@ -583,6 +587,7 @@ function CardItemBase({
           style={[handStyles.receivedEdge, { bottom: -tail, borderRadius: cardRadius(cardW) }]}
         />
       )}
+      {opens && !isSelected && !held && <CardMark testID="hand-opens" scale={size.scale} tail={tail} />}
       {unlit && <View testID="hand-unlit" pointerEvents="none" style={[handStyles.unlit, { bottom: -tail, borderRadius: cardRadius(cardW) }]} />}
       {giveable === false && (
         <RoomShade style={[{ bottom: -tail, borderRadius: cardRadius(cardW) }, veilStyle]} />
@@ -722,6 +727,7 @@ export const StraightHand = React.memo(function StraightHand({
   refuseHint,
   onReorder: askedReorder,
   play: askedPlay,
+  onCardHeld,
   arrivingIndex,
   descendingId,
   receivedId,
@@ -775,6 +781,8 @@ export const StraightHand = React.memo(function StraightHand({
   onReorder?: (moved: string | readonly string[], to: number) => void;
   /** Absent where a drag plays nothing. */
   play?: HandPlay;
+  /** `HandRow`'s. */
+  onCardHeld?: () => void;
   /**
    * The slot a card still in flight is coming to. The row steps for the hand
    * *including* it and holds that slot empty, so the card lands in a space
@@ -891,6 +899,9 @@ export const StraightHand = React.memo(function StraightHand({
   const ids = useMemo(() => cards.map((c) => c.id), [cards]);
   const gapAt = held?.gapAt ?? null;
   const heldIds = held?.ids;
+  useEffect(() => {
+    if (heldIds !== undefined) onCardHeld?.();
+  }, [heldIds, onCardHeld]);
   const outIds = gapAt === null ? undefined : heldIds;
   const row = useMemo(
     () => layoutHandRow({ ids, arriving: arrivingIndex, held: outIds, size: full, roomW, availW, ceiling, raise }),
@@ -1132,6 +1143,7 @@ export const StraightHand = React.memo(function StraightHand({
           faceDown={faceDown}
           zIndex={slot}
           isStartCard={card.id === startCardId}
+          opens={card.id === startCardId && deal === undefined}
         />
         );
       })}

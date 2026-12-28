@@ -20,11 +20,13 @@ const SAID = (wait = 0) => withTiming(TURN_WORD_MS, { duration: wait + TURN_WORD
  * "Your turn" on the cloth between the pile and the hand as the turn comes, gone after a second, and
  * once more where half the clock passes untouched. It lies under every card, and is gone while a chosen one would cover it.
  */
-export function YourTurn({ at, scale, turn, taken, afterMs, clock, timed, touched, chosen, refused }: {
+export function YourTurn({ at, scale, turn, stuck, taken, afterMs, clock, timed, touched, chosen, refused }: {
   at: WordPlace;
   scale: number;
   /** Names the viewer's turn, null while it is not theirs to play. */
   turn: string | null;
+  /** Nothing in the hand answers the pile, and the words say that instead. */
+  stuck: boolean;
   /** A label stands in the place now: the words wait until it has faded out. */
   taken: boolean;
   /** What else has the place first. */
@@ -89,7 +91,7 @@ export function YourTurn({ at, scale, turn, taken, afterMs, clock, timed, touche
     <View testID="your-turn" pointerEvents="none" {...a11yHidden()} style={[styles.at, { top: at.y, height: at.h }]}>
       <Animated.View style={style}>
         <ClothWord mine numberOfLines={1} scale={scale} height={at.h}>
-          {t("gameShared.yourTurn")}
+          {t(stuck ? "gameTable.nothingToPlay" : "gameShared.yourTurn")}
         </ClothWord>
       </Animated.View>
     </View>

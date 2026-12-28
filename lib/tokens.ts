@@ -40,7 +40,6 @@ const BRIGHT_SIDE = '#B98600';
 const ON_BRIGHT = '#0C0C10';
 const IVORY = '#F6F2EC';
 const INK = '#12131B';
-/** The chosen one of several: gold is kept for what to do now. */
 const SURFACE = '#1D1F2C';
 const SUCCESS = '#4CAF50';
 // White words clear body contrast on this; on the menu's own red (`Menu.mark`) they do not.
@@ -450,8 +449,6 @@ export const Menu = {
     offline:     ['#A62D21', '#771A12'],
     passAndPlay: ['#1F6758', '#0F493C'],
   },
-  /** How much of `shade` lies over a room behind a screen's words. */
-  quiet: 0.3,
   /** What a screen's room looks like along its lower edge, for a list to fade into. */
   foot: { online: '#040E3D', friends: '#2D0216', offline: '#280402', passAndPlay: '#02201C' },
   /** How much of that lies over the whole of its cloth, where white words need it. */

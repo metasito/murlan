@@ -37,7 +37,7 @@ export function underDeadline(table: TableKind, action: TurnAction, bot: boolean
 
 export const BOT_THINK_MS = 1200;
 
-/** A bot's think while the round is `playingOut`, by what it follows; `moment` is a bomb, a royal straight or a hand emptied. */
+/** A bot's think while the round is `playingOut`, by what it follows; `moment` is a hand emptied. */
 export const PLAYING_OUT_THINK_MS = { play: 100, pass: 100, trickClosed: 450, moment: 500 } as const;
 
 /** docs/GAME-RULES.md § Decisions, "The turn clock": the offline player's own choice of how long the turns `TURN_POLICY` times there run. */
@@ -94,11 +94,23 @@ export function playingOut(state: GameState, table: TableKind, isBot: (seat: num
   return table === "offline" && humans.length > 0 && humans.every((p) => p.hand.length === 0);
 }
 
-function playingOutThinkMs({ lastMove, lastPlayedCombination, players }: GameState): number {
+type Moved = Pick<GameState, "players" | "lastMove" | "lastPlayedCombination">;
+
+function playingOutThinkMs({ lastMove, players }: Moved): number {
   if (lastMove.kind === "pass") return PLAYING_OUT_THINK_MS[lastMove.closedTrick ? "trickClosed" : "pass"];
   const emptied = "seat" in lastMove && players[lastMove.seat]?.hand.length === 0;
-  return PLAYING_OUT_THINK_MS[emptied || (lastPlayedCombination && isBombOrRoyal(lastPlayedCombination)) ? "moment" : "play"];
+  return PLAYING_OUT_THINK_MS[emptied ? "moment" : "play"];
 }
+
+/** A bomb or a royal straight costs the bot after it one more `BOT_THINK_MS` at either pace: the table's word on it clears within that (tests/engine/turnSchedule.test.ts). */
+function botThinkMs(state: Moved, quick: boolean): number {
+  const { lastMove, lastPlayedCombination } = state;
+  const named = lastMove.kind === "play" && lastPlayedCombination !== null && isBombOrRoyal(lastPlayedCombination);
+  return (quick ? playingOutThinkMs(state) : BOT_THINK_MS) + (named ? BOT_THINK_MS : 0);
+}
+
+/** How long a turn met by the viewer's standing pass is left on the table before it passes: a bot's beat, so the table keeps its pace. */
+export const standingPassMs = (state: Moved): number => botThinkMs(state, false);
 
 function humanGates(state: GameState, table: TableKind, isBot: (seat: number) => boolean): readonly Gate[] {
   const opening: readonly Gate[] = openingIsPending(state) ? ["opening"] : NO_GATES;
@@ -148,7 +160,7 @@ export function turnSchedule(state: GameState, table: TableKind, isBot: (seat: n
     action,
     gates: bot ? tableGates(state, quick) : humanGates(state, table, isBot),
     timed: underDeadline(table, action, bot) && (table === "online" || (offlineClock !== undefined && offlineTurnSeconds(offlineClock) !== null)),
-    thinkMs: bot && policy.thinks ? (quick ? playingOutThinkMs(state) : BOT_THINK_MS) : 0,
+    thinkMs: bot && policy.thinks ? botThinkMs(state, quick) : 0,
     menuHolds: MENU_HOLDS[table],
   };
 }

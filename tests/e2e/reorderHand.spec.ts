@@ -118,6 +118,21 @@ test.describe("arranging your own hand", () => {
     expect(labels(await handRow(page))).toEqual(labels(after));
   });
 
+  test("a drag that starts beside the cards selects no words on the table", async ({ page, baseURL }) => {
+    await page.setViewportSize(VIEWPORT);
+    await openSeededGame(page, baseURL!, 4);
+    await page.locator(TABLE).waitFor({ timeout: 30_000 });
+    await atRest(page, HAND);
+    const [first] = await handRow(page);
+    await page.mouse.move(first.x, 200);
+    await page.mouse.down();
+    for (const [x, y] of [[VIEWPORT.width - 10, 200], [VIEWPORT.width - 10, VIEWPORT.height - 5], [5, VIEWPORT.height - 5], [5, 5]]) {
+      await page.mouse.move(x, y, { steps: 5 });
+      expect(await page.evaluate(() => getSelection()?.toString()), `dragged to ${x}, ${y}`).toBe("");
+    }
+    await page.mouse.up();
+  });
+
   test("a dropped card goes straight from the finger to its new place, on the turn and off it", async ({ browser, baseURL }) => {
     test.setTimeout(150_000);
     for (const turn of [0, 1]) {

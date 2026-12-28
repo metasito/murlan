@@ -43,24 +43,32 @@ function OpeningStageView() {
   const mark = useOwnedValue(1);
   const still = useAnimatedStyle(() => ({ opacity: mark.get() }));
 
-  const uncovered = () => {
+  // As it was when the film began: a logo already on its way would turn back over the screen the player went to.
+  const [flies, setFlies] = useState(home);
+  const ending = useRef(false);
+
+  const uncovered = (sounds: boolean) => {
     setGone(true);
-    if (home && !reduceMotion) event([{ kind: "opening" }]);
+    if (sounds && home && !reduceMotion) event([{ kind: "opening" }]);
   };
   /** Never at once: home draws its own logo a frame after it is told to, and there would be none till then. */
-  const fadeAway = (duration: number) =>
+  const fadeAway = (duration: number, sounds: boolean) =>
     shown.set(
       withTiming(0, { duration, reduceMotion: ReduceMotion.Never }, (faded) => {
-        if (faded) scheduleOnRN(uncovered);
+        if (faded) scheduleOnRN(uncovered, sounds);
       })
     );
-  const leave = () => {
+  /** `stays`: the player is on home, and not on the way to another screen. */
+  const leave = (stays: boolean) => {
+    if (ending.current) return;
+    ending.current = true;
+    if (stage === "covered") setFlies(false);
     setOpeningStage("done");
     // The logo first, so it is never seen over the screen that comes up.
     mark.set(
       withTiming(0, { duration: Motion.duration.tap, reduceMotion: ReduceMotion.Never }, (finished) => {
         if (!finished) return;
-        scheduleOnRN(fadeAway, Motion.duration.shift);
+        scheduleOnRN(fadeAway, Motion.duration.shift, stays);
       })
     );
   };
@@ -69,17 +77,17 @@ function OpeningStageView() {
     latest.current = leave;
   });
 
-  // A press on home while the logo is still on its way there: it does not follow the player to the next screen.
-  const leftHome = !home && stage !== "done";
+  // Home says `done` as its camera sets off (app/index.tsx), long before the route changes.
+  const leftHome = !home || stage === "done";
   useEffect(() => {
-    if (leftHome) latest.current();
+    if (leftHome) latest.current(false);
   }, [leftHome]);
 
   const deadline = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
     let live = true;
     const giveUp = () => {
-      if (live) latest.current();
+      if (live) latest.current(true);
       live = false;
     };
     deadline.current = setTimeout(giveUp, LOAD_MS);
@@ -94,13 +102,13 @@ function OpeningStageView() {
     };
   }, []);
   useEffect(() => {
-    if (ready && reduceMotion) latest.current();
+    if (ready && reduceMotion) latest.current(true);
   }, [ready, reduceMotion]);
 
   const covered = stage === "covered";
   useEffect(() => {
     if (Platform.OS !== "web" || !covered) return;
-    const skip = () => latest.current();
+    const skip = () => latest.current(true);
     window.addEventListener("keydown", skip);
     return () => window.removeEventListener("keydown", skip);
   }, [covered]);
@@ -111,7 +119,7 @@ function OpeningStageView() {
       testID="opening"
       pointerEvents={covered ? "auto" : "none"}
       onStartShouldSetResponder={() => true}
-      onResponderRelease={leave}
+      onResponderRelease={() => leave(true)}
       style={[styles.whole, fade]}
       {...a11yHidden()}
     >
@@ -128,7 +136,7 @@ function OpeningStageView() {
         <film.Film
           whole={film.whole}
           standing={STANDING}
-          flies={home}
+          flies={flies}
           mark={mark}
           room={room}
           layout={layout}
@@ -140,8 +148,10 @@ function OpeningStageView() {
             if (stage === "covered") setOpeningStage("reveal");
           }}
           onEnd={() => {
+            if (ending.current) return;
+            ending.current = true;
             setOpeningStage("done");
-            fadeAway(Motion.duration.flash);
+            fadeAway(Motion.duration.flash, true);
           }}
         />
       )}

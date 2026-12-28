@@ -12,8 +12,9 @@
 // that is neither counted nor translated.
 import { describe, it, expect } from '@jest/globals';
 import React from 'react';
-import { screen, render } from '@testing-library/react-native';
-import { StraightHand } from '@/components/table/hand';
+import { screen, render, within } from '@testing-library/react-native';
+import { makeMutable } from 'react-native-reanimated';
+import { StraightHand, type HandDeal } from '@/components/table/hand';
 import type { Card } from '@/lib/game/gameEngine';
 import { stillSelection, storeOf } from './tapHelpers';
 
@@ -23,11 +24,12 @@ const HAND: Card[] = [
   { id: 'c-9s', rank: '9', suit: 'spades' },
 ] as Card[];
 
-function renderHand(startCardId?: string) {
+function renderHand(startCardId?: string, { chosen = [], deal }: { chosen?: string[]; deal?: HandDeal } = {}) {
   return render(
     <StraightHand ceiling={Infinity}
+      deal={deal}
       cards={HAND}
-      store={storeOf()}
+      store={storeOf(chosen)}
       selection={stillSelection()}
       onActivate={() => {}}
       disabled={false}
@@ -44,6 +46,20 @@ describe('the card the opening play must include', () => {
 
     expect(screen.getAllByTestId('card-start')).toHaveLength(1);
     await r.unmount();
+  });
+
+  it('is marked for the player in its own place, once dealt and until it is chosen', async () => {
+    const marks = () => screen.queryAllByTestId('hand-opens', { includeHiddenElements: true });
+    const r = await renderHand('c-4d');
+    expect(marks()).toHaveLength(1);
+    expect(within(screen.getByTestId('hand-card-c-4d', { includeHiddenElements: true })).queryByTestId('hand-opens', { includeHiddenElements: true })).toBeTruthy();
+    await r.unmount();
+
+    for (const over of [{ chosen: ['c-4d'] }, { deal: { offsetMs: 0, clock: makeMutable(0), pile: { dx: 0, dy: 0 }, onDealt: () => {} } }]) {
+      const other = await renderHand('c-4d', over);
+      expect(marks()).toHaveLength(0);
+      await other.unmount();
+    }
   });
 
   it('marks no card when nothing has to open', async () => {

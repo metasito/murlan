@@ -4,7 +4,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { phrasePlace, reactionPlace } from "../../components/phrasePlaces.ts";
-import { chosenRect, heldRect, phraseBubble, phraseRect, trayRect } from "../../components/shownRects.ts";
+import { chosenRect, heldRect, phraseBubble, phraseRect, trayRect } from "../helpers/shownRects.ts";
 import { CARD_W, INDEX_W } from "../../components/cardFaceModel.ts";
 import { chosenLift } from "../../components/handLayout.ts";
 import type { FlyDirection } from "../../components/seatLayout.ts";

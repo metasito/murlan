@@ -6,7 +6,7 @@ Regenerate with `node scripts/bundle-report.mjs > docs/BUNDLE.md` after adding/r
 
 ## Assets (`assets/`)
 
-Total: **15.09 MB** across 400 files.
+Total: **15.02 MB** across 400 files.
 
 | File | Size |
 |---|---|
@@ -73,7 +73,6 @@ Total: **15.09 MB** across 400 files.
 | assets/images/home/large/room_bots.webp | 49.6 KB |
 | assets/images/home/large/room_friends.webp | 48.3 KB |
 | assets/images/room/large/bot_topper.webp | 48.3 KB |
-| assets/images/table/lamp_top.webp | 48.3 KB |
 | assets/images/home/large/object_online.webp | 47.9 KB |
 | assets/images/room/large/person_nightcap.webp | 47.3 KB |
 | assets/images/room/large/person_cone.webp | 47.1 KB |
@@ -81,7 +80,6 @@ Total: **15.09 MB** across 400 files.
 | assets/images/room/bots_tall.webp | 46.4 KB |
 | assets/images/room/large/bot_cone.webp | 46.3 KB |
 | assets/images/room/friends_tall.webp | 46.0 KB |
-| assets/images/table/lamp_left.webp | 45.3 KB |
 | assets/images/table/royal_sq.webp | 45.3 KB |
 | assets/images/home/large/front_passAndPlay.webp | 43.9 KB |
 | assets/images/android-icon-background.png | 43.2 KB |
@@ -132,7 +130,6 @@ Total: **15.09 MB** across 400 files.
 | assets/sounds/clock_running_out.mp3 | 31.8 KB |
 | assets/images/table/cloth_blu.webp | 31.5 KB |
 | assets/images/home/large/object_bots_head.webp | 31.5 KB |
-| assets/images/table/lamp_hand.webp | 31.3 KB |
 | assets/images/table/run_it10.webp | 31.3 KB |
 | assets/images/table/run_sq13.webp | 31.3 KB |
 | assets/images/table/cloth_bordeaux.webp | 31.1 KB |
@@ -150,7 +147,9 @@ Total: **15.09 MB** across 400 files.
 | assets/images/table/run_it11.webp | 27.4 KB |
 | assets/images/table/bomb_sq.webp | 26.1 KB |
 | assets/images/home/room_online.webp | 24.4 KB |
+| assets/images/table/lamp_left.webp | 23.5 KB |
 | assets/images/table/bomb_it.webp | 23.2 KB |
+| assets/images/table/lamp_top.webp | 22.4 KB |
 | assets/images/table/won_sq.webp | 21.5 KB |
 | assets/images/table/large/person_crown.webp | 20.3 KB |
 | assets/images/table/large/person_horns.webp | 20.2 KB |
@@ -164,6 +163,7 @@ Total: **15.09 MB** across 400 files.
 | assets/images/table/bomb_en.webp | 18.9 KB |
 | assets/images/table/large/lit_person_horns_right.webp | 18.6 KB |
 | assets/images/cards/large/back_smeraldo.webp | 18.4 KB |
+| assets/images/table/lamp_hand.webp | 18.3 KB |
 | assets/images/cards/large/back_inchiostro.webp | 18.2 KB |
 | assets/images/cards/large/back_zaffiro.webp | 18.2 KB |
 | assets/images/table/large/lit_person_horns_left.webp | 18.1 KB |
@@ -232,27 +232,27 @@ Total: **15.09 MB** across 400 files.
 | assets/images/android-icon-monochrome.png | 11.3 KB |
 | assets/images/medals/last4.webp | 11.2 KB |
 | assets/sounds/round_lost.mp3 | 11.0 KB |
-| assets/images/table/sample_rosso.webp | 10.3 KB |
 | assets/sounds/run_long.mp3 | 10.1 KB |
 | assets/images/table/person_crown.webp | 9.9 KB |
+| assets/images/table/sample_rosso.webp | 9.8 KB |
 | assets/images/table/person_horns.webp | 9.7 KB |
-| assets/images/table/sample_blu.webp | 9.7 KB |
 | assets/images/table/bust_right.webp | 9.6 KB |
 | assets/images/reactions/shock.webp | 9.5 KB |
 | assets/images/table/bust_top.webp | 9.5 KB |
 | assets/images/table/run_8.webp | 9.5 KB |
 | assets/images/room/suit_club.webp | 9.4 KB |
-| assets/images/table/sample_bordeaux.webp | 9.4 KB |
-| assets/images/table/sample_petrolio.webp | 9.3 KB |
-| assets/images/table/sample_verde.webp | 9.3 KB |
 | assets/images/reactions/bomb.webp | 9.2 KB |
 | assets/images/reactions/clown.webp | 9.2 KB |
+| assets/images/table/sample_blu.webp | 9.1 KB |
 | assets/images/table/lit_person_crown_right.webp | 9.1 KB |
 | assets/images/table/lit_person_crown_left.webp | 9.0 KB |
+| assets/images/table/sample_verde.webp | 8.9 KB |
 | assets/images/table/lit_bot_crown_right.webp | 8.9 KB |
 | assets/sounds/turn.mp3 | 8.9 KB |
 | assets/images/table/lit_bot_crown_left.webp | 8.9 KB |
 | assets/images/cards/faces/10_of_clubs_green.webp | 8.8 KB |
+| assets/images/table/sample_petrolio.webp | 8.8 KB |
+| assets/images/table/sample_bordeaux.webp | 8.8 KB |
 | assets/images/table/run_9.webp | 8.8 KB |
 | assets/images/cards/faces/king_of_clubs.webp | 8.8 KB |
 | assets/images/cards/faces/joker_colored.webp | 8.7 KB |
@@ -274,7 +274,6 @@ Total: **15.09 MB** across 400 files.
 | assets/images/room/suit_spade.webp | 8.2 KB |
 | assets/images/cards/faces/jack_of_diamonds_blue.webp | 8.2 KB |
 | assets/images/table/lit_bot_horns_right.webp | 8.2 KB |
-| assets/images/table/sample_notte.webp | 8.1 KB |
 | assets/images/cards/faces/king_of_spades.webp | 8.1 KB |
 | assets/images/cards/faces/10_of_hearts.webp | 8.1 KB |
 | assets/images/cards/faces/joker_bw.webp | 8.0 KB |
@@ -284,6 +283,7 @@ Total: **15.09 MB** across 400 files.
 | assets/images/cards/faces/jack_of_spades.webp | 7.9 KB |
 | assets/images/cards/faces/8_of_clubs.webp | 7.9 KB |
 | assets/images/cards/faces/king_of_diamonds.webp | 7.8 KB |
+| assets/images/table/sample_notte.webp | 7.8 KB |
 | assets/images/reactions/frustrated.webp | 7.8 KB |
 | assets/images/table/lit_bot_horns_left.webp | 7.8 KB |
 | assets/images/cards/faces/king_of_hearts.webp | 7.7 KB |
@@ -473,4 +473,4 @@ Total: **127.09 MB** across 50 declared dependencies.
 - `node_modules/` installed size is not the same as what Metro ships to the device, but Metro does not tree-shake assets. A module that is reached at all contributes every asset it requires, so the root module of `@expo/vector-icons` (one `.ttf` per icon family) ships the whole package. It is therefore imported by subpath — `@expo/vector-icons/Ionicons` — which `tests/tooling/assetBarrels.test.ts` pins. The app's own faces are not a package at all: the `SpecialGothic_*.ttf` files under `assets/fonts/` are required one by one (`lib/device/fonts.ts`), no `@expo-google-fonts/*` package is imported — one would load a second family — and the same test pins the faces loaded to exactly the faces styles name.
 - `assets/fonts/SpecialGothic.variable.ttf` and its licence are bake inputs, not shipped media: `app.json`'s asset bundle patterns name only the built `SpecialGothic_*.ttf` faces and `*.subset.ttf`, so the source font above does not reach a device. `tests/tooling/repoLayout.test.ts` pins that.
 - `assets/images/icon.png` is the largest image: the App Store marketing icon is pinned at 1024 px. `assets/images/splash-icon.png` is 512 px, because `expo-splash-screen` draws it at a fixed 100 pt; `tests/tooling/splashIconSize.test.ts` holds it there (issue #31).
-- The web first load is the scripts `dist/index.html` names; everything else Metro splits out is fetched on demand. No web file imports `@shopify/react-native-skia`: the table's effects are a 2D canvas there (`components/table/particleLayer.web.tsx`). `npm run bundle:budget` holds the first load and the deferred JS to budgets of their own and fails if CanvasKit reaches the first load.
+- The web first load is the scripts `dist/index.html` names; everything else Metro splits out is fetched on demand. No web file imports `@shopify/react-native-skia`: the table's effects are a 2D canvas there (`components/table/particleLayer.web.tsx`). What nothing on a page draws is answered with a stand-in by `metro.config.js`: expo-router's tabs, and react-native-web's lists, touchables and `Animated`; `tests/tooling/webBundleStubs.test.ts` says when one of them is wanted again. `npm run bundle:budget` holds the first load and the deferred JS to budgets of their own and fails if CanvasKit reaches the first load.

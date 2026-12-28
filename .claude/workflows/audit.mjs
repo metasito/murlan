@@ -150,7 +150,8 @@ Also check:
 - whether it is clear whose turn it is and which plays are legal;
 - confirmations and undo;
 - retention loops;
-- how bot difficulty is chosen.
+- how bot difficulty is chosen;
+- every row of docs/agents/play-check.md, operated on the live build when there is one.
 List what BETA-PLAYTEST found that is still unaddressed.`,
   },
   {

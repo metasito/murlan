@@ -23,6 +23,7 @@ import {
   tableDemand,
   sortHand,
   type Card,
+  type LastMove,
   type StartReason,
   placementPoints as pointsFor,
 } from "@/lib/game/gameEngine";
@@ -80,6 +81,7 @@ import { useRoomMode } from "@/components/roomMode";
 import { useLookUp } from "@/components/table/lookUp";
 import { LeavingRoom, useArrival, useStanding, useTableLit, type Leaving } from "@/components/table/arrival";
 import { MatchBoard, MatchRoom, warmMatchBoard, type MatchBoardActions, type MatchRating, type RowFigures, type Seated } from "@/components/table/matchBoard";
+import { MedalsWon } from "@/components/table/medalsSlot";
 import { RoundPodium, seatOutOf, standsOf, useMakesWay, usePodium, warmPodium, type Stands } from "@/components/table/roundPodium";
 import { PODIUM_FROM } from "@/components/table/roundPodiumModel";
 import { matchEndingOnsets } from "@/lib/timeline/matchEnding";
@@ -88,7 +90,7 @@ import { matchBoardFor, pillRace, scorePillStandings } from "@/lib/game/scorePil
 import { useTranslation } from "@/lib/i18n";
 import { WindowTurnChip } from "@/components/table/notices/hud";
 import { chipConnection, linkIsDown, tableConnection, type ConnectionNote } from "@/components/table/connectionNote";
-import { useCountdown } from "@/components/table/countdown";
+import { useCountdown, type CountdownClock } from "@/components/table/countdown";
 import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import {
   ControlRail,
@@ -101,6 +103,7 @@ import {
   harnessState,
 } from "@/components/table/chrome";
 import { KnobGlyph } from "@/components/table/knobGlyph";
+import { MenuGlyph } from "@/components/table/menuGlyph";
 import { RoundResultSpoken, roundResultSpoken } from "@/components/table/notices/panels";
 import { RoundOnward } from "@/components/table/roundOnward";
 import { lastPlayLabel, tableStrings, topBarLabel } from "@/components/table/spokenLabels";
@@ -118,7 +121,7 @@ import { GiocaControl, settledSelection, type Refused } from "@/components/table
 import { passRefusalLabel } from "@/lib/table/playRefusal";
 import { PassaButton } from "@/components/table/actions";
 import { useLinkHold } from "@/components/table/useLinkHold";
-import type { OwnLink } from "@/lib/ownLink";
+import { linkHeld, type OwnLink } from "@/lib/ownLink";
 import { CardTableProvider, useCardTableValue, type HandPoses } from "@/components/table/useCardRects";
 import { designScale } from "@/components/table/designScale";
 import { useTableTimeline } from "@/components/table/tableTimeline";
@@ -131,7 +134,7 @@ import { HAND_STOP } from "@/components/table/useTableKeys";
 import { byTestId, restoreFocus } from "@/lib/focus";
 import { HandRow } from "@/components/table/handRow";
 import { RotateOverlay } from "@/components/table/rotateOverlay";
-import { GameSettingsSheet } from "@/components/table/settingsSheetSlot";
+import { MenuSheet } from "@/components/table/menuSheet";
 import { clipOverflow } from "@/lib/platform";
 import { useShownTurn, useTableFeedback } from "@/components/useTableFeedback";
 import { useHandOrder } from "@/components/useHandOrder";
@@ -144,6 +147,7 @@ import { isGrandTier } from "@/components/impact";
 import { playGrade } from "@/lib/playGrade";
 import { WhoStartsGate, WhoStartsWords, type WhoStarts } from "@/components/table/whoStarts";
 import { Hurry, LastSeconds } from "@/components/table/keyClock";
+import { useStandingPass } from "@/components/table/useStandingPass";
 import { YourTurn } from "@/components/table/yourTurn";
 import { useCloth } from "@/components/table/cloth";
 import { ParticleLayer } from "@/components/table/particleLayer";
@@ -265,6 +269,8 @@ export interface GameTableProps {
   /** Present where a match ends on the table: the score pill becomes the board, with these. */
   matchActions?: MatchBoardActions;
   matchRating?: MatchRating;
+  /** The achievements the viewer has just unlocked, said once the round's or the match's ending has been (online only). */
+  unlocked?: readonly string[];
   /** Seat the table is drawn from. Always rendered at the bottom. */
   viewerSeat: number;
   /**
@@ -280,7 +286,8 @@ export interface GameTableProps {
 
   /** Only ever called with a selection that is a legal play. */
   onPlay: (cardIds: string[]) => void;
-  onPass: () => void;
+  /** `turn` is the move the pass answers, where it was not pressed for on the spot: one the table has gone past passes nobody. False is a pass that was not taken. */
+  onPass: (turn?: LastMove) => void | boolean | Promise<boolean>;
   onQuit: () => void;
   onExchangeGive: (cardId: string) => void;
   /** The exchange's choice opens: the received card has landed and been read. The offline bot winner gives on it. */
@@ -299,8 +306,8 @@ export interface GameTableProps {
    * catch-up's timing and hands the turn on as it lands, and this hears each throw leave (true) and land (false).
    */
   onPlayOutThrow?: (inAir: boolean) => void;
-  /** Present where the viewer moves the table on from a round's result: it holds the pill open, and a tap no control takes, settling nothing, continues. */
-  roundResult?: { onContinue: () => void };
+  /** Present where the viewer moves the table on from a round's result: it holds the pill open, and a tap no control takes, settling nothing, continues. `clock` is the time the table leaves them before it moves on by itself. */
+  roundResult?: { onContinue: () => void; clock?: CountdownClock };
 
   turnTimer?: TurnTimerConfig;
   exchangeAnnouncement?: ExchangeAnnouncementSlot;
@@ -325,6 +332,8 @@ export interface GameTableProps {
   error?: ServerError | null;
   /** How many times the viewer's turn was passed for them: each new count floats the pass under its own title. */
   autoPassed?: number;
+  /** The table that keeps its own clock is holding it: a standing pass waits with it, though the player keeps no clock. */
+  passHeld?: boolean;
   /** The vote to end a match a seat has left, under the score pill (online only). */
   endMatchVote?: EndMatchVoteNote | null;
   /** Present where the next round waits on a vote: the round's ending holds the pill open with this at its foot. */
@@ -369,6 +378,7 @@ export function GameTable({
   matchScore,
   matchActions,
   matchRating,
+  unlocked,
   viewerSeat,
   spectating = false,
   watcher,
@@ -393,6 +403,7 @@ export function GameTable({
   dock,
   error = null,
   autoPassed = 0,
+  passHeld = false,
   endMatchVote = null,
   roundVote = null,
   leftTable = null,
@@ -566,6 +577,7 @@ export function GameTable({
   );
   // A memo so the compiler sees `isMyTurn` frozen before an object carries it into a call: bare,
   // every later memo on `isMyTurn` fails to preserve and GameTable goes uncompiled.
+  const passStands = useStandingPass({ table: gameState, seat: concealed || linkHeld(ownLink) ? null : viewerSeat, held: passHeld, selection, onPass });
   const passKey = React.useMemo(
     () => passKeyOf({ isMyTurn, isFinished, isNewTrick, exchangeOpen: exchange.open }),
     [isMyTurn, isFinished, isNewTrick, exchange.open]
@@ -582,7 +594,7 @@ export function GameTable({
     }),
     [sortedHand, lastPlayedCombination, openingCard, isMyTurn, isFinished]
   );
-  const passIsOnlyMove = React.useMemo(() => canPass && !canBeatPileOf(facts), [canPass, facts]);
+  const onlyPass = React.useMemo(() => canPass && !canBeatPileOf(facts), [canPass, facts]);
   const passed = usePassedSeats(
     gameState.currentTurnIndex,
     gameState.lastPlayedBy,
@@ -693,8 +705,10 @@ export function GameTable({
   // The exchange's loser is on move before the card given back has landed, and in a one-way one from the deal, but leads once it has all been told.
   const exchangeTold = shownExchange !== null && !exchange.open;
   const turnShown = isMyTurn && !deal.dealing && !exchangeTold;
+  /** A turn the standing pass will answer asks nothing of the viewer. */
+  const turnCalls = turnShown && !passStands.armed;
   /** The hand takes its size for the turn before its keys: grown as the exchange ends, it would jump under the card just received. */
-  const handOnTurn = isMyTurn && !deal.dealing && shownExchange?.oneWay !== true;
+  const handOnTurn = isMyTurn && !passStands.armed && !deal.dealing && shownExchange?.oneWay !== true;
   useEffect(() => {
     onDealing?.(deal.dealing);
   }, [onDealing, deal.dealing]);
@@ -741,6 +755,7 @@ export function GameTable({
     const mover = players[moverSeat];
     return {
       isMyTurn: turnShown,
+      turnAnswered: turnShown && !turnCalls,
       currentTurnName: players[gameState.currentTurnIndex]?.name ?? "",
       myCardCount: sortedHand.length,
       lastPlay,
@@ -764,6 +779,7 @@ export function GameTable({
     viewerSeat,
     sortedHand.length,
     turnShown,
+    turnCalls,
     deal.dealing,
     spectating,
     exchange,
@@ -786,9 +802,9 @@ export function GameTable({
     shakeStyle,
     tableMotion,
   } = useTableFeedback({
-    isMyTurn: turnShown,
+    isMyTurn: turnCalls,
     isFinished,
-    canPass,
+    canPass: canPass && !passStands.armed,
     lastMove: gameState.lastMove,
     viewerSeat,
     spectating,
@@ -802,7 +818,7 @@ export function GameTable({
     timeline,
   });
 
-  const handUp = handRaised({ turnShown, isFinished, exchangeOpen: exchange.open, exchangeIsMine });
+  const handUp = handRaised({ turnShown: turnCalls, isFinished, exchangeOpen: exchange.open, exchangeIsMine });
 
   // Merged, never replaced: by the throw's commit the hand has already redrawn without the thrown cards.
   const handOrigins = useRef(new Map<string, CardFrom>());
@@ -933,7 +949,7 @@ export function GameTable({
   // Capture, returning false: every touch on the table closes the pill on its way to
   // whatever it was for, so the pill never costs a play. The pill's own box is left to
   // the pill, whose press toggles it.
-  const turnCalled = shownTurnIsMine && turnShown && !isFinished && !gameState.roundOver && !exchange.open && !holdingForStart ? turnOf(gameState) : null;
+  const turnCalled = shownTurnIsMine && turnCalls && !isFinished && !gameState.roundOver && !exchange.open && !holdingForStart ? turnOf(gameState) : null;
   const pileOpen = gameState.lastPlayedCombination === null;
   const touchedTurn = useRef<string | null>(null);
   const closeScoreElsewhere = (e: GestureResponderEvent) => {
@@ -1025,7 +1041,9 @@ export function GameTable({
   // Asked again rather than closing over `canPass`: with `canPass` as the
   // dependency, `react-hooks/preserve-manual-memoization` refuses this memo and
   // React Compiler skips the whole component.
+  const pressStanding = passStands.press;
   const handlePass = useCallback(() => {
+    if (pressStanding()) return;
     const key = passKeyOf({ isMyTurn, isFinished, isNewTrick, exchangeOpen: exchange.open });
     if (key === "idle") return;
     if (key === "lead") {
@@ -1039,7 +1057,7 @@ export function GameTable({
     uiFeedback("light");
     selection.set({ ...settle(selection.get(), heldIds, selectionMode), ids: [] });
     onPass();
-  }, [isMyTurn, isFinished, isNewTrick, exchange.open, onPass, selection, heldIds, selectionMode, showRefusal, rejectPass, t]);
+  }, [pressStanding, isMyTurn, isFinished, isNewTrick, exchange.open, onPass, selection, heldIds, selectionMode, showRefusal, rejectPass, t]);
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
@@ -1089,7 +1107,8 @@ export function GameTable({
   useTurnLag(countdown, turn.clockSeat === gameState.currentTurnIndex ? players[turn.clockSeat]?.name : undefined);
   const keys = keysShown({ asked: handUp, roundOver: gameState.roundOver, isFinished, exchangeOpen: exchange.open, isNewTrick, matchOnTable });
   const linkLost = connectionNote?.state === "lost";
-  const passaLight = useKeyLight(keys.passa && !linkLost, keys.keysStand);
+  const passaUp = keys.passa || passStands.armed || passStands.offered;
+  const passaLight = useKeyLight(passaUp && !linkLost, keys.keysStand);
   const giocaLight = useKeyLight(keys.gioca && !linkLost, keys.keysStand);
   const handFade = useReachFade(keys.hand);
   const handAway = useMakesWay(podiumUp, roundEnding.clock, layout.handZoneH + layout.handRaise);
@@ -1234,7 +1253,7 @@ export function GameTable({
           <ClothLight rim={layout.rim} pile={anchors.pile} landing={landingSignal} show={show} armed={dropArmed} deal={deal} royal={grade?.suit ?? null} />
           <WhoStartsWords at={layout.turnWord.under} room={cloth.w * OPENING_ROOM} scale={furniture} who={linkDown || deal.dealing || noteUp ? null : opening} arriving={arrival ? standing : undefined} />
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, arrival && standing]}>
-            <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) && refused === null : noteUp} scale={furniture} turn={turnCalled} taken={opening !== null || shownExchange !== null} afterMs={top && (isGrandTier(top.combo.type) || playGrade(top.combo).run === 3) ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
+            <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) && refused === null : noteUp} scale={furniture} turn={turnCalled} stuck={onlyPass} taken={opening !== null || shownExchange !== null} afterMs={top && (isGrandTier(top.combo.type) || playGrade(top.combo).run === 3) ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
             {keys.gioca && turn.clock.active && (shownTurnIsMine || exchange.open) && <LastSeconds clock={countdown} at={layout.turnWord[pileOpen ? "open" : "under"]} scale={furniture} />}
           </Animated.View>
         </Animated.View>
@@ -1339,6 +1358,17 @@ export function GameTable({
           </View>
         )}
 
+        {unlocked && unlocked.length > 0 && !leaving && (podiumNow || matchOnTable) && (
+          <MedalsWon
+            ids={unlocked}
+            podium={podiumNow?.note}
+            layout={layout}
+            ending={podiumNow ? roundEnding.clock : matchEnding.clock}
+            givesWay={noteUp && podiumNow !== null}
+            veil={behindVeil}
+          />
+        )}
+
         {podium && <RoundPodium podium={podium} seats={layout.seats} clock={roundEnding.clock} veil={behindVeil} />}
 
         {resultOnTable && !spectating && (
@@ -1347,7 +1377,7 @@ export function GameTable({
               {roundPlace > 0 && <RoundResultSpoken spoken={roundSpoken} ending={roundEnding.clock} />}
               <RoundOnward
                 vote={roundVote}
-                clock={countdown}
+                clock={roundVote ? roundVote.deadline && countdown : roundResult?.clock}
                 onContinue={roundResult?.onContinue}
                 touchSpent={touchSpent}
                 spoken={roundSpoken}
@@ -1389,7 +1419,7 @@ export function GameTable({
                 expanded={settingsOpen}
                 {...knob}
               >
-                <KnobGlyph name={settingsOpen ? "close-outline" : "menu-outline"} knob={knob.size} color={TableLook.ivory} />
+                <MenuGlyph open={settingsOpen} knob={knob.size} color={TableLook.ivory} />
                 {endMatchVote && !endMatchVote.voted && !settingsOpen && <View testID="menu-dot" pointerEvents="none" style={[styles.menuDot, { width: MENU_DOT * furniture, height: MENU_DOT * furniture, borderRadius: (MENU_DOT * furniture) / 2 }]} />}
               </RailKnob>
             )}
@@ -1403,27 +1433,26 @@ export function GameTable({
 
         {darkenStyle && <Animated.View testID="grey-scrim" pointerEvents="none" {...a11yHidden()} style={[styles.greyScrim, darkenStyle]} />}
 
-        {settingsOpen && (
-          <GameSettingsSheet
-            rail={frame.rail}
-            topPad={frame.topPad + frame.surplus + CLEAR.edge}
-            bottomPad={layout.keysTop + CLEAR.apart}
-            room={W - frame.rail - frame.tableRight}
-            scale={keyScale(scale)}
-            extra={
-              <>
-                {endMatchVote && <EndMatchVote {...endMatchVote} scale={keyScale(scale)} onPress={() => { closeSettings(); endMatchVote.onPress(); }} />}
-                {sheetExtra?.(keyScale(scale))}
-              </>
-            }
-            clock={ownClock}
-            onClose={closeSettings}
-            onExit={() => {
-              closeSettings();
-              onQuit();
-            }}
-          />
-        )}
+        <MenuSheet
+          open={settingsOpen}
+          rail={frame.rail}
+          topPad={frame.topPad + frame.surplus + CLEAR.edge}
+          bottomPad={layout.keysTop + CLEAR.apart}
+          room={W - frame.rail - frame.tableRight}
+          scale={keyScale(scale)}
+          extra={
+            <>
+              {endMatchVote && <EndMatchVote {...endMatchVote} scale={keyScale(scale)} onPress={() => { closeSettings(); endMatchVote.onPress(); }} />}
+              {sheetExtra?.(keyScale(scale))}
+            </>
+          }
+          clock={ownClock}
+          onClose={closeSettings}
+          onExit={() => {
+            closeSettings();
+            onQuit();
+          }}
+        />
 
         <View
           testID="banner-band"
@@ -1550,17 +1579,18 @@ export function GameTable({
                   <Animated.View
                     testID="passa-slot"
                     pointerEvents={passaLight.pointerEvents}
-                    {...a11yVeiled(!keys.passa)}
+                    {...a11yVeiled(!passaUp)}
                     style={[styles.handButton, layout.placed.passa, passaLight.style]}
                   >
                     <PassaButton
                       canPass={canPass}
-                      turn={passKey !== "idle"}
-                      onlyMove={passIsOnlyMove}
+                      answers={passKey !== "idle" || passaUp}
+                      onlyMove={onlyPass}
+                      standing={passStands.armed ? "armed" : passStands.offered ? "offered" : null}
                       flashStyle={passaFlashStyle}
                       rejectX={passaRejectX}
                       onPress={handlePass}
-                      a11yLabel={passKey === "lead" ? t("gameTable.passA11yLead") : t("gameTable.passA11yLabel")}
+                      a11yLabel={passStands.armed ? (isMyTurn ? t("gameTable.passA11yStandingNow") : t("gameTable.passA11yStanding")) : passStands.offered ? t("gameTable.passA11yStand") : passKey === "lead" ? t("gameTable.passA11yLead") : onlyPass ? t("gameTable.nothingToPlay") : t("gameTable.passA11yLabel")}
                       size={actionBtn}
                       width={buttons.gioca.w}
                       scale={keyScale(scale)}
@@ -1571,6 +1601,7 @@ export function GameTable({
 
               <Animated.View
                 testID="hand-slot"
+                onStartShouldSetResponderCapture={passStands.onHandTouch}
                 pointerEvents={podiumUp ? "none" : handFade.pointerEvents}
                 {...handVeil}
                 style={[styles.handSlot, layout.placed.handWindow, handFade.style, handAway]}
@@ -1609,6 +1640,7 @@ export function GameTable({
                     onRefused: refuseGive,
                   }}
                   drop={linkLost ? undefined : { facts: giocaFacts, onPlay, onRefuse: showRefusal, rejectPlay, armed: dropArmed }}
+                  onCardHeld={passStands.onCardHeld}
                 />
               )}
               </A11yVeil>

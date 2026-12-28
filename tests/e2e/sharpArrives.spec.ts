@@ -69,6 +69,25 @@ test("sharp pictures that come late take the soft ones' place on the open table"
   expect(places, "places the table and its cards stood in").toBe(1);
 });
 
+test("only a picture with nothing finer in it may be drawn over more pixels than it has", async ({ page }) => {
+  const drawn = (paint: string) => page.evaluate((paint) => {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [200, 200];
+    const pen = canvas.getContext("2d")!;
+    if (paint === "soft") {
+      const light = pen.createRadialGradient(100, 100, 0, 100, 100, 140);
+      for (let i = 0; i <= 20; i++) light.addColorStop(i / 20, `rgba(0,0,0,${0.25 - 0.25 * Math.cos((Math.PI * i) / 20)})`);
+      pen.fillStyle = light;
+      pen.fillRect(0, 0, 200, 200);
+    } else pen.fillRect(60, 60, 80, 80);
+    document.body.innerHTML = `<div style="width:600px;height:600px;background:url(${canvas.toDataURL()}) 0 0 / 100% 100%"></div>`;
+  }, paint);
+  await drawn("soft");
+  expect(await coarsePictures(page)).toEqual([]);
+  await drawn("sharp");
+  expect(await coarsePictures(page)).toHaveLength(1);
+});
+
 /** Only a browser knows how large a picture is drawn: it comes of the layout, the page's zoom and the turn of what it lies on. */
 const DEVICES = [
   { on: "a PC", viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 },

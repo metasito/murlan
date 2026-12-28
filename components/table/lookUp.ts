@@ -29,26 +29,25 @@ export function useLookUp(ending: SharedValue<number>, inRoom: boolean): boolean
       cameUp();
       left.leave();
     };
+    // Cut short too: a match that ends meanwhile takes `ending` over, and the player is on their way out all the same.
+    const there = () => {
+      "worklet";
+      scheduleOnRN(go);
+    };
     const up = () => {
       const { from: room, to: table, ms } = MATCH_BACK;
       event([{ kind: "camera", ms }]);
       cancelAnimation(ending);
       ending.set(table);
       ending.set(
-        withTiming(room, { duration: ms, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (finished) => {
-          "worklet";
-          if (finished) scheduleOnRN(go);
-        })
+        withTiming(room, { duration: ms, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, there)
       );
     };
     // The room is drawn once out of sight before anything moves; the board only has to fade.
     const soon = standsInRoom() ? undefined : setTimeout(up, CAMERA_MS.drawn);
     if (soon === undefined) {
       fades.set(
-        withTiming(1, { duration: Motion.duration.tap, reduceMotion: ReduceMotion.Never }, (finished) => {
-          "worklet";
-          if (finished) scheduleOnRN(go);
-        })
+        withTiming(1, { duration: Motion.duration.tap, reduceMotion: ReduceMotion.Never }, there)
       );
     }
     return () => {

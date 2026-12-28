@@ -31,9 +31,9 @@ import {
   isResumable,
   type OfflineSave,
 } from "@/lib/offlineSave";
-import { flushOnBackground, offlineSaveSlot } from "@/lib/saveSlots";
+import { flushOnBackground, offlineSaveSlot, settingsSlot } from "@/lib/saveSlots";
 import { useNotification } from "@/context/NotificationContext";
-import { t } from "@/lib/i18n";
+import { t, type TranslationKey } from "@/lib/i18n";
 import { exchangeAnnouncementOf, type ExchangeAnnounceData } from "@/lib/game/sharedGameFlow";
 import { useExchangeAnnouncement } from "@/context/useExchangeAnnouncement";
 import type { RoundResult, MatchState, PlayerSetupConfig } from "@/lib/game/matchState";
@@ -262,6 +262,17 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [showNotification]);
 
   useEffect(() => flushOnBackground(offlineSaveSlot), []);
+
+  // The settings' own provider stands above the notices, so theirs are said here too.
+  useEffect(() => {
+    const says = (title: TranslationKey, message: TranslationKey) => () =>
+      showNotification({ type: "game_error", title: t(title), message: t(message) });
+    const stops = [
+      offlineSaveSlot.onFailure(says("offlineGame.saveFailedTitle", "offlineGame.saveFailedBody")),
+      settingsSlot.onFailure(says("settings.saveFailedTitle", "settings.saveFailedBody")),
+    ];
+    return () => stops.forEach((stop) => stop());
+  }, [showNotification]);
 
   /**
    * Written on every change to anything the restore needs.

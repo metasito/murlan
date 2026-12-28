@@ -46,7 +46,7 @@ jest.mock('@/lib/browserBack', () => ({
 const RoomScreen = (require('@/app/(online)/room') as { default: React.ComponentType }).default;
 
 
-const START = locale['room.startGame'];
+const START = locale['lobby.start'];
 const MATCHMAKING = locale['room.fillWithMatchmakingA11yLabel'];
 
 let accounts = 0;

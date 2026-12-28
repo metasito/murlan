@@ -152,7 +152,7 @@ const ROLE: Record<string, keyof typeof VEILED_UNDER | 'silent'> = {
   'who-starts-status': 'sheet',
   'settings-veil': 'silent',
   'settings-veil-edge': 'silent',
-  'settings-sheet': 'cover',
+  'settings-place': 'cover',
   'rotate-overlay': 'cover',
 };
 
@@ -197,7 +197,7 @@ describe('every child of the game layer answers to the veil its role names', () 
           expect([name, reachable]).toEqual([name, !veiled]);
         }
         for (const name of DRAWS[fixture]) expect([...seen]).toContain(name);
-        if (reason === 'settingsOpen') expect([...seen]).toContain('settings-sheet');
+        if (reason === 'settingsOpen') expect([...seen]).toContain('settings-place');
         if (reason === 'portrait') expect([...seen]).toContain('rotate-overlay');
         await view.unmount();
       });

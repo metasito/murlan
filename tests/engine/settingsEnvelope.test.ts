@@ -6,6 +6,7 @@ import {
   SETTINGS_VERSION,
   decodeStoredSettings as decode,
   encodeStoredSettings,
+  usableSettings,
 } from "../../lib/settingsEnvelope.ts";
 
 test("settings round-trip through the envelope, unknown fields included", () => {
@@ -46,4 +47,12 @@ test("corrupt storage is corrupt, never a crash and never settings", () => {
 test("nothing stored is nothing", () => {
   assert.deepEqual(decode(null), { kind: "none" });
   assert.deepEqual(decode(""), { kind: "none" });
+});
+
+test("the backup speaks only for a first copy that is missing or corrupt, never for a newer build's", () => {
+  const [first, backup] = [encodeStoredSettings({ motion: "on" }), encodeStoredSettings({ motion: "off" })];
+  const newer = JSON.stringify({ version: SETTINGS_VERSION + 1, settings: { motion: "on" } });
+  assert.deepEqual(usableSettings(first, backup), { motion: "on" });
+  for (const bad of [null, "{"]) assert.deepEqual(usableSettings(bad, backup), { motion: "off" });
+  for (const [primary, second] of [[newer, backup], ["{", "{"], [null, null], [null, newer]] as const) assert.equal(usableSettings(primary, second), null);
 });

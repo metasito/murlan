@@ -125,7 +125,7 @@ export function warmMatchBoard(mode: HomeMode, locale: Locale, window: { width: 
 export function MatchRoom({ mode, rim, ending }: { mode: HomeMode; rim: Rect; ending: SharedValue<number> }) {
   const gone = useDerivedValue(() => 1 - matchRoom(ending.value));
   return (
-    <View testID="match-room" pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <View testID="match-room" pointerEvents="none" style={styles.room}>
       <Wall mode={mode} rim={rim} gone={gone} />
     </View>
   );
@@ -606,7 +606,7 @@ function SlabFace({ unit: u, height, sunk, children }: { unit: number; height: n
 
 const styles = StyleSheet.create({
   awaited: { position: "absolute", opacity: 0 },
-  room: { ...StyleSheet.absoluteFill, zIndex: Layer.matchPieces, transformOrigin: "50% 100%" },
+  room: { ...StyleSheet.absoluteFill, zIndex: Layer.matchPieces },
   glint: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
   side: { position: "absolute", overflow: "hidden" },
   board: { position: "absolute", flexDirection: "row", justifyContent: "center" },
