@@ -1,10 +1,11 @@
 // What a mouse over a key and the keyboard on it look like, in CSS: a state the browser already knows
 // costs no render, and nothing while it is off. The ring is every control's: with no weight, so a field and the
-// table's cards (components/table/inputStyles.ts) draw their own over it.
+// table's cards (components/table/inputStyles.ts) draw their own over it. It takes its corner from the control focused,
+// which has none where its face is a child of it, and so is given a key's.
 import type { ViewProps } from "react-native";
 import { byTestId } from "@/lib/focus";
 import { CHANNELS } from "@/lib/harnessChannels";
-import { Colors } from "@/lib/theme";
+import { Colors, Radius } from "@/lib/theme";
 
 const RING_W = 2;
 const HOVER_BRIGHTNESS = 1.12;
@@ -13,7 +14,7 @@ const RESTED_ON = [`${byTestId("control-rail-layer")} *`, byTestId("score-pill")
 const KEY = `[${CHANNELS.key}]:not([aria-disabled="true"])${RESTED_ON.map((resting) => `:not(${resting})`).join("")}`;
 
 const CSS = `
-:where(html[data-by-key] :focus-visible) { outline: ${RING_W}px solid ${Colors.goldLit}; outline-offset: ${RING_W}px; }
+:where(html[data-by-key] :focus-visible) { outline: ${RING_W}px solid ${Colors.goldLit}; outline-offset: ${RING_W}px; border-radius: ${Radius.key}px; }
 [${CHANNELS.key}], ${byTestId("card-box")}, ${byTestId("card-box-back")} { -webkit-user-select: none; user-select: none; }
 @media (hover: hover) and (pointer: fine) { ${KEY}:hover { filter: brightness(${HOVER_BRIGHTNESS}); } }
 ${/* A browser fills a field in and tells the page only once it is touched. */ ""}input:autofill ~ ${byTestId("field-label")} { transform: none !important; }
