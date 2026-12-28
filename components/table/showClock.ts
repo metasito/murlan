@@ -11,8 +11,8 @@ import { clothDark, lampsAt, lampsEased, NO_LIGHT, OVER, showOf, soonAfter, type
 import { useLandingReaction } from "./useLandingReaction";
 import type { LandingSignal } from "./useFlightClock";
 
-/** A play on its way down whose light begins before it lands: `ms` is its show's own time (`showMs`), under 0, or `OVER` once its throw is withdrawn. */
-export interface Falling { force: PlayForce; height: PlayHeight; by: FlyDirection; ms: number }
+/** A play on its way down whose light begins before it lands: `ms` is its show's own time (`showMs`), under 0, or `OVER` once its throw is withdrawn; `rollMs`: how long its cards take to touch, first to last, where its light `rolls` with them, else 0. */
+export interface Falling { key: string; rollMs: number; force: PlayForce; height: PlayHeight; by: FlyDirection; ms: number }
 
 /** `pile` and `cloth`: the light on the cloth, near the cards and all over it (`ClothLight`); `dark`: its going dark (`ClothDark`). */
 export interface Shown { falling: SharedValue<Falling | null>; dark: SharedValue<number>; pile: SharedValue<number>; cloth: SharedValue<number> }

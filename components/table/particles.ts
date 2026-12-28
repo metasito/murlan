@@ -3,7 +3,7 @@
 // passes through it.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
-import { BombFx, RimLight, RoyalFx, SuitPieces } from "../../lib/tokens.ts";
+import { BombFx, JokerFx, RimLight, RoyalFx, SuitPieces } from "../../lib/tokens.ts";
 import { dustOf, isBombTier, type ImpactTier } from "../impact.ts";
 import type { FlyDirection } from "../seatLayout.ts";
 import { RIM_ART } from "./clothRect.ts";
@@ -243,17 +243,33 @@ function royalSpawns(l: Landed, suit: (typeof SUITS)[number], k: number, rng: Rn
   return out;
 }
 
+/** A Joker's few pieces, red and gold; none for anything lower. */
+function jokerSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
+  "worklet";
+  if (l.grade.height < 3 || (l.tier !== "single" && l.tier !== "pair")) return [];
+  const R = (a: number, b: number) => a + rng() * (b - a);
+  const { pieceCount, sizes, lifeSec } = JokerFx;
+  const out: ParticleSpawn[] = [];
+  for (let i = 0; i < pieceCount; i++) {
+    const a = ((i + 0.2 + 0.6 * rng()) / pieceCount) * TAU;
+    const v = R(210, 340) * k;
+    out.push({ x: l.x + Math.cos(a) * l.w * 0.4, y: l.y + Math.sin(a) * l.h * 0.4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 70 * k, g: 320 * k, drag: 0.945, turn: R(-0.5, 0.5), spin: R(-2.5, 2.5), tumble: R(5, 9), life: R(lifeSec[0], lifeSec[1]), size: R(sizes[0], sizes[1]) * k, gold: i % 3 === 1, shape: i % 2 === 0 ? "diamonds" : "hearts" });
+  }
+  return out;
+}
+
 /** The light a play sends along the rim: lengths of it that come on one after another and go out where they are. `few`: fewer and longer, for a phone that runs late. */
-export function rimSpawns(l: Landed, few: boolean): ParticleSpawn[] {
+export function rimSpawns(l: Pick<Landed, "tier" | "grade" | "from" | "rim">, few: boolean, /** How long its cards take to touch, for a play whose light walks with them and is lit at the first. */ rollMs = 0): ParticleSpawn[] {
   "worklet";
   const { rim } = l;
-  if (!rim) return [];
+  const { rolls, rim: runs } = showOf(l.tier, l.grade.height, false);
+  if (!rim || rolls !== rollMs > 0) return [];
   const unit = rim.w / RIM_ART.rimW;
   const size = rimStepLength(few) * unit;
   const out: ParticleSpawn[] = [];
-  for (const run of showOf(l.tier, l.grade.height, false).rim) {
+  for (const run of runs) {
     const col = run.metal === "suit" ? RimLight.suits[l.grade.suit ?? "hearts"] : RimLight[run.metal];
-    for (const { s, atMs, light } of rimSteps(run, l.from, few)) {
+    for (const { s, atMs, light } of rimSteps({ ...run, runMs: run.runMs + rollMs }, l.from, few)) {
       const { x, y, turn } = rimAt(s);
       out.push({ x: rim.x + x * unit, y: rim.y + y * unit, turn: (turn * Math.PI) / 180, delay: atMs / 1000, life: run.staysMs / 1000, size, alpha: light, col, shape: "glint" });
     }
@@ -264,7 +280,7 @@ export function rimSpawns(l: Landed, few: boolean): ParticleSpawn[] {
 /** Everything one landing throws, what matters most first: what the cap leaves out is the dust. */
 export function landingSpawns(l: Landed, dust: string, k: number, rng: Rng, few = false): ParticleSpawn[] {
   "worklet";
-  return [...(isBombTier(l.tier) ? bombSpawns(l, k, rng) : l.grade.suit ? royalSpawns(l, l.grade.suit, k, rng) : []), ...rimSpawns(l, few), ...dustSpawns(l, dust, k, rng)];
+  return [...(isBombTier(l.tier) ? bombSpawns(l, k, rng) : l.grade.suit ? royalSpawns(l, l.grade.suit, k, rng) : jokerSpawns(l, k, rng)), ...rimSpawns(l, few), ...dustSpawns(l, dust, k, rng)];
 }
 
 /** A won match: suit pieces thrown out from `at` as the frame lands there, and more of them coming down over a room `w` wide. */

@@ -54,6 +54,16 @@ describe("a play's show", () => {
     }
   });
 
+  test("a straight's light sets out with the first of its cards, grows till the last and goes from there", () => {
+    const show = SHOWS.straight[1];
+    const [first, contact] = [300, 540];
+    assert.equal(at(show.pile, showMs(show, first, contact, first)), 0);
+    const grown = [360, 420, 480, 540].map((t) => at(show.pile, showMs(show, t, contact, first)));
+    grown.forEach((v, i) => assert.ok(v > (grown[i - 1] ?? 0), `${grown}`));
+    assert.ok(at(show.pile, 40) < grown[3]);
+    assert.ok(ALL.every(({ show }) => !show.rolls || show.leadMs > 0));
+  });
+
   test("a bomb's lamps come back one after another, and only the next player's stays", () => {
     const lit = (ms: number) => { const { dip, own } = lampsAt(SHOWS.bomb[0], ms, "top", "right"); return (["left", "top", "right"] as const).map((side) => (side === "right" ? 1 - dip : 0) + own[side]); };
     const first = (i: number) => Array.from({ length: 1240 }, (_, ms) => ms).find((ms) => lit(ms)[i] > 0.5)!;

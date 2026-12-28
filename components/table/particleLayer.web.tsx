@@ -8,8 +8,8 @@ import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
 import { useDuring } from "@/lib/motion";
 import type { PictureSource } from "@/lib/pictures";
 import { isBombTier } from "@/components/impact";
-import { burstIdle, createBurstScene, landInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
-import { landedOf, type EffectsProps } from "./effects";
+import { burstIdle, createBurstScene, landInto, rollInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
+import { landedOf, rolledOf, useRoll, type EffectsProps } from "./effects";
 import { tableRng } from "./particles";
 import { D, DRAW_STRIDE, SHEET, TINTED } from "./particleSprites";
 import { PIECES_ART } from "./tableArt";
@@ -69,7 +69,7 @@ function paintScene(c: CanvasRenderingContext2D, cv: HTMLCanvasElement, scene: B
   c.globalAlpha = 1;
 }
 
-export function ParticleLayer({ ref, room, scale, rim, dust, landing }: EffectsProps) {
+export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }: EffectsProps) {
   const [scene] = useState(createBurstScene);
   const [rng] = useState(tableRng);
   const paint = useRef<Paint>({ sheet: null, rows: new Map() });
@@ -106,6 +106,12 @@ export function ParticleLayer({ ref, room, scale, rim, dust, landing }: EffectsP
     landInto(scene, landedOf(l, scale, gentle ? null : rim), dust, scale, rng);
     wake();
     if (isBombTier(l.tier)) traceOnset("moment", "bombFx");
+  });
+  useRoll(falling, (f) => {
+    "worklet";
+    if (reduced || gentle) return;
+    rollInto(scene, rolledOf(f, rim), f.rollMs);
+    wake();
   });
   useImperativeHandle(ref, () => ({
     emit(spawns) {

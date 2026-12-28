@@ -218,16 +218,17 @@ function PlayGroup({ play, flight, role, leaving, beyond, sweep, sweepTop, hidde
   const by = play.dir;
   const leads = armed !== null && SHOWS[force][height].leadMs > 0 && !still && !spec.catchUp;
   const { contact } = spec;
+  const setsOut = leads && SHOWS[force][height].rolls ? cardLandsMs(contact, 0, spec.n, spec.catchUp, spec.native) : 0;
   useAnimatedReaction(
     () => {
       const t = clock.elapsed.value;
-      if (!leads || t <= 0 || (t >= contact && t !== AT_REST)) return null;
-      return t === AT_REST ? OVER : showMs(SHOWS[force][height], t, contact);
+      if (!leads || t <= setsOut || (t >= contact && t !== AT_REST)) return null;
+      return t === AT_REST ? OVER : showMs(SHOWS[force][height], t, contact, setsOut);
     },
     (ms, was) => {
-      if (ms !== null && ms !== was) falling.set({ force, height, by, ms });
+      if (ms !== null && ms !== was) falling.set({ key: spec.key, rollMs: setsOut > 0 ? contact - setsOut : 0, force, height, by, ms });
     },
-    webDeps([clock, leads, force, height, by, contact, falling])
+    webDeps([clock, leads, force, height, by, contact, setsOut, spec, falling])
   );
   useEffect(() => (leads ? () => falling.set(null) : undefined), [leads, falling]);
 

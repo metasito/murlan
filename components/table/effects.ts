@@ -1,9 +1,10 @@
 // What both of the effects layer's platforms are given (particleLayer.tsx, particleLayer.web.tsx).
 import type { Ref } from "react";
-import type { SharedValue } from "react-native-reanimated";
+import { useAnimatedReaction, type SharedValue } from "react-native-reanimated";
 import { CARD_H } from "@/components/cardFaceModel";
 import { pileScale, type Rect } from "@/components/tableLayout";
 import type { Landed, ParticleEmitter } from "./particles";
+import type { Falling } from "./showClock";
 import type { LandingPayload, LandingSignal } from "./useFlightClock";
 
 export interface EffectsProps {
@@ -15,7 +16,24 @@ export interface EffectsProps {
   /** The cloth's own colour, light: its dust. */
   dust: string;
   landing: SharedValue<LandingSignal>;
+  /** The play whose light has set out before its last card is down. */
+  falling: SharedValue<Falling | null>;
 }
+
+/** `roll` runs once for each play whose light walks with its cards, as the first of them touches. */
+export function useRoll(falling: SharedValue<Falling | null>, roll: (f: Falling) => void): void {
+  useAnimatedReaction(
+    () => (falling.value && falling.value.rollMs > 0 ? falling.value.key : null),
+    (key, was) => {
+      if (key !== null && key !== was && falling.value) roll(falling.value);
+    }
+  );
+}
+
+export const rolledOf = (f: Falling, rim: Rect): Pick<Landed, "tier" | "grade" | "from" | "rim"> => {
+  "worklet";
+  return { tier: f.force, grade: { height: f.height, run: 0, cards: 0, suit: null }, from: f.by, rim };
+};
 
 /** `rim`: null for whom running light troubles. */
 export function landedOf(l: LandingPayload, scale: number, rim: Rect | null): Landed {

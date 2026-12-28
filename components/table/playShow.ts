@@ -26,8 +26,10 @@ export interface RimRun {
 }
 
 export interface Show {
-  /** How long before contact the lamps begin to sink: a shorter throw sinks them faster. */
+  /** How long before contact it begins, stretched over the throw, or where it `rolls` over the time from its first card's contact to its last's. */
   leadMs: number;
+  /** Its light sets out along the rim with the first of its cards and walks on with them. */
+  rolls: boolean;
   endMs: number;
   dip: readonly Key[];
   swell: readonly Key[];
@@ -44,7 +46,7 @@ export interface Show {
 const NEVER: readonly Key[] = [[0, 0]];
 const breath = (light: number, ms: number): readonly Key[] => [[0, 0], [30, light, "out"], [ms, 0, "inOut"]];
 const run = (way: RimRun["way"], reach: number, runMs: number, light: number, more: Partial<RimRun> = {}): RimRun => ({ way, metal: "steel", reach, fromMs: 10, runMs, staysMs: 320, light, ...more });
-const show = (s: Partial<Show>): Show => ({ leadMs: 0, endMs: 480, dip: NEVER, swell: NEVER, own: NEVER, pile: NEVER, cloth: NEVER, rim: [], back: null, ...s });
+const show = (s: Partial<Show>): Show => ({ leadMs: 0, rolls: false, endMs: 480, dip: NEVER, swell: NEVER, own: NEVER, pile: NEVER, cloth: NEVER, rim: [], back: null, ...s });
 
 const low = show({ endMs: 280, pile: breath(0.35, 280) });
 const court = show({ endMs: 340, pile: breath(0.6, 340), cloth: breath(0.12, 340) });
@@ -56,10 +58,11 @@ const pair = show({ endMs: 320, pile: breath(0.6, 320), cloth: breath(0.14, 320)
 const threeHigh = show({ ...high, pile: breath(0.88, 420), cloth: breath(0.32, 420) });
 const three = show({ endMs: 380, pile: breath(0.8, 380), cloth: breath(0.28, 380), rim: [run("both", 0.16, 90, 0.5)] });
 
-/** A straight's own light under each of its cards is the pile's; the rim takes the last of it on. */
-const straight = (reach: number, light: number, cloth: number, more: Partial<Show> = {}) => show({ ...more, endMs: 640, pile: breath(0.8, 420), cloth: breath(cloth, 420), rim: [run("on", reach, 210, light)] });
+const ROLL = 260;
+/** A straight's light grows under its cards as they are put down, and runs on along the rim after the last. */
+const straight = (reach: number, light: number, cloth: number, more: Partial<Show> = {}) => show({ ...more, leadMs: ROLL, rolls: true, endMs: 640, pile: [[-ROLL, 0], [0, 0.8], [420, 0, "inOut"]], cloth: [[-ROLL, 0], [0, cloth], [420, 0, "inOut"]], rim: [run("on", reach, 210, light)] });
 /** Under the longest runs the lamps sink a little too. */
-const LONGEST: Partial<Show> = { leadMs: 260, dip: [[-260, 0], [-60, 0.42, "in"], [0, 0.42], [90, 0, "out"]] };
+const LONGEST: Partial<Show> = { dip: [[-ROLL, 0], [-60, 0.42, "in"], [0, 0.42], [90, 0, "out"]] };
 
 const royal = show({
   leadMs: 260, endMs: 1150,
@@ -131,11 +134,11 @@ export function at(keys: readonly Key[], ms: number): number {
   return was + (value - was) * eased(curve, (ms - from) / (to - from));
 }
 
-/** A flight's own time as a show's: its contact is 0, and all that comes before it is as long as `leadMs`. */
-export function showMs(show: Show, elapsedMs: number, contactMs: number): number {
+/** A flight's own time as a show's: its contact is 0, and all that comes before it, from `fromMs` on, is as long as `leadMs`. */
+export function showMs(show: Show, elapsedMs: number, contactMs: number, fromMs = 0): number {
   "worklet";
   const since = elapsedMs - contactMs;
-  return since >= 0 || contactMs <= 0 ? Math.max(0, since) : (since / contactMs) * Math.max(show.leadMs, 1);
+  return since >= 0 || contactMs <= fromMs ? Math.max(0, since) : (since / (contactMs - fromMs)) * Math.max(show.leadMs, 1);
 }
 
 /** What the table is told at `ms`: `turn` is whose lamp stays when a bomb's have come back. */
@@ -164,7 +167,7 @@ export function lampsAt(show: Show, ms: number, by: FlyDirection, turn: FlyDirec
 export function calmShow(show: Show): Show {
   const peak = (keys: readonly Key[]) => 0.5 * Math.max(...keys.map(([, value]) => value));
   const slow = (keys: readonly Key[]): readonly Key[] => (peak(keys) === 0 ? NEVER : [[0, 0], [260, peak(keys), "inOut"], [900, 0, "inOut"]]);
-  return { ...show, leadMs: 0, endMs: 900, dip: NEVER, swell: slow(show.swell), own: slow(show.own), pile: slow(show.pile), cloth: slow(show.cloth), rim: [], back: null };
+  return { ...show, leadMs: 0, rolls: false, endMs: 900, dip: NEVER, swell: slow(show.swell), own: slow(show.own), pile: slow(show.pile), cloth: slow(show.cloth), rim: [], back: null };
 }
 
 type Table = Readonly<Record<ImpactTier, readonly [Show, Show, Show, Show]>>;

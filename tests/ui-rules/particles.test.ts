@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { alpha, createParticles, landingSpawns, LATE, matchPieces, P, pace, PARTICLE_BUDGET, rgb, spawn, step, STRIDE, type Landed, type Particles } from "../../components/table/particles.ts";
+import { alpha, createParticles, landingSpawns, LATE, matchPieces, P, pace, PARTICLE_BUDGET, rgb, rimSpawns, spawn, step, STRIDE, type Landed, type Particles } from "../../components/table/particles.ts";
 import { SuitPieces } from "../../lib/tokens.ts";
 import type { ImpactTier } from "../../components/impact.ts";
 import { mulberry32 } from "../support/game.ts";
@@ -118,6 +118,22 @@ describe("what a landing throws", () => {
     assert.equal(suits.size, 4);
     const firstDust = all.findIndex((p) => p.col === DUST);
     assert.ok(all.slice(firstDust).every((p) => p.col === DUST));
+  });
+
+  test("a straight's light walks along the rim with its cards and not again when the last is down", () => {
+    const run = { ...landed("straight", 5), rim: { x: 134, y: 74, w: 584, h: 400 } };
+    assert.equal(rimSpawns(run, false).length, 0);
+    const walked = rimSpawns(run, false, 240);
+    assert.ok(walked.length > 10 && Math.max(...walked.map((p) => p.delay!)) > 0.4);
+    assert.equal(rimSpawns({ ...run, tier: "bomb" }, false, 240).length, 0);
+    assert.ok(rimSpawns({ ...run, tier: "bomb" }, false).length > 10);
+  });
+
+  test("only a Joker throws pieces of all the single cards, a few of them and all red or gold", () => {
+    const pieces = (height: 0 | 1 | 2 | 3) => landingSpawns({ ...landed("single", 1), grade: { height, run: 0, cards: 1, suit: null } }, DUST, 1, mulberry32(4)).filter((p) => p.shape !== "soft" && p.shape !== "glint");
+    for (const height of [0, 1, 2] as const) assert.equal(pieces(height).length, 0);
+    assert.ok(pieces(3).length >= 4 && pieces(3).length <= 8);
+    assert.ok(pieces(3).every((p) => p.shape === "hearts" || p.shape === "diamonds"));
   });
 
   test("the fullest moment fits the budget", () => {

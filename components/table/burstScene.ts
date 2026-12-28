@@ -1,7 +1,7 @@
 // Everything one frame of the effects layer steps and draws from, the same on either platform.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
-import { createParticles, landingSpawns, LATE, pace, PARTICLE_BUDGET, spawn, step, type Landed, type Particles, type ParticleSpawn, type Rng } from "./particles.ts";
+import { createParticles, landingSpawns, LATE, pace, PARTICLE_BUDGET, rimSpawns, spawn, step, type Landed, type Particles, type ParticleSpawn, type Rng } from "./particles.ts";
 import { DRAW_STRIDE, layout } from "./particleSprites.ts";
 
 export interface BurstScene {
@@ -32,6 +32,12 @@ export function throwInto(v: BurstScene, spawns: readonly ParticleSpawn[]): void
 export function landInto(v: BurstScene, l: Landed, dust: string, k: number, rng: Rng): void {
   "worklet";
   throwInto(v, landingSpawns(l, dust, k, rng, v.s.cap < PARTICLE_BUDGET));
+}
+
+/** The light of a play whose cards have begun to touch and that walks with them, `rollMs` long. */
+export function rollInto(v: BurstScene, l: Pick<Landed, "tier" | "grade" | "from" | "rim">, rollMs: number): void {
+  "worklet";
+  throwInto(v, rimSpawns(l, v.s.cap < PARTICLE_BUDGET, rollMs));
 }
 
 /** Steps the scene by a frame of `frameMs` and lays it out into `v.d`. */

@@ -16,8 +16,8 @@ import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { useDuring } from "@/lib/motion";
 import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
 import { isBombTier } from "@/components/impact";
-import { burstIdle, createBurstScene, landInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
-import { landedOf, type EffectsProps } from "./effects";
+import { burstIdle, createBurstScene, landInto, rollInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
+import { landedOf, rolledOf, useRoll, type EffectsProps } from "./effects";
 import { PARTICLE_BUDGET } from "./particles";
 import { D, DRAW_STRIDE } from "./particleSprites";
 import { PIECES_ART } from "./tableArt";
@@ -33,7 +33,7 @@ function stepper(scene: SharedValue<BurstScene>) {
   };
 }
 
-export function ParticleLayer({ ref, scale, rim, dust, landing }: EffectsProps) {
+export function ParticleLayer({ ref, scale, rim, dust, landing, falling }: EffectsProps) {
   const sheet = useImage(PIECES_ART());
   const [initial] = useState(createBurstScene);
   const scene = useSharedValue(initial);
@@ -53,6 +53,18 @@ export function ParticleLayer({ ref, scale, rim, dust, landing }: EffectsProps) 
     }, true);
     wake();
     if (isBombTier(l.tier)) scheduleOnRN(traceOnset, "moment", "bombFx");
+  });
+
+  useRoll(falling, (f) => {
+    "worklet";
+    if (reduced || gentle) return;
+    const rolled = rolledOf(f, rim);
+    scene.modify((v) => {
+      "worklet";
+      rollInto(v, rolled, f.rollMs);
+      return v;
+    }, true);
+    wake();
   });
 
   useTraceSource("live", useCallback(() => scene.value.s.live, [scene]));

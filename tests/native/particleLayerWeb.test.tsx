@@ -24,12 +24,13 @@ import { makeMutable } from 'react-native-reanimated';
 const g = globalThis as Record<string, unknown>;
 const savedDocument = g.document;
 import { ParticleLayer } from '@/components/table/particleLayer.web';
+import type { Falling } from '@/components/table/showClock';
 import { NO_LANDING } from '@/components/table/useFlightClock';
 import type { ParticleEmitter } from '@/components/table/particles';
 import { fireLanding } from './helpers/landing';
 import { setMotion } from './harness/env';
 
-const PLACE = { room: { width: 844, height: 390 }, rim: { x: 140, y: 80, w: 560, h: 310 }, scale: 1, dust: '#C4E8CE' };
+const PLACE = { falling: makeMutable<Falling | null>(null), room: { width: 844, height: 390 }, rim: { x: 140, y: 80, w: 560, h: 310 }, scale: 1, dust: '#C4E8CE' };
 const running = () => mockControllers.filter((c) => c.isActive).length;
 
 type Node = { props?: Record<string, unknown>; children?: (Node | string)[] | null };

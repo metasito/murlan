@@ -22,7 +22,7 @@ async function table() {
     return [lamps.dip, lamps.swell, dark, pile, over, ...Object.values(lamps.own)].map((v) => v.get());
   };
   await pass(400);
-  const falls = (ms: number) => act(async () => result.current.falling.set({ force: 'bomb', height: 0, by: 'top', ms }));
+  const falls = (ms: number) => act(async () => result.current.falling.set({ key: 'thrown', rollMs: 0, force: 'bomb', height: 0, by: 'top', ms }));
   const cloth = () => result.current.cloth.get();
   return { landing, pass, lit, cloth, falls, unmount };
 }

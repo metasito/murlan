@@ -288,6 +288,9 @@ export const BombFx = {
   pieceLifeSec: [0.8, 1.25],
 } as const;
 
+/** A Joker's pieces: a bomb's in little. */
+export const JokerFx = { pieceCount: 7, sizes: [7, 10], lifeSec: [0.6, 0.85] } as const;
+
 /** A royal straight's own suit: `deep` in the cloth, `piece` as it flies. */
 const ROYAL_SUITS = {
   spades: { deep: '#17181F', piece: '#2B2E3A' },
