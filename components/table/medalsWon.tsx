@@ -23,8 +23,6 @@ import { TableText } from "./TableText";
 
 /** In points of the furniture, but the shares of the medal's or of the row's width. */
 const ROW = { medal: 0.92, apart: 0.74, medals: 0.5, pad: 10, gap: Spacing.sm, title: 11, name: 15 } as const;
-/** From a medal's first frame until it has rung out where it was stamped. */
-const STAMP_MS = 600;
 
 /** The middle of the head row, which both endings leave free: between the score and the reactions key over a podium, whose `note` that is, and between the corner keys over the match's board. */
 function rowAt({ topRow, corners, window, frame }: TableLayout, note: Rect | undefined): Rect {
@@ -36,11 +34,11 @@ function rowAt({ topRow, corners, window, frame }: TableLayout, note: Rect | und
 }
 
 function Stamped({ id, size, left }: { id: string; size: number; left: number }) {
-  const still = usePrefersReducedMotion();
-  const since = useSharedValue(still ? STAMP_MS : 0);
+  const reduceMotion = usePrefersReducedMotion();
+  const since = useSharedValue(reduceMotion ? Motion.duration.reveal : 0);
   useEffect(() => {
-    since.set(withTiming(STAMP_MS, { duration: still ? 0 : STAMP_MS, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
-  }, [since, still]);
+    since.set(withTiming(Motion.duration.reveal, { duration: reduceMotion ? 0 : Motion.duration.reveal, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
+  }, [since, reduceMotion]);
   const style = useAnimatedStyle(() => {
     const { opacity, scale } = stampedWord(since.value);
     return { opacity, transform: [...evenly(scale)] };
@@ -68,7 +66,7 @@ export function MedalsWon({ ids, podium, layout, ending, givesWay, veil }: {
   veil: ReturnType<typeof a11yHidden>;
 }) {
   const { t, tn } = useTranslation();
-  const still = usePrefersReducedMotion();
+  const reduceMotion = usePrefersReducedMotion();
   const from = podium ? roundEndingOnsets(0).close : matchEndingOnsets(SEATS_MAX).settled;
   const [said, setSaid] = useState(false);
   const [struck, setStruck] = useState(0);
@@ -100,11 +98,11 @@ export function MedalsWon({ ids, podium, layout, ending, givesWay, veil }: {
   const size = at.h * ROW.medal;
   const step = Math.min(size * ROW.apart, (at.w * ROW.medals - size) / Math.max(1, won.length - 1));
   return (
-    <Animated.View pointerEvents="none" {...veil} exiting={still ? undefined : FadeOut.duration(Motion.duration.tap)} style={[absoluteBox(at), styles.row]}>
+    <Animated.View pointerEvents="none" {...veil} exiting={reduceMotion ? undefined : FadeOut.duration(Motion.duration.tap)} style={[absoluteBox(at), styles.row]}>
       <A11yVeil veil={veil}>
         <A11yStatus testID="medals-won-status" label={said && won.length > 0 ? spoken : ""} />
         {up && struck > 0 && (
-          <Animated.View testID="medals-won" entering={still ? undefined : FadeIn.duration(Motion.duration.tap)} exiting={still ? undefined : FadeOut.duration(Motion.duration.tap)}>
+          <Animated.View testID="medals-won" entering={reduceMotion ? undefined : FadeIn.duration(Motion.duration.tap)} exiting={reduceMotion ? undefined : FadeOut.duration(Motion.duration.tap)}>
             <View {...a11yGroup(spoken)}>
               <View {...a11yHidden()} style={[styles.plate, { height: at.h, maxWidth: at.w, paddingRight: ROW.pad * u, gap: ROW.gap * u }]}>
                 <Slab k={u} style={StyleSheet.absoluteFill} />
