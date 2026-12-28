@@ -239,6 +239,7 @@ describe('a pass that stands until the trick ends', () => {
     expect(key().props.accessibilityLabel).toBe(t('gameTable.passA11yStanding'));
     await wait(500);
     await pressPassa();
+    await pressPassa();
     expect(pressed()).toBe(false);
     await r.unmount();
   });

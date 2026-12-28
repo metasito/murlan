@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { uiFeedback } from "@/lib/device/feedback";
 import type { LastMove } from "@/lib/game/gameEngine";
 import { turnOf } from "@/lib/game/moves";
@@ -39,7 +39,8 @@ export function useStandingPass({ table, seat, held, selection, onPass }: {
   const liftedAt = useRef(-Infinity);
   const turn = turnOf(table);
   const cameAt = useRef(-Infinity);
-  useEffect(() => {
+  // Before a press can find the turn drawn.
+  useLayoutEffect(() => {
     if (onMove) cameAt.current = performance.now();
   }, [onMove, turn]);
 
@@ -78,7 +79,7 @@ export function useStandingPass({ table, seat, held, selection, onPass }: {
       answer();
       return true;
     }
-    if (at - pressedAt.current < SAME_PRESS_MS) return true;
+    if (at - Math.max(pressedAt.current, liftedAt.current) < SAME_PRESS_MS) return true;
     if (armed) liftedAt.current = at;
     uiFeedback("light");
     answered.current = null;
