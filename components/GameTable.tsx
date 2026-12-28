@@ -135,8 +135,9 @@ import { clipOverflow } from "@/lib/platform";
 import { useShownTurn, useTableFeedback } from "@/components/useTableFeedback";
 import { useHandOrder } from "@/components/useHandOrder";
 import { useSameCards } from "@/components/useSameCards";
-import { PileLayer, usePileFlight } from "@/components/table/pile";
+import { LivePile, PileBand, usePileFlight } from "@/components/table/pile";
 import { topPlay } from "@/components/table/trick";
+import { Later } from "@/components/Later";
 import { HeldCardArt, useWarmCardArt } from "@/components/CardView";
 import { PlayWord, playWordOf } from "@/components/table/playWord";
 import { isGrandTier } from "@/components/impact";
@@ -832,9 +833,9 @@ export function GameTable({
     drawn.forEach((from, id) => handOrigins.current.set(id, from));
   }, []);
   const {
+    pile,
     trick,
     endSweep,
-    flights,
     taken,
     onFlightStart,
     onFlightContact,
@@ -1255,8 +1256,10 @@ export function GameTable({
             <TableLamps rim={layout.rim} places={layout.turnLight} lamps={lamps} on={lightOn} />
           </TablePicture>
           <ClothDark dark={show.dark} />
+          <Later>
           <MoodLight rim={layout.rim} places={layout.turnLight} lamps={lamps} lasts={oneLeft} match={callsMatch} on={lightOn} late={show.late} />
           <Hurry clock={countdown} tell={show.hurry} />
+          </Later>
           <ClothLight rim={layout.rim} pile={anchors.pile} landing={landingSignal} show={show} armed={dropArmed} deal={deal} royal={grade?.suit ?? null} />
           <WhoStartsWords at={layout.turnWord.under} room={cloth.w * OPENING_ROOM} scale={furniture} who={linkDown || deal.dealing || noteUp ? null : opening} arriving={arrival ? standing : undefined} />
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, arrival && standing]}>
@@ -1412,6 +1415,7 @@ export function GameTable({
         {opening && <WhoStartsGate {...opening} gated={startGated} veiled={veil.sheet} choosing={() => shownSelection.get().ids.length > 0} onDone={() => setOpeningSpent(true)} />}
 
         <Animated.View testID="control-rail-layer" pointerEvents="box-none" style={[StyleSheet.absoluteFill, RAIL_Z, edgeGreyStyle, standing]}>
+          <Later>
           <ControlRail
             veiled={behindCoverOnly}
             corners={corners}
@@ -1436,6 +1440,7 @@ export function GameTable({
               </Animated.View>
             }
           />
+          </Later>
         </Animated.View>
 
         {darkenStyle && <Animated.View testID="grey-scrim" pointerEvents="none" {...a11yHidden()} style={[styles.greyScrim, darkenStyle]} />}
@@ -1501,15 +1506,14 @@ export function GameTable({
             </View>
 
             {/* The flier's first frame sits on its own hand slot or fan, so the pile's band paints above both while one is up. */}
-            <View style={[sharedTableStyles.midSection, layout.placed.midBand, (flights.length > 0 || shownExchange !== null) && { zIndex: Layer.moment }]}>
+            <PileBand pile={pile} style={[sharedTableStyles.midSection, layout.placed.midBand, shownExchange !== null && styles.raised]} raised={styles.raised}>
               <View style={[sharedTableStyles.seat, layout.placed.seatLeft]}>
                 {opponentSeat("left")}
               </View>
 
               <View style={[sharedTableStyles.centerSection, layout.placed.pile]}>
-                <PileLayer
-                  trick={trick}
-                  flights={flights}
+                <LivePile
+                  pile={pile}
                   signal={landingSignal}
                   onFlightStart={onFlightStart}
                   onFlightContact={onFlightContact}
@@ -1578,10 +1582,11 @@ export function GameTable({
               <View style={[sharedTableStyles.seat, layout.placed.seatRight]}>
                 {opponentSeat("right")}
               </View>
-            </View>
+            </PileBand>
 
             <View testID="hand-zone" style={[sharedTableStyles.handSection, layout.placed.handZone]}>
               {!spectating && (
+                <Later>
                 <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, arrival && standing]}>
                   <Animated.View
                     testID="passa-slot"
@@ -1604,6 +1609,7 @@ export function GameTable({
                     />
                   </Animated.View>
                 </Animated.View>
+                </Later>
               )}
 
               <Animated.View
@@ -1678,6 +1684,7 @@ export function GameTable({
               )}
 
               {!spectating && (
+                <Later>
                 <Animated.View testID="key-comes" pointerEvents="box-none" style={[StyleSheet.absoluteFill, arrival && standing]}>
                   <Animated.View
                     testID="gioca-slot"
@@ -1703,6 +1710,7 @@ export function GameTable({
                     />
                   </Animated.View>
                 </Animated.View>
+                </Later>
               )}
             </View>
           </Animated.View>
@@ -1738,6 +1746,7 @@ export function GameTable({
 }
 
 const styles = StyleSheet.create({
+  raised: { zIndex: Layer.moment },
   root: { flex: 1, backgroundColor: TableLook.ink, overflow: "hidden" },
   game: { ...StyleSheet.absoluteFill, overflow: "hidden" },
 
