@@ -111,8 +111,8 @@ const Palette = {
   emberCount:   '#FFB08A',
 
   // A card's paper, at its top and at its foot.
-  cardPaper:    '#FBFBF9',
-  cardPaperEdge:'#F1F1EE',
+  cardPaper:    '#FAF9F6',
+  cardPaperEdge:'#EFEDE8',
   // The black Joker's ink.
   cardInk:      '#26323C',
   // The paper ramp's own shade seen edge-on: a card's lip, and the who-starts tile's.

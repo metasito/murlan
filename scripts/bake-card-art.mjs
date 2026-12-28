@@ -11,7 +11,8 @@ import path from "node:path";
 import { CardBacks, CardFaceGradient, Colors } from "../lib/tokens.ts";
 import { BAKED, CARD_BACK_H, CARD_BACK_W, cardRadius, pictureRect } from "../components/cardFaceModel.ts";
 import { cornerCell, edgeCell, GLINT_AT, GLINT_CARDS, GLINT_SHEET } from "../components/table/glintSheet.ts";
-import { CK, cellOf, FACE_H, FACE_W, marksOf, RANKS, SHEET, SUITS } from "./art/cards/lacquer.mjs";
+import { cutEdge, inlaid, lampAt } from "./art/cards/inlay.mjs";
+import { CK, cellOf, drawSheet, FACE_H, FACE_W, marksOf, RANKS, SHEET, SUITS } from "./art/cards/lacquer.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = path.resolve(process.argv[2] ?? path.join(repoRoot, "assets", "images", "cards"));
@@ -76,7 +77,7 @@ function litColor(hex) {
 }
 
 /** In shares of the back's width: the white edge round the field, the line inside it, the corners of both, and the hat. */
-const BACK = { edge: 0.041, corner: 0.049, line: 0.103, lineW: 0.011, hat: 0.675, light: 0.42 };
+const BACK = { edge: 0.041, corner: 0.057, line: 0.103, lineW: 0.011, hat: 0.675, light: 0.42 };
 
 const roundedIn = (inset, ww, hh) => CK.RRectXY(CK.XYWHRect(inset * ww, inset * ww, ww - 2 * inset * ww, hh - 2 * inset * ww), BACK.corner * ww, BACK.corner * ww);
 const line = (canvas, ink, ww, hh) => canvas.drawRRect(roundedIn(BACK.line, ww, hh), paint("stroke", ink, BACK.lineW * ww));
@@ -97,15 +98,15 @@ function drawBack(spec, hat = HAT) {
 
 // ─── Faces ────────────────────────────────────────────────────────────────────
 //
-// White paper with its marks in raised lacquer: `lacquer.py` renders how much light every mark keeps and what it mirrors,
-// and here each takes its place and its suit's colour. The figure of a court, an ace or a joker lies over it untouched.
+// White paper under the lamp over the table, with its marks and its figure set into it as enamel (`art/cards/inlay.mjs`).
+// A figure is the picture of `art/cards/figures`, its colours and drawing its own; the light at its rim is the marks'.
 
-const LACQUER = drawing("cards", "lacquer.webp");
-/** The body and the shine, one over the other on that sheet. */
-const [BODY, SHINE] = [0, SHEET.down * SHEET.cell];
-const FACE_QUALITY = 47;
-/** How much of what the lacquer mirrors is seen. */
-const GLOSS = 0.5;
+const FACE_QUALITY = 50;
+/** A mark's colour in the paper's light, and the lamp's own colour where it is mirrored. */
+const BODY = 0.98;
+const LAMP = [1, 0.96, 0.9];
+/** How much of the soft shadow a figure's picture has round it stays: it lies in the paper, not over it. */
+const FIGURE_SHADOW = 0.45;
 const LINEAR = Float64Array.from({ length: 256 }, (_, v) => (v <= 10 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
 const encoded = (v) => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.min(1, v) ** (1 / 2.4) - 0.055));
 
@@ -137,28 +138,80 @@ const outlines = (marks) => (canvas) => {
   for (const mark of marks) canvas.drawPath(CK.Path.MakeFromSVGString(mark.d), paint("fill", CK.WHITE));
 };
 
+const grey = (w, h, field) => {
+  const px = new Uint8Array(w * h * 4).fill(255);
+  field.forEach((v, i) => px.fill(encoded(v), 4 * i, 4 * i + 3));
+  return CK.MakeImage(UNPREMUL(w, h), px, w * 4);
+};
+const inlaidMarks = () => {
+  const sheet = drawSheet();
+  const [w, h] = [sheet.width(), sheet.height()];
+  const px = sheet.readPixels(0, 0, UNPREMUL(w, h));
+  const { keeps, mirrors } = inlaid(Float64Array.from({ length: w * h }, (_, i) => px[4 * i] / 255), w, h, SHEET.px);
+  return { keeps: grey(w, h, keeps), mirrors: grey(w, h, mirrors) };
+};
+const MARKS = inlaidMarks();
+
+/** The bare paper of every face, in linear light: open to the lamp, and under it on what is set in. */
+const PAPER = (() => {
+  const [w, h] = faceSize(BAKED.face);
+  const [head, foot] = CardFaceGradient.map((c) => rgb(c).map((v) => LINEAR[v]));
+  const [k, r] = [w / FACE_W, cardRadius(FACE_W)];
+  const [light, lit] = [new Float64Array(w * h * 3), new Float64Array(w * h)];
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const [u, v] = [(x + 0.5) / w, (y + 0.5) / h];
+      const { falls, sheen } = lampAt(u, v);
+      const [ux, uy] = [(x + 0.5) / k, (y + 0.5) / k];
+      const [dx, dy] = [Math.min(ux, FACE_W - ux), Math.min(uy, FACE_H - uy)];
+      const [sx, sy] = [ux > FACE_W / 2 ? 1 : -1, uy > FACE_H / 2 ? 1 : -1];
+      const round = dx < r && dy < r;
+      const out = Math.hypot(r - dx, r - dy) || 1;
+      const away = round ? (0.35 * sx * (r - dx) + 0.8 * sy * (r - dy)) / out : dx < dy ? 0.35 * sx : 0.8 * sy;
+      const edge = cutEdge(round ? r - out : Math.min(dx, dy), away);
+      lit[y * w + x] = sheen;
+      for (let c = 0; c < 3; c++) light[3 * (y * w + x) + c] = (head[c] + (foot[c] - head[c]) * v ** 1.15) * falls * edge.keeps * (1 + 0.035 * sheen * LAMP[c]) + edge.mirrors;
+    }
+  return { light, lit };
+})();
+
 function drawFace(marks, ink, figure) {
   const [w, h] = faceSize(BAKED.face);
-  const body = readFace([w, h], CK.WHITE, cells(LACQUER, marks, BODY, CK.BlendMode.Multiply));
-  const shine = readFace([w, h], CK.BLACK, cells(LACQUER, marks, SHINE, CK.BlendMode.Lighten));
-  const lacquer = readFace([w, h], CK.BLACK, outlines(marks));
-  const [head, foot, tone] = [...CardFaceGradient, ink].map((c) => rgb(c).map((v) => LINEAR[v]));
+  const keeps = readFace([w, h], CK.WHITE, cells(MARKS.keeps, marks, 0, CK.BlendMode.Multiply));
+  const mirrors = readFace([w, h], CK.BLACK, cells(MARKS.mirrors, marks, 0, CK.BlendMode.Lighten));
+  const enamel = readFace([w, h], CK.BLACK, outlines(marks));
+  const tone = rgb(ink).map((v) => LINEAR[v]);
   const px = new Uint8Array(w * h * 4).fill(255);
-  for (let i = 0; i < px.length; i += 4) {
-    const on = lacquer[i] / 255;
-    const down = Math.floor(i / 4 / w) / (h - 1);
-    for (let c = 0; c < 3; c++) px[i + c] = encoded(((head[c] + (foot[c] - head[c]) * down) * (1 - on) + tone[c] * on) * LINEAR[body[i]] + GLOSS * on * LINEAR[shine[i]]);
+  const set = figure && setIn(figure, w, h);
+  for (let i = 0; i < w * h; i++) {
+    const on = enamel[4 * i] / 255;
+    const catches = 0.6 + 0.5 * PAPER.lit[i];
+    for (let c = 0; c < 3; c++) {
+      let v = (PAPER.light[3 * i + c] * (1 - on) + BODY * tone[c] * on) * LINEAR[keeps[4 * i]] + LINEAR[mirrors[4 * i]] * catches * LAMP[c];
+      if (set) {
+        const [a, own] = [set.alpha[i], LINEAR[set.px[4 * i + c]]];
+        // The picture was laid on in the screen's own values; its half-clear rim keeps its look only so.
+        const laid = LINEAR[Math.round(encoded(v * set.keeps[i]) * (1 - a) + set.px[4 * i + c] * a)];
+        v = a === 0 ? v * set.keeps[i] : a < 1 ? laid : own * set.keeps[i] + set.mirrors[i] * catches * LAMP[c];
+      }
+      px[4 * i + c] = encoded(v);
+    }
   }
-  if (!figure) return encode(w, h, px, FACE_QUALITY);
-  const face = CK.MakeImage(UNPREMUL(w, h), px, w * 4);
+  return encode(w, h, px, FACE_QUALITY);
+}
+
+/** A figure in its place on the face, its shape set into the paper like a mark's. */
+function setIn(figure, w, h) {
   const { left, top, width, height } = pictureRect(w, h);
-  const snap = snapshot(w, h, (canvas) => {
-    canvas.drawImage(face, 0, 0);
-    canvas.drawImageRectOptions(figure, CK.XYWHRect(0, 0, figure.width(), figure.height()), CK.XYWHRect(left, top, width, height), CK.FilterMode.Linear, CK.MipmapMode.Linear, null);
-  });
-  const bytes = snap.encodeToBytes(CK.ImageFormat.WEBP, FACE_QUALITY);
+  const snap = snapshot(w, h, (canvas) =>
+    canvas.drawImageRectOptions(figure, CK.XYWHRect(0, 0, figure.width(), figure.height()), CK.XYWHRect(left, top, width, height), CK.FilterMode.Linear, CK.MipmapMode.Linear, null)
+  );
+  const px = snap.readPixels(0, 0, UNPREMUL(w, h));
   snap.delete();
-  return bytes;
+  // Its shadow is never darker than 0.36 (art/cards/finish.py): past that it is the figure.
+  const solid = Float64Array.from({ length: w * h }, (_, i) => Math.min(1, Math.max(0, (px[4 * i + 3] / 255 - 0.4) / 0.5)));
+  const alpha = Float64Array.from(solid, (s, i) => (s >= 1 ? 1 : (px[4 * i + 3] / 255) * (FIGURE_SHADOW + (1 - FIGURE_SHADOW) * s)));
+  return { px, alpha, ...inlaid(solid, w, h, w / FACE_W, false) };
 }
 
 // ─── Glints ───────────────────────────────────────────────────────────────────

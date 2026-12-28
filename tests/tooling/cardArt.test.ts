@@ -70,7 +70,7 @@ test("a light on a face is an edge along its ink: most of the index keeps its ow
   }
 });
 
-test("the rank and suit of every baked face, gloss and all, stand at least 4.5:1 off its paper", () => {
+test("the rank and suit of every baked face, light and all, stand at least 5:1 off its paper", () => {
   const dir = path.join(committedDir, "faces");
   for (const file of webps(dir)) {
     const image = CK.MakeImageFromEncoded(readFileSync(path.join(dir, file)))!;
@@ -80,6 +80,6 @@ test("the rank and suit of every baked face, gloss and all, stand at least 4.5:1
     const paper = colours[0];
     const ink = colours.map((c) => contrastRatio(c, paper)).filter((ratio) => ratio > 2).sort((a, b) => a - b);
     assert.ok(ink.length > 0.1 * colours.length, `${file}: hardly any ink`);
-    assert.ok(ink[Math.floor(ink.length / 4)] >= 4.5, `${file}: a quarter of its ink is under ${ink[Math.floor(ink.length / 4)].toFixed(2)}:1`);
+    assert.ok(ink[Math.floor(ink.length / 4)] >= 5, `${file}: a quarter of its ink is under ${ink[Math.floor(ink.length / 4)].toFixed(2)}:1`);
   }
 });

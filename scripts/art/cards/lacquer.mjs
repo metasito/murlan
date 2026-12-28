@@ -54,7 +54,8 @@ export function marksOf(rank, suit) {
   ];
 }
 
-if (process.argv[1]?.endsWith("lacquer.mjs")) {
+/** Every mark in its cell, white on black. */
+export function drawSheet() {
   const { px, cell, across, down } = SHEET;
   const surface = CK.MakeSurface(across * cell * px, down * cell * px);
   const canvas = surface.getCanvas();
@@ -73,5 +74,7 @@ if (process.argv[1]?.endsWith("lacquer.mjs")) {
     canvas.drawPath(CK.Path.MakeFromSVGString(mark.d), white);
     canvas.restore();
   }
-  writeFileSync(process.argv[2], surface.makeImageSnapshot().encodeToBytes(CK.ImageFormat.PNG, 100));
+  return surface.makeImageSnapshot();
 }
+
+if (process.argv[1]?.endsWith("lacquer.mjs")) writeFileSync(process.argv[2], drawSheet().encodeToBytes(CK.ImageFormat.PNG, 100));

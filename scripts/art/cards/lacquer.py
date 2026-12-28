@@ -1,10 +1,9 @@
-"""Raises the marks of a card's face as drops of lacquer on white paper and lights them.
+"""Raises the marks of a card's face as drops of lacquer on white paper and lights them from either side.
 
-    node lacquer.mjs /tmp/marks.png && python lacquer.py /tmp/marks.png lacquer.webp glint.webp      SAMPLES=8 for a draft
+    node lacquer.mjs /tmp/marks.png && python lacquer.py /tmp/marks.png glint.webp      SAMPLES=8 for a draft
 
-Written as two grey pictures, one over the other: how much light the paper and the lacquer's body keep, 1 where the paper
-lies open, and what the lacquer mirrors. scripts/bake-card-art.mjs gives them their colours. On the second sheet, one over the
-other too, is what it mirrors of the viewer's own lamp as that comes up: along the edges to its left, and, once it has passed, to its right.
+Written as two grey pictures, one over the other: what a mark mirrors of the viewer's own lamp as that comes up, along the
+edges to its left, and, once it has passed, to its right. scripts/bake-card-art.mjs turns it into the light over the hand.
 """
 import os
 import sys
@@ -19,10 +18,6 @@ SAMPLES, THREADS = (int(os.environ.get(k, v)) for k, v in (("SAMPLES", 96), ("TH
 PX = 11
 #: How far a drop stands up for the breadth of its mark, and the softness of its foot, in units of a face's 64.
 RISE, FOOT = .62, .15
-#: Each lamp: where, in units from the middle of the sheet, how large and how bright. All far off, or the sheet's ends would be lit from elsewhere.
-BODY = [((-3200, 3400, 4300), 1500, 1.0)]
-SHINE = [((-2300, 2500, 4600), 3400, 1.0), ((3000, -3300, 2900), 1300, .22)]
-WORLD = .55
 #: The passing lamp, low and narrow, so that only the steep rim of a drop finds it, and how smooth it finds that.
 PASSING = [[((-3900, 1500, 1900), 1300, 1.0)], [((3900, 1900, 1900), 1300, 1.0)]]
 SMOOTH = .22
@@ -104,15 +99,6 @@ def tone(v):
     return np.where(v <= .0031308, v * 12.92, 1.055 * np.clip(v, 1e-9, None) ** (1 / 2.4) - .055)
 
 
-def finished(marks, body, shine):
-    """Flat paper is 1 to the last digit, or every face would show where its cells meet. The shine stays inside the mark: over its rim it would thin the stroke."""
-    near = np.clip(soft(marks, .9) * 40, 0, 1)
-    body = body / np.median(body[near == 0])
-    inner = np.clip((soft(marks, .45) - .78) / .2, 0, 1)
-    shine = np.maximum(shine - np.median(shine[marks > .9]), 0) / np.percentile(shine[inner > .9], 98.5)
-    return np.clip(np.vstack([tone(1 + (np.minimum(body, 1) - 1) * near), tone((1 - np.exp(-1.4 * shine ** 1.25)) * inner)]), 0, 1)
-
-
 def glinting(marks, shine):
     """An edge of light inside the mark, to nothing before its rim ends."""
     inner = np.clip((soft(marks, .12) - .5) / .3, 0, 1)
@@ -123,7 +109,5 @@ def glinting(marks, shine):
 if __name__ == "__main__":
     marks = np.asarray(Image.open(sys.argv[1]).convert("L"), float) / 255
     z = RISE * soft(swell(marks), FOOT)
-    out = finished(marks, lit(z, BODY, WORLD, .8, 0), lit(z, SHINE, 0, 0, .8))
-    Image.fromarray((out * 255).round().astype(np.uint8)).convert("RGB").save(sys.argv[2], quality=92, method=6)
     glints = np.clip(np.vstack([glinting(marks, lit(z, lamp, 0, 0, .8, SMOOTH)) for lamp in PASSING]), 0, 1)
-    Image.fromarray((glints * 255).round().astype(np.uint8)).convert("RGB").save(sys.argv[3], quality=92, method=6)
+    Image.fromarray((glints * 255).round().astype(np.uint8)).convert("RGB").save(sys.argv[2], quality=92, method=6)
