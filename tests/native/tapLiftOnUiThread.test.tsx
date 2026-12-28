@@ -74,7 +74,13 @@ const lift = (c: Card) => {
   return { y: transform[1].translateY as number, rot: parseFloat(transform[2].rotate as string) };
 };
 const selected = (c: Card) => screen.getByLabelText(cardSpokenName(c, t)).props.accessibilityState?.selected === true;
-const box = (c: Card) => StyleSheet.flatten(wrapper(c).props.style) as { left: number; bottom: number; height: number };
+/** Where the card is drawn: about the middle of its box, which is the turn's size whether the hand is on it or not. */
+const box = (c: Card) => {
+  const { left, bottom, width, height } = StyleSheet.flatten(wrapper(c).props.style) as Record<'left' | 'bottom' | 'width' | 'height', number>;
+  const { transform } = getAnimatedStyle(wrapper(c)) as unknown as { transform: { scaleY?: number }[] };
+  const by = transform.reduce((k, op) => k * (op.scaleY ?? 1), 1);
+  return { left: left + (width * (1 - by)) / 2, bottom: bottom + (height * (1 - by)) / 2, width: width * by, height: height * by };
+};
 const rowH = () => StyleSheet.flatten(screen.getByTestId('hand-row').props.style).height as number;
 const onStrip = (c: Card) => ({ x: box(c).left + 2, y: rowH() - box(c).bottom - 1 });
 const aboveTop = (c: Card) => ({ x: box(c).left + 2, y: rowH() - box(c).bottom - box(c).height - 1 });
@@ -134,7 +140,7 @@ describe('a tap on the hand', () => {
   it('lifts its card within 300 ms with every hop to JS held back, and reports it selected only once they run', async () => {
     const view = await mountTable();
     const rest = lift(SEVEN);
-    const rise = chosenLift(StyleSheet.flatten(wrapper(SEVEN).props.style).height as number, Infinity);
+    const rise = chosenLift(box(SEVEN).height, Infinity);
     mockHeld.on = true;
     await tapOn(SEVEN);
     await step(300);
@@ -154,7 +160,7 @@ describe('a tap on the hand', () => {
     await setMotion('on');
     const view = await mountTable();
     const rest = lift(SEVEN);
-    const rise = chosenLift(StyleSheet.flatten(wrapper(SEVEN).props.style).height as number, Infinity);
+    const rise = chosenLift(box(SEVEN).height, Infinity);
     await tapOn(SEVEN);
     await step(Motion.duration.tap + 32);
     expect(rest.y - lift(SEVEN).y).toBeCloseTo(rise, 3);
@@ -369,7 +375,7 @@ describe('a tap on a rotated card', () => {
   /** The row point at (u, v) from the card's own centre, turned with the card as it is drawn. */
   const onCard = (c: Card, u: number, v: number) => {
     const { transform } = getAnimatedStyle(wrapper(c)) as unknown as { transform: Record<string, number | string>[] };
-    const b = StyleSheet.flatten(wrapper(c).props.style) as { left: number; bottom: number; width: number; height: number };
+    const b = box(c);
     const rad = (parseFloat(transform[2].rotate as string) * Math.PI) / 180;
     const cx = b.left + (transform[0].translateX as number) + b.width / 2;
     const cy = rowH() - b.bottom - b.height / 2 + (transform[1].translateY as number);

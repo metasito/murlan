@@ -14,8 +14,8 @@ export type Moment =
   | { kind: "matchOver"; outcome: Outcome }
   /** `mine`: the viewer passed. */
   | { kind: "pass"; mine?: boolean }
-  /** `endsAt`: when the deal is over, in `performance.now()` ms; the shuffle fades there. `feltMs`: when a card is felt reaching the viewer's hand, from its start. */
-  | { kind: "deal"; endsAt?: number; feltMs?: readonly number[] }
+  /** The pack shuffled. `endsAt`: when its first card is down, in `performance.now()` ms; the shuffle fades there. */
+  | { kind: "deal"; endsAt?: number }
   /** `leadMs`: how long before the ticks start the warning is felt. */
   | { kind: "clockRunningOut"; leadMs?: number }
   /** `ms`: how long the camera is on its way from one screen of the menu to the next. */
@@ -92,7 +92,9 @@ export interface Played {
 
 export const PILE_UP_WINDOW_MS = 120;
 const MATCH_LEAD_MS = 300;
-const COMBO_GAIN_PAIR = 0.85;
+/** A card laid down is the quietest of the landings, and each step up its kind is heard. */
+const PLAY_GAIN = [0.72, 0.84, 1, 1] as const;
+const COMBO_GAIN_PAIR = 0.8;
 const COMBO_FULL_CARDS = 5;
 
 export const LANDING_PULSES: Record<LandingKind, readonly PulseStep[]> = {
@@ -203,7 +205,7 @@ export const MOMENTS = {
       if (kind === "goingOut") return { ...hit, under: "goingOutCard" };
       if (m.grade?.run) return { ...hit, ...runCue(m.cards) };
       const height = m.grade?.height ?? 0;
-      return { ...hit, ...(kind === "combo" && { gain: comboGain(m.cards) }), ...(height > 0 && { rate: HEIGHT_RATE[height] }) };
+      return { ...hit, ...(kind === "combo" ? { gain: comboGain(m.cards), ...(m.cards > 2 && { under: "comboWeight" as const }) } : { gain: PLAY_GAIN[height] }), ...(height > 0 && { rate: HEIGHT_RATE[height] }) };
     },
   },
   pass: { priority: 60, cue: (m) => sfx("pass", m.mine ? tap("light") : []) },
@@ -213,7 +215,7 @@ export const MOMENTS = {
   seatFill: { priority: 47, afterSting: true, cue: () => sfx("seat_fill") },
   invited: { priority: 46, afterSting: true, cue: () => sfx("invited") },
   count: { priority: 28, cue: (m) => ticking(m.ms, m.points) },
-  deal: { priority: 50, cue: (m) => ({ ...sfx("deal", (m.feltMs ?? []).map((atMs) => ({ tap: "light", atMs }))), ...(m.endsAt !== undefined && { endsAt: m.endsAt }) }) },
+  deal: { priority: 50, cue: (m) => ({ ...sfx("deal"), ...(m.endsAt !== undefined && { endsAt: m.endsAt }) }) },
   trickStart: { priority: 45, cue: () => sfx("trick_start") },
   turn: { priority: 40, cue: () => sfx("turn", tap("light")) },
   clockRunningOut: { priority: 35, cue: (m) => sfx("clockRunningOut", [{ tap: "medium", atMs: 0 - (m.leadMs ?? 0) }]) },

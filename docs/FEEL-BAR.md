@@ -16,7 +16,7 @@ Our own tokens, cited throughout for grounding: `Motion.duration` (`flash` 90ms,
 120ms, `notice` 160ms, `shift` 200ms, `travel` 260ms, `reveal` 600ms, `dwell` 1200ms),
 `Motion.spring.land` (damping 21, stiffness 260, ~7% overshoot
 once), `Motion.spring.pickup` (damping 37, stiffness 340, critically damped),
-`Motion.stagger.deal` 42ms, `Hold.land` 175ms, `Reading.notice` 4000ms, `Reading.invite`
+`Motion.stagger.deal` (the deal's mean beat), `Hold.land` 175ms, `Reading.notice` 4000ms, `Reading.invite`
 6000ms — all in `lib/tokens.ts`; a landing's consequences follow the flight's own contact
 frame (`contactMs` of `flightPose` in `components/flightPose.ts`, `landsAt` in
 `components/table/tableTimeline.ts`). The
@@ -42,9 +42,9 @@ a run of arriving elements should sit inside.
   named duration band, so a design can pick "this card's arrival is a `short3`" instead of
   guessing a number per call site — the exact trap `Motion` in this repo already avoids,
   confirmed against a second system.
-- Frame check: no card in the deal moves before `t = 40ms`; at `t = 40ms + 42ms × n` the
-  n-th card (0-indexed) has just started its own travel, matching `Motion.stagger.deal`
-  (`lib/timeline/dealTimeline.ts`), and no two cards' travel windows are byte-identical in start time.
+- Frame check: no card in the deal moves before the pack is shuffled; the n-th card then sets
+  out at `dealLeaveMs` (`lib/timeline/dealTimeline.ts`), slow, faster and slow again, and no two
+  of the viewer's cards start at the same time.
 
 **2. Casino dealing pace, as a real-product ceiling on how long a deal may take**
 `https://wizardofodds.com/ask-the-wizard/136/` and
@@ -63,8 +63,8 @@ casino product, not an afterthought.
 - What it does that a flat translate-in doesn't: proves pace is a deliberate lever real
   money-facing products tune and advertise, which argues against treating `stagger.deal`
   as a fixed constant nobody revisits.
-- Frame check: the full 13-card deal (`t=0` to its end at `t = 40 + 13×42 + 320 = 906ms`,
-  `dealEndMs` in `lib/timeline/dealTimeline.ts`) completes in under 1 second — nowhere near the
+- Frame check: the full 13-card deal (`t=0` to `dealEndMs` in
+  `lib/timeline/dealTimeline.ts`) completes in under 3 seconds, and at once on a touch — nowhere near the
   ~42.9s/hand pace a real table tolerates, which is the point: our deal can afford to be
   unhurried relative to the casino floor, not raced against it.
 

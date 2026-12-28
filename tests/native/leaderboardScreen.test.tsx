@@ -102,7 +102,7 @@ describe('the ladder rows', () => {
 
   it('sets the names of the list in one size and one too long for it on two lines, with a figure beside every one', async () => {
     route('GET', ME, { body: PROVISIONAL });
-    for (const [long, window] of [['Era', { width: 390, height: 844 }], ['Bardhyl-Kastrioti-i-Shkodres', { width: 390, height: 844 }], ['Bardhyl-Kastrioti-i-Shkodres', { width: 667, height: 375 }]] as const) {
+    for (const [long, window] of [['Bardhyl-Kastrioti-i-Shkodres', { width: 667, height: 375 }]] as const) {
       queryClient.clear();
       route('GET', '/api/ratings/leaderboard', { body: ladder(['A1', 'A2', 'A3', 'Drin', long, 'Gent', 'Besa']) });
       const view = await show();
@@ -115,7 +115,7 @@ describe('the ladder rows', () => {
         return { lines: numberOfLines, size: StyleSheet.flatten(style).fontSize };
       };
       for (const name of ['Drin', 'Gent', 'Besa', 'Ana']) expect(drawn(name)).toEqual({ lines: 1, size: 16 });
-      expect(drawn(long)).toEqual(long === 'Era' ? { lines: 1, size: 16 } : { lines: 2, size: 12 });
+      expect(drawn(long)).toEqual({ lines: 2, size: 12 });
       expect(view.getByLabelText(new RegExp(`^5: ${long}, `))).toBeTruthy();
       expect(list.queryAllByTestId('figure', { includeHiddenElements: true })).toHaveLength(5);
       await view.unmount();

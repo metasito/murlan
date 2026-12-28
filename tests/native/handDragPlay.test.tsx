@@ -340,6 +340,42 @@ describe('a card dragged up out of the hand', () => {
     await letGo();
   });
 
+  it('grows under a finger that picks, at any moment of it, the card whose visible middle it is on', async () => {
+    const full = (['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'] as const).map((r) => card(r, 'hearts'));
+    const holds = (turn: number) => table(state({ players: [seat('player_0', full), seat('player_1', [card('K', 'spades')])], currentTurnIndex: turn }));
+    const view = await render(holds(1));
+    await step(3000);
+    const edges = (c: Card) => {
+      const b = StyleSheet.flatten(wrapper(c).props.style) as { left: number; bottom: number; width: number; height: number };
+      const { transform } = getAnimatedStyle(wrapper(c)) as unknown as { transform: Record<string, number>[] };
+      const [x, s] = [b.left + b.width / 2 + transform[0].translateX, transform[3].scaleX];
+      return { left: x - (b.width * s) / 2, right: x + (b.width * s) / 2, y: row().height - b.bottom - b.height / 2 + transform[1].translateY, s };
+    };
+    const sizes: number[] = [];
+    for (const ms of [16, 128, 240, 600]) for (const i of [0, 1, 11, 12]) {
+      const c = full[i];
+      await view.rerender(holds(1));
+      await step(600);
+      await view.rerender(holds(0));
+      await step(ms);
+      const { left, right, y, s } = edges(c);
+      sizes.push(s);
+      const at = { x: (left + (i === full.length - 1 ? right : edges(full[i + 1]).left)) / 2, y };
+      const { config } = gesture().tap;
+      const chosen = () => full.filter((h) => pose(h).y < -10).map((h) => h.id);
+      await act(async () => (config.onBegin as (e: unknown) => void)(at));
+      await act(async () => {
+        (config.onActivate as (e: unknown) => void)(at);
+        (config.onFinalize as (e: unknown) => void)(at);
+      });
+      await step(1000);
+      expect([ms, chosen()]).toEqual([ms, [c.id]]);
+      await tap(c);
+      expect(chosen()).toEqual([]);
+    }
+    expect(new Set(sizes.map((s) => s.toFixed(2))).size).toBeGreaterThan(3);
+  });
+
   it('held first, the picked group moves to one slot with its order kept', async () => {
     await mount(state({ currentTurnIndex: 1 }));
     await tap(FOUR);

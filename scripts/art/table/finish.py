@@ -179,19 +179,75 @@ def glint(w, h):
     return np.clip((streak + bloom) * end, 0, 1)
 
 
+#: The grains that fly in a cluster, by its share of the cluster's radius: across it, along the edge it leaves, and its own radius.
+GRAINS = [(.3, -.72, .1), (-.2, -.24, .085), (.42, .2, .11), (-.12, .74, .09)]
+
+
+def wisp(x, y):
+    """Dust off a cloth: longer along the edge it leaves than it is deep, uneven, and out before the picture ends."""
+    rng = np.random.default_rng(11)
+    away = np.clip(np.hypot(x / .74, y / .98), 0, 1)
+    uneven = sum(s * np.exp(-((x - u) ** 2 + (y - v) ** 2) / (2 * r * r)) for u, v, r, s in zip(rng.uniform(-.5, .5, 26), rng.uniform(-.8, .8, 26), rng.uniform(.12, .3, 26), rng.uniform(.4, 1, 26)))
+    return np.cos(away * np.pi / 2) ** 2 * (.45 + .55 * uneven / uneven.max())
+
+
+def loose(cell):
+    """The dust and the grains in white, to be coloured as they are drawn, side by side in cells of `cell` pixels."""
+    y, x = (np.mgrid[0:cell, 0:cell] - (cell - 1) / 2) / (cell * 46 / 96)
+    soft = lambda at: np.interp(np.hypot(x - at[0], y - at[1]) / at[2], [0, .5, 1], [1, .45, 0])
+    white = np.full((cell, 2 * cell, 4), 255, "u1")
+    white[..., 3] = np.round(255 * np.hstack([wisp(x, y), 1 - np.prod([1 - soft(at) for at in GRAINS], axis=0)]))
+    return Image.fromarray(white, "RGBA")
+
+
+def dust(out):
+    """`loose` on the finished sheet, for the web, and in pictures of their own, for the app."""
+    sheet = Image.open(f"{out}/pieces.webp").convert("RGBA")
+    sheet.paste(loose(96), (0, sheet.height - 96))
+    sheet.save(f"{out}/pieces.webp", quality=93, alpha_quality=95, method=6)
+    large = loose(192)
+    for i, name in enumerate(("dust", "grains")):
+        large.crop((192 * i, 0, 192 * (i + 1), 192)).save(f"{out}/{name}.webp", quality=90, alpha_quality=90, method=6)
+
+
 def pieces(src, out):
     """The thrown suits (pieces.py), and under them in white, to be coloured as it is drawn, a puff."""
     cell = 96
     suits = Image.open(f"{src}/pieces.png").convert("RGBA")
     sheet = Image.new("RGBA", (suits.width, suits.height + cell))
     sheet.paste(suits, (0, 0))
-    y, x = np.mgrid[0:cell, 0:cell] - (cell - 1) / 2
-    away = np.hypot(x, y) / 46
-    puff = np.interp(away, [0, 0.5, 1], [1, 0.45, 0])
-    white = np.full((*puff.shape, 4), 255, "u1")
-    white[..., 3] = np.round(puff * 255)
-    sheet.paste(Image.fromarray(white, "RGBA"), (0, suits.height))
+    sheet.paste(loose(cell), (0, suits.height))
     sheet.save(f"{out}/pieces.webp", quality=88, alpha_quality=90, method=6)
+
+
+#: `RIM_STROKES` in components/table/rimBand.ts, `RIM_ART` in clothRect.ts and `RIM_BOXES` in rimLights.ts.
+STROKES = [(22, .14), (11, .3), (4.5, .95)]
+CORNER, ROUND = 102, 95
+SPACE = 75
+BOXES = {"along": (-SPACE, -13, SPACE, 13), "into": (-6, 22, 48, 177), "round": (-6, -6, 102, 102)}
+
+
+def rim_lights(out):
+    """The lights that lie along the rim, in white: each is full at its own middle and gone at the next one's, and any two together are as even as one."""
+    px = 3
+    for name, (x0, y0, x1, y1) in BOXES.items():
+        y, x = np.mgrid[0 : (y1 - y0) * px, 0 : (x1 - x0) * px]
+        x, y = (x + .5) / px + x0, (y + .5) / px + y0
+        if name == "along":
+            off, far = np.abs(y), np.abs(x) / SPACE
+        else:
+            straight = y > CORNER
+            turn = np.arctan2(CORNER - y, CORNER - x)
+            off = np.where(straight, np.abs(x - (CORNER - ROUND)), np.abs(np.hypot(CORNER - x, CORNER - y) - ROUND))
+            far = np.abs(turn / (np.pi / 4) - 1) if name == "round" else np.where(straight, (y - CORNER) / SPACE, turn / (np.pi / 4))
+        t = np.clip(far, 0, 1)
+        dark = np.ones_like(t)
+        for wide, share in STROKES:
+            c = np.maximum(.6 * share * t * (1 - t), 1e-6)
+            dark *= 1 - share * (1 - t) * (1 - np.sqrt(1 - 4 * c)) / (2 * c) * np.clip((wide / 2 - off) * px + .5, 0, 1)
+        im = np.full((*dark.shape, 4), 255, "u1")
+        im[..., 3] = np.round((1 - dark) * 255)
+        Image.fromarray(im, "RGBA").save(f"{out}/rim_{name}.webp", lossless=True, exact=True, method=6)
 
 
 #: Where the carved sign lies in the picture (`SIGN_BOX` in components/table/tableArt.ts).
@@ -240,6 +296,12 @@ if __name__ == "__main__":
         sys.exit()
     if sys.argv[1] == "pieces":
         pieces(*sys.argv[2:4])
+        sys.exit()
+    if sys.argv[1] == "rim_lights":
+        rim_lights(sys.argv[2])
+        sys.exit()
+    if sys.argv[1] == "dust":
+        dust(sys.argv[2])
         sys.exit()
     SRC, out = sys.argv[1:3]
     full = lambda i: float(np.median(read("light", "ground").mean(-1)[read("light", "mask")[..., i] > .99]))

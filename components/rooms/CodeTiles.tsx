@@ -71,14 +71,17 @@ export function CodeBoard({ box, k, wrong = false, children }: { box: Box; k: nu
   const board = { width: box.w - 2 * out, height: box.h };
   const end = { width: link, height: link * LINK.tall, top: (box.h - link * LINK.tall) / 2 };
   const left = useAnimatedStyle(() => {
-    const e = flight ? beatAt("seat1", flight.clock.get(), flight.heading.get()) : 1;
+    const e = flight ? beatAt("seat3", flight.clock.get(), flight.heading.get()) : 1;
     return { opacity: clamp01(e * 5 - 0.6), transform: [{ translateX: (1 - e) * (box.w / 2 - out) }, { rotateZ: `${(1 - e) * -70}deg` }] };
   });
   const right = useAnimatedStyle(() => {
-    const e = flight ? beatAt("seat1", flight.clock.get(), flight.heading.get()) : 1;
+    const e = flight ? beatAt("seat3", flight.clock.get(), flight.heading.get()) : 1;
     return { opacity: clamp01(e * 5 - 0.6), transform: [{ translateX: (e - 1) * (box.w / 2 - out) }, { rotateZ: `${(1 - e) * 110}deg` }] };
   });
-  const unrolled = useAnimatedStyle(() => ({ transform: [{ scaleX: flight ? Math.max(0.001, beatAt("seat1", flight.clock.get(), flight.heading.get())) : 1 }] }));
+  const unrolled = useAnimatedStyle(() => {
+    const e = flight ? beatAt("seat3", flight.clock.get(), flight.heading.get()) : 1;
+    return { opacity: clamp01(e * 5 - 0.6), transform: [{ scaleX: Math.max(0.001, e) }] };
+  });
   return (
     <View testID="code-board" style={{ width: box.w, height: box.h }}>
       <Animated.View style={[styles.link, end, { left: 0 }, left]} {...a11yHidden()}>

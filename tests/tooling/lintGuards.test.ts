@@ -145,7 +145,7 @@ describe("the guard registry's floor", () => {
     "intents-through-send": CLIENT_ROOTS,
     "e2e-flag-owner": CLIENT_ROOTS,
     "socket-owner": CLIENT_ROOTS,
-    "skia-image-fit": ["app", "components"],
+    "skia-image-fit": ["app", "components", "lib/diagnostics/surface"],
     "image-resize-mode": ["app", "components"],
     "svg-aspect": ["app", "components"],
     "icon-size-scale": ["app", "components"],

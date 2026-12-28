@@ -33,7 +33,8 @@ function Flown({ flight, beat, x, y, door, style, children }: ArrivingProps & { 
   const moving = useAnimatedStyle(() => {
     const e = beatAt(beat, flight.clock.get(), flight.heading.get());
     if (door) return { opacity: e > 0.02 ? 1 : 0, transform: onePlane([{ perspective: 400 }, { rotateY: `${(1 - e) * -100}deg` }]) };
-    const size = DEEP + (1 - DEEP) * e;
+    // Words that moved would run through what stands beside them.
+    const size = beat === "words" ? 1 : DEEP + (1 - DEEP) * e;
     return {
       opacity: clamp01(e * 3 - 0.4),
       transform: [{ translateX: (width / 2 - x) * (1 - size) }, { translateY: (height / 2 - y) * (1 - size) }, ...evenly(size)],

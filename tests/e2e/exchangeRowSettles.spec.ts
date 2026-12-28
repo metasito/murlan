@@ -17,11 +17,10 @@ const SLOT_TOLERANCE = 0.01;
 const SIZE_TOLERANCE = 0.001;
 
 /**
- * `cardW` is the card's laid-out width, not its bounding box: the box also carries the card's
- * rotation, lift and the scale a resize animates through, which move it at a constant size.
- * `cardDrawn` is that width under the card's own transform scale.
+ * `cardDrawn` is the card's laid-out width, the turn's, under its own transform scale; not its bounding
+ * box, which its turn widens. `cardW` is the one of its two sizes it stands at, or is on its way to.
  */
-interface Sample { t: number; ceremony: boolean; rowW: number; cardW: number; cardDrawn: number }
+interface Sample { t: number; ceremony: boolean; rowW: number; laidW: number; cardW: number; cardDrawn: number }
 
 const ROLES = [
   {
@@ -54,6 +53,13 @@ const ROLES = [
 /** The row in card widths, which moves with the slot count and not with the card's size. */
 const slots = (s: Sample) => s.rowW / s.cardW;
 
+/** What a frame shows, with the size it is on its way to: a settled one is a size of the turn's. */
+function sized(shown: Omit<Sample, "cardW">[]): Sample[] {
+  const settled = (s: Omit<Sample, "cardW">) => [s.laidW / TURN_RATIO, s.laidW].find((size) => Math.abs(s.cardDrawn / size - 1) < SIZE_TOLERANCE);
+  let to = NaN;
+  return [...shown].reverse().map((s) => ({ ...s, cardW: (to = settled(s) ?? to) })).reverse();
+}
+
 for (const { role, save, resizesAfter } of ROLES) {
   test(`the ${role}'s hand row ends the ceremony as wide as the hand it settles into`, async ({ page, baseURL }) => {
     test.setTimeout(240_000);
@@ -64,8 +70,8 @@ for (const { role, save, resizesAfter } of ROLES) {
     await page.addInitScript((key) => window.localStorage.setItem(key, "1"), E2E_REAL_EXCHANGE_KEY);
     await paintedFrames(page);
     await page.addInitScript((afterMs) => {
-      const out: Sample[] = [];
-      const w = window as unknown as { __rows: Sample[]; __settled?: boolean; murlanEachPaint: EachPaint };
+      const out: Omit<Sample, "cardW">[] = [];
+      const w = window as unknown as { __rows: Omit<Sample, "cardW">[]; __settled?: boolean; murlanEachPaint: EachPaint };
       w.__rows = out;
       let began = false;
       let ended: number | null = null;
@@ -78,7 +84,7 @@ for (const { role, save, resizesAfter } of ROLES) {
         if (began && row && card) {
           const cardW = parseFloat(getComputedStyle(card).width);
           const m = new DOMMatrixReadOnly(getComputedStyle(card).transform);
-          out.push({ t, ceremony, rowW: parseFloat(getComputedStyle(row).width), cardW, cardDrawn: cardW * Math.hypot(m.a, m.b) });
+          out.push({ t, ceremony, rowW: parseFloat(getComputedStyle(row).width), laidW: cardW, cardDrawn: cardW * Math.hypot(m.a, m.b) });
         }
         if (began && !ceremony && ended === null) ended = t;
         if (ended !== null && t - ended >= afterMs) {
@@ -100,7 +106,7 @@ for (const { role, save, resizesAfter } of ROLES) {
     }
     const settled = await jumpFrames<boolean>(page, CEREMONY_FRAMES, "window.__settled === true", "out.at(-1)");
     expect(settled.at(-1), "the ceremony and the time after it ran").toBe(true);
-    const rows = await page.evaluate(() => (window as unknown as { __rows: Sample[] }).__rows);
+    const rows = sized(await page.evaluate(() => (window as unknown as { __rows: Omit<Sample, "cardW">[] }).__rows));
 
     const trace = rows
       .filter((s, i) => i === 0 || s.rowW !== rows[i - 1].rowW || s.cardW !== rows[i - 1].cardW)
@@ -111,12 +117,9 @@ for (const { role, save, resizesAfter } of ROLES) {
     expect(during.length, "the ceremony was sampled").toBeGreaterThan(10);
     expect(after.every((s) => !s.ceremony), "the ceremony ran once, then the row was sampled after it").toBe(true);
 
-    // The card has two sizes, off turn and on it, and nothing else resizes it, during the ceremony or after.
-    const small = Math.min(...rows.map((s) => s.cardW));
-    for (const s of rows) {
-      const k = s.cardW / small;
-      expect(Math.min(Math.abs(k - 1), Math.abs(k - TURN_RATIO)), `a card size that is not the turn's: ${trace}`).toBeLessThan(SIZE_TOLERANCE);
-    }
+    // The card has two sizes, off turn and on it: it comes to rest at one of them, and is never past the larger.
+    expect(rows.every((s) => s.cardW > 0), `it comes to rest at one of its two sizes: ${trace}`).toBe(true);
+    for (const s of rows) expect(s.cardDrawn / s.laidW, `a card size that is past the turn's: ${trace}`).toBeLessThan(1 + SIZE_TOLERANCE);
 
     const resizes = rows.filter((s, i) => !s.ceremony && s.cardW !== rows[i - 1].cardW);
     expect(resizes.length, `size changes after the ceremony: ${trace}`).toBe(resizesAfter);

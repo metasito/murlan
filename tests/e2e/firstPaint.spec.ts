@@ -56,7 +56,7 @@ async function withPicturesIn(page: Page, baseURL: string) {
   await page.waitForLoadState("networkidle");
 }
 
-for (const viewport of [PORTRAIT, { width: 844, height: 390 }, { width: 1440, height: 900 }]) {
+for (const viewport of [{ width: 844, height: 390 }, { width: 1440, height: 900 }]) {
   test(`the opening picks the name up where the page drew it, without a gap, at ${viewport.width}x${viewport.height}`, async ({ page, baseURL }) => {
     await page.setViewportSize(viewport);
     await page.addInitScript((key) => {
@@ -125,7 +125,7 @@ test("the opening leaves the logo where home draws it, a tap ends it at once, an
   await expect(opening).toHaveCount(0);
 });
 
-for (const [pressed, next] of [["home-rules", /\/rules/], ["home-hero", /\/lobby/], ["home-account-settings", /\/$/]] as const) {
+for (const [pressed, next] of [["home-rules", /\/rules/], ["home-hero", /\/lobby/], ["home-account-settings", /\/settings$/]] as const) {
   test(`a press on ${pressed} while the logo is still on its way takes the logo off what comes next`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.addInitScript((key) => window.localStorage.setItem(key, "1"), E2E_OPENING_KEY);

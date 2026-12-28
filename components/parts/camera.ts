@@ -5,8 +5,9 @@
 import type { SharedValue } from "react-native-reanimated";
 import { along, eased, type Curve } from "../../lib/timeline/easing.ts";
 
-/** The way in and the way out, as their beats below are written, how long the front card first draws back, long enough for what has just been put up to be drawn, and the least a turn on the way in takes. */
-export const CAMERA_MS = { in: 640, out: 520, pull: 130, drawn: 17, turn: 160 } as const;
+/** The way in and the way out, as their beats below are written, how long the front card first draws back, long enough for what has just been put up to be drawn, and the least a turn on the way in takes.
+ * `handOver`: on an iPhone the room's own screen and home's copy of it stand one over the other for this long, whichever is on its way: they are the same picture, and a new view there is given its pictures only once it is on the screen. */
+export const CAMERA_MS = { in: 640, out: 520, pull: 130, drawn: 17, turn: 160, handOver: 90 } as const;
 /** How long the way in is really flown, whichever card is taken: one that waits comes to the front in the first part of it. Longer than this and a room is felt as something to wait for. `table` is the way to a table there already, whose own picture comes over the end of it; `down` is the room lying down into its table. */
 export const FLOWN_MS = { in: 430, front: 240, table: 240, down: 700 } as const;
 /** The same flight to a small page (components/PageRoom.tsx), which has less to show: the whole of it runs in this long. */
@@ -20,7 +21,8 @@ export const turnMs = (gone: number, ms: number, out: number): number => Math.ma
 type Span = readonly [from: number, to: number, curve: Curve];
 
 /**
- * What moves, and when, in the milliseconds of the way in and of the way out. The last eight are a page's: its floor comes over home's own as the flight starts; the words
+ * What moves, and when, in the milliseconds of the way in and of the way out. All that stands in a room is gone before the
+ * room has closed over it on the way out, but for the `hero`, who is home's own figure. The last eight are a page's: its floor comes over home's own as the flight starts; the words
  * it goes past are hushed before its own can be read, and the other way round on the way back, where its things sink away
  * whole before they are no longer `seen`. Its one card is a `lift` where a press says from where, and a `card` where none does.
  */
@@ -35,8 +37,9 @@ const IN = {
   seat1: [110, 540, "inOutSoft"],
   seat2: [150, 600, "inOutSoft"],
   seat3: [180, 640, "inOutSoft"],
+  hero: [110, 540, "inOutSoft"],
   frames: [170, 400, "inOutSoft"],
-  words: [430, 600, "out"],
+  words: [470, 610, "out"],
   row0: [390, 610, "back"],
   row1: [405, 625, "back"],
   row2: [420, 640, "back"],
@@ -62,11 +65,12 @@ const OUT: Record<Beat, Span> = {
   title: [0, 360, "inOut"],
   action: [0, 240, "inOut"],
   seat0: [0, 150, "inOutSoft"],
-  seat1: [30, 380, "out"],
-  seat2: [0, 300, "out"],
-  seat3: [0, 270, "out"],
-  frames: [20, 200, "inOutSoft"],
-  words: [0, 90, "linear"],
+  seat1: [0, 180, "inOutSoft"],
+  seat2: [10, 190, "inOutSoft"],
+  seat3: [20, 200, "inOutSoft"],
+  hero: [30, 380, "out"],
+  frames: [20, 170, "inOutSoft"],
+  words: [0, 60, "linear"],
   row0: [20, 130, "inOutSoft"],
   row1: [10, 120, "inOutSoft"],
   row2: [0, 110, "inOutSoft"],

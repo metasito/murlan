@@ -145,9 +145,9 @@ describe('no view of these both clips and has a shadow or an outline', () => {
     route('GET', '/api/stats/me', { body: { userId: 'u1', roundsPlayed: 3, roundsWon: 1, matchesWon: 1, currentStreak: 1, bestStreak: 2, dailyStreak: 1, bombsPlayed: 0, updatedAt: '2026-08-19T00:00:00.000Z' } });
   });
 
-  const WINDOWS = [{ width: 852, height: 393 }, { width: 390, height: 844 }];
-  it.each((Object.keys(STANDS) as (keyof typeof STANDS)[]).flatMap((name) => WINDOWS.map((window) => [name, window] as const)))('%s, %o', async (name, window) => {
-    await setWindow(window);
+  const WINDOW = { width: 852, height: 393 };
+  it.each(Object.keys(STANDS) as (keyof typeof STANDS)[])('%s', async (name) => {
+    await setWindow(WINDOW);
     const Page = PAGES[name];
     const signedOut = name === 'auth' || name === 'recover' || name === 'profile';
     await renderApp(<Page />, signedOut ? {} : { user: ANA, online: true, connected: true });
@@ -157,7 +157,7 @@ describe('no view of these both clips and has a shadow or an outline', () => {
   });
 
   it('a room with somebody in it, and the sheet that asks for more', async () => {
-    await setWindow(WINDOWS[0]);
+    await setWindow(WINDOW);
     const Page = PAGES.waiting;
     const view = await renderApp(<Page />, { user: ANA, online: true, connected: true });
     await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'u1', players: [{ seatIndex: 0, userId: 'u1', username: 'Ana' }, { seatIndex: 1, userId: 'b', username: 'Besi' }] }));
@@ -171,7 +171,7 @@ describe('no view of these both clips and has a shadow or an outline', () => {
   });
 
   it('a form with a field typed in and every field refused', async () => {
-    await setWindow(WINDOWS[0]);
+    await setWindow(WINDOW);
     const refusal = { code: 'USERNAME_TOO_SHORT', params: { min: 3 } };
     route('POST', '/api/auth/register', { status: 400, body: { ...refusal, fields: { username: refusal, email: { code: 'EMAIL_INVALID', params: {} } } } });
     const Page = PAGES.auth;
@@ -189,21 +189,21 @@ describe('no view of these both clips and has a shadow or an outline', () => {
   });
 
   it.each([
-    ['the settings', () => <SettingsModal visible onClose={noop} onLeave={noop} />, () => screen.getByLabelText(en['settings.viewHelp'])],
+    ['the settings', () => <SettingsModal />, () => screen.getByLabelText(en['settings.viewHelp'])],
     ["the table's settings", () => <GameSettingsSheet rail={40} topPad={0} bottomPad={0} room={500} scale={1} onClose={noop} onExit={noop} />, () => screen.getAllByRole('adjustable')[0]],
     ['a question', () => <ConfirmDialog request={{ title: 'Leave?', body: 'The match is lost.', confirmLabel: 'Leave', cancelLabel: 'Stay', destructive: true, onConfirm: noop }} onClose={noop} />, () => screen.getByText('Leave?')],
     ['the notes', () => <>{(['done', 'failed', 'waiting'] as const).map((of) => <Note key={of} of={of} onDismiss={noop}>{of}</Note>)}</>, () => screen.getByText('failed')],
     ["a frame's openings", () => <Depth w={184} h={252} />, () => screen.container],
     ['cards, one chosen and one face down', () => <>{[{}, { selected: true }, { faceDown: true }].map((how, i) => <CardView key={i} card={card('A', 'spades')} onActivate={noop} {...how} />)}</>, () => screen.getByTestId('card-box-back', HIDDEN)],
   ])('%s', async (_, ui, stands) => {
-    await setWindow(WINDOWS[0]);
+    await setWindow(WINDOW);
     await renderApp(ui(), { user: ANA });
     expect(stands()).toBeTruthy();
     expect(clippedShadows()).toEqual([]);
   });
 
   it("the lamp's light over the viewer's hand", async () => {
-    await setWindow(WINDOWS[0]);
+    await setWindow(WINDOW);
     const row = layoutHandRow({ ids: ['a', 'b', 'c', 'd'], size: handCardSize(1, true, false), roomW: 540, availW: 640, ceiling: 160, raise: 6 });
     const Lit = ({ asked }: { asked: boolean }) => {
       const left = useSharedValue(1);
@@ -237,7 +237,7 @@ describe('no view of these both clips and has a shadow or an outline', () => {
     };
     beforeEach(async () => {
       jest.useFakeTimers();
-      await setWindow(WINDOWS[0]);
+      await setWindow(WINDOW);
     });
 
     it('in play, with a card chosen and the standings open', async () => {

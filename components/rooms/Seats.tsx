@@ -157,7 +157,7 @@ function SeatBody({ seat, called, player, look, hero, box, nameRoom, names, k, a
       );
   }, [here, leaving, reduceMotion]);
 
-  const beat = `seat${seat}` as Beat;
+  const beat: Beat = hero ? "hero" : (`seat${seat}` as Beat);
   const front = home?.home.cards;
   const place = useAnimatedStyle(() => {
     const on = here.get();

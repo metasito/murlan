@@ -238,14 +238,12 @@ describe('the room of a match already running', () => {
 });
 
 describe("the room's places", () => {
-  it('stand on one screen either way up, with nothing to scroll to', async () => {
+  it('stand on one screen, with nothing to scroll to', async () => {
     const view = await mount();
-    for (const turned of [{ width: 844, height: 390 }, { width: 390, height: 844 }]) {
-      await setWindow({ ...turned, fontScale: 1 });
-      expect(view.container.queryAll((node) => node.type === 'RCTScrollView')).toHaveLength(0);
-      expect(screen.getByRole('button', { name: START })).toBeTruthy();
-      expect(screen.getAllByTestId(/^room-seat-\d$/).length).toBeGreaterThan(1);
-    }
+    await setWindow({ width: 844, height: 390, fontScale: 1 });
+    expect(view.container.queryAll((node) => node.type === 'RCTScrollView')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: START })).toBeTruthy();
+    expect(screen.getAllByTestId(/^room-seat-\d$/).length).toBeGreaterThan(1);
     await view.unmount();
   });
 });

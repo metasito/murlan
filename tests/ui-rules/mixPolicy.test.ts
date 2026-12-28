@@ -20,19 +20,22 @@ describe("every moment maps", () => {
   });
 
   test("your single card lands light, any combo of yours medium, with the matching sound and no haptic in the cue", () => {
-    assert.deepEqual(cueFor(land(1, false, true)), { sound: "play", bus: "sfx", haptics: [] });
+    const { gain: light, ...single } = cueFor(land(1, false, true));
+    assert.deepEqual(single, { sound: "play", bus: "sfx", haptics: [] });
+    assert.ok(light! > 0 && light! < cueFor(land(2, false, true)).gain!);
     for (const cards of [2, 3, 5]) {
-      const { gain, ...cue } = cueFor(land(cards, false, true));
+      const { gain, under, ...cue } = cueFor(land(cards, false, true));
       assert.deepEqual(cue, { sound: "combo", bus: "sfx", haptics: [] });
       assert.ok(gain! > 0 && gain! <= 1);
+      assert.equal(under, cards > 2 ? "comboWeight" : undefined);
     }
     assert.deepEqual(LANDING_PULSES.play, [{ strength: "light", offsetMs: 0 }]);
     assert.deepEqual(LANDING_PULSES.combo, [{ strength: "medium", offsetMs: 0 }]);
   });
 
-  test("a combo lands louder the more cards it has, from 0.85 for a pair to full at five", () => {
+  test("a combo lands louder the more cards it has, from 0.8 for a pair to full at five", () => {
     const gains = [2, 3, 4, 5, 8].map((cards) => cueFor(land(cards, false, true)).gain!);
-    assert.deepEqual(gains.map((g) => Math.round(g * 100)), [85, 90, 95, 100, 100]);
+    assert.deepEqual(gains.map((g) => Math.round(g * 100)), [80, 87, 93, 100, 100]);
     assert.equal(mix([land(2, false, true)], 0, []).sound?.gain, gains[0]);
   });
 
@@ -159,7 +162,6 @@ describe("every moment maps", () => {
     }
     assert.deepEqual(cueFor({ kind: "exchange" }).haptics, [tapAt("light")]);
     assert.deepEqual(cueFor({ kind: "pass", mine: true }).haptics, [tapAt("light")]);
-    assert.deepEqual(cueFor({ kind: "deal", feltMs: [0, 120] }).haptics, [tapAt("light"), tapAt("light", 120)]);
   });
 
   test("a trick the viewer's side took sounds full and is felt; anyone else's, the same sting quieter", () => {

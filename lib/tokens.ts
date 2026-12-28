@@ -269,8 +269,11 @@ export const BombFx = {
   pieceLifeSec: [0.8, 1.25],
 } as const;
 
-/** A Joker's pieces: a bomb's in little. */
-export const JokerFx = { pieceCount: 7, sizes: [8, 12], lifeSec: [0.6, 0.85] } as const;
+/** What comes off a straight's edges in the lamps' own light, from its first card to its last. */
+export const RunFx = { cardsEach: 2, overSec: 0.2, sizes: [20, 27], grow: 30, lifeSec: [0.4, 0.8], colour: '#FFE9BE' } as const;
+/** A bomb's pieces in little: off three of a kind, and off a Joker. */
+export const TripleFx = { pieceCount: 5, sizes: [7.5, 10.5], lifeSec: [0.6, 0.8], speed: [230, 330], from: 0.52 } as const;
+export const JokerFx = { pieceCount: 7, sizes: [8, 12], lifeSec: [0.6, 0.85], speed: [210, 340], from: 0.4 } as const;
 
 /** A royal straight's own suit: `deep` in the cloth, `piece` as it flies. */
 const ROYAL_SUITS = {
@@ -280,7 +283,7 @@ const ROYAL_SUITS = {
   diamonds: { deep: '#C0140C', piece: '#EE2A1F' },
 } as const;
 /** A royal straight's pieces, of its own suit: `least` of them and `perCard` more, each `larger` by this share for every card over five. */
-export const RoyalFx = { least: 8, perCard: 1.4, sizes: [10, 16], larger: 0.05, lifeSec: [0.9, 1.4], suits: ROYAL_SUITS } as const;
+export const RoyalFx = { least: 8, perCard: 1.4, most: 24, sizes: [10, 16], larger: 0.05, lifeSec: [0.9, 1.4], suits: ROYAL_SUITS } as const;
 
 /** The light that is held (components/table/moodLight.tsx). `last`: a seat's amber with one card left, `reach` a share of the lamp's place; `match`: the gold of who can win the match. `rim`: how far along the rim it runs either way, in the picture's units. `late`: the dark round a seat, or round the viewer's hand, and how far it stands open there. */
 export const MoodLook = {
@@ -702,10 +705,14 @@ export const Motion = {
   // Gap between consecutive items in a run that should read as one gesture
   // (a hand being dealt) rather than as simultaneous appearance.
   stagger: {
-    deal: 42,
+    deal: 88,
   },
-  /** The lantern mockup's `dealRun`: the first card's lead, each opponent slot's gap, the felt's breath, the tail past the last round. */
-  deal: { lead: 40, seat: 10, tail: 320 },
+  /**
+   * A deal: the pack shuffled before its first card leaves, a card's glide, the gap between two seats as a share of the round's,
+   * the longest its rounds may take in all, how much slower than their mean they start and end, and the dealt hand fanning open. A sound of it is sent `ahead`, so that
+   * it is scheduled and never late, and a frame that comes late moves the cards by `step` at most, until the deal is `lag` behind the true time its gates run on.
+   */
+  deal: { shuffle: 360, glide: 380, seat: 0.2, most: 1250, slow: 0.3, open: 300, ahead: 130, step: 40, lag: 300 },
   /** The lantern mockup's `play()` (ADR-0008): per card, and between cards; catch-up is its reconnect replay. */
   throw: { card: 380, stagger: 45, catchUpCard: 200, catchUpStagger: 20 },
   /**
@@ -783,7 +790,7 @@ export const MatchEnding = {
   titleFor: 160,
   /** A win's moulded words are stamped down once the frame has landed. */
   stamp: 1020,
-  /** The list and the keys come together, after the word. */
+  /** The others and the keys come together, after the word. */
   row: 1060,
   rowStep: 30,
   rowFor: 280,
@@ -799,9 +806,8 @@ export const MatchEnding = {
   cheerFor: 560,
   /** The gold medal begins to be pressed onto their frame. */
   medal: 1600 - Motion.landing.word.stamp,
-  /** The viewer who lost settles beside them. */
-  beside: 1020,
-  besideFor: 400,
+  /** The longest anybody but the winner takes to show what they feel. */
+  takeFor: 600,
   /** The rating counts up to what the match made of it. */
   rate: 1110,
   rateFor: 490,

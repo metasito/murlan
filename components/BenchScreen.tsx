@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useKeepAwake } from "expo-keep-awake";
@@ -72,6 +72,11 @@ async function foreground(alive: { current: boolean }) {
   }
 }
 
+
+/** The game's own keep their identity: made anew here, they would have the hand redraw on every move. */
+const nothing = () => {};
+const quit = () => router.replace("/bench");
+const BENCH_RESULT = { onContinue: nothing };
 
 const captureFailed = (phase: "start" | "stop") => (e: unknown) => {
   diag({ k: "capture", t: performance.now(), phase, error: String(e) });
@@ -169,10 +174,12 @@ export function BenchScreen() {
         let said: string | null = null;
         const ctx: BenchContext = {
           params,
-          showTable: (state, points) =>
+          showTable: (state, points, dealt = false) =>
             new Promise((resolve) => {
               shown.current = resolve;
-              setTable({ state, points });
+              const show = () => setTable({ state, points });
+              if (dealt) startTransition(show);
+              else show();
             }),
           showProof: (proof) =>
             new Promise((resolve) => {
@@ -273,11 +280,11 @@ export function BenchScreen() {
         <GameTable
           gameState={table.state}
           viewerSeat={0}
-          {...(table.points && { placementPoints: table.points, matchScore: { scores: table.points, target: BENCH_TARGET }, onRoundLanded: () => {}, roundResult: { onContinue: () => {} } })}
-          onPlay={() => {}}
-          onPass={() => {}}
-          onExchangeGive={() => {}}
-          onQuit={() => router.replace("/bench")}
+          {...(table.points && { placementPoints: table.points, matchScore: { scores: table.points, target: BENCH_TARGET }, onRoundLanded: nothing, roundResult: BENCH_RESULT })}
+          onPlay={nothing}
+          onPass={nothing}
+          onExchangeGive={nothing}
+          onQuit={quit}
         />
       ) : figures !== null ? (
         <Figures text={figures} onAgain={playTable} onShare={probe.canShare() ? () => void probe.shareReport() : undefined} />

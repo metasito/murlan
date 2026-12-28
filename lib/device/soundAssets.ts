@@ -17,6 +17,11 @@ export const SOUND_FILES = {
   pass_2: () => require("../../assets/sounds/pass_2.mp3") as number,
   bomb: () => require("../../assets/sounds/bomb.mp3") as number,
   deal: () => require("../../assets/sounds/deal.mp3") as number,
+  dealt: () => require("../../assets/sounds/dealt.mp3") as number,
+  dealt_2: () => require("../../assets/sounds/dealt_2.mp3") as number,
+  dealt_3: () => require("../../assets/sounds/dealt_3.mp3") as number,
+  dealt_4: () => require("../../assets/sounds/dealt_4.mp3") as number,
+  fanned: () => require("../../assets/sounds/fanned.mp3") as number,
   exchange: () => require("../../assets/sounds/exchange.mp3") as number,
   turn: () => require("../../assets/sounds/turn.mp3") as number,
   clock_running_out: () => require("../../assets/sounds/clock_running_out.mp3") as number,
@@ -41,6 +46,7 @@ export const TAKES: Partial<Record<SoundFile, readonly SoundFile[]>> = {
   play: ["play", "play_2", "play_3", "play_4"],
   combo: ["combo", "combo_2"],
   pass: ["pass", "pass_2"],
+  dealt: ["dealt", "dealt_2", "dealt_3", "dealt_4"],
 };
 
 export interface SoundSpec {
@@ -58,6 +64,8 @@ const SPECS = {
   goingOut: { file: "room_full", gain: 0.8, rate: 1.12 },
   /** The going-out's own card, heard landing under `goingOut`. */
   goingOutCard: { file: "play", gain: 0.55 },
+  /** The weight under three of a kind, heard with `combo`. */
+  comboWeight: { file: "play", gain: 0.6, rate: 0.78 },
   /** One note a card of a straight, on the way up to its landing: an A4, so `climb`'s rates are intervals from it. */
   climb: { file: "climb", gain: 0.38 },
   run: { file: "run", gain: 1 },
@@ -65,6 +73,8 @@ const SPECS = {
   royal: { file: "royal", gain: 1 },
   pass: { file: "pass", gain: 1, vary: true },
   deal: { file: "deal", gain: 1, vary: true },
+  dealt: { file: "dealt", gain: 1, vary: true },
+  fanned: { file: "fanned", gain: 1 },
   reject: { file: "reject", gain: 0.45, vary: true },
   bomb: { file: "bomb", gain: 1 },
   exchange: { file: "exchange", gain: 1 },

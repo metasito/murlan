@@ -8,7 +8,7 @@ import { it as copy } from "../../locales/it";
 import { Motion } from "../../lib/tokens";
 import { AUTH_USER_KEY, TUTORIAL_SEEN_KEY } from "../../lib/storageKeys";
 
-const SIZES = [[568, 320], [667, 375], [844, 390], [1440, 900], [390, 844], [320, 568]] as const;
+const SIZES = [[568, 320], [667, 375], [844, 390], [1440, 900]] as const;
 const SETTLE_MS = 3_000;
 const ME = "**/api/auth/me";
 const byTestId = (id: string) => `[data-testid="${id}"]`;

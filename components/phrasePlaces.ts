@@ -10,7 +10,6 @@ import type { Align } from "./flexAlign.ts";
 import { lapsKey, OWN_WORDS_OFF, ownWordsH, phraseSet, REACTION_LEAST } from "./phraseSet.ts";
 import { figureReach, keyScale, pastPhone, SEAT_LINE, type FlyDirection } from "./seatLayout.ts";
 import { faceWordsWidth, type NoticeLocale } from "./table/noticeWidth.ts";
-import { BOARD_OVER } from "./table/matchBoardModel.ts";
 import { PODIUM } from "./table/roundPodiumModel.ts";
 import { clothOf } from "./table/clothRect.ts";
 import { PILE_TURN_OUT } from "./tableFrame.ts";
@@ -69,11 +68,11 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
   const set = { padX: Spacing.sm, padY, grows: PHRASE_GROWS };
 
   if (stage === "board") {
-    const { corners: { menu }, matchBoard: { box, unit } } = layout;
+    const { corners: { menu }, matchBoard: { box } } = layout;
     const x = menu.x + menu.w;
     const y = frame.tableTop;
     const column = (window.width - frame.rightPad - x) / BOARD_ORDER.length;
-    return { room: { x: x + BOARD_ORDER.indexOf(dir) * column, y, w: column, h: box.y - BOARD_OVER * unit - y }, across: "center", down: "center", named: "over", tail: null, ...set, padX: Spacing.xs };
+    return { room: { x: x + BOARD_ORDER.indexOf(dir) * column, y, w: column, h: box.y - y }, across: "center", down: "center", named: "over", tail: null, ...set, padX: Spacing.xs };
   }
 
   // Everybody stands on the cloth: beside it, two on either side of the table, each on their own.

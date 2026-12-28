@@ -9,6 +9,7 @@ import { cuttable, loadAgain, names, takenBack, type Link } from "./helpers/link
 import { tap } from "./helpers/press";
 import { EXCHANGE_PREFIX, GIVEBACK_RANK_WORDS, YOUR_TURN_PREFIX } from "./helpers/labels";
 import { HAND_CARDS } from "./helpers/selectors";
+import { E2E_VOTE_DEADLINE_MS } from "./helpers/voteDeadline";
 import { createDeck } from "../../lib/game/gameEngine";
 import { it } from "../../locales/it";
 
@@ -39,8 +40,7 @@ test("a match keeps every hand whole through a lost link and a page loaded again
       await driveSeats([away, stays], { isFinished: (page) => nextRound(page).isVisible() });
       const vacated = stays.getByTestId("round-podium").getByTestId("seat-vacated-chip");
       await expect(vacated, "the podium says whose seats bots have").toHaveCount(2);
-      await takenBack(gone, goneLink, vacated, 1);
-      await takenBack(back, links.get(back)!, vacated, 0);
+      await Promise.all([gone, back].map((page) => takenBack(page, links.get(page)!, vacated, 0)));
     };
 
     await test.step("bots at two seats when the round ends, and the podium through a lost link and a page loaded again", async () => {
@@ -58,7 +58,17 @@ test("a match keeps every hand whole through a lost link and a page loaded again
       await test.step("a deal, with the link lost under one and the page loaded again under the other", async () => {
         if (deal > 0) await playRound();
         await motion(pages, "no-preference");
-        for (const page of pages) await nextRound(page).click();
+        let loser = -1;
+        // Counted up from nothing, so that at first every page reads a loser's gain.
+        await expect
+          .poll(async () => {
+            const gains = await Promise.all(pages.map((page) => page.getByTestId("round-result-gain").innerText().then(Number)));
+            loser = gains.indexOf(0);
+            return gains.filter((gain) => gain === 0).length;
+          }, "one player came last")
+          .toBe(1);
+        // At once, and no longer than the vote stands: it closes under a page that is late, and takes the key with it.
+        await Promise.all(pages.map((page) => nextRound(page).click({ timeout: E2E_VOTE_DEADLINE_MS })));
         await Promise.all(pages.map((page) => page.locator(HAND_CARDS).first().waitFor({ timeout: 25_000 })));
         await Promise.all([link.cut(), loadAgain(stays)]);
         await link.mend();
@@ -67,7 +77,6 @@ test("a match keeps every hand whole through a lost link and a page loaded again
         const dealt = (await Promise.all(pages.map(names))).flat();
         expect(new Set(dealt).size, "and none of them twice").toBe(dealt.length);
         await motion(pages, "reduce");
-        // A deal whose loser holds both Jokers has no exchange (docs/GAME-RULES.md §10.1).
         await expect
           .poll(async () => {
             await Promise.all(pages.map(dismissStartAnnouncement));
@@ -77,6 +86,9 @@ test("a match keeps every hand whole through a lost link and a page loaded again
             return winner >= 0 || (!open && said.some((s) => s?.startsWith(YOUR_TURN_PREFIX)));
           }, { message: "the exchange asks, or the round has begun without one", timeout: 25_000 })
           .toBe(true);
+        if (winner >= 0) return;
+        // In the loser's hand, not in any: a Joker given to a winner who has the other looks the same (docs/GAME-RULES.md §10.1).
+        expect((await names(pages[loser])).filter((name) => name.startsWith("Jolly")), "only a loser with both Jokers has no exchange").toHaveLength(2);
       });
     }
     expect(winner, "no deal of four had an exchange").toBeGreaterThanOrEqual(0);

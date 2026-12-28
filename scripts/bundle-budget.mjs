@@ -33,8 +33,8 @@ const ROOT = path.resolve(__dirname, "..");
 // code by nature. 945 keeps ~13 KB of headroom under #95's ~1 MB promise.
 export const BUDGET_BYTES = 945 * 1024;
 
-/** What loads after the first paint measured 393 KB with the table in it (#2371), which the first load no longer carries. */
-export const DEFERRED_BUDGET_BYTES = 420_000;
+/** What loads after the first paint, the table in it. It measured 411 KB with the redesign's exchange, reactions and effects; the owner raised it from 420,000 bytes on 2026-12-28 and holds it under 1 MB. */
+export const DEFERRED_BUDGET_BYTES = 470_000;
 
 export const DIST_DIR = path.join(ROOT, "dist");
 export const BUNDLE_DIR = path.join(DIST_DIR, "_expo", "static", "js", "web");

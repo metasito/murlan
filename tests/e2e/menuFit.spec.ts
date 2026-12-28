@@ -290,7 +290,7 @@ test("/profile's stats fill their grid and a played round names its mode whole, 
   );
   await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, "sq"]);
   const failures: string[] = [];
-  const SIZES = [{ width: 320, height: 568 }, { width: 375, height: 667 }, { width: 874, height: 402 }, { width: 1440, height: 900 }];
+  const SIZES = [{ width: 874, height: 402 }, { width: 1440, height: 900 }];
   await page.goto("/profile?view=numbers");
   const grid = page.getByTestId("profile-stats");
   await grid.waitFor();
@@ -334,7 +334,7 @@ test("no key is cut where a screen has nothing yet, or only a message", async ({
     const failures: string[] = [];
     const look = async (state: string, whole: string[], goesOn = false) => {
       await settled(page, SETTLE_CEILING_MS);
-      for (const size of windowsOf(locale).filter(({ width, height }) => width > height)) {
+      for (const size of windowsOf(locale)) {
         await page.setViewportSize(size);
         await laidOut(page);
         failures.push(...(await cutKeys(page, whole, goesOn)).map((told) => `${state} ${size.width}x${size.height}: ${told}`));
@@ -391,7 +391,7 @@ test("no key is cut where a screen has nothing yet, or only a message", async ({
 
 test("a cloth's sample, a back to choose and a phone's table behind them are drawn from more pixels than the screen shows", async ({ browser, baseURL }) => {
   // The app picks its copies by the screen's density, so each is a screen of that density.
-  for (const [density, windows] of [[3, [[568, 320], [844, 390], [390, 844]]], [2, [[1180, 820], [820, 1180], [1376, 1032], [1032, 1376]]]] as const) {
+  for (const [density, windows] of [[3, [[568, 320], [844, 390]]], [2, [[1180, 820], [1376, 1032]]]] as const) {
     const context = await browser.newContext({ deviceScaleFactor: density, locale: "it-IT" });
     const page = await context.newPage();
     await openApp(page, baseURL!);

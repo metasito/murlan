@@ -136,12 +136,12 @@ export function HubRoom({
           notice ?? <RoomWords k={large}>{typed ? t("onlineLobby.codeWhole") : typing}</RoomWords>
         )}
       </Arriving>
-      <Arriving beat="action" x={join.watch.x} y={join.watch.y} style={{ width: join.watch.w, height: join.watch.h }}>
+      <Arriving beat="row2" x={join.watch.x} y={join.watch.y} style={{ width: join.watch.w, height: join.watch.h }}>
         <SlabKey k={k} label={t("onlineLobby.watch")} hint={t("onlineLobby.watchA11yHint")} feedback="medium" disabled={!typed} onPress={onWatch} style={styles.fill} paired>
           <SlabText size={FontSize.md * large}>{t("onlineLobby.watch")}</SlabText>
         </SlabKey>
       </Arriving>
-      <Arriving beat="action" x={join.enter.x} y={join.enter.y} style={{ width: join.enter.w, height: join.enter.h }}>
+      <Arriving beat="row2" x={join.enter.x} y={join.enter.y} style={{ width: join.enter.w, height: join.enter.h }}>
         <GoldButton text={t("onlineLobby.enter")} size={FontSize.xl * large} k={k} feedback="medium" disabled={!typed} onPress={onJoin} style={styles.fill} />
       </Arriving>
     </RoomStage>

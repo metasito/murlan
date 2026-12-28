@@ -6,7 +6,7 @@ Regenerate with `node scripts/bundle-report.mjs > docs/BUNDLE.md` after adding/r
 
 ## Assets (`assets/`)
 
-Total: **17.36 MB** across 435 files.
+Total: **17.33 MB** across 451 files.
 
 | File | Size |
 |---|---|
@@ -33,11 +33,11 @@ Total: **17.36 MB** across 435 files.
 | assets/images/table/sharp/head_large_rosso.webp | 133.4 KB |
 | assets/images/table/sharp/wide_mid_rosso.webp | 129.2 KB |
 | assets/images/table/sharp/wide_mid_blu.webp | 128.3 KB |
+| assets/images/table/pieces.webp | 127.3 KB |
 | assets/images/table/sharp/wide_mid_bordeaux.webp | 124.1 KB |
 | assets/images/table/sharp/head_large_blu.webp | 123.8 KB |
 | assets/images/table/sharp/head_large_bordeaux.webp | 121.4 KB |
 | assets/images/table/sharp/head_large_petrolio.webp | 120.3 KB |
-| assets/images/table/pieces.webp | 118.6 KB |
 | assets/images/table/sharp/head_large_verde.webp | 118.0 KB |
 | assets/images/table/sharp/head_large_notte.webp | 108.7 KB |
 | assets/images/home/opening.webp | 107.4 KB |
@@ -117,22 +117,18 @@ Total: **17.36 MB** across 435 files.
 | assets/images/home/room_bots.webp | 38.9 KB |
 | assets/images/home/object_bots.webp | 38.7 KB |
 | assets/images/room/large/friends_tall.webp | 38.3 KB |
-| assets/images/table/run_en10.webp | 38.3 KB |
 | assets/images/room/online_tall.webp | 37.9 KB |
 | assets/images/room/large/bots_wide.webp | 37.5 KB |
-| assets/images/table/run_en13.webp | 37.5 KB |
 | assets/images/room/large/friends_wide.webp | 37.4 KB |
 | assets/images/room/large/online_mid.webp | 37.4 KB |
 | assets/images/room/large/online_tall.webp | 37.1 KB |
 | assets/images/home/large/object_passAndPlay.webp | 36.9 KB |
-| assets/images/table/run_en12.webp | 36.3 KB |
 | assets/images/home/room_friends.webp | 35.8 KB |
 | assets/images/room/large/online_wide.webp | 35.6 KB |
 | assets/images/home/object_friends.webp | 35.6 KB |
 | assets/images/table/cloth_verde.webp | 35.0 KB |
 | assets/images/table/cloth_petrolio.webp | 34.8 KB |
 | assets/images/table/lamp_left.webp | 34.6 KB |
-| assets/images/table/run_en11.webp | 33.9 KB |
 | assets/images/home/large/wait_bots.webp | 33.6 KB |
 | assets/images/table/cloth_rosso.webp | 33.4 KB |
 | assets/images/home/large/wait_online.webp | 33.1 KB |
@@ -142,23 +138,15 @@ Total: **17.36 MB** across 435 files.
 | assets/images/home/large/wait_passAndPlay.webp | 32.8 KB |
 | assets/sounds/clock_running_out.mp3 | 31.8 KB |
 | assets/images/home/large/object_bots_head.webp | 31.5 KB |
-| assets/images/table/run_it10.webp | 31.3 KB |
-| assets/images/table/run_sq13.webp | 31.3 KB |
 | assets/images/table/cloth_blu.webp | 31.2 KB |
 | assets/images/table/lamp_rim_left.webp | 31.1 KB |
 | assets/images/home/large/shadow.webp | 31.1 KB |
 | assets/images/table/cloth_bordeaux.webp | 30.9 KB |
 | assets/images/table/won_en.webp | 30.8 KB |
 | assets/images/table/lamp_top.webp | 30.5 KB |
-| assets/images/table/run_it13.webp | 30.5 KB |
-| assets/images/table/run_sq10.webp | 30.0 KB |
-| assets/images/table/run_sq12.webp | 29.8 KB |
-| assets/images/table/run_it12.webp | 29.8 KB |
 | assets/images/table/cloth_notte.webp | 28.3 KB |
-| assets/images/table/run_sq11.webp | 27.7 KB |
 | assets/images/table/won_it.webp | 27.4 KB |
 | assets/images/home/object_online.webp | 27.4 KB |
-| assets/images/table/run_it11.webp | 27.4 KB |
 | assets/images/table/bomb_sq.webp | 26.1 KB |
 | assets/images/table/signs/cloth_blu.webp | 24.6 KB |
 | assets/images/table/signs/cloth_notte.webp | 24.5 KB |
@@ -168,7 +156,10 @@ Total: **17.36 MB** across 435 files.
 | assets/images/table/signs/cloth_verde.webp | 24.0 KB |
 | assets/images/table/signs/cloth_rosso.webp | 23.7 KB |
 | assets/images/table/bomb_it.webp | 23.2 KB |
+| assets/images/table/run_en10.webp | 22.0 KB |
+| assets/images/table/run_en13.webp | 21.6 KB |
 | assets/images/table/won_sq.webp | 21.5 KB |
+| assets/images/table/run_en12.webp | 20.8 KB |
 | assets/images/table/large/lit_person_crown_right.webp | 20.7 KB |
 | assets/images/table/large/person_crown.webp | 20.3 KB |
 | assets/images/table/large/lit_person_crown_left.webp | 20.3 KB |
@@ -176,6 +167,7 @@ Total: **17.36 MB** across 435 files.
 | assets/images/table/large/lit_bot_crown_right.webp | 20.1 KB |
 | assets/images/table/large/lit_bot_crown_left.webp | 19.9 KB |
 | assets/images/table/large/bust_right.webp | 19.8 KB |
+| assets/images/table/run_en11.webp | 19.7 KB |
 | assets/images/table/large/bust_top.webp | 19.6 KB |
 | assets/images/table/lamp_hand.webp | 19.3 KB |
 | assets/fonts/Ionicons.subset.ttf | 19.2 KB |
@@ -189,27 +181,36 @@ Total: **17.36 MB** across 435 files.
 | assets/images/cards/large/back_inchiostro.webp | 18.1 KB |
 | assets/images/room/person_crown.webp | 18.1 KB |
 | assets/sounds/royal.mp3 | 18.1 KB |
+| assets/images/table/run_it10.webp | 18.0 KB |
+| assets/images/table/run_it13.webp | 18.0 KB |
 | assets/images/cards/large/back_oro.webp | 18.0 KB |
 | assets/images/table/large/person_nightcap.webp | 17.8 KB |
 | assets/images/table/large/person_topper.webp | 17.5 KB |
 | assets/images/table/large/bust_left.webp | 17.4 KB |
 | assets/images/room/bot_crown.webp | 17.4 KB |
 | assets/images/room/person_horns.webp | 17.3 KB |
+| assets/images/table/run_it12.webp | 17.2 KB |
 | assets/images/cards/large/back_rubino.webp | 17.2 KB |
 | assets/images/home/object_passAndPlay.webp | 17.1 KB |
 | assets/images/table/large/lit_person_nightcap_right.webp | 17.0 KB |
 | assets/images/table/large/lit_person_nightcap_left.webp | 16.9 KB |
 | assets/images/room/bot_horns.webp | 16.8 KB |
 | assets/images/table/large/bot_topper.webp | 16.8 KB |
+| assets/images/table/run_sq13.webp | 16.8 KB |
 | assets/images/table/large/lit_bot_nightcap_right.webp | 16.7 KB |
 | assets/images/table/lamp_rim_top.webp | 16.7 KB |
 | assets/images/table/large/lit_bot_nightcap_left.webp | 16.5 KB |
 | assets/images/table/large/lit_person_topper_right.webp | 16.4 KB |
 | assets/images/medals/bronze.webp | 16.3 KB |
+| assets/images/table/run_sq10.webp | 16.3 KB |
+| assets/images/table/run_en9.webp | 16.3 KB |
 | assets/images/table/large/lit_person_topper_left.webp | 16.1 KB |
+| assets/images/table/run_en8.webp | 16.1 KB |
+| assets/images/table/run_sq12.webp | 16.1 KB |
 | assets/images/medals/gold.webp | 15.9 KB |
 | assets/images/table/large/lit_bot_topper_right.webp | 15.9 KB |
 | assets/images/table/large/person_cone.webp | 15.9 KB |
+| assets/images/table/run_it11.webp | 15.9 KB |
 | assets/images/table/lamp_rim_hand.webp | 15.7 KB |
 | assets/images/room/link_pink.webp | 15.6 KB |
 | assets/images/table/large/lit_bot_topper_left.webp | 15.6 KB |
@@ -221,26 +222,33 @@ Total: **17.36 MB** across 435 files.
 | assets/sounds/match_lost.mp3 | 15.3 KB |
 | assets/images/table/large/lit_person_cone_left.webp | 15.2 KB |
 | assets/images/home/object_bots_head.webp | 15.2 KB |
+| assets/images/table/run_en7.webp | 15.1 KB |
 | assets/sounds/round_won.mp3 | 15.0 KB |
 | assets/images/table/large/lit_bot_cone_left.webp | 14.9 KB |
 | assets/images/table/large/lit_bot_cone_right.webp | 14.9 KB |
 | assets/images/medals/silver.webp | 14.7 KB |
 | assets/images/home/front_bots.webp | 14.6 KB |
 | assets/images/home/front_passAndPlay.webp | 14.6 KB |
+| assets/images/table/run_sq11.webp | 14.3 KB |
 | assets/images/room/link_white.webp | 14.3 KB |
 | assets/images/home/front_online.webp | 14.2 KB |
 | assets/images/home/front_friends.webp | 14.1 KB |
 | assets/images/room/person_topper.webp | 14.0 KB |
 | assets/images/room/large/frame.webp | 13.9 KB |
+| assets/images/table/run_it8.webp | 13.7 KB |
 | assets/images/room/bot_topper.webp | 13.5 KB |
 | assets/images/room/person_cone.webp | 13.3 KB |
-| assets/sounds/deal.mp3 | 13.2 KB |
+| assets/images/table/run_it9.webp | 13.2 KB |
 | assets/images/room/bot_cone.webp | 12.9 KB |
+| assets/images/table/run_sq8.webp | 12.6 KB |
+| assets/images/table/run_sq9.webp | 12.1 KB |
+| assets/images/table/run_it7.webp | 12.1 KB |
 | assets/images/home/wait_bots.webp | 12.0 KB |
 | assets/images/medals/last3.webp | 11.8 KB |
 | assets/images/medals/last2.webp | 11.6 KB |
 | assets/images/home/wait_online.webp | 11.6 KB |
 | assets/images/home/wait_friends.webp | 11.5 KB |
+| assets/images/table/run_sq7.webp | 11.5 KB |
 | assets/images/reactions/crown.webp | 11.5 KB |
 | assets/images/home/wait_passAndPlay.webp | 11.4 KB |
 | assets/images/android-icon-monochrome.png | 11.3 KB |
@@ -257,7 +265,6 @@ Total: **17.36 MB** across 435 files.
 | assets/images/table/sample_blu.webp | 9.6 KB |
 | assets/images/reactions/shock.webp | 9.5 KB |
 | assets/images/table/bust_top.webp | 9.5 KB |
-| assets/images/table/run_8.webp | 9.5 KB |
 | assets/images/room/suit_club.webp | 9.4 KB |
 | assets/images/reactions/bomb.webp | 9.2 KB |
 | assets/images/reactions/clown.webp | 9.2 KB |
@@ -273,7 +280,6 @@ Total: **17.36 MB** across 435 files.
 | assets/sounds/turn.mp3 | 8.9 KB |
 | assets/images/table/lit_medal.webp | 8.8 KB |
 | assets/images/cards/faces/king_of_diamonds_blue.webp | 8.8 KB |
-| assets/images/table/run_9.webp | 8.8 KB |
 | assets/images/reactions/fire.webp | 8.7 KB |
 | assets/images/reactions/applause.webp | 8.7 KB |
 | assets/sounds/reconnected.mp3 | 8.6 KB |
@@ -286,6 +292,7 @@ Total: **17.36 MB** across 435 files.
 | assets/images/reactions/laugh.webp | 8.4 KB |
 | assets/images/cards/faces/joker_bw.webp | 8.3 KB |
 | assets/images/cards/faces/10_of_clubs.webp | 8.3 KB |
+| assets/images/table/rim_round.webp | 8.3 KB |
 | assets/images/cards/faces/jack_of_spades.webp | 8.3 KB |
 | assets/images/table/bust_left.webp | 8.3 KB |
 | assets/images/room/suit_heart.webp | 8.3 KB |
@@ -322,7 +329,6 @@ Total: **17.36 MB** across 435 files.
 | assets/sounds/exchange.mp3 | 7.0 KB |
 | assets/images/cards/faces/queen_of_spades.webp | 7.0 KB |
 | assets/images/cards/faces/9_of_hearts.webp | 7.0 KB |
-| assets/images/table/run_7.webp | 7.0 KB |
 | assets/images/table/lit_person_cone_right.webp | 6.9 KB |
 | assets/images/cards/faces/10_of_spades.webp | 6.8 KB |
 | assets/images/cards/faces/queen_of_diamonds.webp | 6.8 KB |
@@ -337,12 +343,14 @@ Total: **17.36 MB** across 435 files.
 | assets/images/table/person_cone.webp | 6.5 KB |
 | assets/images/cards/faces/7_of_clubs_green.webp | 6.5 KB |
 | assets/images/cards/faces/9_of_spades.webp | 6.4 KB |
+| assets/sounds/fanned.mp3 | 6.4 KB |
 | assets/images/cards/faces/6_of_clubs.webp | 6.4 KB |
 | assets/images/cards/faces/10_of_diamonds.webp | 6.4 KB |
 | assets/images/cards/faces/10_of_diamonds_blue.webp | 6.3 KB |
 | assets/images/table/bot_cone.webp | 6.3 KB |
 | assets/images/table/signs/clubs_left.webp | 6.2 KB |
 | assets/images/cards/faces/6_of_clubs_green.webp | 6.2 KB |
+| assets/sounds/deal.mp3 | 6.1 KB |
 | assets/images/cards/faces/9_of_diamonds.webp | 6.1 KB |
 | assets/images/cards/faces/ace_of_diamonds_blue.webp | 6.1 KB |
 | assets/images/table/signs/spades_left.webp | 6.1 KB |
@@ -394,6 +402,8 @@ Total: **17.36 MB** across 435 files.
 | assets/images/cards/mid/back_inchiostro.webp | 4.5 KB |
 | assets/images/cards/faces/3_of_clubs.webp | 4.5 KB |
 | assets/images/cards/faces/4_of_hearts.webp | 4.4 KB |
+| assets/images/table/rim_into.webp | 4.4 KB |
+| assets/images/table/dust.webp | 4.4 KB |
 | assets/images/cards/back_oro@3x.webp | 4.4 KB |
 | assets/images/cards/mid/back_oro.webp | 4.4 KB |
 | assets/images/cards/back_rubino@3x.webp | 4.3 KB |
@@ -428,6 +438,10 @@ Total: **17.36 MB** across 435 files.
 | assets/images/cards/back_oro@2x.webp | 3.1 KB |
 | assets/images/cards/back_rubino@2x.webp | 3.1 KB |
 | assets/sounds/pass.mp3 | 3.1 KB |
+| assets/sounds/dealt.mp3 | 2.8 KB |
+| assets/sounds/dealt_2.mp3 | 2.8 KB |
+| assets/sounds/dealt_3.mp3 | 2.8 KB |
+| assets/sounds/dealt_4.mp3 | 2.8 KB |
 | assets/images/notification-icon.png | 2.7 KB |
 | assets/sounds/play.mp3 | 2.4 KB |
 | assets/sounds/play_2.mp3 | 2.1 KB |
@@ -445,6 +459,8 @@ Total: **17.36 MB** across 435 files.
 | assets/images/cards/back_rubino.webp | 1.7 KB |
 | assets/images/table/lamp_glint.webp | 1.6 KB |
 | assets/images/splash-icon.png | 1.5 KB |
+| assets/images/table/grains.webp | 872 B |
+| assets/images/table/rim_along.webp | 594 B |
 
 ## Production dependencies (installed size in `node_modules/`)
 

@@ -33,9 +33,9 @@ import { a11yHidden, a11yShortcuts, a11yToolbar } from "@/lib/a11y";
 import { KEY_SHORTCUTS } from "./tableKeys";
 import { HAND_CARD } from "@/lib/focus";
 import { useTableKeys } from "./useTableKeys";
-import { DEAL_FLIGHT_MS, dealLeaveMs } from "@/lib/timeline/dealTimeline";
+import { DEAL_FLIGHT_MS, dealLeaveMs, dealOpensMs } from "@/lib/timeline/dealTimeline";
 import { clipOverflow, webDeps } from "@/lib/platform";
-import { dealEase, handDealArc, handTurn, handTurnMs } from "@/components/table/dealPose";
+import { dealGlide, handDealArc, handGathered, handTurn, handTurnMs } from "@/components/table/dealPose";
 import { useCloth } from "@/components/table/cloth";
 import { CARD_BACK_H, CARD_BACK_W, CARD_H, CARD_W, cardRadius, FIELD_SCALE, handCardSize, type HandCardSize } from "@/components/cardFaceModel";
 import { CardMark } from "@/components/CardMark";
@@ -150,6 +150,8 @@ const HELD_Z = Layer.held;
 const SHADOW_FALL = 0.12;
 /** Two places a view cannot be told apart at, in points: a card put down is where its slot is but for rounding. */
 const SAME_PLACE = 0.01;
+/** A length of the row's own, on a card laid out at another size: the same at every size but for rounding, which would count as a change. */
+const laidOut = (points: number, stand: number) => Math.round(points / stand / SAME_PLACE) * SAME_PLACE;
 
 interface CardItemProps {
   card: Card;
@@ -158,7 +160,7 @@ interface CardItemProps {
   /** Where the row puts it, the shift to where it is drawn included: a resize carries the card in from the last one. */
   place: CardPlace;
   /**
-   * The box CardView draws at `size.scale`. A spectated hand draws backs, which are their own
+   * The box it is seen at, `size.scale`; CardView lays it out at `size.laid`. A spectated hand draws backs, which are their own
    * aspect, and the row's arc is solved against whichever of the two CardView will draw.
    */
   size: HandCardSize;
@@ -248,14 +250,14 @@ type Delta = { dx: number; dy: number };
  * arrival, over `Motion.exchange.descend`.
  */
 type CardEntry =
-  | { kind: "deal"; clock: SharedValue<number>; leaveMs: number; from: Delta; onDealt: (x: number, y: number) => void }
+  | { kind: "deal"; clock: SharedValue<number>; leaveMs: number; opensMs: number; from: Delta; onDealt: (x: number, y: number) => void }
   | { kind: "descend"; from: Delta };
 
 /** What a card's pose reads on the UI thread, each value handed in by the worklet that follows it. */
 interface PoseInputs { descent: number; arc: number; tilt: number; press: number; tip: number; shift: number; lift: number; gone: boolean }
 
 /** The deal under way, on its own clock: `pile` is where it flies from, off the hand zone's centre. */
-export interface HandDeal { offsetMs: number; clock: SharedValue<number>; pile: { dx: number; dy: number }; onDealt: (x: number, y: number) => void }
+export interface HandDeal { offsetMs: number; /** The longest hand dealt. */ rounds: number; clock: SharedValue<number>; pile: { dx: number; dy: number }; onDealt: (x: number, y: number) => void }
 
 /** The registry apart from the place: a mapper reading it would re-run on its own every write. */
 interface HandRects {
@@ -302,6 +304,11 @@ function CardItemBase({
 }: CardItemProps) {
   const { left, bottom, rot: arcRot, shift: shiftX, hitW, restX, restY } = place;
   const { w: cardW, h: cardH } = size;
+  /** What it is drawn at of the box it is laid out in. */
+  const stand = size.scale / size.laid;
+  const boxW = faceDown ? CARD_BACK_W(size.laid) : CARD_W(size.laid);
+  const boxH = faceDown ? CARD_BACK_H(size.laid) : CARD_H(size.laid);
+  const stock = laidOut(tail, stand);
   const reduceMotion = usePrefersReducedMotion();
   const halo = useSharedValue(0);
   useEffect(() => {
@@ -341,7 +348,7 @@ function CardItemBase({
   const dealClock = dealt?.clock;
   const onDealt = dealt?.onDealt;
   // One object for the card's life: a worklet capturing a fresh one each render would be rebuilt each render.
-  const arrival = useMemo(() => ({ from: mounted?.from ?? NO_OFFSET, leaveMs: dealt ? dealt.leaveMs : -1 }), [mounted, dealt]);
+  const arrival = useMemo(() => ({ from: mounted?.from ?? NO_OFFSET, leaveMs: dealt ? dealt.leaveMs : -1, opensMs: dealt?.opensMs ?? 0 }), [mounted, dealt]);
   const shift = useOwnedValue(shiftX);
 
   // The gap is not an effect laid over the fan; it is the fan, laid out around
@@ -426,6 +433,10 @@ function CardItemBase({
   useLayoutEffect(() => {
     arcTilt.set(arcRot);
   }, [arcTilt, arcRot]);
+  const stands = useSharedValue(stand);
+  useLayoutEffect(() => {
+    stands.set(stand);
+  }, [stands, stand]);
   const { by, hold, lean, land, refan } = carry;
   const { from: resizeFrom, k: resizing } = refan;
   // A card the hand has held before mounts in its place, not where the last drag left it.
@@ -467,11 +478,12 @@ function CardItemBase({
     const restRot = s.arc + s.tilt - s.press * s.tip * PRESS_TILT;
     const { dx: ahead, dy: ty } = risen(-s.lift - s.press * PRESS_RISE, s.arc);
     if (e.leaveMs >= 0) {
-      const t = dealEase(clamp01((now - e.leaveMs) / DEAL_FLIGHT_MS));
-      const a = handDealArc(t, restRot);
+      const t = dealGlide(clamp01((now - e.leaveMs) / DEAL_FLIGHT_MS));
+      const shut = handGathered(now - e.opensMs);
+      const a = handDealArc(t, restRot * (1 - shut));
       return {
         opacity: s.gone || now < e.leaveMs ? 0 : 1,
-        tx: e.from.dx * (1 - t) + s.shift + ahead,
+        tx: e.from.dx * (1 - t * (1 - shut)) + s.shift + ahead,
         ty: ty + e.from.dy * (1 - t) - a.lift,
         rot: a.rot,
         scale: a.scale,
@@ -488,14 +500,14 @@ function CardItemBase({
   const aStyle = useAnimatedStyle(() => {
     const posed = poseOf(arrival, { descent: dealing.value, arc: arcTilt.value, tilt: tilt.value, press: press.value, tip: tip.value, shift: shift.value, lift: liftY.value, gone: !!hidden?.value.includes(cardId) }, dealClock ? dealClock.value : 0);
     const p = carriedPose(resized(posed, resizeFrom.value, resizing.value), homeAt.value, { by: by.value, hold: hold.value, lean: lean.value, land: land.value });
-    const transform = [{ translateX: p.tx + nudgeX.value + (rejectX ? rejectX.value * glow.value : 0) }, { translateY: p.ty }, { rotate: `${p.rot}deg` }, ...evenly(p.scale)];
+    const transform = [{ translateX: p.tx + nudgeX.value + (rejectX ? rejectX.value * glow.value : 0) }, { translateY: p.ty }, { rotate: `${p.rot}deg` }, ...evenly(p.scale * stands.value)];
     return { opacity: posed.opacity, transform: turns ? [...transform, { scaleX: handTurn(turns.value, zIndex).width }] : transform };
   });
   const registryPlace = rects?.place;
   const rectOf = (p: CardPose, liftNow: number, glowNow: number, panNow: number, motionNow: TableMotion) => {
     "worklet";
     if (!registryPlace) return null;
-    const card = { left, bottom, w: cardW, h: cardH, tail, tx: p.tx, ty: p.ty, rot: p.rot, scale: p.scale, back: faceDown, lift: liftNow, glow: glowNow };
+    const card = { left, bottom, w: cardW, h: cardH, tail: stock * stand, tx: p.tx, ty: p.ty, rot: p.rot, scale: p.scale, back: faceDown, lift: liftNow, glow: glowNow };
     return designRect(handCard(registryPlace, card, panShown(panNow, registryPlace.panLimit)), registryPlace.felt, motionNow);
   };
   useCardRect(
@@ -530,11 +542,16 @@ function CardItemBase({
 
   const veilStyle = useAnimatedStyle(() => ({ opacity: Math.max(0, -exchangeState.value) }));
 
-  const handleActivate = useCallback(() => onActivate(cardId), [onActivate, cardId]);
-  const handleMove = useCallback(
-    (action: string) => onMove?.(cardId, action),
-    [onMove, cardId]
-  );
+  // Every turn and every play makes these two anew, and none of it is drawn.
+  const latest = useRef({ onActivate, onMove });
+  useLayoutEffect(() => {
+    latest.current = { onActivate, onMove };
+  }, [onActivate, onMove]);
+  const handleActivate = useCallback(() => latest.current.onActivate(cardId), [cardId]);
+  const handleMove = useCallback((action: string) => latest.current.onMove?.(cardId, action), [cardId]);
+
+  const pad = GIVEABLE_HALO_PAD / stand;
+  const haloBox = { top: -pad, left: -pad, right: -pad, bottom: -pad, borderRadius: cardRadius(boxW) + pad };
 
   return (
     <Animated.View
@@ -546,16 +563,16 @@ function CardItemBase({
         // child is only as wide as this card's tap strip, and a wrapper that
         // narrowed with it would rotate the card about a point left of its
         // centre and bend the fan.
-        { left, bottom, zIndex: held ? HELD_Z + held.order : zIndex, width: cardW, height: cardH },
+        { left: left + (cardW - boxW) / 2, bottom: bottom + (cardH - boxH) / 2, zIndex: held ? HELD_Z + held.order : zIndex, width: boxW, height: boxH },
         aStyle,
       ]}
     >
-      {held && <HeldMarks carry={carry} homeAt={homeAt} armed={held.armed} cardW={cardW} cardH={cardH} />}
+      {held && <HeldMarks carry={carry} homeAt={homeAt} armed={held.armed} cardH={cardH} boxW={boxW} boxH={boxH} />}
       {edged && (
         <Animated.View
           testID="hand-chosen-edge"
           pointerEvents="none"
-          style={[handStyles.chosenEdge, { inset: -CHOSEN_EDGE * size.scale, bottom: -tail, borderRadius: cardRadius(cardW) + CHOSEN_EDGE * size.scale }, glowStyle]}
+          style={[handStyles.chosenEdge, { inset: -CHOSEN_EDGE * size.laid, bottom: -stock, borderRadius: cardRadius(boxW) + CHOSEN_EDGE * size.laid }, glowStyle]}
         />
       )}
       {giveable === true && (
@@ -564,7 +581,8 @@ function CardItemBase({
           style={[
             handStyles.giveableHalo,
             // No wider than the card is seen: past that the rim would edge the next card, which may not be giveable.
-            { borderRadius: cardRadius(cardW) + GIVEABLE_HALO_PAD, right: Math.max(-GIVEABLE_HALO_PAD, cardW - hitW - cardRadius(cardW)) },
+            haloBox,
+            { right: Math.max(-GIVEABLE_HALO_PAD, cardW - hitW - cardRadius(cardW)) / stand },
             giveableStyle,
           ]}
         />
@@ -573,7 +591,7 @@ function CardItemBase({
         <Animated.View
           testID="hand-received-highlight"
           pointerEvents="none"
-          style={[handStyles.giveableHalo, { borderRadius: cardRadius(cardW) + GIVEABLE_HALO_PAD }, haloStyle]}
+          style={[handStyles.giveableHalo, haloBox, haloStyle]}
         />
       )}
       <CardView
@@ -582,9 +600,9 @@ function CardItemBase({
         onActivate={handleActivate}
         disabled={disabled}
         faceDown={faceDown}
-        scale={size.scale}
-        tail={tail}
-        hitWidth={hitW}
+        scale={size.laid}
+        tail={stock}
+        hitWidth={laidOut(hitW, stand)}
         testID={isStartCard ? "card-start" : undefined}
         hint={hint}
         a11yActions={a11yActions}
@@ -593,18 +611,18 @@ function CardItemBase({
         decorative={held?.out}
         style={handStyles.cardLayer}
       />
-      {turns && <TurningBack card={card} clock={turns} order={zIndex} scale={size.scale} tail={tail} />}
+      {turns && <TurningBack card={card} clock={turns} order={zIndex} scale={size.laid} tail={stock} />}
       {marked && (
         <View
           testID="hand-received-edge"
           pointerEvents="none"
-          style={[handStyles.receivedEdge, { bottom: -tail, borderRadius: cardRadius(cardW) }]}
+          style={[handStyles.receivedEdge, { borderWidth: RECEIVED_EDGE_W / stand, bottom: -stock, borderRadius: cardRadius(boxW) }]}
         />
       )}
-      {opens && !isSelected && !held && <CardMark testID="hand-opens" scale={size.scale} tail={tail} />}
-      {unlit && <View testID="hand-unlit" pointerEvents="none" style={[handStyles.unlit, { bottom: -tail, borderRadius: cardRadius(cardW) }]} />}
+      {opens && !isSelected && !held && <CardMark testID="hand-opens" scale={size.laid} tail={stock} />}
+      {unlit && <View testID="hand-unlit" pointerEvents="none" style={[handStyles.unlit, { bottom: -stock, borderRadius: cardRadius(boxW) }]} />}
       {giveable === false && (
-        <RoomShade style={[{ bottom: -tail, borderRadius: cardRadius(cardW) }, veilStyle]} />
+        <RoomShade style={[{ bottom: -stock, borderRadius: cardRadius(boxW) }, veilStyle]} />
       )}
     </Animated.View>
   );
@@ -641,7 +659,7 @@ function TurningBack({ card, clock, order, scale, tail }: { card: Card; clock: S
 }
 
 /** What a held card shows of the table under it: a shadow that lengthens as it goes up, and a light round it while letting go would play it. */
-function HeldMarks({ carry, homeAt, armed, cardW, cardH }: { carry: Carry; homeAt: SharedValue<{ dx: number; dy: number }>; armed: SharedValue<boolean> | undefined; cardW: number; cardH: number }) {
+function HeldMarks({ carry, homeAt, armed, cardH, boxW, boxH }: { carry: Carry; homeAt: SharedValue<{ dx: number; dy: number }>; armed: SharedValue<boolean> | undefined; cardH: number; boxW: number; boxH: number }) {
   const { by, hold } = carry;
   const reduceMotion = usePrefersReducedMotion();
   const lit = useOwnedValue(0);
@@ -653,13 +671,13 @@ function HeldMarks({ carry, homeAt, armed, cardW, cardH }: { carry: Carry; homeA
   );
   const shadeStyle = useAnimatedStyle(() => {
     const dark = carriedShadow(by.value, hold.value.y + hold.value.dy - homeAt.value.dy, cardH);
-    return { opacity: dark, transform: [{ translateY: dark * SHADOW_FALL * cardH }] };
+    return { opacity: dark, transform: [{ translateY: dark * SHADOW_FALL * boxH }] };
   });
   const litStyle = useAnimatedStyle(() => ({ opacity: lit.value }));
-  const box = { borderRadius: cardRadius(cardW) };
+  const box = { borderRadius: cardRadius(boxW) };
   return (
     <>
-      <Animated.View testID="held-shadow" pointerEvents="none" style={[handStyles.heldMark, Shadow.overlay, box, { bottom: SHADOW_FALL * cardH }, shadeStyle]} />
+      <Animated.View testID="held-shadow" pointerEvents="none" style={[handStyles.heldMark, Shadow.overlay, box, { bottom: SHADOW_FALL * boxH }, shadeStyle]} />
       <Animated.View testID="held-armed" pointerEvents="none" style={[handStyles.heldMark, Shadow.litCard, box, litStyle]} />
     </>
   );
@@ -974,7 +992,7 @@ export const StraightHand = React.memo(function StraightHand({
     const view = (e.currentTarget as Element).getBoundingClientRect();
     // About the centre, at the unturned width: a tilted card's bounding box is wider than the row lets it show.
     const mid = (box.left + box.right) / 2;
-    const half = card.offsetWidth / 2;
+    const half = cardW / 2;
     const by = Math.max(0, mid + half - view.right) - Math.max(0, view.left - (mid - half));
     if (by !== 0) pan.set(panShown(panShown(pan.get(), panLimit) + by, panLimit));
   };
@@ -1190,7 +1208,7 @@ export const StraightHand = React.memo(function StraightHand({
             descending
               ? { kind: "descend", from: entryOffset(row, place, NO_OFFSET) }
               : dealArmed && deal
-                ? { kind: "deal", clock: deal.clock, leaveMs: deal.offsetMs + dealLeaveMs(i, null), from: entryOffset(row, place, pile), onDealt: deal.onDealt }
+                ? { kind: "deal", clock: deal.clock, leaveMs: deal.offsetMs + dealLeaveMs(i, null, deal.rounds), opensMs: dealOpensMs(deal.rounds, deal.offsetMs), from: entryOffset(row, place, pile), onDealt: deal.onDealt }
                 : null
           }
           onActivate={onActivate}
@@ -1342,7 +1360,6 @@ const handStyles = StyleSheet.create({
   heldMark: { ...StyleSheet.absoluteFill, zIndex: Layer.felt },
   receivedEdge: {
     ...StyleSheet.absoluteFill,
-    borderWidth: RECEIVED_EDGE_W,
     borderColor: Colors.accentText,
   },
   giveableHalo: {

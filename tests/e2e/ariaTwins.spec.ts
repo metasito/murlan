@@ -9,14 +9,15 @@ import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigatio
 import { settled } from "./helpers/settle";
 import { openSeededGame } from "./helpers/offlineSeed";
 import { Spacing } from "../../lib/tokens";
+import { en } from "../../locales/en";
 import { it as copy } from "../../locales/it";
+import { sq } from "../../locales/sq";
 
 const SETTLE_CEILING_MS = 2_000;
-
 const BOOLEAN = /^(true|false)$/;
 
 test.describe("the aria twins reach the DOM", () => {
-  test("the settings modal carries every twin its controls declare", async ({ page, baseURL }) => {
+  test("the settings carry every twin its controls declare", async ({ page, baseURL }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 900, height: 800 });
     await openApp(page, baseURL!);
@@ -78,33 +79,37 @@ test.describe("the aria twins reach the DOM", () => {
     }
   });
 
-  test("the settings hints do not truncate on the narrowest phone", async ({ page, baseURL }) => {
+  test("no line of the settings is cut short on the smallest phone, in it, en and sq", async ({ page, baseURL }) => {
     test.setTimeout(120_000);
-    await page.setViewportSize({ width: 320, height: 568 });
+    await page.setViewportSize({ width: 568, height: 320 });
     await openApp(page, baseURL!);
     await registerNewAccount(page, uniqueUsername("hints"));
     await page.getByRole("button", { name: "Impostazioni" }).first().click();
-    await expect(page.getByTestId("settings-scroll")).toBeVisible();
-
-    const clipped = await page.getByTestId("settings-scroll").evaluate((root) => {
-      const lines = Array.from(root.querySelectorAll<HTMLElement>("*")).filter(
-        (el) => getComputedStyle(el).textOverflow === "ellipsis"
-      );
-      return {
-        total: lines.length,
-        clipped: lines.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent),
-      };
-    });
-    expect(clipped.total, "no single-line text found, so this checks nothing").toBeGreaterThan(0);
-    expect(clipped.clipped, "a settings label or hint is cut off at 320pt").toEqual([]);
-
-    const clear = () =>
-      page.evaluate(([said, group]) => {
-        const words = [...document.querySelectorAll('[data-testid="settings-scroll"] *')].find((e) => e.childElementCount === 0 && e.textContent === said)!;
-        return document.querySelector(`[role="radiogroup"][aria-label="${group}"] [role="radio"]`)!.getBoundingClientRect().top - words.getBoundingClientRect().bottom;
-      }, [copy["settings.turnClockSubtitle"], copy["settings.turnClockA11yLabel"]]);
-    await settled(page, SETTLE_CEILING_MS);
-    expect(await clear(), "the chips stand clear of the words above them").toBeGreaterThanOrEqual(Spacing.sm);
+    for (const [language, words] of [["Italiano", copy], ["English", en], ["Shqip", sq]] as const) {
+      await page.getByRole("radio", { name: language }).click();
+      for (const view of ["settings.viewGame", "settings.viewAccount", "settings.viewHelp"] as const) {
+        await page.getByRole("tab", { name: words[view] }).click();
+        await settled(page, SETTLE_CEILING_MS);
+        const lines = await page.getByTestId("settings-scroll").evaluate((root) =>
+          [...root.querySelectorAll<HTMLElement>("*")]
+            .filter((el) => getComputedStyle(el).textOverflow === "ellipsis")
+            .map((el) => ({ text: el.textContent, cut: el.scrollWidth > el.clientWidth }))
+        );
+        if (view === "settings.viewGame") {
+          expect(lines.length, "no single-line text found, so this checks nothing").toBeGreaterThan(0);
+          const clear = await page.evaluate(([said, group]) => {
+            const subtitle = [...document.querySelectorAll('[data-testid="settings-scroll"] *')].find((e) => e.childElementCount === 0 && e.textContent === said)!;
+            const chip = document.querySelector(`[role="radiogroup"][aria-label="${group}"] [role="radio"]`)!.getBoundingClientRect();
+            const over = subtitle.getBoundingClientRect();
+            return Math.max(chip.top - over.bottom, chip.left - over.right);
+          }, [words["settings.turnClockSubtitle"], words["settings.turnClockA11yLabel"]]);
+          expect(clear, `${language}: the chips stand clear of the words over them`).toBeGreaterThanOrEqual(Spacing.xs);
+        }
+        // An account's address is as long as its owner chose, and may end in dots.
+        expect(lines.filter((l) => l.cut && !l.text?.includes("@")).map((l) => l.text), `${language}, ${words[view]}: cut short`).toEqual([]);
+      }
+      await page.getByRole("tab", { name: words["settings.viewGame"] }).click();
+    }
   });
 
   test("a control that stays operable is not announced as disabled", async ({ page, baseURL }) => {

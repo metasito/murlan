@@ -50,7 +50,8 @@ test("a match interrupted mid-hand is offered back, with the same cards", async 
 
   // The same round, not a fresh deal. A new round would almost certainly differ,
   // and comparing the cards themselves is what makes that certain.
-  expect(await handOf(page)).toEqual(before);
+  // Polled: a round nobody has opened is dealt again, and its hand mounts behind the table's first picture, before a card is seen.
+  await expect.poll(() => handOf(page), { timeout: 10_000 }).toEqual(before);
 });
 
 // The counterpart, and the only place the confirmation itself is exercised on

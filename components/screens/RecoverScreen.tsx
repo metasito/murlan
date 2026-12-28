@@ -58,7 +58,7 @@ export function RecoverScreen() {
       await api("POST auth/reset-password", { body: { token: code.trim(), newPassword } });
       // reset-password mints no session: the password just chosen is the
       // thing to prove, not this request.
-      router.replace({ pathname: "/auth", params: { notice: "passwordReset" } });
+      router.dismissTo({ pathname: "/auth", params: { notice: "passwordReset" } });
     } catch (e: unknown) {
       errors.refuse(e, t("recover.resetFailed"), ["token"]);
     }

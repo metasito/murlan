@@ -50,14 +50,19 @@ function readCell(files) {
     const failed = all.filter((r) => (r.k === "scenario" && r.error) || r.k === "crash").map((r) => r.error ?? r.message);
     console.error(`${file}: ${JSON.stringify(all.find((r) => r.k === "screen") ?? {})} ${failed.join("; ")}`);
     const samples = rows(path.join(DIR, file.replace(/\.ndjson$/, ".threads.ndjson")));
-    for (const start of all.filter((r) => r.k === "moment" && r.phase === "start")) {
-      const end = all.find((r) => r.k === "moment" && r.phase === "end" && r.name === start.name && r.round === start.round && r.t >= start.t);
-      if (!end) continue;
-      const m = moments.get(start.name) ?? { dts: [], lags: [], spent: [] };
+    const ended = (start) => all.find((r) => r.k === "moment" && r.phase === "end" && r.name === start.name && r.round === start.round && r.t >= start.t);
+    const starts = all.filter((r) => r.k === "moment" && r.phase === "start" && ended(r));
+    // A sampler that died leaves every moment after it reading as idle.
+    const sampled = Math.max(...samples.map((s) => s.wall));
+    const cut = samples.length > 0 && starts.some((start) => sampled < ended(start).wall - SLACK_MS);
+    for (const start of starts) {
+      const end = ended(start);
+      const m = moments.get(start.name) ?? { dts: [], lags: [], spent: [], cut: 0 };
       const inside = (r) => r.t > start.t && r.t <= end.t + TICK_60;
       m.dts.push(...all.filter((r) => r.k === "frame" && r.dt && inside(r)).map((r) => r.dt));
       m.lags.push(...all.filter((r) => r.k === "jsLag" && inside(r)).map((r) => r.dt));
-      if (samples.length) m.spent.push(spent(samples, start.wall, end.wall));
+      if (cut) m.cut++;
+      else if (samples.length) m.spent.push(spent(samples, start.wall, end.wall));
       moments.set(start.name, m);
     }
   }
@@ -68,7 +73,7 @@ console.log("cell | moment | frames | median ms | late at 60, % (lost) | hitch m
 const cells = {};
 for (const f of readdirSync(DIR).filter((f) => f.endsWith(".ndjson") && !f.endsWith(".threads.ndjson")).sort()) (cells[f.replace(/(\.\d+)?\.ndjson$/, "")] ??= []).push(f);
 for (const [cell, files] of Object.entries(cells)) {
-  for (const [name, { dts, lags, spent: runs }] of readCell(files)) {
+  for (const [name, { dts, lags, spent: runs, cut }] of readCell(files)) {
     const threads = {};
     for (const run of runs) for (const [k, v] of Object.entries(run.threads)) threads[k] = (threads[k] ?? 0) + v / runs.length;
     const busy = Object.entries(threads).sort((a, b) => b[1] - a[1]);
@@ -80,8 +85,8 @@ for (const [cell, files] of Object.entries(cells)) {
         pct(dts.filter((d) => d > TICK_120 * 1.1).length, dts.length),
         Math.max(0, ...dts).toFixed(0),
         `${lags.length}, ${Math.max(0, ...lags).toFixed(0)}`,
-        sum(busy.map(([, v]) => v)).toFixed(0), mean(runs.map((r) => r.wakeups)).toFixed(0), mean(runs.map((r) => r.memory)).toFixed(0),
-        busy.slice(0, 8).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(", "),
+        ...(runs.length ? [sum(busy.map(([, v]) => v)), mean(runs.map((r) => r.wakeups)), mean(runs.map((r) => r.memory))].map((v) => v.toFixed(0)) : ["–", "–", "–"]),
+        busy.slice(0, 8).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(", ") + (cut ? ` (left out, sampler stopped early: ${cut})` : ""),
       ].join(" | ")
     );
   }

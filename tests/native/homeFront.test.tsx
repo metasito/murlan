@@ -10,7 +10,6 @@ jest.mock('expo-router', () => ({
   useNavigation: () => ({ addListener: () => () => {}, isFocused: () => true }),
 }));
 
-jest.mock('@/components/SettingsModal', () => ({ SettingsModal: () => null }));
 
 import HomeScreen from '@/app/index';
 import { forgetWay, keepWay } from '@/components/rooms/way';

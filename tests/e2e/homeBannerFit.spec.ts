@@ -1,6 +1,6 @@
 // tests/e2e/homeBannerFit.spec.ts — home with a banner raised still fits, in Albanian: the longest
-// notice wraps whole, no mode tile or bottom-row button is cut by a scroller or the window, standing
-// on an iPhone SE and lying on the stage. Only a browser runs flexbox.
+// notice wraps whole, no mode tile or bottom-row button is cut by a scroller or the window, on the
+// stage. Only a browser runs flexbox.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { installVirtualClock, stepFrames, stepUntil, takeOver } from "./helpers/virtualClock";
@@ -9,7 +9,6 @@ import { sq } from "../../locales/sq";
 
 const SEED = 1255;
 const SIZES = [
-  { width: 375, height: 667 },
   { width: 874, height: 402 },
 ] as const;
 const BANNER = '[data-testid="notification-banner"]';

@@ -226,7 +226,7 @@ export function WindowZoom({ page = false, children }: { page?: boolean; childre
 const OWN_SIZE = new Set(["(online)", "game", "replay", "capture", "bench"]);
 
 /** The screens of one slab (components/MenuLayout.tsx). */
-const PAGES = new Set(["auth", "recover", "verify-email", "profile", "rules", "tutorial", "+not-found", "friends", "history", "leaderboard"]);
+const PAGES = new Set(["auth", "recover", "verify-email", "profile", "rules", "settings", "tutorial", "+not-found", "friends", "history", "leaderboard"]);
 
 /** The navigator hides a page laid behind another from a screen reader, and leaves the key that led on focused in it: that is let go of, and focused again once the page is back. */
 function LaidBehind({ children }: { children: ReactNode }) {

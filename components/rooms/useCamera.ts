@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Easing, ReduceMotion, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { Platform } from "react-native";
 import { router, type Href } from "expo-router";
 import { CAMERA_MS, FLOWN_MS, turnMs, TURNS, type Bound, type Flight } from "@/components/parts/camera";
 import type { HomeMode } from "@/components/homeMenuModel";
@@ -122,7 +123,11 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
     return () => clearTimeout(drawn);
   }, [left]);
   useEffect(() => {
-    if (way === "out" && focused) fly(-1, home);
+    if (way !== "out" || !focused) return;
+    if (Platform.OS !== "ios") return fly(-1, home);
+    // The room's own screen still lies over home, going: what set off under it would be seen twice.
+    const alone = setTimeout(() => fly(-1, home), CAMERA_MS.handOver);
+    return () => clearTimeout(alone);
   }, [fly, focused, home, way]);
 
   // Covered by the room's own screen: home puts itself back in order out of sight.

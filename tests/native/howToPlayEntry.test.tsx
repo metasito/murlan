@@ -62,7 +62,7 @@ describe('the How to play screen', () => {
   it('starts the tutorial', async () => {
     const r = await mount();
     await fireEvent.press(r.getByLabelText(en['rules.startTutorialA11yLabel']));
-    expect(router.push).toHaveBeenCalledWith('/tutorial');
+    expect(router.push).toHaveBeenCalledWith('/tutorial', { inTransition: true });
     await r.unmount();
   });
 });

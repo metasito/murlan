@@ -233,7 +233,8 @@ test("on the smallest phone, the arrow keys onto a card the scrolled hand clips 
       const w = win?.getBoundingClientRect();
       const out = (el: HTMLElement) => {
         const c = el.getBoundingClientRect();
-        const [mid, half] = [(c.left + c.right) / 2, el.offsetWidth / 2];
+        const m = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+        const [mid, half] = [(c.left + c.right) / 2, (el.offsetWidth * Math.hypot(m.a, m.b)) / 2];
         return w ? Math.max(0, w.left - (mid - half), mid + half - w.right) : 0;
       };
       const focused = document.activeElement?.closest<HTMLElement>('[data-testid^="hand-card-"]');

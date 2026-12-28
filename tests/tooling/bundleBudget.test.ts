@@ -119,7 +119,7 @@ describe("the web bundle's size budget", () => {
     assert.ok(BUDGET_BYTES > 753 * 1024, `budget ${BUDGET_BYTES} is not above 753 KB`);
     assert.ok(BUDGET_BYTES <= 1024 * 1024, `budget ${BUDGET_BYTES} exceeds #95's ~1 MB ceiling`);
     assert.ok(DEFERRED_BUDGET_BYTES > 393 * 1024, `deferred budget ${DEFERRED_BUDGET_BYTES} is not above #2371's 393 KB`);
-    assert.ok(DEFERRED_BUDGET_BYTES <= 420_000, `deferred budget ${DEFERRED_BUDGET_BYTES} exceeds #2371's 420 KB ceiling`);
+    assert.ok(DEFERRED_BUDGET_BYTES <= 470_000, `deferred budget ${DEFERRED_BUDGET_BYTES} exceeds the owner's ceiling of 2026-12-28`);
   });
 });
 

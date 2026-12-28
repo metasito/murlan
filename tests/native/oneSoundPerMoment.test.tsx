@@ -36,8 +36,8 @@ describe('one table state change sounds one thing', () => {
 
   it('a whole bot round never starts two effects within 50 ms', async () => {
     const r = await playBotRound(table);
-    // The going-out's own card and a straight's steps are layers of their cue, not a second cue.
-    const starts = effects().filter((n) => !['goingOutCard', 'climb'].includes(soundOf(n)!)).map((n) => n.startedAt!);
+    // The going-out's own card, the weight under three of a kind and a straight's steps are layers of their cue, not a second cue.
+    const starts = effects().filter((n) => !['goingOutCard', 'comboWeight', 'climb'].includes(soundOf(n)!)).map((n) => n.startedAt!);
     expect(starts.length).toBeGreaterThanOrEqual(6);
     expect(pileUps(starts, 0.05)).toEqual([]);
     await r.unmount();

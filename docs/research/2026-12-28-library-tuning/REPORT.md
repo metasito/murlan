@@ -15,7 +15,6 @@ against after, never as what a host will do.
 | Fonts embedded in the native builds | Start-up need not wait for them; about 320 KB more, the loaded copies staying as a fallback |
 | Resource shrinking on, Android's GIF decoder out | Not measured |
 | A press on a view Reanimated has moved is kept | React Native measures it in the shadow tree, which synchronous props skip (`components/parts/Pressable.tsx`) |
-| The native effects layer hidden at rest, none under reduced motion | Compositing, not surface memory, at rest |
 | A changed network probes the socket | A dead link was found only by the heartbeat |
 | Heartbeat 10 s + 15 s, from 25 + 20 | Dead link noticed in 15–24 s, from 22–43 s; a 12 s stall survived 20 of 20 both ways |
 | The move's write is a prepared statement | CPU a move 1.41 to 1.12 ms, ack p50 8.8 to 6.2 ms |

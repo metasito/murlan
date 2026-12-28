@@ -281,10 +281,10 @@ const GUARDS = [
   },
   {
     id: "skia-image-fit",
-    why: "A Skia <Image> with no `fit` is drawn `contain`, and an <ImageShader> `none`: an image whose aspect or pixel size differs from its box is letterboxed or cropped, and only on windows shaped unlike the one it was checked on. Pass the fit by name, never through a spread or as undefined; an image laid over a design rect is `fill`. The one Skia canvas is components/table/particleLayer.tsx.",
+    why: "A Skia <Image> with no `fit` is drawn `contain`, and an <ImageShader> `none`: an image whose aspect or pixel size differs from its box is letterboxed or cropped, and only on windows shaped unlike the one it was checked on. Pass the fit by name, never through a spread or as undefined; an image laid over a design rect is `fill`. The one Skia canvas is the bench's (lib/diagnostics/surface/Surface.tsx).",
     selector: 'JSXOpeningElement[name.name=/^(Image|ImageShader)$/]:has(> JSXAttribute[name.name="image"])',
     refine: (node) => !namesAttribute(node, "fit"),
-    files: DRAWN,
+    files: [...DRAWN, "lib/diagnostics/surface/**/*.tsx"],
     plant: { file: "components/Plant.tsx", code: [
       "const a = <Image image={cloth} x={0} y={0} width={w} height={h} />;",
       "const b = <Image\n  image={rail}\n  width={w}\n  height={h}\n/>;",

@@ -2,20 +2,20 @@ import type { ReactNode } from "react";
 import { StyleSheet, type TextProps } from "react-native";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { Font, TableLook } from "@/lib/theme";
+import { WORD_FS } from "./clothFit";
 import { TableText } from "./TableText";
 
-const WORD_FS = 25;
 const DEEP = 2;
 
 /** Words laid on the cloth itself, under every card: gold for what is the viewer's to do, ivory for anybody else's. */
-export function ClothWord({ scale, height, mine, numberOfLines, children }: Pick<TextProps, "numberOfLines"> & { scale: number; height: number; mine: boolean; children: ReactNode }) {
-  const set = { fontSize: tableFontSize(WORD_FS, scale), lineHeight: height, textShadowOffset: { width: 0, height: DEEP * scale } };
+export function ClothWord({ scale, height, mine, size = WORD_FS, testID, numberOfLines, children }: Pick<TextProps, "numberOfLines" | "testID"> & { scale: number; height: number; mine: boolean; /** Set smaller where a sentence would leave its room. */ size?: number; children: ReactNode }) {
+  const set = { fontSize: tableFontSize(size, scale), lineHeight: height, textShadowOffset: { width: 0, height: DEEP * scale } };
   return mine ? (
-    <TableText numberOfLines={numberOfLines} style={[styles.mine, set]}>
+    <TableText testID={testID} numberOfLines={numberOfLines} style={[styles.mine, set]}>
       {children}
     </TableText>
   ) : (
-    <TableText numberOfLines={numberOfLines} style={[styles.theirs, set]}>
+    <TableText testID={testID} numberOfLines={numberOfLines} style={[styles.theirs, set]}>
       {children}
     </TableText>
   );

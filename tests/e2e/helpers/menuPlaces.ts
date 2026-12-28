@@ -333,15 +333,14 @@ export function sweep(what: string, parts: Place[][]) {
         for (const size of windowsOf(locale)) {
           await page.setViewportSize(size);
           await laidOut(page);
-          const lying = size.width > size.height;
           const faults = [
             ...(place.startsWith("personalise") ? [] : await restingOverlaps(page)),
-            ...(lying && !OFF_THE_PAGE.test(place) ? await offTheLines(page, place, say) : []),
-            ...(lying && size.height <= 390 && ENDS_ALIKE[place] && !(place === NOTED.place && size.height < NOTED.from) ? await endsElsewhere(page, ENDS_ALIKE[place]) : []),
-            ...(lying && HELD_WHOLE.test(place) ? [...(await goesPastItsFoot(page)), ...(await cutKeys(page, [], false))] : []),
-            ...(lying && place === "home, online" ? await crowdedCount(page, say) : []),
-            ...(lying && place === "rules, combinations" ? await cramped(page.getByRole("radio"), 6, 8, false) : []),
-            ...(lying && place === "against bots" ? await cramped(page.getByRole("radiogroup", { name: say("lobby.formatLabel"), exact: true }).getByRole("radio"), 3, 3.5, size.width > LOW_LYING) : []),
+            ...(!OFF_THE_PAGE.test(place) ? await offTheLines(page, place, say) : []),
+            ...(size.height <= 390 && ENDS_ALIKE[place] && !(place === NOTED.place && size.height < NOTED.from) ? await endsElsewhere(page, ENDS_ALIKE[place]) : []),
+            ...(HELD_WHOLE.test(place) ? [...(await goesPastItsFoot(page)), ...(await cutKeys(page, [], false))] : []),
+            ...(place === "home, online" ? await crowdedCount(page, say) : []),
+            ...(place === "rules, combinations" ? await cramped(page.getByRole("radio"), 6, 8, false) : []),
+            ...(place === "against bots" ? await cramped(page.getByRole("radiogroup", { name: say("lobby.formatLabel"), exact: true }).getByRole("radio"), 3, 3.5, size.width > LOW_LYING) : []),
           ];
           met.push(...faults.map((fault) => `${place} ${size.width}x${size.height}: ${fault}`));
         }

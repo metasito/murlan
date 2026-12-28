@@ -1,5 +1,5 @@
-"""What the table says aloud: `bomb_<it|en|sq>`, `royal_<it|en|sq>`, `won_<it|en|sq>`, a run's name and length
-`run_<it|en|sq><10..13>`, and a short run's length alone `run_<7..9>`."""
+"""What the table says aloud: `bomb_<it|en|sq>`, `royal_<it|en|sq>`, `won_<it|en|sq>`, and a run's name and
+length `run_<it|en|sq><7..13>`."""
 
 from moulded import *
 
@@ -14,8 +14,7 @@ SAYS = {
     "won_it": "HAI VINTO!",
     "won_en": "YOU WON!",
     "won_sq": "FITOVE!",
-    **{f"run_{n}": str(n) for n in (7, 8, 9)},
-    **{f"run_{l}{n}": f"{w} {n}" for l, w in (("it", "SCALA"), ("en", "STRAIGHT"), ("sq", "Shkallë")) for n in range(10, 14)},
+    **{f"run_{l}{n}": f"{w} {n}" for l, w in (("it", "SCALA"), ("en", "STRAIGHT"), ("sq", "Shkallë")) for n in range(7, 14)},
 }
 RUN_TALL = 1.4
 

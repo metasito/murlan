@@ -21,6 +21,7 @@ import type { ExchangeAnnounceData } from '@/lib/game/sharedGameFlow';
 import type { Card, Rank } from '@/lib/game/gameEngine';
 import { StyleSheet } from 'react-native';
 import { Colors, Hold, Motion } from '@/lib/theme';
+import { handCardSize } from '@/components/cardFaceModel';
 import { stillSelection, storeOf } from './tapHelpers';
 
 /** A phone so slow that no transition commits. */
@@ -169,29 +170,29 @@ describe('a hand growing into its turn', () => {
     const pass = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
     const { rerender, unmount } = await render(shown(cards, true));
     await pass(1000);
+    const large = scaleOf();
     await rerender(shown(cards.slice(1), false));
     await pass(1000);
-    const still = scaleOf();
     await rerender(shown(cards.slice(1), true));
     await pass(16);
-    expect(scaleOf()).not.toEqual(still);
+    expect(scaleOf()).not.toEqual(large);
     await pass(Motion.handRise + 16);
-    expect(scaleOf()).toEqual(still);
+    expect(scaleOf()).toEqual(large);
     await unmount();
     jest.useRealTimers();
   });
 
   const light = () => screen.queryByTestId('hand-lamplight', { includeHiddenElements: true });
-  /** As drawn: laid out for the turn, the hand is held to the size it waited at. */
+  /** As drawn: laid out for the turn, the hand is scaled down to the size it waits at. */
   const width = () => {
     const card = screen.getByTestId('hand-card-3_spades');
     const { transform } = getAnimatedStyle(card) as { transform: Record<string, number>[] };
     return (StyleSheet.flatten(card.props.style) as { width: number }).width * (transform.find((t) => 'scaleX' in t)?.scaleX ?? 1);
   };
   const pass = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
-  const grown = () => {
+  const grown = (to = 1) => {
     const { transform } = getAnimatedStyle(screen.getByTestId('hand-card-4_spades')) as { transform: Record<string, number>[] };
-    return transform.flatMap((t) => [t.scale, t.scaleX]).filter((v) => v !== undefined).every((v) => v === 1);
+    return transform.flatMap((t) => [t.scale, t.scaleX]).filter((v) => v !== undefined).every((v) => v === to);
   };
   const turnComes = async (motion: 'on' | 'off' = 'off', flashesLess = false, store = storeOf(), from: Pass['from'] | null = null) => {
     jest.useFakeTimers();
@@ -445,7 +446,7 @@ describe('a hand growing into its turn', () => {
     await pass(1000);
     await rerender(shown(1.4));
     await pass(Motion.handRise + 200);
-    expect(grown()).toBe(true);
+    expect(grown(onTurn ? 1 : handCardSize(1.4, false, false).scale / handCardSize(1.4, true, false).scale)).toBe(true);
     await unmount();
     jest.useRealTimers();
   });
@@ -460,6 +461,7 @@ describe('a hand growing into its turn', () => {
 
     const still = await turnComes('on');
     expect(light()).toBeNull();
+    await pass(16);
     expect(width()).toBeGreaterThan(still.small);
     await still.end();
   });

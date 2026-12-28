@@ -24,7 +24,8 @@ jest.mock('expo-constants', () => {
   return { ...actual, __esModule: true, default: constants };
 });
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ replace: jest.fn() }),
+  router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true },
+  useLocalSearchParams: () => ({}),
   usePathname: () => '/lobby',
 }));
 
@@ -56,7 +57,7 @@ async function mount(user: typeof SIGNED_IN | null, view: 'settings.viewHelp' | 
   await renderApp(
     <>
       <Probe />
-      <SettingsModal visible onClose={() => {}} onLeave={() => {}} />
+      <SettingsModal />
     </>,
     user ? { user } : {}
   );

@@ -10,6 +10,7 @@ export const CLIENT_ROUTES = [
   "/profile",
   "/recover",
   "/rules",
+  "/settings",
   "/tutorial",
   "/verify-email",
   "/(online)",

@@ -23,7 +23,7 @@ export const RECT_NAMES = [
   "menu",
   "reactions",
   "hudTurn",
-  "slab",
+  "exchange",
   "scorePill",
   "seatTop",
   "seatLeft",
@@ -56,7 +56,7 @@ export interface TableState {
   pileFrom?: FlyDirection;
   /** Why a move was refused is being said, in all the room it has. */
   refused?: boolean;
-  /** What the exchange has its slab for. */
+  /** What the exchange speaks of: a card on its way, or a choice. */
   exchange?: "pass" | "ask";
   chips: { /** The table's sentence, empty while it has none. */ turn: NoticeContent; /** Whether the slab of a vote or of a watcher stands in the sentence's place, and the name gives way to it alike. */ slab?: boolean; /** The score pill's words as measured, in points; left out, they fit its own width. */ score?: PillWords };
 }
@@ -66,7 +66,7 @@ export type Card = readonly (readonly [number, number])[];
 
 /** What the eye sees of the table: its keys without the room a finger has round them, but with the side they stand on, and every seat's figure, clock and prize. */
 export const DRAWN_NAMES = [
-  "menuKey", "reactionsKey", "score", "sentence", "slab", "refusal", "passaKey", "giocaKey", "giocaCount", "handCards", "pileCards",
+  "menuKey", "reactionsKey", "score", "sentence", "exchange", "refusal", "passaKey", "giocaKey", "giocaCount", "handCards", "pileCards",
   "figureTop", "figureLeft", "figureRight", "ringTop", "ringLeft", "ringRight", "secondsTop", "secondsLeft", "secondsRight",
   "heldTop", "heldLeft", "heldRight", "callTop", "callLeft", "callRight", "markTop", "markLeft", "markRight",
   "figureWatched", "ringWatched", "secondsWatched", "callWatched", "markWatched",
@@ -227,7 +227,7 @@ export function tableRects(input: {
   const names = { top: named("top", "nameTop"), left: named("left", "nameLeft"), right: named("right", "nameRight") };
   const badges = { top: badged("top", "badgeTop", names.top), left: badged("left", "badgeLeft", names.left), right: badged("right", "badgeRight", names.right) };
   const spoken = plate && box(sentence.x + sentence.w - plate.w, sentence.y, plate.w, plate.h);
-  const passed = state.exchange === undefined ? null : layout.exchangeSlab[state.exchange];
+  const told = state.exchange === undefined ? null : layout.exchangeWords[state.exchange];
   /** A name's line from its partner's mark on, as tall as the count on it: a last card's is the larger. */
   const call = (dir: OpponentSide) => {
     const r = names[dir];
@@ -246,7 +246,7 @@ export function tableRects(input: {
       reactionsKey: key(corners.reactions),
       score: box(pill.x, pill.y, pill.w, pill.h + SLAB_SIDE * u),
       sentence: spoken,
-      slab: passed,
+      exchange: told,
       refusal: state.refused && state.pile === 0 ? layout.refusal : null,
       passaKey: own ? null : { ...buttons.passa, h: buttons.passa.h + KEY_SIDE * u },
       giocaKey: own ? null : box(buttons.gioca.x - KEY_RING_REACH * u, buttons.gioca.y - KEY_RING_REACH * u, buttons.gioca.w + 2 * KEY_RING_REACH * u, buttons.gioca.h + KEY_SIDE * u + 2 * KEY_RING_REACH * u),
@@ -284,7 +284,7 @@ export function tableRects(input: {
       menu: corners.menu,
       reactions: corners.reactions,
       hudTurn: spoken,
-      slab: passed,
+      exchange: told,
       scorePill: box(pill.x, pill.y, pill.w, pill.h),
       seatTop: state.seats.top && layout.seats.top,
       seatLeft: state.seats.left && layout.seats.left,
@@ -326,7 +326,7 @@ const SOLID: readonly RectName[] = [
   "menu",
   "reactions",
   "hudTurn",
-  "slab",
+  "exchange",
   "scorePill",
   "seatTop",
   "seatLeft",
@@ -349,10 +349,10 @@ const SOLID: readonly RectName[] = [
 const pairs = (names: readonly RectName[]): Pair[] =>
   names.flatMap((a, i) => names.slice(i + 1).map((b): Pair => [a, b]));
 
-/** Each hand is held up before its own seat's figure, and an exchanged card lies on its slab. */
-const HELD_BEFORE: readonly Pair[] = [["slab", "pile"], ["seatTop", "fanTop"], ["seatLeft", "fanLeft"], ["seatRight", "fanRight"]];
+/** Each hand is held up before its own seat's figure. */
+const HELD_BEFORE: readonly Pair[] = [["seatTop", "fanTop"], ["seatLeft", "fanLeft"], ["seatRight", "fanRight"]];
 
-/** What must hold on every table. Everything solid keeps clear of everything else solid but a hand and the figure holding it, a card and the slab it is passed on, and the hand zone only contains. */
+/** What must hold on every table. Everything solid keeps clear of everything else solid but a hand and the figure holding it, and the hand zone only contains. */
 export const TABLE_RULES: { inside: readonly RectName[]; apart: readonly Pair[] } = {
   inside: RECT_NAMES.filter((name) => name !== "window"),
   apart: pairs(SOLID).filter(([a, b]) => !HELD_BEFORE.some(([seat, fan]) => a === seat && b === fan)),
@@ -368,7 +368,6 @@ const TOGETHER: readonly (readonly DrawnName[])[] = [
   ["heldRight", "ringRight", "secondsRight"],
   ["figureWatched", "ringWatched", "secondsWatched"],
   ["giocaKey", "giocaCount"],
-  ["slab", "pileCards"],
 ];
 /** A player's hand may come right up to their own eyes, and their words read as one line, or as two; a watched one's stand right under them. */
 const NEAR: readonly (readonly DrawnName[])[] = [["figureTop", "heldTop"], ["figureLeft", "heldLeft"], ["figureRight", "heldRight"], ["callTop", "markTop"], ["callLeft", "markLeft"], ["callRight", "markRight"], ["figureWatched", "ringWatched", "secondsWatched", "callWatched", "markWatched"]];

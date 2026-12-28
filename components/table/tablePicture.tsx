@@ -66,8 +66,8 @@ export function ClothDark({ dark }: { dark: SharedValue<number> }) {
   return <Animated.View testID="cloth-dark" style={[pastWindow, styles.dark, style]} />;
 }
 
-/** The light the deal comes out of: up on the cloth as the first card leaves, and gone before the last is down. */
-const DEAL = { up: 180, stays: 460, out: 620, cloth: 0.55 };
+/** The light the deal comes out of: up on the cloth as the pack is shuffled, and gone as the hand lies open. */
+const DEAL = { up: 180, stays: 1300, out: 900, cloth: 0.55 };
 const DEAL_BREATH = 0.55;
 const dealLight = (ms: number, clock: number): number => {
   "worklet";
@@ -89,7 +89,7 @@ const poolOf = (lit: string, at: Point, w: number, { reach, stops }: typeof NEAR
 };
 
 /** Light on the cloth, in its own colour and from under the middle of the cards: as a play lands (`show`), a breath of it for a deal, and near them alone while a play stands ready. None of it leaves the cloth. */
-export function ClothLight({ rim, pile, show, armed, deal }: { rim: Rect; /** Where the cards land. */ pile: Point; show: Pick<Shown, "pile" | "cloth" | "lies">; armed: SharedValue<boolean>; /** The deal's clock, and when on it the first card leaves. */ deal: { clock: SharedValue<number>; startMs: number } }) {
+export function ClothLight({ rim, pile, show, armed, deal }: { rim: Rect; /** Where the cards land. */ pile: Point; show: Pick<Shown, "pile" | "cloth" | "lies">; armed: SharedValue<boolean>; /** The deal's clock, and when on it the shuffle begins. */ deal: { clock: SharedValue<number>; startMs: number } }) {
   const reduceMotion = usePrefersReducedMotion();
   const answer = motionMs("tap", reduceMotion);
   const id = useCloth();

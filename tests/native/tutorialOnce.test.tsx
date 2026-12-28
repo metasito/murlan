@@ -19,9 +19,6 @@ jest.mock('expo-router', () => ({
   useNavigation: () => ({ addListener: () => () => {}, isFocused: () => true }),
 }));
 
-// The settings sheet reaches for SettingsProvider and has nothing to do with
-// the onboarding gate.
-jest.mock('@/components/SettingsModal', () => ({ SettingsModal: () => null }));
 
 // The signed-in state each test boots into.
 let authUser: { id: string; username: string; tutorialSeenAt: string | null } | null = null;

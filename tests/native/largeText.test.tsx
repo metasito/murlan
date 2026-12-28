@@ -13,7 +13,6 @@ jest.mock('expo-router', () => ({
   useNavigation: () => ({ addListener: () => () => {}, isFocused: () => true }),
 }));
 
-jest.mock('@/components/SettingsModal', () => ({ SettingsModal: () => null }));
 
 import { MenuLayout } from '@/components/MenuLayout';
 import { ScreenHeader } from '@/components/ScreenHeader';

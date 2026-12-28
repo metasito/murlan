@@ -26,7 +26,7 @@ function Home() {
   return null;
 }
 function Page() {
-  flights.usePageFlight(undefined, false);
+  flights.usePageFlight(undefined);
   return null;
 }
 

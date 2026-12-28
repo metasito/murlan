@@ -1,5 +1,7 @@
 // What the camera carries between home and the room it flies into: each is its own route, so what was
 // set in the one is handed to the other through here, once.
+import { Platform } from "react-native";
+import { CAMERA_MS } from "@/components/parts/camera";
 import { bringToTable, type PortraitPlace } from "@/components/table/arrivalModel";
 import type { Box } from "@/components/homeCardField";
 import type { HomeMode } from "@/components/homeMenuModel";
@@ -126,8 +128,10 @@ export function toTable(open: () => void): void {
   });
 }
 
-/** Whether the camera itself brings a room in and out, so the navigator must not move its screen as well. */
-export const hasFlown = (): boolean => flown;
+const HANDED_OVER = Platform.OS === "ios" ? ({ animation: "fade", animationDuration: CAMERA_MS.handOver } as const) : ({ animation: "none" } as const);
+
+/** What the navigator does with a room's screen: nothing of its own where the camera itself brings it in and out. */
+export const flownScreen = () => (flown ? HANDED_OVER : {});
 
 /** Home, for as long as it lies under the room it flew into, puts the same room up and calls `ready` once it stands there. */
 export function awaitReturn(put: typeof home): () => void {
