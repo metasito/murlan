@@ -35,7 +35,7 @@ const PLUMESIGN = {
   asset: "plumesign-windows-x86_64.exe",
   sha256: "a5647307591050755e53573ae0808ad5b6f7d8d47b9d76f4e6461ceb4bec0d08",
 };
-const ANISETTE_SERVERS = ["https://ani.sidestore.io", "https://new.ani.sidestore.io", "https://ani3.stikstore.app"];
+const ANISETTE_SERVERS = ["https://ani.iloader.app", "https://new.ani.sidestore.io", "https://ani.sidestore.io", "https://ani3.stikstore.app"];
 const RESIGN_AFTER_MS = 6 * 24 * 60 * 60 * 1000;
 const SERVER_PORT = PLAY_PORT;
 const USBMUXD_PORT = 27015;
