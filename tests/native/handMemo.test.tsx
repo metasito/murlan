@@ -199,6 +199,7 @@ describe('cardItemPropsEqual compares every prop it is given', () => {
     unlit: [false, true],
     tabStop: [false, true],
     waitMs: [null, 16],
+    gapNth: [0, 1],
     turns: [undefined, { value: 0 }],
   };
   const equal = cardItemPropsEqual as (a: object, b: object) => boolean;

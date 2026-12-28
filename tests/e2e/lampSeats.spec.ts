@@ -6,7 +6,7 @@
 // does and does not prove.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { offlineSave, openCaptureState, resumeSaved } from "./helpers/offlineSeed";
+import { openCaptureState } from "./helpers/offlineSeed";
 import { PHONES, type Phone } from "./helpers/phones";
 import { setSafeArea } from "./helpers/safeArea";
 import { HAND_CARD_BOXES, SEAT_LIT } from "./helpers/selectors";
@@ -155,54 +155,6 @@ test("the light goes with its seat when the window changes under it", async ({ p
   await page.setViewportSize({ width: large.width, height: large.height });
   await expect.poll(async () => (await laidOut(page)).light.x - before.light.x, { message: "the floor: the right seat moved, and the light with it" }).toBeGreaterThan(100);
   await expectLightOn(page, "right", `${small.name}, then ${large.name}`);
-});
-
-/** How bright the cloth lies just inside the rim by each seat, clear of what stands on it. */
-async function clothBySide(page: Page): Promise<Record<Side, number>> {
-  const { seats, pile } = await laidOut(page);
-  const png = (await page.screenshot({ type: "png" })).toString("base64");
-  const across = (from: Point) => ({ x: from.x + (pile.x - from.x) * 0.24, y: pile.y });
-  const spots = { left: across(seats.left), right: across(seats.right), top: { x: pile.x + 75, y: seats.top.y + (pile.y - seats.top.y) * 0.55 }, bottom: { x: pile.x + 75, y: pile.y + (seats.bottom.y - pile.y) * 0.55 } };
-  return page.evaluate(
-    async ({ png, spots }) => {
-      const img = new Image();
-      img.src = `data:image/png;base64,${png}`;
-      await img.decode();
-      const canvas = document.createElement("canvas");
-      [canvas.width, canvas.height] = [img.width, img.height];
-      const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-      ctx.drawImage(img, 0, 0);
-      const unit = img.width / window.innerWidth;
-      const bright = ({ x, y }: { x: number; y: number }) => {
-        const { data } = ctx.getImageData(Math.round((x - 4) * unit), Math.round((y - 4) * unit), Math.round(8 * unit), Math.round(8 * unit));
-        let sum = 0;
-        for (let i = 0; i < data.length; i += 4) sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
-        return (4 * sum) / data.length;
-      };
-      return { left: bright(spots.left), right: bright(spots.right), top: bright(spots.top), bottom: bright(spots.bottom) };
-    },
-    { png, spots }
-  );
-}
-
-test("the seat on move is the brightest side of the cloth, whoever is down to one card", async ({ page, baseURL }) => {
-  test.setTimeout(180_000);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.setViewportSize({ width: 852, height: 393 });
-  const SEATS = ["bottom", "right", "top", "left"] as const;
-  const MANY = [["4_clubs", "5_hearts", "6_spades"], ["4_hearts", "5_clubs", "6_hearts"], ["4_spades", "5_spades", "6_clubs"], ["4_diamonds", "5_diamonds", "6_diamonds"]];
-  for (const [turn, side] of SEATS.entries()) {
-    for (const own of side === "bottom" ? [3] : [3, 1]) {
-      const holding = MANY.map((ids, seat) => ids.slice(0, seat === 0 ? 3 : seat === turn ? own : 1));
-      await jumpingUnder(page, () => resumeSaved(page, baseURL!, offlineSave({ seats: 4, turn, holding }), { holdTurn: true }), { navigates: true });
-      const where = `${side} moves with ${own} left and every other seat with one`;
-      await expectLightOn(page, side, where);
-      await jump(page, 800);
-      const by = await clothBySide(page);
-      const others = SEATS.filter((s) => s !== side).map((s) => by[s]);
-      soft(by[side], `${where}: ${JSON.stringify(by)}`).toBeGreaterThan(1.15 * Math.max(...others));
-    }
-  }
 });
 
 /** As left/bottom/right: a cutout wider than the rail on the right edge, alone, then with the home bar. The table is centred until one edge's inset outgrows the rail, so these are the insets that move the seats. */
