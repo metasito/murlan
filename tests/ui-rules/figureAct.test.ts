@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actAtLanding, actPose, ACTS } from "../../components/table/figureActModel.ts";
+import { actAtLanding, actPose, ACTS, glance } from "../../components/table/figureActModel.ts";
 
 const AWAY = { left: { x: -1, y: 0 }, top: { x: 0, y: -1 }, right: { x: 1, y: 0 } };
 const REST = { x: 0, y: 0, scale: 1, rot: 0 };
@@ -45,4 +45,14 @@ test("a seat whose high card is beaten flinches, less than from a bomb, and no o
   const far = (act: "flinch" | "recoil") => Math.max(...Array.from({ length: ACTS[act].moves }, (_, ms) => actPose(act, ms, AWAY.right).x));
   assert.ok(far("flinch") > 4 && far("flinch") < far("recoil"));
   assert.equal(ACTS.flinch.mood, "calm");
+});
+
+test("a figure looks to the seat that is on move and down at the play on its own turn, a small way", () => {
+  assert.ok(glance("left", "right").x > 2 && glance("right", "left").x < -2);
+  assert.ok(glance("left", "top").y < 0 && glance("left", "bottom").y > 0);
+  assert.ok(glance("top", "bottom").y > 1 && Math.abs(glance("top", "pile").x) < 0.01);
+  for (const side of ["left", "top", "right"] as const) {
+    assert.deepEqual(glance(side, side), glance(side, "pile"));
+    for (const at of ["left", "top", "right", "bottom", "pile"] as const) assert.ok(Math.hypot(glance(side, at).x, glance(side, at).y) <= 2.7);
+  }
 });

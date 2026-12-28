@@ -1,5 +1,5 @@
 import React, { type ComponentProps, useEffect, useRef, useState } from "react";
-import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedProps, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import type { Figure } from "@/components/parts/figureModel";
@@ -79,11 +79,11 @@ function Moody({ w, who, gaze, mood }: { w: number; who: Figure["who"]; gaze: Ga
  * The eyes of every figure there is, about the point between them. Lines and not pictures: sharp at any size, on
  * screen with the face, and a mood costs no download. `mood` left out is for a figure nothing happens to.
  */
-export function Eyes({ x, y, w, who, gaze, mood, style }: { x: number; y: number; w: number; who: Figure["who"]; gaze: Gaze; mood?: Mood; style?: StyleProp<ViewStyle> }) {
+export function Eyes({ x, y, w, who, gaze, mood, looking, style }: { x: number; y: number; w: number; who: Figure["who"]; gaze: Gaze; mood?: Mood; /** Moves them, for a figure that follows what goes on. */ looking?: ComponentProps<typeof Animated.View>["style"]; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[styles.eyes, { left: x - (ROOM.w * w) / 2000, top: y - (ROOM.h * w) / 2000 }, style]}>
+    <Animated.View style={[styles.eyes, { left: x - (ROOM.w * w) / 2000, top: y - (ROOM.h * w) / 2000 }, style, looking]}>
       {mood === undefined ? <Drawn w={w} who={who} {...lookOf(gaze, "calm")} /> : <Moody w={w} mood={mood} who={who} gaze={gaze} />}
-    </View>
+    </Animated.View>
   );
 }
 

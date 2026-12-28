@@ -4,6 +4,7 @@
 
 import { isGrandTier, type ImpactTier } from "../impact.ts";
 import type { Mood } from "../parts/Eyes.tsx";
+import type { FlyDirection, OpponentSide } from "../seatLayout.ts";
 
 /** `gloat`: it threw a bomb or a royal straight. `recoil`: somebody else did. `flinch`: its own high play was beaten. `hop`: a trick came to it, or its last card went. `puts`: a play of its own landed. The rest are what a player says with a reaction. */
 export type Act = "nod" | "puts" | "gloat" | "recoil" | "flinch" | "hop" | "laugh" | "rage" | "awe";
@@ -43,6 +44,19 @@ export function actAtLanding({ by, struck, tier, goingOut, catchUp }: { by: numb
   if (isGrandTier(tier)) return by === seat ? "gloat" : "recoil";
   if (by !== seat) return struck === seat ? "flinch" : null;
   return goingOut ? "hop" : holdsOne ? "gloat" : "puts";
+}
+
+export type Watched = FlyDirection | "pile";
+const PLACES: Readonly<Record<Watched, { x: number; y: number }>> = { left: { x: -1, y: -0.15 }, right: { x: 1, y: -0.15 }, top: { x: 0, y: -0.9 }, bottom: { x: 0, y: 1 }, pile: { x: 0, y: 0 } };
+/** How far a figure's eyes go to look at something, in points of the furniture. */
+const GLANCE = { x: 2.6, y: 1.8 };
+/** Where the eyes of the figure on this side stand as it looks at `at`: at the play while the turn is its own. */
+export function glance(side: OpponentSide, at: Watched): { x: number; y: number } {
+  "worklet";
+  const [from, to] = [PLACES[side], PLACES[at === side ? "pile" : at]];
+  const [dx, dy] = [to.x - from.x, to.y - from.y];
+  const far = Math.hypot(dx, dy);
+  return { x: (GLANCE.x * dx) / far, y: (GLANCE.y * dy) / far };
 }
 
 export interface ActPose { x: number; y: number; scale: number; rot: number }

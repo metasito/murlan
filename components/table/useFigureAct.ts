@@ -1,15 +1,49 @@
 import { useCallback, useEffect, useState } from "react";
-import { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import type { Mood } from "@/components/parts/Eyes";
 import type { OpponentSide } from "@/components/seatLayout";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
-import { actPose, ACTS, type Act } from "./figureActModel";
+import { actPose, ACTS, glance, type Act, type Watched } from "./figureActModel";
+import { LAMP_SIDES } from "./lampLight";
+import type { Lamps } from "./lamps";
+import type { LandingSignal } from "./useFlightClock";
+import { useLandingReaction } from "./useLandingReaction";
+import { webDeps } from "@/lib/platform";
 import { evenly } from "@/lib/evenly";
 
 /** The way back from the table, for a seat on this side of it. */
 const AWAY: Record<OpponentSide, { x: number; y: number }> = { top: { x: 0, y: -1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
+
+const TURNS = { landing: 120, light: 180 };
+
+/** A figure's eyes: on the play as it lands, then with the lamp to whoever is on move. */
+export function useGlance(side: OpponentSide, unit: number, landing: SharedValue<LandingSignal>, lamps?: Lamps) {
+  const reduceMotion = usePrefersReducedMotion();
+  const x = useOwnedValue(0);
+  const y = useOwnedValue(0);
+  const look = (at: Watched, duration: number) => {
+    "worklet";
+    if (reduceMotion) return;
+    const to = glance(side, at);
+    const timing = { duration, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never };
+    x.set(withTiming(to.x, timing));
+    y.set(withTiming(to.y, timing));
+  };
+  useLandingReaction(landing, (l) => {
+    "worklet";
+    if (!l.catchUp) look("pile", TURNS.landing);
+  });
+  useAnimatedReaction(
+    () => (lamps ? (LAMP_SIDES.find((of) => lamps[of].value > 0.5) ?? null) : null),
+    (on, was) => {
+      if (on !== null && on !== was) look(on, TURNS.light);
+    },
+    webDeps([lamps, side, reduceMotion, x, y])
+  );
+  return useAnimatedStyle(() => ({ transform: [{ translateX: x.value * unit }, { translateY: y.value * unit }] }));
+}
 
 /** A seat's figure answering what happens: `play` runs on either thread, moves it and lends it a face; then it stands as it did, and nothing runs. */
 export function useFigureAct(side: OpponentSide, unit: number) {
