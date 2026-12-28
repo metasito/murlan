@@ -23,6 +23,8 @@ import {
   hitWidth,
   layoutHandRow,
   type HandStrips,
+  gapsBetween,
+  rippleMs,
 } from "../../components/handLayout.ts";
 import { HAND_ARC } from "../../components/tableArc.ts";
 
@@ -504,4 +506,13 @@ describe("a tap strip left at the previous hand's width", () => {
       "a step leaving a stop moves like any other, and the strips must move with it"
     );
   });
+});
+
+test("a hand closes from the gap outwards, whatever went, and opens the same way", () => {
+  const waits = (was: string, now: string) => [...now].map((_, i) => rippleMs(i, gapsBetween([...was], [...now])));
+  assert.deepEqual(waits("abcdef", "abdef"), [16, 0, 0, 16, 32]);
+  assert.deepEqual(waits("abdef", "abcdef"), [16, 0, 0, 16, 32, 48]);
+  assert.deepEqual(waits("abcdef", "abef"), [16, 0, 0, 16]);
+  assert.deepEqual(waits("abcdef", "badcef"), [null, null, null, null, null, null]);
+  assert.ok(Math.max(...waits("abcdefghijklmnopqr", "bcdefghijklmnopqr").map(Number)) <= 96);
 });

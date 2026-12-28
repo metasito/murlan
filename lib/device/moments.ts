@@ -36,7 +36,7 @@ export interface Landing {
   closesRound?: boolean;
   /** A straight's cards touch down this far apart, the last on the landing itself. */
   stepMs?: number;
-  /** How long a run it is, and of which one suit. */
+  /** How high it stands in its kind, how long a run it is, and of which one suit. */
   grade?: PlayGrade;
 }
 
@@ -109,6 +109,12 @@ export const LANDING_PULSES: Record<LandingKind, readonly PulseStep[]> = {
   ],
 };
 
+/** From this height a play of the viewer's lands a step harder in the hand. */
+const FELT_FROM = 2;
+const HARDER = { light: "medium", medium: "heavy", heavy: "heavy", rigid: "rigid" } as const satisfies Record<PulseStrength, PulseStrength>;
+/** A higher card is a heavier one: its landing sounds this much lower. */
+const HEIGHT_RATE = [1, 0.97, 0.93, 0.87] as const;
+
 const COUNT_TICKS = 5;
 const COUNT_RISE = 1.025;
 
@@ -152,7 +158,10 @@ function runCue(cards: number): Pick<Cue, "sound" | "gain"> {
 
 /** A landing that closes the match pulses nothing of its own: `matchOver`'s lead tap is on its contact. */
 export function landingPulsesFor(m: Landing & { closesMatch?: boolean }): readonly PulseStep[] {
-  return !m.closesMatch && (m.bomb || m.mine) ? LANDING_PULSES[landingKind(m)] : [];
+  if (m.closesMatch || !(m.bomb || m.mine)) return [];
+  const kind = landingKind(m);
+  const pulses = LANDING_PULSES[kind];
+  return kind === "bomb" || (m.grade?.height ?? 0) < FELT_FROM ? pulses : pulses.map((p, i) => (i === 0 ? { ...p, strength: HARDER[p.strength] } : p));
 }
 
 const tap = (t: TapHaptic): Haptic[] => [{ tap: t, atMs: 0 }];
@@ -188,7 +197,8 @@ export const MOMENTS = {
       const hit = { ...sfx(kind), ...climb(m) };
       if (kind === "goingOut") return { ...hit, under: "goingOutCard" };
       if (m.grade?.run) return { ...hit, ...runCue(m.cards) };
-      return kind === "combo" ? { ...hit, gain: comboGain(m.cards) } : hit;
+      const height = m.grade?.height ?? 0;
+      return { ...hit, ...(kind === "combo" && { gain: comboGain(m.cards) }), ...(height > 0 && { rate: HEIGHT_RATE[height] }) };
     },
   },
   pass: { priority: 60, cue: (m) => sfx("pass", m.mine ? tap("light") : []) },

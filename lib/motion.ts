@@ -99,12 +99,6 @@ export function inPixels(share: number, reach: number): number {
   return inSteps(share, Math.max(1, Math.ceil(reach * 3)));
 }
 
-/** The same for a view drawn `scale` times as large, whose furthest point lies `half` points from what it grows about. */
-export function scaleInPixels(scale: number, half: number): number {
-  "worklet";
-  return 1 + inSteps(scale - 1, half * 3);
-}
-
 /** A share of the way that is neither end of it. */
 export function underway(share: number): boolean {
   "worklet";

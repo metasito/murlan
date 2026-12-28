@@ -161,13 +161,33 @@ def glint(w, h):
     return np.clip((streak + bloom) * end, 0, 1)
 
 
+def pieces(src, out):
+    """The thrown suits (pieces.py), and under them in white what is coloured as it is drawn: a puff, and the
+    light that runs in the rim's steel."""
+    cell = 96
+    suits = Image.open(f"{src}/pieces.png").convert("RGBA")
+    sheet = Image.new("RGBA", (suits.width, suits.height + cell))
+    sheet.paste(suits, (0, 0))
+    y, x = np.mgrid[0:cell, 0:cell] - (cell - 1) / 2
+    away = np.hypot(x, y) / 46
+    puff = np.interp(away, [0, 0.5, 1], [1, 0.45, 0])
+    row = np.concatenate([puff, glint(2 * cell, cell)], 1)
+    white = np.full((*row.shape, 4), 255, "u1")
+    white[..., 3] = np.round(row * 255)
+    sheet.paste(Image.fromarray(white, "RGBA"), (0, suits.height))
+    sheet.save(f"{out}/pieces.webp", quality=88, alpha_quality=90, method=6)
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "pieces":
+        pieces(*sys.argv[2:4])
+        sys.exit()
     SRC, out = sys.argv[1:3]
     full = lambda i: float(np.median(read("light", "ground").mean(-1)[read("light", "mask")[..., i] > .99]))
     MIDDLE = {"cloth": full(0), "floor": full(1)}
-    pieces = [painter("light", 2), painter("table", TABLE["px"]), painter("head", 8)]
+    copies = [painter("light", 2), painter("table", TABLE["px"]), painter("head", 8)]
     for cloth in sys.argv[3:] or FULL:
-        whole, table, head = (paint(cloth) for paint in pieces)
+        whole, table, head = (paint(cloth) for paint in copies)
         write(whole, f"{out}/cloth_{cloth}.webp", (2000, 1760), 80)
         write(table, f"{out}/sharp/table_large_{cloth}.webp", (3520, 2400), 86)
         write(table, f"{out}/sharp/table_{cloth}.webp", (2640, 1800), 84)

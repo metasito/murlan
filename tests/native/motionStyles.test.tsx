@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-const { faded, inPixels, lightInSteps, ownLayer, scaleInPixels, underway } = require('@/lib/motion') as typeof import('@/lib/motion');
+const { faded, inPixels, lightInSteps, ownLayer, underway } = require('@/lib/motion') as typeof import('@/lib/motion');
 
 describe('ownLayer', () => {
   it('gives a browser the hint while the view moves, and takes it back once it does not', () => {
@@ -29,13 +29,6 @@ describe('faded', () => {
 describe('underway', () => {
   it('is false at both ends of the way', () => {
     expect([-0.1, 0, 0.5, 1, 1.1].map((share) => underway(share))).toEqual([false, false, true, false, false]);
-  });
-});
-
-describe('scaleInPixels', () => {
-  it('is 1 at 1, and leaves the edge within half a step of where it was', () => {
-    expect(scaleInPixels(1, 90)).toBe(1);
-    for (const scale of [0.94, 1.002, 1.013, 1.4]) expect(Math.abs(scaleInPixels(scale, 90) - scale) * 90).toBeLessThanOrEqual(1 / 6 + 1e-9);
   });
 });
 

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
@@ -32,6 +32,18 @@ export function ClockBead({ seconds, scale, testID }: { seconds: number; scale: 
 }
 
 const LAST_FS = 34;
+
+/** Tells the light how a turn's last seconds go, and draws nothing. */
+export function Hurry({ clock, tell }: { clock: CountdownClock; tell: (secondsLeft: number) => void }) {
+  const left = useSecondsLeft(clock, clock.counting, CLOCK_RUNNING_OUT_SECONDS + 1);
+  const late = clock.counting && left <= CLOCK_RUNNING_OUT_SECONDS ? left : 0;
+  const say = useEffectEvent(tell);
+  useEffect(() => {
+    say(late);
+    return () => say(0);
+  }, [late]);
+  return null;
+}
 
 /** The viewer's last seconds, large on the cloth where their turn was called, each one felt. */
 export function LastSeconds({ clock, at, scale }: { clock: CountdownClock; at: WordPlace; scale: number }) {

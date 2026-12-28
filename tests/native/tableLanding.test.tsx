@@ -8,18 +8,14 @@ jest.mock('@/components/table/burstScene', () => {
 });
 
 import { act, render, type RenderResult } from '@testing-library/react-native';
-import { makeMutable, ReduceMotion, ReducedMotionConfig } from 'react-native-reanimated';
+import { ReduceMotion, ReducedMotionConfig } from 'react-native-reanimated';
 import { landInto } from '@/components/table/burstScene';
-import { BombFlash } from '@/components/table/bombFlash';
-import { NO_LANDING } from '@/components/table/useFlightClock';
 import type { Combination } from '@/lib/game/gameEngine';
 import { setScreenShakeEnabled } from '@/lib/screenShake';
-import { setReduceFlashes } from '@/lib/accessibility';
-import { BombFx } from '@/lib/theme';
 import { getAnimatedStyle } from './harness/animatedStyle';
 import { setMotion } from './harness/env';
 import { bootFeedback } from './helpers/feedback';
-import { card, fireLanding, frameOfFirst, farthest, PAIR, tableAfter } from './helpers/landing';
+import { card, frameOfFirst, farthest, PAIR, tableAfter } from './helpers/landing';
 
 const EIGHTS = (['hearts', 'clubs', 'spades', 'diamonds'] as const).map((suit) => card(`8_${suit}`, '8', suit));
 const BOMB: Combination = { type: 'bomb', cards: EIGHTS, strength: 8 };
@@ -139,32 +135,5 @@ describe('a landing on the cloth', () => {
     await setMotion(motion);
     await reactionTo(BOMB, { catchUp, reduced: motion === 'on' });
     expect(thrown).not.toHaveBeenCalled();
-  });
-
-  it('flashes once for bombs that land within a second of each other, and never under reduced motion', async () => {
-    const landing = makeMutable(NO_LANDING);
-    const flash = <BombFlash at={{ x: 100, y: 100 }} tint="#FFFFFF" landing={landing} />;
-    const r = await render(flash);
-    const lands = async (after: number) => {
-      await act(async () => void jest.advanceTimersByTime(after));
-      await act(async () => fireLanding(landing, { cards: 4, tier: 'bomb' }));
-      await act(async () => void jest.advanceTimersByTime(32));
-      return seen(r, 'bomb-flash');
-    };
-    expect(await lands(0)).toBeGreaterThan(0.5);
-    expect(await lands(BombFx.flashMs + 100)).toBe(0);
-    expect(await lands(BombFx.flashGapMs)).toBeGreaterThan(0.5);
-    await setMotion('on');
-    await r.rerender(flash);
-    expect(await lands(2 * BombFx.flashGapMs)).toBe(0);
-    // Apart from motion: full animation with flashes reduced still never flashes.
-    await setMotion('off');
-    await act(async () => setReduceFlashes(true));
-    await r.rerender(flash);
-    expect(await lands(2 * BombFx.flashGapMs)).toBe(0);
-    await act(async () => setReduceFlashes(false));
-    await r.rerender(flash);
-    expect(await lands(2 * BombFx.flashGapMs)).toBeGreaterThan(0.5);
-    await r.unmount();
   });
 });

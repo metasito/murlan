@@ -60,6 +60,7 @@ export function LessonPile({ table, opponent, held, felt, origins, landing: sign
     handPoses: NO_POSES,
     roomW: table.frame.fieldRoomW,
     catchUp: false,
+    winner: -1,
     restored: false,
   });
   const { x, y } = table.anchors.pile;

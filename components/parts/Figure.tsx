@@ -1,4 +1,4 @@
-import React, { type ReactNode } from "react";
+import React, { type ComponentProps, type ReactNode } from "react";
 import { Image, Platform, StyleSheet, Text, View, type ImageStyle, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { Gradient } from "@/components/parts/Gradient";
@@ -112,6 +112,7 @@ export function Figure({
   out = false,
   waits,
   lit,
+  looking,
   litFrom = "left",
   testID,
   style,
@@ -134,6 +135,8 @@ export function Figure({
   waits?: boolean;
   /** How strongly the lamp over it burns, 0 to 1. Left out off the table, where no lamp is. */
   lit?: SharedValue<number>;
+  /** Moves its eyes, where it follows what goes on. */
+  looking?: ComponentProps<typeof Animated.View>["style"];
   /** The side its lamp shines from, which is the table's. */
   litFrom?: "left" | "right";
   testID?: string;
@@ -182,7 +185,7 @@ export function Figure({
       <Image key={asked} testID="figure-bust" source={picture} onError={onError} onLoad={onLoad} resizeMode="stretch" fadeDuration={0} style={[styles.bust, bust, shaded]} />
       {!out && tint}
       {lit && !missing && <LightPicture testID="figure-lit" on={lit} out={out} source={litPicture} {...bustLit} style={bust} />}
-      {!missing && <Eyes x={bust.left + tall * eyes.x} y={bust.top + tall * eyes.y} w={tall * EYES_FOR} who={who} gaze={who === "person" ? "person" : (botDifficultyOf(name) ?? "medium")} mood={mood} style={out || !lit ? shaded : undefined} />}
+      {!missing && <Eyes x={bust.left + tall * eyes.x} y={bust.top + tall * eyes.y} w={tall * EYES_FOR} who={who} gaze={who === "person" ? "person" : (botDifficultyOf(name) ?? "medium")} mood={mood} looking={looking} style={out || !lit ? shaded : undefined} />}
       {out && tint}
     </View>
   );

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actAtLanding, actPose, ACTS } from "../../components/table/figureActModel.ts";
+import { actAtLanding, actPose, ACTS, glance } from "../../components/table/figureActModel.ts";
 
 const AWAY = { left: { x: -1, y: 0 }, top: { x: 0, y: -1 }, right: { x: 1, y: 0 } };
 const REST = { x: 0, y: 0, scale: 1, rot: 0 };
@@ -18,7 +18,7 @@ test("at a bomb the others wince and tilt away for a moment, its thrower smiles 
 });
 
 test("a play leans its own figure towards the table and home, and nobody else's", () => {
-  const mine = { by: 2, tier: "single", goingOut: false, catchUp: false } as const;
+  const mine = { by: 2, struck: -1, tier: "single", goingOut: false, catchUp: false } as const;
   assert.equal(actAtLanding(mine, 2, false), "puts");
   assert.equal(actAtLanding(mine, 1, false), null);
   for (const [side, away] of Object.entries(AWAY)) {
@@ -31,9 +31,28 @@ test("a play leans its own figure towards the table and home, and nobody else's"
 });
 
 test("a seat smiles as its last but one card lands, hops as it goes out, and neither while the table catches up", () => {
-  const mine = { by: 2, tier: "pair", goingOut: false, catchUp: false } as const;
+  const mine = { by: 2, struck: -1, tier: "pair", goingOut: false, catchUp: false } as const;
   assert.equal(actAtLanding(mine, 2, true), "gloat");
   assert.equal(actAtLanding({ ...mine, goingOut: true }, 2, false), "hop");
   assert.equal(actAtLanding({ ...mine, goingOut: true, catchUp: true }, 2, false), null);
   assert.equal(actAtLanding({ ...mine, tier: "bomb" }, 0, false), "recoil");
+});
+
+test("a seat whose high card is beaten flinches, less than from a bomb, and no other does", () => {
+  const over = { by: 2, struck: 3, tier: "single", goingOut: false, catchUp: false } as const;
+  assert.deepEqual([0, 1, 2, 3].map((seat) => actAtLanding(over, seat, false)), [null, null, "puts", "flinch"]);
+  assert.equal(actAtLanding({ ...over, tier: "bomb" }, 3, false), "recoil");
+  const far = (act: "flinch" | "recoil") => Math.max(...Array.from({ length: ACTS[act].moves }, (_, ms) => actPose(act, ms, AWAY.right).x));
+  assert.ok(far("flinch") > 4 && far("flinch") < far("recoil"));
+  assert.equal(ACTS.flinch.mood, "calm");
+});
+
+test("a figure looks to the seat that is on move and down at the play on its own turn, a small way", () => {
+  assert.ok(glance("left", "right").x > 2 && glance("right", "left").x < -2);
+  assert.ok(glance("left", "top").y < 0 && glance("left", "bottom").y > 0);
+  assert.ok(glance("top", "bottom").y > 1 && Math.abs(glance("top", "pile").x) < 0.01);
+  for (const side of ["left", "top", "right"] as const) {
+    assert.deepEqual(glance(side, side), glance(side, "pile"));
+    for (const at of ["left", "top", "right", "bottom", "pile"] as const) assert.ok(Math.hypot(glance(side, at).x, glance(side, at).y) <= 3.5);
+  }
 });

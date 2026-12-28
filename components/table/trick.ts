@@ -60,6 +60,8 @@ export function roleOf(plays: readonly TrickPlay[], i: number): PlayRole {
 /** How a taken trick leaves, in ms: a beat to see who won it, closing to one stack, and the way to its winner. */
 const TAKING = { beat: 250, close: 160, fly: 320 };
 export const TRICK_BEAT_MS = TAKING.beat;
+export const CLOSES_MS = TAKING.close;
+export const FLIES_MS = TAKING.fly;
 export const SWEEP_MS = TAKING.close + TAKING.fly;
 /** From the pass that closes a trick until its cards are its winner's, which is when the turn is theirs to see. */
 export const TRICK_TAKEN_MS = TRICK_BEAT_MS + SWEEP_MS;

@@ -1,6 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { LANDING_PULSES, MOMENTS, cueFor, isCombo, landingPulsesFor, mix, type Moment, type MomentKind } from "../../lib/device/moments.ts";
+import type { PlayHeight } from "../../lib/playGrade.ts";
 import { SOUNDS, TAKES } from "../../lib/device/soundAssets.ts";
 import { CAMERA_MS, PAGE_MS } from "../../components/parts/camera.ts";
 import { SWEEP_MS } from "../../components/table/trick.ts";
@@ -36,7 +37,7 @@ describe("every moment maps", () => {
   });
 
   test("a straight has its own landing, louder card by card to eleven, grander from twelve, and a royal one is a sting of its own", () => {
-    const straight = (cards: number, suit: "hearts" | null = null): Moment => ({ kind: "landing", cards, bomb: suit !== null, mine: true, grade: { run: 1, cards, suit } });
+    const straight = (cards: number, suit: "hearts" | null = null): Moment => ({ kind: "landing", cards, bomb: suit !== null, mine: true, grade: { height: 1, run: 1, cards, suit } });
     const cues = [5, 8, 11].map((n) => cueFor(straight(n)));
     assert.deepEqual(cues.map((c) => [c.sound, Math.round(c.gain! * 100)]), [["run", 80], ["run", 90], ["run", 100]]);
     assert.deepEqual(cueFor(straight(12)), { sound: "runLong", bus: "sfx", haptics: [] });
@@ -66,6 +67,17 @@ describe("every moment maps", () => {
     for (const cards of [1, 2, 3, 4, 5]) {
       assert.equal(cueFor(land(cards, false, true)).sound === "combo", isCombo(cards));
       assert.equal(landingPulsesFor({ cards, bomb: false, mine: true })[0].strength === "medium", isCombo(cards));
+    }
+  });
+
+  test("a higher card lands lower in pitch from any seat, and from an ace up a step harder in the viewer's hand", () => {
+    const high = (cards: number, height: PlayHeight, mine = true) => ({ kind: "landing", cards, bomb: false, mine, grade: { height, run: 0, cards, suit: null } }) as const;
+    for (const cards of [1, 2]) {
+      const rates = ([0, 1, 2, 3] as const).map((h) => cueFor(high(cards, h, false)).rate ?? 1);
+      assert.ok(rates.every((r, i) => i === 0 || r < rates[i - 1]) && rates[0] === 1 && rates[3] > 0.8, `${rates}`);
+      const felt = ([0, 1, 2, 3] as const).map((h) => landingPulsesFor(high(cards, h))[0].strength);
+      assert.deepEqual(felt, cards === 1 ? ["light", "light", "medium", "medium"] : ["medium", "medium", "heavy", "heavy"]);
+      assert.deepEqual(landingPulsesFor(high(cards, 3, false)), []);
     }
   });
 

@@ -65,7 +65,7 @@ it('a word that is fading keeps its own name when the next play is thrown over i
   const landing = makeMutable(NO_LANDING);
   const at = { centreX: 400, y: 200, h: 66 };
   const view = await render(<PlayWord play={8} at={at} landing={landing} />);
-  await act(async () => fireLanding(landing, { cards: 8, tier: 'straight', key: 'a', grade: { run: 2, cards: 8, suit: null } }));
+  await act(async () => fireLanding(landing, { cards: 8, tier: 'straight', key: 'a', grade: { height: 2, run: 2, cards: 8, suit: null } }));
   await pass(320);
   await view.rerender(<PlayWord play="bomb" at={at} landing={landing} />);
   await pass(16);
@@ -80,7 +80,7 @@ it.each([['bomb', 'bomb-word', 'Bomb'], ['royal_straight', 'royal-word', 'Royal 
   const landing = makeMutable(NO_LANDING);
   await render(<PlayWord play={play} at={{ centreX: 400, y: 200, h: 66 }} landing={landing} />);
   await fail(picture);
-  await act(async () => fireLanding(landing, typeof play === 'number' ? { cards: play, tier: 'straight', key: 'b', grade: { run: runGrade(play), cards: play, suit: null } } : { cards: 4, tier: play, key: 'b' }));
+  await act(async () => fireLanding(landing, typeof play === 'number' ? { cards: play, tier: 'straight', key: 'b', grade: { height: runGrade(play), run: runGrade(play), cards: play, suit: null } } : { cards: 4, tier: play, key: 'b' }));
   await pass(320);
   expect(screen.getByText(name, all)).toBeTruthy();
   expect(getAnimatedStyle(screen.getByTestId('bomb-word-plain', all)).opacity).toBe(1);

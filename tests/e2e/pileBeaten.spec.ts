@@ -14,7 +14,7 @@ const HOLDING = [
   ["5_spades", "6_hearts", "9_diamonds"],
 ];
 /** `aside` in shares of a card's width, the play over it being as wide. */
-const BEATEN = { aside: 0.3, rotateDeg: -4, shade: "rgba(0, 0, 0, 0.2)" };
+const BEATEN = { aside: 0.3, rotateDeg: -4, shade: "rgba(0, 0, 0, 0.24)" };
 
 async function botPlays(page: Page) {
   await page.evaluate(() => (globalThis as unknown as { murlanBotMove: () => void }).murlanBotMove());
