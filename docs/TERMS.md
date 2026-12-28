@@ -74,7 +74,7 @@ keep the protection of the mandatory rules of your own country and may bring a c
 ## Open-source software
 
 The app and the service are built with open-source software and fonts. Their names and licences are
-listed at [/licences](/licences).
+listed at `/licences` on the same host as this page.
 
 ## Who may play
 

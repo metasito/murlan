@@ -93,6 +93,10 @@ test("/licences names every package the app depends on, with the licence texts",
   for (const text of ["Permission is hereby granted", "Apache License", "SIL OPEN FONT LICENSE"]) assert.ok(res.body.includes(text), text);
 });
 
+test("a sibling page named in backticks is a link", () => {
+  assert.ok(renderLegalPage("see `/licences`, not `/x`").includes('<a href="/licences">/licences</a>, not <code>/x</code>'));
+});
+
 test("markup in a document reaches the page as text", () => {
   const html = renderLegalPage("# A <b>title</b>\n\n<script>alert(1)</script> & more");
   assert.match(html, /<title>A &lt;b&gt;title&lt;\/b&gt;<\/title>/);

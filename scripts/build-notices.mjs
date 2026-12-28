@@ -8,6 +8,7 @@
  * itself pulls through CocoaPods or Gradle is not audited, so do that before relying on the list.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -16,11 +17,8 @@ const read = (/** @type {string} */ file) => readFileSync(file, "utf8").replace(
 
 /** Where Node would find `name` from `from`. */
 function locate(/** @type {string} */ name, /** @type {string} */ from) {
-  for (let dir = from; ; dir = path.dirname(dir)) {
-    const found = path.join(dir, "node_modules", name);
-    if (existsSync(path.join(found, "package.json"))) return found;
-    if (dir === ROOT) return null;
-  }
+  const dirs = createRequire(path.join(from, "package.json")).resolve.paths(name) ?? [];
+  return dirs.map((dir) => path.join(dir, name)).find((dir) => existsSync(path.join(dir, "package.json"))) ?? null;
 }
 
 const queue = Object.keys(JSON.parse(read(path.join(ROOT, "package.json"))).dependencies).map((name) => [name, ROOT]);

@@ -49,6 +49,9 @@ const CSS = `
   th { font-family: "${Font.name}", system-ui, sans-serif; color: ${Colors.headingText}; }
 `;
 
+/** A document names a sibling page in backticks, which the reader can follow. */
+const SIBLING = new RegExp(`<code>(${Object.values(LEGAL_PAGES).join("|")})</code>`, "g");
+
 const CHEVRON = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 
 /** `locale` is the reader's, `written` the language of the document itself; `page` names it in the head. */
@@ -67,7 +70,7 @@ export function renderLegalPage(markdown: string, locale: Locale = DEFAULT_LOCAL
 <body>
 <header><a class="back" href="/" aria-label="${escapeHtml(translate(locale, "legal.backToApp"))}">${CHEVRON}</a><p class="title">${escapeHtml(named ?? BRAND)}</p></header>
 <main${written === locale ? "" : ` lang="${written}"`}>
-${markdownToHtml(branded)}
+${markdownToHtml(branded).replace(SIBLING, (_, path: string) => `<a href="${path}">${path}</a>`)}
 </main></body>
 </html>`;
 }
