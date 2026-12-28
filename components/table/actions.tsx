@@ -266,7 +266,7 @@ export function PassaButton({
       scale={scale}
     >
       <TableText numberOfLines={keyLines(1)} style={[styles.label, canPass || armed ? styles.redLabel : standing ? styles.offLabel : styles.shutLabel, { fontSize: keyLabelSize(t("gameTable.passLabel"), width, scale) }]}>{t("gameTable.passLabel")}</TableText>
-      {(armed || (standing !== null && onlyMove)) && <TableText testID="btn-passa-stands" numberOfLines={2} style={[styles.sub, styles.asks, { fontSize: keySubSize(scale), lineHeight: keySubLine(scale) }]}>{t("gameTable.passStands")}</TableText>}
+      {standing !== null && <TableText testID="btn-passa-stands" numberOfLines={2} style={[styles.sub, styles.asks, { fontSize: keySubSize(scale), lineHeight: keySubLine(scale) }]}>{t("gameTable.passStands")}</TableText>}
     </TableKey>
   );
 }

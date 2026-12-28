@@ -213,6 +213,7 @@ const NOT_A_RUN: Record<string, string> = {
   "gameTable.passA11yLabel": "spoken to a screen reader, never drawn",
   "gameTable.passA11yStand": "spoken to a screen reader, never drawn",
   "gameTable.passA11yStanding": "spoken to a screen reader, never drawn",
+  "gameTable.passA11yStandingNow": "spoken to a screen reader, never drawn",
   "gameTable.nothingToPlay": "PASSA's spoken name; the cloth draws it as a ClothWord, across the whole table",
   "gameTable.passA11yLead": "spoken to a screen reader, never drawn",
   "gameTable.roundFinished": "spoken to a screen reader, never drawn",

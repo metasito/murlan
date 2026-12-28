@@ -8,10 +8,10 @@ import type { ViewedGameState } from "@/shared/protocol";
 import { useCountdown } from "./countdown";
 import type { SelectionStore } from "./selection";
 
-/** A second tap this soon after a pass belongs to the pass: it must not make it stand. A one-off off the scale: how fast a finger taps twice, which nothing drawn, read or held lasts. */
+/** A second tap this soon after a pass belongs to the pass: it must neither make it stand nor lift it. A one-off off the scale: how fast a finger taps twice, which nothing drawn, read or held lasts. */
 const SAME_PRESS_MS = 400;
 
-/** The viewer's pass for the rest of the trick: `press` arms and lifts it, and each turn it meets is passed once, a beat after it came. */
+/** The viewer's pass for the rest of the trick: `press` arms and lifts it, and each turn it meets is passed once, a beat after it came or at a press. */
 export function useStandingPass({ table, seat, held, selection, onPass }: {
   table: ViewedGameState;
   /** Null while nobody here may act for the seat. */
@@ -35,18 +35,24 @@ export function useStandingPass({ table, seat, held, selection, onPass }: {
     });
   }, [armed, selection]);
 
+  /** The turn this pass last answered, which it answers once. */
+  const answered = useRef<number | null>(null);
+  const answer = useCallback(() => {
+    const { seq } = table.lastMove;
+    if (answered.current === seq) return;
+    answered.current = seq;
+    // A pass that was not taken gives the turn back rather than leave it uncalled.
+    void Promise.resolve(onPass(table.lastMove)).then((taken) => {
+      if (taken === false) setStanding((now) => (now?.seq === seq ? null : now));
+    });
+  }, [onPass, table]);
+
   useCountdown({
     seconds: standingPassMs(table) / 1000,
     resetKey: turnOf(table),
     running: armed && onMove,
     held,
-    // The window ends once a turn, so a pass that was not taken gives the turn back rather than leave it uncalled.
-    onExpire: () => {
-      const { seq } = table.lastMove;
-      void Promise.resolve(onPass(table.lastMove)).then((taken) => {
-        if (taken === false) setStanding((now) => (now?.seq === seq ? null : now));
-      });
-    },
+    onExpire: answer,
   });
 
   const pressedAt = useRef(-Infinity);
@@ -57,12 +63,19 @@ export function useStandingPass({ table, seat, held, selection, onPass }: {
       pressedAt.current = at;
       return false;
     }
-    if (offered && at - pressedAt.current < SAME_PRESS_MS) return true;
+    if (armed && onMove) {
+      pressedAt.current = at;
+      if (answered.current !== table.lastMove.seq) uiFeedback("light");
+      answer();
+      return true;
+    }
+    if (at - pressedAt.current < SAME_PRESS_MS) return true;
     uiFeedback("light");
+    answered.current = null;
     selection.set({ ...selection.get(), ids: [] });
     setStanding(armed ? null : standAt(table, seat));
     return true;
-  }, [armed, offered, selection, table, seat]);
+  }, [armed, offered, onMove, answer, selection, table, seat]);
 
   /** A hand reached for on its own turn means to play: a drag never goes through the selection. */
   const onHandTouch = () => {

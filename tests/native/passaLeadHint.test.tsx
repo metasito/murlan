@@ -154,7 +154,6 @@ describe('a pass that stands until the trick ends', () => {
     await pressPassa();
     expect(pressed()).toBe(true);
     expect(key().props.accessibilityLabel).toBe(t('gameTable.passA11yStanding'));
-    expect(screen.getByTestId('btn-passa-stands', hidden)).toBeTruthy();
     await wait(2 * BOT_THINK_MS);
     expect(onPass).not.toHaveBeenCalled();
 
@@ -167,6 +166,17 @@ describe('a pass that stands until the trick ends', () => {
     await r.rerender(tableOf({ ...MINE }, onPass));
     await wait(3 * BOT_THINK_MS);
     expect(onPass).toHaveBeenCalledTimes(1);
+    await r.unmount();
+  });
+
+  it('says on the key how long it stands, offered and armed, to a hand that could answer too', async () => {
+    const r = await render(tableOf({ ...THEIRS, lastPlayedCombination: { ...single(card('4', 'hearts')), strength: 1 } }, () => {}));
+    const words = () => within(key()).queryByText(t('gameTable.passStands'), hidden);
+    expect(pressed()).toBe(false);
+    expect(words()).toBeTruthy();
+    await pressPassa();
+    expect(pressed()).toBe(true);
+    expect(words()).toBeTruthy();
     await r.unmount();
   });
 
@@ -187,7 +197,6 @@ describe('a pass that stands until the trick ends', () => {
   });
 
   it.each<[string, () => Promise<void>, { ownLink?: OwnLink }]>([
-    ['the same press again', pressPassa, {}],
     ['a card chosen', () => act(() => activate(screen.getByLabelText(cardSpokenName(HAND[0], t), hidden))), {}],
     ['a hand on the cards in its turn', () => act(async () => void fireEvent(screen.getByTestId('hand-slot', hidden), 'startShouldSetResponderCapture')), {}],
     ['the connection dropping', async () => {}, { ownLink: 'dropped' }],
@@ -207,6 +216,29 @@ describe('a pass that stands until the trick ends', () => {
     await wait(3 * BOT_THINK_MS);
     expect(pressed()).toBeFalsy();
     expect(onPass).not.toHaveBeenCalled();
+    await r.unmount();
+  });
+
+  it('passes at once, and once, at a press on the turn, and stands until a press off it', async () => {
+    const onPass = jest.fn<() => void>();
+    const r = await render(tableOf(THEIRS, onPass));
+    await pressPassa();
+    await r.rerender(tableOf(MINE, onPass));
+    expect(key().props.accessibilityLabel).toBe(t('gameTable.passA11yStandingNow'));
+    await pressPassa();
+    await pressPassa();
+    expect(onPass.mock.calls).toEqual([[MINE.lastMove]]);
+    await wait(3 * BOT_THINK_MS);
+    expect(onPass).toHaveBeenCalledTimes(1);
+
+    await pressPassa();
+    await r.rerender(tableOf(trick(2, { seq: 7, kind: 'pass', seat: 0, closedTrick: false }), onPass));
+    await pressPassa();
+    expect(pressed()).toBe(true);
+    expect(key().props.accessibilityLabel).toBe(t('gameTable.passA11yStanding'));
+    await wait(500);
+    await pressPassa();
+    expect(pressed()).toBe(false);
     await r.unmount();
   });
 
