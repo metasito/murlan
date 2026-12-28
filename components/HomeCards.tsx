@@ -1,13 +1,14 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import { Gradient } from "@/components/parts/Gradient";
 import { GestureDetector, usePanGesture, useTapGesture } from "react-native-gesture-handler";
 import Animated, { clamp, Easing, useAnimatedStyle, ReduceMotion, useDerivedValue, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { CARD_TALL, cardPose, faceShown, frontAt, namesSize, objectRoom, panLanding, placesBehind, turnsTo, undealt, type CardField } from "@/components/homeCardField";
+import { CARD_TALL, cardPose, faceShown, frontAt, namesSize, nearestFront, objectRoom, PAN_MAX, panLanding, placesBehind, turnsTo, undealt, type CardField } from "@/components/homeCardField";
 import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
 import { MODE_OBJECT, OBJECT_ON_CARD } from "@/components/ModeObject";
+import { FRAME_CORNER, FRAME_METAL, FRAME_PERSPECTIVE, FRAME_SHADE, FRAME_SHADE_OPACITY, FRAME_WINDOW } from "@/components/parts/frameModel";
 import { Portrait } from "@/components/parts/Portrait";
 import { away, beatAt, CAMERA_MS, FLOWN_MS, type Flight } from "@/components/parts/camera";
 import { SINK_MS } from "@/components/parts/press";
@@ -17,7 +18,7 @@ import { uiFeedback } from "@/lib/device/feedback";
 import { useOrientedWindow, useZoom, useFontScale } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
 import { onePlane } from "@/lib/onePlane";
-import { Colors, Font, Layer, Menu, Motion, RoomGround, withAlpha } from "@/lib/theme";
+import { Colors, Font, Layer, Menu, Motion, motionMs, RoomGround, withAlpha } from "@/lib/theme";
 import { inTwo } from "@/lib/sharp";
 import { absoluteBox } from "@/components/boxStyle";
 import { evenly } from "@/lib/evenly";
@@ -73,20 +74,13 @@ const ART: Record<HomeMode, HomeCardArt> = {
 
 const SHADOW = inTwo(360, () => require("../assets/images/home/shadow.webp") as number, () => require("../assets/images/home/large/shadow.webp") as number);
 
-/** The pictures' own margins and corners, in card widths. */
-const FACE = { x: -0.04, y: -0.04, w: 1.08, h: 1.48 };
-const SHADE = { x: -0.212, y: -0.2268, w: 1.484, h: 1.9936 };
-const CORNER = 0.092;
-const WINDOW = 0.045;
-const WINDOW_CORNER = 0.052;
+/** The bright panel behind a waiting card's thing, in card widths. */
 const PANEL = { inset: 0.16, w: 0.34, corner: 0.055 };
 const DEPTH_STEP = 20;
-const PERSPECTIVE = 7;
 const NAME_SHADE_TOP = "38%";
 const NAME_SHADE_FOOT = "70%";
 const NAME_LEADING = 1.06;
 const UNREACHABLE_DIM = 0.3;
-const SHADE_OPACITY = 0.8;
 /** The bright panel comes in once a card is this far back, and the short object takes over there. */
 const PANEL_FROM = 0.45;
 const SHORT_FROM = 0.5;
@@ -101,7 +95,6 @@ const HELD = { shrink: 0.03, down: 0.0125 };
 const DRAG_SLOP = 7;
 /** A finger's travel that turns the hand by one card, in card widths. */
 const DRAG_PER_CARD = 0.85;
-const DRAG_MAX = 2;
 /** Where a card is dealt from after the opening, in card widths from its place, and how it is turned there. */
 const DEAL_FROM = { x: 3.4, y: 0.5, turn: 24 };
 const SPEED_MAX = 9;
@@ -176,7 +169,7 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
       transform: onePlane([
         { translateX: x - w / 2 + coming * w * DEAL_FROM.x },
         { translateY: y - (w * CARD_TALL) / 2 + coming * w * DEAL_FROM.y },
-        { perspective: w * PERSPECTIVE },
+        { perspective: w * FRAME_PERSPECTIVE },
         { rotateZ: `${rz + coming * DEAL_FROM.turn}deg` },
         { rotateY: `${ry}deg` },
         { rotateX: `${rx}deg` },
@@ -188,7 +181,7 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
   const strip = useAnimatedStyle(() => {
     const shown = faceShown(pose.get().side);
     const width = shown - 0.12;
-    return { transform: [{ translateX: (WINDOW + 1 - shown + 0.004 + width / 2 - PANEL.w / 2) * w }, { scaleX: width / PANEL.w }] };
+    return { transform: [{ translateX: (FRAME_WINDOW.inset + 1 - shown + 0.004 + width / 2 - PANEL.w / 2) * w }, { scaleX: width / PANEL.w }] };
   });
   const object = useAnimatedStyle(() => {
     const { ry, side, waiting: back } = pose.get();
@@ -198,38 +191,41 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
     return { transform: [{ translateX: (side - lean * 0.06 - back * 0.006) * w }, { translateY: drop * w }, ...evenly(size)] };
   });
   const whole = useAnimatedStyle(() => {
-    const flown = heroFlies && Math.abs(placesBehind(index, turn.get())) < 0.5 && away(flight.clock.get(), flight.heading.get());
+    const flown = heroFlies && nearestFront(placesBehind(index, turn.get())) && away(flight.clock.get(), flight.heading.get());
     if (upright) return { opacity: flown ? 0 : 1 - clamp(pose.get().waiting * 3, 0, 1) };
     return { opacity: flown || (bust && pose.get().waiting > SHORT_FROM) ? 0 : 1 };
   });
   const visiting = useAnimatedStyle(() => ({ opacity: 1 - clamp(pose.get().waiting * 3, 0, 1) }));
   const short = useAnimatedStyle(() => ({ opacity: pose.get().waiting > SHORT_FROM ? 1 : 0 }));
-  const dim = useAnimatedStyle(() => ({ opacity: pose.get().dim + (blocked ? UNREACHABLE_DIM * pose.get().waiting : 0) }));
+  const reduceMotion = usePrefersReducedMotion();
+  const lost = useOwnedValue(blocked ? 1 : 0);
+  useEffect(() => lost.set(withTiming(blocked ? 1 : 0, { duration: motionMs("reveal", reduceMotion), reduceMotion: ReduceMotion.Never })), [blocked, lost, reduceMotion]);
+  const dim = useAnimatedStyle(() => ({ opacity: pose.get().dim + UNREACHABLE_DIM * lost.get() * pose.get().waiting }));
   const named = useAnimatedStyle(() => ({ opacity: pose.get().name }));
   const level = useAnimatedStyle(() => ({ transform: [...evenly(places[1].scale / Math.min(places[1].scale, pose.get().scale))] }));
 
-  const inner = w * (1 - 2 * WINDOW);
+  const inner = w * (1 - 2 * FRAME_WINDOW.inset);
   return (
     <Animated.View style={[styles.layer, paint]}>
       <Animated.View style={[{ width: w, height: w * CARD_TALL }, body]}>
-        <Picture source={SHADOW()} style={[absoluteBox(SHADE, w), styles.shade]} />
-        <View style={[styles.bleed, { borderRadius: w * CORNER, backgroundColor: panel.back }]} />
+        <Picture source={SHADOW()} style={[absoluteBox(FRAME_SHADE, w), styles.shade]} />
+        <View style={[styles.bleed, { borderRadius: w * FRAME_CORNER, backgroundColor: panel.back }]} />
         <Picture
           testID={`home-card-face-${face.mode}`}
           source={art.front()}
-          instead={<Gradient testID={`home-card-plain-${face.mode}`} colors={RoomGround[face.mode]} style={[absoluteBox(FACE, w), { borderRadius: w * CORNER }]} />}
-          style={absoluteBox(FACE, w)}
+          instead={<Gradient testID={`home-card-plain-${face.mode}`} colors={RoomGround[face.mode]} style={[absoluteBox(FRAME_METAL, w), { borderRadius: w * FRAME_CORNER }]} />}
+          style={absoluteBox(FRAME_METAL, w)}
         />
-        <Animated.View style={[absoluteBox(FACE, w), waiting]}>
-          <Picture source={art.waiting()} w={w * FACE.w} style={styles.whole} />
+        <Animated.View style={[absoluteBox(FRAME_METAL, w), waiting]}>
+          <Picture source={art.waiting()} w={w * FRAME_METAL.w} style={styles.whole} />
         </Animated.View>
         <View
           style={[
             styles.window,
-            { left: w * WINDOW, top: w * WINDOW, width: inner, height: w * (CARD_TALL - 2 * WINDOW), borderRadius: w * WINDOW_CORNER },
+            { left: w * FRAME_WINDOW.inset, top: w * FRAME_WINDOW.inset, width: inner, height: w * (CARD_TALL - 2 * FRAME_WINDOW.inset), borderRadius: w * FRAME_WINDOW.corner },
           ]}
         >
-          <View style={{ position: "absolute", left: -w * WINDOW, top: -w * WINDOW, width: w, height: w * CARD_TALL }}>
+          <View style={{ position: "absolute", left: -w * FRAME_WINDOW.inset, top: -w * FRAME_WINDOW.inset, width: w, height: w * CARD_TALL }}>
             {!upright && <Animated.View
               style={[
                 styles.panel,
@@ -257,11 +253,11 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
             <Portrait name={face.guest} w={w} mood="glad" />
           </Animated.View>
         )}
-        <Animated.View style={[styles.bleed, styles.dim, { borderRadius: w * CORNER }, dim]} />
+        <Animated.View style={[styles.bleed, styles.dim, { borderRadius: w * FRAME_CORNER }, dim]} />
         <Animated.View style={[styles.bleed, named]}>
           <Gradient
             colors={upright ? NAME_SHADE_UPRIGHT : NAME_SHADE}
-            style={[styles.nameShade, upright ? { top: 0, bottom: NAME_SHADE_FOOT } : { top: NAME_SHADE_TOP, bottom: 0 }, { borderRadius: w * CORNER }]}
+            style={[styles.nameShade, upright ? { top: 0, bottom: NAME_SHADE_FOOT } : { top: NAME_SHADE_TOP, bottom: 0 }, { borderRadius: w * FRAME_CORNER }]}
           />
           <Animated.View style={[styles.name, { left: name.x, width: name.w, top: name.top, bottom: name.bottom, transformOrigin: upright ? "left top" : "right bottom" }, level]}>
             <Text allowFontScaling={false} style={[styles.nameText, { fontSize: size, lineHeight: size * NAME_LEADING }]}>
@@ -298,6 +294,7 @@ export function HomeCards({
   field,
   onChoose,
   onTake,
+  onRefuse,
   onPlay,
 }: {
   cards: readonly HomeCardChoice[];
@@ -320,6 +317,8 @@ export function HomeCards({
   onChoose: (mode: HomeMode) => void;
   /** It was pressed where it waits. */
   onTake: (mode: HomeMode) => void;
+  /** It was pressed and cannot be reached. */
+  onRefuse: () => void;
   onPlay: () => void;
 }) {
   const reduceMotion = usePrefersReducedMotion();
@@ -358,6 +357,10 @@ export function HomeCards({
   const setDragged = (value: boolean) => {
     dragged.current = value;
   };
+  const pressIn = (index: number) => {
+    setDragged(false);
+    hold(index);
+  };
 
   const pan = usePanGesture({
     activeOffsetX: [-DRAG_SLOP, DRAG_SLOP],
@@ -369,7 +372,7 @@ export function HomeCards({
     },
     onUpdate: (e) => {
       const travelled = (start.get() - e.translationX) / perCard;
-      turn.set(from.get() + clamp(travelled, -DRAG_MAX, DRAG_MAX));
+      turn.set(from.get() + clamp(travelled, -PAN_MAX, PAN_MAX));
     },
     onDeactivate: (e) => {
       const speed = clamp(-e.velocityX / perCard, -SPEED_MAX, SPEED_MAX);
@@ -403,24 +406,33 @@ export function HomeCards({
             <View testID="home-front-card" style={[absoluteBox(field.front), styles.frontTap]} />
           </GestureDetector>
           {waiting.map((index, slot) => (
-            <Pressable
+            // A disabled Pressable lets the touch through to this box, which answers it with why.
+            <View
               key={slot}
-              testID="home-mode-tile"
-              onPressIn={() => {
-                setDragged(false);
-                hold(index);
+              onStartShouldSetResponder={() => blocked[index]}
+              onResponderGrant={() => pressIn(index)}
+              onResponderTerminate={release}
+              onResponderRelease={() => {
+                release();
+                if (!dragged.current) onRefuse();
               }}
-              onPressOut={release}
-              onPress={() => {
-                if (dragged.current) return;
-                uiFeedback("light");
-                onTake(WAYS_TO_PLAY[index]);
-              }}
-              disabled={blocked[index]}
-              accessibilityLabel={cards[index].label}
-              {...a11yState({ role: "button", disabled: blocked[index] })}
               style={absoluteBox(field.strips[slot])}
-            />
+            >
+              <Pressable
+                testID="home-mode-tile"
+                onPressIn={() => pressIn(index)}
+                onPressOut={release}
+                onPress={() => {
+                  if (dragged.current) return;
+                  uiFeedback("light");
+                  onTake(WAYS_TO_PLAY[index]);
+                }}
+                disabled={blocked[index]}
+                accessibilityLabel={cards[index].label}
+                {...a11yState({ role: "button", disabled: blocked[index] })}
+                style={{ width: field.strips[slot].w, height: field.strips[slot].h }}
+              />
+            </View>
           ))}
         </View>
       </GestureDetector>
@@ -434,7 +446,7 @@ const styles = StyleSheet.create({
   frontTap: Platform.OS === "web" ? { cursor: "pointer" } : {},
   bleed: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 },
   whole: { width: "100%", height: "100%" },
-  shade: { opacity: SHADE_OPACITY },
+  shade: { opacity: FRAME_SHADE_OPACITY },
   window: { position: "absolute", overflow: "hidden" },
   panel: { position: "absolute", left: 0, overflow: "hidden" },
   dim: { backgroundColor: Colors.shadow },

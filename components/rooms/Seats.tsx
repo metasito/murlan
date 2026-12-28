@@ -7,6 +7,7 @@ import { CARD_TALL, cardPose, nearestFront, placesBehind, type HomeLayout } from
 import { fitSize } from "@/components/nameFit";
 import { MODE_OBJECT } from "@/components/ModeObject";
 import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
+import { FRAME_PERSPECTIVE } from "@/components/parts/frameModel";
 import { FIGURE_AT, Portrait, PortraitName } from "@/components/parts/Portrait";
 import { figuresAt, TEAM_SLOTS, type Figure } from "@/components/parts/figureModel";
 import { useSink } from "@/components/parts/press";
@@ -33,7 +34,6 @@ import { clamp01, mix } from "@/lib/timeline/easing";
 import { absoluteBox } from "@/components/boxStyle";
 import { evenly } from "@/lib/evenly";
 
-const PERSPECTIVE = 7;
 
 /** Where home has what flies: the big figure on the front card. */
 export interface SeatsFrom {
@@ -193,7 +193,7 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
     }
     return {
       opacity,
-      transform: onePlane([{ translateX: cx - w / 2 }, { translateY: cy - (w * CARD_TALL) / 2 }, { perspective: w * PERSPECTIVE }, { rotateZ: `${rz}deg` }, { rotateY: `${ry}deg` }, { scale: size }]),
+      transform: onePlane([{ translateX: cx - w / 2 }, { translateY: cy - (w * CARD_TALL) / 2 }, { perspective: w * FRAME_PERSPECTIVE }, { rotateZ: `${rz}deg` }, { rotateY: `${ry}deg` }, { scale: size }]),
     };
   });
   const gone = useLeft();
@@ -206,7 +206,7 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
   });
   const frame = useAnimatedStyle(() => {
     const e = flight && hero ? beatAt("frames", flight.clock.get(), flight.heading.get()) : 1;
-    return { opacity: e > 0.001 ? 1 : 0, transform: onePlane([{ perspective: w * PERSPECTIVE }, { rotateY: `${(1 - e) * -EDGE_ON}deg` }]) };
+    return { opacity: e > 0.001 ? 1 : 0, transform: onePlane([{ perspective: w * FRAME_PERSPECTIVE }, { rotateY: `${(1 - e) * -EDGE_ON}deg` }]) };
   });
   const figure = useAnimatedStyle(() => {
     const e = flight && hero ? beatAt(beat, flight.clock.get(), flight.heading.get()) : 1;

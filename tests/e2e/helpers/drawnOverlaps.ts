@@ -106,7 +106,8 @@ export async function drawnOverlaps(page: Page, under = "body"): Promise<string[
         }
         const r = el.getBoundingClientRect();
         if (el instanceof HTMLImageElement) {
-          if (/shadow|depth|light_/.test(el.currentSrc || el.src)) continue;
+          // Light and shade, which lie on the ground under what is told apart here.
+          if (/shadow|depth|light_|lamp_/.test(el.currentSrc || el.src)) continue;
           if (!el.naturalWidth || (r.width >= innerWidth && r.height >= innerHeight)) continue;
           const { w, h, at } = await alphaOf(el.currentSrc || el.src);
           const size = getComputedStyle(el.previousElementSibling ?? el).backgroundSize;

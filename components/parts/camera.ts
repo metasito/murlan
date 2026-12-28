@@ -12,12 +12,17 @@ export const FLOWN_MS = { in: 430, front: 240, table: 240, down: 700 } as const;
 /** The same flight to a small page (components/PageRoom.tsx), which has less to show: the whole of it runs in this long. */
 export const PAGE_MS = { in: 360, out: 280 } as const;
 
+/** A way in turned round goes on for a moment at the speed it had, so that the camera swings round instead of jolting. The curve's two handles. */
+export const TURNS = [0.3, -0.3, 0.6, 1] as const;
+/** How long it is flown back after `gone` of the `ms` the whole way in takes, where the whole way out takes `out`. */
+export const turnMs = (gone: number, ms: number, out: number): number => Math.max(CAMERA_MS.turn, Math.min(1, gone / ms) * out);
+
 type Span = readonly [from: number, to: number, curve: Curve];
 
 /**
- * What moves, and when, in the milliseconds of the way in and of the way out. The last seven are a page's: its floor comes over home's own as the flight starts; the words
+ * What moves, and when, in the milliseconds of the way in and of the way out. The last eight are a page's: its floor comes over home's own as the flight starts; the words
  * it goes past are hushed before its own can be read, and the other way round on the way back, where its things sink away
- * whole before they are no longer `seen`.
+ * whole before they are no longer `seen`. Its one card is a `lift` where a press says from where, and a `card` where none does.
  */
 const IN = {
   dolly: [60, 520, "inOutSoft"],
@@ -43,6 +48,7 @@ const IN = {
   thing: [190, 500, "out"],
   board: [250, 600, "back"],
   card: [170, 440, "out"],
+  lift: [0, 480, "out"],
   seen: [0, 1, "linear"],
 } as const satisfies Record<string, Span>;
 
@@ -72,6 +78,7 @@ const OUT: Record<Beat, Span> = {
   thing: [0, 380, "inOutSoft"],
   board: [0, 380, "inOutSoft"],
   card: [190, 500, "inOutSoft"],
+  lift: [170, 500, "inOutSoft"],
   seen: [170, 310, "linear"],
 };
 

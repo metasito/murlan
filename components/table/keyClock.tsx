@@ -63,11 +63,11 @@ function WholeRing({ testID, out, stroke, width, height, corner, colour, at }: {
   return <View testID={testID} style={[styles.ring, { left: at, top: at, width: width + 2 * out, height: height + 2 * out, borderRadius: corner + out, borderWidth: stroke, borderColor: colour }]} />;
 }
 
-/** The viewer's own turn round the key that ends it: the ring gives way second by second, red with the count on it at the end, which the last seconds say on the cloth instead (`LastSeconds`) unless this one `countsOut`. Full and still on a turn without a deadline. */
-export function KeyClock({ clock, timed, fade, width, height, corner, scale, colour = TableLook.gold, countsOut = false }: { clock: CountdownClock; timed: boolean; colour?: string; countsOut?: boolean; fade?: SharedValue<number>; width: number; height: number; corner: number; scale: number }) {
+/** The viewer's own turn round the key that ends it: the ring gives way second by second, red with the count on it at the end, which the last seconds say on the cloth instead (`LastSeconds`) unless this one `countsOut`; where it never `hurries` it stays its own colour with no count. Full and still on a turn without a deadline. */
+export function KeyClock({ clock, timed, fade, width, height, corner, scale, colour = TableLook.gold, countsOut = false, hurries = true }: { clock: CountdownClock; timed: boolean; colour?: string; countsOut?: boolean; hurries?: boolean; fade?: SharedValue<number>; width: number; height: number; corner: number; scale: number }) {
   const left = useSecondsLeft(clock, timed);
   const share = timed && clock.seconds > 0 ? Math.min(1, left / clock.seconds) : 1;
-  const urgent = timed && left > 0 && left <= urgentThresholdSeconds(clock.seconds);
+  const urgent = hurries && timed && left > 0 && left <= urgentThresholdSeconds(clock.seconds);
   const reach = KEY_RING_REACH * scale;
   const out = (RING.off + RING.stroke / 2) * scale;
   const { d, length } = outline(width + 2 * out, height + 2 * out, corner + out);

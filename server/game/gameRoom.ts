@@ -5,6 +5,7 @@ import type { GameState, LastMove, MatchLength } from "../../lib/game/gameEngine
 import type { LadderTerms } from "../../lib/game/rating.ts";
 import type { ReplayMove } from "../../lib/game/replay.ts";
 import type { RoundOverPayload } from "../../shared/protocol.ts";
+import type { UnlockedAchievements } from "./roundResults.ts";
 import type { PendingResult, VacatedSeat } from "../../shared/persistedEnvelope.ts";
 import { deadline, voteDeadlineOf } from "./gameTimers.ts";
 
@@ -153,6 +154,8 @@ export interface OnlineGameState {
    * a restart, like the other memory-only fields above.
    */
   lastRoundOverPayload?: RoundOverPayload;
+  /** The achievements told to each player since the last deal, by user id, for the same rejoin. */
+  unlocked?: UnlockedAchievements;
   /**
    * What the match's committed rounds did to each rating, counting only rounds later than `after`,
    * the last match's newest. Undefined on a match restored part-way, whose earlier rounds nobody

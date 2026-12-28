@@ -199,6 +199,9 @@ function renderMarkdown({ assets, deps }, generated = new Date().toISOString().s
       "Metro splits out is fetched on demand. No web file imports " +
       "`@shopify/react-native-skia`: the table's effects are a 2D canvas there " +
       "(`components/table/particleLayer.web.tsx`). " +
+      "What nothing on a page draws is answered with a stand-in by `metro.config.js`: expo-router's tabs, " +
+      "and react-native-web's lists, touchables and `Animated`; `tests/tooling/webBundleStubs.test.ts` says " +
+      "when one of them is wanted again. " +
       "`npm run bundle:budget` holds the first load and the deferred JS to budgets of " +
       "their own and fails if CanvasKit reaches the first load."
   );

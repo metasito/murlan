@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, useDerivedValue, type SharedValue } from "r
 import { useNamePlace } from "@/components/bannerPlace";
 import { leafWindow, type CardPlace } from "@/components/cardPlace";
 import { OfflineLine, useDeviceOffline } from "@/components/OfflineBanner";
-import { useOpening } from "@/components/PageRoom";
+import { useLift, useOpening } from "@/components/PageRoom";
 import type { Mood } from "@/components/parts/Eyes";
 import type { Figure } from "@/components/parts/figureModel";
 import { alongRim, Depth, FRAME_TALL, frameMost, FRAME_WINDOW, Rim, Shade } from "@/components/parts/Frame";
@@ -59,6 +59,8 @@ function Written({ open, toGo, sideways, room, within, children }: { open: Share
 export function OneCard({ place, name = "", mood, says: told, children }: { place: CardPlace; name?: string; mood?: Mood; /** What the figure says, over its own foot. */ says?: ReactNode; children: ReactNode }) {
   const { w, h, leaf, column } = place;
   const open = useOpening();
+  const lying = leaf ?? { w, h };
+  const lifted = useLift({ x: place.x, y: place.y, ...lying });
   const offline = useDeviceOffline();
   // Beside the card there is no title row to say it in.
   const cut = place.beside && offline && <View style={styles.offline}><OfflineLine /></View>;
@@ -81,7 +83,7 @@ export function OneCard({ place, name = "", mood, says: told, children }: { plac
   const round = { borderRadius: of * CORNER };
   const figureW = leaf ? Math.min(leaf.w, leaf.h / FRAME_TALL) : 0;
   return (
-    <View testID="one-card" pointerEvents="box-none" style={{ width: w, height: h }}>
+    <Animated.View testID="one-card" pointerEvents="box-none" style={[{ width: w, height: h, transformOrigin: [lying.w / 2, lying.h / 2, 0] }, lifted]}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.fromCorner, shaded]}>
         <Shade of={of} />
       </Animated.View>
@@ -120,7 +122,7 @@ export function OneCard({ place, name = "", mood, says: told, children }: { plac
       <Written open={open} toGo={toGo} sideways={sideways} room={across(seam, long - seam - FRAME_WINDOW.inset * of)} within={{ left: column.x - (sideways ? seam : 0), top: column.y - (sideways ? 0 : seam), width: column.w, height: column.h }}>
         {children}
       </Written>
-    </View>
+    </Animated.View>
   );
 }
 

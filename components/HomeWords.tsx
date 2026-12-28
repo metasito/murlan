@@ -1,9 +1,11 @@
-import React, { type ReactNode } from "react";
+import React, { useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { placesBehind, TITLE_LEADING, wordsPose, type HomeLayout } from "@/components/homeCardField";
 import { atHome, beatAt, type Flight } from "@/components/parts/camera";
 import { a11yHidden } from "@/lib/a11y";
+import { webDeps } from "@/lib/platform";
 import { Font, Menu, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { ownLayer, underway } from "@/lib/motion";
 import { along } from "@/lib/timeline/easing";
@@ -20,7 +22,23 @@ export interface HomeWording {
   under: string | ReactNode;
 }
 
-function Wording({ wording, index, front, turn, layout, flight }: { wording: HomeWording; index: number; front: boolean; turn: SharedValue<number>; layout: HomeLayout; flight: Flight }) {
+/** What the front card says is its own while it is seen: as the hand turns on, it goes out with those words and not with the plain ones. */
+function useSaid(wording: HomeWording, index: number, front: boolean, turn: SharedValue<number>): HomeWording | null {
+  const [kept, setKept] = useState<HomeWording | null>(null);
+  if (front && kept !== wording) setKept(wording);
+  useAnimatedReaction(
+    () => !front && wordsPose(placesBehind(index, turn.get()), 1).opacity === 0,
+    (gone, was) => {
+      if (gone && gone !== was) scheduleOnRN(setKept, null);
+    },
+    webDeps([front, index, turn])
+  );
+  return front ? wording : kept;
+}
+
+function Wording({ wording: now, index, front, turn, layout, flight }: { wording: HomeWording; index: number; front: boolean; turn: SharedValue<number>; layout: HomeLayout; flight: Flight }) {
+  const said = useSaid(now, index, front, turn);
+  const wording = said ?? now;
   const titled = useAnimatedStyle(() => ({ opacity: atHome(flight) }));
   const lined = useAnimatedStyle(() => ({ opacity: flight.to.get() === "room" ? 1 - along(beatAt("home", flight.clock.get(), flight.heading.get()), 0, WORDS_GONE) : atHome(flight) }));
   const { title, under, line, lineW } = layout.words;
@@ -40,7 +58,7 @@ function Wording({ wording, index, front, turn, layout, flight }: { wording: Hom
         >
           {wording.title}
         </Text>
-      ) : front ? (
+      ) : said ? (
         wording.title
       ) : null}
       </Animated.View>
@@ -51,7 +69,7 @@ function Wording({ wording, index, front, turn, layout, flight }: { wording: Hom
         >
           {wording.under}
         </Text>
-      ) : front ? (
+      ) : said ? (
         wording.under
       ) : null}
       </Animated.View>

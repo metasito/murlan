@@ -4,6 +4,7 @@ import { Picture } from "@/components/parts/Picture";
 import Animated, { useAnimatedStyle, useDerivedValue, withSpring } from "react-native-reanimated";
 import { CARD_TALL, ownFace, type HomeLayout } from "@/components/homeCardField";
 import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
+import { FRAME_PERSPECTIVE } from "@/components/parts/frameModel";
 import type { Figure } from "@/components/parts/figureModel";
 import { Portrait, PortraitName } from "@/components/parts/Portrait";
 import { UNDER_FRAME } from "@/components/parts/underFrame";
@@ -30,7 +31,6 @@ import { evenly } from "@/lib/evenly";
 
 /** The suit of a place kept for somebody, beside what it is where nobody is meant yet. */
 const HELD = 0.7;
-const PERSPECTIVE = 7;
 /** The key under a place, of the portrait's width. */
 export const KEY_W = 0.84;
 export const KEY_WORDS = { size: 14, floor: 13 };
@@ -130,7 +130,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
       cy = mix(was.y + was.h / 2, cy, e);
       size = mix(was.w / w, 1, e);
     }
-    return { opacity, transform: onePlane([{ translateX: cx - w / 2 }, { translateY: cy - h / 2 }, { perspective: w * PERSPECTIVE }, { rotateZ: `${rz}deg` }, { rotateY: `${ry}deg` }, { scale: size }]) };
+    return { opacity, transform: onePlane([{ translateX: cx - w / 2 }, { translateY: cy - h / 2 }, { perspective: w * FRAME_PERSPECTIVE }, { rotateZ: `${rz}deg` }, { rotateY: `${ry}deg` }, { scale: size }]) };
   });
   const gone = useLeft();
   // An empty place the room before had too has nothing to wait for.
@@ -143,7 +143,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
   const opened = useAnimatedStyle(() => ({ opacity: player || taken ? 1 - (kept?.get() ?? 0) : landing.get() }));
   const portrait = useAnimatedStyle(() => ({
     opacity: here.get() > 0.001 ? 1 : 0,
-    transform: onePlane([{ perspective: w * PERSPECTIVE }, { translateY: (1 - here.get()) * h * FROM_BELOW }, { rotateY: `${(1 - here.get()) * EDGE_ON}deg` }]),
+    transform: onePlane([{ perspective: w * FRAME_PERSPECTIVE }, { translateY: (1 - here.get()) * h * FROM_BELOW }, { rotateY: `${(1 - here.get()) * EDGE_ON}deg` }]),
   }));
   const room = w + Math.min(gap - NAME_APART, w * 0.36);
   const dot = team ? nameSize * 0.55 : 0;

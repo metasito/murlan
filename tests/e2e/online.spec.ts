@@ -151,7 +151,7 @@ test("online — a room can be created on a phone in portrait", async ({ page, b
   const waiting = page.getByTestId("room-waiting-for");
   await expect(waiting).toHaveText(it["room.waitingForPlayers"]);
   await expect(waiting).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("button", { name: it["room.startGame"] })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: it["lobby.start"] })).toHaveCount(0);
 });
 
 // Only a real browser can say whether the invite sheet's <Modal> carries the three things a Modal

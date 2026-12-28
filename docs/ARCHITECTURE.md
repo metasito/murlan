@@ -91,7 +91,8 @@ round is dealt from — is written to AsyncStorage on every change (`lib/offline
 so a kill mid-round is resumable from the home screen. The write goes through a two-slot
 store (`lib/durableSlot.ts`, wired in `lib/saveSlots.ts`, shared with the settings
 document): serialized, coalesced behind any in-flight write, and rotating the previous
-save into a backup slot a torn primary falls back to. A save is resumed only at the current
+save into a backup slot a torn primary falls back to. A change storage refuses is told to
+the player once per run of failures, and play goes on. A save is resumed only at the current
 stored version (`OFFLINE_SAVE_VERSION`); an older or unreadable one is discarded and the
 player is told, and a newer one is refused and kept for the build that wrote it — the same
 policy `active_games` rows are read on (`GAME_SCHEMA_VERSION`,

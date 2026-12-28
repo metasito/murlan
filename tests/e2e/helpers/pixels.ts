@@ -6,6 +6,8 @@ interface Drawn {
   /** Its own pixels across, and the screen's pixels it is drawn over. */
   has: number;
   over: number;
+  /** The most any of its pixels changes, of 255, when it is drawn at half its size and back: near nothing in one that has no detail its own pixels were needed for. Measured of one drawn over more than it has. */
+  lost?: number;
 }
 
 /** Every picture on screen, each turned one by its own size and not by its box's. */
@@ -21,6 +23,26 @@ const drawnPictures = (page: Page): Promise<Drawn[]> =>
       }
       return k * devicePixelRatio;
     };
+    const at = (from: CanvasImageSource, w: number, h: number) => {
+      const canvas = document.createElement("canvas");
+      [canvas.width, canvas.height] = [w, h];
+      const pen = canvas.getContext("2d", { willReadFrequently: true })!;
+      pen.imageSmoothingQuality = "high";
+      pen.drawImage(from, 0, 0, w, h);
+      return { canvas, data: pen.getImageData(0, 0, w, h).data };
+    };
+    const lostAtHalf = (picture: HTMLImageElement): number => {
+      const [w, h] = [picture.naturalWidth, picture.naturalHeight];
+      const own = at(picture, w, h).data;
+      const back = at(at(picture, Math.ceil(w / 2), Math.ceil(h / 2)).canvas, w, h).data;
+      let most = 0;
+      for (let i = 0; i < own.length; i += 4) {
+        most = Math.max(most, Math.abs(own[i + 3] - back[i + 3]));
+        for (let c = i; c < i + 3; c++) most = Math.max(most, Math.abs(own[c] * own[i + 3] - back[c] * back[i + 3]) / 255);
+      }
+      return most;
+    };
+    const lost = new Map<string, number>();
     const drawn = [];
     for (const el of document.querySelectorAll<HTMLElement>("body *")) {
       const { backgroundImage, backgroundSize } = getComputedStyle(el);
@@ -34,7 +56,9 @@ const drawnPictures = (page: Page): Promise<Drawn[]> =>
       const k = drawnAt(el);
       const [w, h] = [(el.offsetWidth * k) / picture.naturalWidth, (el.offsetHeight * k) / picture.naturalHeight];
       const times = backgroundSize === "contain" ? Math.min(w, h) : Math.max(w, h);
-      drawn.push({ file: decodeURI(new URL(url, location.href).pathname).replace(/^.*?(?=assets\/images\/)/, "").replace(/\.[0-9a-f]{16,}(?=\.\w+$)/, ""), has: picture.naturalWidth, over: Math.round(picture.naturalWidth * times) });
+      const [has, over] = [picture.naturalWidth, Math.round(picture.naturalWidth * times)];
+      if (over > has && !lost.has(url)) lost.set(url, lostAtHalf(picture));
+      drawn.push({ file: decodeURI(new URL(url, location.href).pathname).replace(/^.*?(?=assets\/images\/)/, "").replace(/\.[0-9a-f]{16,}(?=\.\w+$)/, ""), has, over, lost: lost.get(url) });
     }
     return drawn;
   });
@@ -45,9 +69,12 @@ const allowed = ({ file, has }: Drawn): number => {
   return 1.01 * (debt?.wanted[0] ?? has);
 };
 
-/** Every picture on screen drawn over more of the screen's pixels than it has. */
+/** Steps of 255 a soft light or shade may lose at half its size, which no eye tells and rounding alone comes near. */
+const SOFT = 2;
+
+/** Every picture on screen drawn over more of the screen's pixels than it has, unless it is so soft that more would show nothing more. */
 export async function coarsePictures(page: Page): Promise<string[]> {
   const drawn = await drawnPictures(page);
   if (drawn.length === 0) return ["no picture is on screen"];
-  return [...new Set(drawn.filter((picture) => picture.over > allowed(picture)).map(({ file, has, over }) => `${file} is ${has} wide and drawn over ${over}`))];
+  return [...new Set(drawn.filter((picture) => picture.over > allowed(picture) && !((picture.lost ?? Infinity) <= SOFT)).map(({ file, has, over }) => `${file} is ${has} wide and drawn over ${over}`))];
 }

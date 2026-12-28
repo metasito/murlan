@@ -29,6 +29,10 @@ scripts/*
 scripts/metro/*
 !scripts/metro/webExport.js
 !scripts/metro/workletsVersionOk.js
+!scripts/metro/ionicons.glyphs.json
+!scripts/metro/rnwLeftOut.js
+!scripts/metro/rnwStillAnimated.js
+!scripts/metro/routerHead.js
 **/CLAUDE.md
 **/node_modules
 **/.DS_Store

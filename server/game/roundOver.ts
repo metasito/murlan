@@ -10,7 +10,7 @@ import { clearEndMatchVotes, restartAway } from "./seatLedger.ts";
 import { replaySeatsOf } from "./replayShape.ts";
 import { firstTargetFor } from "../../lib/game/gameEngine.ts";
 import { activeGames } from "./gameRoom.ts";
-import { isTransientDbError, type CommittedRatings } from "./roundResults.ts";
+import { isTransientDbError, type CommittedRatings, type UnlockedAchievements } from "./roundResults.ts";
 import type { RoundOverPayload } from "../../shared/protocol.ts";
 import type { PendingResult, RoundOutcome } from "../../shared/persistedEnvelope.ts";
 import { track } from "../shared/inFlight.ts";
@@ -38,7 +38,7 @@ export interface RoundOverWriters {
 /** `held: false`: this process no longer owns the table, and committed nothing more. */
 export interface AppliedResults {
   /** `ratings` is null for a round found already applied, whose ratings this process never saw. */
-  applied: { entry: PendingResult; ratings: CommittedRatings | null }[];
+  applied: { entry: PendingResult; ratings: CommittedRatings | null; unlocked?: UnlockedAchievements }[];
   held: boolean;
   failure?: unknown;
 }
@@ -142,20 +142,21 @@ export function handleRoundOver(rt: TableRuntime, roomId: string, game: OnlineGa
 const retries = new Map<string, { delayMs: number; timer: ReturnType<typeof setTimeout> | null }>();
 const RETRY_FIRST_MS = 500;
 const RETRY_MAX_MS = 5_000;
-let failedCommits = 0;
 
 /**
  * Commits the table's pending rounds and announces the one the table is waiting on: with the
  * committed ratings, or, when its commit failed, without them so the table moves on. A transient
- * failure is retried on a backoff while this process holds the table; any other is logged and
- * counted, and waits for the next round's commit, a restore or the sweep. Never rejects.
+ * failure is retried on a backoff while this process holds the table; any other is logged
+ * and waits for the next round's commit, a restore or the sweep. Never rejects.
  */
 export async function settleRoundResults(rt: TableRuntime, game: OnlineGameState): Promise<void> {
   const { roomId } = game;
   const { applied, held, failure } = await rt.writers.applyPendingResults(roomId, game);
-  for (const { entry, ratings } of applied) {
+  for (const { entry, ratings, unlocked } of applied) {
     if (ratings) foldRatings(game, entry.round, ratings.ratingDeltas);
     if (game.roundOverDue === entry.round) announce(rt, game, entry.outcome, ratings);
+    // Whichever round the table is on by now: a commit that landed on a retry is the only one that names them.
+    tellUnlocked(rt, game, unlocked ?? {});
   }
   if (!held) return;
   if (failure === undefined) {
@@ -170,7 +171,6 @@ export async function settleRoundResults(rt: TableRuntime, game: OnlineGameState
     logger.warn({ err: failure, roomId, round: head?.round }, "A finished round's results did not commit — retrying");
     scheduleRetry(rt, roomId);
   } else {
-    failedCommits += 1;
     logger.error({ err: failure, roomId, entry: head }, "A finished round's results failed to commit — left pending");
   }
   const due = game.pendingResults.find((e) => e.round === game.roundOverDue);
@@ -198,22 +198,10 @@ function scheduleRetry(rt: TableRuntime, roomId: string): void {
   (retry.timer as unknown as { unref?: () => void }).unref?.();
 }
 
-/** How long the oldest round this process holds has waited for its results commit; 0 with none. */
-export function roundResultsPendingAgeSeconds(): number {
-  let oldest = Infinity;
-  for (const game of activeGames.values()) oldest = Math.min(oldest, game.pendingResults[0]?.finishedAt ?? Infinity);
-  return Math.max(0, (now() - oldest) / 1000);
-}
-
 /** Rounds a restore found in a row and could not read, so cannot commit; the row keeps them. */
 export function noteUnreadableResults(roomId: string, count: number): void {
   if (count === 0) return;
   logger.error({ roomId, count }, "A table's row holds pending results that do not parse — they cannot be committed");
-}
-
-/** Commits that failed for a reason a retry cannot fix, since the process started. */
-export function roundResultsFailureCount(): number {
-  return failedCommits;
 }
 
 function announce(rt: TableRuntime, game: OnlineGameState, outcome: RoundOutcome, ratings: CommittedRatings | null): void {
@@ -228,6 +216,14 @@ function announce(rt: TableRuntime, game: OnlineGameState, outcome: RoundOutcome
   // Kept so `announceRejoin` can hand this round's scores to a client that
   // rejoins after everyone still in the room has already been sent them.
   game.lastRoundOverPayload = over;
+}
+
+/** Each player their own, and nobody else's. Kept for a rejoin until the next deal, as the round's own payload is. */
+function tellUnlocked(rt: TableRuntime, game: OnlineGameState, unlocked: UnlockedAchievements): void {
+  for (const [userId, achievementIds] of Object.entries(unlocked)) {
+    game.unlocked = { ...game.unlocked, [userId]: [...(game.unlocked?.[userId] ?? []), ...achievementIds] };
+    rt.out.user(userId).emit("game:achievements_unlocked", { achievementIds });
+  }
 }
 
 /** A round that records nothing: its status and its row, through the chain. */

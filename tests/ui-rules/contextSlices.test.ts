@@ -88,7 +88,7 @@ const ONLINE: Record<string, string[]> = {
   ],
   useOnlineTurnClock: ["turnRemainingMs", "turnDeadlineMs"],
   useOnlineMatch: [
-    "matchState", "cumulativeScores", "placementPoints", "placementPointsCurrent", "ratingDeltas", "roundRecorded", "ratingsAfter",
+    "matchState", "cumulativeScores", "placementPoints", "placementPointsCurrent", "ratingDeltas", "roundRecorded", "ratingsAfter", "unlocked",
     "rematchVoteState", "endMatchVoteState", "voteRematch", "voteToEndMatch",
   ],
   useOnlineExchange: [

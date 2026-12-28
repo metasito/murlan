@@ -24,6 +24,7 @@ jest.mock('expo-router', () => ({
 import VerifyEmailScreen from '@/app/verify-email';
 import RecoverScreen from '@/app/recover';
 import AuthScreen from '@/app/auth';
+import { lastPress } from '@/components/cardLift';
 import { useAuth, type AuthUser } from '@/context/AuthContext';
 import * as i18n from '@/lib/i18n';
 import { en as locale } from '@/locales/en';
@@ -407,8 +408,11 @@ describe('app/auth reaches both new screens', () => {
 
     const forgot = await screen.findByRole('button', { name: locale['auth.forgotPassword'] });
     await act(async () => {
+      fireEvent(forgot, 'pressIn', { nativeEvent: { pageX: 610, pageY: 320 } });
       fireEvent.press(forgot);
     });
+    // Where the page it opens has its card come up from.
+    expect(lastPress()).toEqual({ x: 610, y: 320 });
 
     expect(mockPush).toHaveBeenCalledWith('/recover');
     await view.unmount();

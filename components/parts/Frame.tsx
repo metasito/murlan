@@ -1,6 +1,6 @@
 import React, { type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import { FRAME_CORNER, FRAME_TALL, FRAME_WINDOW } from "@/components/parts/frameModel";
+import { FRAME_CORNER, FRAME_METAL, FRAME_SHADE, FRAME_SHADE_OPACITY, FRAME_TALL, FRAME_WINDOW } from "@/components/parts/frameModel";
 import { Picture } from "@/components/parts/Picture";
 import { Gradient } from "@/components/parts/Gradient";
 import { drawnFrom, inTwo, useDensity } from "@/lib/sharp";
@@ -14,10 +14,6 @@ export const SHADE_FALL = 0.367;
 const LARGE = 184;
 /** How wide a large frame is where there is this room, and `under` it something this tall. */
 export const frameWidth = ({ w, h }: { w: number; h: number }, under = 0) => Math.min(LARGE, w, (h - under) / FRAME_TALL);
-/** The pictures' boxes in frame widths, from the frame's top left corner. */
-const METAL = { x: -0.04, y: -0.04, w: 1.08, h: 1.48 };
-const SHADE = { x: -0.212, y: -0.2268, w: 1.484, h: 1.9936 };
-const SHADE_OPACITY = 0.8;
 /** Of the openings behind one another, so that the colour they are drawn over stays a colour. */
 const DEPTH_OPACITY = 0.72;
 
@@ -26,7 +22,7 @@ const DEPTH_PICTURE = inTwo(150, () => require("../../assets/images/room/depth.w
 const SHADE_PICTURE = inTwo(360, () => require("../../assets/images/home/shadow.webp") as number, () => require("../../assets/images/home/large/shadow.webp") as number);
 
 /** What a frame `w` wide is drawn from, to fetch before one is shown. */
-export const framePictures = (w: number, density: number): number[] => [...drawnFrom(METAL_PICTURE(), METAL.w * w, density), ...drawnFrom(DEPTH_PICTURE(), w, density), ...drawnFrom(SHADE_PICTURE(), SHADE.w * w, density)];
+export const framePictures = (w: number, density: number): number[] => [...drawnFrom(METAL_PICTURE(), FRAME_METAL.w * w, density), ...drawnFrom(DEPTH_PICTURE(), w, density), ...drawnFrom(SHADE_PICTURE(), FRAME_SHADE.w * w, density)];
 
 /**
  * The enamel frame of the menu's cards, `w` wide, round openings that go away from the eye in `lit`'s
@@ -36,7 +32,7 @@ export function Frame({ w, lit, children }: { w: number; lit: readonly [string, 
   const inner = w * (1 - 2 * FRAME_WINDOW.inset);
   return (
     <View style={{ width: w, height: w * FRAME_TALL }}>
-      <Picture source={SHADE_PICTURE()} style={[absoluteBox(SHADE, w), styles.shade]} />
+      <Picture source={SHADE_PICTURE()} style={[absoluteBox(FRAME_SHADE, w), styles.shade]} />
       <Gradient
         colors={lit}
         style={{
@@ -49,7 +45,7 @@ export function Frame({ w, lit, children }: { w: number; lit: readonly [string, 
         }}
       />
       <Picture source={DEPTH_PICTURE()} style={[styles.depth, { borderRadius: w * FRAME_CORNER, width: w, height: w * FRAME_TALL }]} />
-      <Picture source={METAL_PICTURE()} style={absoluteBox(METAL, w)} />
+      <Picture source={METAL_PICTURE()} style={absoluteBox(FRAME_METAL, w)} />
       {children}
     </View>
   );
@@ -63,7 +59,7 @@ type Edge = "left" | "right" | "top" | "bottom";
 const WHOLE = [0, 1] as const;
 
 /** The widest frame the metal has a pixel for each of the screen's on. */
-export const frameMost = (density: number): number => METAL_PX.w / (METAL.w * density);
+export const frameMost = (density: number): number => METAL_PX.w / (FRAME_METAL.w * density);
 
 /** Where along one axis a piece of the rim lies, and where the picture it is cut from does, at how many points a pixel. */
 interface Cut {
@@ -97,9 +93,9 @@ function cuts(long: number, px: number, k: number, density: number, first: boole
 /** The same metal round a box of any shape, as thick as on a frame `of` wide. `open` is the side it has none on, and `part` which stretch of the sides that run into it this one draws, so that the light on two halves goes on from one to the other. */
 export function Rim({ w, h, of, open, part }: { w: number; h: number; of: number; open?: Edge; part?: readonly [number, number] }) {
   const density = useDensity();
-  const k = (METAL.w * of) / METAL_PX.w;
+  const k = (FRAME_METAL.w * of) / METAL_PX.w;
   const lies = open === "left" || open === "right";
-  const out = (edge: Edge) => (open === edge ? 0 : -METAL.x * of);
+  const out = (edge: Edge) => (open === edge ? 0 : -FRAME_METAL.x * of);
   const across = cuts(w + out("left") + out("right"), METAL_PX.w, k, density, open !== "left", open !== "right", lies ? part : undefined);
   const down = cuts(h + out("top") + out("bottom"), METAL_PX.h, k, density, open !== "top", open !== "bottom", lies ? undefined : part);
   const pieces = [
@@ -113,7 +109,7 @@ export function Rim({ w, h, of, open, part }: { w: number; h: number; of: number
         <View key={i} style={[styles.piece, { left: x.at, top: y.at, width: x.long, height: y.long }]}>
           <Picture
             source={METAL_PICTURE()}
-            w={METAL.w * of}
+            w={FRAME_METAL.w * of}
             style={{ position: "absolute", left: x.from - x.at, top: y.from - y.at, width: METAL_PX.w * x.k, height: METAL_PX.h * y.k, transform: [{ scaleX: x.back ? -1 : 1 }, { scaleY: y.back ? -1 : 1 }] }}
           />
         </View>
@@ -124,8 +120,8 @@ export function Rim({ w, h, of, open, part }: { w: number; h: number; of: number
 
 /** How far along the straight of a rim so `long` a point stands, for `Rim`'s `part`. */
 export function alongRim(at: number, long: number, of: number): number {
-  const corner = (METAL_PX.corner * METAL.w * of) / METAL_PX.w;
-  return (at - METAL.x * of - corner) / (long - 2 * METAL.x * of - 2 * corner);
+  const corner = (METAL_PX.corner * FRAME_METAL.w * of) / METAL_PX.w;
+  return (at - FRAME_METAL.x * of - corner) / (long - 2 * FRAME_METAL.x * of - 2 * corner);
 }
 
 /** The openings of the picture a frame has, in its widths: how far each lies in from the last, its corner, and how dark it is round it. */
@@ -155,13 +151,13 @@ const CAST = { in: 0.044, x: 0.03, y: 0.069, blur: 0.206 };
 
 /** The same shadow under a box of any shape. */
 export function Shade({ of }: { of: number }) {
-  return <View style={[styles.cast, { left: CAST.in * of, right: CAST.in * of, borderRadius: FRAME_CORNER * of, boxShadow: `${CAST.x * of}px ${CAST.y * of}px ${CAST.blur * of}px rgba(0,0,0,${SHADE_OPACITY})` }]} />;
+  return <View style={[styles.cast, { left: CAST.in * of, right: CAST.in * of, borderRadius: FRAME_CORNER * of, boxShadow: `${CAST.x * of}px ${CAST.y * of}px ${CAST.blur * of}px rgba(0,0,0,${FRAME_SHADE_OPACITY})` }]} />;
 }
 
 const styles = StyleSheet.create({
   openings: { position: "absolute", left: 0, top: 0, opacity: DEPTH_OPACITY, overflow: "hidden" },
   cast: { position: "absolute", top: 0, bottom: 0 },
   piece: { position: "absolute", overflow: "hidden" },
-  shade: { opacity: SHADE_OPACITY },
+  shade: { opacity: FRAME_SHADE_OPACITY },
   depth: { position: "absolute", left: 0, top: 0, opacity: DEPTH_OPACITY },
 });
