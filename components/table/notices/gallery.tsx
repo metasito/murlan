@@ -54,7 +54,7 @@ export const NOTICE_GALLERY = {
     {
       name: "back from away",
       tone: "neutral",
-      render: (scale) => noted(ROOMY, { type: "game_info", title: "Ndërsa ishe larg", hold: 4000 }, "Pikë +3 · Boti luajti 4 letra · 2 raunde të luajtura", scale),
+      render: (scale) => noted(ROOMY, { type: "game_info", title: "Ndërsa ishe larg", hold: 4000 }, "Pikë +3 · Boti luajti 4 letra · 2 duar të luajtura", scale),
     },
     {
       name: "a move that never arrived",

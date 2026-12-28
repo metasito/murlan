@@ -66,7 +66,7 @@ test("every sentence that says what beats a bomb names both a higher bomb and a 
 const NEW_TABLE = [
   [en, "first round at a new table"],
   [it, "prima smazzata a un tavolo nuovo"],
-  [sq, "Raundi i parë në një tavolinë të re"],
+  [sq, "Dora e parë në një tavolinë të re"],
 ] as const;
 
 test("the 3♠ opens a new table, not every match (§ Decisions, \"How long a table lasts\")", () => {
