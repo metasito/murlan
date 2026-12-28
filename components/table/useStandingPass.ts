@@ -20,7 +20,7 @@ export function useStandingPass({ table, seat, held, selection, onPass }: {
   held: boolean;
   selection: SelectionStore;
   onPass: (turn?: LastMove) => void;
-}): { armed: boolean; offered: boolean; press: () => boolean; onHandTouch: () => false } {
+}): { armed: boolean; offered: boolean; press: () => boolean; onHandTouch: () => false; onCardHeld: (() => void) | undefined } {
   const [stood, setStanding] = useState<StandingPass | null>(null);
   const standing = standingAfter(stood, table, seat);
   if (standing !== stood) setStanding(standing);
@@ -63,6 +63,9 @@ export function useStandingPass({ table, seat, held, selection, onPass }: {
     if (armed && onMove) setStanding(null);
     return false as const;
   };
+  const lift = useCallback(() => setStanding(null), []);
+  /** The same for a touch that came before the turn: there only while a card out of the hand would lift the pass. */
+  const onCardHeld = armed && onMove ? lift : undefined;
 
-  return { armed, offered, press, onHandTouch };
+  return { armed, offered, press, onHandTouch, onCardHeld };
 }

@@ -1592,6 +1592,7 @@ export function GameTable({
                     onRefused: refuseGive,
                   }}
                   drop={linkLost ? undefined : { facts: giocaFacts, onPlay, onRefuse: showRefusal, rejectPlay, armed: dropArmed }}
+                  onCardHeld={passStands.onCardHeld}
                 />
               )}
               </A11yVeil>

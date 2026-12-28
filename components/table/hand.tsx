@@ -735,6 +735,7 @@ export const StraightHand = React.memo(function StraightHand({
   refuseHint,
   onReorder: askedReorder,
   play: askedPlay,
+  onCardHeld,
   arrivingIndex,
   descendingId,
   receivedId,
@@ -788,6 +789,8 @@ export const StraightHand = React.memo(function StraightHand({
   onReorder?: (moved: string | readonly string[], to: number) => void;
   /** Absent where a drag plays nothing. */
   play?: HandPlay;
+  /** `HandRow`'s. */
+  onCardHeld?: () => void;
   /**
    * The slot a card still in flight is coming to. The row steps for the hand
    * *including* it and holds that slot empty, so the card lands in a space
@@ -904,6 +907,9 @@ export const StraightHand = React.memo(function StraightHand({
   const ids = useMemo(() => cards.map((c) => c.id), [cards]);
   const gapAt = held?.gapAt ?? null;
   const heldIds = held?.ids;
+  useEffect(() => {
+    if (heldIds !== undefined) onCardHeld?.();
+  }, [heldIds, onCardHeld]);
   const outIds = gapAt === null ? undefined : heldIds;
   const row = useMemo(
     () => layoutHandRow({ ids, arriving: arrivingIndex, held: outIds, size: full, roomW, availW, ceiling, raise }),
