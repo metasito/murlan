@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { useIsFocused, useNavigation } from "expo-router";
 
 type Page = "/rules" | "/tutorial" | "/auth";
@@ -29,10 +29,12 @@ export function useSettingsDoor() {
     /** How often they were opened, to be a key where each time begins anew. */
     times,
     visible: door === "open",
-    open: () => {
-      setTimes((n) => n + 1);
-      setDoor("open");
-    },
+    /** In a transition: the whole sheet drawn at one go holds a slow phone's screen still for several frames. */
+    open: () =>
+      startTransition(() => {
+        setTimes((n) => n + 1);
+        setDoor("open");
+      }),
     shut: () => setDoor("shut"),
     leave: (to: Page) => setDoor(to),
   };
