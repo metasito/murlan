@@ -193,7 +193,7 @@ clauses or an equivalent adequacy decision.
 ## Children
 
 The game itself is suitable for all ages, but the online service is not directed at children. You
-must be at least 14, or older where your country's law asks
+must be at least 13, or older where your country's law asks
 for it, to create an account. Offline play needs no account. If you believe a child has created an
 account without a parent's permission, write to us and we will delete it.
 

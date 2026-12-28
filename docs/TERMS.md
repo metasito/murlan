@@ -78,7 +78,7 @@ listed at [/licences](/licences).
 
 ## Who may play
 
-Anyone may play without an account: the game is suitable for all ages. You must be at least 14
+Anyone may play without an account: the game is suitable for all ages. You must be at least 13
 years old, or older where the law of your country asks for it, to create an
 account. A younger child may use an account only with a parent's or guardian's permission and under
 their supervision.

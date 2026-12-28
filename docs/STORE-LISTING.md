@@ -525,7 +525,7 @@ Apple asks about Guideline 1.2, the note under section 2.2 names where each safe
 - Support URL (required by Apple and Play) and marketing URL (optional on Apple).
 - The production host (#1107).
 - `docs/TERMS.md`: a legal read of the draft.
-- Play's target-audience answer: 13-15, 16-17 and 18+, nothing under 13 (accounts start at 14, and
+- Play's target-audience answer: 13-15, 16-17 and 18+, nothing under 13 (accounts start at 13, and
   choosing a younger bracket brings Play's Families policy). The content rating stays suitable for
   all ages.
 - Mail in production (#875), so a player can confirm an address and reset a password.
