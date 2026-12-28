@@ -2,6 +2,7 @@ import { startRound, type GameState } from "@/lib/game/gameEngine";
 import { offlineBotMove } from "@/lib/game/autoMove";
 import { mulberry32 } from "@/lib/game/simulate";
 import type { BenchContext } from "./bench";
+import { diag } from "./index";
 
 export function benchTable(): GameState {
   return startRound(
@@ -55,4 +56,10 @@ export function seedRandomness(seed: number): () => void {
     Math.random = random;
     if (c) c.getRandomValues = values;
   };
+}
+
+/** One end of a moment, in the record and as a mark a browser's trace is cut by. */
+export function momentRow(name: string, round: number, phase: "start" | "end"): void {
+  diag({ k: "moment", t: performance.now(), name, round, phase, wall: Date.now() });
+  (globalThis.performance as { mark?: (label: string) => void }).mark?.(`moment ${phase} ${name}`);
 }

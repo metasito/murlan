@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 import { registerBenchScenario } from "../bench";
-import { diag } from "../index";
+import { momentRow } from "../benchTable";
 import { PROOF_MS, type ProofScene, type ProofWay } from "../surface/model";
 
 const WAYS: ProofWay[] = Platform.OS === "web" ? ["views", "gl", "2d"] : ["views", "skia"];
@@ -23,10 +23,10 @@ registerBenchScenario("surfaceProof", async (ctx) => {
           await ctx.armFrames(true);
           ctx.frames(true);
           const name = `${scene}, ${way}`;
-          diag({ k: "moment", t: performance.now(), name, round, phase: "start", wall: Date.now() });
+          momentRow(name, round, "start");
           await showProof({ way, scene });
           await ctx.sleep(PROOF_MS[scene]);
-          diag({ k: "moment", t: performance.now(), name, round, phase: "end", wall: Date.now() });
+          momentRow(name, round, "end");
           ctx.frames(false);
           void ctx.armFrames(false);
           await ctx.sleep(FLUSH_MS);

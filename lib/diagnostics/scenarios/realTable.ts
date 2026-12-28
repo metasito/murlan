@@ -2,7 +2,7 @@ import { PixelRatio } from "react-native";
 import { createDeck, applyMove, startRound, type Card, type GameState, type Move } from "@/lib/game/gameEngine";
 import { BOT_PERSONALITIES, botSeatNames } from "@/lib/game/botPersonalities";
 import { registerBenchScenario, type BenchContext } from "../bench";
-import { botTable, driveBots, seedRandomness } from "../benchTable";
+import { botTable, driveBots, momentRow, seedRandomness } from "../benchTable";
 import { benchHandles, diag } from "../index";
 
 const ROUNDS = 3;
@@ -38,8 +38,6 @@ const play = (state: GameState, seat: number, ids: string | null): GameState => 
   return result.state;
 };
 
-const mark = (label: string) => (globalThis.performance as { mark?: (name: string) => void }).mark?.(label);
-
 registerBenchScenario("realTable", async (ctx) => {
   diag({ k: "screen", t: performance.now(), density: PixelRatio.get() });
   const rounds = Number(ctx.params.rounds ?? ROUNDS);
@@ -54,11 +52,6 @@ registerBenchScenario("realTable", async (ctx) => {
   }
 });
 
-const row = (name: string, round: number, phase: "start" | "end") => {
-  diag({ k: "moment", t: performance.now(), name, round, phase, wall: Date.now() });
-  mark(`moment ${phase} ${name}`);
-};
-
 /** Bots at a player's pace with no frame loop of the bench's own, so what is spent is the table's: the energy window. */
 async function playOn(ctx: BenchContext): Promise<void> {
   const ms = Number(ctx.params.play ?? PLAY_MS);
@@ -70,10 +63,10 @@ async function playOn(ctx: BenchContext): Promise<void> {
     const table = botTable();
     await ctx.showTable(table);
     await ctx.sleep(5000);
-    row("ordinary play", 0, "start");
+    momentRow("ordinary play", 0, "start");
     const until = performance.now() + ms;
     await driveBots(ctx, table, STEP_MS, undefined, () => performance.now() >= until);
-    row("ordinary play", 0, "end");
+    momentRow("ordinary play", 0, "end");
     await ctx.sleep(FLUSH_MS);
   } finally {
     unseed();
@@ -83,9 +76,9 @@ async function playOn(ctx: BenchContext): Promise<void> {
 async function playRound(ctx: BenchContext, round: number, landingsOnly: boolean): Promise<void> {
   const moment = async (name: string, framed: boolean, body: () => Promise<void>) => {
     if (framed) ctx.frames(true);
-    row(name, round, "start");
+    momentRow(name, round, "start");
     await body();
-    row(name, round, "end");
+    momentRow(name, round, "end");
     if (framed) ctx.frames(false);
     await ctx.sleep(FLUSH_MS);
   };

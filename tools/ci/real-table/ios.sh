@@ -39,8 +39,11 @@ play() {
     i=$((i + 1))
     [ -e "$out/ios.$1.$2.png" ] || ! grep -q '"name":"bomb"' "$record" 2>/dev/null || xcrun simctl io "$SIMULATOR_UDID" screenshot "$out/ios.$1.$2.png" > /dev/null 2>&1
     if [ -n "$arms" ] && [ -z "$film" ] && grep -q '"round":4' "$record" 2>/dev/null; then
+      # A script's background jobs ignore the interrupt that ends a film, unless job control is on.
+      set -m
       xcrun simctl io "$SIMULATOR_UDID" recordVideo --codec h264 --force "$out/ios.$1.$2.mp4" > "$out/film.log" 2>&1 &
       film=$!
+      set +m
     fi
     [ $i -lt 420 ] || { echo "::error::ios.$1.$2 never ended."; failed=1; break; }
     sleep 1
