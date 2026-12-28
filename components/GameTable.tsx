@@ -1209,6 +1209,8 @@ export function GameTable({
           {...seatView(opponent.seat, opponent.player, seatTable)}
           dealArrivals={deal.arrivalsFor(opponent.seat)}
           at={layout.seats[place]}
+          stands={layout.stands[place]}
+          rises={layout.rises[place]}
           nameLine={seatWords[place].name}
           markLine={seatWords[place].mark}
           nameless={tray.open && place === "right" && trayPlace(layout, locale).covers}
@@ -1380,7 +1382,7 @@ export function GameTable({
           />
         )}
 
-        {podium && <RoundPodium podium={podium} seats={layout.seats} clock={roundEnding.clock} veil={behindVeil} />}
+        {podium && <RoundPodium podium={podium} seats={layout.seats} watched={watched?.at} clock={roundEnding.clock} veil={behindVeil} />}
 
         {resultOnTable && !spectating && (
           <View {...behindVeil} pointerEvents="box-none" style={[styles.voteSpot, styles.resultSpot, { left: layout.buttons.gioca.x, top: layout.buttons.gioca.y }]}>
@@ -1659,7 +1661,7 @@ export function GameTable({
               </Animated.View>
 
               {watched && viewer && (
-                <Animated.View style={[styles.handButton, { left: watched.at.x - layout.handZone.x, top: watched.at.y - layout.handZone.y }, handAway]}>
+                <View style={[styles.handButton, { left: watched.at.x - layout.handZone.x, top: watched.at.y - layout.handZone.y }]}>
                   <OpponentSeat
                     watched
                     place="left"
@@ -1679,7 +1681,7 @@ export function GameTable({
                     landing={landingSignal}
                     out={seatOutOf(podium, null, roundEnding.clock)}
                   />
-                </Animated.View>
+                </View>
               )}
 
               {!spectating && (

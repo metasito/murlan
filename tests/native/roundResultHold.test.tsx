@@ -165,6 +165,28 @@ describe('the round result, held offline', () => {
     await view.unmount();
   });
 
+  it('shows everybody once on their way to the podium and back, the one a spectator watches from too', async () => {
+    const watching = (gameState: GameState) => table(null, LAST, { spectating: true, gameState });
+    const drawn = (one: Parameters<typeof getAnimatedStyle>[0]) => Number(getAnimatedStyle(one).opacity ?? 1) > 0;
+    const seats = () => ['watched-seat', 'side-seat-left', 'top-seat', 'side-seat-right'].filter((id) => drawn(screen.getByTestId(id, HIDDEN))).length;
+    const portraits = () => screen.queryAllByTestId('podium-portrait', HIDDEN).filter(drawn).length;
+    const counts = async (ms: number) => {
+      const seen = new Set<number>();
+      for (let at = 0; at < ms; at += 32) {
+        await advance(32);
+        expect(seats() + portraits()).toBe(4);
+        seen.add(portraits());
+      }
+      return [...seen];
+    };
+    const view = await render(watching(ended(LAST)));
+    await advance(16);
+    expect(await counts(close)).toEqual([0, 1, 2, 3, 4]);
+    await act(async () => view.rerender(watching({ ...ended([]), roundOver: false })));
+    expect((await counts(1500)).at(-1)).toBe(0);
+    await view.unmount();
+  });
+
   it('gives way to the way back when the viewer loses the seat, with everybody in their own', async () => {
     const view = await render(table(jest.fn()));
     await advance(16);

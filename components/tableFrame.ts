@@ -177,23 +177,26 @@ export function bannerTop(layout: Pick<TableLayout, "chipsBottom"> | null, topPa
 // Sized for the drawn cap's hands (`drawnFanBounds`), never for a count: a seat's place, and the pile's
 // between them, must not move as a hand shrinks or a seat goes out.
 
-/** In points of the furniture: the top seat's middle from the table's top line, or lower where its hat needs it, and the rim's upper edge from there. */
+/** In points of the furniture: the top seat's middle from the table's top line, or lower where its hat needs it, and the rim's upper edge from there, behind the figure and over its hand. */
 const TOP_SEAT_AT = 27;
-const RIM_UNDER = 27;
+const RIM_UNDER = 12;
 
-export function topSeatY(frame: Pick<TableFrame, "tableTop" | "topPad" | "surplus">, scale: number): number {
-  return Math.max(frame.tableTop + TOP_SEAT_AT * keyScale(scale), frame.topPad + frame.surplus + CLEAR.edge + figureReach(scale, "top").over);
+/** `seatScale` is the one the top seat stands at (`TableLayout.stands`). */
+export function topSeatY(frame: Pick<TableFrame, "tableTop" | "topPad" | "surplus">, seatScale: number): number {
+  return Math.max(frame.tableTop + TOP_SEAT_AT * keyScale(seatScale), topSeatEdge(frame) + figureReach(seatScale, "top").over);
 }
 
+/** How high the top seat's hat may reach. */
+export const topSeatEdge = (frame: Pick<TableFrame, "topPad" | "surplus">) => frame.topPad + frame.surplus + CLEAR.edge;
+
 /** The rounded table the cloth covers, its rim included, in window points; it runs off the window's foot. */
-export function rimOf(frame: Pick<TableFrame, "tableLeft" | "tableTop" | "topPad" | "surplus">, width: number, height: number, scale: number): { x: number; y: number; w: number; h: number } {
-  const u = keyScale(scale);
+export function rimOf(frame: Pick<TableFrame, "tableLeft" | "tableTop" | "topPad" | "surplus">, width: number, height: number, scale: number, seatScale = scale): { x: number; y: number; w: number; h: number } {
   const x = frame.tableLeft + sideColumnW(scale) + CLEAR.apart;
-  const y = topSeatY(frame, scale) + RIM_UNDER * u;
+  const y = topSeatY(frame, seatScale) + RIM_UNDER * keyScale(seatScale);
   return { x, y, w: width - 2 * x, h: height - y };
 }
 
 /** The top seat's column: its medal, and its hand reaching past it toward the pile. */
-export function topBandHeight(frame: Pick<TableFrame, "tableTop" | "topPad" | "surplus">, scale: number): number {
-  return topSeatY(frame, scale) - frame.tableTop + drawnFanBounds(scale).topReach;
+export function topBandHeight(frame: Pick<TableFrame, "tableTop" | "topPad" | "surplus">, seatScale: number): number {
+  return topSeatY(frame, seatScale) - frame.tableTop + drawnFanBounds(seatScale).topReach;
 }

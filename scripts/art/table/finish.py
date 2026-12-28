@@ -26,7 +26,7 @@ TALL = {"x": 280, "y": 0, "w": 440, "h": 880}
 FALLS_FOR = 57 * 4
 THREAD = {"long": 1.9, "thick": 0.32, "nap": 0.3, "strength": 0.019}
 #: The shade where no lamp reaches (`REST_SHADE` in components/table/lampLight.ts), how much light of a lamp lifts most of it and how fast that falls off, and how much deeper its own shadows go.
-REST, REACH, LOCAL, DEEPER = .46, .6, 1.45, .13
+REST, REACH, LOCAL, DEEPER = .58, .33, 1.2, .1
 WHITE = np.array([255, 243, 222], "f4") / 255
 #: Pixels to a unit of a lamp's shade.
 SHADE_PX = 1
@@ -139,10 +139,14 @@ RUNS_ON = {"left": ("right", "foot"), "top": ("left", "right"), "hand": ("head",
 LETS_OUT = 60 * 4
 
 
+#: How much of a lamp the steel gives back, over its render.
+GLEAMS = 5
+
+
 def edge(lamp):
     """The lamp in the steel: what brings the rim's own picture up to it, as light over it."""
     piece = f"rim_{lamp}"
-    dark, lit = (steel(read(piece, "ground") + k * read(piece, lamp)) for k in (0, 3))
+    dark, lit = (steel(read(piece, "ground") + k * read(piece, lamp)) for k in (0, GLEAMS))
     a = np.clip((lit - dark).mean(-1) / np.maximum(1 - dark.mean(-1), .1), 0, 1) * read(piece, "mask")[..., 2]
     y, x = np.mgrid[: a.shape[0], : a.shape[1]]
     to = {"left": x, "right": a.shape[1] - 1 - x, "head": y, "foot": a.shape[0] - 1 - y}

@@ -1004,8 +1004,9 @@ export const StraightHand = React.memo(function StraightHand({
   const gapShift = (i: number) => (gapAt === null ? 0 : i >= gapAt ? row.gapW / 2 : -row.gapW / 2);
   const places = row.cards.map((p, i) => (gapShift(i) === 0 ? p : { ...p, shift: p.shift + gapShift(i) }));
   const placeOf = new Map(rest.map((c, i) => [c.id, places[i]]));
-  const [ripple, setRipple] = useState<{ of: readonly Card[]; gaps: readonly number[] }>({ of: rest, gaps: [] });
-  if (ripple.of !== rest) setRipple({ of: rest, gaps: gapsBetween(ripple.of.map((c) => c.id), rest.map((c) => c.id)) });
+  // A hand that changes its size with the same cards closes no gap: the last play's would have it grow late and slowly.
+  const [ripple, setRipple] = useState<{ of: readonly Card[]; w: number; gaps: readonly number[] }>({ of: rest, w: cardW, gaps: [] });
+  if (ripple.of !== rest || ripple.w !== cardW) setRipple({ of: rest, w: cardW, gaps: gapsBetween(ripple.of.map((c) => c.id), rest.map((c) => c.id)) });
   // A card that has gone leaves the stop with whichever now stands in its place.
   const cursorAt = rest.findIndex((c) => c.id === cursor.id);
   const standing = (c: Card) => !gone.includes(c.id);

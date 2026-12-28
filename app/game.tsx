@@ -75,8 +75,12 @@ export default function GameScreen() {
   useEffect(() => {
     back.current = goHome;
   });
+  const [leaving, setLeaving] = useState(false);
   // Nobody is asked, so nothing is given up: the match waits on home as it does for a closed app.
-  const leaveKept = useCallback(() => back.current("kept"), []);
+  const leaveKept = useCallback(() => {
+    setLeaving(true);
+    back.current("kept");
+  }, []);
   useSystemBack(useInFront() && gameState !== null, leaveKept);
 
   if (!gameState) return null;
@@ -88,6 +92,7 @@ export default function GameScreen() {
     body: t("offlineGame.handOffBody", next),
     confirmLabel: t("offlineGame.handOffReveal"),
     onConfirm: driver.handOff.onReveal,
+    onBack: leaveKept,
     onDismiss: returnFocusToHand,
     face: rooms && <rooms.HandOffCard names={players.map(({ name }) => name)} to={driver.handOff.to} w={HAND_OFF_W * dialogScale} />,
   };
@@ -153,7 +158,7 @@ export default function GameScreen() {
       }}
       overlays={() => (
         // One dialog for both: iOS can refuse a modal presented while another is on its way out.
-        <ConfirmDialog request={confirming ?? handOff} onClose={() => setConfirming(null)} />
+        <ConfirmDialog request={confirming ?? (leaving ? null : handOff)} onClose={() => setConfirming(null)} />
       )}
     />
     </RoomModeProvider>

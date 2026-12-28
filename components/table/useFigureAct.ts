@@ -6,7 +6,7 @@ import type { OpponentSide } from "@/components/seatLayout";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { inPixels, inSteps, useOwnedValue } from "@/lib/motion";
 import { Motion } from "@/lib/theme";
-import { actPose, ACTS, glance, headPose, type Act, type Watched } from "./figureActModel";
+import { actPose, ACTS, glance, headTurn, type Act, type Watched } from "./figureActModel";
 import { LAMP_SIDES } from "./lampLight";
 import type { Lamps } from "./lamps";
 import type { LandingSignal } from "./useFlightClock";
@@ -48,10 +48,7 @@ export function useGlance(side: OpponentSide, unit: number, landing: SharedValue
     webDeps([lamps, side, reduceMotion, x, y, head])
   );
   const eyes = useAnimatedStyle(() => ({ transform: [{ translateX: inSteps(x.value * unit, 3) }, { translateY: inSteps(y.value * unit, 3) }] }));
-  const turned = useAnimatedStyle(() => {
-    const pose = headPose(inPixels(head.value, HEAD_REACH * unit));
-    return { transform: [{ translateX: pose.x * unit }, { rotate: `${pose.rot}deg` }] };
-  });
+  const turned = useAnimatedStyle(() => ({ transform: [{ rotate: `${headTurn(inPixels(head.value, HEAD_REACH * unit))}deg` }] }));
   return { eyes, head: turned };
 }
 

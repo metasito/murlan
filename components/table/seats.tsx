@@ -5,7 +5,7 @@ import { TableText } from "./TableText";
 import { AwayMark, PassedMark, SeatAwaySpoken } from "./notices/seatMarks";
 import { NOTICE_FACES } from "./noticeModel";
 import { besidePartner, marksSeat, roomBeside, seatCountBox, seatMarkRow, seatNameRow, type SeatMarkState } from "./seatWords";
-import { keyScale, SEAT_AWAY, SEAT_COUNT, SEAT_RING, SEAT_SECONDS, SEAT_STATURE, seatDisc, seatNameSet, type OpponentSide, type SeatLine } from "@/components/seatLayout";
+import { keyScale, risenBy, SEAT_AWAY, SEAT_COUNT, SEAT_RING, SEAT_SECONDS, SEAT_STATURE, seatDisc, seatRise, seatNameSet, type OpponentSide, type SeatLine } from "@/components/seatLayout";
 import type { Rect } from "@/components/tableLayout";
 import { HeldHand } from "./heldHand";
 import { passedSeats } from "@/components/passes";
@@ -288,10 +288,6 @@ function OpenRing({ box, stroke, colour, from = RING_FROM, to = RING_HALF }: { b
   );
 }
 
-/** How far the figure on move stands up, in points of the furniture, and how much nearer. */
-const RISE = 3;
-const NEARER = 0.08;
-
 function SeatRing({
   name,
   seat,
@@ -302,6 +298,7 @@ function SeatRing({
   landing,
   finishPos,
   scale,
+  rise,
   countdown,
   mark,
   side,
@@ -332,6 +329,7 @@ function SeatRing({
   side: OpponentSide;
   finishPos?: number;
   scale: number;
+  rise: number;
   /** The turn window, on the seat that is on move. Absent on every other seat. */
   countdown?: SeatCountdown;
   mark?: SeatMark;
@@ -373,17 +371,17 @@ function SeatRing({
     [pingScale, pingOpacity]
   );
 
-  const disc = seatDisc(scale, side);
+  const disc = seatDisc(scale);
   const pingStyle = useAnimatedStyle(() => ({
     opacity: lightInSteps(pingOpacity.value),
     transform: [...evenly(inPixels(pingScale.value, disc / 2))],
   }));
 
-  const { risen, light, named } = useRise(isActive, mark?.lit === true, keyScale(scale), disc, side, clock.shown !== null, lamps);
+  const { risen, light, named } = useRise(isActive, mark?.lit === true, scale, rise, side, clock.shown !== null, lamps);
 
   const { t } = useTranslation();
   const u = keyScale(scale);
-  const size = seatDisc(scale, side);
+  const size = seatDisc(scale);
   const { style: acting, mood, play } = useFigureAct(side, u);
   const looking = useGlance(side, u, landing, lamps);
   useLandingReaction(landing, (l) => {
@@ -440,7 +438,7 @@ function SeatRing({
 }
 
 /** The figure on move, or marked by an exchange, stands a little higher and nearer than the rest, in the light over it. Over a table the lamp alone says when a turn is on: it stays a moment on a seat's last card, and nobody else may be named meanwhile. No lamp burns for a mark. */
-function useRise(active: boolean, marked: boolean, u: number, size: number, side: OpponentSide, /** Its clock stands where its ring would. */ timed: boolean, lamps?: Lamps) {
+function useRise(active: boolean, marked: boolean, scale: number, rise: number, side: OpponentSide, /** Its clock stands where its ring would. */ timed: boolean, lamps?: Lamps) {
   const reduceMotion = usePrefersReducedMotion();
   const up = marked || (active && !lamps);
   const at = useOwnedValue(up ? 1 : 0);
@@ -448,9 +446,11 @@ function useRise(active: boolean, marked: boolean, u: number, size: number, side
     at.set(withTiming(up ? 1 : 0, { duration: motionMs("turnLight", reduceMotion), easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never }));
   }, [up, reduceMotion, at]);
   const stands = useDerivedValue(() => Math.max(at.value, lamps ? lamps[side].value : 0));
+  const { dx, dy, s } = risenBy(scale, side, rise);
+  const travel = Math.abs(dy) + ((s - 1) * seatDisc(scale)) / 2;
   const risen = useAnimatedStyle(() => {
-    const up = inPixels(stands.value, RISE * u + (NEARER * size) / 2);
-    return { transform: [{ translateY: -RISE * u * up }, ...evenly(1 + NEARER * up)] };
+    const up = inPixels(stands.value, travel);
+    return { transform: [{ translateY: dy * up }, { translateX: dx * up }, ...evenly(1 + (s - 1) * up)] };
   });
   const named = useAnimatedStyle(() => ({ opacity: timed ? 0 : lightInSteps(stands.value) }));
   const light = useDerivedValue(() => (lamps ? Math.max(at.value, shines(burning(lamps[side].value, lamps.dip.value, lamps.own[side].value), lamps.swell.value)) : at.value));
@@ -462,7 +462,7 @@ function SeatSeconds({ clock, scale, side, size }: { clock: SeatCountdown; scale
   const urgent = urgentThresholdSeconds(clock.seconds);
   const left = useSecondsLeft(clock, clock.counting, urgent + 1);
   if (left <= 0 || left > urgent) return null;
-  const out = -SEAT_SECONDS.out[side === "top" ? "top" : "side"] * scale;
+  const out = -SEAT_SECONDS.out * scale;
   return (
     <View pointerEvents="none" {...a11yHidden()} style={[seatStyles.seconds, { top: 2 * SEAT_SECONDS.low * size }, side === "right" ? { right: out } : { left: out }]}>
       <ClockBead seconds={left} scale={scale} testID="seat-seconds" />
@@ -580,6 +580,8 @@ export const OpponentSeat = memo(function OpponentSeat({
   vacated = false,
   reconnecting,
   scale = 1,
+  stands = scale,
+  rises = place === "top" ? 0 : seatRise(scale),
   countdown,
   focusMode = false,
   dealArrivals,
@@ -625,6 +627,10 @@ export const OpponentSeat = memo(function OpponentSeat({
   reconnecting?: { seconds: number; resetKey: string };
   /** The table's own scale. */
   scale?: number;
+  /** The one its player and their hand are drawn at (`TableLayout.stands`); the table's own where none is given. */
+  stands?: number;
+  /** How much higher its player stands while on move (`TableLayout.rises`). */
+  rises?: number;
   /** The turn window, given to the seat on the clock only, which sweeps its own rim. */
   countdown?: SeatCountdown;
   /** Cards only: the name, the marks and the card count fall away. */
@@ -671,7 +677,8 @@ export const OpponentSeat = memo(function OpponentSeat({
       taken={taken ?? none}
       landing={landing ?? still}
       finishPos={finishPos}
-      scale={scale}
+      scale={stands}
+      rise={rises}
       countdown={countdown}
       mark={mark}
       side={place}
@@ -687,8 +694,8 @@ export const OpponentSeat = memo(function OpponentSeat({
   return (
     <Animated.View testID={watched ? "watched-seat" : place === "top" ? "top-seat" : `side-seat-${place}`} {...a11yHidden(out !== undefined)} style={[!!reconnecting && seatStyles.seatDim, coming && come, out && away]}>
       {(reconnecting !== undefined || vacated) && <SeatAwaySpoken username={player.name} returning={reconnecting !== undefined} />}
-      {hand > 0 && !watched && <HeldHand count={hand} side={place} scale={scale} held={held} dealing={hand < held} onTurn={isActive} passed={passed} />}
-      {watched ? <View style={{ transformOrigin: "top left", transform: [...evenly(at.w / seatDisc(scale, place))] }}>{ring}</View> : ring}
+      {hand > 0 && !watched && <HeldHand count={hand} side={place} scale={stands} held={held} dealing={hand < held} onTurn={isActive} passed={passed} />}
+      {watched ? <View style={{ transformOrigin: "top left", transform: [...evenly(at.w / seatDisc(scale))] }}>{ring}</View> : ring}
       {!focusMode && partner && (
         <Animated.View
           testID="seat-partner"

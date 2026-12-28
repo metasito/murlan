@@ -8,7 +8,7 @@ import { CARD_H, CARD_W, handCardSize } from "./cardFaceModel.ts";
 import { fieldSlots } from "./flightPose.ts";
 import { fanCorners } from "./fanGeometry.ts";
 import { layoutHandRow, risen } from "./handLayout.ts";
-import { CLEAR, figureReach, KEY_RING, KEY_RING_REACH, KEY_SIDE, OVER_INSET, SEAT_COUNT, SEAT_RING, SEAT_SECONDS, SLAB_SIDE, type FlyDirection, type OpponentSide } from "./seatLayout.ts";
+import { CLEAR, figureReach, KEY_RING, keyScale, risenBy, KEY_RING_REACH, KEY_SIDE, OVER_INSET, SEAT_COUNT, SEAT_RING, SEAT_SECONDS, SLAB_SIDE, type FlyDirection, type OpponentSide } from "./seatLayout.ts";
 import type { Align } from "./flexAlign.ts";
 import { sentencePlate, type NoticeContent, type NoticeLocale } from "./table/noticeWidth.ts";
 import { besidePartner, marksSeat, roomBeside, seatMarkRow, seatNameRow, type SeatMarkState } from "./table/seatWords.ts";
@@ -144,7 +144,7 @@ export function tableRects(input: {
   const fan = (dir: OpponentSide): Card[] => {
     const who = state.seats[dir];
     if (!who || who.cards === 0) return [];
-    return fanCorners(layout.seatPoint(dir), dir, who.cards, scale, { lift: who.onTurn ? 1 : 0, low: who.badge?.kind === "passed" ? 1 : 0 }).map((card) => card.map(([x, y]): [number, number] => [anchors.pile.x + x, anchors.pile.y + y]));
+    return fanCorners(layout.seatPoint(dir), dir, who.cards, layout.stands[dir], { lift: who.onTurn ? 1 : 0, low: who.badge?.kind === "passed" ? 1 : 0 }).map((card) => card.map(([x, y]): [number, number] => [anchors.pile.x + x, anchors.pile.y + y]));
   };
   const fans = { top: fan("top"), left: fan("left"), right: fan("right") };
   const named = (dir: OpponentSide, as: RectName): Rect | null => {
@@ -199,17 +199,20 @@ export function tableRects(input: {
     } else hand = drawn;
   }
 
-  const reaches = (dir: OpponentSide, medal: Rect | null) => {
+  const reaches = (dir: OpponentSide, medal: Rect | null, onTurn = false) => {
     if (!medal) return { figure: null, ring: null, seconds: null };
-    const [x, y, m] = [medal.x + medal.w / 2, medal.y + medal.h / 2, (u * medal.w) / layout.seats[dir].w];
-    const [reach, out, k] = [figureReach(scale, dir, medal.w), SEAT_SECONDS.out[dir === "top" ? "top" : "side"] * m, SEAT_SECONDS];
+    const [x, y, m] = [medal.x + medal.w / 2, medal.y + medal.h / 2, (keyScale(layout.stands[dir]) * medal.w) / layout.seats[dir].w];
+    const [reach, out, k] = [figureReach(scale, dir, medal.w), SEAT_SECONDS.out * m, SEAT_SECONDS];
+    const { dx, dy, s } = onTurn ? risenBy(layout.stands[dir], dir, layout.rises[dir], medal.w) : { dx: 0, dy: 0, s: 1 };
+    const stood = (x0: number, y0: number, x1: number, y1: number) => box(x + dx + s * x0, y + dy + s * y0, s * (x1 - x0), s * (y1 - y0));
+    const ring = medal.w / 2 + SEAT_RING * m;
     return {
-      figure: box(x - reach.half, y - reach.over, 2 * reach.half, reach.over + reach.eyes),
-      ring: box(medal.x - SEAT_RING * m, medal.y - SEAT_RING * m, medal.w + 2 * SEAT_RING * m, medal.h + 2 * SEAT_RING * m),
+      figure: stood(-reach.half, -reach.over, reach.half, reach.eyes),
+      ring: stood(-ring, -ring, ring, ring),
       seconds: box(dir === "right" ? medal.x + medal.w + out - k.w * m : medal.x - out, y + k.low * medal.h - (k.h * m) / 2, k.w * m, k.h * m),
     };
   };
-  const sits = (dir: OpponentSide) => reaches(dir, state.seats[dir] && layout.seats[dir]);
+  const sits = (dir: OpponentSide) => reaches(dir, state.seats[dir] && layout.seats[dir], state.seats[dir]?.onTurn);
   const seen = { top: sits("top"), left: sits("left"), right: sits("right") };
   const own = state.watched && watchedSeat(layout);
   const beside = own && seatNameRow(roomBeside(own.line, state.watched!.badge ?? null, scale, locale), state.watched!.name, state.hand.cards, scale, locale).rect;

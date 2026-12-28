@@ -80,6 +80,8 @@ const EYES: Record<FigureOf["who"], Record<Hat, { x: number; y: number }>> = {
 const EYES_FOR = 60.85 / 64;
 /** Where on the medal a figure's chest stays however large it stands, in medals from the top. */
 const CHEST = 0.79;
+/** The middle its head turns about: the brim of its hat, the widest of it, which so keeps its place beside the table's rim. */
+const BRIM = 0.2;
 /** How far the tallest hat stands above the medal, in medals. */
 export const FIGURE_OVER_MEDAL = 0.34;
 /** How far the medal's dark rim and the light line round it reach past its face, for a medal this wide. */
@@ -240,7 +242,7 @@ const styles = StyleSheet.create({
   instead: { alignItems: "center", justifyContent: "center" },
   initial: { fontFamily: Font.display, color: TableLook.onIvory },
   bust: { position: "absolute", pointerEvents: "none" },
-  head: { transformOrigin: `50% ${100 * CHEST}%` },
+  head: { transformOrigin: `50% ${100 * BRIM}%` },
   over: { transform: [{ scaleX: -1 }] },
   rim: { position: "absolute", backgroundColor: TableLook.medal.rim, borderColor: TableLook.medal.edge },
   veil: { position: "absolute", backgroundColor: TableLook.out.tint, opacity: TableLook.out.of },

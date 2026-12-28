@@ -198,7 +198,8 @@ export async function seenRects(page: Page): Promise<Partial<Record<DrawnName | 
     const SOLID = 40;
     // Chromium rounds to 64ths of a point, once for each box a thing stands in.
     const GRAIN = 4 / 64;
-    const known = new Map<string, { x0: number; y0: number; x1: number; y1: number }>();
+    /** Where each row of a picture begins and ends to be seen, in shares of it. */
+    const known = new Map<string, { y: number; x0: number; x1: number }[]>();
     const inked = async (src: string) => {
       const at = known.get(src);
       if (at) return at;
@@ -210,16 +211,27 @@ export async function seenRects(page: Page): Promise<Partial<Record<DrawnName | 
       const pen = canvas.getContext("2d")!;
       pen.drawImage(img, 0, 0);
       const { data } = pen.getImageData(0, 0, w, h);
-      const box = { x0: w, y0: h, x1: 0, y1: 0 };
-      for (let i = 0; i < w * h; i++)
-        if (data[4 * i + 3]! > SOLID) {
-          const [x, y] = [i % w, Math.floor(i / w)];
-          [box.x0, box.x1] = [Math.min(box.x0, x), Math.max(box.x1, x + 1)];
-          [box.y0, box.y1] = [Math.min(box.y0, y), Math.max(box.y1, y + 1)];
-        }
-      const share = { x0: box.x0 / w, y0: box.y0 / h, x1: box.x1 / w, y1: box.y1 / h };
-      known.set(src, share);
-      return share;
+      const rows: { y: number; x0: number; x1: number }[] = [];
+      for (let y = 0; y < h; y++) {
+        let [x0, x1] = [w, 0];
+        for (let x = 0; x < w; x++) if (data[4 * (y * w + x) + 3]! > SOLID) [x0, x1] = [Math.min(x0, x), x + 1];
+        if (x1 > 0) rows.push({ y: y / h, x0: x0 / w, x1: x1 / w }, { y: (y + 1) / h, x0: x0 / w, x1: x1 / w });
+      }
+      known.set(src, rows);
+      return rows;
+    };
+    /** Where a point of `el` is drawn, from shares of its box: its middle is its bounding box's however it is turned. */
+    const drawnFrom = (el: HTMLElement, r: DOMRect) => {
+      let turned = new DOMMatrix();
+      for (let up: Element | null = el; up; up = up.parentElement) {
+        const { transform } = getComputedStyle(up);
+        if (transform !== "none") turned = new DOMMatrix(transform).multiply(turned);
+      }
+      const [w, h] = [parseFloat(getComputedStyle(el).width), parseFloat(getComputedStyle(el).height)];
+      return (x: number, y: number) => {
+        const [dx, dy] = [(x - 0.5) * w, (y - 0.5) * h];
+        return { x: r.left + r.width / 2 + turned.a * dx + turned.c * dy, y: r.top + r.height / 2 + turned.b * dx + turned.d * dy };
+      };
     };
     const out: Record<string, { x: number; y: number; w: number; h: number }> = {};
     for (const [name, sel] of Object.entries(specs)) {
@@ -232,10 +244,12 @@ export async function seenRects(page: Page): Promise<Partial<Record<DrawnName | 
         const box = { x0: r.left, y0: r.top - moved, x1: r.right, y1: r.bottom - moved };
         const src = name.startsWith("figure") ? (el instanceof HTMLImageElement ? el : el.querySelector("img"))?.src : undefined;
         if (src) {
-          const ink = await inked(src);
-          const medal = el.parentElement!.getBoundingClientRect();
+          const rows = await inked(src);
+          const at = drawnFrom(el as HTMLElement, r);
+          const medal = el.closest('[data-testid="figure"]')!.getBoundingClientRect();
           const eyes = medal.top + medal.height * 0.62;
-          Object.assign(box, { x0: r.left + ink.x0 * r.width, x1: r.left + ink.x1 * r.width, y0: r.top + ink.y0 * r.height, y1: Math.min(eyes, r.top + ink.y1 * r.height) });
+          const points = rows.flatMap(({ y, x0, x1 }) => [at(x0, y), at(x1, y)]).filter((p) => p.y <= eyes);
+          Object.assign(box, { x0: Math.min(...points.map((p) => p.x)), x1: Math.max(...points.map((p) => p.x)), y0: Math.min(...points.map((p) => p.y)), y1: Math.max(...points.map((p) => p.y)) });
         }
         boxes.push(box);
       }

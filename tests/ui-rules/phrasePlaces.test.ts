@@ -4,7 +4,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { phrasePlace, reactionPlace } from "../../components/phrasePlaces.ts";
-import { chosenRect, heldRect, phraseBubble, phraseRect, trayRect } from "../helpers/shownRects.ts";
+import { chosenRect, heldRect, passaWord, phraseBubble, phraseRect, trayRect } from "../helpers/shownRects.ts";
 import { CARD_W, INDEX_W } from "../../components/cardFaceModel.ts";
 import { chosenLift } from "../../components/handLayout.ts";
 import type { FlyDirection } from "../../components/seatLayout.ts";
@@ -32,8 +32,6 @@ interface Case { label: string; width: number; height: number; insets: EdgeInset
 const NARROWEST = 568;
 const TABLET_H = 768;
 const SHOWN = 25;
-/** How far the viewer's own reaction may reach over the edge of PASSA, where a low corner leaves it less than its least size. */
-const OVER_PASSA = 8;
 /** From here up a window's safe part has room for a full reaction. */
 const ROOMY = { width: 667 };
 /** What the tray needs beside the pile at its narrowest. */
@@ -80,12 +78,13 @@ function covered(c: Case, stage: TableStage): [string, Rect][] {
     },
   };
   const { rects, layout } = tableRects({ ...c, state });
+  const five = tableRects({ ...c, state: { ...state, pile: 5 } }).rects.pile!;
   // The round's podium stands on a swept table, every seat and hand gone to it.
   const standing: readonly RectName[] = ["menu", "reactions", "scorePill", "hudTurn"];
   const named = Object.entries(rects).filter(([name, r]) => r && !["window", "handZone"].includes(name) && (stage === "play" || standing.includes(name as RectName))) as [string, Rect][];
   const hand = rects.hand!;
   const chosen = hand.y - chosenLift(layout.handCardH, Infinity);
-  if (stage === "play") return [...named, ["a chosen card", { x: hand.x, y: chosen, w: hand.w, h: hand.y + hand.h - chosen }]];
+  if (stage === "play") return [...named, ["a pile of five", five], ["a chosen card", { x: hand.x, y: chosen, w: hand.w, h: hand.y + hand.h - chosen }]];
   return [...named, ...podium(layout).flatMap(({ stands, plates }) => [...stands.flat().map((s): [string, Rect] => ["a portrait", s.frame]), ...plates.map((p): [string, Rect] => ["a plate", p])] as [string, Rect][])];
 }
 
@@ -101,7 +100,8 @@ describe("a phrase on the table", () => {
           for (const { box, lines, room } of all) {
             looked++;
             const say = (what: string) => broken.push(`${c.label}, ${stage}, ${text}, ${dir}: ${what}`);
-            for (const [name, r] of things) if (intersects(box, r)) say(`covers ${name} by ${Math.min(box.y + box.h - r.y, r.y + r.h - box.y).toFixed(1)}`);
+            // In a low corner the viewer's own lie over the bare top of PASSA, never over its word.
+            for (const [name, r] of things) if (intersects(box, r) && !(dir === "bottom" && name === "passa" && box.y + box.h <= passaWord(tableLayout(c), c.locale))) say(`covers ${name} by ${Math.min(box.y + box.h - r.y, r.y + r.h - box.y).toFixed(1)}`);
             if (box.x < c.insets.left || box.x + box.w > c.width - c.insets.right || box.y < 0 || box.y + box.h > c.height) say("leaves the safe glass");
             if (lines > 2 || box.h > room.h + 1e-6) say(`${lines} lines in ${room.h}`);
           }
@@ -129,12 +129,12 @@ describe("a phrase on the table", () => {
         looked++;
         const box = boxOf(dir);
         if (box.w < (dir !== "bottom" && c.insets.top + c.insets.bottom === 0 && safe >= ROOMY.width ? 47 : 40)) say(`${box.w.toFixed(1)} across`);
-        for (const [name, r] of things) if (intersects(box, r) && !(dir === "bottom" && name === "passa" && box.y + box.h - r.y <= OVER_PASSA)) say(`${dir} covers ${name} by ${Math.min(box.x + box.w - r.x, r.x + r.w - box.x).toFixed(1)} x ${Math.min(box.y + box.h - r.y, r.y + r.h - box.y).toFixed(1)}`);
+        for (const [name, r] of things) if (intersects(box, r) && !(dir === "bottom" && name === "passa" && box.y + box.h <= passaWord(layout, c.locale))) say(`${dir} covers ${name} by ${Math.min(box.x + box.w - r.x, r.x + r.w - box.x).toFixed(1)} x ${Math.min(box.y + box.h - r.y, r.y + r.h - box.y).toFixed(1)}`);
         if (box.x < c.insets.left || box.x + box.w > c.width - c.insets.right || box.y < 0 || box.y + box.h > c.height) say(`${dir} leaves the safe glass`);
         const from = layout.anchors[dir];
         const gap = dir === "left" ? box.x - from.x : dir === "right" ? from.x - box.x - box.w : dir === "top" ? from.x - box.x - box.w : 0;
         if (gap > layout.seats.left.w * 1.6) say(`${dir} stands ${gap.toFixed(0)} from its sender`);
-        if ((dir === "left" || dir === "right") && Math.abs(box.y + box.h / 2 - from.y) > layout.seats.left.h / 2) say(`${dir} is ${(box.y + box.h / 2 - from.y).toFixed(1)} off the face`);
+        if ((dir === "left" || dir === "right") && Math.abs(box.y + box.h / 2 - from.y) > layout.seats.left.h / 2 + 1e-6) say(`${dir} is ${(box.y + box.h / 2 - from.y).toFixed(1)} off the face`);
         for (const other of DIRECTIONS)
           if (other !== dir) {
             if (intersects(box, boxOf(other))) say(`${dir} over ${other}`);

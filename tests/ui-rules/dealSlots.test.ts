@@ -78,7 +78,7 @@ describe("the deal's pool of views", () => {
     const counts = [13, 13, 13, 13];
     const legs = dealLegs(LAYOUT, seatingOf(4), { key: 1, offsetMs: 0, counts });
     for (const [seat, side] of [[1, "right"], [2, "top"], [3, "left"]] as const) {
-      const { backs, grip } = heldFan(side, 13, LAYOUT.scale);
+      const { backs, grip } = heldFan(side, 13, LAYOUT.stands[side]);
       const at = LAYOUT.seatPoint(side);
       backs.forEach((back, i) => {
         const { to } = legs.find((l) => l.key === `1-${seat}-${i}`)!;
