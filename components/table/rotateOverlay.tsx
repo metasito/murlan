@@ -33,7 +33,7 @@ const DEVICE = { share: 0.72, tall: 0.36, most: 420 };
 const LOGO = { share: 0.5, most: 300 };
 const OVER = 0.4;
 /** Window heights, in points, between which the logo and the device grow from nothing to full size over the Home Screen line. */
-const HINT_ROOM = { none: 130, full: 700 };
+const HINT_ROOM = { none: 208, full: 700 };
 const TITLE = 26;
 const CARD_SCALE = 0.44;
 const HAND: Card[] = [
