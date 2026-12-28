@@ -2,27 +2,40 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { HandRow } from "../handLayout.ts";
+import type { FlyDirection } from "../seatLayout.ts";
 import { clamp01 } from "../../lib/timeline/easing.ts";
 
 /** How strong the whole of it is: the one number to turn. */
 const STRENGTH = 1;
-/** What the fan's foot still lacks of the light, how much less of that its head lacks, and what the light adds as it passes. */
-const SHADE = 0.27;
-const HEAD_LESS = 0.6;
-const BAND = 0.15;
+/** What the fan lacks of the light where the lamp's pool is not, what of that stays between its middle and its rim, and what the light adds along the rim as that passes. */
+const SHADE = 0.13;
+const FALLS = 0.07;
+const RIM = 0.09;
 const DARK = [34, 14, 10];
 const WARM = [255, 246, 228];
-/** In heights of the fan: the band's half width, how far under the foot it waits, how far past the head it ends, and how far over it the shade is whole. */
-const WIDE = 0.15;
-const UNDER = 0.24;
-const PAST = 0.1;
-const EDGE = 0.34;
+/** The pool's radius, in ways from the fan's middle to its ends: it holds the whole of it at rest. */
+const POOL = 1.45;
+/** Where it rests: under the fan's head, in heights of the fan. */
+const RESTS = 0.28;
+/** How near its middle waits, in radii from the fan: the corner next to that lamp has some of its light already. */
+const WAITS = 0.95;
 /** A single card's edge is straight: a circle this large is too, over its width. */
 const FLAT = 4000;
-/** The share of the way after which it goes out. */
-const GOES = 0.92;
-/** What it is until the lamp comes, before the shade has gathered: about the veil of a hand not on the move. */
+/** How strong it is as the turn begins, before the shade has gathered: the veil of a hand not on the move. */
 export const VEILED = 0.4;
+
+/** The seat whose lamp hands the light over to the viewer's. */
+export type LightFrom = "right" | "left" | "top";
+/** From the fan's middle towards it. */
+const TOWARDS = { right: { x: 0.9, y: -0.44 }, left: { x: -0.9, y: -0.44 }, top: { x: 0, y: -1 } } as const;
+
+/** Where the light comes from: the seat it is leaving, or stands at still; null where nobody can say, as when the viewer's own lamp burnt all along. */
+export function lightFrom(pass: { from: FlyDirection; to: FlyDirection } | null, burns: Readonly<Record<FlyDirection, number>>): LightFrom | null {
+  "worklet";
+  if (burns.bottom >= 1) return null;
+  if (pass?.to === "bottom") return pass.from === "bottom" ? null : pass.from;
+  return burns.right > 0 ? "right" : burns.left > 0 ? "left" : burns.top > 0 ? "top" : null;
+}
 
 /** A hand's fan as the light meets it: the middle of its upper edge in the row's box and off the hand zone's centre, its width, what is seen of its height, the radius its upper edge curves by, and how far its sides lean outward, in degrees. */
 export interface LitFan { x: number; top: number; zoneTop: number; w: number; h: number; cardH: number; radius: number; lean: number; /** How far under the head its two upper corners are. */ corner: number }
@@ -94,26 +107,32 @@ const soft = (x: number) => {
   return c * c * (3 - 2 * c);
 };
 
-/** The light's one picture: its size, where in it the band's middle lies, and its colours outward from the circle's own centre. */
-export function lightPicture({ w, h, radius }: LitFan): { width: number; height: number; band: number; centre: number; reach: number; stops: { at: number; rgb: number[]; a: number }[] } {
-  const band = (1 + UNDER + 0.1) * h;
-  const below = 3 * WIDE * h;
-  const reach = radius + band;
-  const stops = Array.from({ length: 33 }, (_, i) => {
-    const off = -below + ((band + below) * i) / 32;
-    const over = off / h;
-    // Weaker the further ahead of the band, so that the picture may go out as it rises and the head still not darken first.
-    const shade = STRENGTH * SHADE * soft((over + 0.06) / EDGE) * ((1 - HEAD_LESS) / (1 - HEAD_LESS + HEAD_LESS * Math.max(0, over)));
-    const light = STRENGTH * BAND * Math.exp(-((over / WIDE) ** 2)) * soft(i / 4);
+/** The light's one picture, the pool a lamp throws: its box about its middle, just what the fan can come to see of it, and its colours outward from there, the last of them on to the box's ends. */
+export function lightPicture(fan: Pick<LitFan, "w" | "h">): { width: number; height: number; x: number; y: number; reach: number; stops: { at: number; rgb: number[]; a: number }[] } {
+  const radius = poolOf(fan.w, fan.h);
+  const past = 1.2;
+  const stops = Array.from({ length: 41 }, (_, i) => {
+    const out = (past * i) / 40;
+    const shade = STRENGTH * (FALLS * soft((out - 0.25) / 0.45) + SHADE * soft((out - 0.78) / 0.34));
+    const light = STRENGTH * RIM * Math.exp(-(((out - 0.78) / 0.12) ** 2));
     const a = light + shade * (1 - light);
-    return { at: (radius + off) / reach, rgb: DARK.map((dark, c) => (a === 0 ? WARM[c] : Math.round((WARM[c] * light + dark * shade * (1 - light)) / a))), a };
+    return { at: i / 40, rgb: DARK.map((dark, c) => (a === 0 ? WARM[c] : Math.round((WARM[c] * light + dark * shade * (1 - light)) / a))), a };
   });
-  return { width: w, height: band + below + (w * w) / (8 * radius), band, centre: band + radius, reach, stops };
+  const x = Math.ceil(fan.w / 2 + lightAt(0, fan.w, fan.h, "right").x);
+  const y = Math.ceil(RESTS * fan.h);
+  return { width: 2 * x, height: Math.ceil(y + fan.h - lightAt(0, fan.w, fan.h, "top").y), x, y, reach: past * radius, stops };
 }
 
-/** How far under the fan's head the band's middle is, and how strong the picture is, once the hand is `share` of its way nearer. */
-export function lightAt(share: number, h: number): { y: number; opacity: number } {
+function poolOf(w: number, h: number): number {
   "worklet";
-  const goes = Math.max(0, (share - GOES) / (1 - GOES));
-  return { y: h * (1 + UNDER - share * (1 + UNDER + PAST)), opacity: (1 - HEAD_LESS * share) * (1 - goes * goes * (3 - 2 * goes)) };
+  return POOL * Math.hypot(w / 2, 0.6 * h);
+}
+
+/** Where the pool's middle is off the middle of the fan's head, once the hand is `share` of its way nearer. With nowhere to come from it is at rest all along. */
+export function lightAt(share: number, w: number, h: number, from: LightFrom | null): { x: number; y: number } {
+  "worklet";
+  const { x, y } = TOWARDS[from ?? "top"];
+  const reach = (Math.abs(x) * w) / 2 + Math.abs(y) * RESTS * h;
+  const left = from === null ? 0 : (reach + WAITS * poolOf(w, h)) * (1 - share);
+  return { x: x * left, y: RESTS * h + y * left };
 }

@@ -1012,7 +1012,7 @@ export const StraightHand = React.memo(function StraightHand({
   }, [follows]);
   const riseMs = motionMs("handRise", reduceMotion);
   useAnimatedReaction(
-    () => rise !== undefined && holds.get() && (rise.free.get() || rise.lamp.get() > 0),
+    () => rise !== undefined && holds.get() && (rise.free.get() || rise.lamps.bottom.get() > 0),
     (comes) => {
       if (!comes) return;
       holds.set(false);
@@ -1219,7 +1219,7 @@ export const StraightHand = React.memo(function StraightHand({
         />
         );
       })}
-      <HandLight fan={fan} left={carries[ids[n >> 1]]?.refan.k} asked={askedLarge === true} near={large} allowed={rise !== undefined && askedLit && !faceDown} store={store} lit={lit === true} outRef={lightOut} />
+      <HandLight fan={fan} left={carries[ids[n >> 1]]?.refan.k} rise={rise} asked={askedLarge === true} near={large} allowed={rise !== undefined && askedLit && !faceDown} store={store} lit={lit === true} outRef={lightOut} />
     </View>
   );
   const rowView = (

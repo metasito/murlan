@@ -1,23 +1,25 @@
 import { useCallback, useLayoutEffect, useMemo, useState, useSyncExternalStore, type RefObject } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { ReduceMotion, useAnimatedReaction, useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
-import { scheduleOnRN } from "react-native-worklets";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
 import { inSteps, lightInSteps, useOwnedValue } from "@/lib/motion";
 import { webDeps } from "@/lib/platform";
 import { Hold, Layer, Motion } from "@/lib/theme";
-import { fanClip, lightAt, lightPicture, VEILED, type LitFan, type Turned } from "./handLightModel";
+import { fanClip, lightAt, lightFrom, lightPicture, VEILED, type LightFrom, type LitFan, type Turned } from "./handLightModel";
+import type { FlyDirection } from "../seatLayout";
+import type { Lamps } from "./lamps";
 import type { SettledSelection } from "./selectionLeaves";
 
-/** The viewer's own lamp, how brightly it burns, whether any lamp does or is about to, and whether the light is on its way to this one. */
-export interface ViewersLamp { at: SharedValue<number>; burns: boolean; mine: boolean }
+/** The table's lamps, whether any burns or is about to, and whether the light is on its way to the viewer's own. */
+export interface ViewersLamp { lamps: TurnLamps; burns: boolean; mine: boolean }
+export type TurnLamps = Pick<Lamps, FlyDirection | "pass">
 
 /** What a hand laid out for its turn waits for before it comes nearer: the viewer's lamp, unless it is `free` to come without. */
-export interface HandRise { lamp: SharedValue<number>; free: SharedValue<boolean> }
+export interface HandRise { lamps: TurnLamps; free: SharedValue<boolean> }
 
 /** A hand waits for its lamp where it is `lit` for the viewer to play from and a lamp burns at all, once it is `asked` to come nearer. */
-export function useHandRise(asked: boolean, lit: boolean, { at: lamp, burns, mine }: ViewersLamp): HandRise {
+export function useHandRise(asked: boolean, lit: boolean, { lamps, burns, mine }: ViewersLamp): HandRise {
   const free = useOwnedValue(false);
   const due = asked && mine;
   useLayoutEffect(() => {
@@ -26,13 +28,14 @@ export function useHandRise(asked: boolean, lit: boolean, { at: lamp, burns, min
     const id = setTimeout(() => free.set(true), Hold.lamp);
     return () => clearTimeout(id);
   }, [asked, due, lit, burns, free]);
-  return useMemo(() => ({ lamp, free }), [lamp, free]);
+  return useMemo(() => ({ lamps, free }), [lamps, free]);
 }
 
 interface HandLightProps {
   fan: LitFan | null;
   /** What a card of the hand still has to go to its larger size, 1 to 0: the light's only clock. */
   left: SharedValue<number> | undefined;
+  rise: HandRise | undefined;
   /** The hand is to come nearer; its row is laid out for that; and it may have the light as it does. */
   asked: boolean;
   near: boolean;
@@ -45,8 +48,8 @@ interface HandLightProps {
   outRef: RefObject<(() => void) | null>;
 }
 
-/** The lamp's light over the viewer's fan, from its foot to its head as the hand comes nearer: there only from the turn's beginning until the hand has come. */
-export function HandLight({ fan, left, asked, near, allowed, store, lit, outRef }: HandLightProps) {
+/** The lamp's light over the viewer's fan, from the seat it leaves to the fan's middle as the hand comes nearer. It rests there until the hand is touched or the turn ends. */
+export function HandLight({ fan, left, rise, asked, near, allowed, store, lit, outRef }: HandLightProps) {
   const reduceMotion = usePrefersReducedMotion();
   const still = useReduceFlashes() || reduceMotion;
   const chosen = useSyncExternalStore(store.subscribe, () => store.get().ids.length > 0);
@@ -59,12 +62,33 @@ export function HandLight({ fan, left, asked, near, allowed, store, lit, outRef 
     setOn(asked && allowed && !still && !chosen);
   }
   if (on && chosen) setOn(false);
+  /** The fan as it is laid out for the turn: laid out anew, as in a window of another size, it is no longer the one the light was cut for. */
+  const [laid, setLaid] = useState<LitFan | null>(null);
+  const lies = on && near ? fan : null;
+  if (laid !== lies) {
+    setLaid(lies);
+    if (laid && lies) setOn(false);
+  }
   if (!asked && calm !== fan) setCalm(fan);
   const goOut = useCallback(() => setOn(false), []);
   useLayoutEffect(() => {
     outRef.current = on ? goOut : null;
   }, [on, goOut, outRef]);
-  return on && calm && fan && left && lit ? <Light from={calm} fan={fan} left={left} near={near} onGone={goOut} /> : null;
+  const side = useOwnedValue<LightFrom | null>(null);
+  useAnimatedReaction(
+    () => {
+      const k = left?.get() ?? 0;
+      // On its way it keeps the side it came from, though its lamp has long left that.
+      if (!rise || (k > 0 && k < 1)) return undefined;
+      const { pass, bottom, right, top, left: over } = rise.lamps;
+      return lightFrom(pass.get(), { bottom: bottom.get(), right: right.get(), top: top.get(), left: over.get() });
+    },
+    (from) => {
+      if (from !== undefined) side.set(from);
+    },
+    webDeps([left, rise, side])
+  );
+  return on && calm && fan && left && lit ? <Light calm={calm} fan={fan} left={left} side={side} near={near} /> : null;
 }
 
 /** In how many steps its outline follows the cards: a soft shade ends there, half a point off at the ends of a wide fan. */
@@ -72,20 +96,13 @@ const OUTLINE_STEPS = 30;
 
 const cut = ({ turn, ...box }: Turned): ViewStyle => ({ ...box, transform: [{ rotate: `${turn}deg` }] });
 
-/** Laid out and painted once, for the hand as it waited `from`, and scaled up with it. */
-function Light({ from: fan, fan: now, left, near, onGone }: { from: LitFan; fan: LitFan; left: SharedValue<number>; near: boolean; onGone: () => void }) {
+/** Laid out and painted once, for the hand as it waited its turn, `calm`, and scaled up with it: at rest nothing of it is written. */
+function Light({ calm: fan, fan: now, left, side, near }: { calm: LitFan; fan: LitFan; left: SharedValue<number>; side: SharedValue<LightFrom | null>; near: boolean }) {
   const rises = useOwnedValue(false);
   const gathers = useOwnedValue(VEILED);
   useLayoutEffect(() => gathers.set(withTiming(1, { duration: Motion.turnLight, reduceMotion: ReduceMotion.Never })), [gathers]);
-  useAnimatedReaction(
-    () => rises.get() && left.get() === 0,
-    (gone) => {
-      if (gone) scheduleOnRN(onGone);
-    },
-    webDeps([rises, left, onGone])
-  );
-  const { box, left: along, right: across, curve, light, h, band } = useMemo(() => {
-    const { width, height, centre, reach, stops, band: at } = lightPicture(fan);
+  const { box, left: along, right: across, curve, light, w: wide, h } = useMemo(() => {
+    const { width, height, x, y, reach, stops } = lightPicture(fan);
     const colours = stops.map(({ at: to, rgb, a }) => `rgba(${rgb.join(",")},${a.toFixed(4)}) ${(100 * to).toFixed(4)}%`);
     const clip = fanClip(fan);
     return {
@@ -93,9 +110,9 @@ function Light({ from: fan, fan: now, left, near, onGone }: { from: LitFan; fan:
       left: cut(clip.left),
       right: cut(clip.right),
       curve: cut(clip.curve),
-      light: { left: (clip.curve.width - width) / 2, width, height, backgroundImage: `radial-gradient(ellipse ${reach}px ${reach}px at ${width / 2}px ${centre}px, ${colours.join(", ")})` } as ViewStyle,
+      light: { left: clip.curve.width / 2 - x, top: -y, width, height, backgroundImage: `radial-gradient(ellipse ${reach}px ${reach}px at ${x}px ${y}px, ${colours.join(", ")})` } as ViewStyle,
+      w: fan.w,
       h: fan.h,
-      band: at,
     };
   }, [fan]);
   // Set in the commit, as a card's own turn is: a worklet that captured it would draw the light in the hand's new box by the old one's measure for a frame.
@@ -111,8 +128,8 @@ function Light({ from: fan, fan: now, left, near, onGone }: { from: LitFan; fan:
     return { transform: [{ translateX: x }, { translateY: y + dy * k }, { scaleX: 1 + w * (1 - k) }, { scaleY: 1 + tall * (1 - k) }] };
   });
   const passes = useAnimatedStyle(() => {
-    const { y, opacity } = lightAt(rises.get() ? 1 - left.get() : 0, h);
-    return { opacity: lightInSteps(opacity * gathers.get()), transform: [{ translateY: y - band }] };
+    const { x, y } = lightAt(rises.get() ? 1 - left.get() : 0, wide, h, side.get());
+    return { opacity: lightInSteps(gathers.get()), transform: [{ translateX: x }, { translateY: y }] };
   });
   return (
     <Animated.View testID="hand-lamplight" style={[styles.fan, box, grows]} {...a11yHidden()}>
@@ -132,5 +149,5 @@ const styles = StyleSheet.create({
   fan: { position: "absolute", zIndex: Layer.held - 1, width: 0, height: 0, pointerEvents: "none" },
   cut: { position: "absolute", overflow: "hidden", transformOrigin: "0 0" },
   curve: { borderTopLeftRadius: "50%", borderTopRightRadius: "50%" },
-  light: { position: "absolute", top: 0 },
+  light: { position: "absolute" },
 });

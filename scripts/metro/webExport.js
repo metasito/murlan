@@ -12,13 +12,16 @@ function platformsOf(argv) {
   return found;
 }
 
+/** Whether this is the web export, which it sets the environment for. */
 function configureExport(argv, env, warn) {
-  if (!argv.includes("export")) return;
+  if (!argv.includes("export")) return false;
   const platforms = platformsOf(argv);
-  if (platforms.includes("web")) Object.assign(env, WEB_EXPORT_ENV);
+  const web = platforms.includes("web");
+  if (web) Object.assign(env, WEB_EXPORT_ENV);
   else if (platforms.length === 0) {
     warn("metro.config.js: `expo export` with no --platform builds unshaken; pass --platform web for the shaken web bundle.");
   }
+  return web;
 }
 
 module.exports = { configureExport };

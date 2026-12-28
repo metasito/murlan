@@ -739,9 +739,22 @@ function placeLastSeat(state: GameState): void {
   state.finishingOrder.push(last.id);
 }
 
+/**
+ * A state a move may write to: every part a move writes in place is new, and the rest is shared, hands and
+ * cards included, which are replaced and never written. A deep copy was most of what a move cost.
+ */
+function copyForMove(state: GameState): GameState {
+  return {
+    ...state,
+    players: state.players.map((p) => ({ ...p })),
+    finishingOrder: [...state.finishingOrder],
+    playedRanks: [...state.playedRanks],
+  };
+}
+
 /** `combination` is `checkPlay`'s own, for the seat on move. */
 function processPlay(state: GameState, combination: Combination): GameState {
-  const newState = structuredClone(state);
+  const newState = copyForMove(state);
   const player = newState.players[newState.currentTurnIndex];
 
   // Both paths route every play through here — the server online, the client
@@ -789,7 +802,7 @@ export function passesToCloseTrick(activeCount: number, lastPlayerStillActive: b
 
 /** A pass `checkPass` allowed. */
 function processPass(state: GameState): GameState {
-  const newState = structuredClone(state);
+  const newState = copyForMove(state);
   newState.passCount += 1;
 
   const activeCount = newState.players.filter((p) => p.hand.length > 0).length;
@@ -852,7 +865,7 @@ const EXCHANGE_VALID_RANKS: Rank[] = ["3","4","5","6","7","8","9","10"];
 /** `card` is one of `getValidGivebackCards`, from the winner's own hand. */
 function processExchangeChoice(state: GameState, exchange: Extract<ExchangePhase, { kind: "open" }>, card: Card): GameState {
   const { winnerIdx, loserIdx, cardFromLoser } = exchange;
-  const newState = structuredClone(state);
+  const newState = copyForMove(state);
   newState.players[winnerIdx].hand = newState.players[winnerIdx].hand.filter((c) => c.id !== card.id);
   newState.players[loserIdx].hand = sortHand([...newState.players[loserIdx].hand, card]);
   newState.currentTurnIndex = loserIdx;

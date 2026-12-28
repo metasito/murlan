@@ -22,7 +22,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { SheetSwitch } from "@/components/table/settingsSheetSlot";
-import { GameTable } from "@/components/GameTable";
+import { atTable, GameTable } from "@/components/gameTableSlot";
 import { returnFocusToMenu } from "@/components/table/useTableKeys";
 import { linkNote } from "@/components/table/connectionNote";
 import { MatchStopped } from "@/components/table/MatchStopped";
@@ -56,7 +56,14 @@ import { useLiveMatchAwake } from "@/lib/device/keepAwake";
  */
 const OVERLAY_LAYER_Z = Layer.overlay;
 
-export default function OnlineGameScreen() {
+/** The way the room this table belongs to is played. */
+function useRoom(): HomeMode {
+  const { room, isSpectator } = useOnlineRoom();
+  // Whoever watches came in by a code, out of the friends' room.
+  return isSpectator || (room && !room.autoStart) ? "friends" : "online";
+}
+
+function OnlineGameScreen() {
   const { t, translateServerPayload } = useTranslation();
   const { user } = useAuth();
   const {
@@ -73,8 +80,7 @@ export default function OnlineGameScreen() {
   } = useOnlineTable();
   const { turnRemainingMs, turnDeadlineMs } = useOnlineTurnClock();
   const { room, isSpectator, entrySource, leaveRoom: giveUpSeat } = useOnlineRoom();
-  // Whoever watches came in by a code, out of the friends' room.
-  const mode: HomeMode = isSpectator || (room && !room.autoStart) ? "friends" : "online";
+  const mode = useRoom();
   const {
     pill,
     reconnectNotice,
@@ -373,6 +379,8 @@ export default function OnlineGameScreen() {
 /** Keeps the lone button off the screen edges in landscape, where it is the
  *  full width of a phone lying down. */
 const CONNECTING_ACTION_W = 280;
+
+export default atTable(OnlineGameScreen, useRoom);
 
 const styles = StyleSheet.create({
   connectingText: {

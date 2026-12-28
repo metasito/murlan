@@ -29,10 +29,11 @@ const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 /** Every picture a room's things are drawn from in this window, a browser's. */
 export const roomPictures = (window: { width: number; height: number }, density: number): number[] => [...portraitPictures(placesLayout(window, NO_INSETS).places.w, density), ...suitPictures(), ...linkPictures()];
 
-/** Every picture a table out of any of the rooms opens with in this window, a browser's and the whole of it (`useWholeWindow`), between its `insets`: its cloth sharp last. */
-export function tableOfRooms(chosen: TableFeltId | null, locale: Locale, window: { width: number; height: number }, insets: EdgeInsets): number[] {
-  const cloths = chosen ? [chosen] : Object.values(CLOTH_OF_MODE);
+/** Every picture a table out of any of the rooms opens with: its cloth's small copy, which stands until the sharp one has come. */
+export const tableOfRooms = (chosen: TableFeltId | null, locale: Locale): number[] => tablePictures(chosen ? [chosen] : Object.values(CLOTH_OF_MODE), locale);
+
+/** The sharp cloth of the table out of this room, in a browser's window and the whole of it (`useWholeWindow`), between its `insets`. */
+export function sharpTableOf(mode: HomeMode, chosen: TableFeltId | null, window: { width: number; height: number }, insets: EdgeInsets): number {
   const { rim } = tableLayout({ ...window, insets });
-  const copy = clothCopyFor(rim, window, PixelRatio.get());
-  return [...tablePictures(cloths, locale), ...cloths.map((id) => TABLE_COPIES[id][copy]())];
+  return TABLE_COPIES[chosen ?? CLOTH_OF_MODE[mode]][clothCopyFor(rim, window, PixelRatio.get())]();
 }

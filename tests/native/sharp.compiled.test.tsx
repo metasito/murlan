@@ -2,8 +2,9 @@
 // caches must not outlast the arrival.
 import { afterEach, beforeEach, expect, jest, test } from "@jest/globals";
 import { act, render, screen } from "@testing-library/react-native";
-import { Platform, Text } from "react-native";
+import { Image, Platform, Text } from "react-native";
 import { Asset } from "expo-asset";
+import { fetchPicture } from "@/lib/pictures";
 import { useBrought } from "@/lib/sharp";
 
 const SMALL = { name: "small", picture: () => 1 };
@@ -46,6 +47,30 @@ test("the sharp copy is drawn once it has come, and at once from then on", async
   expect(screen.getByTestId("drawn")).toHaveTextContent("sharp");
 });
 
+const pair = (sharp: number, until: number) => ({ sharp: { name: "sharp", picture: () => sharp }, until: { name: "small", picture: () => until } });
+function Pair({ sharp, until }: ReturnType<typeof pair>) {
+  return <Text>{useBrought(sharp, until).name}</Text>;
+}
+
+test("the sharp copies wait for every small one drawn with them, come or failed, and one already fetched for none", async () => {
+  const small: Record<string, { come: () => void; fail: () => void }> = {};
+  jest.spyOn(Image, "prefetch").mockImplementation((uri) => new Promise((come, fail) => (small[uri] = { come: () => come(true), fail: () => fail(new Error("offline")) })));
+  void fetchPicture(31);
+  await act(async () => small["31"].come());
+  await render(
+    <>
+      <Pair {...pair(11, 10)} />
+      <Pair {...pair(21, 20)} />
+      <Pair {...pair(31, 30)} />
+    </>
+  );
+  expect(Object.keys(decoded)).toEqual(["31"]);
+  await act(async () => small["10"].come());
+  expect(Object.keys(decoded)).toEqual(["31"]);
+  await act(async () => small["20"].fail());
+  expect(Object.keys(decoded).sort()).toEqual(["11", "21", "31"]);
+});
+
 test("one that cannot be had leaves the small one standing", async () => {
   await render(<Drawn sharp={NEVER} />);
   await act(async () => decoded["3"].fail());
@@ -60,4 +85,16 @@ test("one that failed is asked for again", async () => {
   await act(async () => decoded["4"].come());
   jest.useRealTimers();
   expect(screen.getByTestId("drawn")).toHaveTextContent("sharp");
+});
+
+// Last: what hangs here stays on its way for the rest of the file.
+test("a small copy that hangs does not hold the sharp ones back for good", async () => {
+  jest.useFakeTimers();
+  jest.spyOn(Image, "prefetch").mockImplementation((uri) => (uri === "40" ? new Promise(() => {}) : Promise.resolve(true)));
+  await render(<Pair {...pair(41, 40)} />);
+  await act(async () => void jest.advanceTimersByTime(3000));
+  expect(Object.keys(decoded)).toEqual(["41"]);
+  await render(<Pair {...pair(51, 50)} />);
+  jest.useRealTimers();
+  expect(Object.keys(decoded)).toEqual(["41", "51"]);
 });

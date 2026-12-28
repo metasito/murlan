@@ -1,8 +1,9 @@
 // No player opens the capture screen, so it stays out of the web first load (docs/BUNDLE.md).
 import { lazy, Suspense } from "react";
+import { tableChunk } from "@/components/tableChunk";
 import { SkiaLoadFailed } from "@/components/table/skiaLoadFailed";
 
-const Harness = lazy(async () => ({ default: (await import("./CaptureHarness")).CaptureHarness }));
+const Harness = lazy(async () => ({ default: (await tableChunk()).CaptureHarness }));
 
 export const CaptureSlot = () => (
   <SkiaLoadFailed>

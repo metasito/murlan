@@ -33,8 +33,8 @@ const ROOT = path.resolve(__dirname, "..");
 // code by nature. 945 keeps ~13 KB of headroom under #95's ~1 MB promise.
 export const BUDGET_BYTES = 945 * 1024;
 
-/** What loads after the first paint measured 158 KB with Skia's felt in it (#1257). */
-export const DEFERRED_BUDGET_BYTES = 250_000;
+/** What loads after the first paint measured 393 KB with the table in it (#2371), which the first load no longer carries. */
+export const DEFERRED_BUDGET_BYTES = 420_000;
 
 export const DIST_DIR = path.join(ROOT, "dist");
 export const BUNDLE_DIR = path.join(DIST_DIR, "_expo", "static", "js", "web");

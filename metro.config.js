@@ -1,7 +1,7 @@
 const path = require("path");
 
 // Native release bundles keep Metro's default: no CI job runs one end to end.
-require("./scripts/metro/webExport").configureExport(process.argv, process.env, console.warn);
+const WEB_EXPORT = require("./scripts/metro/webExport").configureExport(process.argv, process.env, console.warn);
 
 const { getDefaultConfig } = require("expo/metro-config");
 
@@ -79,6 +79,20 @@ const CATALOGS_ON_DEMAND = path.resolve(__dirname, "shared", "catalogs.web.ts");
 const DEVICE_LOCALE = path.resolve(__dirname, "lib", "device", "deviceLocale.ts");
 const DEVICE_LOCALE_WEB = path.resolve(__dirname, "lib", "device", "deviceLocale.web.ts");
 
+if (WEB_EXPORT) {
+  // Metro's own parameter names are one letter's meaning in the modules it renames and another's in the rest: left
+  // to the minifier, all read alike, and gzip packs both loads some 4% smaller.
+  config.transformer.unstable_disableNormalizePseudoGlobals = true;
+  config.transformer.minifierPath = require.resolve("./scripts/metro/minify");
+  // Every browser the page serves reads ES2020; terser otherwise writes for ES5.
+  const { minifierConfig } = config.transformer;
+  config.transformer.minifierConfig = { ...minifierConfig, ecma: 2020, compress: { ...minifierConfig.compress, passes: 3 } };
+}
+
+// Opened by a development or an e2e build alone (lib/captureRoute.ts), and in the table's file with all its states.
+const CAPTURE_HARNESS = path.resolve(__dirname, "components", "CaptureHarness.tsx");
+const E2E_BUILD = process.env.EXPO_PUBLIC_E2E_FAST === "1";
+
 const defaultResolve = config.resolver.resolveRequest;
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
@@ -97,6 +111,7 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     const module = resolved.filePath.startsWith(RNW_COMMONJS) ? RNW_DIST + resolved.filePath.slice(RNW_COMMONJS.length) : resolved.filePath;
     return { type: "sourceFile", filePath: RNW_STAND_INS.get(module) ?? module };
   }
+  if (platform === "web" && !context.dev && !E2E_BUILD && resolved.filePath === CAPTURE_HARNESS) return { type: "empty" };
   if (!context.dev && resolved.filePath.endsWith(path.sep + WORKLETS_CHECK)) return { type: "sourceFile", filePath: WORKLETS_CHECK_PASSES };
   return { ...resolved, filePath: zodAsModule(resolved.filePath) };
 };

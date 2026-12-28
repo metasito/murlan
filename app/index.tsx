@@ -45,7 +45,7 @@ import { useDensity } from "@/lib/sharp";
 import { resumeOrDiscard } from "@/lib/game/resumeOrDiscard";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
-import { fetchInTurn } from "@/lib/pictures";
+import { fetchInTurn, fetchPictures } from "@/lib/pictures";
 import { clipOverflow, webDeps } from "@/lib/platform";
 import { queryKey, useApi } from "@/lib/queries";
 import { holdsLiveTable } from "@/lib/tableHandles";
@@ -254,6 +254,8 @@ export default function HomeScreen() {
   const [warm, setWarm] = useState(false);
   /** The front room has all it needs, so the ones behind may be drawn too. */
   const [others, setOthers] = useState(false);
+  /** What every room and its table opens with is in. */
+  const [roomsIn, setRoomsIn] = useState(false);
   const rooms = useRooms();
   const settled = stage === "done";
   const cloth = useChosenCloth();
@@ -276,14 +278,18 @@ export default function HomeScreen() {
       void fetchInTurn([of(first), rooms.roomPictures({ width, height }, density)], () => wanted).then(() => {
         if (!wanted) return;
         setOthers(true);
-        return fetchInTurn([...rest.map(of), rooms.tableOfRooms(cloth, locale, { width: wholeW, height: wholeH }, insets)], () => wanted);
+        return fetchInTurn([...rest.map(of), rooms.tableOfRooms(cloth, locale)], () => wanted).then(() => wanted && setRoomsIn(true));
       });
     }, WARM_AFTER_MS);
     return () => {
       wanted = false;
       clearTimeout(later);
     };
-  }, [cloth, density, height, homeFocused, insets, locale, offline, rooms, settled, wholeH, wholeW, width]);
+  }, [cloth, density, height, homeFocused, locale, offline, rooms, settled, width]);
+  useEffect(() => {
+    // Of the room in front alone: each is a quarter of a megabyte, and only one is played next.
+    if (roomsIn && rooms && homeFocused && !offline) fetchPictures([rooms.sharpTableOf(menu.front, cloth, { width: wholeW, height: wholeH }, insets)]);
+  }, [cloth, homeFocused, insets, menu.front, offline, rooms, roomsIn, wholeH, wholeW]);
   const arriving = useAnimatedStyle(() => {
     const here = clamp01((deal.get() - ARRIVE_AFTER) / (1 - ARRIVE_AFTER));
     return { opacity: here, transform: [{ translateY: (1 - here) * ARRIVE_FROM }] };
