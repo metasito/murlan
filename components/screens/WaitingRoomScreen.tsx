@@ -275,6 +275,7 @@ export function WaitingRoomScreen() {
   // Until somebody or a bot sits down there is no other way on.
   const botsNext = !fillWithBots && !canStart;
   const narrow = bots.w < NARROW;
+  const stacked = dealsItself || !layout.landscape;
   const botsSize = narrow ? WORDS_FLOOR : WORDS * Math.max(1, k);
   const botsGap = (narrow ? BOTS_GAP.over : BOTS_GAP.beside) * k;
 
@@ -364,9 +365,9 @@ export function WaitingRoomScreen() {
             </SlabKey>
           ) : hostIsWaiting ? (
             <RoomLine box={!counting ? bots : dealsItself ? strip : layout.status}>
-              <View style={[styles.status, dealsItself && styles.statusOver]}>
+              <View style={[styles.status, stacked && styles.statusOver]}>
                 {counting && <RoomWords k={k} testID="room-waiting-for">{(dealsItself && waitingFor) || missing}</RoomWords>}
-                {counting && !dealsItself && <View style={styles.dot} />}
+                {counting && !stacked && <View style={styles.dot} />}
                 <BotsComingHint startedAt={botsClockStartedAt} onDue={showBots} k={k} />
               </View>
             </RoomLine>

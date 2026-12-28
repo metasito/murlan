@@ -152,7 +152,7 @@ export function PlayerSheet({
                 size="sm"
                 label={t("playerMenu.block")}
                 accessibilityLabel={t("playerMenu.blockA11yLabel", { username })}
-                variant="danger"
+                variant="warning"
                 onPress={() => onStep("block")}
               />
             </>

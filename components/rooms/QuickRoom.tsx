@@ -101,7 +101,7 @@ export function QuickRoom({
           {refused ?? link?.words ?? t(teams ? "room.unrankedFormat" : "room.rankedFormat", { mode: t(desc) })}
         </RoomWords>
       </RoomLine>
-      {searching ? (
+      {searching ? !link?.silent && (
         <Animated.View entering={appears} exiting={goes} style={[styles.said, boxStyle(choices)]} accessibilityLiveRegion="polite">
           <RoomWords k={k} large lines={1}>{t("quickmatch.searching")}</RoomWords>
           <RoomWords k={lineK}>{t("quickmatch.searchingSubtitle")}</RoomWords>
