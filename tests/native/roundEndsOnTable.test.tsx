@@ -14,7 +14,7 @@ import { useGameTable } from '@/context/GameContext';
 import { offlineSave, renderAppHook } from './harness/renderApp';
 
 jest.mock('expo-router', () => ({
-  router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() },
+  router: { replace: jest.fn(), dismissTo: jest.fn(), push: jest.fn(), back: jest.fn() },
 }));
 
 type TableProps = {
@@ -110,7 +110,7 @@ describe('the end of a round, offline', () => {
     await act(async () => {
       jest.advanceTimersByTime(LONG_AFTER);
     });
-    expect(router.replace).not.toHaveBeenCalled();
+    expect(router.dismissTo).not.toHaveBeenCalled();
     expect(deals()).toBe(0);
 
     await act(async () => mockTable.props.onRoundLanded?.(performance.now()));
@@ -126,7 +126,7 @@ describe('the end of a round, offline', () => {
       jest.advanceTimersByTime(LONG_AFTER);
     });
     expect(deals()).toBe(1);
-    expect(router.replace).not.toHaveBeenCalled();
+    expect(router.dismissTo).not.toHaveBeenCalled();
     await view.unmount();
   });
 
@@ -256,7 +256,7 @@ describe('the end of a round, offline', () => {
     await act(async () => {
       jest.advanceTimersByTime(LONG_AFTER);
     });
-    expect(router.replace).not.toHaveBeenCalled();
+    expect(router.dismissTo).not.toHaveBeenCalled();
     expect(deals()).toBe(0);
     await view.unmount();
   });

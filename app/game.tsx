@@ -52,7 +52,7 @@ export default function GameScreen() {
     if (gameState || going.current) return;
     going.current = true;
     // Both tables have this address, and one loaded again starts here: the online one is asked for before home is.
-    holdsLiveTable().then((live) => router.replace(live ? TABLE_AGAIN : "/"), () => router.replace("/"));
+    holdsLiveTable().then((live) => (live ? router.replace(TABLE_AGAIN) : router.dismissTo("/")), () => router.dismissTo("/"));
   }, [gameState]);
 
   const { showNotification } = useNotification();
@@ -80,7 +80,7 @@ export default function GameScreen() {
     going.current = true;
     resetGame();
     riseInto(mode);
-    router.replace("/");
+    router.dismissTo("/");
   };
 
   return (
