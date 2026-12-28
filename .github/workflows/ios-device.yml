@@ -17,6 +17,7 @@ on:
       - plugins/**
       - patches/**
       - assets/images/**
+      - assets/fonts/SpecialGothic_*.ttf
       - .github/workflows/ios-device.yml
       - .github/actions/ios-app/**
 
