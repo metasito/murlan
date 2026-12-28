@@ -76,9 +76,9 @@ interface SweepMotion {
 }
 
 /** How much of a hard landing's knock a beaten play keeps once it has come to rest. */
-const KNOCK_REST = 0.3;
+const KNOCK_REST = 0.5;
 const KNOCK_EASING = Easing.out(Easing.cubic);
-const BEATEN_SHADE = "rgba(0,0,0,0.2)";
+const BEATEN_SHADE = "rgba(0,0,0,0.24)";
 
 /** `under`: 1 lying beaten; `knock`: how far past that it was struck; `gone`: 1 covered by a second play and out of sight. */
 interface GroupMotion {
