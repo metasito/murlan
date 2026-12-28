@@ -124,7 +124,7 @@ export function Slider({
 
   // Until the row is measured there is no right place for either.
   const thumbStyle = useAnimatedStyle(() => ({
-    opacity: travel.value > 0 ? 1 : 0,
+    opacity: travel.value <= 0 ? 0 : 1,
     transform: [{ translateX: displayProgress.value * travel.value }],
   }));
   // The fill ends under the thumb's centre, and the thumb's travel is the
@@ -132,7 +132,7 @@ export function Slider({
   const fillStyle = useAnimatedStyle(() => {
     const width = travel.value + thumb;
     const filled = displayProgress.value * travel.value + thumb / 2;
-    return { opacity: travel.value > 0 ? 1 : 0, transform: [{ scaleX: Math.max(filled / width, 0.001) }] };
+    return { opacity: travel.value <= 0 ? 0 : 1, transform: [{ scaleX: Math.max(filled / width, 0.001) }] };
   });
 
   // react-native-web forwards this straight to the DOM; native reaches
