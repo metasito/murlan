@@ -318,7 +318,7 @@ export const LastCard = {
 // 2026-11-03 (#1966) overrides the lantern mockup's: cards lie skin to skin, so a card on a card casts
 // only `contact`, and on the felt `cast` falls a third of the mockup's (`fall`, `cast.blur`).
 export const CardShadow = {
-  cast: { blur: 3, alpha: 0.34 },
+  cast: { blur: 3, alpha: 0.48 },
   contact: { y: 0.5, blur: 1 },
   alpha: { face: 0.35, back: 0.35, fan: 0.35 },
   fall: { drop: 1 },
