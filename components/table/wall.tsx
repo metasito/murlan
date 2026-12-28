@@ -12,6 +12,7 @@ import { PIECES, pieceBox, pieceOnto, sheetAt, sheetOf, tableLit, tableSheet, wa
 import type { Rect } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { useOrientedWindow } from "@/lib/device/orientation";
+import { ownLayer, underway } from "@/lib/motion";
 import { onePlane } from "@/lib/onePlane";
 import { Menu, Scrim, TablePlain, withAlpha } from "@/lib/theme";
 
@@ -35,7 +36,7 @@ function Dark({ colour, plane: { gone, height } }: { colour: string; plane: Plan
 function Slice({ piece, picture, plane: { gone, wall, table, height }, children }: { piece: Piece; picture: ReturnType<typeof useTablePicture>; plane: Plane; children?: ReactNode }) {
   const box = pieceBox(piece, table);
   const { at, source } = picture;
-  const lies = useAnimatedStyle(() => ({ transform: pieceOnto(piece, table, sheetAt(wallDown(gone.value), wall, table, height)) }));
+  const lies = useAnimatedStyle(() => ({ transform: pieceOnto(piece, table, sheetAt(wallDown(gone.value), wall, table, height)), ...ownLayer(underway(gone.value)) }));
   return (
     <Animated.View style={[styles.about, boxStyle(box), piece !== "floor" && styles.clip, lies]}>
       <View style={[styles.at, { left: at.left - box.x, top: at.top - box.y, width: at.width, height: at.height }]}>
@@ -63,12 +64,12 @@ export function Wall({ mode, rim, gone, onDrawn }: { mode: HomeMode; rim: Rect; 
   const clears = useAnimatedStyle(() => ({ opacity: 1 - tableLit(gone.value) }));
   const tips = useAnimatedStyle(() => {
     const { perspective, lean } = wallPose(wallDown(gone.value), height);
-    return { transform: onePlane([{ perspective }, { rotateX: `${lean}deg` }]) };
+    return { transform: onePlane([{ perspective }, { rotateX: `${lean}deg` }]), ...ownLayer(underway(gone.value)) };
   });
   const comes = useAnimatedStyle(() => ({ opacity: wallPose(wallDown(gone.value), height).floor }));
   const goes = useAnimatedStyle(() => {
     const k = wallDown(gone.value);
-    return { opacity: wallPose(k, height).wall, transform: wallOnto(wall, sheetAt(k, wall, table, height)) };
+    return { opacity: wallPose(k, height).wall, transform: wallOnto(wall, sheetAt(k, wall, table, height)), ...ownLayer(underway(gone.value)) };
   });
   return (
     <Animated.View testID="wall" pointerEvents="none" {...a11yHidden()} style={[StyleSheet.absoluteFill, styles.clip, { backgroundColor: dark }, clears]}>

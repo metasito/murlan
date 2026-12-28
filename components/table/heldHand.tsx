@@ -2,12 +2,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Platform, StyleSheet, type ViewStyle } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useDerivedValue, withSequence, withTiming } from "react-native-reanimated";
 import { scheduleOnUI } from "react-native-worklets";
-import { between, handShift, heldFan, REST, stayed, stoodIn, type HeldFan } from "@/components/fanGeometry";
+import { between, handShift, heldFan, reachOf, REST, shifted, stayed, stoodIn, type HeldFan } from "@/components/fanGeometry";
 import { keyScale, seatDisc, type OpponentSide } from "@/components/seatLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useCardBackId } from "@/lib/cosmetics";
-import { useOwnedValue } from "@/lib/motion";
+import { inPixels, useOwnedValue } from "@/lib/motion";
 import { Layer, motionMs } from "@/lib/theme";
 import { fanBacks } from "./cardRects";
 import { beatFor, type HandState } from "./handBeats";
@@ -106,8 +106,12 @@ export function HeldHand({ count, side, scale, ...state }: HandState & { count: 
     return fanBacks({ x: ring.x + grip.x, y: ring.y + grip.y }, standing, handShift({ lift: lift.value, low: low.value }, u), true);
   });
   const nearer = useDerivedValue(() => handShift({ lift: lift.value, low: low.value }, u).s);
+  const reach = useMemo(() => {
+    const of = (pose: typeof REST) => Math.max(...fan.backs.map(({ corners }) => reachOf(corners, corners.map((c) => shifted(c, handShift(pose, u))))));
+    return { lift: of({ lift: 1, low: 0 }), low: of({ lift: 0, low: 1 }) };
+  }, [fan, u]);
   const posed = useAnimatedStyle(() => {
-    const { s, dy } = handShift({ lift: lift.value, low: low.value }, u);
+    const { s, dy } = handShift({ lift: inPixels(lift.value, reach.lift), low: inPixels(low.value, reach.low) }, u);
     return { transform: EACH_NEARER ? [{ translateY: dy }] : [{ translateY: dy }, ...evenly(s)] };
   });
   // As much larger as the backs it is cast by, and about the grip as they are.
@@ -129,7 +133,8 @@ export function HeldHand({ count, side, scale, ...state }: HandState & { count: 
 }
 
 const styles = StyleSheet.create({
-  grip: { position: "absolute", width: 0, height: 0, zIndex: Layer.seatHand },
+  // A browser's layer of its own, always: thirteen turned backs, or what lands beside them draws them anew at every frame. Asked for by `opacity`: `transform` lets a browser stretch the picture as the hand stands nearer, in place of drawing it again.
+  grip: { position: "absolute", width: 0, height: 0, zIndex: Layer.seatHand, ...(Platform.OS === "web" && ({ willChange: "opacity" } as ViewStyle)) },
   /** What a hand held over the cloth casts on it. */
   shadow: { position: "absolute", backgroundImage: "radial-gradient(closest-side, rgba(0,0,0,.42) 25%, transparent)" } as ViewStyle,
 });

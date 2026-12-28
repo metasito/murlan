@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CARD_BACK_H, CARD_BACK_W } from "../../components/cardFaceModel.ts";
 import { keyScale, seatDisc } from "../../components/seatLayout.ts";
-import { drawnFanBounds, fanCorners, fanSpread, flattened, heldFan, REST, stoodIn } from "../../components/fanGeometry.ts";
+import { drawnFanBounds, fanCorners, fanSpread, flattened, heldFan, onPage, REST, stoodIn } from "../../components/fanGeometry.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
 import { INSETS, WINDOWS } from "../helpers/tableMatrix.ts";
 
@@ -135,6 +135,19 @@ test("a flattened back is drawn exactly where it was, on the one plane every oth
         assert.equal(drawn[2], 0, `${side}: off the plane`);
       }
     }
+});
+
+test("a back on a page lies flat, no corner of it further than a third of a point from where its perspective puts it", () => {
+  for (const side of ["top", "left", "right"] as const)
+    for (const count of [1, 2, 13, 18])
+      for (const back of heldFan(side, count, 1).backs) {
+        const [a, b, c, d, x, y] = onPage(back) as [number, number, number, number, number, number];
+        [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([i, k], n) => {
+          const [px, py] = [(i! * back.w) / 2, (k! * back.h) / 2];
+          const off = Math.hypot(a * px + c * py + x - back.corners[n]![0], b * px + d * py + y - back.corners[n]![1]);
+          assert.ok(off < 1 / 3, `${side}, ${count} held: corner ${n} is ${off.toFixed(3)} off`);
+        });
+      }
 });
 
 test("a hand cards left starts closing up from where it stood: between the same two ends, no back changing size", () => {

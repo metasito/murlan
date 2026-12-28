@@ -4,7 +4,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import type { Mood } from "@/components/parts/Eyes";
 import type { OpponentSide } from "@/components/seatLayout";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { useOwnedValue } from "@/lib/motion";
+import { inPixels, inSteps, useOwnedValue } from "@/lib/motion";
 import { Motion } from "@/lib/theme";
 import { actPose, ACTS, glance, headPose, type Act, type Watched } from "./figureActModel";
 import { LAMP_SIDES } from "./lampLight";
@@ -18,6 +18,8 @@ import { evenly } from "@/lib/evenly";
 const AWAY: Record<OpponentSide, { x: number; y: number }> = { top: { x: 0, y: -1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
 
 const TURNS = { landing: 120, light: 180 };
+/** How far the hat goes as a head turns all the way, in points of the furniture. */
+const HEAD_REACH = 4;
 
 /** Where a figure looks, its eyes first and its head after them: at the play as it lands, then with the lamp to whoever is on move. */
 export function useGlance(side: OpponentSide, unit: number, landing: SharedValue<LandingSignal>, lamps?: Lamps) {
@@ -45,9 +47,9 @@ export function useGlance(side: OpponentSide, unit: number, landing: SharedValue
     },
     webDeps([lamps, side, reduceMotion, x, y, head])
   );
-  const eyes = useAnimatedStyle(() => ({ transform: [{ translateX: x.value * unit }, { translateY: y.value * unit }] }));
+  const eyes = useAnimatedStyle(() => ({ transform: [{ translateX: inSteps(x.value * unit, 3) }, { translateY: inSteps(y.value * unit, 3) }] }));
   const turned = useAnimatedStyle(() => {
-    const pose = headPose(head.value);
+    const pose = headPose(inPixels(head.value, HEAD_REACH * unit));
     return { transform: [{ translateX: pose.x * unit }, { rotate: `${pose.rot}deg` }] };
   });
   return { eyes, head: turned };

@@ -7,6 +7,7 @@ import { atHome, beatAt, type Flight } from "@/components/parts/camera";
 import { a11yHidden } from "@/lib/a11y";
 import { webDeps } from "@/lib/platform";
 import { Font, Menu, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
+import { ownLayer, underway } from "@/lib/motion";
 import { along } from "@/lib/timeline/easing";
 
 const LINE_LEADING = 1.35;
@@ -43,7 +44,7 @@ function Wording({ wording: now, index, front, turn, layout, flight }: { wording
   const { title, under, line, lineW } = layout.words;
   const slide = useAnimatedStyle(() => {
     const { opacity, x } = wordsPose(placesBehind(index, turn.get()), layout.k);
-    return { opacity, transform: [{ translateX: x }] };
+    return { opacity, transform: [{ translateX: x }], ...ownLayer(underway(opacity)) };
   });
   return (
     <Animated.View pointerEvents={front ? "box-none" : "none"} style={[styles.wording, slide]} {...a11yHidden(!front)}>

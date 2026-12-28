@@ -5,6 +5,7 @@ import { Asset } from "expo-asset";
 import type { FrameInfo } from "react-native-reanimated";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
+import { whenIdle } from "@/lib/chunk";
 import { useDuring } from "@/lib/motion";
 import type { PictureSource } from "@/lib/pictures";
 import { isBombTier } from "@/components/impact";
@@ -23,15 +24,21 @@ const MAX_DENSITY = 1.5;
 
 const offscreen = (width: number, height: number): HTMLCanvasElement => Object.assign(document.createElement("canvas"), { width, height });
 
-/** The picture decoded onto a canvas of its own: the first burst then waits for no decode. */
-async function brought(): Promise<HTMLCanvasElement> {
+async function brought(): Promise<HTMLImageElement> {
   const picture = PIECES_ART() as PictureSource;
   const image = document.createElement("img");
   image.src = typeof picture === "number" ? Asset.fromModule(picture).uri : picture.uri;
   await image.decode();
-  const sheet = offscreen(SHEET.width, SHEET.height);
-  sheet.getContext("2d")!.drawImage(image, 0, 0);
-  return sheet;
+  return image;
+}
+
+/** The picture on a canvas of its own, so that no burst waits for its decode. */
+function sheetOf(paint: Paint): HTMLCanvasElement | null {
+  if (!paint.sheet && paint.picture) {
+    paint.sheet = offscreen(SHEET.width, SHEET.height);
+    paint.sheet.getContext("2d")!.drawImage(paint.picture, 0, 0);
+  }
+  return paint.sheet;
 }
 
 /** The sheet's one row that takes a colour, in that colour. */
@@ -46,7 +53,7 @@ function tinted(sheet: HTMLCanvasElement, rgb: string): HTMLCanvasElement {
   return out;
 }
 
-interface Paint { sheet: HTMLCanvasElement | null; rows: Map<string, HTMLCanvasElement> }
+interface Paint { picture: HTMLImageElement | null; sheet: HTMLCanvasElement | null; rows: Map<string, HTMLCanvasElement> }
 
 let rimLine: Path2D | null = null;
 
@@ -96,7 +103,7 @@ function paintScene(c: CanvasRenderingContext2D, cv: HTMLCanvasElement, scene: B
 export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }: EffectsProps) {
   const [scene] = useState(createBurstScene);
   const [rng] = useState(tableRng);
-  const paint = useRef<Paint>({ sheet: null, rows: new Map() });
+  const paint = useRef<Paint>({ picture: null, sheet: null, rows: new Map() });
   const reduced = usePrefersReducedMotion();
   const gentle = useReduceFlashes();
   const canvas = useRef<HTMLCanvasElement | null>(null);
@@ -108,21 +115,28 @@ export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }:
     stepBurst(scene, info.timeSincePreviousFrame ?? 0);
     const cv = canvas.current;
     const c = cv?.getContext?.("2d");
-    if (cv && c && paint.current.sheet) paintScene(c, cv, scene, paint.current, lies.current, drawnAt.current);
+    if (cv && c && sheetOf(paint.current)) paintScene(c, cv, scene, paint.current, lies.current, drawnAt.current);
     return !burstIdle(scene);
   });
   useEffect(() => {
     lies.current = rim;
   }, [rim]);
   const wake = useDuring(frame, false);
-  // Brought at mount, outside any burst. A table whose picture does not come plays on without its pieces.
+  // Its sheet is made once the opening table leaves a moment for it, or by a burst before that. A table whose picture does not come plays on without its pieces.
   useEffect(() => {
+    let callOff: (() => void) | undefined;
+    let gone = false;
     brought().then(
-      (sheet) => {
-        paint.current.sheet = sheet;
+      (picture) => {
+        paint.current.picture = picture;
+        if (!gone) callOff = whenIdle(() => void sheetOf(paint.current));
       },
       () => {}
     );
+    return () => {
+      gone = true;
+      callOff?.();
+    };
   }, []);
   useEffect(() => {
     const cv = canvas.current;

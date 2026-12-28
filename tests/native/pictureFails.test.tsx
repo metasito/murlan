@@ -2,7 +2,9 @@
 import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { makeMutable } from 'react-native-reanimated';
+import { TableLook } from '@/lib/theme';
 import { Figure } from '@/components/parts/Figure';
 import { runGrade } from '@/lib/playGrade';
 import { PlayWord } from '@/components/table/playWord';
@@ -28,6 +30,31 @@ it("a player's initial stands on their medal until the figure is there", async (
   expect(again).not.toBe(first);
   await act(async () => void fireEvent(again, 'load'));
   expect(screen.queryByTestId('figure-initial', all)).toBeNull();
+});
+
+it("a figure on move is not left in the dark while its lit picture has not come, and asks for it again", async () => {
+  const lit = makeMutable(1);
+  await render(<Figure name="besnik" size={64} waits lit={lit} litFrom="left" />);
+  const dark = () => screen.root!.queryAll((n) => StyleSheet.flatten(n.props.style)?.tintColor !== undefined || n.props.tintColor !== undefined).map((n) => StyleSheet.flatten(n.props.style).opacity);
+  expect(dark()).toEqual([TableLook.out.waits]);
+  const first = screen.getByTestId('figure-lit', all);
+  await fail('figure-lit');
+  await pass(20);
+  expect(dark()).toEqual([0]);
+  expect(getAnimatedStyle(screen.getByTestId('figure-lit', all)).opacity).toBe(0);
+  await pass(1500);
+  const again = screen.getByTestId('figure-lit', all);
+  expect(again).not.toBe(first);
+  await act(async () => void fireEvent(again, 'load'));
+  expect(dark()).toEqual([TableLook.out.waits]);
+});
+
+it("a figure somebody else is on move beside stays in the dark, its lit picture come or not", async () => {
+  await render(<Figure name="besnik" size={64} waits lit={makeMutable(0)} litFrom="left" />);
+  await fail('figure-lit');
+  await pass(20);
+  const tints = screen.root!.queryAll((n) => n.props.tintColor !== undefined).map((n) => StyleSheet.flatten(n.props.style).opacity);
+  expect(tints).toEqual([TableLook.out.waits]);
 });
 
 it('a picture that never comes is asked for three times and no more', async () => {

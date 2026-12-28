@@ -7,7 +7,7 @@ import { royalPress } from "@/components/impact";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import type { TableFeltId } from "@/lib/cosmetics";
-import { useOwnedValue } from "@/lib/motion";
+import { faded, inSteps, useOwnedValue } from "@/lib/motion";
 import type { Suit } from "@/lib/game/gameEngine";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { usePicture } from "@/lib/pictures";
@@ -129,8 +129,8 @@ export function ClothLight({ rim, pile, landing, show, armed, deal, royal }: { r
     const { x, y, span } = show.lies.value;
     return { x: x - pile.x, y: y - pile.y, wide: 1 + Math.max(0, span - reach) / (2 * reach) };
   });
-  const under = useAnimatedStyle(() => ({ transform: [{ translateX: lies.value.x }, { translateY: lies.value.y }, { scaleX: lies.value.wide }], opacity: Math.max(reduceMotion ? 0 : show.pile.value, DEAL_BREATH * dealLight(dealt.value - startMs, dealt.value), ready.value) }));
-  const round = useAnimatedStyle(() => ({ transform: [{ translateX: lies.value.x }, { translateY: lies.value.y }], opacity: Math.max(reduceMotion ? 0 : show.cloth.value, DEAL.cloth * dealLight(dealt.value - startMs, dealt.value)) }));
+  const under = useAnimatedStyle(() => ({ transform: [{ translateX: lies.value.x }, { translateY: lies.value.y }, { scaleX: lies.value.wide }], ...faded(inSteps(Math.max(reduceMotion ? 0 : show.pile.value, DEAL_BREATH * dealLight(dealt.value - startMs, dealt.value), ready.value), 60)) }));
+  const round = useAnimatedStyle(() => ({ transform: [{ translateX: lies.value.x }, { translateY: lies.value.y }], ...faded(inSteps(Math.max(reduceMotion ? 0 : show.cloth.value, DEAL.cloth * dealLight(dealt.value - startMs, dealt.value)), 60)) }));
   // The suit outlasts its play, whose answer may land over it.
   const [pressed, setPressed] = useState(royal);
   if (royal !== null && royal !== pressed) setPressed(royal);

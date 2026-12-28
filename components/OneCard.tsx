@@ -13,6 +13,7 @@ import { Portrait } from "@/components/parts/Portrait";
 import { useRoomMode } from "@/components/roomMode";
 import { along } from "@/lib/timeline/easing";
 import { evenly } from "@/lib/evenly";
+import { ownLayer, underway } from "@/lib/motion";
 import { useDensity } from "@/lib/sharp";
 import { useInFront } from "@/lib/useInFront";
 import { CardInside, Colors, FigureMedals, Radius, Spacing } from "@/lib/theme";
@@ -40,7 +41,7 @@ function Written({ open, toGo, sideways, room, within, children }: { open: Share
     const seen = along(open.get(), WORDS.from, 1);
     return { opacity: seen, transform: [{ translateX: (seen - 1) * WORDS.by }] };
   });
-  const edge = useAnimatedStyle(() => ({ transform: sideways ? [{ translateX: -toGo.get() }] : [{ translateY: -toGo.get() }] }));
+  const edge = useAnimatedStyle(() => ({ transform: sideways ? [{ translateX: -toGo.get() }] : [{ translateY: -toGo.get() }], ...ownLayer(underway(open.get())) }));
   const stays = useAnimatedStyle(() => ({ transform: sideways ? [{ translateX: toGo.get() }] : [{ translateY: toGo.get() }] }));
   return (
     <Animated.View pointerEvents="box-none" style={[styles.clip, room, edge]}>
@@ -74,8 +75,8 @@ export function OneCard({ place, name = "", mood, says: told, children }: { plac
   const of = Math.min(leaf?.w ?? w, (leaf?.h ?? h) / FRAME_TALL, frameMost(useDensity()));
   const tuck = leaf ? TUCK : 0;
   const toGo = useDerivedValue(() => (1 - open.get()) * (long - shut));
-  const slides = useAnimatedStyle(() => ({ transform: sideways ? [{ translateX: -toGo.get() }] : [{ translateY: -toGo.get() }] }));
-  const shaded = useAnimatedStyle(() => ({ transform: sideways ? [{ scaleX: (long - toGo.get()) / long }] : [{ scaleY: (long - toGo.get()) / long }] }));
+  const slides = useAnimatedStyle(() => ({ transform: sideways ? [{ translateX: -toGo.get() }] : [{ translateY: -toGo.get() }], ...ownLayer(underway(open.get())) }));
+  const shaded = useAnimatedStyle(() => ({ transform: sideways ? [{ scaleX: (long - toGo.get()) / long }] : [{ scaleY: (long - toGo.get()) / long }], ...ownLayer(underway(open.get())) }));
   const across = (at: number, size: number) => (sideways ? { left: at, width: size, top: 0, height: wide } : { top: at, height: size, left: 0, width: wide });
   const outside = sideways ? { left: seam - tuck, right: -PAST, top: -PAST, bottom: -PAST } : { top: seam - tuck, bottom: -PAST, left: -PAST, right: -PAST };
   const inside = sideways ? { left: 0, top: PAST } : { left: PAST, top: 0 };

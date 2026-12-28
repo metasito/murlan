@@ -5,7 +5,7 @@ import type { WordPlace } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
-import { useOwnedValue } from "@/lib/motion";
+import { inPixels, lightInSteps, useOwnedValue } from "@/lib/motion";
 import { motionMs } from "@/lib/theme";
 import { ClothWord } from "./clothWord";
 import type { CountdownClock } from "./countdown";
@@ -85,7 +85,7 @@ export function YourTurn({ at, scale, turn, stuck, taken, afterMs, clock, timed,
   });
   const style = useAnimatedStyle(() => {
     const { opacity, below } = turnWordPose(elapsed.value, reduceMotion);
-    return { opacity: opacity * shown.value, transform: [{ translateY: below * RISE * scale }] };
+    return { opacity: lightInSteps(opacity * shown.value), transform: [{ translateY: inPixels(below, RISE * scale) * RISE * scale }] };
   });
   return (
     <View testID="your-turn" pointerEvents="none" {...a11yHidden()} style={[styles.at, { top: at.y, height: at.h }]}>

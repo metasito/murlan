@@ -16,7 +16,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { CardView } from "@/components/CardView";
 import { CardGlow, Colors, RoundMoment, motionMs, Shadow, Layer } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { useOwnedValue } from "@/lib/motion";
+import { inPixels, lightInSteps, useOwnedValue } from "@/lib/motion";
 import { webDeps } from "@/lib/platform";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { DIAGNOSTICS, diag } from "@/lib/diagnostics";
@@ -99,14 +99,15 @@ function groupPose(g: GroupMotion): GroupPose & { opacity: number } {
   "worklet";
   const s = sweepPose(g.sweep?.at.value ?? 0, g.sweep?.to ?? NO_WAY);
   const spread = 1 - s.closed;
-  const beaten = beatenPose(g.under.value * spread, g.knock.value * spread, g.card);
+  const { w, beyond } = g.card;
+  const beaten = beatenPose(inPixels(g.under.value * spread, beyond + w / 2), inPixels(g.knock.value * spread, w), g.card);
   return {
     tx: s.x + beaten.x,
     ty: s.y + beaten.y,
     scale: s.scale,
     drop: 0,
     rot: s.rot + beaten.rot,
-    opacity: s.opacity * (1 - (g.sweep?.fade.value ?? 0)) * (1 - g.gone.value),
+    opacity: s.opacity * (1 - (g.sweep?.fade.value ?? 0)) * (1 - lightInSteps(g.gone.value)),
   };
 }
 
@@ -380,7 +381,7 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, cardSc
       transform: [{ translateX: CAST.x * w * arc }, { translateY: CAST.y * h * arc }, ...evenly(1 + CAST.grow * arc)],
     };
   });
-  const shade = useAnimatedStyle(() => ({ opacity: group.under.value }));
+  const shade = useAnimatedStyle(() => ({ opacity: lightInSteps(group.under.value) }));
   const radius = cardRadius(CARD_W(cardScale));
   // 0 at rest, 1 at the top of the lift — the table's own scale multiplies it
   // at render, so resizing the table cannot read as a fresh catch.

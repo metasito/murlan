@@ -76,6 +76,58 @@ export function repeatTimes(cycle: number, times: number, reverse = false): numb
 
 const WEB = Platform.OS === "web";
 
+const LIFTED = { willChange: "transform, opacity" };
+const LAID_DOWN = { willChange: "auto" };
+const AS_IT_IS = {};
+const UNPAINTED = { opacity: 0, visibility: "hidden" };
+
+/** `share` in so many even steps, exactly 0 and 1 at its ends: a slow end of a move writes its view at every frame for what nobody sees. */
+export function inSteps(share: number, steps: number): number {
+  "worklet";
+  return Math.round(share * steps) / steps;
+}
+
+/** How a lamp or a shade comes and goes in a quarter of a second: by twentieths, less than its quick middle takes at a frame. A faint or a slow light wants `inSteps` by sixtieths, or it is seen to jump. */
+export function lightInSteps(level: number): number {
+  "worklet";
+  return inSteps(level, 20);
+}
+
+/** `share` of a move of `reach` points, by thirds of a point: a pixel of the densest phones. */
+export function inPixels(share: number, reach: number): number {
+  "worklet";
+  return inSteps(share, Math.max(1, Math.ceil(reach * 3)));
+}
+
+/** A share of the way that is neither end of it. */
+export function underway(share: number): boolean {
+  "worklet";
+  return share > 0 && share < 1;
+}
+
+/**
+ * Spread into the animated style that moves a view: while `moving`, a browser keeps it as a picture of its own and only places that
+ * anew, where it would redraw the page around it at every frame. It has to come false once the view has settled: the picture holds
+ * its whole box at the screen's density, and what is painted over it is lifted into another. For a move of ten frames or more. An app's
+ * views are pictures already. `web` is a parameter for the tests.
+ */
+export function ownLayer(moving: boolean, web?: boolean): object {
+  "worklet";
+  if (!(web ?? WEB)) return AS_IT_IS;
+  return moving ? LIFTED : LAID_DOWN;
+}
+
+/**
+ * How a light or a shade that is always there is written while it is faded: at 0 a browser would still paint it whole, under every card
+ * that moves over it, which an app does not. `web` is a parameter for the tests.
+ */
+export function faded(opacity: number, web?: boolean): { opacity: number } {
+  "worklet";
+  if (!(web ?? WEB)) return { opacity };
+  const shown = { opacity, visibility: "inherit" };
+  return opacity > 0 ? shown : UNPAINTED;
+}
+
 /**
  * A frame callback that runs only while it has something to move: `step` returns whether it does, and the callback is
  * released the frame it says no. The returned `wake` registers it again and may be called from either thread, after
@@ -131,7 +183,6 @@ export const inBackground = () => AppState.currentState === "background";
 /** When a change happened, on the clock `startOf` reads, taken on the JS thread; `Infinity` while no frames are drawn, so the first frame back starts the motion rather than finding it half over. */
 export const stampChange = () => (inBackground() ? Infinity : performance.now());
 
-const ON_WEB = Platform.OS === "web";
 
 /**
  * When a motion that began at `at` (`stampChange`) starts, given its first frame's timestamp. Web hands a woken frame
@@ -140,5 +191,5 @@ const ON_WEB = Platform.OS === "web";
  */
 export function startOf(frameTimestamp: number, at: number, web?: boolean): number {
   "worklet";
-  return (web ?? ON_WEB) ? Math.min(frameTimestamp, at) : frameTimestamp;
+  return (web ?? WEB) ? Math.min(frameTimestamp, at) : frameTimestamp;
 }

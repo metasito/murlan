@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { useIsFocused, useNavigation } from "expo-router";
 import { rememberFocus } from "@/lib/focus";
 
@@ -35,10 +35,13 @@ export function useSettingsDoor() {
     /** How often they were opened, to be a key where each time begins anew. */
     times,
     visible: door === "open",
+    /** In a transition: the whole sheet drawn at one go holds a slow phone's screen still for several frames. */
     open: () => {
       openedFrom.current = rememberFocus();
-      setTimes((n) => n + 1);
-      setDoor("open");
+      startTransition(() => {
+        setTimes((n) => n + 1);
+        setDoor("open");
+      });
     },
     shut: () => setDoor("shut"),
     leave: (to: Page) => setDoor(to),
