@@ -463,6 +463,7 @@ export const it: Record<keyof typeof en, string> = {
   "gameTable.nothingToPlay": "Niente da giocare: passa",
   "gameTable.passA11yStand": "Passa fino alla fine del giro",
   "gameTable.passA11yStanding": "Passi fino alla fine del giro. Premi di nuovo per smettere",
+  "gameTable.passA11yStandingNow": "Passi fino alla fine del giro. Premi per passare subito",
   "gameTable.passLeadHint": "Apri tu – gioca una carta",
   "gameTable.playLabel": "Gioca",
   "gameTable.playA11ySpokenInvalid": "combinazione non valida",

@@ -1544,7 +1544,7 @@ export function GameTable({
                       flashStyle={passaFlashStyle}
                       rejectX={passaRejectX}
                       onPress={handlePass}
-                      a11yLabel={passStands.armed ? t("gameTable.passA11yStanding") : passStands.offered ? t("gameTable.passA11yStand") : passKey === "lead" ? t("gameTable.passA11yLead") : onlyPass ? t("gameTable.nothingToPlay") : t("gameTable.passA11yLabel")}
+                      a11yLabel={passStands.armed ? (isMyTurn ? t("gameTable.passA11yStandingNow") : t("gameTable.passA11yStanding")) : passStands.offered ? t("gameTable.passA11yStand") : passKey === "lead" ? t("gameTable.passA11yLead") : onlyPass ? t("gameTable.nothingToPlay") : t("gameTable.passA11yLabel")}
                       size={actionBtn}
                       width={buttons.gioca.w}
                       scale={keyScale(scale)}

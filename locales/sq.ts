@@ -470,6 +470,7 @@ export const sq: Record<keyof typeof en, string> = {
   "gameTable.nothingToPlay": "S'ke ç'të luash: kalo",
   "gameTable.passA11yStand": "Kalo deri në fund të xhiros",
   "gameTable.passA11yStanding": "Po kalon deri në fund të xhiros. Shtype sërish për ta ndalur",
+  "gameTable.passA11yStandingNow": "Po kalon deri në fund të xhiros. Shtype për të kaluar menjëherë",
   "gameTable.passLeadHint": "Ti e hap xhiron – luaj një letër",
   "gameTable.playLabel": "Luaj",
   "gameTable.playA11ySpokenInvalid": "kombinim i pavlefshëm",

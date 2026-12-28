@@ -470,6 +470,7 @@ export const en = {
   "gameTable.nothingToPlay": "Nothing to play: pass",
   "gameTable.passA11yStand": "Pass until this trick ends",
   "gameTable.passA11yStanding": "Passing until this trick ends. Press again to stop",
+  "gameTable.passA11yStandingNow": "Passing until this trick ends. Press to pass now",
   "gameTable.passLeadHint": "You lead – play a card",
   "gameTable.playLabel": "Play",
   "gameTable.playA11ySpokenInvalid": "invalid combination",
