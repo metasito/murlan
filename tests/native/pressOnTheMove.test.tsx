@@ -11,8 +11,8 @@ const STOOD = { x: 400, y: 300, w: 100, h: 50 };
 async function presses(path: Touch[], hitSlop?: number) {
   const onPress = jest.fn();
   const view = await render(<Pressable testID="key" hitSlop={hitSlop} onPress={onPress} />);
-  const at = (nativeEvent: Touch) => ({
-    nativeEvent,
+  const at = (touch: Touch) => ({
+    nativeEvent: { ...touch, timestamp: path.indexOf(touch) },
     persist() {},
     currentTarget: { measure: (told: (...box: number[]) => void) => told(0, 0, STOOD.w, STOOD.h, STOOD.x, STOOD.y) },
   });
@@ -61,12 +61,12 @@ describe('a press on a view that has moved', () => {
     const onPress = jest.fn();
     const view = await render(<Pressable testID="key" onPress={onPress} />);
     const pooled = {
-      nativeEvent: { pageX: 450, pageY: 320 },
+      nativeEvent: { pageX: 450, pageY: 320, timestamp: 0 },
       persist() {},
       currentTarget: { measure: (told: (...box: number[]) => void) => told(0, 0, STOOD.w, STOOD.h, STOOD.x, STOOD.y) },
     };
     const tell = (handler: string, pageX: number) => {
-      pooled.nativeEvent = { pageX, pageY: 320 };
+      pooled.nativeEvent = { pageX, pageY: 320, timestamp: pooled.nativeEvent.timestamp + 1 };
       return act(async () => view.getByTestId('key').props[handler](pooled));
     };
     await tell('onResponderGrant', 450);

@@ -13,12 +13,12 @@ const STRAY = { top: 20, left: 20, right: 20, bottom: 30 };
  */
 export function Pressable({ onPressIn, onPressMove, hitSlop, ...props }: ComponentProps<typeof NativePressable>): ReactNode {
   const [reach, setReach] = useState<Insets>();
-  const moving = useRef<GestureResponderEvent["nativeEvent"]>(null);
+  const moving = useRef<number>(null);
   const slop = (side: keyof Insets) => (typeof hitSlop === "number" ? hitSlop : hitSlop?.[side]) ?? 0;
   const begins = (e: GestureResponderEvent) => {
     const view = e?.currentTarget;
-    // Pressability calls this again, with the move's own event, when a finger that left comes back. React Native reuses the outer event.
-    if (typeof view === "object" && e.nativeEvent !== moving.current) {
+    // Pressability calls this again, with the move's own event, when a finger that left comes back. React Native reuses event objects, so the time tells them apart.
+    if (typeof view === "object" && e.nativeEvent.timestamp !== moving.current) {
       const { pageX, pageY } = e.nativeEvent;
       view?.measure?.((_x, _y, w, h, x, y) => {
         const [left, right] = [x - slop("left"), x + w + slop("right")];
@@ -39,7 +39,7 @@ export function Pressable({ onPressIn, onPressMove, hitSlop, ...props }: Compone
     onPressIn?.(e);
   };
   const moves = (e: GestureResponderEvent) => {
-    moving.current = e.nativeEvent;
+    moving.current = e.nativeEvent.timestamp;
     onPressMove?.(e);
   };
   return <NativePressable {...props} hitSlop={hitSlop} pressRetentionOffset={reach} onPressIn={begins} onPressMove={moves} />;
