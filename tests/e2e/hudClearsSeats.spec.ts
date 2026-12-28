@@ -220,6 +220,57 @@ for (const { outcome, turn, holding, trophy } of ENDINGS) {
   });
 }
 
+/** Which of the open standings' rows something else is drawn over, by what a finger there would touch were everything to take it. */
+const rowsUnder = (page: Page) =>
+  page.evaluate(() => {
+    const all = document.head.appendChild(document.createElement("style"));
+    all.textContent = "* { pointer-events: auto !important }";
+    const layer = document.querySelector('[data-testid="score-pill-layer"]')!;
+    const { left, top, width, height } = document.querySelector('[data-testid="score-pill-plate"]')!.getBoundingClientRect();
+    const seen = (el: Element | null): boolean => !el || (Number(getComputedStyle(el).opacity) > 0 && seen(el.parentElement));
+    const under: string[] = [];
+    for (let across = 0.04; across < 0.97; across += 0.08)
+      for (let down = 0.04; down < 0.97; down += 0.04) {
+        const over = document.elementsFromPoint(left + width * across, top + height * down).find(seen);
+        if (!over || !layer.contains(over)) under.push(`${across.toFixed(2)} across, ${down.toFixed(2)} down: ${over?.closest("[data-testid]")?.getAttribute("data-testid")}`);
+      }
+    all.remove();
+    return under;
+  });
+
+for (const seats of [2, 3, 4] as const)
+  test(`the standings opened at a round's end lie over the players, whole, and leave them as they were — ${seats} players`, async ({ page, baseURL }) => {
+    test.setTimeout(2 * 60_000);
+    const sizes = [{ width: 568, height: 320 }, { width: 844, height: 390 }, { width: 1440, height: 900 }];
+    await page.setViewportSize(sizes[0]);
+    await installVirtualClock(page, SEED);
+    const holding = [["4_diamonds", "8_diamonds", "10_hearts", "Q_diamonds"], ["2_hearts"], ["A_hearts"], ["K_clubs"]].slice(0, seats);
+    const scores = Object.fromEntries(holding.map((_, i) => [`player_${i}`, 17 - i]));
+    await resumeOnVirtualClock(page, baseURL!, offlineSave({ seats, length: "match", turn: seats - 1, holding, scores, names: LONG_NAMES.slice(0, seats) }), undefined, {});
+    await stepUntil(page, () => page.getByTestId("round-onward").isVisible(), "the round's result", { chunkMs: STEP_MS });
+    await stepFrames(page, PAID_OUT);
+    const podium = () => boxes(page, '[data-testid="podium-portrait"], [data-testid="podium-plate"], [data-testid="podium-mine"]');
+    const toggle = async () => {
+      await page.getByTestId("score-pill").click();
+      await stepFrames(page, RELAID);
+      await atRest(page, '[data-testid="score-pill-plate"]');
+    };
+    for (const size of sizes) {
+      const where = `${size.width}×${size.height}`;
+      await resizeTo(page, size);
+      const [before, [rest]] = [await podium(), await boxes(page, '[data-testid="score-pill-plate"]')];
+      expect(before.length, `${where}: the players stand on the table`).toBe(2 * seats);
+      await toggle();
+      const [panel] = await boxes(page, '[data-testid="score-pill-plate"]');
+      expect(panel.height, `${where}: the standings never opened`).toBeGreaterThan(rest.height + TOLERANCE);
+      expect(panel.x + panel.width <= size.width && panel.y + panel.height <= size.height, `${where}: the standings ${JSON.stringify(panel)} on the glass`).toBe(true);
+      expect(await rowsUnder(page), `${where}: the standings are covered`).toEqual([]);
+      await toggle();
+      expect(await podium(), `${where}: the players, once the standings close`).toEqual(before);
+      expect(await boxes(page, '[data-testid="score-pill-plate"]'), `${where}: the score, once they close`).toEqual([rest]);
+    }
+  });
+
 test("a last card's badge stands beside the seat's name, clear of it and of the medal", async ({ page, baseURL }) => {
   test.setTimeout(2 * 60_000);
   await page.setViewportSize(PHONES[0]);

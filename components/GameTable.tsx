@@ -1328,6 +1328,9 @@ export function GameTable({
           </A11yVeil>
         </Animated.View>
 
+        {/* Before the score in the tree, on its layer: the open standings lie over the players. */}
+        {podium && <RoundPodium podium={podium} seats={layout.seats} watched={watched?.at} clock={roundEnding.clock} veil={behindVeil} />}
+
         {pillStandings && matchScore && (pillDrawn || roomUp) && (
           <Animated.View {...behindVeil} testID="score-pill-layer" pointerEvents="box-none" style={[styles.pillLayer, greyStyle, standing]}>
             {pillDrawn && (
@@ -1398,8 +1401,6 @@ export function GameTable({
             veil={behindVeil}
           />
         )}
-
-        {podium && <RoundPodium podium={podium} seats={layout.seats} watched={watched?.at} clock={roundEnding.clock} veil={behindVeil} />}
 
         {resultOnTable && !spectating && (
           <View {...behindVeil} pointerEvents="box-none" style={[styles.voteSpot, styles.resultSpot, { left: layout.buttons.gioca.x, top: layout.buttons.gioca.y }]}>
