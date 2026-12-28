@@ -154,7 +154,6 @@ describe('a pass that stands until the trick ends', () => {
     await pressPassa();
     expect(pressed()).toBe(true);
     expect(key().props.accessibilityLabel).toBe(t('gameTable.passA11yStanding'));
-    expect(screen.getByTestId('btn-passa-stands', hidden)).toBeTruthy();
     await wait(2 * BOT_THINK_MS);
     expect(onPass).not.toHaveBeenCalled();
 
@@ -167,6 +166,17 @@ describe('a pass that stands until the trick ends', () => {
     await r.rerender(tableOf({ ...MINE }, onPass));
     await wait(3 * BOT_THINK_MS);
     expect(onPass).toHaveBeenCalledTimes(1);
+    await r.unmount();
+  });
+
+  it('says on the key how long it stands, offered and armed, to a hand that could answer too', async () => {
+    const r = await render(tableOf({ ...THEIRS, lastPlayedCombination: { ...single(card('4', 'hearts')), strength: 1 } }, () => {}));
+    const words = () => within(key()).queryByText(t('gameTable.passStands'), hidden);
+    expect(pressed()).toBe(false);
+    expect(words()).toBeTruthy();
+    await pressPassa();
+    expect(pressed()).toBe(true);
+    expect(words()).toBeTruthy();
     await r.unmount();
   });
 

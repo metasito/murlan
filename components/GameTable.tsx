@@ -584,9 +584,7 @@ export function GameTable({
     }),
     [sortedHand, lastPlayedCombination, openingCard, isMyTurn, isFinished]
   );
-  const passOffered = canPass || passStands.offered;
-  const nothingAnswers = React.useMemo(() => passOffered && !canBeatPileOf({ ...facts, isMyTurn: true }), [passOffered, facts]);
-  const onlyPass = canPass && nothingAnswers;
+  const onlyPass = React.useMemo(() => canPass && !canBeatPileOf(facts), [canPass, facts]);
   const passed = usePassedSeats(
     gameState.currentTurnIndex,
     gameState.lastPlayedBy,
@@ -1539,7 +1537,7 @@ export function GameTable({
                     <PassaButton
                       canPass={canPass}
                       answers={passKey !== "idle" || passaUp}
-                      onlyMove={nothingAnswers}
+                      onlyMove={onlyPass}
                       standing={passStands.armed ? "armed" : passStands.offered ? "offered" : null}
                       flashStyle={passaFlashStyle}
                       rejectX={passaRejectX}
