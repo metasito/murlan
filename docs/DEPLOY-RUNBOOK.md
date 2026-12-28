@@ -431,7 +431,7 @@ builds web + server on the manifest's Node; the image holds only what
   playing peaked at 315 MB. Under 256 MB the default heap limit is the whole container.
 - **No heap flags.** `--max-old-space-size-percentage=50` is the default up to 2 GB, and the heap never
   passed 106 MB. `--max-semi-space-size` at 16 and 32 MB cut collection from 4.5% of the time to 3.0%
-  and 2.2%, tripled and quadrupled the median pause (3.5 to 10 and 15 ms), held 25–80 MB more, and
+  and 2.2%, took the median pause from 3.5 to 10 and 15 ms, held 25–80 MB more, and
   moved neither the CPU per move nor the ack p99.
 - **Postgres directly, not through a transaction-mode pooler.** A table's ownership is a session
   advisory lock, the pools set session options at connect, and the write each move makes is a named

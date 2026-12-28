@@ -129,7 +129,7 @@ test("a page is the server's while it answers, and the kept one when it is gone,
   assert.equal(await w.ask({ path: "/", mode: "navigate" }), SHELL);
   w.net.answer = offline;
   assert.equal(await w.ask({ path: "/lobby", mode: "navigate" }), SHELL);
-  w.net.answer = () => new Promise((late) => setTimeout(() => late(new Response("late")), 50));
+  w.net.answer = () => new Promise((late) => setImmediate(() => setImmediate(() => late(new Response("late")))));
   assert.equal(await w.ask({ path: "/", mode: "navigate" }), SHELL);
 });
 

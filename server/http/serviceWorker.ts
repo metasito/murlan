@@ -22,7 +22,7 @@ self.addEventListener("activate", (event) => event.waitUntil((async () => {
  * What `/sw.js` answers: `public/sw.js` behind the list of this build's files, or the script that
  * removes it where the deploy sets `WEB_SERVICE_WORKER=off`. Null for a build that has no worker.
  */
-export function workerScript(distPath: string, shell: string): string | null {
+export function workerScript(distPath: string, page: string): string | null {
   if (process.env.WEB_SERVICE_WORKER === "off") return RETIRED;
   const source = path.join(distPath, "sw.js");
   if (!existsSync(source)) return null;
@@ -32,9 +32,9 @@ export function workerScript(distPath: string, shell: string): string | null {
     .map((entry) => `/${path.relative(distPath, path.join(entry.parentPath, entry.name)).split(path.sep).join("/")}`)
     .sort();
   const files = all.filter((file) => CONTENT_HASHED.test(file));
-  const first = files.filter((file) => shell.includes(file));
+  const first = files.filter((file) => page.includes(file));
   const build = {
-    version: createHash("sha256").update(worker).update(shell).update(all.join()).digest("hex").slice(0, 16),
+    version: createHash("sha256").update(worker).update(page).update(all.join()).digest("hex").slice(0, 16),
     first,
     play: files.filter((file) => !first.includes(file) && (file.endsWith(".js") || CARDS.test(file))),
     fixed: all.filter((file) => !CONTENT_HASHED.test(file) && OPENING.test(file)),
