@@ -13,7 +13,9 @@ jest.mock('expo-router', () => ({
 import AuthScreen from '@/app/auth';
 import { useBanner } from '@/context/NotificationContext';
 import { getApiUrl } from '@/lib/query-client';
-import { en as locale } from '@/locales/en';
+import { en, en as locale } from '@/locales/en';
+import { it as it_ } from '@/locales/it';
+import { sq } from '@/locales/sq';
 import { renderApp } from './harness/renderApp';
 
 let opened: jest.SpiedFunction<typeof Linking.openURL>;
@@ -50,6 +52,14 @@ describe('the sign-up form', () => {
     const said = within(screen.getByTestId('consent')).getAllByText(/./, { includeHiddenElements: true });
     expect(said.map((words) => words.props.children).join('')).toBe(locale['legal.agreeOnRegister']);
     await view.unmount();
+  });
+
+  it('names both pages where there is room for few words, in every language', () => {
+    for (const words of [en, it_, sq]) {
+      const [terms, privacy] = [words['legal.termsShort'], words['legal.privacyShort']].map((name) => words['legal.agreeOnRegisterShort'].indexOf(name));
+      expect(terms).toBeGreaterThan(0);
+      expect(privacy).toBeGreaterThan(terms!);
+    }
   });
 
   for (const [label, path] of [

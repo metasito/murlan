@@ -1,13 +1,14 @@
 import React, { useState, useRef, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View, type TextInputInstance, type TextStyle } from "react-native";
+import { Pressable, StyleSheet, Text, View, type TextInputInstance } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { AccountPage, PasswordField } from "@/components/AccountPage";
 import { CardTold, type Said } from "@/components/CardTold";
 import { useAuth } from "@/context/AuthContext";
-import { Font, FontSize, Menu, pressDim, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Font, FontSize, Menu, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { EmailInput, FieldInput, FormField, FormLink } from "@/components/FormField";
 import { Track } from "@/components/parts/Track";
 import { MenuButton } from "@/components/MenuButton";
+import { useFontScale } from "@/lib/device/orientation";
 import { useTranslation } from "@/lib/i18n";
 import { useFormErrors } from "@/lib/useFormErrors";
 import { a11yHidden, a11yInvalid, useA11yHint } from "@/lib/a11y";
@@ -19,45 +20,43 @@ import { USERNAME_MAX, USERNAME_MIN, usernameProblem } from "@/shared/username";
 
 const CONSENT = { line: 16, letter: 0.435 };
 const consentWide = (words: string) => words.length * CONSENT.letter * FontSize.sm;
+/** What a line of the sentence lacks of a finger's height on either side, taken back from what is there. */
+const REACH = (TOUCH_TARGET_MIN - CONSENT.line) / 2;
 
-/** What creating an account agrees to, over the two pages its sentence names: each opens from its own name, and is a finger tall. */
+/** What creating an account agrees to, over the two pages its sentence names, in fewer words where the room is narrow: each opens from its own name, and is a finger tall. */
 function useConsent(): (w: number) => { h: number; node: ReactNode } {
   const { t } = useTranslation();
   const openLegalPage = useOpenLegalPage();
-  const pages = [["terms", t("legal.terms")], ["privacy", t("legal.privacyPolicy")]] as const;
-  const [before = "", between = "", after = ""] = pages.reduce<string[]>((parts, [, name]) => [...parts.slice(0, -1), ...parts[parts.length - 1]!.split(name)], [t("legal.agreeOnRegister")]);
+  const large = useFontScale() > 1;
+  const said = (sentence: string, terms: string, privacy: string) => {
+    const [before = "", rest = ""] = sentence.split(terms);
+    const [between = "", after = ""] = rest.split(privacy);
+    return { before, terms, between, privacy, after, wide: Math.max(consentWide(before.trim()), consentWide(rest) + consentWide(terms)) };
+  };
+  const whole = said(t("legal.agreeOnRegister"), t("legal.terms"), t("legal.privacyPolicy"));
+  const short = said(t("legal.agreeOnRegisterShort"), t("legal.termsShort"), t("legal.privacyShort"));
   return (w) => {
-    const oneLine = consentWide(pages[0][1] + between + pages[1][1] + after) <= w;
-    // What each name lacks of a finger's height, taken back from the line over it.
-    const reach = (TOUCH_TARGET_MIN - (oneLine ? 1 : 2) * CONSENT.line) / 2;
-    const lastLine: TextStyle | false = !oneLine && { alignSelf: "flex-end", marginBottom: reach };
-    const link = ([page, name]: (typeof pages)[number]) => (
-      <Pressable onPress={() => void openLegalPage(page)} accessibilityRole="link" accessibilityLabel={name} style={pressDim(styles.link)}>
-        <Text style={[styles.consentWords, styles.linkWords]} {...a11yHidden()}>{oneLine ? name : halved(name)}</Text>
+    const { before, terms, between, privacy, after } = whole.wide <= w ? whole : short;
+    const link = (page: "terms" | "privacy", name: string) => (
+      <Pressable onPress={() => void openLegalPage(page)} accessibilityRole="link" accessibilityLabel={t(page === "terms" ? "legal.terms" : "legal.privacyPolicy")} style={pressDim(styles.link)}>
+        <Text style={[styles.consentWords, styles.linkWords]} {...a11yHidden()}>{name}</Text>
       </Pressable>
     );
     return {
-      h: Math.ceil(consentWide(before.trim()) / w) * CONSENT.line - reach + TOUCH_TARGET_MIN,
+      h: 2 * CONSENT.line + REACH,
       node: (
         <View testID="consent">
           <Text style={styles.consentWords}>{before}</Text>
-          <View style={[styles.pages, { marginTop: -reach }]}>
-            {link(pages[0])}
-            <Text style={[styles.consentWords, lastLine]}>{between}</Text>
-            {link(pages[1])}
-            {(oneLine || after !== ".") && <Text style={[styles.consentWords, lastLine]}>{after}</Text>}
+          <View style={[styles.pages, large && styles.wraps]}>
+            {link("terms", terms)}
+            <Text style={styles.consentWords}>{between}</Text>
+            {link("privacy", privacy)}
+            <Text style={styles.consentWords}>{after}</Text>
           </View>
         </View>
       ),
     };
   };
-}
-
-/** Over two lines, broken at the space nearest the middle: words that break by themselves keep the width of one line. */
-function halved(name: string): string {
-  const spaces = [...name.matchAll(/ /g)].map(({ index }) => index);
-  const at = spaces.sort((a, b) => Math.abs(a - name.length / 2) - Math.abs(b - name.length / 2))[0];
-  return at === undefined ? name : `${name.slice(0, at)}\n${name.slice(at + 1)}`;
 }
 
 type Tab = "login" | "register";
@@ -256,8 +255,10 @@ export function AuthScreen() {
 }
 
 const styles = StyleSheet.create({
-  pages: { flexDirection: "row", alignItems: "center" },
-  consentWords: { ...Type.body, lineHeight: CONSENT.line, color: Menu.line },
-  link: { minHeight: TOUCH_TARGET_MIN, minWidth: TOUCH_TARGET_MIN, flexShrink: 1, justifyContent: "center" },
+  pages: { flexDirection: "row", alignItems: "center", marginVertical: -REACH },
+  wraps: { flexWrap: "wrap" },
+  consentWords: { flexShrink: 0, ...Type.body, lineHeight: CONSENT.line, color: Menu.line },
+  /** Pressed a little beside its words too, which stand where the sentence has them. */
+  link: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN, justifyContent: "center", paddingHorizontal: Spacing.sm, marginHorizontal: -Spacing.sm },
   linkWords: { fontFamily: Font.textStrong, fontSize: FontSize.sm, color: Menu.words, textDecorationLine: "underline" },
 });

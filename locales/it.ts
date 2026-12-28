@@ -275,6 +275,7 @@ export const it: Record<keyof typeof en, string> = {
   "legal.openFailedTitle": "Impossibile aprire la pagina",
   "legal.openFailedBody": "Nessun browser l'ha aperta. Riprova tra un momento.",
   "legal.agreeOnRegister": "Creando un account accetti Termini d'uso e Informativa sulla privacy.",
+  "legal.agreeOnRegisterShort": "Creando un account accetti Termini e Privacy.",
 
   // ----------------------------------------------------------------- home.*
   "brand.logoLabel": "Murlan Royale",
