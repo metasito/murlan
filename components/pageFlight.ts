@@ -29,10 +29,15 @@ interface Place {
   leave?: (then: () => void) => void;
   /** Whether it is what is looked at: a table lies over a page without standing here. */
   inFront: () => boolean;
+  /** A page's own screen, which its waiting stands in before it. */
+  screen?: Navigation;
 }
 
 const places: Place[] = [];
 const front = (): Place | undefined => places[places.length - 1];
+
+/** What a page of `screen` is opened from: never its own waiting, which it takes the place of. */
+const openedBy = (screen: Navigation | undefined): Place | undefined => places.findLast((place) => !screen || place.screen !== screen);
 
 function stand(place: Place): () => void {
   places.push(place);
@@ -154,12 +159,13 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
   const above = useContext(NavigationContext);
   const [navigation] = useState(() => above);
   const seen = useInFront();
-  const [stands] = useState(() => reduceMotion || front() === undefined);
+  const openedFrom = () => openedBy(modal ? undefined : above);
+  const [stands] = useState(() => reduceMotion || openedFrom() === undefined);
   const own = { clock: useOwnedValue(stands ? CAMERA_MS.in : 0), heading: useOwnedValue<1 | -1>(1), to: useOwnedValue<Bound>("page") };
   const passing = { clock: useOwnedValue(0), heading: useOwnedValue<1 | -1>(1), to: useOwnedValue<Bound>("page") };
   const [arrival] = useState<Flight>(() => own);
   const [departure] = useState<Flight>(() => passing);
-  const [mode] = useState(() => named ?? front()?.mode() ?? NEUTRAL_ROOM);
+  const [mode] = useState(() => named ?? openedFrom()?.mode() ?? NEUTRAL_ROOM);
   // A page that replaces another never sees that one: which it is over is known only once it is there itself.
   const over = WEB || modal;
   /** Where what brought it was pressed, which its one card comes up from. */
@@ -218,7 +224,7 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
       });
     };
 
-    const place: Place = { mode: () => mode, flight: departure, leave: past ? leave : undefined, inFront: isInFront(navigation) };
+    const place: Place = { mode: () => mode, flight: departure, leave: past ? leave : undefined, inFront: isInFront(navigation), screen: modal ? undefined : navigation };
     const go = stand(place);
 
     if (!under || calm.current) rest(arrival, CAMERA_MS.in);

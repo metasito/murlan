@@ -40,7 +40,7 @@ const PLACES = [1, 0.62, 0.3] as const;
 /** On its way: the page's own sunk places at once (`children`, or a list's), and where it takes long a card turning over in their middle. */
 export function LoadingBlock({ label, children }: { label: string; children?: React.ReactNode }) {
   return (
-    <View style={styles.loading} {...a11yGroup(label)} accessibilityRole="progressbar">
+    <View style={styles.loading} {...a11yGroup(label)} role="progressbar">
       {children ?? PLACES.map((opacity) => <View key={opacity} style={[styles.place, { opacity }]} />)}
       <View style={styles.turning}><TurningCard after={Motion.duration.reveal} /></View>
     </View>
