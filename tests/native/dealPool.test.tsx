@@ -68,9 +68,9 @@ describe('the deal flies on a pool of backs', () => {
   });
 
   it.each([
-    [2, 14, 7],
-    [3, 36, 13],
-    [4, 40, 19],
+    [2, 14, 6],
+    [3, 36, 14],
+    [4, 40, 18],
   ])('draws %i players’ %i legs with as many backs as are ever in the air at once, %i on the 844 × 390 table', async (seats, legCount, pool) => {
     const view = await render(table(freshDeal(seats)));
     const legs = slotted().calls.at(-1)![0];
@@ -125,7 +125,7 @@ describe('the deal flies on a pool of backs', () => {
     const onLanded = jest.fn();
     mockFrameCallbacks.length = 0;
     const view = await render(
-      <DealFlights cards={legs} scale={1} clock={clock} startMs={100} endMs={endMs} onStarted={() => {}} onLanded={onLanded} />
+      <DealFlights cards={legs} scale={1} pace={makeMutable(1)} heard={[]} onHeard={() => {}} clock={clock} startMs={100} endMs={endMs} onStarted={() => {}} onLanded={onLanded} />
     );
     expect(backs()).toHaveLength(slots.length);
     expect(slots.length * 2).toBeLessThanOrEqual(legs.length);

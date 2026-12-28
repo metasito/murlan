@@ -7,7 +7,6 @@ import React, { useEffect, useState } from "react";
 import { Modal, StyleSheet } from "react-native";
 import Animated, { useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { InPageModal } from "@/components/pageLayer";
 import { PressBeside } from "@/components/PressBeside";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { a11yHidden } from "@/lib/a11y";
@@ -21,7 +20,6 @@ const ROOT = "modal-orientation-root";
 export function AppModal({
   visible = true,
   animation = "fade",
-  page = false,
   onRequestClose,
   onDismiss,
   onBackdropPress,
@@ -34,8 +32,6 @@ export function AppModal({
    * that arrives from an edge; everything else fades.
    */
   animation?: "fade" | "slide" | "none";
-  /** Holds a whole page (components/MenuLayout.tsx) rather than a card over one. */
-  page?: boolean;
   /**
    * Escape and the Android back gesture. Pass a no-op where there is nothing
    * to close to — omitting it makes a Modal swallow both silently.
@@ -45,7 +41,7 @@ export function AppModal({
   onDismiss?: () => void;
   /**
    * A press outside the dialog's card. Every full-size view between this and the card is
-   * `pointerEvents="box-none"`, or it takes the press; a page passes it on as its frame's `onBeside`. Omitted: only the card's own controls close it.
+   * `pointerEvents="box-none"`, or it takes the press. Omitted: only the card's own controls close it.
    */
   onBackdropPress?: () => void;
   accessibilityLabel: string;
@@ -91,12 +87,10 @@ export function AppModal({
     >
       <OrientationProvider testID={ROOT}>
         <TakesFocus open={visible} />
-        {!page && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ground, fades && dark]} {...a11yHidden()} />}
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ground, fades && dark]} {...a11yHidden()} />
         <Animated.View pointerEvents={leaving ? "none" : "box-none"} style={[styles.fill, fades && held]} {...a11yHidden(leaving)}>
         {onBackdropPress && <PressBeside testID="modal-backdrop" onPress={onBackdropPress} />}
-        <InPageModal.Provider value={page}>
-          <WindowZoom page>{children}</WindowZoom>
-        </InPageModal.Provider>
+        <WindowZoom page>{children}</WindowZoom>
         </Animated.View>
       </OrientationProvider>
     </Modal>

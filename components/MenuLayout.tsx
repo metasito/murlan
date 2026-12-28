@@ -45,7 +45,7 @@ interface MenuFrameProps {
    * brings its own avoidance, and this one would move the screen behind it.
    */
   avoidsKeyboard?: boolean;
-  /** In a modal, with `open`: a press on what the scroller covers beside the page. */
+  /** With `open`: a press on what the scroller covers beside the page. */
   onBeside?: () => void;
   /** The end is near, for a page that has more to draw. */
   onNear?: () => void;

@@ -6,10 +6,9 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 
 let mockAsked: { view?: string } = {};
-const mockReplace = jest.fn();
+const mockPush = jest.fn<(...to: unknown[]) => void>();
 jest.mock('expo-router', () => ({
-  router: { back: jest.fn(), push: jest.fn(), replace: jest.fn() },
-  useRouter: () => ({ back: jest.fn(), push: jest.fn(), replace: mockReplace }),
+  router: { back: jest.fn(), push: (...to: unknown[]) => mockPush(...to), replace: jest.fn() },
   useLocalSearchParams: () => mockAsked,
   useIsFocused: () => true,
   useNavigation: () => ({ addListener: () => () => {}, isFocused: () => true }),
@@ -36,6 +35,20 @@ const { shown, BannerLog } = bannerLog();
 let user: AuthUser = { id: 'u1', username: 'Ana' };
 
 const ProfileScreen = require('@/app/profile').default as React.ComponentType;
+const SettingsPage = require('@/app/settings').default as React.ComponentType;
+/** The profile, and the settings over it once they are asked for. */
+function Screens() {
+  const [settings, setSettings] = React.useState(false);
+  React.useEffect(() => {
+    mockPush.mockImplementation((to) => {
+      const { pathname, params } = to as { pathname?: string; params?: typeof mockAsked };
+      if (pathname !== '/settings') return;
+      mockAsked = params ?? {};
+      setSettings(true);
+    });
+  }, []);
+  return <><ProfileScreen />{settings && <SettingsPage />}</>;
+}
 
 const t = (key: string, params?: TranslationParams) =>
   translate(DEFAULT_LOCALE, key as TranslationKey, params);
@@ -84,7 +97,7 @@ async function show(history: unknown[], roundsPlayed = history.length) {
   const view = await renderApp(
     <>
       <BannerLog />
-      <ProfileScreen />
+      <Screens />
     </>,
     { user }
   );
@@ -108,9 +121,8 @@ describe('the profile trend panels', () => {
     const view = await show([match('a', 1, 1), match('b', 2, 3), match('c', 3, 2)]);
     // The sample is named rather than implied — three matches is three, not "recent".
     expect(view.getByText(t('profile.formSampleNote_other', { count: 3 }), { includeHiddenElements: true })).toBeTruthy();
-    const { router } = require('expo-router') as { router: { push: jest.Mock } };
     await fireEvent.press(view.getByTestId('profile-known'));
-    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/profile', params: { view: 'numbers' } });
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/profile', params: { view: 'numbers' } });
     await view.unmount();
     mockAsked = { view: 'numbers' };
     const numbers = await show([match('a', 1, 1), match('b', 2, 3), match('c', 3, 2)]);
@@ -173,12 +185,11 @@ describe('a medal', () => {
 
 describe('the account controls', () => {
   it('leads from the settings it opens to how the game is played', async () => {
-    const { router } = require('expo-router') as { router: { push: jest.Mock } };
     const view = await show([match('m1', 0, 1)]);
     await openAccount(view);
     await fireEvent.press(view.getByRole('tab', { name: t('settings.viewHelp') }));
     await fireEvent.press(view.getByTestId('home-how-to-play'));
-    expect(router.push).toHaveBeenLastCalledWith('/rules');
+    expect(mockPush).toHaveBeenLastCalledWith('/rules', { inTransition: true });
     await view.unmount();
   });
 
@@ -264,7 +275,7 @@ describe('the account controls', () => {
     await act(async () => {
       fireEvent.press(view.getByTestId('confirm-accept', { includeHiddenElements: true }));
     });
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/auth'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/auth', { inTransition: true }));
     expect(shown.map(({ title }) => title)).toContain(t('settings.deletedTitle'));
     await view.unmount();
   });

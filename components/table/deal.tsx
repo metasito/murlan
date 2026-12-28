@@ -10,14 +10,14 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import { CardView } from "@/components/CardView";
 import { BACK_SCALE, CARD_BACK_H, CARD_BACK_W, cardRadius } from "@/components/cardFaceModel";
-import { cardShadow, Enamel, Layer } from "@/lib/theme";
+import { cardShadow, Enamel, Layer, Motion } from "@/lib/theme";
 import { withdraw } from "@/lib/device/feedback";
 import { useDuring } from "@/lib/motion";
 import type { Card } from "@/lib/game/gameEngine";
 import { handCountOf } from "@/shared/protocol";
 import type { Seating, TableLayout } from "@/components/tableLayout";
 import type { HandDeal } from "@/components/table/hand";
-import { DEAL_GATE_OFFSET_MS, dealArrivalsMs, dealEndMs, dealFelt } from "@/lib/timeline/dealTimeline";
+import { DEAL_GATE_OFFSET_MS, dealArrivalsMs, dealEndMs, dealOpensMs } from "@/lib/timeline/dealTimeline";
 import { armGateWatchdog, gateForced } from "@/components/table/gateForced";
 import { dealLegs, dealSlotOf, dealSlots, legAt, type DealLeg } from "@/components/table/dealSlots";
 import { dealFlight, dealPose, packPose } from "@/components/table/dealPose";
@@ -40,7 +40,20 @@ interface Deal {
   counts: number[];
   legs: DealLeg[];
   clock: SharedValue<number>;
+  pace: SharedValue<number>;
   landed: boolean;
+}
+
+/** One sound of a deal: a round of cards down on the cloth, `felt` or not, or the hand fanning open. */
+export interface DealSound { at: number; fans: boolean; gain: number; felt: boolean }
+
+/** Each round is a little quieter than the one before it. */
+const QUIETER = 0.4;
+const FELT_EVERY = 4;
+function dealHeard(rounds: number, offsetMs: number): DealSound[] {
+  if (rounds === 0) return [];
+  const cards = dealArrivalsMs(rounds, offsetMs, null, rounds).map((at, i) => ({ at, fans: false, gain: 1 - (QUIETER * i) / rounds, felt: (i + 1) % FELT_EVERY === 0 }));
+  return [...cards, { at: dealOpensMs(rounds, offsetMs), fans: true, gain: 1, felt: true }];
 }
 
 /**
@@ -73,17 +86,22 @@ export function useDeal({
   clock: SharedValue<number>;
   startMs: number;
   endMs: number;
-  /** When the viewer feels a card come in, from the first one's start. */
-  feltMs: readonly number[];
+  /** How fast the clock runs. */
+  pace: SharedValue<number>;
+  /** What is heard of it, each at its time on the clock. */
+  heard: readonly DealSound[];
+  /** Runs what is left of the deal at once, silently but for its end: the viewer wants to play. */
+  hurry: () => void;
   onLanded: () => void;
 } {
   const { players, viewerSeat } = seating;
   const newDeal = (key: number, offsetMs: number): Deal => {
     const timing = { key, offsetMs, counts: players.map(handCountOf) };
-    return { ...timing, legs: dealLegs(layout, seating, timing), clock: makeMutable(-1), landed: false };
+    return { ...timing, legs: dealLegs(layout, seating, timing), clock: makeMutable(-1), pace: makeMutable(1), landed: false };
   };
   const [last, setLast] = useState<Deal | null>(() => (fresh ? newDeal(1, DEAL_GATE_OFFSET_MS) : null));
   const [idleClock] = useState(() => makeMutable(-1));
+  const [idlePace] = useState(() => makeMutable(1));
   const [dealtFresh, setDealtFresh] = useState(fresh);
   if (fresh !== dealtFresh) {
     setDealtFresh(fresh);
@@ -96,7 +114,7 @@ export function useDeal({
     () =>
       deal && !reduceMotion
         ? deal.counts.map((count, seat) => ({
-            at: dealArrivalsMs(count, deal.offsetMs, dealSlotOf(seat, viewerSeat, deal.counts.length)),
+            at: dealArrivalsMs(count, deal.offsetMs, dealSlotOf(seat, viewerSeat, deal.counts.length), Math.max(...deal.counts)),
             clock: deal.clock,
           }))
         : null,
@@ -112,19 +130,23 @@ export function useDeal({
       onLanded();
     });
   }, [dealKey, reduceMotion, onLanded]);
-  const mine = last?.counts[viewerSeat] ?? 0;
-  const feltMs = useMemo(() => dealFelt(mine), [mine]);
+  const rounds = Math.max(0, ...(last?.counts ?? []));
+  const heard = useMemo(() => dealHeard(rounds, last?.offsetMs ?? 0), [rounds, last?.offsetMs]);
+  const pace = deal?.pace ?? idlePace;
+  const hurry = useCallback(() => pace.set(HURRIED), [pace]);
   const cards = deal && arrivals ? deal.legs : [];
   return {
     cards,
     arrivalsFor: (seat) => arrivals?.[seat],
-    hand: deal && arrivals ? { offsetMs: deal.offsetMs, clock: deal.clock, pile: pileFromHand(layout) } : undefined,
+    hand: deal && arrivals ? { offsetMs: deal.offsetMs, rounds, clock: deal.clock, pile: pileFromHand(layout) } : undefined,
     dealing: deal !== null,
     key: last?.key ?? 0,
     clock,
     startMs: last?.offsetMs ?? 0,
     endMs: last ? dealEndMs(last.counts, last.offsetMs) : 0,
-    feltMs,
+    heard,
+    pace,
+    hurry,
     onLanded,
   };
 }
@@ -157,17 +179,22 @@ function DealtBack({ legs, scale, clock }: { legs: readonly DealLeg[]; scale: nu
   );
 }
 
-/** What is still to be dealt, lying where the cards leave from: a body the height of the pack under its top card. */
-function DealPack({ scale, clock, startMs, lastLeavesMs }: { scale: number; clock: SharedValue<number>; startMs: number; lastLeavesMs: number }) {
+/** What is still to be dealt, lying where the cards leave from: a body the height of the pack under its top card, in two halves while it is shuffled. */
+function DealPack(props: Omit<Parameters<typeof HalfPack>[0], "side">) {
+  return ([-1, 1] as const).map((side) => <HalfPack key={side} side={side} {...props} />);
+}
+
+function HalfPack({ side, scale, clock, startMs, lastLeavesMs }: { side: -1 | 1; scale: number; clock: SharedValue<number>; startMs: number; lastLeavesMs: number }) {
   const w = CARD_BACK_W(scale * BACK_SCALE);
   const h = CARD_BACK_H(scale * BACK_SCALE);
   const lies = useAnimatedStyle(() => {
-    const { opacity, scale: near } = packPose(clock.value, startMs, lastLeavesMs);
-    return { opacity, transform: [...evenly(near)] };
+    const { opacity, scale: near, half, turn } = packPose(clock.value, startMs, lastLeavesMs);
+    // Whole again, the pack is the one on top.
+    return { opacity: side < 0 && half === 0 ? 0 : opacity, transform: [{ translateX: side * half * w }, { rotate: `${side * turn}deg` }, ...evenly(near)] };
   });
   const top = useAnimatedStyle(() => ({ transform: [{ translateY: -h * packPose(clock.value, startMs, lastLeavesMs).tall }] }));
   return (
-    <Animated.View testID="deal-pack" style={[dealStyles.back, { width: w, height: h }, lies]}>
+    <Animated.View testID={side < 0 ? "deal-pack-half" : "deal-pack"} style={[dealStyles.back, { width: w, height: h }, lies]}>
       <View style={[StyleSheet.absoluteFill, dealStyles.body, cardShadow("lifted"), { borderRadius: cardRadius(w) }]} />
       <Animated.View style={top}>
         <CardView card={BACK} faceDown scale={scale * BACK_SCALE} />
@@ -176,7 +203,11 @@ function DealPack({ scale, clock, startMs, lastLeavesMs }: { scale: number; cloc
   );
 }
 
-function dealStepper(clock: SharedValue<number>, origin: SharedValue<number>, startMs: number, endMs: number, after: SharedValue<number> | undefined, started: (at: number) => void, landed: () => void) {
+/** The clock makes up what a late frame lost by running this much faster. */
+const CATCH_UP = 1.35;
+const HURRIED = 5;
+
+function dealStepper({ clock, pace, heard, startMs, endMs, after }: Pick<DealRun, "clock" | "pace" | "heard" | "startMs" | "endMs" | "after">, { origin, sent }: { origin: SharedValue<number>; sent: SharedValue<number> }, started: (at: number) => void, sounds: (i: number, at: number) => void, landed: () => void) {
   return (frame: FrameInfo) => {
     "worklet";
     if (after && after.value === 0) return true;
@@ -191,7 +222,14 @@ function dealStepper(clock: SharedValue<number>, origin: SharedValue<number>, st
       origin.value = frame.timestamp;
       scheduleOnRN(started, frame.timestamp + startMs);
     }
-    clock.value = frame.timestamp - origin.value;
+    const behind = frame.timestamp - origin.value - clock.value;
+    const span = Math.min(frame.timeSincePreviousFrame ?? 0, Motion.deal.step);
+    clock.value = pace.value > 1 ? clock.value + span * pace.value : clock.value < 0 ? 0 : clock.value + Math.min(behind, span * CATCH_UP);
+    while (sent.value < heard.length && heard[sent.value].at <= clock.value + Motion.deal.ahead) {
+      const sound = heard[sent.value];
+      if (sound.fans || pace.value === 1) scheduleOnRN(sounds, sent.value, frame.timestamp + Math.max(0, sound.at - clock.value));
+      sent.value += 1;
+    }
     if (clock.value >= endMs) {
       scheduleOnRN(landed);
       return false;
@@ -200,13 +238,7 @@ function dealStepper(clock: SharedValue<number>, origin: SharedValue<number>, st
   };
 }
 
-/**
- * The opponents' hands leaving the pile, round-robin, all on the deal's one clock, drawn by as
- * few backs as legs are ever in the air at once. On its first frame it reports `onStarted(at)`,
- * when the first card will leave in `performance.now()` ms, so the cue is sent ahead; `onLanded`
- * when the last lands, and its frame callback goes idle.
- */
-export function DealFlights({ cards, scale, clock, startMs, endMs, after, onStarted, onLanded }: {
+interface DealRun {
   cards: readonly DealLeg[];
   scale: number;
   clock: SharedValue<number>;
@@ -214,11 +246,25 @@ export function DealFlights({ cards, scale, clock, startMs, endMs, after, onStar
   endMs: number;
   /** It begins once this has left 0. */
   after?: SharedValue<number>;
+  pace: SharedValue<number>;
+  heard: readonly DealSound[];
   onStarted: (at: number) => void;
+  onHeard: (sound: DealSound, at: number) => void;
   onLanded: () => void;
-}) {
+}
+
+/**
+ * The opponents' hands leaving the pile, round-robin, all on the deal's one clock, drawn by as
+ * few backs as legs are ever in the air at once. On its first frame it reports `onStarted(at)`,
+ * when the shuffle begins in `performance.now()` ms, so the cue is sent ahead; then `onHeard(sound, at)`
+ * just before each of `heard`, off the clock the cards move by, so that no stall parts them; `onLanded`
+ * when the hand lies open, and its frame callback goes idle.
+ */
+export function DealFlights({ cards, scale, onStarted, onHeard, onLanded, ...run }: DealRun) {
+  const { clock, startMs } = run;
   const origin = useSharedValue(-1);
-  const [step] = useState(() => dealStepper(clock, origin, startMs, endMs, after, onStarted, onLanded));
+  const sent = useSharedValue(0);
+  const [step] = useState(() => dealStepper(run, { origin, sent }, onStarted, (i, at) => onHeard(run.heard[i], at), onLanded));
   useDuring(step, true);
   useEffect(() => () => withdraw("deal"), []);
   const slots = useMemo(() => dealSlots(cards), [cards]);

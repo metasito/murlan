@@ -702,10 +702,14 @@ export const Motion = {
   // Gap between consecutive items in a run that should read as one gesture
   // (a hand being dealt) rather than as simultaneous appearance.
   stagger: {
-    deal: 42,
+    deal: 88,
   },
-  /** The lantern mockup's `dealRun`: the first card's lead, each opponent slot's gap, the felt's breath, the tail past the last round. */
-  deal: { lead: 40, seat: 10, tail: 320 },
+  /**
+   * A deal: the pack shuffled before its first card leaves, a card's glide, the gap between two seats as a share of the round's,
+   * the longest its rounds may take in all, how much slower than their mean they start and end, and the dealt hand fanning open. A sound of it is sent `ahead`, so that
+   * it is scheduled and never late, and a frame that comes late moves the cards by `step` at most.
+   */
+  deal: { shuffle: 360, glide: 380, seat: 0.2, most: 1250, slow: 0.3, open: 300, ahead: 130, step: 40 },
   /** The lantern mockup's `play()` (ADR-0008): per card, and between cards; catch-up is its reconnect replay. */
   throw: { card: 380, stagger: 45, catchUpCard: 200, catchUpStagger: 20 },
   /**

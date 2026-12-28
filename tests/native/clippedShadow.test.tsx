@@ -3,18 +3,26 @@
 // children in the wrong place and the app stops with "Attempt to unmount a view which is mounted inside a different view"
 // (react-native#60140). One such view is enough and no renderer shows it, so what the app is made of is drawn here
 // and every host view of it held to the condition of `styleWouldClipOverflowInk` in RCTViewComponentView.mm.
+//
+// The second thing such a view hands on is a mask. One that clips to corners which are not all the same circle is cut by a
+// `layer.mask`, `prepareForRecycle` leaves that on, and `invalidateLayer` turns back before it takes it off where the next view
+// has no size. A play on the pile stands in views of no size: with the mask of the light over the hand its cards were gone.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { handCardSize } from '@/components/cardFaceModel';
 import { CardView } from '@/components/CardView';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { GameTable } from '@/components/GameTable';
 import { Note } from '@/components/parts/Note';
 import { Depth } from '@/components/parts/Frame';
+import { layoutHandRow } from '@/components/handLayout';
 import { SettingsModal } from '@/components/SettingsModal';
+import { HandLight } from '@/components/table/handLight';
+import { litFan } from '@/components/table/handLightModel';
 import { GameSettingsSheet } from '@/components/table/settingsSheet';
 import { en } from '@/locales/en';
 import { aThreePlayed, state } from '../support/game';
@@ -23,6 +31,7 @@ import { queriesSettled, renderApp } from './harness/renderApp';
 import { room } from './harness/wire';
 import { route } from './mocks/http';
 import { touch } from './harness/touch';
+import { storeOf } from './tapHelpers';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismissTo: jest.fn(), canGoBack: () => true },
@@ -80,7 +89,7 @@ function madeBy(node: Node): string {
   return names.join(' in ');
 }
 
-/** Every view on screen that clips and has a shadow or an outline, by the components it is made in. */
+/** Every view on screen that clips and has a shadow or an outline, or clips by a mask, by the components it is made in. */
 function clippedShadows(): string[] {
   const views = screen.container.queryAll((node: Node) => node.type !== 'Image', { deep: true } as never);
   expect(views.length).toBeGreaterThan(1);
@@ -88,8 +97,17 @@ function clippedShadows(): string[] {
     const style = { ...StyleSheet.flatten(node.props.style), ...node.props.jestAnimatedStyle?.value } as Record<string, unknown>;
     const clips = /ScrollView/.test(node.type) || (style.overflow !== undefined && style.overflow !== 'visible');
     const inks = (!!style.boxShadow && style.boxShadow !== 'none') || !!style.outlineWidth;
-    return clips && inks ? [`<${node.type} testID="${node.props.testID ?? ''}"> in ${madeBy(node)}`] : [];
+    return clips && (inks || isMasked(style)) ? [`<${node.type} testID="${node.props.testID ?? ''}"> in ${madeBy(node)}`] : [];
   });
+}
+
+/** Whether iOS cuts what a view of this style holds by a mask: its corners are not all one circle. */
+function isMasked(style: Record<string, unknown>): boolean {
+  const { width, height, borderRadius = 0 } = style;
+  const own = Object.keys(style).filter((key) => /^border.+Radius$/.test(key)).map((key) => style[key]);
+  // With all four given, `borderRadius` is that of none.
+  const corners = own.length < 4 ? [borderRadius, ...own] : own;
+  return corners.some((r) => r !== corners[0]) || (String(corners[0]).endsWith('%') && (width === undefined || width !== height));
 }
 
 const METRICS = { frame: { x: 0, y: 0, width: 852, height: 393 }, insets: { top: 0, left: 47, right: 34, bottom: 0 } };
@@ -104,8 +122,11 @@ describe('the check itself', () => {
     ['in one style', <View key="v" style={[{ overflow: 'hidden' }, [{ boxShadow: '0px 1px 2px #000000' }]]} />, 1],
     ['half of it animated', <Moving key="v" />, 1],
     ['on what scrolls', <ScrollView key="v" style={{ boxShadow: '0px 1px 2px #000000' }} />, 1],
+    ['the clip and corners of two kinds', <View key="v" style={{ overflow: 'hidden', borderRadius: 4, borderTopLeftRadius: 8 }} />, 1],
+    ['the clip and corners that are no circle', <View key="v" style={{ overflow: 'hidden', borderRadius: '50%', width: 9, height: 4 }} />, 1],
+    ['the clip and four round corners', <View key="v" style={{ overflow: 'hidden', borderRadius: 4 }} />, 0],
     ['the clip inside', <View key="v" style={{ boxShadow: '0px 1px 2px #000000' }}><View style={{ overflow: 'hidden' }} /></View>, 0],
-  ])('sees both %s', async (_, view, found) => {
+  ])('sees %s', async (_, view, found) => {
     await render(<View><View />{view}</View>);
     expect(clippedShadows()).toHaveLength(found);
   });
@@ -168,7 +189,7 @@ describe('no view of these both clips and has a shadow or an outline', () => {
   });
 
   it.each([
-    ['the settings', () => <SettingsModal visible onClose={noop} onLeave={noop} />, () => screen.getByLabelText(en['settings.viewHelp'])],
+    ['the settings', () => <SettingsModal />, () => screen.getByLabelText(en['settings.viewHelp'])],
     ["the table's settings", () => <GameSettingsSheet rail={40} topPad={0} bottomPad={0} room={500} scale={1} onClose={noop} onExit={noop} />, () => screen.getAllByRole('adjustable')[0]],
     ['a question', () => <ConfirmDialog request={{ title: 'Leave?', body: 'The match is lost.', confirmLabel: 'Leave', cancelLabel: 'Stay', destructive: true, onConfirm: noop }} onClose={noop} />, () => screen.getByText('Leave?')],
     ['the notes', () => <>{(['done', 'failed', 'waiting'] as const).map((of) => <Note key={of} of={of} onDismiss={noop}>{of}</Note>)}</>, () => screen.getByText('failed')],
@@ -178,6 +199,20 @@ describe('no view of these both clips and has a shadow or an outline', () => {
     await setWindow(WINDOWS[0]);
     await renderApp(ui(), { user: ANA });
     expect(stands()).toBeTruthy();
+    expect(clippedShadows()).toEqual([]);
+  });
+
+  it("the lamp's light over the viewer's hand", async () => {
+    await setWindow(WINDOWS[0]);
+    const row = layoutHandRow({ ids: ['a', 'b', 'c', 'd'], size: handCardSize(1, true, false), roomW: 540, availW: 640, ceiling: 160, raise: 6 });
+    const Lit = ({ asked }: { asked: boolean }) => {
+      const left = useSharedValue(1);
+      const [store] = useState(() => storeOf());
+      return <HandLight fan={litFan(row, 6)} left={left} rise={undefined} asked={asked} near={asked} allowed store={store} lit outRef={useRef(null)} />;
+    };
+    const { rerender } = await render(<View><Lit asked={false} /></View>);
+    await rerender(<View><Lit asked /></View>);
+    expect(screen.getByTestId('hand-lamplight', HIDDEN)).toBeTruthy();
     expect(clippedShadows()).toEqual([]);
   });
 

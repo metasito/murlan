@@ -125,7 +125,7 @@ test("the opening leaves the logo where home draws it, a tap ends it at once, an
   await expect(opening).toHaveCount(0);
 });
 
-for (const [pressed, next] of [["home-rules", /\/rules/], ["home-hero", /\/lobby/], ["home-account-settings", /\/$/]] as const) {
+for (const [pressed, next] of [["home-rules", /\/rules/], ["home-hero", /\/lobby/], ["home-account-settings", /\/settings$/]] as const) {
   test(`a press on ${pressed} while the logo is still on its way takes the logo off what comes next`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.addInitScript((key) => window.localStorage.setItem(key, "1"), E2E_OPENING_KEY);

@@ -257,7 +257,7 @@ async function openDialog(page: Page, name: string) {
   }));
 }
 
-test("every menu dialog has a name, takes focus onto something a reader can see, and closes on its backdrop, or on its own way back where it is a whole page", async ({ page, baseURL }) => {
+test("every menu dialog has a name, takes focus onto something a reader can see, and closes on its backdrop", async ({ page, baseURL }) => {
   test.setTimeout(3 * 60_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page, baseURL!);
@@ -267,7 +267,6 @@ test("every menu dialog has a name, takes focus onto something a reader can see,
   );
   const press = (name: string) => page.getByRole("button", { name, exact: true }).locator("visible=true").first().click();
   const opened: [string, string, () => Promise<unknown>][] = [
-    ["/", copy["settings.title"], () => press(copy["home.settingsA11yLabel"])],
     ["/", copy["profile.changePasswordModalTitle"], async () => {
       await press(copy["home.settingsA11yLabel"]);
       await page.getByRole("tab", { name: copy["settings.viewAccount"], exact: true }).click();
@@ -282,25 +281,16 @@ test("every menu dialog has a name, takes focus onto something a reader can see,
   ];
   const found: Record<string, unknown> = {};
   const owed: Record<string, unknown> = {};
-  /** A whole page leaves nothing of the screen under it to press. */
-  const pages = new Map([[copy["settings.title"], copy["settings.closeA11yLabel"]]]);
   for (const [path, name, open] of opened) {
     await page.goto(`${baseURL}${path}`);
     await open();
     found[name] = await openDialog(page, name);
     owed[name] = { name, focusHidden: false };
-    const back = pages.get(name);
-    if (back) {
-      await press(back);
-      await expect(page.locator('[role="dialog"][aria-modal="true"]'), `${name} closes on its way back`).toHaveCount(0);
-      continue;
-    }
     await page.mouse.move(4, 4);
     await page.mouse.down();
     // A screen still arriving scrolls the document under the press, on its own time.
     await page.evaluate(() => document.dispatchEvent(new Event("scroll")));
     await page.mouse.up();
-    // The page it was opened from may be a dialog itself, and stays.
     await expect(page.getByRole("dialog", { name, exact: true }), `${name} closes on its backdrop`).toHaveCount(0);
   }
   expect(found).toEqual(owed);
@@ -349,7 +339,7 @@ test("by keyboard every stop on the menus is ringed, a screen takes focus as it 
   for (const [name, path, back, least] of [
     [copy["lobby.titleVsBot"], "/lobby", copy["common.back"], 5],
     [copy["home.customize"], "/profile", copy["common.back"], 3],
-    [copy["home.settingsA11yLabel"], "/", copy["settings.closeA11yLabel"], 5],
+    [copy["home.settingsA11yLabel"], "/settings", copy["settings.closeA11yLabel"], 5],
   ] as const) {
     await enter(name);
     await expect.poll(focused, `${name} takes focus`).toBe(back);
@@ -362,7 +352,7 @@ test("by keyboard every stop on the menus is ringed, a screen takes focus as it 
   }
   await enter(copy["home.settingsA11yLabel"]);
   await page.getByRole("tab", { name: copy["settings.viewHelp"] }).press("Enter");
-  await page.getByRole("dialog").getByRole("button", { name: copy["home.howToPlay"] }).press("Enter");
+  await page.getByRole("button", { name: copy["home.howToPlay"] }).locator("visible=true").last().press("Enter");
   await expect.poll(() => new URL(page.url()).pathname).toBe("/rules");
   await expect.poll(focused, "the rules take focus").toBe(copy["common.back"]);
   await page.keyboard.press("Escape");

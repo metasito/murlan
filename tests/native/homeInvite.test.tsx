@@ -4,12 +4,12 @@ import React from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 const mockPush = jest.fn();
+let mockFocused = true;
 jest.mock('expo-router', () => ({
   router: { push: (...args: unknown[]) => mockPush(...args), replace: jest.fn(), back: jest.fn() },
-  useIsFocused: () => true,
+  useIsFocused: () => mockFocused,
   useNavigation: () => ({ addListener: () => () => {}, isFocused: () => true }),
 }));
-jest.mock('@/components/SettingsModal', () => ({ SettingsModal: () => null }));
 
 import { keepWay } from '@/components/rooms/way';
 import HomeScreen from '@/app/index';
@@ -39,6 +39,7 @@ const mount = () =>
 
 beforeEach(async () => {
   mockPush.mockClear();
+  mockFocused = true;
   await setMotion('on');
 });
 
@@ -82,6 +83,9 @@ describe("a friend's invitation on home", () => {
     const r = await mount();
     await waitFor(() => expect(hero()).toBe(t('quickmatch.title')));
     await act(async () => fireEvent.press(screen.getByTestId('home-account-settings')));
+    expect(mockPush).toHaveBeenCalledWith('/settings', { inTransition: true });
+    mockFocused = false;
+    await r.rerender();
     route('GET', '/api/friends/invites', { body: [INVITE] });
     await r.socket().deliver('friend:invite', { from: 'Dita', roomCode: 'ABC123' });
 

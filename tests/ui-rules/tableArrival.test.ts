@@ -21,7 +21,7 @@ test("a table takes the room it came out of once, and only a room that has just 
 });
 
 test("everyone starts in their portrait, turns over once half way, and sits at their own place before the first card lands", () => {
-  const seated = DEAL_GATE_OFFSET_MS + dealLeaveMs(0, 0) + DEAL_FLIGHT_MS;
+  const seated = DEAL_GATE_OFFSET_MS + dealLeaveMs(0, 0, 14) + DEAL_FLIGHT_MS;
   for (const sits of SITS) {
     const first = seatPose(0, sits, FROM, TO);
     assert.deepEqual([first.dx, first.portrait, first.turn, first.seated], [FROM.x - TO.x, 1, 0, false]);

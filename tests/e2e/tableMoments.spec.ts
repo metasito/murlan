@@ -65,7 +65,7 @@ async function openFreshTable(page: Page, baseURL: string): Promise<EntryFrame[]
   const resume = page.getByRole("button", { name: "Riprendi partita" });
   await resume.waitFor({ state: "visible", timeout: 60_000 });
 
-  const windowMs = 3_000;
+  const windowMs = 4_500;
   await watchEntry(page, windowMs);
   await resume.click();
   return readEntry(page, windowMs);
@@ -82,7 +82,7 @@ test.describe("table entry", () => {
     );
     const dealt = traced.flatMap((f) => f.onsets.filter((o) => o === "moment:dealt").map(() => f.t));
     expect(dealt, "one landing per card in your hand").toHaveLength(SEAT_HAND);
-    expect(dealt.at(-1)! - dealt[0], "your cards land one after another, 42 ms apart").toBeGreaterThanOrEqual(
+    expect(dealt.at(-1)! - dealt[0], "your cards land one after another, a deal step apart on the whole").toBeGreaterThanOrEqual(
       (SEAT_HAND - 1) * Motion.stagger.deal - 2 * STEP_MS
     );
 

@@ -13,6 +13,7 @@ import { useTranslation } from "@/lib/i18n";
 import { useFormErrors } from "@/lib/useFormErrors";
 import { a11yHidden, a11yInvalid, useA11yHint } from "@/lib/a11y";
 import { authReasonFor, destinationAfterAuth } from "@/lib/authRedirect";
+import { leaveScreen } from "@/lib/goHome";
 import { useGuardedSubmit, useReturnFocuses } from "@/lib/useGuardedSubmit";
 import { useOpenLegalPage } from "@/components/useOpenLegalPage";
 import { PASSWORD_MIN } from "@/shared/passwordLength";
@@ -71,6 +72,8 @@ export function AuthScreen() {
   const { login, register, user } = useAuth();
   const params = useLocalSearchParams<{ notice?: string; next?: string }>();
   const afterAuth = destinationAfterAuth(params.next);
+  /** To what asked for an account, and otherwise back to where the player stood as they came to sign in. */
+  const done = () => (afterAuth === "/" ? leaveScreen() : router.replace(afterAuth as Parameters<typeof router.replace>[0]));
   const reason = authReasonFor(params.next);
   const [tab, setTab] = useState<Tab>("login");
   const [username, setUsername] = useState("");
@@ -81,12 +84,14 @@ export function AuthScreen() {
   // Each field gives its own reason to a reader, wherever the page shows it: a swipe onto a field gives it no focus.
   const usernameHint = useA11yHint(errors.fields.username || (tab === "register" ? t("auth.usernameRule", { min: USERNAME_MIN, max: USERNAME_MAX }) : t("auth.usernameA11yHint")));
   const emailHint = useA11yHint(errors.fields.email || t("auth.emailA11yHint"));
-  // Seeded from the query param components/screens/RecoverScreen.tsx returns through, once — a
-  // later re-render (a field edit, a tab switch) must not resurrect it after
-  // the handler below clears it.
-  const [notice, setNotice] = useState<string | null>(() =>
-    params.notice === "passwordReset" ? t("auth.passwordResetNotice") : null
-  );
+  // Said once as components/screens/RecoverScreen.tsx comes back here with it: a later re-render (a field edit, a
+  // tab switch) must not resurrect it after the handler below clears it.
+  const [notice, setNotice] = useState<string | null>(null);
+  const [told, setTold] = useState<string>();
+  if (params.notice !== told) {
+    setTold(params.notice);
+    if (params.notice === "passwordReset") setNotice(t("auth.passwordResetNotice"));
+  }
   const [checkEmail, setCheckEmail] = useState<CheckEmailState | null>(null);
   /** The name has been typed in, so what it may be is said in its field. */
   const [naming, setNaming] = useState(false);
@@ -113,7 +118,7 @@ export function AuthScreen() {
     try {
       if (tab === "login") {
         await login(username.trim(), password);
-        router.replace(afterAuth as Parameters<typeof router.replace>[0]);
+        done();
       } else {
         // #897: the response never says whether the address was free — the
         // client only learns whether *this device* ended up signed in, and
@@ -139,7 +144,7 @@ export function AuthScreen() {
 
   function continueFromCheckEmail() {
     if (checkEmail?.signedIn) {
-      router.replace(afterAuth as Parameters<typeof router.replace>[0]);
+      done();
       return;
     }
     setCheckEmail(null);

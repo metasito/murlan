@@ -159,7 +159,6 @@ describe("every moment maps", () => {
     }
     assert.deepEqual(cueFor({ kind: "exchange" }).haptics, [tapAt("light")]);
     assert.deepEqual(cueFor({ kind: "pass", mine: true }).haptics, [tapAt("light")]);
-    assert.deepEqual(cueFor({ kind: "deal", feltMs: [0, 120] }).haptics, [tapAt("light"), tapAt("light", 120)]);
   });
 
   test("a trick the viewer's side took sounds full and is felt; anyone else's, the same sting quieter", () => {

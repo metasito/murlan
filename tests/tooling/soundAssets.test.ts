@@ -176,7 +176,12 @@ const EXPECTED: Record<string, { seconds: number; lufs: number }> = {
   "royal.mp3": { seconds: 1.468, lufs: -17.9 },
   "combo.mp3": { seconds: 0.315, lufs: -23.6 },
   "combo_2.mp3": { seconds: 0.294, lufs: -23.7 },
-  "deal.mp3": { seconds: 1.057, lufs: -23.9 },
+  "deal.mp3": { seconds: 0.446, lufs: -28.5 },
+  "dealt.mp3": { seconds: 0.172, lufs: -29.9 },
+  "dealt_2.mp3": { seconds: 0.178, lufs: -29.9 },
+  "dealt_3.mp3": { seconds: 0.175, lufs: -29.9 },
+  "dealt_4.mp3": { seconds: 0.177, lufs: -29.9 },
+  "fanned.mp3": { seconds: 0.496, lufs: -26.9 },
   "exchange.mp3": { seconds: 0.531, lufs: -23.4 },
   "match_lost.mp3": { seconds: 1.250, lufs: -18.7 },
   "match_won.mp3": { seconds: 7.143, lufs: -18.1 },
@@ -297,10 +302,10 @@ describe("sound assets", () => {
     }
   });
 
-  test("a landing is timed by its slap, past the slide, and a shuffle, an exchange or a sweep by its onset", async () => {
+  test("a landing is timed by its slap, past the slide, and a shuffle, a hand fanned open, an exchange or a sweep by its onset", async () => {
     const leads: Record<string, number> = {
       "play.mp3": 0.022, "play_2.mp3": 0.014, "play_3.mp3": 0.017, "play_4.mp3": 0.019, "combo.mp3": 0.033, "combo_2.mp3": 0.044,
-      "bomb.mp3": 0.007, "climb.mp3": 0.002, "run.mp3": 0.006, "run_long.mp3": 0.006, "royal.mp3": 0.005, "deal.mp3": 0, "exchange.mp3": 0, "trick_start.mp3": 0,
+      "bomb.mp3": 0.007, "climb.mp3": 0.002, "run.mp3": 0.006, "run_long.mp3": 0.006, "royal.mp3": 0.005, "deal.mp3": 0, "dealt.mp3": 0.037, "dealt_2.mp3": 0.041, "dealt_3.mp3": 0.039, "dealt_4.mp3": 0.042, "fanned.mp3": 0, "exchange.mp3": 0, "trick_start.mp3": 0,
     };
     for (const [file, lead] of Object.entries(leads)) {
       const { hitLead } = await readMp3(file);

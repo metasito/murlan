@@ -7,14 +7,15 @@ import React from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 const mockPush = jest.fn();
-const mockReplace = jest.fn();
+const mockLeaveFor = jest.fn();
 const mockBack = jest.fn();
 const mockCanGoBack = jest.fn<() => boolean>();
 const mockUseLocalSearchParams = jest.fn<() => Record<string, string>>(() => ({}));
 jest.mock('expo-router', () => ({
   router: {
     push: (...args: unknown[]) => mockPush(...args),
-    replace: (...args: unknown[]) => mockReplace(...args),
+    replace: (...args: unknown[]) => mockLeaveFor(...args),
+    dismissTo: (...args: unknown[]) => mockLeaveFor(...args),
     back: (...args: unknown[]) => mockBack(...args),
     canGoBack: () => mockCanGoBack(),
   },
@@ -161,7 +162,7 @@ describe('app/verify-email', () => {
     });
 
     expect(mockBack).not.toHaveBeenCalled();
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockLeaveFor).toHaveBeenCalledWith('/');
     await view.unmount();
   });
 
@@ -342,7 +343,7 @@ describe('app/recover', () => {
     }]);
     // reset-password mints no session — back to sign-in with a notice, never
     // straight into the app.
-    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/auth', params: { notice: 'passwordReset' } });
+    expect(mockLeaveFor).toHaveBeenCalledWith({ pathname: '/auth', params: { notice: 'passwordReset' } });
     await view.unmount();
   });
 
