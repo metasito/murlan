@@ -2,7 +2,8 @@
 //
 // Their face and their press are the shared key's; what is the table's is the size, the refusal and the turn round GIOCA.
 import { useEffect, type ReactNode } from "react";
-import { Platform, StyleSheet, Pressable, View, type ViewStyle } from "react-native";
+import { Platform, StyleSheet, View, type ViewStyle } from "react-native";
+import { Pressable } from "@/components/parts/Pressable";
 import Animated, { ReduceMotion, useAnimatedStyle, withDelay, withSequence, withTiming, type AnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { KeyFace, KEY_CORNER, KEY_TRAVEL, type KeyTone } from "@/components/parts/GoldButton";
 import { useSink } from "@/components/parts/press";

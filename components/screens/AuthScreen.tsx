@@ -1,5 +1,6 @@
 import React, { useState, useRef, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View, type TextInputInstance } from "react-native";
+import { StyleSheet, Text, View, type TextInputInstance } from "react-native";
+import { Pressable } from "@/components/parts/Pressable";
 import { router, useLocalSearchParams } from "expo-router";
 import { AccountPage, PasswordField } from "@/components/AccountPage";
 import { CardTold, type Said } from "@/components/CardTold";

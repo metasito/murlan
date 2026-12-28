@@ -1,5 +1,6 @@
 import React, { type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable } from "@/components/parts/Pressable";
 import Animated, { type AnimatedStyle } from "react-native-reanimated";
 import { IS_KEY } from "@/components/parts/keyInput";
 import { useSink } from "@/components/parts/press";

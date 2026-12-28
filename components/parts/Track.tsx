@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, Text, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable } from "@/components/parts/Pressable";
 import { useFontScale } from "@/lib/device/orientation";
 import { Gradient } from "@/components/parts/Gradient";
 import Animated, { useAnimatedStyle, withSpring } from "react-native-reanimated";
