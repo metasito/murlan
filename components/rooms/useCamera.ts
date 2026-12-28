@@ -91,7 +91,8 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
         }
         const { draft } = asked.current;
         if (draft) land(Object.assign(asked.current, { draft }));
-        open(() => router.push(ROOM_AT[last.current]));
+        // Made in slices: home's copy of the room stands and answers until the screen lies over it.
+        open(() => router.push(ROOM_AT[last.current], { inTransition: true }));
       }, FLOWN_MS.in), CAMERA_MS.drawn
     );
     return () => clearTimeout(drawn);
