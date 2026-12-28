@@ -116,6 +116,8 @@ export interface TestServer {
   io: SocketIOServer;
   rt: TableRuntime;
   httpServer: HttpServer;
+  /** The idle limit `createApp()` gave the server, before this helper lengthened it. */
+  deployedKeepAliveMs: number;
   /** The app's own database handle, on its own pool; unusable after `stop()`. */
   db: Database;
   /** Raw SQL on the app's pool, for fixtures and assertions; unusable after `stop()`. */
@@ -193,6 +195,7 @@ export async function startTestServer(
     const { app, server, io, rt } = await createApp();
     const db = appDb();
     const pool = appPool();
+    const deployedKeepAliveMs = server.keepAliveTimeout;
     server.keepAliveTimeout = KEEP_ALIVE_MS;
     // Node refuses to read headers for longer than it will hold the socket.
     server.headersTimeout = HEADERS_TIMEOUT_MS;
@@ -209,6 +212,7 @@ export async function startTestServer(
       io,
       rt,
       httpServer: server,
+      deployedKeepAliveMs,
       db,
       async query<R>(sql: string, params?: unknown[]) {
         return (await pool.query(sql, params)).rows as R[];
