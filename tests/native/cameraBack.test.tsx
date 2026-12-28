@@ -7,7 +7,8 @@ import { BackHandler, Platform } from 'react-native';
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ router: { push: (...to: unknown[]) => mockPush(...to) } }));
 
-import { CAMERA_MS, FLOWN_MS } from '@/components/parts/camera';
+import { beatAt, CAMERA_MS, FLOWN_MS, HAND_OVER_MS, type Beat } from '@/components/parts/camera';
+import { flyBack } from '@/components/rooms/flightPlan';
 import { useCamera } from '@/components/rooms/useCamera';
 
 const os = Platform.OS;
@@ -100,4 +101,34 @@ it('opens one screen however often it is asked while home is in front, and anoth
   await camera.rerender({ focused: true });
   await act(async () => camera.result.current.open(() => mockPush('/rules')));
   expect(mockPush).toHaveBeenLastCalledWith('/rules');
+});
+
+it('stands still on an iPhone until the screen of the room has gone from over it, and flies at once elsewhere', async () => {
+  const draft = { mode: 'online', quick: 'quick4' } as unknown as Parameters<typeof flyBack>[0];
+  for (const [platform, waits] of [['ios', HAND_OVER_MS], ['android', 0]] as const) {
+    Platform.OS = platform;
+    const camera = await renderHook(({ focused }: { focused: boolean }) => useCamera(focused, true, () => {}), { initialProps: { focused: false } });
+    const { clock } = camera.result.current.flight;
+    const left = jest.fn();
+    await act(async () => void flyBack(draft, left));
+    await pass(CAMERA_MS.drawn);
+    expect(left).toHaveBeenCalledTimes(1);
+    await camera.rerender({ focused: true });
+    if (waits) {
+      await pass(waits - 1);
+      expect(clock.get()).toBe(0);
+    }
+    await pass(1 + CAMERA_MS.out / 2);
+    expect(clock.get()).toBeGreaterThan(0);
+    await pass(CAMERA_MS.out);
+    expect(camera.result.current.trip).toBeNull();
+    await camera.unmount();
+  }
+});
+
+it('leaves nothing of a room over home once the room has closed, but for the figure that is home\'s own', () => {
+  const closed = Array.from({ length: CAMERA_MS.out }, (_, ms) => ms).find((ms) => beatAt('room', ms, -1) === 0) as number;
+  const things: Beat[] = ['seat0', 'seat1', 'seat2', 'seat3', 'frames', 'words', 'row0', 'row1', 'row2', 'back'];
+  expect(things.filter((beat) => beatAt(beat, closed, -1) > 0)).toEqual([]);
+  expect(beatAt('hero', closed, -1)).toBeGreaterThan(0);
 });

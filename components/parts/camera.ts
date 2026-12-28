@@ -22,7 +22,8 @@ export const turnMs = (gone: number, ms: number, out: number): number => Math.ma
 type Span = readonly [from: number, to: number, curve: Curve];
 
 /**
- * What moves, and when, in the milliseconds of the way in and of the way out. The last eight are a page's: its floor comes over home's own as the flight starts; the words
+ * What moves, and when, in the milliseconds of the way in and of the way out. All that stands in a room is gone before the
+ * room has closed over it on the way out, but for the `hero`, who is home's own figure. The last eight are a page's: its floor comes over home's own as the flight starts; the words
  * it goes past are hushed before its own can be read, and the other way round on the way back, where its things sink away
  * whole before they are no longer `seen`. Its one card is a `lift` where a press says from where, and a `card` where none does.
  */
@@ -37,8 +38,9 @@ const IN = {
   seat1: [110, 540, "inOutSoft"],
   seat2: [150, 600, "inOutSoft"],
   seat3: [180, 640, "inOutSoft"],
+  hero: [110, 540, "inOutSoft"],
   frames: [170, 400, "inOutSoft"],
-  words: [430, 600, "out"],
+  words: [470, 610, "out"],
   row0: [390, 610, "back"],
   row1: [405, 625, "back"],
   row2: [420, 640, "back"],
@@ -64,11 +66,12 @@ const OUT: Record<Beat, Span> = {
   title: [0, 360, "inOut"],
   action: [0, 240, "inOut"],
   seat0: [0, 150, "inOutSoft"],
-  seat1: [30, 380, "out"],
-  seat2: [0, 300, "out"],
-  seat3: [0, 270, "out"],
-  frames: [20, 200, "inOutSoft"],
-  words: [0, 90, "linear"],
+  seat1: [0, 180, "inOutSoft"],
+  seat2: [10, 190, "inOutSoft"],
+  seat3: [20, 200, "inOutSoft"],
+  hero: [30, 380, "out"],
+  frames: [20, 170, "inOutSoft"],
+  words: [0, 60, "linear"],
   row0: [20, 130, "inOutSoft"],
   row1: [10, 120, "inOutSoft"],
   row2: [0, 110, "inOutSoft"],

@@ -16,12 +16,12 @@ const PAST = 1.12;
 const CORNER = 34;
 /** It opens sideways, as tall as the card's picture, in shares of the window's height. */
 const TALL = 0.8;
-/** Below this much of its way it is a strip over the figure's face, and fades there. */
-const STRIP = 0.2;
+/** Below this much of its way it is a strip over the figure's face, and fades there: sooner as it closes, where it would be seen to leave a dark band in the card. */
+const STRIP = { in: 0.2, out: 0.5 };
 /** An app decodes a picture in the first frame that draws it, and this one is as large as the window: from here on it is drawn, as a hair nobody sees, before the camera moves. */
 const LEAST = Platform.OS === "web" ? 0 : 0.02;
 
-/** The inside of the front card, opening sideways in the card itself until it is all there is: past its first strip nothing of it is ever seen through anything. */
+/** The inside of the front card, opening sideways in the card itself until it is all there is: past that strip nothing of it is ever seen through anything. */
 export function Opening({ mode, flight }: { mode: HomeMode; flight: Flight }) {
   const { width, height } = useOrientedWindow();
   const { x, y } = homeLayout({ width, height }, useSafeAreaInsets()).cards.places[0];
@@ -36,7 +36,7 @@ export function Opening({ mode, flight }: { mode: HomeMode; flight: Flight }) {
   const opens = useAnimatedStyle(() => {
     const e = beatAt("room", flight.clock.get(), flight.heading.get());
     const [{ by, down }, at] = [size(e), place(e)];
-    return { opacity: Math.max(LEAST, clamp01(e / STRIP)), transform: [{ translateX: at.x }, { translateY: at.y }, { scaleX: by }, { scaleY: down }] };
+    return { opacity: Math.max(LEAST, clamp01(e / (flight.heading.get() > 0 ? STRIP.in : STRIP.out))), transform: [{ translateX: at.x }, { translateY: at.y }, { scaleX: by }, { scaleY: down }] };
   });
   const still = useAnimatedStyle(() => {
     const e = beatAt("room", flight.clock.get(), flight.heading.get());
