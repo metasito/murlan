@@ -52,6 +52,21 @@ const PAGES = {
   history: page(() => require('@/app/(online)/history')),
 };
 
+/** What stands on each page only once it has what it shows, so neither its loading nor its failing passes for it. */
+const STANDS: Record<Exclude<keyof typeof PAGES, 'waiting'>, string> = {
+  home: 'home-play',
+  auth: 'card-form',
+  recover: 'input-recover-email',
+  profile: 'look-table',
+  rules: 'rules-values',
+  bots: 'room-options',
+  friendsRoom: 'code-board',
+  quick: 'quickmatch-modes',
+  friends: 'friend-row',
+  standings: 'ladder-podium',
+  history: 'history-names',
+};
+
 type Node = ReturnType<typeof screen.getByTestId>;
 interface Fiber { type?: unknown; return: Fiber | null }
 
@@ -110,12 +125,13 @@ describe('no view of these both clips and has a shadow or an outline', () => {
   });
 
   const WINDOWS = [{ width: 852, height: 393 }, { width: 390, height: 844 }];
-  it.each(Object.keys(PAGES).filter((name) => name !== 'waiting').flatMap((name) => WINDOWS.map((window) => [name as keyof typeof PAGES, window] as const)))('%s, %o', async (name, window) => {
+  it.each((Object.keys(STANDS) as (keyof typeof STANDS)[]).flatMap((name) => WINDOWS.map((window) => [name, window] as const)))('%s, %o', async (name, window) => {
     await setWindow(window);
     const Page = PAGES[name];
     const signedOut = name === 'auth' || name === 'recover' || name === 'profile';
     await renderApp(<Page />, signedOut ? {} : { user: ANA, online: true, connected: true });
     await queriesSettled();
+    expect(screen.getAllByTestId(STANDS[name], HIDDEN).length).toBeGreaterThan(0);
     expect(clippedShadows()).toEqual([]);
   });
 
@@ -124,9 +140,12 @@ describe('no view of these both clips and has a shadow or an outline', () => {
     const Page = PAGES.waiting;
     const view = await renderApp(<Page />, { user: ANA, online: true, connected: true });
     await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'u1', players: [{ seatIndex: 0, userId: 'u1', username: 'Ana' }, { seatIndex: 1, userId: 'b', username: 'Besi' }] }));
+    expect(view.getAllByLabelText(/Besi/, HIDDEN).length).toBeGreaterThan(0);
     expect(clippedShadows()).toEqual([]);
+    await view.socket().deliver('friend:online_list', { onlineIds: ['u2'], lastSeen: {}, social: '0' });
     await fireEvent.press(view.getAllByRole('button', { name: en['room.invite'] })[0]);
     await queriesSettled();
+    expect(view.getByText('Dita')).toBeTruthy();
     expect(clippedShadows()).toEqual([]);
   });
 

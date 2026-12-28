@@ -24,19 +24,13 @@ if (Platform.OS === "web" && typeof globalThis.addEventListener === "function") 
       ownStep = 0;
       return;
     }
-    const onBack = guards[guards.length - 1];
-    if (!onBack) {
-      returning = false;
-      return;
-    }
+    const guard = guards.at(-1);
+    if (!returning && !guard) return;
     event.stopImmediatePropagation();
-    if (returning) {
-      returning = false;
-      return;
-    }
-    returning = true;
-    globalThis.history.forward();
-    onBack();
+    // Answered only once the way forward has landed: a screen that goes sooner writes its URL over the wrong entry.
+    if (returning) guard?.();
+    else globalThis.history.forward();
+    returning = !returning;
   });
 }
 

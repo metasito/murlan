@@ -552,8 +552,9 @@ Joined with the redesign's table and rooms, five alternated loads of each on one
 | Home is handed over | 8.43 | 8.10 |
 | The film is gone | 9.83 | 9.52 |
 
-The first load is 715 KB there and the deferred scripts are 408 KB: one naming order in every module
-(`scripts/metro/minify.js`) took 27 KB off the one and 19 KB off the other.
+The first load is 710 KB there and the deferred scripts are 407 KB: one naming order in every module
+(`scripts/metro/minify.js`) took 27 KB off the one and 19 KB off the other, and worklet hashes of four
+digits took 4 KB more off each.
 
 ## The gate: `skiaPerf.spec.ts`
 
