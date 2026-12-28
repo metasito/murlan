@@ -7,6 +7,7 @@ import { Eyes, type Mood } from "@/components/parts/Eyes";
 import { botDifficultyOf, figureOf, type Figure as FigureOf, type Hat } from "@/components/parts/figureModel";
 import { a11yHidden } from "@/lib/a11y";
 import { nameInitial } from "@/lib/game/initials";
+import { faded, lightInSteps } from "@/lib/motion";
 import { usePicture } from "@/lib/pictures";
 import { inTwo, useDecoded, useSharpest } from "@/lib/sharp";
 import { Colors, Font, IconSize, Menu, TableLook } from "@/lib/theme";
@@ -145,7 +146,10 @@ export function Figure({
   const tall = size * stature;
   const picture = useSharpest(BUST[who][hat](), tall * BUST_IN_MEDALS.w);
   const { asked, missing, onError, onLoad } = usePicture(picture);
-  const dark = out ? TableLook.out.of : waits ? TableLook.out.waits : 0;
+  const litPicture = useSharpest(lit ? LIT[litFrom][who][hat]() : BUST[who][hat](), tall * BUST_IN_MEDALS.w);
+  const bustLit = usePicture(litPicture);
+  // Whoever is on move waits in the dark too, with their light over it: where that has not come nothing would say it is their turn.
+  const dark = out ? TableLook.out.of : waits && !(lit && bustLit.missing) ? TableLook.out.waits : 0;
   const shaded = WEB && dark > 0 ? { filter: darkened(dark) } : undefined;
   const eyes = EYES[who][hat];
   const disc = { inset: -MEDAL.edge * u, borderRadius: size / 2 + MEDAL.edge * u };
@@ -177,7 +181,7 @@ export function Figure({
       )}
       <Image key={asked} testID="figure-bust" source={picture} onError={onError} onLoad={onLoad} resizeMode="stretch" fadeDuration={0} style={[styles.bust, bust, shaded]} />
       {!out && tint}
-      {lit && !missing && <Bust testID="figure-lit" on={lit} out={out} of={LIT[litFrom][who][hat]()} w={bust.width} style={bust} />}
+      {lit && !missing && <LightPicture testID="figure-lit" on={lit} out={out} source={litPicture} {...bustLit} style={bust} />}
       {!missing && <Eyes x={bust.left + tall * eyes.x} y={bust.top + tall * eyes.y} w={tall * EYES_FOR} who={who} gaze={who === "person" ? "person" : (botDifficultyOf(name) ?? "medium")} mood={mood} style={out || !lit ? shaded : undefined} />}
       {out && tint}
     </View>
@@ -186,15 +190,17 @@ export function Figure({
 
 interface Lit { testID: string; on: SharedValue<number>; /** Out of the trick, which no light hides. */ out: boolean; style: ViewStyle }
 
+type Shown = { source: number } & ReturnType<typeof usePicture>;
+
 /** A picture of light that comes up and goes with a lamp: always there, so that a turn builds nothing. */
-function Light({ testID, on, out, source, style }: Lit & { source: number }) {
-  const burns = useAnimatedStyle(() => ({ opacity: out ? 0 : on.get() }));
+function LightPicture({ testID, on, out, source, asked, missing, onError, onLoad, style }: Lit & Shown) {
+  const burns = useAnimatedStyle(() => faded(out || missing ? 0 : lightInSteps(on.get())));
   useDecoded(source);
-  return <Animated.Image testID={testID} source={source} resizeMode="stretch" fadeDuration={0} style={[styles.bust, style as ImageStyle, burns]} />;
+  return <Animated.Image key={asked} testID={testID} source={source} onError={onError} onLoad={onLoad} resizeMode="stretch" fadeDuration={0} style={[styles.bust, style as ImageStyle, burns]} />;
 }
 
-function Bust({ of, w, ...light }: Lit & { of: number; w: number }) {
-  return <Light source={useSharpest(of, w)} {...light} />;
+function Light({ source, ...light }: Lit & { source: number }) {
+  return <LightPicture source={source} {...usePicture(source)} {...light} />;
 }
 
 const EMPTY_GLYPH_LARGE_FROM = 60;
