@@ -11,7 +11,7 @@ import { ModeObject } from "@/components/ModeObject";
 import { fitSize, KEY_LETTER, keyStep, stepDown } from "@/components/nameFit";
 import { OfflineLine, useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import { useStandsUnderPages } from "@/components/pageFlight";
-import { beatAt, type Flight } from "@/components/parts/camera";
+import { away, beatAt, type Flight } from "@/components/parts/camera";
 import { GoldButton, GoldText } from "@/components/parts/GoldButton";
 import { Room } from "@/components/parts/Room";
 import { SlabKey } from "@/components/parts/Slab";
@@ -84,7 +84,9 @@ function Title({ mode, text, was, flight, room }: { mode: HomeMode; text: string
   const before = useAnimatedStyle(() => {
     if (!flight) return { opacity: 0, transform: [{ translateX: 0 }] };
     const { opacity, x } = wordsPose(flight.turn ? placesBehind(way, flight.turn.get()) : 0, k);
-    return { opacity: opacity * (1 - along(beatAt("title", flight.clock.get(), flight.heading.get()), 0, 0.1)), transform: [{ translateX: x }] };
+    // Home's own stands here until the camera is away: letters drawn twice are bolder.
+    const here = away(flight.clock.get(), flight.heading.get()) ? 1 - along(beatAt("title", flight.clock.get(), flight.heading.get()), 0, 0.1) : 0;
+    return { opacity: opacity * here, transform: [{ translateX: x }] };
   });
   const letters = (size: number) => [styles.title, { fontSize: size, lineHeight: size * ROOM_TITLE_LEADING }];
   return (
@@ -133,7 +135,7 @@ function Action({ action, was, flight, room, crossed }: { action: StageAction; w
     const beat = flight ? beatAt("action", flight.clock.get(), flight.heading.get()) : 1;
     const e = crossed ? Math.round(beat) : beat;
     return {
-      opacity: (gone ? 1 - gone.get() : 1) * (crossed ? Math.max(1 - along(beat, 0, 0.1), along(beat, 0.75, 1)) : 1),
+      opacity: (gone ? 1 - gone.get() : 1) * (crossed ? Math.max(1 - (flight && flight.heading.get() < 0 ? along(beat, 0.1, 0.45) : along(beat, 0, 0.1)), along(beat, 0.75, 1)) : 1),
       width: mix(from.w, to.w, e),
       height: mix(from.h, to.h, e),
       transform: [{ translateX: mix(from.x, to.x, e) }, { translateY: mix(from.y, to.y, e) + Math.sin(Math.PI * e) * arc }],
