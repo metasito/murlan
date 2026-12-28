@@ -9,11 +9,11 @@ export const TABLE_ART = { w: 1000, h: 880, rimX: 212, rimY: 128 };
 /** The copies a table's picture is kept in: how many pixels lie on one of its units, and the piece of it each holds. */
 export const CLOTH_COPIES = {
   whole: { px: 2, x: 0, y: 0, w: TABLE_ART.w, h: TABLE_ART.h },
-  wide: { px: 3, x: 36, y: 44, w: 928, h: 444 },
-  table: { px: 3, x: 60, y: 20, w: 880, h: 600 },
-  wideMid: { px: 3.5, x: 36, y: 44, w: 928, h: 444 },
-  tableMid: { px: 3.5, x: 60, y: 20, w: 880, h: 600 },
-  tableLarge: { px: 4, x: 60, y: 20, w: 880, h: 600 },
+  wide: { px: 3, x: 28, y: 28, w: 944, h: 468 },
+  table: { px: 3, x: 60, y: 0, w: 880, h: 640 },
+  wideMid: { px: 3.5, x: 28, y: 28, w: 944, h: 468 },
+  tableMid: { px: 3.5, x: 60, y: 0, w: 880, h: 640 },
+  tableLarge: { px: 4, x: 60, y: 0, w: 880, h: 640 },
   head: { px: 6, x: 280, y: 88, w: 440, h: 352 },
   tall: { px: 4, x: 280, y: 0, w: 440, h: 880 },
   headLarge: { px: 8, x: 280, y: 88, w: 440, h: 352 },

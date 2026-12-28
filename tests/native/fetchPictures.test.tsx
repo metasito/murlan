@@ -1,15 +1,21 @@
 import { afterEach, expect, it, jest } from '@jest/globals';
 import React from 'react';
-import { Image, PixelRatio, Platform } from 'react-native';
-import { render } from '@testing-library/react-native';
+import { Image, PixelRatio, Platform, StyleSheet } from 'react-native';
+import { render, screen } from '@testing-library/react-native';
 import { Portrait, portraitPictures } from '@/components/parts/Portrait';
 import { tableOfRooms } from '@/components/rooms/rooms';
 import { TABLE_COPIES, tablePictures } from '@/components/table/tableArt';
+import { pastWindow } from '@/components/boxStyle';
+import { TABLE_FELT_IDS } from '@/lib/cosmetics';
 import { useOrientedWindow, useWholeWindow, WindowZoom } from '@/lib/device/orientation';
 import { setWindow } from './harness/env';
 import { fetchPictures } from '@/lib/pictures';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { GameTable } from '@/components/GameTable';
+import { freshDeal } from './helpers/dealTurnTable';
 
 const { OS } = Platform;
+const NONE = { top: 0, right: 0, bottom: 0, left: 0 };
 afterEach(() => {
   Platform.OS = OS;
   jest.restoreAllMocks();
@@ -33,8 +39,24 @@ it('fetches the cloth a table of this window is drawn from, not one of the small
   };
   await render(<WindowZoom><Menu /></WindowZoom>);
   expect(seen.menu!.width).toBeLessThan(1920);
-  expect(tableOfRooms('rosso', 'it', seen.whole!).at(-1)).toBe(TABLE_COPIES.rosso.table());
-  expect(tableOfRooms('rosso', 'it', seen.menu!).at(-1)).not.toBe(TABLE_COPIES.rosso.table());
+  expect(tableOfRooms('rosso', 'it', seen.whole!, NONE).at(-1)).toBe(TABLE_COPIES.rosso.table());
+  expect(tableOfRooms('rosso', 'it', seen.menu!, NONE).at(-1)).not.toBe(TABLE_COPIES.rosso.table());
+});
+
+it.each([[874, 402, 62, 21], [912, 420, 68, 21], [852, 343, 59, 21], [956, 390, 62, 21], [932, 430, 0, 0]] as const)('fetches the copy of a cloth the table draws, %sx%s with %s beside it', async (width, height, side, bottom) => {
+  await setWindow({ width, height, scale: 3 });
+  const insets = { top: 0, right: side, bottom, left: side };
+  await render(
+    <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width, height }, insets }}>
+      <GameTable gameState={freshDeal()} viewerSeat={0} onPlay={() => {}} onPass={() => {}} onQuit={() => {}} onExchangeGive={() => {}} />
+    </SafeAreaProvider>
+  );
+  const drawn = screen.getByTestId('table-picture', { includeHiddenElements: true }).props.source as number;
+  // The room's plain colour goes past the window on every side: tests/ui-rules/clothCopy.test.ts holds that no landing shows its edge.
+  expect(StyleSheet.flatten(screen.getByTestId('table-room', { includeHiddenElements: true }).props.style)).toMatchObject(pastWindow);
+  const cloth = TABLE_FELT_IDS.find((id) => Object.values(TABLE_COPIES[id]).some((of) => of() === drawn))!;
+  expect(drawn).not.toBe(TABLE_COPIES[cloth].whole());
+  expect(tableOfRooms(cloth, 'it', { width, height }, insets).at(-1)).toBe(drawn);
 });
 
 it.each([[60, 'small'], [400, 'large']] as const)('fetches for a portrait %s wide what drawing one asks for: its %s pictures', async (w, size) => {

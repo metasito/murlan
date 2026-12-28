@@ -19,10 +19,12 @@ ROLLS = .88
 #: How much of the soft light's fall is kept, on the cloth and on the floor.
 FALLS = {"cloth": .5, "floor": .62}
 STEEL = np.array([1.12, 1.09, 1.13], "f4")
-TABLE = {"px": 4, "x": 60, "y": 20, "w": 880, "h": 600}
-#: All a phone held sideways sees, its cutouts beside the table: a little more of the floor than the table's render, and less of its height.
-WIDE = {"x": 36, "y": 44, "w": 928, "h": 444}
-#: Begins at the whole picture's top edge, over the table's render: a phone held upright sees that far, the room there one colour.
+TABLE = {"px": 4, "x": 60, "y": 0, "w": 880, "h": 640}
+#: From where to where of that height cloth.py renders at those pixels.
+RENDERED = (20, 620)
+#: All a phone held sideways sees, its cutouts beside the table and a bomb shaking it: a little more of the floor than the table's render, and less of its height.
+WIDE = {"x": 28, "y": 28, "w": 944, "h": 468}
+#: To past the table's foot: a phone held upright sees that far.
 TALL = {"x": 280, "y": 0, "w": 440, "h": 880}
 #: How far past the table's foot the light on the cloth still falls, in its pixels: as in the whole picture.
 FALLS_FOR = 57 * 4
@@ -74,20 +76,23 @@ def rolled(light):
 
 
 def widened(light):
-    """The table's render with the floor on both its sides, out of the whole scene's: bare there, and as bright to a thousandth where the two meet."""
-    px, past = TABLE["px"], TABLE["x"] - WIDE["x"]
-    whole = read("light", light)[2 * TABLE["y"] : 2 * (TABLE["y"] + TABLE["h"])]
-    up = lambda a: np.dstack([np.asarray(Image.fromarray(a[..., i]).resize((past * px, TABLE["h"] * px), Image.BICUBIC)) for i in range(3)])
-    right = TABLE["x"] + TABLE["w"]
-    return np.concatenate([up(whole[:, 2 * WIDE["x"] : 2 * TABLE["x"]]), read("table", light), up(whole[:, 2 * right : 2 * (right + past)])], axis=1)
+    """The table's render with the floor about it, out of the whole scene's: bare there, and as bright to a thousandth where the two meet."""
+    px = TABLE["px"]
+    x0, y0, w, h = WIDE["x"], TABLE["y"], WIDE["w"], TABLE["h"]
+    whole = read("light", light)[2 * y0 : 2 * (y0 + h), 2 * x0 : 2 * (x0 + w)]
+    out = np.dstack([np.asarray(Image.fromarray(whole[..., i]).resize((w * px, h * px), Image.BICUBIC)) for i in range(3)])
+    render = read("table", light)
+    left = (TABLE["x"] - x0) * px
+    out[(RENDERED[0] - y0) * px : (RENDERED[1] - y0) * px, left : left + render.shape[1]] = render
+    return out
 
 
-def painter(ground, mask, px, past=0):
-    """A piece of the table in the colours of any cloth, `past` of its pixels on each side added to its render."""
+def painter(ground, mask, px, over=0, under=0, past=0):
+    """A piece of the table in the colours of any cloth, `over` of its pixels on top, `under` at its foot and `past` on each side added to its render."""
     of = {name: mask[..., i : i + 1] for i, name in enumerate(("cloth", "floor", "metal"))}
     y = ground.mean(-1, keepdims=True)
     light = {name: rolled((y / MIDDLE[name]) ** FALLS[name]) for name in FALLS}
-    woven = 1 + THREAD["strength"] * np.pad(threads(y.shape[0], y.shape[1] - 2 * past, px), ((0, 0), (past, past)), mode="symmetric")[..., None]
+    woven = 1 + THREAD["strength"] * np.pad(threads(y.shape[0] - over - under, y.shape[1] - 2 * past, px), ((over, under), (past, past)), mode="symmetric")[..., None]
     rim = steel(ground) * of["metal"]
     return lambda cloth: (sum(rgb(c) * light[n] * of[n] for n, c in zip(FALLS, FULL[cloth])) * woven + rim).astype("f4")
 
@@ -119,9 +124,8 @@ def grown(a, to):
 def tall(table):
     """The middle of the table from over its rail to past its foot, for a window that stands upright."""
     px = TABLE["px"]
-    column = table[:, (TALL["x"] - TABLE["x"]) * px : (TALL["x"] + TALL["w"] - TABLE["x"]) * px]
-    over = column[: (TABLE["y"] - TALL["y"]) * px][::-1]
-    return grown(np.concatenate([over, column]), TALL["h"] * px)
+    column = table[: RENDERED[1] * px, (TALL["x"] - TABLE["x"]) * px : (TALL["x"] + TALL["w"] - TABLE["x"]) * px]
+    return grown(column, TALL["h"] * px)
 
 
 def shade(lamp, light=None):
@@ -241,19 +245,19 @@ if __name__ == "__main__":
     full = lambda i: float(np.median(read("light", "ground").mean(-1)[read("light", "mask")[..., i] > .99]))
     MIDDLE = {"cloth": full(0), "floor": full(1)}
     px = TABLE["px"]
-    past, over = (TABLE["x"] - WIDE["x"]) * px, (WIDE["y"] - TABLE["y"]) * px
+    past, top = (TABLE["x"] - WIDE["x"]) * px, (WIDE["y"] - TABLE["y"]) * px
     of = lambda piece: (read(piece, "ground"), read(piece, "mask"))
-    copies = [painter(*of("light"), 2), painter(widened("ground"), widened("mask"), px, past), painter(*of("head"), 8)]
+    copies = [painter(*of("light"), 2), painter(widened("ground"), widened("mask"), px, RENDERED[0] * px, (TABLE["h"] - RENDERED[1]) * px, past), painter(*of("head"), 8)]
     for cloth in sys.argv[3:] or FULL:
         whole, wide, head = (paint(cloth) for paint in copies)
         table = wide[:, past:-past]
-        wide = wide[over : over + WIDE["h"] * px]
+        wide = wide[top : top + WIDE["h"] * px]
         write(whole, f"{out}/cloth_{cloth}.webp", (2000, 1760), 80)
-        write(table, f"{out}/sharp/table_large_{cloth}.webp", (3520, 2400), 86)
-        write(table, f"{out}/sharp/table_mid_{cloth}.webp", (3080, 2100), 88)
-        write(table, f"{out}/sharp/table_{cloth}.webp", (2640, 1800), 84)
-        write(wide, f"{out}/sharp/wide_mid_{cloth}.webp", (3248, 1554), 88)
-        write(wide, f"{out}/sharp/wide_{cloth}.webp", (2784, 1332), 88)
+        write(table, f"{out}/sharp/table_large_{cloth}.webp", (3520, 2560), 86)
+        write(table, f"{out}/sharp/table_mid_{cloth}.webp", (3080, 2240), 88)
+        write(table, f"{out}/sharp/table_{cloth}.webp", (2640, 1920), 84)
+        write(wide, f"{out}/sharp/wide_mid_{cloth}.webp", (3304, 1638), 88)
+        write(wide, f"{out}/sharp/wide_{cloth}.webp", (2832, 1404), 88)
         write(tall(table), f"{out}/sharp/tall_{cloth}.webp", (TALL["w"] * px, TALL["h"] * px), 82)
         write(head, f"{out}/sharp/head_large_{cloth}.webp", (3520, 2816), 83)
         write(head, f"{out}/sharp/head_{cloth}.webp", (2640, 2112), 82)

@@ -276,14 +276,14 @@ export default function HomeScreen() {
       void fetchInTurn([of(first), rooms.roomPictures({ width, height }, density)], () => wanted).then(() => {
         if (!wanted) return;
         setOthers(true);
-        return fetchInTurn([...rest.map(of), rooms.tableOfRooms(cloth, locale, { width: wholeW, height: wholeH })], () => wanted);
+        return fetchInTurn([...rest.map(of), rooms.tableOfRooms(cloth, locale, { width: wholeW, height: wholeH }, insets)], () => wanted);
       });
     }, WARM_AFTER_MS);
     return () => {
       wanted = false;
       clearTimeout(later);
     };
-  }, [cloth, density, height, homeFocused, locale, offline, rooms, settled, wholeH, wholeW, width]);
+  }, [cloth, density, height, homeFocused, insets, locale, offline, rooms, settled, wholeH, wholeW, width]);
   const arriving = useAnimatedStyle(() => {
     const here = clamp01((deal.get() - ARRIVE_AFTER) / (1 - ARRIVE_AFTER));
     return { opacity: here, transform: [{ translateY: (1 - here) * ARRIVE_FROM }] };
