@@ -82,6 +82,30 @@ describe('the web AudioContext waits for a gesture', () => {
     expect(globalThis.fetch).toHaveBeenCalled();
   });
 
+  it('asks for one effect at a time, and for all the rest at the first gesture', async () => {
+    let failFirst!: () => void;
+    const first = new Promise((_, reject) => { failFirst = () => reject(new Error('offline')); });
+    stubFetch(jest.fn(() => new Promise(() => {})).mockReturnValueOnce(first));
+    // Jest stands every file in for one asset, and one asset is fetched once.
+    jest.doMock('@/lib/device/soundAssets', () => {
+      const actual = jest.requireActual<typeof import('@/lib/device/soundAssets')>('@/lib/device/soundAssets');
+      return { ...actual, SOUND_FILES: Object.fromEntries(Object.keys(actual.SOUND_FILES).map((file, i) => [file, () => i + 1])) };
+    });
+    const engine = loadEngine();
+    jest.dontMock('@/lib/device/soundAssets');
+    void engine.startAudio();
+    await Promise.resolve();
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+
+    failFirst();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+
+    handlers.get('pointerdown')!();
+
+    expect((globalThis.fetch as jest.Mock).mock.calls.length).toBeGreaterThan(20);
+  });
+
   it('builds the context on the first gesture, and resumes it before any await', async () => {
     const engine = loadEngine();
     await engine.startAudio();
