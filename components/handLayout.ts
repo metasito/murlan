@@ -392,3 +392,25 @@ export function cardUnder(
   const dy = y - strips.tops[i] - up.dy - card.h / 2;
   return dy * Math.cos(rad) - dx * Math.sin(rad) < -card.h / 2 ? null : i;
 }
+
+/** Where a row of cards has a gap closing, or one opened: how many of its cards stand before each that went or came. None where both happened, or only the order changed. */
+export function gapsBetween(was: readonly string[], now: readonly string[]): number[] {
+  const [more, fewer] = was.length > now.length ? [was, now] : [now, was];
+  const kept = new Set(fewer);
+  if (more.length === fewer.length || fewer.some((id) => !more.includes(id))) return [];
+  const gaps: number[] = [];
+  let before = 0;
+  for (const id of more) {
+    if (kept.has(id)) before++;
+    else gaps.push(more === was ? before : before + gaps.length);
+  }
+  return gaps;
+}
+
+/** How long card `i` waits before it moves: the hand closes from the gap outwards. */
+const RIPPLE = { stepMs: 16, mostMs: 96 };
+export function rippleMs(i: number, gaps: readonly number[]): number | null {
+  if (gaps.length === 0) return null;
+  const steps = Math.min(...gaps.map((at) => (i >= at ? i - at : at - 1 - i)));
+  return Math.min(RIPPLE.mostMs, RIPPLE.stepMs * steps);
+}
