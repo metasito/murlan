@@ -4,7 +4,7 @@
 // offline table moving lives in context/offlineDriver.ts. What is left here is
 // the mapping between them, and the end-of-match board's actions.
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { router } from "expo-router";
 import {
   useLocalExchange,
@@ -26,6 +26,8 @@ import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
 import { routeErrorBoundary } from "@/components/RouteErrorBoundary";
 import { useNotification } from "@/context/NotificationContext";
+import { useSystemBack } from "@/lib/useBackGuard";
+import { useInFront } from "@/lib/useInFront";
 import { holdsLiveTable } from "@/lib/tableHandles";
 import { TABLE_AGAIN } from "@/context/onlineRouting";
 import { awaySummaryNotice } from "@/context/awaySummary";
@@ -61,6 +63,22 @@ export default function GameScreen() {
     if (e2e.awaySummary) showNotification(awaySummaryNotice(e2e.awaySummary));
   }, [showNotification]);
 
+  const mode = gameState?.players.some((p) => p.type === "bot") ? "offline" : "passAndPlay";
+  const goHome = (match: "kept" | "ended") =>
+    fromTable(() => {
+      going.current = true;
+      if (match === "ended") resetGame();
+      riseInto(mode);
+      router.dismissTo("/");
+    });
+  const back = useRef(goHome);
+  useEffect(() => {
+    back.current = goHome;
+  });
+  // Nobody is asked, so nothing is given up: the match waits on home as it does for a closed app.
+  const leaveKept = useCallback(() => back.current("kept"), []);
+  useSystemBack(useInFront() && gameState !== null, leaveKept);
+
   if (!gameState) return null;
 
   const { players } = gameState;
@@ -76,16 +94,6 @@ export default function GameScreen() {
   const rounds = match.rounds ?? [];
   const lastPlacementPoints = rounds[rounds.length - 1]?.pointsAwarded ?? {};
 
-  const mode = gameState.players.some((p) => p.type === "bot") ? "offline" : "passAndPlay";
-  const goHome = () => {
-    fromTable(() => {
-      going.current = true;
-      resetGame();
-      riseInto(mode);
-      router.dismissTo("/");
-    });
-  };
-
   return (
     <RoomModeProvider mode={mode}>
     <GameTable
@@ -99,7 +107,7 @@ export default function GameScreen() {
       matchActions={{
         onHome: () => {
           uiFeedback("light");
-          goHome();
+          goHome("ended");
         },
         again: {
           testID: "btn-new-match",
@@ -129,7 +137,7 @@ export default function GameScreen() {
           cancelLabel: t("common.cancel"),
           confirmLabel: t("offlineGame.quitConfirmConfirm"),
           destructive: true,
-          onConfirm: goHome,
+          onConfirm: () => goHome("ended"),
           onDismiss: returnFocusToMenu,
         })
       }

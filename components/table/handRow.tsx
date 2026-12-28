@@ -1,6 +1,6 @@
-import React, { memo, useCallback, useMemo, useState } from "react";
+import React, { memo, useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { propsEqualExcept, shallowEqual } from "@/lib/memo";
-import type { SharedValue } from "react-native-reanimated";
+import { useDerivedValue, useSharedValue, type SharedValue } from "react-native-reanimated";
 import { A11yStatus } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import type { ExchangeAnnounceData } from "@/lib/game/sharedGameFlow";
@@ -77,7 +77,7 @@ export const HandRow = memo(function HandRow({
   const { t } = useTranslation();
   const spectating = viewerSeat === null;
   const { arranged: shownHand, moveTo, order } = arrangement;
-  const { handOnTable, holding, arrivingIndex, descendingId, receivedId } = useHandArrival({
+  const { handOnTable, holding, leavingId, arrivingIndex, descendingId, receivedId } = useHandArrival({
     hand: shownHand,
     sorted: facts.hand,
     order,
@@ -85,6 +85,12 @@ export const HandRow = memo(function HandRow({
     stages: exchange.stages,
     viewerSeat,
   });
+  // The choice leaves the store with the card, in this same commit; its lift does not go before the leg has it.
+  const leaving = useSharedValue(leavingId);
+  useLayoutEffect(() => leaving.set(leavingId), [leaving, leavingId]);
+  const { shown: chosen, tap } = selection.ui;
+  const shown = useDerivedValue(() => (leaving.value === undefined ? chosen.value : [...chosen.value, leaving.value]));
+  const ui = useMemo(() => ({ shown, tap }), [shown, tap]);
   const markedId = useReceivedMark({ receivedId, round: deal.key, moveSeq: moves.seq, ownPlay: moves.ownPlay });
   // Where the last move put a card. A drag shows its own answer; the discrete
   // actions behind it (WCAG 2.5.7) move a card with nothing on screen changing
@@ -126,7 +132,7 @@ export const HandRow = memo(function HandRow({
         faceDown={spectating}
         cards={handOnTable}
         store={selection.store}
-        selection={selection.ui}
+        selection={ui}
         onActivate={selection.onActivate}
         onClear={selection.onClear}
         disabled={facts.isFinished || spectating}

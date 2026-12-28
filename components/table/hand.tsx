@@ -68,13 +68,13 @@ export function useHandArrival(input: {
   announced: ExchangeAnnounceData | null;
   stages: ExchangeStages;
   viewerSeat: number | null;
-}): { handOnTable: Card[]; holding: boolean; arrivingIndex?: number; descendingId?: string; receivedId?: string } {
+}): { handOnTable: Card[]; holding: boolean; leavingId?: string; arrivingIndex?: number; descendingId?: string; receivedId?: string } {
   const first = readHandArrival(input);
   const lent = first.lent;
   const hand = lent ? lendBack(input.sorted, lent, input.order) : input.hand;
   const { withheldIds, arrivingIndex, descendingId, receivedId } = lent ? readHandArrival({ ...input, hand }) : first;
   const handOnTable = useSameCards(withheldIds.length === 0 ? hand : hand.filter((c) => !withheldIds.includes(c.id)));
-  return { handOnTable, holding: withheldIds.length > 0 || lent !== undefined, arrivingIndex, descendingId, receivedId };
+  return { handOnTable, holding: withheldIds.length > 0 || lent !== undefined, leavingId: first.leavingId, arrivingIndex, descendingId, receivedId };
 }
 
 // ─── CardItem ─────────────────────────────────────────────────────────────────

@@ -67,6 +67,16 @@ for (const { name, leg } of LEGS) {
   });
 }
 
+test("a card from the viewer's own hand is on its way from its first frame, and one turning over at a fan waits for its turn", () => {
+  const gone = (leg: LegPoints) => Math.hypot(legPose(100, leg).x - leg.from.x, legPose(100, leg).y - leg.from.y);
+  assert.ok(gone({ ...LEGS[1].leg, from: { ...SLOT, x: 200 } }) > 20);
+  assert.equal(gone(LEGS[0].leg), 0);
+});
+
+test("a choice made while it is open sends its card off at once", () => {
+  for (const reduced of [false, true]) assert.equal(legShows(choiceOpensAt(reduced) + 700, reduced)[1], choiceOpensAt(reduced) + 700);
+});
+
 test("a leg's stages follow its pose: flying, at rest, leaving, landed", () => {
   assert.deepEqual(
     [-1, 0, LEG.rest - 1, LEG.rest, LEG.tuck - 1, LEG.tuck, LEG.end - 1, LEG.end].map((t) => legStage(t, LEG)),
@@ -75,7 +85,7 @@ test("a leg's stages follow its pose: flying, at rest, leaving, landed", () => {
   assert.equal(legStage(0, REDUCED_LEG), "rest");
 });
 
-test("the ceremony holds the table for the give's wait, the give and a read", () => {
+test("the server holds the table for the give, a read, and the wait a client may be behind by", () => {
   const landed = sample(LEGS[1].leg).findLast((p) => p.visible)!.t + 1;
   assert.equal(exchangeAnnounceMs(false), X.giveWait + landed + X.read);
   assert.equal(exchangeAnnounceMs(true), X.beat + landed + X.read);
@@ -122,7 +132,7 @@ test("a choice made once it opens has its give landed and read by the server's r
       assert.equal(ceremonyEndsAt(shows, reduced, false), read);
     }
   }
-  assert.equal(landedAt(legShows(choiceOpensAt(false), false)[1]) + X.read, choiceOpensAt(false) + exchangeAnnounceMs(false));
+  assert.equal(landedAt(legShows(choiceOpensAt(false), false)[1]) + X.read + X.giveWait, choiceOpensAt(false) + exchangeAnnounceMs(false));
   assert.ok(landedAt(legShows(0, false)[1]) + X.read > exchangeAnnounceMs(false), "an early give is held back past the re-arm");
 });
 
