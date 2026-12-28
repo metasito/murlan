@@ -6,8 +6,21 @@ import { legalGioca } from "./helpers/bot.ts";
 import { HAND_CARD_BOXES } from "./helpers/selectors.ts";
 import { countDrawnCards } from "./helpers/drawnCards";
 
-/** A hand card's stock runs on under the screen's edge, so its box is held to by its head: the flying card has no such foot. */
-const head = (b: { x: number; y: number; width: number }) => ({ x: b.x + b.width / 2, y: b.y });
+/**
+ * The middle of a card's top edge as it is drawn. A hand card's stock runs on under the screen's edge, by a length no
+ * viewer sees, and the flying card has none; a leaning card's bounding box slides sideways with that foot.
+ */
+const head = (card: Locator) =>
+  card.evaluate((el) => {
+    let drawn = new DOMMatrix();
+    for (let e: Element | null = el; e; e = e.parentElement) {
+      const { transform } = getComputedStyle(e);
+      if (transform !== "none") drawn = new DOMMatrix(transform).multiply(drawn);
+    }
+    const { x, y, width, height } = el.getBoundingClientRect();
+    const half = (el as HTMLElement).offsetHeight / 2;
+    return { x: x + width / 2 - drawn.c * half, y: y + height / 2 - drawn.d * half };
+  });
 const centre = (b: { x: number; y: number; width: number; height: number }) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
 
 test("a thrown card's first frame is where the viewer last saw it", async ({ page, baseURL }) => {
@@ -18,13 +31,13 @@ test("a thrown card's first frame is where the viewer last saw it", async ({ pag
   await hand.nth(0).click({ force: true, position: { x: 16, y: 30 } });
   await hand.nth(1).click({ force: true, position: { x: 16, y: 30 } });
   await step(page);
-  const before = [head((await hand.nth(0).boundingBox())!), head((await hand.nth(1).boundingBox())!)];
+  const before = [await head(hand.nth(0)), await head(hand.nth(1))];
   await legalGioca(page).click({ force: true });
   await step(page);
   const flying = page.locator('[data-testid="flying-card"]');
   await expect(flying).toHaveCount(2);
   for (let i = 0; i < 2; i++) {
-    const at = head((await flying.nth(i).boundingBox())!);
+    const at = await head(flying.nth(i));
     expect(Math.hypot(at.x - before[i].x, at.y - before[i].y), `card ${i} starts in its own hand slot`).toBeLessThanOrEqual(2);
   }
 });
