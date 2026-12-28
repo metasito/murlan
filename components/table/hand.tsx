@@ -641,19 +641,6 @@ function HeldMarks({ carry, homeAt, armed, cardW, cardH }: { carry: Carry; homeA
   );
 }
 
-// ─── The two sizes ────────────────────────────────────────────────────────────
-//
-// The hand is drawn bigger while the turn is the viewer's own — nearer, so
-// bigger, and so the same fraction more air between the cards, because the
-// share the row aims at grows with the card (`HAND_NEAR_RATIO`).
-//
-// Both sizes are real layout, and the change between them is a cut rather than
-// a transition — a decision with its evidence, not an omission: `docs/BRIEF.md`
-// §3.2. The short of it is that web rasterises text before transforming it, so
-// a card under a `scale` carries a rank glyph `tests/e2e/a11yOverlays.spec.ts`
-// reads as clipped, and a turn changes hands too often for the animation ever
-// to be settled when something looks.
-
 // ─── StraightHand ─────────────────────────────────────────────────────────────
 
 /**
@@ -1234,9 +1221,9 @@ const handStyles = StyleSheet.create({
   wholeBack: { transformOrigin: "top left", transform: [{ scaleX: CARD_W(1) / CARD_BACK_W(1) }, { scaleY: CARD_H(1) / CARD_BACK_H(1) }] },
   turningBack: { ...StyleSheet.absoluteFill, zIndex: VEIL_Z },
   ungiveableVeil: {
-    backgroundColor: withAlpha(shadeOf("verde"), UNGIVEABLE_DIM),
     position: "absolute",
     top: 0, left: 0, right: 0, bottom: 0,
+    backgroundColor: withAlpha(shadeOf("verde"), UNGIVEABLE_DIM),
     zIndex: VEIL_Z,
   },
   unlit: { ...StyleSheet.absoluteFill, zIndex: VEIL_Z, backgroundColor: TableLook.unlit },
