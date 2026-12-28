@@ -51,7 +51,6 @@ const NOT_A_BLOCKER: [string, number, string][] = [
   ["components/table/chrome.tsx", 1, "the rail is a fixed-width strip down one edge: full-height, never full-screen, and the table is laid out beside it"],
   ["components/table/seats.tsx", 2, "a seat's medal and figure, and the box its moves are made in, each absolute within that seat's own box: it takes no touch, and the seat is what a tap reaches"],
   ["components/table/miniTable.tsx", 1, "the two hands over the small table of the rotate prompt, inside that picture's own box"],
-  ["components/table/moodLight.tsx", 2, "light held on the cloth and the rim at a seat, in the felt's own layer under every card, inside a view that takes no touch"],
   ["components/table/tablePicture.tsx", 1, "the room and the cloth, under everything on the table: there is nothing beneath it to withdraw"],
   ["components/table/wall.tsx", 3, "the wall of a room lying down into its table: the wall, the floor and the dark at its far end, within a layer that takes no touch and is gone before the first card lands"],
   ["app/index.tsx", 4, "home itself over its room: the box-none layer all of it steps back in under a banner; the logo, the words, the button and the links in another, the one inside it that arrives after the opening, and the links' own, which drops out of sight with them"],

@@ -51,9 +51,10 @@ function HeldRim({ at, of: { colour, rim: reach }, rim }: { at: Point; of: Look;
 /** The light of a seat's own: a pool of it about the seat, and the rim beside it. */
 function SeatGlow({ side, at, of, rim }: { side: FlyDirection; at: Rect; of: Look; rim: Rect }) {
   const r = of.reach * at.w;
+  const { x, y } = middle(at);
   return (
     <>
-      {side !== "bottom" && <View style={[StyleSheet.absoluteFill, pool(middle(at), r, r, of.stops, of.colour)]} />}
+      {side !== "bottom" && <View style={[styles.at, { left: x - r, top: y - r, width: 2 * r, height: 2 * r }, pool({ x: r, y: r }, r, r, of.stops, of.colour)]} />}
       {heldAt(side).map((p) => <HeldRim key={p.x} at={p} of={of} rim={rim} />)}
     </>
   );
@@ -68,12 +69,12 @@ function Held({ side, rim, at, lamps, last, match }: { side: FlyDirection; rim: 
   return (
     <>
       {built.last && (
-        <Animated.View testID={`last-card-${side}`} style={[StyleSheet.absoluteFill, amber]}>
+        <Animated.View testID={`last-card-${side}`} style={[styles.from, amber]}>
           <SeatGlow side={side} at={at} of={MoodLook.last} rim={rim} />
         </Animated.View>
       )}
       {built.match && (
-        <Animated.View testID={`match-point-${side}`} style={[StyleSheet.absoluteFill, gold]}>
+        <Animated.View testID={`match-point-${side}`} style={[styles.from, gold]}>
           <SeatGlow side={side} at={at} of={MoodLook.match} rim={rim} />
         </Animated.View>
       )}
@@ -101,4 +102,4 @@ export function MoodLight({ rim, places, lamps, lasts, match, on, late }: { rim:
   );
 }
 
-const styles = StyleSheet.create({ at: { position: "absolute" } });
+const styles = StyleSheet.create({ at: { position: "absolute" }, from: { position: "absolute", left: 0, top: 0 } });
