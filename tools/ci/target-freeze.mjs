@@ -22,6 +22,7 @@ export const TARGETS = Object.freeze([
   { pattern: "tests/e2e/look.spec.ts", what: "which pictures hold the approved look, and how they are compared" },
   { pattern: "tests/e2e/lookScreens.spec.ts", what: "which menu, sheet, banner and board pictures hold the approved look" },
   { pattern: "tests/e2e/helpers/lookPicture.ts", what: "how a picture of the approved look is drawn and compared" },
+  { pattern: "tests/e2e/helpers/seatLight.ts", what: "the room the light on the seat on move is given" },
   { pattern: "tests/e2e/helpers/seededTables.ts", what: "the seeded tables the specs measure" },
   { pattern: "tests/e2e/helpers/tableStage.ts", what: "how the notice specs read a plate" },
   { pattern: "tests/e2e/helpers/handParity.ts", what: "the hand's tolerances" },

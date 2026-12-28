@@ -1,6 +1,6 @@
 // tests/e2e/lookScreens.spec.ts — the approved look beyond the table's six scenes (docs/adr/0022): the
-// home menu and its notice banner, the settings sheet and the match board, in Albanian, on the stage and
-// on a small phone. Re-recorded with look.spec.ts's pictures (docs/agents/suites.md § The approved look).
+// home menu and its notice banner on the stage, the settings sheet and the match board on the stage and on a
+// small phone, in Albanian. Re-recorded with look.spec.ts's pictures (docs/agents/suites.md § The approved look).
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { drawTable, EXACT, holdStill, LOOK_THRESHOLD, SEED, SETTLE, DRAWN_ALIKE } from "./helpers/lookPicture";
@@ -9,10 +9,10 @@ import { installVirtualClock, stepFrames, stepUntil, takeOver } from "./helpers/
 import { OFFLINE_SAVE_KEY, TUTORIAL_SEEN_KEY } from "../../lib/storageKeys";
 import { sq } from "../../locales/sq";
 
-/** The table asks a portrait phone to turn on its side, so its small phone is the SE lying down. */
+/** The game is landscape only, so the small phone is the SE lying down. */
 const SIZES = [
-  { suffix: "sq", viewport: STAGE, home: STAGE },
-  { suffix: "sq-phone", viewport: { width: 667, height: 375 }, home: { width: 375, height: 667 } },
+  { suffix: "sq", viewport: STAGE, menus: true },
+  { suffix: "sq-phone", viewport: { width: 667, height: 375 }, menus: false },
 ] as const;
 
 const playSq = playLowest(1, (page) => page.getByTestId("btn-gioca"));
@@ -29,15 +29,14 @@ const TABLE_SCENES: { name: string; open: Scene; move?: (page: Page) => Promise<
 
 test.use(DRAWN_ALIKE);
 
-for (const { suffix, viewport, home } of SIZES) {
+for (const { suffix, viewport, menus } of SIZES) {
   test.describe(suffix, () => {
     test.use({ viewport, locale: "sq-AL", deviceScaleFactor: 1, reducedMotion: "reduce" });
     test.skip(process.platform !== "linux", "the pictures are drawn on the CI runner; another system draws other pixels");
 
-    for (const { name, banner } of [{ name: "home-menu", banner: false }, { name: "notice-banner", banner: true }]) {
+    for (const { name, banner } of menus ? [{ name: "home-menu", banner: false }, { name: "notice-banner", banner: true }] : []) {
       test(`${name}-${suffix}`, async ({ page, baseURL }) => {
         test.setTimeout(3 * 60_000);
-        await page.setViewportSize(home);
         await installVirtualClock(page, SEED);
         await page.addInitScript((key) => window.localStorage.setItem(key, "1"), TUTORIAL_SEEN_KEY);
         // A save no version of the app reads: home raises its game_info banner, the away summary's own component.
