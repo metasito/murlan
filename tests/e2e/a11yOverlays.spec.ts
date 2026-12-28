@@ -360,6 +360,15 @@ test("by keyboard every stop on the menus is ringed, a screen takes focus as it 
     await expect.poll(focused, `home has its place back after ${name}`).toBe(name);
     expect(new URL(page.url()).pathname, "and is still there after a second Escape").toBe("/");
   }
+  await enter(copy["home.settingsA11yLabel"]);
+  await page.getByRole("tab", { name: copy["settings.viewHelp"] }).press("Enter");
+  await page.getByRole("dialog").getByRole("button", { name: copy["home.howToPlay"] }).press("Enter");
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/rules");
+  await expect.poll(focused, "the rules take focus").toBe(copy["common.back"]);
+  await page.keyboard.press("Escape");
+  await expect.poll(focused, "the settings stand again").toBe(copy["settings.closeA11yLabel"]);
+  await page.keyboard.press("Escape");
+  await expect.poll(focused, "home has its place back after the settings and a page out of them").toBe(copy["home.settingsA11yLabel"]);
   for (const [path, least] of [["/rules", 3], ["/auth", 5]] as const) {
     await page.goto(`${baseURL}${path}`);
     await page.getByRole("button", { name: copy["common.back"], exact: true }).waitFor();
