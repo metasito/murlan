@@ -135,6 +135,20 @@ test("the stand-in for Animated has every piece the libraries on the page read f
   assert.deepEqual([...read].filter((name) => !new RegExp(`\\b${name}\\b`).test(offered.split("export default")[1] ?? "")), []);
 });
 
+test("a player's web page leaves the capture harness out, and a phone keeps it", () => {
+  const harness = path.join(repoRoot, "components", "CaptureHarness.tsx");
+  assert.ok(existsSync(harness), "the harness moved from where metro.config.js names it");
+  assert.deepEqual(at(harness), { type: "empty" });
+  assert.equal(at(harness, "ios").filePath, harness);
+});
+
+test("the minifier never gives two things one name", () => {
+  const { nthName } = require(path.join(repoRoot, "scripts", "metro", "minify.js"));
+  const names = Array.from({ length: 20_000 }, (_, n) => nthName(n) as string);
+  assert.equal(new Set(names).size, names.length);
+  assert.deepEqual(names.filter((name) => !/^[a-zA-Z$_][\w$]*$/.test(name)), []);
+});
+
 test("native keeps the packages as they ship", () => {
   for (const file of [TABS, TABS_INDEX, HEAD, ANIMATED, ...LISTS, path.join(RNW, "cjs", "index.js")]) {
     for (const platform of ["ios", "android"]) assert.equal(at(file, platform).filePath, file);
