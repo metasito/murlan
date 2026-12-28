@@ -34,6 +34,7 @@ import { ParticleLayer } from '@/components/table/particleLayer';
 import { PARTICLE_BUDGET } from '@/components/table/particles';
 import type { Falling } from '@/components/table/showClock';
 import { NO_LANDING } from '@/components/table/useFlightClock';
+import { getAnimatedStyle } from './harness/animatedStyle';
 import { fireLanding } from './helpers/landing';
 import { setMotion } from './harness/env';
 
@@ -77,6 +78,20 @@ describe('the native effects layer', () => {
     await frames(120);
     expect(live()).toBe(0);
     expect(await frames(60)).toBe(0);
+    await view.unmount();
+  });
+
+  it('shows its window-sized surface only while something flies', async () => {
+    const landing = makeMutable(NO_LANDING);
+    const view = await render(<ParticleLayer {...PLACE} landing={landing} />);
+    const shown = () => getAnimatedStyle(view.getByTestId('particles').parent!).opacity;
+    await frames(2);
+    expect(shown()).toBe(0);
+    await act(async () => fireLanding(landing, { cards: 4, heavy: true }));
+    await frames(1);
+    expect(shown()).toBe(1);
+    await frames(140);
+    expect(shown()).toBe(0);
     await view.unmount();
   });
 

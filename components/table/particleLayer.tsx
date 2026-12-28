@@ -5,7 +5,9 @@ import { StyleSheet } from "react-native";
 import {
   Atlas,
   Canvas,
+  FilterMode,
   Group,
+  MipmapMode,
   Path,
   SweepGradient,
   useColorBuffer,
@@ -13,7 +15,7 @@ import {
   useRectBuffer,
   useRSXformBuffer,
 } from "@shopify/react-native-skia";
-import { useDerivedValue, useSharedValue, type FrameInfo, type SharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, type FrameInfo, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { evenly } from "@/lib/evenly";
@@ -29,7 +31,9 @@ import { RIM_ART } from "./clothRect";
 import { PIECES_ART } from "./tableArt";
 import { useLandingReaction } from "./useLandingReaction";
 
-const DARK: readonly number[][] = Array.from({ length: KNOTS }, () => [1, 1, 1, 0]);
+const DARK: number[][] = Array.from({ length: KNOTS }, () => [1, 1, 1, 0]);
+/** The pieces are drawn at under half their size on the sheet, and shrink to nothing. */
+const SMALL = { filter: FilterMode.Linear, mipmap: MipmapMode.Linear };
 
 function stepper(scene: SharedValue<BurstScene>) {
   return (frame: FrameInfo): boolean => {
@@ -125,21 +129,26 @@ export function ParticleLayer({ ref, scale, rim, dust, landing, falling }: Effec
 
   const along = useDerivedValue(() => {
     const { bands, rim: light } = scene.value;
-    return bands.length === 0 ? [...DARK] : DARK.map((_, i) => [light[4 * i], light[4 * i + 1], light[4 * i + 2], light[4 * i + 3]]);
+    return bands.length === 0 ? DARK : DARK.map((_, i) => [light[4 * i], light[4 * i + 1], light[4 * i + 2], light[4 * i + 3]]);
   });
+  const lit = useDerivedValue(() => (scene.value.bands.length ? 1 : 0));
+  // Not `display`, nor unmounted: either makes the surface again, and a burst's first frame waits for it.
+  const shown = useAnimatedStyle(() => ({ opacity: burstIdle(scene.value) ? 0 : 1 }));
   const unit = rim.w / RIM_ART.rimW;
 
   if (!sheet || reduced) return null;
   return (
-    <Canvas style={StyleSheet.absoluteFill} pointerEvents="none" testID="particles">
-      <Group transform={[{ translateX: rim.x }, { translateY: rim.y }, ...evenly(unit)]}>
-        {RIM_STROKES.map(({ wide, light }) => (
-          <Path key={wide} path={RIM_PATH} style="stroke" strokeWidth={wide} opacity={light}>
-            <SweepGradient c={RIM_MIDDLE} start={180} end={540} colors={along} positions={KNOT_TURNS} />
-          </Path>
-        ))}
-      </Group>
-      <Atlas image={sheet} sprites={sprites} transforms={transforms} colors={colors} colorBlendMode="modulate" />
-    </Canvas>
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, shown]}>
+      <Canvas style={StyleSheet.absoluteFill} pointerEvents="none" testID="particles">
+        <Group opacity={lit} transform={[{ translateX: rim.x }, { translateY: rim.y }, ...evenly(unit)]}>
+          {RIM_STROKES.map(({ wide, light }) => (
+            <Path key={wide} path={RIM_PATH} style="stroke" strokeWidth={wide} opacity={light}>
+              <SweepGradient c={RIM_MIDDLE} start={180} end={540} colors={along} positions={KNOT_TURNS} />
+            </Path>
+          ))}
+        </Group>
+        <Atlas image={sheet} sprites={sprites} transforms={transforms} colors={colors} colorBlendMode="modulate" sampling={SMALL} />
+      </Canvas>
+    </Animated.View>
   );
 }
