@@ -31,7 +31,7 @@ test("the cells tile the sheet without overlapping", () => {
 
 test("a puff's sprite centre lands on the particle, scaled to its radius", () => {
   const { out, at, cell } = drawOf({ x: 300, y: 120, size: 1.5, col: "#ffe2a8" });
-  assert.equal(cell.shape, "soft");
+  assert.equal(cell.shape, "dust");
   const c = at(cell.cx, cell.cy);
   close(c.x, 300, "x");
   close(c.y, 120, "y");

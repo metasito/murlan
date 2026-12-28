@@ -23,8 +23,8 @@ owner asked for one simple table that adapts to every screen.
    ring, its light and the bar.
 5. What an event throws (dust, sparks, suit pieces, a bomb's rings) goes through one layer over the
    cloth and under the cards: ready-made pictures as views of their own on iOS and Android
-   (`components/table/particleLayer.tsx`), mounted as a play sets out and gone with its last piece, so
-   that no canvas over the table waits for the screen; a 2D canvas on the web, where one canvas costs
+   (`components/table/particleLayer.tsx`), mounted once with the table and unseen
+   at rest, so that no play mounts a view and no canvas over the table waits for the screen; a 2D canvas on the web, where one canvas costs
    less than a hundred elements restyled at every frame. One simulation feeds both
    (`components/table/burstScene.ts`, `useBurst.ts`), under one budget that shrinks while frames run
    late, and its frame callback is released when nothing flies.

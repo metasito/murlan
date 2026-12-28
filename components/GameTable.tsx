@@ -1506,7 +1506,7 @@ export function GameTable({
 
         {/* The light on the rim shakes with the rim. */}
         <Animated.View testID="effects" pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: matchOnTable ? Layer.matchPieces : Layer.particles }, shakeStyle]}>
-          {!effectsOff && <ParticleLayer room={layout.window} scale={scale} rim={layout.rim} dust={dust} pile={pile} landing={landingSignal} falling={show.falling} ref={effects} />}
+          {!effectsOff && <ParticleLayer room={layout.window} scale={scale} rim={layout.rim} dust={dust} rains={wonMatch} landing={landingSignal} falling={show.falling} ref={effects} />}
         </Animated.View>
 
         {/* Same coordinates, overflow visible so slots and buttons can extend out.

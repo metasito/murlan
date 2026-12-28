@@ -4,7 +4,6 @@ import { useAnimatedReaction, type SharedValue } from "react-native-reanimated";
 import { CARD_H } from "@/components/cardFaceModel";
 import { pileScale, type Rect } from "@/components/tableLayout";
 import type { Landed, ParticleEmitter } from "./particles";
-import type { PileStore } from "./pile";
 import type { Lights } from "./rimBand";
 import type { Falling } from "./showClock";
 import type { LandingPayload, LandingSignal } from "./useFlightClock";
@@ -17,8 +16,8 @@ export interface EffectsProps {
   rim: Rect;
   /** The cloth's own colour, light: its dust. */
   dust: string;
-  /** The plays in the air, so that what they will throw stands ready as they land. */
-  pile?: PileStore;
+  /** A won match's pieces are about to come. */
+  rains?: boolean;
   landing: SharedValue<LandingSignal>;
   /** The play whose light has set out before its last card is down. */
   falling: SharedValue<Falling | null>;

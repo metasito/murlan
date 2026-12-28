@@ -2,7 +2,9 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { alpha, createParticles, landingSpawns, LATE, matchPieces, P, pace, PARTICLE_BUDGET, rgb, spawn, step, STRIDE, type Landed, type Particles } from "../../components/table/particles.ts";
 import { bandOver, KNOT_TURNS, KNOTS, landedLights, layBands, rimBands, type RimBand } from "../../components/table/rimBand.ts";
-import { RimLight, SuitPieces } from "../../lib/tokens.ts";
+import { POOLS } from "../../components/table/particleSprites.ts";
+import { RIM_LIGHTS } from "../../components/table/rimLights.ts";
+import { RimLight, RunFx, SuitPieces } from "../../lib/tokens.ts";
 import type { ImpactTier } from "../../components/impact.ts";
 import { mulberry32 } from "../support/game.ts";
 
@@ -131,10 +133,30 @@ describe("what a landing throws", () => {
   });
 
   test("only a Joker throws pieces of all the single cards, a few of them and all red or gold", () => {
-    const pieces = (height: 0 | 1 | 2 | 3) => landingSpawns({ ...landed("single", 1), grade: { height, run: 0, cards: 1, suit: null } }, DUST, 1, mulberry32(4)).filter((p) => p.shape !== "soft");
+    const pieces = (height: 0 | 1 | 2 | 3) => landingSpawns({ ...landed("single", 1), grade: { height, run: 0, cards: 1, suit: null } }, DUST, 1, mulberry32(4)).filter((p) => p.shape !== "dust" && p.shape !== "grains");
     for (const height of [0, 1, 2] as const) assert.equal(pieces(height).length, 0);
     assert.ok(pieces(3).length >= 4 && pieces(3).length <= 8);
     assert.ok(pieces(3).every((p) => p.shape === "hearts" || p.shape === "diamonds"));
+  });
+
+  test("the app has a view for all that any play throws, few of them for a play that comes every few seconds", () => {
+    const grades = ([0, 1, 2, 3] as const).map((height) => ({ height, run: 0 as const, suit: null }));
+    const suited = { height: 3, run: 3, suit: "hearts" } as const;
+    const plays: [ImpactTier, number, Omit<Landed["grade"], "cards">][] = [
+      ...grades.flatMap((grade) => ([["single", 1], ["pair", 2], ["triple", 3]] as const).map(([tier, n]): [ImpactTier, number, typeof grade] => [tier, n, grade])),
+      ["straight", 13, { ...suited, suit: null }], ["royal_straight", 13, suited], ["bomb", 4, grades[0]], ["bomb_on_bomb", 4, grades[0]],
+    ];
+    for (const [tier, cards, grade] of plays) {
+      const all = landingSpawns({ ...landed(tier, cards), grade: { ...grade, cards } }, DUST, 1, mulberry32(5));
+      const of = { dust: all.filter((p) => p.shape === "dust").length, grains: all.filter((p) => p.shape === "grains").length };
+      assert.ok(of.dust <= POOLS.dust && of.grains <= POOLS.grains && all.length - of.dust - of.grains <= POOLS.pieces, `${tier} of ${cards}: ${JSON.stringify(of)} of ${all.length}`);
+      if (cards < 3 && grade.height < 3) assert.ok(all.length + RIM_LIGHTS.length <= 30, `${tier} ${grade.height}`);
+    }
+    assert.ok(RIM_LIGHTS.length + POOLS.dust + POOLS.grains + 2 * POOLS.pieces <= 90);
+  });
+
+  test("what a straight shakes loose keeps the lamps' own colour", () => {
+    assert.ok(thrown("straight", 5).filter((p) => p.col === RunFx.colour).length >= 3);
   });
 
   test("the fullest moment fits the budget", () => {

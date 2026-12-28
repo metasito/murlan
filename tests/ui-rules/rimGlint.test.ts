@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { RIM_ART } from "../../components/table/clothRect.ts";
-import { glintRun, LAMP_SIDES, rimAt } from "../../components/table/lampLight.ts";
-import { RIM_STEPS, rimLies } from "../../components/table/rimSteps.ts";
+import { glintRun, LAMP_SIDES, rimAt, RIM_RUN } from "../../components/table/lampLight.ts";
+import { KNOTS } from "../../components/table/rimBand.ts";
+import { DARK, litAt, RIM_BOXES, RIM_LIGHTS, rimLightsIn } from "../../components/table/rimLights.ts";
 
 const { rimW, corner, rim } = RIM_ART;
 
@@ -28,23 +29,37 @@ test("the light runs on the rim's own line, without a jump, from one seat's side
     }
 });
 
-test("the pieces of the running light meet end to end, on whole pixels where they are straight", () => {
-  const density = 3;
-  const rim = { x: 138.3, y: 50.7, w: 561, h: 380 };
-  for (const steps of [RIM_STEPS.plain, RIM_STEPS.mixed]) {
-    const lies = rimLies(steps, rim, density);
-    const ends = lies.map(({ x, y, turn, long }) => {
-      const [dx, dy] = [(Math.cos((turn * Math.PI) / 180) * long) / 2, (Math.sin((turn * Math.PI) / 180) * long) / 2];
-      return [[x - dx, y - dy], [x + dx, y + dy]];
+test("the app's lights lie along the whole rim, evenly, each on the rim's own line and ending where the next has its middle", () => {
+  const rimAtHand = { x: 0, y: 0, w: rimW };
+  const lies = rimLightsIn(rimAtHand);
+  RIM_LIGHTS.forEach(({ s, art }, i) => {
+    const next = RIM_LIGHTS[i + 1]?.s ?? RIM_RUN;
+    assert.ok(next - s > 70 && next - s < 80, `light ${i} stands ${next - s} from the next`);
+    const { x, y, w, h, turn, over } = lies[i];
+    const { sin, cos, PI } = Math;
+    // Where on its picture the light's own middle and both its ends are, taken where the view puts them.
+    const box = RIM_BOXES[art];
+    const [half, m] = [Math.SQRT1_2 * (corner - rim / 2), corner];
+    const on = art === "along" ? [[-w / 2, 0], [0, 0], [w / 2, 0]] : art === "into" ? [[rim / 2, box.y + box.h], [rim / 2, m], [m - half, m - half]] : [[rim / 2, m], [m - half, m - half], [m, rim / 2]];
+    const placed = on.map(([u, v]) => {
+      const [dx, dy] = art === "along" ? [u, v] : [(u - box.x - w / 2) * (over ? -1 : 1), v - box.y - h / 2];
+      const a = (turn * PI) / 180;
+      return [x + dx * cos(a) - dy * sin(a), y + dx * sin(a) + dy * cos(a)];
     });
-    for (let i = 1; i < ends.length; i++) {
-      const [was, next] = [ends[i - 1][1], ends[i][0]];
-      assert.ok(density * Math.hypot(was[0] - next[0], was[1] - next[1]) < 0.75, `piece ${i} stands off the one before it`);
-    }
-    steps.forEach(({ bends }, i) => {
-      if (bends) return;
-      const along = density * ends[i][0][lies[i].turn === 0 ? 0 : 1];
-      assert.ok(Math.abs(along - Math.round(along)) < 1e-6, `piece ${i} starts within a pixel`);
-    });
+    const before = RIM_LIGHTS[i - 1]?.s ?? 0;
+    const ends = [before, next].map(rimAt);
+    const middle = rimAt(s);
+    assert.ok(Math.hypot(placed[1][0] - middle.x, placed[1][1] - middle.y) < 0.6, `light ${i} is off its place`);
+    for (const end of ends) assert.ok(Math.min(...[placed[0], placed[2]].map(([px, py]) => Math.hypot(px - end.x, py - end.y))) < 1.5, `light ${i} does not reach its neighbour`);
+  });
+});
+
+test("a rim lit all along is lit so in each of its lights, in its own colour, and a dark one in none", () => {
+  const knots = new Float32Array(4 * KNOTS).map((_, i) => [1, 0.5, 0, 0.8][i % 4]);
+  for (const { s } of RIM_LIGHTS) {
+    const { light, colour } = litAt(knots, s);
+    assert.ok(Math.abs(light - 0.8) < 1e-6);
+    assert.equal(colour, "rgb(255,128,0)");
   }
+  assert.equal(litAt(new Float32Array(4 * KNOTS), 300), DARK);
 });

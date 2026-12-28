@@ -269,9 +269,9 @@ export const BombFx = {
   pieceLifeSec: [0.8, 1.25],
 } as const;
 
-/** A Joker's pieces: a bomb's in little. */
 /** What comes off a straight's edges in the lamps' own light, from its first card to its last. */
-export const RunFx = { perCard: 2, overSec: 0.2, sizes: [2.2, 3.8], lifeSec: [0.4, 0.8], colour: '#FFE9BE' } as const;
+export const RunFx = { cardsEach: 2, overSec: 0.2, sizes: [20, 27], grow: 30, lifeSec: [0.4, 0.8], colour: '#FFE9BE' } as const;
+/** A bomb's pieces in little: off three of a kind, and off a Joker. */
 export const TripleFx = { pieceCount: 5, sizes: [7.5, 10.5], lifeSec: [0.6, 0.8], speed: [230, 330], from: 0.52 } as const;
 export const JokerFx = { pieceCount: 7, sizes: [8, 12], lifeSec: [0.6, 0.85], speed: [210, 340], from: 0.4 } as const;
 
@@ -283,7 +283,7 @@ const ROYAL_SUITS = {
   diamonds: { deep: '#C0140C', piece: '#EE2A1F' },
 } as const;
 /** A royal straight's pieces, of its own suit: `least` of them and `perCard` more, each `larger` by this share for every card over five. */
-export const RoyalFx = { least: 8, perCard: 1.4, sizes: [10, 16], larger: 0.05, lifeSec: [0.9, 1.4], suits: ROYAL_SUITS } as const;
+export const RoyalFx = { least: 8, perCard: 1.4, most: 24, sizes: [10, 16], larger: 0.05, lifeSec: [0.9, 1.4], suits: ROYAL_SUITS } as const;
 
 /** The light that is held (components/table/moodLight.tsx). `last`: a seat's amber with one card left, `reach` a share of the lamp's place; `match`: the gold of who can win the match. `rim`: how far along the rim it runs either way, in the picture's units. `late`: the dark round a seat, or round the viewer's hand, and how far it stands open there. */
 export const MoodLook = {
