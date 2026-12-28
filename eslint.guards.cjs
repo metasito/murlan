@@ -1579,12 +1579,12 @@ const GUARDS = [
     id: "press-on-the-move",
     why: "React Native measures a Pressable where it was last laid out, not where Reanimated has since moved it, and drops the press once the finger stirs. Import Pressable from components/parts/Pressable.tsx.",
     selector: "ImportDeclaration[source.value=\"react-native\"] > ImportSpecifier[imported.name=\"Pressable\"]",
-    files: DRAWN,
+    files: [...DRAWN, "lib/**/*.tsx"],
     ignores: [
       { glob: "components/parts/Pressable.tsx", reason: "the shared piece itself" },
       { glob: "components/CardView.tsx", reason: "has no onPress to lose: a tap on the hand is useHandDrag's gesture" },
       { glob: "components/ErrorFallback.tsx", reason: "stands still, and imports as little as it can" },
-      { glob: "components/{BenchScreen,CaptureHarness}.tsx", reason: "still screens no player reaches" },
+      { glob: "{components/{BenchScreen,CaptureHarness},lib/diagnostics/Figures}.tsx", reason: "still screens no player reaches" },
     ],
     plant: { file: "components/Plant.tsx", code: 'import { View, Pressable } from "react-native";\nimport { Pressable as Key } from "react-native";', hits: 2 },
     spare: [

@@ -1,4 +1,4 @@
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Pressable as NativePressable, type GestureResponderEvent, type Insets } from "react-native";
 
 /** How far React Native lets a finger stray off a pressable, in points: Pressability.js's own. */
@@ -7,26 +7,39 @@ const STRAY = { top: 20, left: 20, right: 20, bottom: 30 };
 /**
  * React Native's own, for a view that moves. Reanimated moves one without telling the shadow tree (package.json's
  * `*_SYNCHRONOUSLY_UPDATE_UI_PROPS`), and Pressability measures it there: a finger that stirs on a view drawn elsewhere has
- * "left" it, and the press is dropped. A press that lands outside what is measured widens the box as far as the finger.
+ * "left" it, and the press is dropped. A touch that lands outside what is measured gets a box of the view's size about the
+ * finger instead, given as offsets from the measured one: negative on the side the view came from.
  */
-export function Pressable({ onPressIn, ...props }: ComponentProps<typeof NativePressable>): ReactNode {
+export function Pressable({ onPressIn, onPressMove, hitSlop, ...props }: ComponentProps<typeof NativePressable>): ReactNode {
   const [reach, setReach] = useState<Insets>();
+  const moving = useRef<GestureResponderEvent>(null);
+  const slop = (side: keyof Insets) => (typeof hitSlop === "number" ? hitSlop : hitSlop?.[side]) ?? 0;
   const begins = (e: GestureResponderEvent) => {
     const view = e?.currentTarget;
-    if (typeof view === "object") {
+    // Pressability calls this again, with the move's own event, when a finger that left comes back.
+    if (typeof view === "object" && e !== moving.current) {
       const { pageX, pageY } = e.nativeEvent;
-      view?.measure?.((_x, _y, w, h, left, top) => {
-        const off = {
-          top: Math.max(0, top - pageY),
-          left: Math.max(0, left - pageX),
-          right: Math.max(0, pageX - left - w),
-          bottom: Math.max(0, pageY - top - h),
-        };
-        const moved = off.top + off.left + off.right + off.bottom > 0;
-        setReach(moved ? { top: STRAY.top + off.top, left: STRAY.left + off.left, right: STRAY.right + off.right, bottom: STRAY.bottom + off.bottom } : undefined);
+      view?.measure?.((_x, _y, w, h, x, y) => {
+        const [left, right] = [x - slop("left"), x + w + slop("right")];
+        const [top, bottom] = [y - slop("top"), y + h + slop("bottom")];
+        const moved = pageX < left || pageX > right || pageY < top || pageY > bottom;
+        setReach(
+          moved
+            ? {
+                left: left - (pageX - w / 2) + STRAY.left,
+                right: pageX + w / 2 - right + STRAY.right,
+                top: top - (pageY - h / 2) + STRAY.top,
+                bottom: pageY + h / 2 - bottom + STRAY.bottom,
+              }
+            : undefined
+        );
       });
     }
     onPressIn?.(e);
   };
-  return <NativePressable {...props} pressRetentionOffset={reach} onPressIn={begins} />;
+  const moves = (e: GestureResponderEvent) => {
+    moving.current = e;
+    onPressMove?.(e);
+  };
+  return <NativePressable {...props} hitSlop={hitSlop} pressRetentionOffset={reach} onPressIn={begins} onPressMove={moves} />;
 }

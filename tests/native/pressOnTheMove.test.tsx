@@ -8,10 +8,9 @@ import { Pressable } from '@/components/parts/Pressable';
 type Touch = { pageX: number; pageY: number };
 const STOOD = { x: 400, y: 300, w: 100, h: 50 };
 
-async function presses(path: Touch[]) {
+async function presses(path: Touch[], hitSlop?: number) {
   const onPress = jest.fn();
-  const onPressIn = jest.fn();
-  const view = await render(<Pressable testID="key" onPress={onPress} onPressIn={onPressIn} />);
+  const view = await render(<Pressable testID="key" hitSlop={hitSlop} onPress={onPress} />);
   const at = (nativeEvent: Touch) => ({
     nativeEvent,
     persist() {},
@@ -21,7 +20,6 @@ async function presses(path: Touch[]) {
   await tell('onResponderGrant', path[0]);
   for (const touch of path.slice(1)) await tell('onResponderMove', touch);
   await tell('onResponderRelease', path[path.length - 1]);
-  expect(onPressIn).toHaveBeenCalledTimes(1);
   await view.unmount();
   return onPress.mock.calls.length;
 }
@@ -35,12 +33,32 @@ describe('a press on a view that has moved', () => {
     expect(await presses([down, { pageX: down.pageX + 6, pageY: down.pageY - 6 }])).toBe(1);
   });
 
-  it('is still called off by sliding away', async () => {
-    expect(await presses([{ pageX: 700, pageY: 320 }, { pageX: 760, pageY: 320 }])).toBe(0);
+  it.each([
+    ['on, right of where it stood', { pageX: 700, pageY: 320 }, { pageX: 800, pageY: 320 }],
+    ['back, right of where it stood', { pageX: 700, pageY: 320 }, { pageX: 560, pageY: 320 }],
+    ['on, left of it', { pageX: 100, pageY: 320 }, { pageX: 10, pageY: 320 }],
+    ['back, left of it', { pageX: 100, pageY: 320 }, { pageX: 300, pageY: 320 }],
+    ['on, under it', { pageX: 450, pageY: 600 }, { pageX: 450, pageY: 680 }],
+    ['back, under it', { pageX: 450, pageY: 600 }, { pageX: 450, pageY: 500 }],
+    ['on, over it', { pageX: 450, pageY: 100 }, { pageX: 450, pageY: 30 }],
+    ['back, over it', { pageX: 450, pageY: 100 }, { pageX: 450, pageY: 200 }],
+  ])('is called off by sliding %s', async (_, down, off) => {
+    expect(await presses([down, off])).toBe(0);
   });
 
   it('strays as far as React Native lets it where the view has not moved', async () => {
     expect(await presses([{ pageX: 495, pageY: 320 }, { pageX: 515, pageY: 320 }])).toBe(1);
     expect(await presses([{ pageX: 495, pageY: 320 }, { pageX: 525, pageY: 320 }])).toBe(0);
+  });
+
+  it('strays no further for having left and come back', async () => {
+    const [on, away, edge] = [450, 900, 519].map((pageX) => ({ pageX, pageY: 320 }));
+    expect(await presses([on, away, edge])).toBe(1);
+    expect(await presses([on, away, edge, { pageX: 535, pageY: 320 }])).toBe(0);
+  });
+
+  it('strays from the hit slop where it lands in that', async () => {
+    expect(await presses([{ pageX: 525, pageY: 320 }, { pageX: 545, pageY: 320 }], 30)).toBe(1);
+    expect(await presses([{ pageX: 525, pageY: 320 }, { pageX: 555, pageY: 320 }], 30)).toBe(0);
   });
 });
