@@ -16,7 +16,7 @@ import { webDeps } from "@/lib/platform";
 import { roundRowTotal, type CountSteps } from "@/lib/timeline/roundEnding";
 import { Colors, Enamel, Font, TableLook, withAlpha, type Team } from "@/lib/theme";
 import { MedalFace } from "./medal";
-import { PODIUM, type PodiumStand } from "./roundPodiumModel";
+import { NAME, PODIUM, type NameSet, type PodiumStand } from "./roundPodiumModel";
 import { TableText } from "./TableText";
 
 type Moves = ComponentProps<typeof Animated.View>["style"];
@@ -57,14 +57,14 @@ export function Stand({ testID, medalID, name, look, difficulty, at: { frame, me
 const asSaid = (said: ReactNode): ReactNode => said;
 
 /** What stands under one player, or under partners: who they are over their points. */
-export function StandPlate({ testID, nameID, at, unit: u, mine, team, names, shown, children, wrap = asSaid, after }: {
+export function StandPlate({ testID, nameID, at, unit: u, mine, team, names: { size, lines, tall }, shown, children, wrap = asSaid, after }: {
   testID: string;
   nameID?: string;
   at: Rect;
   unit: number;
   mine: boolean;
   team?: Team;
-  names: string;
+  names: NameSet;
   shown: Moves;
   /** Its points. */
   children: ReactNode;
@@ -78,11 +78,15 @@ export function StandPlate({ testID, nameID, at, unit: u, mine, team, names, sho
       {mine && <Slab of="ivory" k={u} corner={plate.radius} style={StyleSheet.absoluteFill} />}
       {wrap(
         <>
-          <View style={[styles.names, { height: plate.name * u, gap: GAP * u }]}>
-            {team && <TeamDot team={team} size={DOT * u} />}
-            <TableText testID={nameID} numberOfLines={1} style={[styles.name, mine ? styles.mineInk : styles.ink, { fontSize: tableFontSize(PODIUM.name, u) }]}>
-              {names}
-            </TableText>
+          <View style={[styles.names, { height: tall, gap: NAME.apart * u }]}>
+            {team && <TeamDot team={team} size={NAME.dot * u} />}
+            <View style={styles.lines}>
+              {lines.map((name, i) => (
+                <TableText key={i} testID={nameID ?? "stand-name-line"} numberOfLines={1} style={[styles.name, mine ? styles.mineInk : styles.ink, { fontSize: size, lineHeight: size * NAME.lead }]}>
+                  {name}
+                </TableText>
+              ))}
+            </View>
           </View>
           {children}
         </>
@@ -121,7 +125,7 @@ export function StandPoints({ row: { before, total: after }, order, steps, clock
   const small = { fontSize: tableFontSize(PODIUM.total, u), lineHeight: h };
   const ink = mine ? styles.mineInk : styles.ink;
   return (
-    <View style={[styles.points, { height: h, gap: GAP * u }]}>
+    <View style={[styles.points, { height: h, gap: NAME.apart * u }]}>
       {gains && (
         <Animated.View style={pop}>
           <TableText testID={gainID} style={[styles.number, mine ? styles.mineInk : after === before ? styles.nothing : styles.gain, final ? small : large]}>{`+${final ? after - before : total - before}`}</TableText>
@@ -135,15 +139,14 @@ export function StandPoints({ row: { before, total: after }, order, steps, clock
   );
 }
 
-const GAP = 7;
-const DOT = 9;
 /** How much of white a gain of nothing is written in. */
 const NOTHING = 0.8;
 
 const styles = StyleSheet.create({
   at: { position: "absolute", justifyContent: "center" },
   names: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
-  name: { flexShrink: 1, fontFamily: Font.tableBold, textAlign: "center" },
+  lines: { flexShrink: 1 },
+  name: { fontFamily: Font.tableBold, textAlign: "center" },
   dim: { opacity: SEAT_AWAY },
   points: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   sum: { flexDirection: "row" },

@@ -13,11 +13,12 @@ import { tableFontSize, tableScale } from "../../components/cardFaceModel.ts";
 import { OPEN_W, PILL_HEADER, pillUnit } from "../../components/table/scorePillModel.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
 import { clothOf } from "../../components/table/clothRect.ts";
-import { podiumPlace } from "../../components/table/roundPodiumModel.ts";
+import { NAME, PODIUM, podiumPlace } from "../../components/table/roundPodiumModel.ts";
 import { BOARD, matchStands, titleSet } from "../../components/table/matchBoardModel.ts";
 import { roomCloth } from "../../components/parts/roomCloth.ts";
 import { IconSize } from "../../lib/tokens.ts";
 import { pillRace } from "../../lib/game/scorePill.ts";
+import { USERNAME_MAX } from "../../shared/username.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const fonts = {
@@ -70,14 +71,20 @@ function lineOverflows(locale: Locale, u: number, probe?: string): string[] {
   const over: string[] = [];
   const fits = (what: string, w: number, room: number) => { if (w > room * u) over.push(`${locale} u=${u.toFixed(2)} ${what}: ${w.toFixed(1)} of ${(room * u).toFixed(1)}`); };
   const title = (text: string) => {
-    const { size, lines } = titleSet(text, u);
-    fits(text, width("display", text, size / u, u), lines * BOARD.side.w);
+    const set = titleSet(text, u);
+    if (!set) return void over.push(`${locale} u=${u.toFixed(2)} ${text}: too long`);
+    const { size, lines } = set;
+    const took = wrapped(text, BOARD.side.w * u, "display", size / u, u);
+    if (took > lines) over.push(`${locale} u=${u.toFixed(2)} ${text}: ${took} lines of ${lines}`);
   };
   for (const k of ["matchBoard.youWon", "matchBoard.theyWin", "result.matchOverTitle", "result.matchDrawTitle"] as const) title(t(k));
   for (const place of [1, 2, 3, 4] as const) title(t("scorePill.place", { position: t(`result.position${place}`) }));
-  for (const target of TARGETS) fits(`race to ${target}`, width("bold", pillRace({ target }, t), BOARD.sub.text, u), 2 * BOARD.side.w);
+  for (const target of TARGETS) for (const word of pillRace({ target }, t).split(" ")) fits(`race to ${target}`, width("bold", word, BOARD.sub.text, u), BOARD.side.w);
   fits("good game", width("bold", t("reactionLayer.phrase.goodGame"), BOARD.sub.text, u), BOARD.side.w);
-  title(t("matchBoard.winsName", { name: "Shpresa" }));
+  for (const name of ["Shpresa", "Alessandro_87", ...LONGEST]) {
+    const wins = t("matchBoard.winsName", { name });
+    if (titleSet(wins, u) || name.length < 14) title(wins);
+  }
   const { rating } = BOARD;
   fits("a rating and its change", width("bold", "+125", rating.change, u) + width("bold", "2150", rating.value, u) + (rating.apart + IconSize.s + rating.between) * u, BOARD.side.w);
   fits("the moulded win", BOARD.title.h * WIDEST_WON * u, BOARD.side.w);
@@ -85,30 +92,39 @@ function lineOverflows(locale: Locale, u: number, probe?: string): string[] {
   return over;
 }
 
-/** The lines a note wraps to in a slot `slot` wide, a word at a time. */
-function wrapped(text: string, slot: number, u: number): number {
+/** The lines `text` wraps to in a slot `slot` wide: a word at a time, and one that is wider than the slot a letter at a time. */
+function wrapped(text: string, slot: number, face: Face, size: number, u: number): number {
   let lines = 1;
-  let line = 0;
+  let line = "";
+  const wide = (run: string) => (run ? width(face, run, size, u) : 0);
   for (const word of text.split(" ")) {
-    const w = width("semi", `${word} `, BOARD.note.text, u);
-    if (line + w > slot && line > 0) { lines++; line = 0; }
-    line += w;
+    const run = line ? `${line} ${word}` : word;
+    if (wide(run) <= slot) { line = run; continue; }
+    if (line) lines++;
+    line = "";
+    for (const letter of word) {
+      if (wide(line + letter) > slot) { lines++; line = ""; }
+      line += letter;
+    }
   }
   return lines;
 }
+
+const LONGEST = ["Massimiliano_Alessandro_Ferr87", "Wilhelmina_Wagner_Hohenzollern", "ALESSANDRO_BIANCHI_1987_ROMA_9", "Shpresa_e_Tiranes_nga_Shkodra_"];
 
 /** What stands beside the row, with a rating: the title, the rating over the longest of the notes a rated board can end on, and both keys. */
 function ratedSide(locale: Locale, u: number): number {
   const t = says(locale);
   const { note: set, side, title, rating, keys } = BOARD;
   const small = tableFontSize(set.text, u) * set.lead;
-  const lines = (note: string) => wrapped(note, (side.w - 2 * set.padX) * u, u) * small;
+  const lines = (note: string) => wrapped(note, (side.w - 2 * set.padX) * u, "semi", set.text, u) * small;
   const tallest = Math.max(
     lines(t("room.botsUnrecordedNote")),
     lines(t("matchBoard.notRanked")),
     rating.change * rating.lead * u + side.between * u + lines(translate(locale, "matchBoard.provisional_other", { count: 12 })),
   );
-  return (title.h + side.between + 2 * set.padY + keys.between + 2 * keys.h + keys.between) * u + tallest;
+  const race = Math.max(...TARGETS.map((target) => wrapped(pillRace({ target }, t), side.w * u, "bold", BOARD.sub.text, u))) * tableFontSize(BOARD.sub.text, u) * BOARD.sub.lead;
+  return (title.h + side.between + keys.between + 2 * keys.h + keys.between) * u + Math.max(race, 2 * set.padY * u + tallest);
 }
 
 for (const locale of SUPPORTED_LOCALES) {
@@ -142,7 +158,7 @@ for (const locale of SUPPORTED_LOCALES) {
     }
   });
 
-  test(`${locale}: what stands beside the row, with a rating and its note, is no taller than the room it has`, () => {
+  test(`${locale}: what stands beside the row, with a rating and its note or the race, is no taller than the room it has`, () => {
     for (const { label, matchBoard } of boards()) {
       const { side } = matchStands(matchBoard, SOLO(4));
       const tall = ratedSide(locale, matchBoard.unit);
@@ -186,6 +202,38 @@ test("everybody stands inside the board, clear of one another and of what is bes
     }
 });
 
+test("the longest names are whole on their plates, partners' too, and stand clear of the points", () => {
+  assert.ok(LONGEST.every((name) => name.length === USERNAME_MAX));
+  const names = { solo: LONGEST.map((name) => [name]), teams: [LONGEST.slice(0, 2), LONGEST.slice(2)], shouted: LONGEST.map(() => ["Wm".repeat(USERNAME_MAX / 2)]) };
+  for (const { label, width, insets, matchBoard } of boards())
+    for (const [table, of] of Object.entries(names)) {
+      const groups = of.map((set, i) => ({ players: set.length, won: i === 0, names: set }));
+      const { names: sets, plates, unit: u } = matchStands(matchBoard, groups);
+      for (const [i, { size, lines, tall }] of sets.entries()) {
+        const room = plates[i].w - ((2 * PODIUM.plate.wide) / 3 + (of[i].length > 1 ? NAME.apart + NAME.dot : 0)) * u;
+        // Thirty letters on the smallest phone go a little under the ten the table's text is read at, and thirty capitals a little more; no phone of that size has a cutout.
+        if (table !== "shouted" && !(width < 640 && insets.left)) assert.ok(size >= (of[i].some((name) => name === name.toUpperCase()) ? 8.9 : 9.5), `${label}, ${table}: ${size.toFixed(1)} is too small to read`);
+        assert.equal(lines.join("").replace(" · ", ""), of[i].join(""), "no letter is lost");
+        for (const line of lines) {
+          const { face, font } = fonts.bold;
+          const wide = (shapeRun(font, line, false).reduce((sum, g) => sum + (g.advance ?? 0), 0) / face.upem) * size;
+          assert.ok(wide <= room + 0.01, `${label}, ${table}: ${line} is ${wide.toFixed(1)} of ${room.toFixed(1)}`);
+        }
+        assert.ok(lines.length * size * NAME.lead <= tall + 0.01, `${label}, ${table}: the names stand over the points`);
+        assert.ok(tall + (2 * PODIUM.plate.padY + PODIUM.plate.points) * u <= plates[i].h + 0.01, `${label}, ${table}: the plate is too short`);
+      }
+      const { box } = matchBoard;
+      for (const p of plates) assert.ok(p.y + p.h <= box.y + box.h + 0.01, `${label}, ${table}: a plate leaves the board`);
+    }
+});
+
+test("a short name keeps its size and its line, beside the longest too", () => {
+  for (const { label, matchBoard } of boards()) {
+    const { names: [, { size, lines }], unit: u } = matchStands(matchBoard, [["Ana"], ["Gent"], [LONGEST[0]], ["Luan"]].map((names, i) => ({ players: 1, won: i === 0, names })));
+    assert.deepEqual({ size, lines }, { size: tableFontSize(PODIUM.name, u), lines: ["Gent"] }, label);
+  }
+});
+
 test("the winner of a match stands larger than a round's does on the same phone", () => {
   for (const { label, matchBoard, ...layout } of boards()) {
     if (layout.insets.left || layout.width > 932) continue;
@@ -202,7 +250,7 @@ test("a word is shaped to a real width: the served font is loaded", () => {
 test("the winner-line check reports a line wider than the box, at the smallest table", () => {
   const smallest = Math.min(...UNITS);
   for (const locale of SUPPORTED_LOCALES) {
-    assert.ok(lineOverflows(locale, smallest, "Match to 51 points · 51 points · 51 points · 51 points · 51 points · 51 points").length > 0, `${locale}: an over-wide line passed the check`);
+    assert.ok(lineOverflows(locale, smallest, "Match_to_51_points_ ".repeat(4).trim()).length > 0, `${locale}: an over-wide line passed the check`);
   }
 });
 

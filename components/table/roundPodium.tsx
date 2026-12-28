@@ -21,7 +21,7 @@ import { vacatedOf } from "@/shared/protocol";
 import { medalPictures } from "./medal";
 import { SeatAwaySpoken } from "./notices/seatMarks";
 import { turnStyle } from "./arrivalModel";
-import { PODIUM, podiumAt, podiumClears, podiumGone, podiumLands, podiumPlace, podiumPose, podiumStamp, podiumWords, type PodiumPlace, type PodiumStand } from "./roundPodiumModel";
+import { nameSet, PODIUM, podiumAt, podiumClears, podiumGone, podiumLands, podiumPlace, podiumPose, podiumStamp, podiumWords, type PodiumPlace, type PodiumStand } from "./roundPodiumModel";
 import { fetchPictures } from "@/lib/pictures";
 import { Stand, StandPlate, StandPoints } from "./standing";
 import { evenly } from "@/lib/evenly";
@@ -227,7 +227,7 @@ function Plate({ group, target, unit: u, clock }: { group: Together; target: num
       unit={u}
       mine={mine}
       team={team}
-      names={names}
+      names={nameSet([names], plate.w, u, !!team, 1)}
       shown={shown}
       wrap={(said) => (
         <View {...a11yGroup(spoken)}>
