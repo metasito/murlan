@@ -8,7 +8,7 @@ import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
 import { useDuring } from "@/lib/motion";
 import type { PictureSource } from "@/lib/pictures";
 import { isBombTier } from "@/components/impact";
-import { burstIdle, createBurstScene, landInto, rollInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
+import { burstIdle, createBurstScene, landInto, lightInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
 import { landedOf, rolledOf, useRoll, type EffectsProps } from "./effects";
 import { tableRng } from "./particles";
 import { D, DRAW_STRIDE, SHEET, TINTED } from "./particleSprites";
@@ -110,7 +110,7 @@ export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }:
   useRoll(falling, (f) => {
     "worklet";
     if (reduced || gentle) return;
-    rollInto(scene, rolledOf(f, rim), f.rollMs);
+    lightInto(scene, rolledOf(f, rim), f.rollMs);
     wake();
   });
   useImperativeHandle(ref, () => ({
@@ -119,7 +119,12 @@ export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }:
       throwInto(scene, spawns);
       wake();
     },
-  }), [scene, reduced, wake]);
+    cue(tier, from) {
+      if (reduced || gentle) return;
+      lightInto(scene, { tier, from, rim, grade: { height: 0, suit: null } });
+      wake();
+    },
+  }), [scene, reduced, gentle, rim, wake]);
 
   useTraceSource("live", useCallback(() => scene.s.live, [scene]));
   useTraceSource("dropped", useCallback(() => scene.s.dropped, [scene]));

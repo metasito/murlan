@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act, renderHook } from '@testing-library/react-native';
 import { makeMutable } from 'react-native-reanimated';
 import { useLamps } from '@/components/table/lamps';
-import { OVER, SHOWS } from '@/components/table/playShow';
+import { OVER, SHOWS, type Cue } from '@/components/table/playShow';
 import { useShowClock } from '@/components/table/showClock';
 import { NO_LANDING } from '@/components/table/useFlightClock';
 import { setReduceFlashes } from '@/lib/accessibility';
@@ -24,7 +24,8 @@ async function table() {
   await pass(400);
   const falls = (ms: number) => act(async () => result.current.falling.set({ key: 'thrown', rollMs: 0, force: 'bomb', height: 0, by: 'top', ms }));
   const cloth = () => result.current.cloth.get();
-  return { landing, pass, lit, cloth, falls, unmount };
+  const cue = (of: Cue) => act(async () => result.current.cue(of, 'left'));
+  return { landing, pass, lit, cloth, falls, cue, unmount };
 }
 const REST = [0, 0, 0, 0, 0, 0, 0, 0, 0];
 
@@ -79,6 +80,23 @@ describe("a play's light", () => {
     expect(await lands(2000)).toBeLessThan(0.1);
     await act(async () => setReduceFlashes(false));
     expect(await lands(2000)).toBeGreaterThan(0.6);
+    await unmount();
+  });
+
+  it('lights a taken trick and leaves a bomb its light', async () => {
+    const { landing, pass, lit, cue, unmount } = await table();
+    await cue('pass');
+    await pass(100);
+    await cue('taken');
+    await pass(560);
+    expect(lit().at(-1)).toBeGreaterThan(0.3);
+    await pass(600);
+    expect(lit()).toEqual(REST);
+    await act(async () => fireLanding(landing, { cards: 4, tier: 'bomb' }));
+    await pass(48);
+    await cue('taken');
+    await pass(32);
+    expect(lit()[1]).toBeGreaterThan(0.5);
     await unmount();
   });
 

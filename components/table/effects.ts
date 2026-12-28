@@ -3,7 +3,7 @@ import type { Ref } from "react";
 import { useAnimatedReaction, type SharedValue } from "react-native-reanimated";
 import { CARD_H } from "@/components/cardFaceModel";
 import { pileScale, type Rect } from "@/components/tableLayout";
-import type { Landed, ParticleEmitter } from "./particles";
+import type { Landed, Lights, ParticleEmitter } from "./particles";
 import type { Falling } from "./showClock";
 import type { LandingPayload, LandingSignal } from "./useFlightClock";
 
@@ -30,9 +30,9 @@ export function useRoll(falling: SharedValue<Falling | null>, roll: (f: Falling)
   );
 }
 
-export const rolledOf = (f: Falling, rim: Rect): Pick<Landed, "tier" | "grade" | "from" | "rim"> => {
+export const rolledOf = (f: Falling, rim: Rect): Lights => {
   "worklet";
-  return { tier: f.force, grade: { height: f.height, run: 0, cards: 0, suit: null }, from: f.by, rim };
+  return { tier: f.force, grade: { height: f.height, suit: null }, from: f.by, rim };
 };
 
 /** `rim`: null for whom running light troubles. */

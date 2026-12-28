@@ -7,7 +7,7 @@ import type { PlayHeight } from "@/lib/playGrade";
 import { webDeps } from "@/lib/platform";
 import { LAMP_SIDES } from "./lampLight";
 import type { Lamps } from "./lamps";
-import { clothDark, lampsAt, lampsEased, NO_LIGHT, OVER, showOf, soonAfter, type Told } from "./playShow";
+import { clothDark, isCue, lampsAt, lampsEased, NO_LIGHT, OVER, showOf, soonAfter, type Cue, type Told } from "./playShow";
 import { useLandingReaction } from "./useLandingReaction";
 import type { LandingSignal } from "./useFlightClock";
 
@@ -15,7 +15,7 @@ import type { LandingSignal } from "./useFlightClock";
 export interface Falling { key: string; rollMs: number; force: PlayForce; height: PlayHeight; by: FlyDirection; ms: number }
 
 /** `pile` and `cloth`: the light on the cloth, near the cards and all over it (`ClothLight`); `dark`: its going dark (`ClothDark`). */
-export interface Shown { falling: SharedValue<Falling | null>; dark: SharedValue<number>; pile: SharedValue<number>; cloth: SharedValue<number> }
+export interface Shown { falling: SharedValue<Falling | null>; dark: SharedValue<number>; pile: SharedValue<number>; cloth: SharedValue<number>; /** Lights what is no landing, for the player on this side. */ cue: (of: Cue, by: FlyDirection) => void }
 
 /**
  * The one clock of the light a play sets off: driven by the flight until its cards touch, by itself after that. It alone moves
@@ -26,7 +26,7 @@ export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, 
   const reduceMotion = usePrefersReducedMotion();
   const gentle = useReduceFlashes() || reduceMotion;
   const ms = useOwnedValue(OVER);
-  const play = useSharedValue<{ tier: LandingSignal["tier"]; height: PlayHeight; by: FlyDirection; calm: boolean }>({ tier: "single", height: 0, by: "bottom", calm: false });
+  const play = useSharedValue<{ tier: LandingSignal["tier"] | Cue; height: PlayHeight; by: FlyDirection; calm: boolean }>({ tier: "single", height: 0, by: "bottom", calm: false });
   const told = useSharedValue<Told>(NO_LIGHT);
   const left = useSharedValue<{ light: Told; atMs: number }>({ light: NO_LIGHT, atMs: 0 });
   const brightAt = useSharedValue(Number.NEGATIVE_INFINITY);
@@ -62,6 +62,17 @@ export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, 
     ms.set(0);
     ms.set(withTiming(endMs, { duration: endMs, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
   });
+  const cue = (of: Cue, by: FlyDirection) => {
+    // A play on its way down or still lit outranks it.
+    const now = ms.get();
+    const { tier, height, calm } = play.get();
+    if (now < 0 || (!isCue(tier) && now < showOf(tier, height, calm).endMs)) return;
+    left.set({ light: told.get(), atMs: 0 });
+    play.set({ tier: of, height: 0, by, calm: gentle });
+    const { endMs } = showOf(of, 0, gentle);
+    ms.set(0);
+    ms.set(withTiming(endMs, { duration: endMs, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
+  };
   useAnimatedReaction(
     () => ms.value,
     (now) => {
@@ -79,5 +90,5 @@ export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, 
     },
     webDeps([ms, play, told, left, lamps, turn, dark, pile, cloth])
   );
-  return { falling, dark, pile, cloth };
+  return { falling, dark, pile, cloth, cue };
 }

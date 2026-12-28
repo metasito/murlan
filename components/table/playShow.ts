@@ -7,14 +7,15 @@ import type { FlyDirection } from "../seatLayout.ts";
 import type { ImpactTier } from "../impact.ts";
 import type { PlayHeight } from "../../lib/playGrade";
 import { glintRun, LAMP_SIDES } from "./lampLight.ts";
+import { CLOSES_MS, FLIES_MS } from "./trick.ts";
 
 type Curve = "line" | "in" | "out" | "inOut";
 /** `value` is reached at `ms`, by `curve` from the key before it. */
 type Key = readonly [ms: number, value: number, curve?: Curve];
 
-/** Light along the rim. `on`: one way, from the thrower round to the far foot. `both`: from the thrower both ways. `hit`: from over the pile both ways down to the viewer's hand. `round`: from foot to foot. */
+/** Light along the rim. `on`: one way, from the thrower round to the far foot. `both`: from the thrower both ways. `hit`: from over the pile both ways down to the viewer's hand. `round`: from foot to foot. `to`: from over the pile to the seat, faster and faster, as a taken trick goes. */
 export interface RimRun {
-  way: "on" | "both" | "hit" | "round";
+  way: "on" | "both" | "hit" | "round" | "to";
   metal: "steel" | "gold" | "suit";
   /** The share of the way it goes. */
   reach: number;
@@ -101,8 +102,23 @@ const won = show({
   rim: [run("both", 1, 420, 0.9, { metal: "gold", fromMs: 80, staysMs: 520 })],
 });
 
+/** A knock on the rim: a player who passes. */
+const pass = show({ endMs: 320, own: [[0, 0], [50, 0.12, "out"], [300, 0, "inOut"]], rim: [run("both", 0.1, 120, 0.6, { fromMs: 0, staysMs: 190 })] });
+/** A trick on its way to its winner, from the moment it leaves: the light goes along the rim with it, and lands on them. */
+const taken = show({
+  endMs: 960,
+  own: [[0, 0], [CLOSES_MS + FLIES_MS - 20, 0], [CLOSES_MS + FLIES_MS + 60, 0.5, "out"], [960, 0, "inOut"]],
+  pile: [[0, 0], [90, 0.4, "out"], [CLOSES_MS + 200, 0, "inOut"]],
+  rim: [run("to", 1, FLIES_MS, 0.85, { fromMs: CLOSES_MS, staysMs: 200 })],
+});
+
+/** What lights the table and is no landing. */
+export type Cue = "pass" | "taken";
+export const isCue = (of: ImpactTier | Cue): of is Cue => of === "pass" || of === "taken";
 /** By the play's rung, and by its `PlayHeight`. */
-export const SHOWS: Readonly<Record<ImpactTier, readonly [Show, Show, Show, Show]>> = {
+export const SHOWS: Readonly<Record<ImpactTier | Cue, readonly [Show, Show, Show, Show]>> = {
+  pass: [pass, pass, pass, pass],
+  taken: [taken, taken, taken, taken],
   single: [low, court, high, joker],
   pair: [pair, pair, high, joker],
   triple: [three, three, threeHigh, threeHigh],
@@ -170,18 +186,18 @@ export function calmShow(show: Show): Show {
   return { ...show, leadMs: 0, rolls: false, endMs: 900, dip: NEVER, swell: slow(show.swell), own: slow(show.own), pile: slow(show.pile), cloth: slow(show.cloth), rim: [], back: null };
 }
 
-type Table = Readonly<Record<ImpactTier, readonly [Show, Show, Show, Show]>>;
+type Table = Readonly<Record<ImpactTier | Cue, readonly [Show, Show, Show, Show]>>;
 const CALM = Object.fromEntries(Object.entries(SHOWS).map(([tier, rows]) => [tier, rows.map(calmShow)])) as unknown as Table;
 
 /** What a landing's light does, `calm` for whom flashes trouble. */
-export function showOf(tier: ImpactTier, height: PlayHeight, calm: boolean): Show {
+export function showOf(tier: ImpactTier | Cue, height: PlayHeight, calm: boolean): Show {
   "worklet";
   return (calm ? CALM : SHOWS)[tier][height];
 }
 
 /** The least between two bombs' full light: each brightens the table twice, and nothing may do so more than three times in a second. */
 const APART_MS = 1000;
-export function soonAfter(tier: ImpactTier, sinceMs: number): boolean {
+export function soonAfter(tier: ImpactTier | Cue, sinceMs: number): boolean {
   "worklet";
   return SHOWS[tier][0].back !== null && sinceMs < APART_MS;
 }
@@ -221,6 +237,9 @@ const seatOn = (side: FlyDirection): number => {
   return glintRun(side, "top").from;
 };
 
+/** How far off to either side the light sets out to the seat over the pile. */
+const TO_TOP = 170;
+
 interface Leg { from: number; dir: 1 | -1; far: number }
 
 function legsOf(way: RimRun["way"], by: FlyDirection): readonly Leg[] {
@@ -229,6 +248,11 @@ function legsOf(way: RimRun["way"], by: FlyDirection): readonly Leg[] {
   if (way === "round") return [{ from: 0, dir: 1, far: WHOLE }];
   if (way === "hit") return [{ from: WHOLE / 2, dir: 1, far: WHOLE / 2 }, { from: WHOLE / 2, dir: -1, far: WHOLE / 2 }];
   if (way === "on") return [by === "right" ? { from: seat, dir: -1, far: seat } : { from: seat, dir: 1, far: WHOLE - seat }];
+  if (way === "to") {
+    if (by === "bottom") return [{ from: WHOLE / 2, dir: 1, far: WHOLE / 2 }, { from: WHOLE / 2, dir: -1, far: WHOLE / 2 }];
+    if (by === "top") return [{ from: seat - TO_TOP, dir: 1, far: TO_TOP }, { from: seat + TO_TOP, dir: -1, far: TO_TOP }];
+    return [{ from: WHOLE / 2, dir: by === "right" ? 1 : -1, far: Math.abs(WHOLE / 2 - seat) }];
+  }
   // Out of the viewer's own hand it climbs both sides of the table.
   if (by === "bottom") return [{ from: 0, dir: 1, far: WHOLE / 2 }, { from: WHOLE, dir: -1, far: WHOLE / 2 }];
   return [{ from: seat, dir: 1, far: WHOLE - seat }, { from: seat, dir: -1, far: seat }];
@@ -250,9 +274,10 @@ export function rimSteps(run: RimRun, by: FlyDirection, few = false): RimStep[] 
   const longest = Math.max(...legs.map((leg) => leg.far)) * run.reach;
   const out: RimStep[] = [];
   for (const { from, dir, far } of legs) {
-    for (let d = gap / 2; d <= Math.min(far, longest); d += gap) {
+    // What goes to a seat ends on it.
+    for (let d = run.way === "to" ? far % gap : gap / 2; d <= Math.min(far, longest) + 1e-6; d += gap) {
       const k = d / longest;
-      out.push({ s: from + dir * d, atMs: run.fromMs + run.runMs * k, light: run.light * (run.reach < 1 ? 1 - k * k : 1) });
+      out.push({ s: from + dir * d, atMs: run.fromMs + run.runMs * (run.way === "to" ? Math.sqrt(k) : k), light: run.light * (run.reach < 1 ? 1 - k * k : 1) });
     }
   }
   return out;

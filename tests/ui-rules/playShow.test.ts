@@ -2,10 +2,11 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { ImpactTier } from "../../components/impact.ts";
-import { LAMP_SIDES, rimAt } from "../../components/table/lampLight.ts";
-import { at, calmShow, lampsAt, lampsEased, NO_LIGHT, soonAfter, rimSteps, SHOWS, showMs, type Show } from "../../components/table/playShow.ts";
+import { glintRun, LAMP_SIDES, rimAt } from "../../components/table/lampLight.ts";
+import { SWEEP_MS } from "../../components/table/trick.ts";
+import { at, calmShow, lampsAt, lampsEased, NO_LIGHT, soonAfter, rimSteps, SHOWS, showMs, type Cue, type Show } from "../../components/table/playShow.ts";
 
-const ALL = (Object.entries(SHOWS) as [ImpactTier, readonly Show[]][]).flatMap(([tier, rows]) => rows.map((show, height) => ({ name: `${tier} ${height}`, show })));
+const ALL = (Object.entries(SHOWS) as [ImpactTier | Cue, readonly Show[]][]).flatMap(([tier, rows]) => rows.map((show, height) => ({ name: `${tier} ${height}`, show })));
 const MOVING = ["dip", "swell", "own", "pile", "cloth"] as const;
 
 describe("a play's show", () => {
@@ -62,6 +63,19 @@ describe("a play's show", () => {
     grown.forEach((v, i) => assert.ok(v > (grown[i - 1] ?? 0), `${grown}`));
     assert.ok(at(show.pile, 40) < grown[3]);
     assert.ok(ALL.every(({ show }) => !show.rolls || show.leadMs > 0));
+  });
+
+  test("a taken trick's light reaches its winner as the cards do, and lights them then", () => {
+    const [show] = SHOWS.taken;
+    for (const by of LAMP_SIDES) {
+      const steps = rimSteps(show.rim[0], by);
+      const last = steps.reduce((a, b) => (b.atMs > a.atMs ? b : a));
+      assert.ok(last.atMs > SWEEP_MS - 40 && last.atMs <= SWEEP_MS, `${by}: ${last.atMs}`);
+      const { from } = glintRun(by, "top");
+      if (by !== "bottom") assert.ok(Math.abs(last.s - from) < 25, `${by}: it stops ${last.s - from} short`);
+      assert.equal(lampsAt(show, SWEEP_MS - 40, by, null).own[by], 0);
+      assert.ok(lampsAt(show, SWEEP_MS + 60, by, null).own[by] > 0.4);
+    }
   });
 
   test("a bomb's lamps come back one after another, and only the next player's stays", () => {

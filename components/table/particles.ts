@@ -8,7 +8,7 @@ import { dustOf, isBombTier, type ImpactTier } from "../impact.ts";
 import type { FlyDirection } from "../seatLayout.ts";
 import { RIM_ART } from "./clothRect.ts";
 import { rimAt } from "./lampLight.ts";
-import { rimSteps, rimStepLength, showOf } from "./playShow.ts";
+import { rimSteps, rimStepLength, showOf, type Cue } from "./playShow.ts";
 import type { PlayGrade } from "../../lib/playGrade";
 import { E2E_FAST } from "../../lib/e2eConfig.ts";
 
@@ -83,6 +83,8 @@ export function tableRng(): Rng {
 /** What the layer hands its owner: the way in for what is not a landing. */
 export interface ParticleEmitter {
   emit(spawns: readonly ParticleSpawn[]): void;
+  /** The light along the rim of what is no landing. */
+  cue(of: Cue, by: Landed["from"]): void;
 }
 
 export function createParticles(budget: number = PARTICLE_BUDGET): Particles {
@@ -258,8 +260,11 @@ function jokerSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
   return out;
 }
 
+/** What is needed of a play to light the rim for it. */
+export interface Lights extends Pick<Landed, "from" | "rim"> { tier: Landed["tier"] | Cue; grade: Pick<Landed["grade"], "height" | "suit"> }
+
 /** The light a play sends along the rim: lengths of it that come on one after another and go out where they are. `few`: fewer and longer, for a phone that runs late. */
-export function rimSpawns(l: Pick<Landed, "tier" | "grade" | "from" | "rim">, few: boolean, /** How long its cards take to touch, for a play whose light walks with them and is lit at the first. */ rollMs = 0): ParticleSpawn[] {
+export function rimSpawns(l: Lights, few: boolean, /** How long its cards take to touch, for a play whose light walks with them and is lit at the first. */ rollMs = 0): ParticleSpawn[] {
   "worklet";
   const { rim } = l;
   const { rolls, rim: runs } = showOf(l.tier, l.grade.height, false);

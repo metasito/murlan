@@ -16,7 +16,7 @@ import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { useDuring } from "@/lib/motion";
 import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
 import { isBombTier } from "@/components/impact";
-import { burstIdle, createBurstScene, landInto, rollInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
+import { burstIdle, createBurstScene, landInto, lightInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
 import { landedOf, rolledOf, useRoll, type EffectsProps } from "./effects";
 import { PARTICLE_BUDGET } from "./particles";
 import { D, DRAW_STRIDE } from "./particleSprites";
@@ -61,7 +61,7 @@ export function ParticleLayer({ ref, scale, rim, dust, landing, falling }: Effec
     const rolled = rolledOf(f, rim);
     scene.modify((v) => {
       "worklet";
-      rollInto(v, rolled, f.rollMs);
+      lightInto(v, rolled, f.rollMs);
       return v;
     }, true);
     wake();
@@ -80,7 +80,16 @@ export function ParticleLayer({ ref, scale, rim, dust, landing, falling }: Effec
       }, true);
       wake();
     },
-  }), [scene, reduced, wake]);
+    cue(tier, from) {
+      if (reduced || gentle) return;
+      scene.modify((v) => {
+        "worklet";
+        lightInto(v, { tier, from, rim, grade: { height: 0, suit: null } });
+        return v;
+      }, true);
+      wake();
+    },
+  }), [scene, reduced, gentle, rim, wake]);
 
   const sprites = useRectBuffer(PARTICLE_BUDGET, (r, i) => {
     "worklet";

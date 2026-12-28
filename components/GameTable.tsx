@@ -39,6 +39,7 @@ import {
   seatDirection,
   topRowTouch,
   CLEAR,
+  type FlyDirection,
 } from "@/components/seatLayout";
 import { handCountOf, vacatedOf, type ViewedGameState } from "@/shared/protocol";
 import type { CardFrom } from "@/components/flightPose";
@@ -47,7 +48,7 @@ import { pileScale, seatLines, tableLayout, watchedSeat, type Rect, type Seating
 import { useTableExchange } from "@/components/table/useTableExchange";
 import { FloatSlot } from "@/components/table/notices/floats";
 import { useTableFloat } from "@/components/table/useTableFloat";
-import { turnOf } from "@/lib/game/moves";
+import { moveSince, turnOf } from "@/lib/game/moves";
 import { tableVeils } from "@/components/table/tableVeils";
 import type { ServerError } from "@/context/OnlineGameContext";
 import { useTableNotice } from "@/context/NotificationContext";
@@ -147,6 +148,7 @@ import { ParticleLayer } from "@/components/table/particleLayer";
 import { clothOf } from "@/components/table/clothRect";
 import { useLamps } from "@/components/table/lamps";
 import { useShowClock } from "@/components/table/showClock";
+import type { Cue } from "@/components/table/playShow";
 import { TableLamps } from "@/components/table/tableLamps";
 import { ClothDark, ClothLight, TablePicture } from "@/components/table/tablePicture";
 import { refuses } from "@/components/table/floatModel";
@@ -1133,6 +1135,24 @@ export function GameTable({
   const lasts = OPPONENT_SIDES.filter((side) => opponents[side] && handCountOf(opponents[side].player) === 1).join(" ");
   const lamps = useLamps(lightOn, lasts);
   const show = useShowClock(landingSignal, lamps, lightOn);
+  const lights = (of: Cue, by: FlyDirection) => {
+    show.cue(of, by);
+    effects.current?.cue(of, by);
+  };
+  const { swept } = trick;
+  const litFor = useRef(swept);
+  useEffect(() => {
+    if (swept === litFor.current) return;
+    litFor.current = swept;
+    const by = swept && topPlay(swept.plays)?.dir;
+    if (by && !reduceMotion) lights("taken", by);
+  });
+  const moved = useRef(gameState.lastMove);
+  useEffect(() => {
+    const move = moveSince(moved.current, gameState.lastMove);
+    moved.current = gameState.lastMove;
+    if (move?.kind === "pass" && !scrubbed) lights("pass", seatDirection(move.seat, viewerSeat, players.length));
+  });
   const clockAt = (seat: number) => (turn.clockSeat === seat ? countdown : undefined);
   const opponentSeat = (place: OpponentSide) => {
     const opponent = opponents[place];
