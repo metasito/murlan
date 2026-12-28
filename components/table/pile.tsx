@@ -16,7 +16,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { CardView, useWarmStock } from "@/components/CardView";
 import { CardGlow, Colors, RoundMoment, motionMs, Shadow, Layer } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { useOwnedValue } from "@/lib/motion";
+import { ownLayer, useOwnedValue } from "@/lib/motion";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { DIAGNOSTICS, diag } from "@/lib/diagnostics";
 import { readFlightFromDom } from "./flightTrace";
@@ -103,6 +103,14 @@ function groupPose(g: GroupMotion): GroupPose & { opacity: number } {
     rot: s.rot + beaten.rot,
     opacity: s.opacity * (1 - (g.sweep?.fade.value ?? 0)) * (1 - g.gone.value),
   };
+}
+
+/** Whether a play is on its way: to the stack, or aside for the one that beats it. */
+function groupMoves(g: GroupMotion): boolean {
+  "worklet";
+  const midway = (v: number) => v > 0 && v < 1;
+  const at = g.sweep?.at.value ?? 0;
+  return (at > 0 && at < SWEEP_MS) || midway(g.sweep?.fade.value ?? 0) || midway(g.under.value) || midway(g.gone.value);
 }
 
 /** How far a card has closed to the middle of its play, on the way to the stack. */
@@ -255,7 +263,7 @@ function PlayGroup({ play, flight, role, leaving, beyond, sweep, sweepTop, hidde
   // One worklet for the whole pose: React Native replaces a style's `transform` wholesale.
   const pose = useAnimatedStyle(() => {
     const { tx, ty, scale, rot, opacity } = groupPose(group);
-    return { opacity, transform: [{ translateX: tx }, { translateY: ty }, { rotate: `${rot}deg` }, ...evenly(scale)] };
+    return { opacity, transform: [{ translateX: tx }, { translateY: ty }, { rotate: `${rot}deg` }, ...evenly(scale)], ...ownLayer(groupMoves(group)) };
   });
 
   const straight = play.combo.type === "straight" || play.combo.type === "royal_straight";
@@ -349,12 +357,14 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, cardSc
       return { ...rect, shadow: { x, y, w, h, rot } };
     }
   );
+  const settledAt = spec.end + LAND_WOBBLE_MS;
   const style = useAnimatedStyle(() => {
     const t = still ? AT_REST : elapsed.value;
     const p = flightPose(t, i, spec.n, from, to, spec.catchUp, spec.native, spec.height);
     const closed = closedOf(group);
     return {
       transform: [{ translateX: p.x - to.x - homeX * closed }, { translateY: p.y - to.y - homeY * closed }, { rotate: `${p.rot * (1 - closed)}deg` }, ...evenly(p.scale - (pressed ? pressAt(t - landsAt) : 0))],
+      ...ownLayer(t < settledAt),
     };
   });
   const { width: w, height: h } = box;
@@ -363,6 +373,7 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, cardSc
     return {
       opacity: CAST.opacity * Math.min(1, arc),
       transform: [{ translateX: CAST.x * w * arc }, { translateY: CAST.y * h * arc }, ...evenly(1 + CAST.grow * arc)],
+      ...ownLayer(arc > 0),
     };
   });
   const shade = useAnimatedStyle(() => ({ opacity: group.under.value }));
