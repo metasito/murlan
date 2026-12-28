@@ -21,7 +21,7 @@ import { CardView, PRESS_RISE, PRESS_TILT } from "@/components/CardView";
 import { Colors, FeltGradients, Layer, Motion, motionMs, Shadow, Spacing, TableLook, withAlpha } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
-import { useOwnedValue } from "@/lib/motion";
+import { inPixels, useOwnedValue } from "@/lib/motion";
 import { useTranslation } from "@/lib/i18n";
 import type { Card } from "@/lib/game/gameEngine";
 import { gapsBetween, risen, rippleMs, selectTilt, entryOffset, layoutHandRow, restingOrigin, slotPlace, type CardPlace } from "@/components/handLayout";
@@ -467,8 +467,9 @@ function CardItemBase({
     }
     return { opacity: s.gone ? 0 : 1, tx: e.from.dx * s.descent + s.shift + ahead, ty: ty + e.from.dy * s.descent, rot: restRot * (1 - s.descent), scale: 1 };
   };
-  const resized = (p: ReturnType<typeof poseOf>, from: { dx: number; dy: number; s: number }, k: number) => {
+  const resized = (p: ReturnType<typeof poseOf>, from: { dx: number; dy: number; s: number }, share: number) => {
     "worklet";
+    const k = inPixels(share, Math.max(Math.abs(from.dx), Math.abs(from.dy), (Math.abs(from.s - 1) * cardH) / 2));
     return { ...p, tx: p.tx + from.dx * k, ty: p.ty + from.dy * k, scale: p.scale * (1 + (from.s - 1) * k) };
   };
   const aStyle = useAnimatedStyle(() => {

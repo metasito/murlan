@@ -8,6 +8,7 @@ import { KEY_RING, KEY_RING_REACH, SEAT_SECONDS } from "@/components/seatLayout"
 import type { WordPlace } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
+import { lightInSteps } from "@/lib/motion";
 import { Colors, Enamel, Font, TableLook } from "@/lib/theme";
 import { useSecondsLeft, type CountdownClock } from "./countdown";
 import { TableText } from "./TableText";
@@ -84,7 +85,7 @@ export function KeyClock({ clock, timed, fade, width, height, corner, scale, col
   const out = (RING.off + RING.stroke / 2) * scale;
   const { d, length } = outline(width + 2 * out, height + 2 * out, corner + out);
   const box = { w: width + 2 * reach, h: height + 2 * reach };
-  const faded = useAnimatedStyle(() => ({ opacity: fade?.value ?? 1 }));
+  const faded = useAnimatedStyle(() => ({ opacity: lightInSteps(fade?.value ?? 1) }));
   return (
     <Animated.View testID="key-clock" pointerEvents="none" {...a11yHidden()} style={[styles.ring, { left: -reach, top: -reach, width: box.w, height: box.h }, faded]}>
       {!timed && (

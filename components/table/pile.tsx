@@ -16,7 +16,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { CardView } from "@/components/CardView";
 import { CardGlow, Colors, RoundMoment, motionMs, Shadow, Layer } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { useOwnedValue } from "@/lib/motion";
+import { lightInSteps, useOwnedValue } from "@/lib/motion";
 import { webDeps } from "@/lib/platform";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { DIAGNOSTICS, diag } from "@/lib/diagnostics";
@@ -106,7 +106,7 @@ function groupPose(g: GroupMotion): GroupPose & { opacity: number } {
     scale: s.scale,
     drop: 0,
     rot: s.rot + beaten.rot,
-    opacity: s.opacity * (1 - (g.sweep?.fade.value ?? 0)) * (1 - g.gone.value),
+    opacity: s.opacity * (1 - (g.sweep?.fade.value ?? 0)) * (1 - lightInSteps(g.gone.value)),
   };
 }
 
@@ -378,7 +378,7 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, cardSc
       transform: [{ translateX: CAST.x * w * arc }, { translateY: CAST.y * h * arc }, ...evenly(1 + CAST.grow * arc)],
     };
   });
-  const shade = useAnimatedStyle(() => ({ opacity: group.under.value }));
+  const shade = useAnimatedStyle(() => ({ opacity: lightInSteps(group.under.value) }));
   const radius = cardRadius(CARD_W(cardScale));
   // 0 at rest, 1 at the top of the lift — the table's own scale multiplies it
   // at render, so resizing the table cannot read as a fresh catch.

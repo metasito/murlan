@@ -4,7 +4,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import type { Mood } from "@/components/parts/Eyes";
 import type { OpponentSide } from "@/components/seatLayout";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { useOwnedValue } from "@/lib/motion";
+import { inSteps, useOwnedValue } from "@/lib/motion";
 import { actPose, ACTS, glance, type Act, type Watched } from "./figureActModel";
 import { LAMP_SIDES } from "./lampLight";
 import type { Lamps } from "./lamps";
@@ -42,7 +42,7 @@ export function useGlance(side: OpponentSide, unit: number, landing: SharedValue
     },
     webDeps([lamps, side, reduceMotion, x, y])
   );
-  return useAnimatedStyle(() => ({ transform: [{ translateX: x.value * unit }, { translateY: y.value * unit }] }));
+  return useAnimatedStyle(() => ({ transform: [{ translateX: inSteps(x.value * unit, 3) }, { translateY: inSteps(y.value * unit, 3) }] }));
 }
 
 /** A seat's figure answering what happens: `play` runs on either thread, moves it and lends it a face; then it stands as it did, and nothing runs. */
