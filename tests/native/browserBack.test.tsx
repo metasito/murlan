@@ -62,13 +62,13 @@ afterAll(() => {
 });
 
 describe("the browser's back under the guard", () => {
-  it('is taken before any later listener, goes forward again, and asks once', async () => {
+  it('is taken before any later listener, goes forward again, and asks once it is there', async () => {
     const onBack = jest.fn();
     const view = await render(<Screen active onBack={onBack} />);
 
     expect(pop()).toEqual({ stopped: true, reachedLater: false });
     expect(forward).toHaveBeenCalledTimes(1);
-    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(onBack).not.toHaveBeenCalled();
 
     expect(pop()).toEqual({ stopped: true, reachedLater: false });
     expect(forward).toHaveBeenCalledTimes(1);
@@ -76,8 +76,10 @@ describe("the browser's back under the guard", () => {
 
     expect(pop().stopped).toBe(true);
     expect(forward).toHaveBeenCalledTimes(2);
-    expect(onBack).toHaveBeenCalledTimes(2);
     await view.unmount();
+    // The screen went meanwhile: the way forward is still not the router's to read.
+    expect(pop()).toEqual({ stopped: true, reachedLater: false });
+    expect(onBack).toHaveBeenCalledTimes(1);
   });
 
   it('passes back through to the router while off, and once the screen is gone', async () => {
@@ -115,8 +117,8 @@ describe("the browser's back under the guard", () => {
     expect(pop()).toEqual({ stopped: false, reachedLater: true });
     expect(onBack).not.toHaveBeenCalled();
     pop();
-    expect(onBack).toHaveBeenCalledTimes(1);
     pop();
+    expect(onBack).toHaveBeenCalledTimes(1);
     await under.unmount();
   });
 });
