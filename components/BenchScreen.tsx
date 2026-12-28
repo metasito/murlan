@@ -12,14 +12,17 @@ import { diag } from "@/lib/diagnostics";
 import { benchTargetHost } from "@/lib/diagnostics/benchLaunch";
 import { MAX_STARTS, freshProgress, loadProgress, saveProgress } from "@/lib/diagnostics/benchProgress";
 import { recorder } from "@/lib/diagnostics/recorder";
-import { benchScenarios, needsCapture, type BenchContext, type NoticeShot } from "@/lib/diagnostics/bench";
+import { benchScenarios, needsCapture, type BenchContext, type NoticeShot, type ProofShot } from "@/lib/diagnostics/bench";
 import { benchBuild } from "@/lib/diagnostics/build";
 import { FrameProbe, armFrames, recordFrames } from "@/lib/diagnostics/FrameProbe";
 import { startJsLag } from "@/lib/diagnostics/jsLag";
+import { ProofStage } from "@/lib/diagnostics/surface";
 import { probe } from "@/lib/diagnostics/probe";
 import "@/lib/diagnostics/scenarios";
 
 const COPY = { runAll: "Run all", refused: (host: string) => `Bench refused host "${host}": use the PC's dotted IPv4 address.` } as const;
+
+const BENCH_TARGET = 21;
 
 const GALLERY = Object.fromEntries(Object.entries(NOTICE_GALLERY).map(([kind, fixtures]) => [kind, fixtures.map((f) => f.name)]));
 
@@ -76,7 +79,7 @@ const captureFailed = (phase: "start" | "stop") => (e: unknown) => {
 export function BenchScreen() {
   useKeepAwake();
   const params = useLocalSearchParams<Record<string, string>>();
-  const [table, setTable] = useState<{ state: GameState | null }>({ state: null });
+  const [table, setTable] = useState<{ state: GameState | null; points?: Record<string, number>; proof?: ProofShot }>({ state: null });
   const [refused, setRefused] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, string>>({});
   const shown = useRef<() => void>(() => {});
@@ -162,10 +165,15 @@ export function BenchScreen() {
         diag({ k: "build", t: performance.now(), ...benchBuild() });
         const ctx: BenchContext = {
           params,
-          showTable: (state) =>
+          showTable: (state, points) =>
             new Promise((resolve) => {
               shown.current = resolve;
-              setTable({ state });
+              setTable({ state, points });
+            }),
+          showProof: (proof) =>
+            new Promise((resolve) => {
+              shown.current = resolve;
+              setTable({ state: null, proof: proof ?? undefined });
             }),
           sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
           awaitForeground: async () => {
@@ -253,6 +261,7 @@ export function BenchScreen() {
         <GameTable
           gameState={table.state}
           viewerSeat={0}
+          {...(table.points && { placementPoints: table.points, matchScore: { scores: table.points, target: BENCH_TARGET }, onRoundLanded: () => {}, roundResult: { onContinue: () => {} } })}
           onPlay={() => {}}
           onPass={() => {}}
           onExchangeGive={() => {}}
@@ -273,6 +282,7 @@ export function BenchScreen() {
           </Text>
         </ScrollView>
       )}
+      {table.proof && <ProofStage {...table.proof} />}
       <GalleryStage bind={bindStage} />
     </>
   );

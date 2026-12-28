@@ -13,3 +13,5 @@ import "./noticeGallery";
 import "./sustained";
 import "./dealBurst";
 import "./restCaptures";
+import "./realTable";
+import "./surfaceProof";

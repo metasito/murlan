@@ -169,6 +169,15 @@ Found by actually running these, not by writing the YAML:
   2. Taps the Murlan icon and leaves it until the PC prints the table.
   3. Reads the table.
 
+## The table on a Mac's GPU
+
+`gh workflow run render-spike.yml --ref <branch> -f platform=real-web` (or `real-ios`) `-f before=<commit>` plays the
+`realTable` bench, each moment of a round and half a minute of bots at a player's pace, in this branch and in `before`
+on one Mac: headed Chrome and WebKit, or a Release build in the simulator. `tools/ci/real-table/report.mjs` prints
+frames late, CPU by thread, wake-ups and memory; the web run also prints what drew the page. `surfaceProof` draws one
+deal and one bomb as views and on one GPU surface. A Mac's display runs at 60 Hz and its cores outrun a phone's: compare
+builds with it, never promise a phone's frame rate from it.
+
 ## What no automated layer here covers
 
 Real device/web divergences, verifiable only on hardware:

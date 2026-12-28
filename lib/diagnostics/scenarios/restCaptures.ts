@@ -1,8 +1,7 @@
 import { CAPTURE_STATES, captureGameState } from "@/lib/captureStates";
-import { mulberry32 } from "@/lib/game/simulate";
 import { registerBenchScenario, type BenchContext } from "../bench";
 import { isBenchHost } from "../benchLaunch";
-import { botTable, driveBots } from "../benchTable";
+import { botTable, driveBots, seedRandomness } from "../benchTable";
 import { diag } from "../index";
 
 /** Past the deal and the turn's light reaching its seat. */
@@ -19,25 +18,6 @@ const SHOTS = 2;
 const PLAY_MS = 10000;
 const PLAY_STEP_MS = 900;
 const SEED = 2093;
-
-/** Every deal and bot choice from one stream, so two builds' runs show the same games. */
-function seedRandomness(seed: number): () => void {
-  const next = mulberry32(seed);
-  const random = Math.random;
-  const c = globalThis.crypto as { getRandomValues?: (array: Uint32Array) => Uint32Array } | undefined;
-  const values = c?.getRandomValues;
-  Math.random = next;
-  if (c) {
-    c.getRandomValues = (array) => {
-      for (let i = 0; i < array.length; i++) array[i] = Math.floor(next() * 0x100000000);
-      return array;
-    };
-  }
-  return () => {
-    Math.random = random;
-    if (c) c.getRandomValues = values;
-  };
-}
 
 async function acknowledged(ctx: BenchContext, id: string): Promise<boolean> {
   const host = isBenchHost(ctx.params.host) ? ctx.params.host : "127.0.0.1";
