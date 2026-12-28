@@ -133,8 +133,8 @@ export function useDeal({
   const rounds = Math.max(0, ...(last?.counts ?? []));
   const heard = useMemo(() => dealHeard(rounds, last?.offsetMs ?? 0), [rounds, last?.offsetMs]);
   const pace = deal?.pace ?? idlePace;
-  const hurry = useCallback(() => pace.set(HURRIED), [pace]);
   const overtaken = deal !== null && !fresh;
+  const hurry = useCallback(() => pace.set(overtaken ? OVERTAKEN : HURRIED), [overtaken, pace]);
   useEffect(() => {
     if (overtaken) pace.set(OVERTAKEN);
   }, [overtaken, pace]);
