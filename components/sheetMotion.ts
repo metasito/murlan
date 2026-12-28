@@ -32,18 +32,24 @@ export function useLanding() {
 /** What landed so goes faster than it came; on a view round the one that lands, whose light it would write over. */
 export const Leaves = FadeOut.duration(Motion.duration.tap);
 
-/** `Leaves` for what may be asked back before it has gone: it stays mounted while it fades, and comes back from the light it had. */
-export function useLeaving(open: boolean) {
+/** 1 open and 0 shut, in `Leaves`' time either way, turning back from wherever it stands. A sheet and the key that opens it each keep one and stay in step. */
+export function useOpenness(open: boolean, onShut?: (there: false) => void) {
   const reduceMotion = usePrefersReducedMotion();
-  const [there, setThere] = useState(open);
-  if (open && !there) setThere(true);
-  const light = useOwnedValue(0);
+  const openness = useOwnedValue(0);
   useEffect(() => {
-    light.set(
+    openness.set(
       withTiming(open ? 1 : 0, { duration: reduceMotion ? 0 : Motion.duration.tap, reduceMotion: ReduceMotion.Never }, (finished) => {
-        if (finished && !open) scheduleOnRN(setThere, false);
+        if (finished && !open && onShut) scheduleOnRN(onShut, false);
       })
     );
-  }, [open, reduceMotion, light]);
+  }, [open, reduceMotion, openness, onShut]);
+  return openness;
+}
+
+/** `Leaves` for what may be asked back before it has gone: it stays mounted while it fades, and comes back from the light it had. */
+export function useLeaving(open: boolean) {
+  const [there, setThere] = useState(open);
+  if (open && !there) setThere(true);
+  const light = useOpenness(open, setThere);
   return { there: open || there, style: useAnimatedStyle(() => ({ opacity: light.get() })) };
 }

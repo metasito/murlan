@@ -10,6 +10,7 @@ import { queryClient } from '@/lib/query-client';
 import { clearReactions } from '@/lib/reactions';
 import { en as locale } from '@/locales/en';
 import { aThreePlayed, state } from '../support/game';
+import { getAnimatedStyle } from './harness/animatedStyle';
 import { setStoredMotion } from './harness/env';
 import { renderApp } from './harness/renderApp';
 import { roundOver, wire } from './harness/wire';
@@ -108,9 +109,16 @@ describe('the tray and the settings sheet', () => {
     await pressMenuKnob();
     expect(sheet()).toBe(going);
     expect(place()?.props).toMatchObject({ pointerEvents: 'box-none', accessibilityElementsHidden: false });
+    // The key's drawn bars stand only while it turns: at rest it is the icon.
+    const bars = () => getAnimatedStyle(screen.getByTestId('menu-bars', hidden)).opacity;
+    await act(async () => void jest.advanceTimersByTime(1000));
+    expect(bars()).toBe(0);
     await pressMenuKnob();
     expect(place()).not.toBeNull();
+    await act(async () => void jest.advanceTimersByTime(50));
+    expect(bars()).toBe(1);
     await act(async () => void jest.advanceTimersByTime(1000));
+    expect(bars()).toBe(0);
     expect(place()).toBeNull();
     jest.useRealTimers();
   });

@@ -100,6 +100,7 @@ import {
   harnessState,
 } from "@/components/table/chrome";
 import { KnobGlyph } from "@/components/table/knobGlyph";
+import { MenuGlyph } from "@/components/table/menuGlyph";
 import { RoundResultSpoken, roundResultSpoken } from "@/components/table/notices/panels";
 import { RoundOnward } from "@/components/table/roundOnward";
 import { lastPlayLabel, tableStrings, topBarLabel } from "@/components/table/spokenLabels";
@@ -1372,7 +1373,7 @@ export function GameTable({
                 expanded={settingsOpen}
                 {...knob}
               >
-                <KnobGlyph name={settingsOpen ? "close-outline" : "menu-outline"} knob={knob.size} color={TableLook.ivory} />
+                <MenuGlyph open={settingsOpen} knob={knob.size} color={TableLook.ivory} />
                 {endMatchVote && !endMatchVote.voted && !settingsOpen && <View testID="menu-dot" pointerEvents="none" style={[styles.menuDot, { width: MENU_DOT * furniture, height: MENU_DOT * furniture, borderRadius: (MENU_DOT * furniture) / 2 }]} />}
               </RailKnob>
             )}
