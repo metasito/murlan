@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Easing, ReduceMotion, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { router, type Href } from "expo-router";
-import { CAMERA_MS, FLOWN_MS, type Bound, type Flight } from "@/components/parts/camera";
+import { CAMERA_MS, FLOWN_MS, turnMs, TURNS, type Bound, type Flight } from "@/components/parts/camera";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { awaitReturn, backHome, diveToTable, keepDraft, keptDraft, land, rises, takeRise, type Landing, type RoomDraft } from "@/components/rooms/flightPlan";
 import { keepWay } from "@/components/rooms/way";
@@ -18,9 +18,6 @@ const ROOM_AT: Record<HomeMode, Href> = {
   online: "/(online)/quickmatch",
   friends: "/(online)",
 };
-
-/** It goes on for a moment at the speed it had, so that the camera swings round instead of jolting. */
-const TURNS = Easing.bezier(0.3, -0.3, 0.6, 1);
 
 /** One way in or back. `turned`: asked back on the way in, which is then flown backwards from where it was. On the way back, `left` takes the room's own screen from over home. */
 type Trip = { mode: HomeMode; way: "in"; taken: boolean; turned: boolean } | { mode: HomeMode; way: "out"; draft: RoomDraft; left: () => void };
@@ -225,13 +222,12 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
   const onBack = useCallback(() => {
     asked.current.back = true;
     if (setOff.current === null) return;
-    const flown = Math.min(1, (performance.now() - setOff.current) / FLOWN_MS.in);
+    const duration = turnMs(performance.now() - setOff.current, FLOWN_MS.in, CAMERA_MS.out);
     setOff.current = null;
     setTrip((now) => (now?.way === "in" ? { ...now, turned: true } : now));
-    const duration = Math.max(CAMERA_MS.turn, flown * CAMERA_MS.out);
     event([{ kind: "camera", ms: duration }]);
     clock.set(
-      withTiming(0, { duration, easing: TURNS, reduceMotion: ReduceMotion.Never }, (finished) => {
+      withTiming(0, { duration, easing: Easing.bezier(...TURNS), reduceMotion: ReduceMotion.Never }, (finished) => {
         "worklet";
         if (finished) scheduleOnRN(home);
       })

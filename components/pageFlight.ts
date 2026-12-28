@@ -6,8 +6,9 @@ import { Platform } from "react-native";
 import { cancelAnimation, Easing, ReduceMotion, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { NavigationContext } from "expo-router/react-navigation";
+import { forgetPress, lastPress } from "@/components/cardLift";
 import type { HomeMode } from "@/components/homeMenuModel";
-import { CAMERA_MS, PAGE_MS, type Bound, type Flight } from "@/components/parts/camera";
+import { CAMERA_MS, PAGE_MS, turnMs, TURNS, type Bound, type Flight } from "@/components/parts/camera";
 import { NEUTRAL_ROOM } from "@/components/roomMode";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { event } from "@/lib/device/feedback";
@@ -87,6 +88,20 @@ function run(flights: readonly Flight[], heading: 1 | -1, done: () => void): voi
   );
 }
 
+/** Flies `flights` back from where the way in has got to, `gone` milliseconds after it set off, by the frames they came by. */
+function turnRound(flights: readonly Flight[], gone: number, done: () => void): void {
+  const duration = turnMs(gone, PAGE_MS.in, PAGE_MS.out);
+  event([{ kind: "camera", ms: duration }]);
+  flights.forEach(({ clock }, i) =>
+    clock.set(
+      withTiming(0, { duration, easing: Easing.bezier(...TURNS), reduceMotion: ReduceMotion.Never }, (finished) => {
+        "worklet";
+        if (finished && i === 0) scheduleOnRN(done);
+      })
+    )
+  );
+}
+
 /** Longer than a page takes to be made: one that has not come by then was never opened. */
 const NEVER_CAME = 3000;
 
@@ -144,6 +159,8 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
   const [mode] = useState(() => named ?? front()?.mode() ?? NEUTRAL_ROOM);
   // A page that replaces another never sees that one: which it is over is known only once it is there itself.
   const over = WEB || modal;
+  /** Where what brought it was pressed, which its one card comes up from. */
+  const [from] = useState(() => (stands ? null : lastPress()));
   const [through, setThrough] = useState(() => over && !stands);
   const [flown, setFlown] = useState(false);
   const calm = useRef(reduceMotion);
@@ -156,7 +173,7 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
     const past = calm.current ? null : (under?.flight ?? null);
     let arriving = false;
     let leaving = false;
-    let wanted: (() => void) | null = null;
+    let setOff: number | null = null;
     let soon: ReturnType<typeof setTimeout> | undefined;
     const see = (shown: boolean) => {
       setThrough(shown && over && past !== null);
@@ -170,12 +187,19 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
         then();
         return;
       }
-      if (arriving) {
-        wanted = then;
-        return;
-      }
       if (leaving) return;
       leaving = true;
+      if (arriving) {
+        arriving = false;
+        clearTimeout(soon);
+        turnRound([past, arrival], setOff === null ? 0 : performance.now() - setOff, () => {
+          leaving = false;
+          rest(past, 0);
+          if (over) then();
+        });
+        if (!over) then();
+        return;
+      }
       past.to.set("page");
       const back = [arrival, past];
       for (const flight of back) {
@@ -209,16 +233,15 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
         past.to.set("page");
         past.heading.set(1);
       }
-      drawn(() =>
+      drawn(() => {
+        setOff = performance.now();
         run(past && !passed ? [arrival, past] : [arrival], 1, () => {
           arriving = false;
+          forgetPress();
           see(modal);
           if (past && !modal) rest(past, 0);
-          const next = wanted;
-          wanted = null;
-          if (next) leave(next);
-        })
-      );
+        });
+      });
     }
     return () => {
       clearTimeout(soon);
@@ -235,5 +258,5 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
   }, [arrival, departure, modal, mode, navigation, over]);
 
   useSystemBack(flown && seen && !modal, leaveScreen);
-  return { arrival, departure, through, mode };
+  return { arrival, departure, through, mode, from };
 }
