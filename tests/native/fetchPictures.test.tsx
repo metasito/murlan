@@ -1,3 +1,4 @@
+import { Asset } from 'expo-asset';
 import { afterEach, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { Image, PixelRatio, Platform } from 'react-native';
@@ -17,8 +18,11 @@ afterEach(() => {
 
 it.each(['web', 'native'])('fetches a cloth, its light, the groove and the two words a hand may bring ahead only on the web: %s', (on) => {
   const fetched = jest.spyOn(Image, 'prefetch').mockResolvedValue(true);
+  // Jest stands every file in for one asset, and one address is fetched once.
+  jest.spyOn(Asset, 'fromModule').mockImplementation((picture) => ({ uri: `picture-${picture}` }) as Asset);
   if (on === 'web') Platform.OS = 'web';
-  fetchPictures(tablePictures(['rosso'], 'it'));
+  const pictures = tablePictures(['rosso'], 'it').map((_, i) => i);
+  fetchPictures([...pictures, ...pictures]);
   expect(fetched).toHaveBeenCalledTimes(on === 'web' ? 5 : 0);
 });
 

@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { Image, PixelRatio, Platform } from "react-native";
-import { Asset } from "expo-asset";
+import { PixelRatio, Platform } from "react-native";
 import { useZoom } from "@/lib/device/orientation";
-import { AGAIN_AFTER_MS, type PictureSource } from "@/lib/pictures";
+import { AGAIN_AFTER_MS, fetchPicture, isFetched, uriOf, type PictureSource } from "@/lib/pictures";
 import { HeldPictures } from "@/lib/sharpHeld";
 
 /** One of the sizes a picture is kept in, and its pixels across. */
@@ -30,6 +29,19 @@ export function inTwo(px: number, small: () => number, large: (() => number) | n
   };
 }
 
+/** How long the sharp copies wait for the small ones, so that one which hangs holds none of them back for good. */
+const SMALL_FIRST_MS = 3000;
+const standing = new Set<Promise<void>>();
+
+/** Once this small copy is in, and every other one drawn with it: on a slow line a larger one beside them holds them all back. */
+function smallOnesIn(small: PictureSource): Promise<unknown> {
+  const came = Promise.race([fetchPicture(small), new Promise<void>((late) => setTimeout(late, SMALL_FIRST_MS))]);
+  standing.add(came);
+  void came.then(() => standing.delete(came));
+  // A turn later, when all that mounts in this pass has asked.
+  return Promise.resolve().then(() => Promise.all(standing));
+}
+
 /** Fetches a picture and decodes it, so that drawing it waits for nothing. A phone's app holds its own. */
 export function bring(picture: PictureSource): Promise<void> {
   if (Platform.OS !== "web") return Promise.resolve();
@@ -40,11 +52,10 @@ export function bring(picture: PictureSource): Promise<void> {
   const asked = coming.get(picture);
   if (asked) return asked;
   const image = new window.Image();
-  // Metro's web export makes of a picture the object `{ uri, width, height }`, never the number its types say.
-  const uri = typeof picture === "number" ? Asset.fromModule(picture).uri : picture.uri;
+  const uri = uriOf(picture);
   image.src = uri;
   // The prefetch keeps the file at hand once `held` lets the decoded pixels go.
-  const came = Promise.all([image.decode(), Image.prefetch(uri)])
+  const came = Promise.all([image.decode(), fetchPicture(picture)])
     .then(() => held.hold(picture, image, (image.naturalWidth || image.width) * (image.naturalHeight || image.height) * 4))
     .finally(() => coming.delete(picture));
   coming.set(picture, came);
@@ -64,6 +75,7 @@ export const useDensity = (): number => useZoom() * PixelRatio.get();
 export function useBrought<T extends { picture: () => PictureSource }>(sharp: T, until: T): T {
   const [came, setCame] = useState<PictureSource | null>(null);
   const picture = sharp.picture();
+  const small = until.picture();
   // The compiler keeps what `held` answered for a picture until something this reads changes: the state has to say which came.
   const here = Platform.OS !== "web" || sharp.picture === until.picture || came === picture || held.has(picture);
   useEffect(() => {
@@ -78,23 +90,23 @@ export function useBrought<T extends { picture: () => PictureSource }>(sharp: T,
         }
       );
     };
-    ask(0);
+    if (isFetched(picture)) ask(0);
+    else void smallOnesIn(small).then(() => wanted && ask(0));
     return () => {
       wanted = false;
       clearTimeout(again);
     };
-  }, [here, picture]);
+  }, [here, picture, small]);
   const drawn = here ? sharp : until;
   const drawnPicture = drawn.picture();
-  const untilPicture = until.picture();
   // What is drawn is never evicted from under the table, and the copy that
   // stood until the sharp one came is let go once it stands in its place.
   useEffect(() => {
     if (Platform.OS !== "web") return;
     const undraw = held.draw(drawnPicture);
-    if (here && untilPicture !== picture) held.release(untilPicture);
+    if (here && small !== picture) held.release(small);
     return undraw;
-  }, [drawnPicture, here, picture, untilPicture]);
+  }, [drawnPicture, here, picture, small]);
   return drawn;
 }
 

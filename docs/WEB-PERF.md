@@ -504,24 +504,28 @@ Each was a suspected cost with no number. Production export of `867c7e84`, 4x CP
 | Persisted envelope | `node --test tests/server/envelopeBytes.test.ts`, the envelope as `JSON.stringify`, not the stored jsonb row | p50 2.6 KB, p95 3.3 KB, largest 3.8 KB over 3,048 moves of three matches, and a round's writes together a mean of 201 KB (276 KB at the longest, 99 moves): every move rewrites the envelope, so the cumulative bytes are the write cost. With cards stored whole and replay moves as objects the same probe read p50 7.3 KB, largest 11.0 KB, a mean of 572 KB a round | compacted; the budget is asserted in the probe |
 | Orientation relock | `npx jest tests/native/orientationFirstRender.test.tsx` | no relock in landscape: 3 s of fake time, one lock | no change |
 
-## What a first visit waits for
+## What a load with nothing cached waits for
 
-`9a43fe81` against it with the sound effects fetched one at a time (`lib/device/audioEngine.web.ts`).
-Signed out, Italian, a cold cache, 874 × 402 at DPR 3, 4x CPU, 1.6 Mbps, 150 ms latency, from a local
-server on a 4-core Linux VM; medians of three alternated loads. Seconds from navigation:
+`9a43fe81`, then with the sound effects fetched one at a time (`lib/device/audioEngine.web.ts`), then with
+each sharp picture also waiting for the small ones (`lib/sharp.ts`). Signed out, Italian, the tutorial
+seen, 874 × 402 at DPR 3, 4x CPU, 1.6 Mbps, 150 ms latency, from a local server on a 4-core Linux VM;
+medians of three alternated loads. Seconds from navigation:
 
-| | HTTP/1.1, all at once | one at a time | HTTP/2, all at once | one at a time |
-| --- | --- | --- | --- | --- |
-| Home stands | 6.46, in English | 5.85, in Italian | 6.46, in English | 5.86, in Italian |
-| Home is in Italian | 9.12 | 5.85 | 7.84 | 5.86 |
-| Home's small pictures are in | 8.73 | 7.45 | 11.55 | 10.57 |
-| The effects are in | 7.99 | 15.82 | 12.56 | 15.34 |
+| | `9a43fe81` | Effects in turn | Sharp pictures last |
+| --- | --- | --- | --- |
+| Home stands, HTTP/2 | 6.46, in English | 5.86, in Italian | 5.86, in Italian |
+| Home is in Italian, HTTP/2 | 7.84 | 5.86 | 5.86 |
+| Home's small pictures are in, HTTP/2 | 11.55 | 10.57 | 7.94 |
+| Its sharp ones are in, HTTP/2 | 12.81 | 11.84 | 12.40 |
+| The effects are in, HTTP/2 | 12.56 | 15.34 | 14.71 |
+| Home is in Italian, HTTP/1.1 | 9.12 | 5.85 | 5.89 |
+| Home's small pictures are in, HTTP/1.1 | 8.73 | 7.45 | 7.51 |
 
-All at once, the 32 effects held the catalog past the 800 ms `lib/i18n` gives it. Largest contentful
-paint moves by 1.9 s between runs of one build over HTTP/1.1, so it decides nothing here. The opening film's
-chunk still misses its own 800 ms, at 7.1 s or later. The page's load event, which waits for the entry
-bundle, is at 4.8 s. Gained nothing: `fetchPriority = "low"` on the sharp copies (`lib/sharp.ts`), and a
-near-lossless logo 60 KB smaller.
+All at once, the 32 effects held the catalog past the 800 ms `lib/i18n.ts` gives it. Largest contentful
+paint moves by 1.9 s between runs of one build over HTTP/1.1, so it decides nothing here. The opening
+film's chunk comes at 6.6 s or later, at the edge of its own 800 ms or past it. The page's load event,
+which waits for the entry bundle, is at 4.8 s. Gained nothing: `fetchPriority = "low"` on the sharp copies
+(over HTTP/1.1, the only one tried), and a near-lossless logo 60 KB smaller.
 
 ## The gate: `skiaPerf.spec.ts`
 
