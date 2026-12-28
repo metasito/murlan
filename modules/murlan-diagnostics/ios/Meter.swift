@@ -61,6 +61,9 @@ final class Meter: NSObject {
     self.timer = timer
   }
 
+  /// On main. The refreshes are counted by a display link, which wakes the main thread sixty times a second over a still screen: off while rest is measured.
+  func countRefreshes(_ on: Bool) { link?.isPaused = !on }
+
   /// On main.
   func stop() {
     timer?.cancel()

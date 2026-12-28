@@ -4,6 +4,7 @@ import { BOT_PERSONALITIES, botSeatNames } from "@/lib/game/botPersonalities";
 import { registerBenchScenario, type BenchContext } from "../bench";
 import { botTable, driveBots, momentRow, seedRandomness } from "../benchTable";
 import { benchHandles, diag } from "../index";
+import { probe } from "../probe";
 
 const ROUNDS = 3;
 const FLUSH_MS = 250;
@@ -122,7 +123,11 @@ export async function playRound(ctx: BenchContext, round: number, landingsOnly: 
   await ctx.armFrames(true);
   await moment("deal", true, async () => void (await show(s, 5000)));
   void ctx.armFrames(false);
-  if (!landingsOnly) await moment("rest", false, () => ctx.sleep(3000));
+  if (!landingsOnly) {
+    await probe.countRefreshes(false);
+    await moment("rest", false, () => ctx.sleep(3000));
+    await probe.countRefreshes(true);
+  }
   await ctx.armFrames(true);
 
   await moment("own card", true, async () => {
