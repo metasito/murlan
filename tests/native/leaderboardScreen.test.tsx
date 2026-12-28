@@ -100,19 +100,20 @@ describe('the ladder rows', () => {
     await view.unmount();
   });
 
-  it('sets every name of the list in one size, with a figure beside all of them or none', async () => {
+  it('sets every name of the list in one size, with a figure beside every one, whatever their length', async () => {
     route('GET', ME, { body: PROVISIONAL });
-    for (const [long, faces] of [['Era', 5], ['Bardhyl-Kastrioti-i-Shkodres', 0]] as const) {
+    for (const [long, window] of [['Era', { width: 390, height: 844 }], ['Bardhyl-Kastrioti-i-Shkodres', { width: 390, height: 844 }], ['Bardhyl-Kastrioti-i-Shkodres', { width: 667, height: 375 }]] as const) {
       queryClient.clear();
       route('GET', '/api/ratings/leaderboard', { body: ladder(['A1', 'A2', 'A3', 'Drin', long, 'Gent', 'Besa']) });
       const view = await show();
-      await setWindow({ width: 390, height: 844, fontScale: 1 });
+      await setWindow({ ...window, fontScale: 1 });
       await settled(view, '/api/ratings/leaderboard', locale['ladder.loadingA11yLabel']);
       await settled(view, ME, locale['ladder.meLoadingA11yLabel']);
       const list = within(view.getByTestId('ladder-board'));
       const sizes = ['Drin', long, 'Gent', 'Besa', 'Ana'].map((name) => StyleSheet.flatten(list.getByText(name, { includeHiddenElements: true }).props.style).fontSize);
       expect(new Set(sizes).size).toBe(1);
-      expect(list.queryAllByTestId('figure', { includeHiddenElements: true })).toHaveLength(faces);
+      expect(view.getByLabelText(new RegExp(`^5: ${long}, `))).toBeTruthy();
+      expect(list.queryAllByTestId('figure', { includeHiddenElements: true })).toHaveLength(5);
       await view.unmount();
     }
   });

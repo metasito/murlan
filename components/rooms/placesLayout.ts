@@ -126,30 +126,43 @@ export function placesLayout(window: { width: number; height: number }, insets: 
   return STAGES[chrome.stage](chrome);
 }
 
+/** Of the gap between two places: what parts partners and what parts the pairs, and how far their hollow reaches past their frames. Wider where the row leaves room at its ends, for the names. */
+const PAIRED = { near: 0.5, apart: 1, out: null };
+const PAIRED_WIDE = { near: 0.75, apart: 1.25, out: 0.38 };
+const pairing = ({ landscape, places: { span, w, gap } }: RowLayout) => (landscape && span - SEATS * w >= 4 * gap ? PAIRED_WIDE : PAIRED);
+
 /** The middle and the upper edge of place `slot` of `count`: in one row, or upright in rows of two; `pairs` parts the first two from the last two. */
-export function placeAt({ landscape, places: { x, y, rowH, span, w, gap } }: RowLayout, slot: number, count: number, pairs: boolean): { x: number; y: number } {
+export function placeAt(layout: RowLayout, slot: number, count: number, pairs: boolean): { x: number; y: number } {
+  const { landscape, places: { x, y, rowH, span, w, gap } } = layout;
+  const paired = pairing(layout);
   const abreast = landscape ? count : 2;
   const row = Math.floor(slot / abreast);
   const inRow = Math.min(abreast, count - row * abreast);
-  const near = pairs && landscape ? gap * 0.5 : gap;
-  const apart = pairs && landscape ? gap : 0;
+  const near = pairs && landscape ? gap * paired.near : gap;
+  const apart = pairs && landscape ? gap * paired.apart : 0;
   const all = inRow * w + (inRow - 1) * near + apart;
   const col = slot - row * abreast;
   return { x: x + (span - all) / 2 + w / 2 + col * (w + near) + (col > 1 ? apart : 0), y: y + row * rowH };
 }
 
 const TRAY_IN = 8;
-const trayPad = ({ k, places: { gap } }: RowLayout) => Math.min(TRAY_IN * k, gap * 0.3);
+/** Past the frames to the sides, and over and under what they hold. */
+const trayPad = (layout: RowLayout) => {
+  const { k, places: { gap } } = layout;
+  const paired = pairing(layout);
+  const over = Math.min(TRAY_IN * k, gap * 0.3);
+  return { side: paired.out === null ? over : gap * paired.out, over };
+};
 
 /** How wide the name under a frame of a pair may be, clear of their hollow's edge and of the other's name. */
-export const pairNameRoom = (layout: RowLayout): number => layout.places.w + Math.min(2 * trayPad(layout), layout.places.gap * 0.5) - 4;
+export const pairNameRoom = (layout: RowLayout): number => layout.places.w + Math.min(2 * trayPad(layout).side, layout.places.gap * pairing(layout).near) - 4;
 
 /** The hollow the first two or the last two stand in, theirs together; it ends under their names where nobody has a key (`keys`). */
 export function pairBox(layout: RowLayout, pair: number, count: number, keys = true): Box {
   const { places: { w, keyY, keyH } } = layout;
   const [from, to] = [placeAt(layout, pair * 2, count, true), placeAt(layout, pair * 2 + 1, count, true)];
-  const pad = trayPad(layout);
-  return { x: from.x - w / 2 - pad, y: from.y - pad, w: to.x - from.x + w + 2 * pad, h: keyY + (keys ? keyH : 0) + 2 * pad };
+  const { side, over } = trayPad(layout);
+  return { x: from.x - w / 2 - side, y: from.y - over, w: to.x - from.x + w + 2 * side, h: keyY + (keys ? keyH : 0) + 2 * over };
 }
 
 export interface WaitingLayout extends PlacesLayout {

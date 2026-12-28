@@ -143,11 +143,11 @@ export function Portrait({
   );
 }
 
-/** The name of whoever is framed: one line, bare, no wider than `room`. `k` is how much larger than on a phone it is read. */
-export function PortraitName({ name, room, k = 1, size = UNDER_FRAME.name, style }: { name: string; room: number; k?: number; size?: number; style?: StyleProp<TextStyle> }) {
+/** The name of whoever is framed: one line, bare, no wider than `room`, and of the size every one of `among` has room at. `k` is how much larger than on a phone it is read. */
+export function PortraitName({ name, room, k = 1, size = UNDER_FRAME.name, among = [name], style }: { name: string; among?: readonly string[]; room: number; k?: number; size?: number; style?: StyleProp<TextStyle> }) {
   const text = useFontScale();
   return (
-    <Text numberOfLines={1} style={[styles.name, { maxWidth: room, fontSize: nameSet(name, room / k, size, text) * k, lineHeight: size * UNDER_FRAME.leading * k }, style]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>
+    <Text numberOfLines={1} style={[styles.name, { maxWidth: room, fontSize: Math.min(...among.map((one) => nameSet(one, room / k, size, text))) * k, lineHeight: size * UNDER_FRAME.leading * k }, style]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>
       {name}
     </Text>
   );

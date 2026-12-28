@@ -114,6 +114,8 @@ test("a pair's hollow holds both names clear of its edge and of each other, and 
     const [first, second] = [0, 1].map((slot) => placeAt(room, slot, 4, true));
     const [keyed, bare] = [pairBox(room, 0, 4), pairBox(room, 0, 4, false)];
     assert.ok(names > room.places.w && first.x - names / 2 > bare.x && second.x + names / 2 < bare.x + bare.w, `${name}: a name reaches the hollow's edge`);
+    const other = pairBox(room, 1, 4);
+    if (room.landscape) assert.ok(bare.x >= 0 && bare.x + bare.w < other.x && other.x + other.w <= window.width, `${name}: the two hollows touch or leave the window`);
     assert.ok(first.x + names / 2 < second.x - names / 2, `${name}: two partners' names touch`);
     assert.ok(Math.abs(keyed.h - bare.h - room.places.keyH) < 0.01 && bare.y + bare.h >= first.y + room.places.nameY + room.places.nameSize, `${name}: the hollow cuts the names or keeps the keys' height`);
   }

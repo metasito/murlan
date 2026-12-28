@@ -2,7 +2,7 @@
 // Start never replaces a saved match unasked, however early it is pressed.
 import { describe, it, expect, afterEach, beforeEach, jest } from '@jest/globals';
 import React from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -170,6 +170,19 @@ describe('who sits at the table of the lobby', () => {
     const names = [1, 2, 3, 4].flatMap((n) => screen.queryAllByText(it_['lobby.playerName'].replace('{{n}}', String(n)), HIDDEN));
     expect(names).toHaveLength(4);
     expect(names.map((name) => name.props.numberOfLines)).toEqual([1, 1, 1, 1]);
+    await act(async () => setLocale('en'));
+    await act(async () => { view.unmount(); });
+  });
+
+  it('has names of one size in teams, the short one of the player too', async () => {
+    mockMode = 'local';
+    await act(async () => setLocale('it'));
+    await setWindow({ width: 667, height: 375, scale: 2, fontScale: 1 });
+    const view = await renderApp(<LobbyScreen />, { user: { id: 'u1', username: 'Arta' } });
+    await fireEvent.press(screen.getByRole('radio', { name: new RegExp(`^${it_['quickmatch.mode2v2Label']}`) }));
+    const names = ['Arta', ...[2, 3, 4].map((n) => it_['lobby.playerName'].replace('{{n}}', String(n)))];
+    const sizes = names.map((name) => StyleSheet.flatten(screen.getByText(name, HIDDEN).props.style).fontSize);
+    expect(new Set(sizes).size).toBe(1);
     await act(async () => setLocale('en'));
     await act(async () => { view.unmount(); });
   });

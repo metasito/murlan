@@ -7,9 +7,9 @@ import { Colors } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
 import { EmptyMedal, Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
 
-export type AvatarSize = "sm" | "md" | "lg" | "xl";
+export type AvatarSize = "xs" | "sm" | "md" | "lg" | "xl";
 
-const MEDAL: Record<AvatarSize, number> = { sm: 24, md: 30, lg: 40, xl: 64 };
+const MEDAL: Record<AvatarSize, number> = { xs: 20, sm: 24, md: 30, lg: 40, xl: 64 };
 /** The hats' reach to either side, in medals. */
 const BOX_W = 1.36;
 /** The medal's own rim, under it, and air to the hat of the next in a list. */

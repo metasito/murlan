@@ -111,6 +111,8 @@ interface SeatProps {
   hero: boolean;
   box: SeatRow;
   nameRoom: number;
+  /** What everybody at the table is called: their names are of one size. */
+  names: readonly string[];
   k: number;
   /** The middle of its place along the line, and its upper edge. */
   at: { x: number; y: number };
@@ -127,7 +129,7 @@ interface SeatProps {
   onPersonality: (id: BotPersonalityId) => void;
 }
 
-function SeatBody({ seat, called, player, look, hero, box, nameRoom, k, at, slot, team, from, seated, leaving, onLeft, attention, words: set, onPersonality, flight, home }: SeatProps & { flight: Flight | null; home: SeatsFrom | null }) {
+function SeatBody({ seat, called, player, look, hero, box, nameRoom, names, k, at, slot, team, from, seated, leaving, onLeft, attention, words: set, onPersonality, flight, home }: SeatProps & { flight: Flight | null; home: SeatsFrom | null }) {
   const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
   const { w } = box;
@@ -227,7 +229,7 @@ function SeatBody({ seat, called, player, look, hero, box, nameRoom, k, at, slot
       <View style={{ position: "absolute", top: box.nameY, left: (w - nameRoom) / 2, width: nameRoom, alignItems: "center" }}>
         <View style={styles.named}>
           {team && <TeamDot team={team} size={dot} />}
-          <PortraitName name={called} room={nameRoom - 2 * dot} k={box.nameSize / UNDER_FRAME.name} />
+          <PortraitName name={called} among={names} room={nameRoom - 2 * dot} k={box.nameSize / UNDER_FRAME.name} />
         </View>
       </View>
       {bot && (
@@ -328,6 +330,7 @@ export function Seats({
     }
   }
   const cast = players.length < held.length ? [...players, ...held.slice(players.length)] : players;
+  const names = cast.map(({ name }, seat) => (seat === 0 && me) || name);
   const teams = gameMode === "teams";
   const count = players.length;
   const slotOf = (seat: number) => (teams ? TEAM_SLOTS[seat] : seat);
@@ -348,7 +351,8 @@ export function Seats({
         <SeatBody
           key={seat}
           seat={seat}
-          called={(seat === 0 && me) || player.name}
+          called={names[seat]}
+          names={names}
           player={player}
           look={looks[seat]}
           hero={seat === hero}
