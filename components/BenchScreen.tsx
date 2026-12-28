@@ -22,7 +22,7 @@ import { probe } from "@/lib/diagnostics/probe";
 import "@/lib/diagnostics/scenarios";
 
 const TABLE_TEST = "effectsOnOff";
-const COPY = { runAll: "Run all (50 minutes)", table: "Effects on and off (4 minutes)", refused: (host: string) => `Bench refused host "${host}": use the PC's dotted IPv4 address.` } as const;
+const COPY = { runAll: "Run all (50 minutes)", table: "Effects on and off (6 minutes)", refused: (host: string) => `Bench refused host "${host}": use the PC's dotted IPv4 address.` } as const;
 
 const BENCH_TARGET = 21;
 
@@ -279,7 +279,7 @@ export function BenchScreen() {
           onQuit={() => router.replace("/bench")}
         />
       ) : figures !== null ? (
-        <Figures text={figures} onAgain={playTable} />
+        <Figures text={figures} onAgain={playTable} onShare={probe.canShare() ? () => void probe.shareReport() : undefined} />
       ) : (
         <ScrollView contentContainerStyle={styles.page}>
           <Pressable accessibilityRole="button" onPress={() => void run(undefined, true)} style={pressDim(styles.button)}>

@@ -220,7 +220,8 @@ test("an install made for one test starts that one from the icon, and no other",
   const extra = JSON.parse(withBenchHost("{}", "10.0.0.7", [], ["effectsOnOff"])).extra;
   assert.equal(benchLaunchHref(extra), "/bench?host=10.0.0.7&scenario=effectsOnOff");
   assert.equal(benchUrl("10.0.0.7", [], ["effectsOnOff"]), "murlan://bench?host=10.0.0.7&scenario=effectsOnOff");
-  assert.equal("benchOnly" in JSON.parse(withBenchHost("{}", "10.0.0.7")).extra, false);
+  const again = JSON.parse(withBenchHost(JSON.stringify({ extra }), "10.0.0.8", [], [], "abc123")).extra;
+  assert.deepEqual(again, { benchHost: "10.0.0.8", benchBuild: "abc123" });
 });
 
 test("the PC prints the figures the phone ended on", () => {

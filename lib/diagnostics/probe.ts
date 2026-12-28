@@ -1,4 +1,4 @@
-import native from "@/modules/murlan-diagnostics";
+import native, { type Phone } from "@/modules/murlan-diagnostics";
 import session from "@/modules/murlan-audio-session";
 import { diag, type DiagRow } from "./index";
 
@@ -13,6 +13,13 @@ export const probe = {
   stopCapture: (): Promise<boolean> => native?.stopCapture?.() ?? Promise.resolve(false),
   startMotion: (): boolean => native?.startMotion?.() ?? false,
   stopMotion: (): void => native?.stopMotion?.(),
+  startMeter: (): Promise<void> => native?.startMeter?.() ?? Promise.resolve(),
+  stopMeter: (): Promise<void> => native?.stopMeter?.() ?? Promise.resolve(),
+  phone: (): Promise<Phone | null> => native?.phone?.() ?? Promise.resolve(null),
+  census: (): Promise<Record<string, number> | null> => native?.census?.() ?? Promise.resolve(null),
+  saveReport: (text: string): Promise<void> => native?.saveReport?.(text) ?? Promise.resolve(),
+  canShare: (): boolean => typeof native?.shareReport === "function",
+  shareReport: (): Promise<boolean> => native?.shareReport?.() ?? Promise.resolve(false),
   sampleSystem(): void {
     const s = native?.systemState?.();
     if (s) diag({ k: "sys", t: performance.now(), ...s });

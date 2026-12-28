@@ -27,6 +27,11 @@ const FULL = [
   "3_hearts 4_spades 5_hearts 6_diamonds 7_spades 8_clubs 9_spades 10_diamonds J_hearts Q_diamonds 10_spades 2_diamonds joker_bw",
 ];
 const LAST = ["3_spades", "6_hearts", "7_clubs 8_diamonds", "5_hearts"];
+const LEADS = [
+  ["straight", "3_spades 4_hearts 5_hearts 6_clubs 7_diamonds"],
+  ["pair", "K_hearts K_clubs"],
+  ["royal straight", "9_diamonds 10_diamonds J_diamonds Q_diamonds K_diamonds"],
+] as const;
 const POINTS = { player_0: 3, player_3: 2, player_1: 1, player_2: 0 };
 
 const deal = (hands: string[]): GameState => startRound(SEATS, "free_for_all", { dealt: hands.map(cards) });
@@ -73,20 +78,43 @@ async function playOn(ctx: BenchContext): Promise<void> {
   }
 }
 
-export async function playRound(ctx: BenchContext, round: number, landingsOnly: boolean): Promise<void> {
-  const moment = async (name: string, framed: boolean, body: () => Promise<void>) => {
+type AfterMoment = (name: string) => Promise<void>;
+
+const stage = (ctx: BenchContext, round: number, after?: AfterMoment) => ({
+  moment: async (name: string, framed: boolean, body: () => Promise<void>) => {
     if (framed) ctx.frames(true);
     momentRow(name, round, "start");
     await body();
     momentRow(name, round, "end");
     if (framed) ctx.frames(false);
+    await after?.(name);
     await ctx.sleep(FLUSH_MS);
-  };
-  const show = async (state: GameState, ms: number) => {
+  },
+  show: async (state: GameState, ms: number) => {
     await ctx.showTable(state);
     await ctx.sleep(ms);
     return state;
-  };
+  },
+});
+
+/** The plays `playRound` has none of: a straight, a pair and a royal straight, each led by the viewer and passed round. */
+export async function playHands(ctx: BenchContext, round: number): Promise<void> {
+  const { moment, show } = stage(ctx, round);
+  const own = `${LEADS.map(([, ids]) => ids).join(" ")} 2_clubs`;
+  const rest = [...DECK.keys()].filter((id) => !own.split(" ").includes(id));
+  await ctx.showTable(null);
+  await ctx.sleep(GAP_MS);
+  let s = await show(deal([own, ...[0, 13, 26].map((from) => rest.slice(from, from + 13).join(" "))]), 4500);
+  await ctx.armFrames(true);
+  for (const [name, ids] of LEADS) {
+    await moment(name, true, async () => void (s = await show(play(s, 0, ids), 2200)));
+    for (const seat of [3, 2, 1]) s = await show(play(s, seat, null), 500);
+  }
+  void ctx.armFrames(false);
+}
+
+export async function playRound(ctx: BenchContext, round: number, landingsOnly: boolean, after?: AfterMoment): Promise<void> {
+  const { moment, show } = stage(ctx, round, after);
 
   await ctx.showTable(null);
   await ctx.sleep(GAP_MS);

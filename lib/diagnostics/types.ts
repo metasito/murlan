@@ -1,3 +1,5 @@
+import type { Phone } from "@/modules/murlan-diagnostics";
+
 export interface DiagRows {
   scenario: { name: string; phase: "start" | "end"; error?: string | null };
   run: { phase: "start" | "end"; names: string[] };
@@ -34,6 +36,22 @@ export interface DiagRows {
   /** One stretch of `realTable`; `wall` is the epoch ms a host-side sampler reads the same clock in. */
   moment: { name: string; round: number; phase: "start" | "end"; wall: number };
   screen: { density: number };
+  /** What `ios/Meter.swift` tells: a second of screen refreshes, `at` ms after the first, each with how late its callback ran and the time it was given. */
+  refreshes: { at: number[]; late: number[]; budget: number[] };
+  drawableWaits: { at: number[]; ms: number[] };
+  /** When the screen showed each drawable, 0 for never, and how many pixels wide it was. */
+  drawablesShown: { at: number[]; wide: number[] };
+  /** Rising counters, but for the memory. */
+  meter: Record<string, number>;
+  /** CPU ms so far of the threads that ran in the last second, by `id name`. */
+  threads: { ms: Record<string, number> };
+  phoneEvent: { what: "thermal" | "memoryWarning" | "lowPower"; thermal: number; lowPower: boolean };
+  phone: { build: string; of: Phone | null };
+  census: { moment: string; of: Record<string, number> };
+  jsHeap: { mb: number; stats: Record<string, number> };
+  /** One part of `effectsOnOff`: under the full meter, with the screen timed by a dot, or under the frame clock alone. */
+  turn: { half: "on" | "off"; kind: "full" | "paced" | "bare"; rounds: number; from: number; to: number };
+  stretch: { half: "on" | "off"; moment: string; of: Record<string, number | null>; threads: Record<string, number> };
   /** What `effectsOnOff` ends on, as the phone shows it: lines of cells apart by `|`. */
   figures: { text: string };
   gallery: { kinds: number; fixtures: number };

@@ -112,10 +112,13 @@ Found by actually running these, not by writing the YAML:
 - `npm run ios:device -- --ref <branch> --bench` installs the Release bench build
   (`ios-bench.yml`) and starts the collector on :5099, whose NDJSON lands in `diagnostics/`.
   `--diagnostics` serves Metro JS on the dev client instead, for iterating on a scenario.
-- `npm run ios:device -- --ref <branch> --table` has a tap on the icon play `effectsOnOff` alone: the table with its
-  effects on, off, off with the screen timed by a canvas of one dot (`ScreenPace`), and on again. In four minutes it
-  ends on one page of figures for the owner to photograph, printed on the PC too. The app's frame loop does not see a
-  screen that falls behind; the dot's canvas waits for it. The bench page has a button for the same test.
+- `npm run ios:device -- --ref <branch> --table` has a tap on the icon play `effectsOnOff` alone, about six minutes:
+  the table with its effects on, off, off and on; then both with the screen timed by a canvas of one dot
+  (`ScreenPace`), since the app's frame loop does not see a screen that falls behind; then on under the frame clock
+  alone, which tells what the measuring costs. It ends on one page to photograph, printed on the PC too. Every row of
+  `modules/murlan-diagnostics/ios/Meter.swift` (refreshes, waits for a drawable, threads, memory, energy) and a
+  `stretch` row for each moment and half are in the NDJSON; "Share the full record" sends the same file without a PC.
+  A counter that never moves is reported as not available, not as 0. The bench page has a button for the same test.
 - `node scripts/diagnostics-verdict.mjs <file> all` computes every gate from the raw rows, and
   reports `pass: null` with `unrun` for any run not on a Release build with an embedded bundle:
   Debug and Release differ 2.6–3× on JS-thread stall (the lantern review, #1259), so a Debug

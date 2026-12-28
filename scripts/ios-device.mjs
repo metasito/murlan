@@ -8,7 +8,7 @@
  * Flags: `--ref <branch>` builds from another branch, `--reinstall` forces a fresh install,
  * `--login` signs in to the Apple ID again, `--diagnostics` serves the diagnostics build and its collector (verdicts unrun), `--bench` installs the Release bench build that gates read,
  * `--gates` (implies `--bench`) waits for the run a plain icon tap starts and writes its verdict table to diagnostics/.
- * `--table` (implies `--bench`) has the icon play only the table with its effects on and off, four minutes, and show the figures on the phone and here.
+ * `--table` (implies `--bench`) has the icon play only the table with its effects on and off, six minutes, and show the figures on the phone and here.
  * `--resume <diagnostics/….ndjson>` continues an earlier run: the scenarios that file shows finished cleanly on a Release bundle are skipped, and its rows keep going into the same file, so one verdict covers both days.
  */
 import { spawn, spawnSync } from "node:child_process";
@@ -199,14 +199,16 @@ export function artifactFor(bench) {
     : { workflow: "ios-device.yml", name: "murlan-ios-dev", ipa: "murlan-dev.ipa" };
 }
 
-export function withBenchHost(configJson, ip, skip = [], only = []) {
+export function withBenchHost(configJson, ip, skip = [], only = [], build = "") {
   const config = JSON.parse(configJson);
-  return JSON.stringify({ ...config, extra: { ...config.extra, benchHost: ip, ...(skip.length ? { benchSkip: skip } : {}), ...(only.length ? { benchOnly: only } : {}) } });
+  // The download is patched where it lies, so an earlier run's choice may still be in it.
+  const { benchSkip, benchOnly, ...extra } = config.extra ?? {};
+  return JSON.stringify({ ...config, extra: { ...extra, benchHost: ip, ...(build ? { benchBuild: build } : {}), ...(skip.length ? { benchSkip: skip } : {}), ...(only.length ? { benchOnly: only } : {}) } });
 }
 
 /** expo-constants serves this file as `Constants.expoConfig`; the app reads `extra.benchHost` at launch (lib/diagnostics/benchLaunch.ts). */
-export function patchBenchHost(ipa, ip, skip = [], only = []) {
-  const { zip, edited } = rewriteZipText(readFileSync(ipa), (name) => /^Payload\/[^/]+\.app\/EXConstants\.bundle\/app\.config$/.test(name), (text) => withBenchHost(text, ip, skip, only));
+export function patchBenchHost(ipa, ip, skip = [], only = [], build = "") {
+  const { zip, edited } = rewriteZipText(readFileSync(ipa), (name) => /^Payload\/[^/]+\.app\/EXConstants\.bundle\/app\.config$/.test(name), (text) => withBenchHost(text, ip, skip, only, build));
   if (edited.length !== 1) fail(`${ipa} has ${edited.length} EXConstants.bundle/app.config entries to carry the PC's address, not 1.`);
   writeFileSync(`${ipa}.part`, zip);
   renameSync(`${ipa}.part`, ipa);
@@ -399,7 +401,7 @@ async function benchServe(ip, gates, resumeFile, skip, only) {
   console.log(`• Bench build installed. Tap the Murlan Royale icon on the iPhone (or open ${benchUrl(ip, skip, only)}, not both) and leave it face up.`);
   if (skip.length) console.log(`• Resuming ${path.basename(file)}: skipping ${skip.join(", ")}.`);
   if (only.length) {
-    console.log("• It plays by itself for about four minutes, then shows its figures: take a screenshot. The same figures come here (Ctrl-C if the phone has finished and nothing came).");
+    console.log("• It plays by itself for about six minutes, then shows its figures: take a screenshot. The same figures come here, and the full record. If the phone has finished and nothing came, press its Share button, then Ctrl-C here.");
     await waitForRunEnd(() => readRows(file), { timeoutMs: RUN_TIMEOUT_MS });
     console.log(`\n${figuresTable(readRows(file)) ?? "The run ended without figures."}\n\n• Kept in ${path.relative(ROOT, file)}`);
     process.exit(0);
@@ -516,9 +518,10 @@ async function main() {
   const [plumesign, build] = await Promise.all([ensurePlumesign(home), latestBuild(home, ref, bench)]);
   const statePath = path.join(home, "state.json");
   const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")) : null;
+  const made = build.fingerprint.replace(/^bench-/, "");
   if (bench) build.fingerprint += `@${ip}${skip.length ? `+skip:${skip.join(",")}` : ""}${only.length ? `+only:${only.join(",")}` : ""}`;
   if (args.includes("--reinstall") || args.includes("--login") || needsInstall(state, { fingerprint: build.fingerprint, now: Date.now() })) {
-    if (bench) patchBenchHost(build.ipa, ip, skip, only);
+    if (bench) patchBenchHost(build.ipa, ip, skip, only, made);
     await install(home, plumesign, build, args.includes("--login"));
   } else {
     console.log(`• The installed build is current (signed ${((Date.now() - state.installedAt) / 86400000).toFixed(1)} days ago).`);
