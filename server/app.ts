@@ -22,6 +22,7 @@ import { checkMailConfigOnBoot } from "./http/mail.ts";
 import { ANSWERED_BY_SHELL, CONTENT_HASHED, isUnservedAsset } from "./http/staticPaths.ts";
 import { isClientRoute } from "./http/clientRoutes.ts";
 import { servePrecompressed } from "./http/precompressed.ts";
+import { workerScript } from "./http/serviceWorker.ts";
 import { testOnlyEnv } from "./http/testOnlyEnv.ts";
 import { registerAppLinks } from "./http/appLinks.ts";
 import { registerLegalPages } from "./http/legalPages.ts";
@@ -117,20 +118,30 @@ function setupBodyParsing(app: express.Application) {
   app.use(express.urlencoded({ extended: false, limit: BODY_LIMIT_BYTES }));
 }
 
+/** The opening pictures `public/index.html` names by a fixed address. Not its fonts: a new build's words may need a letter the old subset lacks. */
+const OPENING_ART = /\.webp$/;
+
 /**
  * Cache-Control for one file under `dist/`. Content-hashed files get a year;
  * everything else — `index.html`, `favicon.ico`, `metadata.json` — keeps its
  * URL across deploys, so caching it long pins the client to a build that no
- * longer exists, with no recovery short of a hard refresh.
+ * longer exists, with no recovery short of a hard refresh. The opening art names
+ * no build, so an old copy is only an old picture: a day without asking.
  */
 function setDistCacheControl(res: Response, filePath: string) {
+  const name = path.basename(filePath);
   res.setHeader(
     "Cache-Control",
-    CONTENT_HASHED.test(path.basename(filePath))
+    CONTENT_HASHED.test(name)
       ? "public, max-age=31536000, immutable"
-      : "no-cache"
+      : OPENING_ART.test(name)
+        ? "public, max-age=86400, stale-while-revalidate=604800"
+        : "no-cache"
   );
 }
+
+/** Longer than a proxy keeps an idle connection (60 s is the usual), or it reuses one this end is closing and answers 502. */
+const KEEP_ALIVE_MS = 75_000;
 
 /**
  * The built page, with the share card's address made absolute: a crawler does not resolve
@@ -176,6 +187,9 @@ function configureWebBuild(app: express.Application) {
     const shell = shellHtml(webIndexPath);
     const sendShell = (res: Response) => res.set("Cache-Control", "no-cache").type("html").send(shell);
     app.get("/index.html", (_req: Request, res: Response) => void sendShell(res));
+    const worker = workerScript(distPath, shell);
+    if (worker !== null)
+      app.get("/sw.js", (_req: Request, res: Response) => void res.set("Cache-Control", "no-cache").type("js").send(worker));
     app.use(express.static(distPath, { index: false, setHeaders: setDistCacheControl }));
     // Catch-all: any non-API path not matched by static files gets the shell, whose router draws
     // the screen or its own not-found page; only a path with a screen is a 200.
@@ -269,7 +283,7 @@ export async function createApp(): Promise<CreatedApp> {
   configureWebBuild(app);
 
   mountApi(app);
-  const server = createServer(app);
+  const server = createServer({ keepAliveTimeout: KEEP_ALIVE_MS }, app);
 
   const { io, rt } = setupSocket(server, sessionMiddleware);
 

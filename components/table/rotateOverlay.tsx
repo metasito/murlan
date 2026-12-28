@@ -18,7 +18,7 @@ import { TableText } from "./TableText";
 import { portraitOverlayStyles } from "./chrome";
 import { ROTATE_SETTLED, ROTATE_UPRIGHT, rotateGlyphAngle } from "./rotateGlyph";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
-import { landscapeHelp, turnToLandscape, useOrientedWindow, type LandscapeHelp } from "@/lib/device/orientation";
+import { gainsFromHomeScreen, landscapeHelp, turnToLandscape, useOrientedWindow, type LandscapeHelp } from "@/lib/device/orientation";
 import type { Card } from "@/lib/game/gameEngine";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { SINE_EASE, useAmbient, useOwnedValue } from "@/lib/motion";
@@ -28,10 +28,12 @@ import { evenly } from "@/lib/evenly";
 
 const BODY_LEADING = 1.45;
 const PHONE = { w: 184, h: 92, bezel: 5 };
-/** Of the window's width, for the device turning and for the logo over it, and their most in points; and of what is left over them and under them, how much stands over. */
-const DEVICE = { share: 0.72, most: 420 };
+/** Of the window's width, for the device turning and for the logo over it, and their most in points; of its height, for the device under a browser's bars; and of what is left over them and under them, how much stands over. */
+const DEVICE = { share: 0.72, tall: 0.36, most: 420 };
 const LOGO = { share: 0.5, most: 300 };
 const OVER = 0.4;
+/** Window heights, in points, between which the logo and the device grow from nothing to full size over the Home Screen line. */
+const HINT_ROOM = { none: 208, full: 700 };
 const TITLE = 26;
 const CARD_SCALE = 0.44;
 const HAND: Card[] = [
@@ -114,9 +116,13 @@ function RotatePrompt({ up }: { up: boolean }) {
   const reduceMotion = usePrefersReducedMotion();
   const [help, setHelp] = useState(landscapeHelp);
   const k = Math.max(1, keyScale(tableScale({ width, height })));
-  const unit = Math.min(DEVICE.most, width * DEVICE.share) / PHONE.w;
   const title = t(WORDS[help].title);
   const body = t(WORDS[help].body);
+  const [homeScreen] = useState(gainsFromHomeScreen);
+  const hint = help === "unlock" && homeScreen ? t("gameTable.addToHomeScreen") : null;
+  const fit = hint ? Math.min(1, (height - HINT_ROOM.none) / (HINT_ROOM.full - HINT_ROOM.none)) : 1;
+  const unit = (fit * Math.min(DEVICE.most, width * DEVICE.share, height * DEVICE.tall)) / PHONE.w;
+  const said = [portraitOverlayStyles.sub, { fontSize: FontSize.md * k, lineHeight: FontSize.md * k * BODY_LEADING }];
 
   return (
     // The native apps turn themselves: the words wait out that turn, so entering a table shows a beat of felt and no order to do it.
@@ -126,18 +132,23 @@ function RotatePrompt({ up }: { up: boolean }) {
     >
       <View style={{ flexGrow: OVER }} />
       <View style={{ alignItems: "center", gap: Spacing.lg * k, marginBottom: Spacing.xl * k }} {...a11yHidden()}>
-        <Wordmark width={Math.min(LOGO.most, width * LOGO.share)} />
+        <Wordmark width={fit * Math.min(LOGO.most, width * LOGO.share)} />
         <TurningTable turns={help !== "widen"} unit={unit} />
       </View>
       {/* What is said takes none of the height from what stands over it: the logo and the device keep their place in every state. */}
-      <View style={styles.told}>
-      <View style={{ alignItems: "center", gap: Spacing.sm * k }} {...(up ? a11yGroup(`${title}. ${body}`) : a11yHidden())}>
+      <View style={[styles.told, hint && styles.toldMore]}>
+      <View style={{ alignItems: "center", gap: Spacing.sm * k }} {...(up ? a11yGroup([`${title}. ${body}`, hint].filter(Boolean).join(" ")) : a11yHidden())}>
         <TableText style={[portraitOverlayStyles.title, { fontSize: TITLE * k }]} {...a11yHidden()}>
           {title}
         </TableText>
         {help === "unlock" && (
-          <TableText style={[portraitOverlayStyles.sub, { fontSize: FontSize.md * k, lineHeight: FontSize.md * k * BODY_LEADING }]} {...a11yHidden()}>
+          <TableText style={said} {...a11yHidden()}>
             {body}
+          </TableText>
+        )}
+        {hint && (
+          <TableText style={[said, { marginTop: Spacing.md * k }]} {...a11yHidden()}>
+            {hint}
           </TableText>
         )}
       </View>
@@ -186,6 +197,7 @@ export function RotateOverlay({ up }: { up: boolean }) {
 const styles = StyleSheet.create({
   whole: { flex: 1, gap: 0 },
   told: { flexGrow: 1 - OVER, flexBasis: 0, alignItems: "center", gap: Spacing.xl },
+  toldMore: { flexBasis: "auto" },
   phone: {
     width: PHONE.w,
     height: PHONE.h,

@@ -71,6 +71,7 @@ test("the Postgres pool is constructed with an error handler and timeouts", asyn
   // pg defaults none of these, so an absent option reads as `undefined`.
   assert.deepEqual(
     {
+      min: appPool.options.min,
       max: appPool.options.max,
       connectionTimeoutMillis: appPool.options.connectionTimeoutMillis,
       idleTimeoutMillis: appPool.options.idleTimeoutMillis,
@@ -78,6 +79,7 @@ test("the Postgres pool is constructed with an error handler and timeouts", asyn
       query_timeout: appPool.options.query_timeout,
     },
     {
+      min: 2,
       max: 10,
       connectionTimeoutMillis: 5_000,
       idleTimeoutMillis: 30_000,

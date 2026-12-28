@@ -6,7 +6,8 @@
 // `overlays`) keep each one where it belongs.
 
 import React, { useEffect, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Platform, Text, StyleSheet, Pressable, View } from "react-native";
+import { AccessibilityInfo, Platform, Text, StyleSheet, View } from "react-native";
+import { Pressable } from "@/components/parts/Pressable";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,

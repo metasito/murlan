@@ -91,10 +91,10 @@ test("the image runs deploy/runtime.json's Node as an unprivileged user, and nod
   assert.equal(Number(major), JSON.parse(read("deploy", "runtime.json")).node);
 
   const runtime = dockerfile.slice(dockerfile.lastIndexOf("\nFROM "));
-  assert.match(runtime, /^ENV NODE_ENV=production$/m);
+  assert.match(runtime, /^ENV NODE_ENV=production( |$)/m);
   assert.match(runtime, /^USER node$/m);
   assert.match(runtime, /^CMD \["node", "server_dist\/index\.mjs"\]$/m, "under a shell or npm, SIGTERM never reaches the server");
-  assert.deepEqual(runtime.match(/^COPY .*$/gm), ["COPY --from=build /app ."], "the image holds something assemble-server.mjs did not put there");
+  assert.deepEqual(runtime.match(/^COPY .*$/gm), ["COPY --from=build /server_modules node_modules", "COPY --from=build /app ."], "the image holds something assemble-server.mjs did not put there");
   assert.doesNotMatch(runtime, /^RUN /m);
 });
 
@@ -107,6 +107,9 @@ test("the build context is an allowlist that holds what the image ships and what
   const sources = Object.keys(metafile.inputs);
   assert.ok(sources.length > 100, `only ${sources.length} server sources read`);
   assert.deepEqual(sources.filter((file) => !kept.some((entry) => file === entry || file.startsWith(`${entry}/`))), [], "the image cannot build the server without these");
+  const metro = readdirSync(path.join(repoRoot, "scripts", "metro")).map((file) => `scripts/metro/${file}`);
+  assert.ok(metro.length >= 5, `only ${metro.length} files of the web export read`);
+  assert.deepEqual(metro.filter((file) => !kept.includes(file)), [], "the image cannot export the web app without these");
   assert.ok(lines.indexOf("**/.env*") > lines.lastIndexOf(`!${kept.at(-1)}`), "a later exception would let an env file back in");
 });
 

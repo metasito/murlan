@@ -291,6 +291,10 @@ exists to make available, not one to reach for by default.
 rejects every password a login has already upgraded, so a rollback past it locks those accounts out
 until they reset.
 
+**Rolling back past the service worker (ADR-0030): switch it off first.** An older server answers `/sw.js`
+with a 404, which leaves an installed worker in place. Set `WEB_SERVICE_WORKER=off`, restart, and leave it for
+as long as most players take to come back, then roll back (§ The service worker).
+
 **Rolling back past an envelope version bump: drain first.** Only the current
 `GAME_SCHEMA_VERSION` (`shared/persistedEnvelope.ts`) is restored. An older build refuses
 newer rows and leaves them untouched: not lost, but frozen — unreachable, pending results
@@ -403,6 +407,16 @@ psql "$DATABASE_URL" -c "UPDATE users SET is_admin = true WHERE username = '<use
 `docs/` folder beside `server_dist/` (`server/http/legalPages.ts`). A deploy ships `docs/` with
 the bundle, or the server refuses to start.
 
+## The service worker
+
+A browser that has been here keeps a worker and one build's files (ADR-0030). `/sw.js` is written at boot
+from `dist/`, with `Cache-Control: no-cache`; a proxy or CDN in front must not cache it for longer.
+
+To take it away from every player, set `WEB_SERVICE_WORKER=off` and restart: `/sw.js` then answers a script
+that deletes what was kept and unregisters itself. No build is needed. A browser asks for `/sw.js` at each
+visit, so each player is rid of it on their next one, and open tabs are not reloaded. Check with
+`curl -s https://<host>/sw.js | grep unregister`. Unset it and restart to have it back.
+
 ## The container
 
 `Dockerfile` is the whole container deploy, naming no host: `docker build -t murlan .`
@@ -412,6 +426,20 @@ builds web + server on the manifest's Node; the image holds only what
 - **The SIGTERM grace**, `deploy/runtime.json`'s `sigtermGraceMs`: Docker's own default is 10 s, too
   short for the table hand-off (`docker run --stop-timeout 12`).
 - **The probes** (§ Health and metrics): the image's `HEALTHCHECK` asks `/health/live` only.
+- **512 MB of memory at least.** Node takes its heap limit from the container's: about half, 268 MB
+  under 512 MB, which leaves room for the 180–220 MB the process holds outside its heap. 800 sockets
+  playing peaked at 315 MB. Under 256 MB the default heap limit is the whole container.
+- **No heap flags.** `--max-old-space-size-percentage=50` is the default up to 2 GB, and the heap never
+  passed 106 MB. `--max-semi-space-size` at 16 and 32 MB cut collection from 4.5% of the time to 3.0%
+  and 2.2%, took the median pause from 3.5 to 10 and 15 ms, held 25–80 MB more, and
+  moved neither the CPU per move nor the ack p99.
+- **Postgres directly, not through a transaction-mode pooler.** A table's ownership is a session
+  advisory lock, the pools set session options at connect, and the write each move makes is a named
+  prepared statement (`server/store/activeGameStore.ts`).
+
+The image carries V8's compiled code for every module the server loads (`NODE_COMPILE_CACHE`, about
+150 ms of CPU less at boot), and the server's packages are a layer of their own, unchanged by a
+release that changes no dependency if the builder kept its cache; a fresh builder makes it anew.
 
 `scripts/assemble-server.mjs <dir>` makes the same directory for a file host. Neither
 holds a checkout, so `/api/admin/version`'s `commit` reads `unknown`: tag the image with
@@ -554,6 +582,15 @@ reading. `version` stays local and moves when the product does.
   (`modules/murlan-diagnostics/app.plugin.js`), and the e2e flags inline test-only behaviour.
   `tests/tooling/appVersions.test.ts` keeps them out of `eas.json`'s store profiles; nothing
   can check the EAS environment variables, so never set them there.
+- **Node:** `eas.json` names the version, since EAS reads no `.node-version` and its images carry an older major.
+- **Prebuilt pods:** EAS links Expo's binaries of some libraries, built without `package.json`'s flags or `patches/`.
+  `expo.autolinking.ios.buildFromSource` lists the ones that must compile here; `tools/ci/easPods.rb` checks it
+  against Expo's resolver. The rest stay prebuilt: `ios.usePrecompiledModules: false` would compile every Expo module too.
+- **ccache** (`EAS_USE_CACHE`) is on for development and preview only: a store binary compiles clean.
+- **Machines** are EAS's default size. `resourceClass: "large"` is faster, needs a paid plan and costs more a build.
+- **Android's predictive back stays off** (`android.predictiveBackGestureEnabled`): on Android 13 to 15 it stops
+  `onBackPressed`, and React Native 0.88 listens another way only from 16 on, so `lib/useBackGuard.ts` would go
+  unheard and a swipe would leave the match.
 - `.github/workflows/eas-build.yml` waits for EAS to finish, so its run's outcome is the
   build's; the binary itself is on expo.dev.
 

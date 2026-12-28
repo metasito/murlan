@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Pressable } from "@/components/parts/Pressable";
 import Animated, {
   cancelAnimation,
   useAnimatedStyle,

@@ -18,6 +18,8 @@
       html,
       body {
         height: 100%;
+        /* A swipe down on the table is a card's, never the browser's pull to reload. */
+        overscroll-behavior: none;
       }
       /* These styles disable body scrolling if you are using <ScrollView> */
       body {

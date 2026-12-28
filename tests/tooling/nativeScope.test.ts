@@ -21,6 +21,20 @@ test("a devDependency, a script or anything else does not", () => {
   assert.equal(needsNative(["components/Card.tsx", "package-lock.json", "README.md"], "", ""), false);
 });
 
+test("what package.json tells the native builds beyond its dependencies needs them, whatever its key order", () => {
+  const with_ = (keys: object) => JSON.stringify({ ...JSON.parse(base), ...keys });
+  const flags = (on: boolean) => ({ reanimated: { staticFeatureFlags: { A: on, B: true } } });
+  const list = (...buildFromSource: string[]) => ({ expo: { autolinking: { ios: { buildFromSource } } } });
+  for (const [before, after] of [[flags(true), flags(false)], [{}, flags(true)], [list("a", "b"), list("a")], [list("a"), {}], [{}, { worklets: { staticFeatureFlags: { A: true } } }]])
+    assert.equal(needsNative(["package.json"], with_(before), with_(after)), true, JSON.stringify([before, after]));
+  assert.equal(needsNative(["package.json"], with_(flags(true)), with_({ reanimated: { staticFeatureFlags: { B: true, A: true } } })), false);
+});
+
+test("the check of what EAS links prebuilt runs when it is edited, in the job that runs it", () => {
+  assert.equal(needsNative(["tools/ci/easPods.rb"], "", ""), true);
+  assert.equal(needsNative(["tools/ci/pickSimulator.mjs"], "", ""), false);
+});
+
 test("an unreadable package.json runs them", () => {
   assert.equal(needsNative(["package.json"], "", base), true);
 });
@@ -99,6 +113,7 @@ const NATIVE_SAMPLES = [
   "plugins/withReactNativeFromSource.js",
   "patches/react-native-audio-api+0.13.6.patch",
   ".github/actions/ios-app/action.yml",
+  "assets/fonts/SpecialGothic_Title.ttf",
   "package.json",
 ];
 

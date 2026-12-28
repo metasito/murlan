@@ -6,6 +6,8 @@ import type * as deviceLocale from "./deviceLocale";
 import * as deviceLocaleWeb from "./deviceLocale.web";
 import type * as fonts from "./fonts";
 import * as fontsWeb from "./fonts.web";
+import type * as freshReload from "./freshReload";
+import * as freshReloadWeb from "./freshReload.web";
 import type * as hapticsEngine from "./hapticsEngine";
 import * as hapticsEngineWeb from "./hapticsEngine.web";
 import type * as inviteTaps from "./inviteTaps";
@@ -16,6 +18,8 @@ import type * as musicTracks from "./musicTracks";
 import * as musicTracksWeb from "./musicTracks.web";
 import type * as pushRegistration from "./pushRegistration";
 import * as pushRegistrationWeb from "./pushRegistration.web";
+import type * as serviceWorker from "./serviceWorker";
+import * as serviceWorkerWeb from "./serviceWorker.web";
 import type * as flushSync from "../flushSync";
 import * as flushSyncWeb from "../flushSync.web";
 import type * as saveAccountExport from "../saveAccountExport";
@@ -25,11 +29,13 @@ export const twins: [
   typeof audioEngine,
   typeof deviceLocale,
   typeof fonts,
+  typeof freshReload,
   typeof hapticsEngine,
   typeof inviteTaps,
   typeof keepAwake,
   typeof musicTracks,
   typeof pushRegistration,
+  typeof serviceWorker,
   typeof flushSync,
   typeof saveAccountExport,
-] = [audioEngineWeb, deviceLocaleWeb, fontsWeb, hapticsEngineWeb, inviteTapsWeb, keepAwakeWeb, musicTracksWeb, pushRegistrationWeb, flushSyncWeb, saveAccountExportWeb];
+] = [audioEngineWeb, deviceLocaleWeb, fontsWeb, freshReloadWeb, hapticsEngineWeb, inviteTapsWeb, keepAwakeWeb, musicTracksWeb, pushRegistrationWeb, serviceWorkerWeb, flushSyncWeb, saveAccountExportWeb];

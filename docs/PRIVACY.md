@@ -106,7 +106,8 @@ matters to you.
 account details, any offline single-player game in progress, the last online room you were in,
 your chosen language, whether you've seen the tutorial and how far through it you got, and your
 settings — sound and music volumes, haptics, reduced motion, and your chosen card back and table
-felt. Deleting the app removes all of it.
+felt. Deleting the app removes all of it. On the web, your browser also keeps the game's own files, so that
+it opens without a connection; clearing the site's data removes them.
 
 ## Third parties
 

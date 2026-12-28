@@ -1,5 +1,6 @@
 import React, { useState, type ComponentProps, type ReactNode, type Ref } from "react";
-import { Pressable, StyleSheet, type TextInputInstance } from "react-native";
+import { StyleSheet, type TextInputInstance } from "react-native";
+import { Pressable } from "@/components/parts/Pressable";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { AskCard, useCardPlace, type Asked } from "@/components/AskCard";
 import type { Said } from "@/components/CardTold";

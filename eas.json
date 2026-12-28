@@ -4,18 +4,30 @@
     "appVersionSource": "remote"
   },
   "build": {
+    "base": {
+      "node": "26.15.1"
+    },
     "development": {
+      "extends": "base",
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "environment": "development",
+      "env": {
+        "EAS_USE_CACHE": "1"
+      }
     },
     "preview": {
-      "distribution": "internal"
+      "extends": "base",
+      "distribution": "internal",
+      "environment": "preview",
+      "env": {
+        "EAS_USE_CACHE": "1"
+      }
     },
     "production": {
-      "autoIncrement": true,
-      "ios": {
-        "resourceClass": "m-medium"
-      }
+      "extends": "base",
+      "environment": "production",
+      "autoIncrement": true
     }
   },
   "submit": {

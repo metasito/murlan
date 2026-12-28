@@ -37,6 +37,8 @@ const PROFILES = {
     transactionTimeoutMs: 15_000,
     settings: {
       connectionTimeoutMillis: APP_CONNECT_TIMEOUT_MS,
+      // Kept through a quiet spell, so the next query does not wait for a TLS handshake and a login.
+      min: 2,
       idleTimeoutMillis: 30_000,
       statement_timeout: QUERY_TIMEOUT_MS,
       query_timeout: QUERY_TIMEOUT_MS,

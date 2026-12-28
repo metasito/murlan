@@ -15,10 +15,12 @@ const SHELL_FILES = new Set([
   "favicon.ico",
   "metadata.json",
   "robots.txt",
+  "sw.js",
   "manifest.webmanifest",
   "apple-touch-icon.png",
   "app-icon-192.png",
   "app-icon-512.png",
+  "app-icon-maskable-512.png",
   "share-card.png",
 ]);
 

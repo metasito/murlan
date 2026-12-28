@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useState } from "react";
 import { propsEqualExcept, sameData } from "@/lib/memo";
-import { PixelRatio, Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { PixelRatio, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { Pressable } from "@/components/parts/Pressable";
 import Animated, {
   Easing,
   ReduceMotion,
