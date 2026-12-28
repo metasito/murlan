@@ -67,7 +67,7 @@ jest.mock('@/components/table/seats', () =>
 jest.mock('@/components/table/pile', () =>
   (require('./helpers/renderCounts') as typeof import('./helpers/renderCounts')).renderCounts(
     '@/components/table/pile',
-    ['PileLayer'],
+    ['LivePile'],
     () => {
       mockCount.pile += 1;
     },

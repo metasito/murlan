@@ -7,7 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 jest.mock('@/components/table/pile', () => ({
   ...jest.requireActual<object>('@/components/table/pile'),
   __esModule: true,
-  PileLayer: () => null,
+  LivePile: () => null,
 }));
 jest.mock('@/lib/errorReporting', () => ({
   ...jest.requireActual<object>('@/lib/errorReporting'),

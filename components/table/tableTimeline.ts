@@ -84,7 +84,7 @@ export function useTableTimeline(): TableTimeline {
       held.current.delete(key);
       if (batch) send(batch, times, true);
       if (awaiting.current === key) awaiting.current = null;
-      startTransition(() => setClock((c) => ({ times, awaiting: c.awaiting === key ? null : c.awaiting })));
+      setClock((c) => ({ times, awaiting: c.awaiting === key ? null : c.awaiting }));
     },
     [send]
   );

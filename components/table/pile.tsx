@@ -596,7 +596,7 @@ export interface PileFlightInput {
   /** The seat first out, -1 before anyone is. */
   winner: number;
   /** The table's one timeline: a throw's landing sound waits there for the flight's reported contact. */
-  timeline: Pick<TableTimeline, "awaitFlight" | "moment" | "holdTurn" | "flightStarted" | "drop" | "inFlight" | "landsAt">;
+  timeline: Pick<TableTimeline, "awaitFlight" | "pending" | "moment" | "holdTurn" | "flightStarted" | "drop" | "inFlight" | "landsAt">;
   playTrickStart: () => void;
   /** The viewer's hand cards as last drawn (`StraightHand`'s `onOrigins`), from the hand zone's centre. */
   handOrigins: { readonly current: ReadonlyMap<string, CardFrom> };
@@ -640,7 +640,7 @@ export function usePileFlight({
   restored,
 }: PileFlightInput) {
   const reduceMotion = usePrefersReducedMotion();
-  const { awaitFlight, moment, holdTurn, flightStarted, drop, inFlight, landsAt } = timeline;
+  const { awaitFlight, pending, moment, holdTurn, flightStarted, drop, inFlight, landsAt } = timeline;
   useTraceSource("flight", readFlightFromDom);
 
   // A closing pass leaves `lastPlayedBy` naming the trick's winner. The won cards go to them unless a
@@ -708,8 +708,11 @@ export function usePileFlight({
   useEffect(() => {
     if (endedSeen.current === roundOver) return;
     endedSeen.current = roundOver;
-    setEndedAt(roundOver ? performance.now() : null);
-  }, [roundOver]);
+    const tell = () => setEndedAt(roundOver ? performance.now() : null);
+    // A round closed over a throw the table has not been drawn with yet: told with it, or the ending would start over a card in the air.
+    if (pending()) startTransition(tell);
+    else tell();
+  }, [roundOver, pending]);
 
   // The dedupe on `prevComboKeyRef` comes before anything with an effect, so a
   // re-run for one of the other dependencies leaves the pile, the flying card

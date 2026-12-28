@@ -1,6 +1,6 @@
 // The one presentational game table.
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   PixelRatio,
   View,
@@ -1066,6 +1066,13 @@ export function GameTable({
     onPass();
   }, [pressStanding, isMyTurn, isFinished, isNewTrick, exchange.open, onPass, selection, heldIds, selectionMode, showRefusal, rejectPass, t]);
 
+  // The key is drawn a little behind the table: a second tap must meet the turn as it is, or it would pass for the next player.
+  const passNow = useRef(handlePass);
+  useLayoutEffect(() => {
+    passNow.current = handlePass;
+  });
+  const pressPassa = useCallback(() => passNow.current(), []);
+
   // ── Render ──────────────────────────────────────────────────────────────────
 
   const top = topPlay(trick.plays);
@@ -1586,7 +1593,6 @@ export function GameTable({
 
             <View testID="hand-zone" style={[sharedTableStyles.handSection, layout.placed.handZone]}>
               {!spectating && (
-                <Later>
                 <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, arrival && standing]}>
                   <Animated.View
                     testID="passa-slot"
@@ -1594,6 +1600,7 @@ export function GameTable({
                     {...a11yVeiled(!passaUp)}
                     style={[styles.handButton, layout.placed.passa, passaLight.style]}
                   >
+                    <Later>
                     <PassaButton
                       canPass={canPass}
                       answers={passKey !== "idle" || passaUp}
@@ -1601,15 +1608,15 @@ export function GameTable({
                       standing={passStands.armed ? "armed" : passStands.offered ? "offered" : null}
                       flashStyle={passaFlashStyle}
                       rejectX={passaRejectX}
-                      onPress={handlePass}
+                      onPress={pressPassa}
                       a11yLabel={passStands.armed ? (isMyTurn ? t("gameTable.passA11yStandingNow") : t("gameTable.passA11yStanding")) : passStands.offered ? t("gameTable.passA11yStand") : passKey === "lead" ? t("gameTable.passA11yLead") : onlyPass ? t("gameTable.nothingToPlay") : t("gameTable.passA11yLabel")}
                       size={actionBtn}
                       width={buttons.gioca.w}
                       scale={keyScale(scale)}
                     />
+                    </Later>
                   </Animated.View>
                 </Animated.View>
-                </Later>
               )}
 
               <Animated.View
@@ -1684,7 +1691,6 @@ export function GameTable({
               )}
 
               {!spectating && (
-                <Later>
                 <Animated.View testID="key-comes" pointerEvents="box-none" style={[StyleSheet.absoluteFill, arrival && standing]}>
                   <Animated.View
                     testID="gioca-slot"
@@ -1692,6 +1698,7 @@ export function GameTable({
                     {...a11yVeiled(!keys.gioca)}
                     style={[styles.handButton, layout.placed.gioca, giocaLight.style]}
                   >
+                    <Later>
                     <GiocaControl
                       store={shownSelection}
                       facts={giocaFacts}
@@ -1708,9 +1715,9 @@ export function GameTable({
                       width={buttons.gioca.w}
                       scale={keyScale(scale)}
                     />
+                    </Later>
                   </Animated.View>
                 </Animated.View>
-                </Later>
               )}
             </View>
           </Animated.View>
