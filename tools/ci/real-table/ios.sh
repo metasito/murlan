@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# ios.sh <out dir> <before.app> <now.app>: plays the `realTable` bench in each build in turn on $SIMULATOR_UDID, then profiles the second.
+# ios.sh <out dir> <dir of builds> [build,…]: plays the `realTable` bench in each build on $SIMULATOR_UDID, then profiles `now`.
+# Without a list it plays `before` against `now`; with one, once in each and in the first again, filming the screen from the fifth round.
 set -uo pipefail
-out=$1; before=$2; now=$3
+out=$1; builds=$2; arms=${3:-}
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../../.." && pwd)"
 mkdir -p "$out"
@@ -14,6 +15,8 @@ aim() {
     fs.writeFileSync(file, JSON.stringify({ ...config, extra: { ...config.extra, benchHost: "127.0.0.1", benchOnly: process.argv.slice(2) } }));
   ' "$@"
 }
+
+app_of() { echo "$builds/$1/$APP_EXE.app"; }
 
 start() {
   xcrun simctl terminate "$SIMULATOR_UDID" "$APP_ID" 2>/dev/null
@@ -28,37 +31,51 @@ start() {
 ended() { grep -q '"k":"run".*"phase":"end"' "$1" 2>/dev/null; }
 
 play() {
-  local record="$out/ios.$2.$3.ndjson"
-  start "$1" "$record"
-  python3 "$here/threads.py" "$out/ios.$2.$3.threads.ndjson" "$APP_EXE\.app/|backboardd|SimRenderServer|SimMetalHost" &
+  local record="$out/ios.$1.$2.ndjson" film=
+  start "$(app_of "$1")" "$record"
+  python3 "$here/threads.py" "$out/ios.$1.$2.threads.ndjson" "$APP_EXE\.app/|backboardd|SimRenderServer|SimMetalHost" &
   local sampler=$! i=0
   until ended "$record"; do
     i=$((i + 1))
-    [ -e "$out/ios.$2.$3.png" ] || ! grep -q '"name":"bomb"' "$record" 2>/dev/null || xcrun simctl io "$SIMULATOR_UDID" screenshot "$out/ios.$2.$3.png" > /dev/null 2>&1
-    [ $i -lt 420 ] || { echo "::error::ios.$2.$3 never ended."; failed=1; break; }
+    [ -e "$out/ios.$1.$2.png" ] || ! grep -q '"name":"bomb"' "$record" 2>/dev/null || xcrun simctl io "$SIMULATOR_UDID" screenshot "$out/ios.$1.$2.png" > /dev/null 2>&1
+    if [ -n "$arms" ] && [ -z "$film" ] && grep -q '"round":4' "$record" 2>/dev/null; then
+      xcrun simctl io "$SIMULATOR_UDID" recordVideo --codec h264 --force "$out/ios.$1.$2.mp4" > "$out/film.log" 2>&1 &
+      film=$!
+    fi
+    [ $i -lt 420 ] || { echo "::error::ios.$1.$2 never ended."; failed=1; break; }
     sleep 1
   done
+  [ -z "$film" ] || { kill -INT "$film"; wait "$film"; }
   kill "$sampler" "$collector"
   wait "$sampler" "$collector" 2>/dev/null
-  echo "ios.$2.$3 done"
+  echo "ios.$1.$2 done"
 }
 
-aim "$before" realTable; aim "$now" realTable surfaceProof
-sleep 20
-play "$before" before 0; play "$now" now 0; play "$now" now 1; play "$before" before 1
+if [ -n "$arms" ]; then
+  read -ra list <<< "${arms//,/ }"
+  for arm in "${list[@]}"; do aim "$(app_of "$arm")" realTable; done
+  sleep 20
+  for arm in "${list[@]}"; do play "$arm" 0; done
+  play "${list[0]}" 1
+else
+  aim "$(app_of before)" realTable; aim "$(app_of now)" realTable surfaceProof
+  sleep 20
+  play before 0; play now 0; play now 1; play before 1
+fi
 
-export SIMCTL_CHILD_MTL_HUD_ENABLED=1 SIMCTL_CHILD_MTL_HUD_LOGGING_ENABLED=1
-start "$now" "$out/profile.log"
-sleep 14
-pid=$(pgrep -x "$APP_EXE" | head -1)
-sample "$pid" 20 1 -mayDie -file "$out/sample-app.txt" > /dev/null 2>&1
-sleep 20
-for template in "Animation Hitches" "Metal System Trace" "Time Profiler"; do
+for template in "Animation Hitches" "Metal System Trace"; do
   name="${template// /-}"
-  xcrun xctrace record --template "$template" --attach "$pid" --time-limit 12s --output "$out/$name.trace" > "$out/$name.txt" 2>&1
+  start "$(app_of now)" "$out/profile.log"
+  sleep 14
+  pid=$(pgrep -x "$APP_EXE" | head -1)
+  [ -e "$out/sample-app.txt" ] || sample "$pid" 10 1 -mayDie -file "$out/sample-app.txt" > /dev/null 2>&1
+  xcrun xctrace record --template "$template" --device "$SIMULATOR_UDID" --attach "$APP_EXE" --time-limit 12s --output "$out/$name.trace" > "$out/$name.txt" 2>&1
   xcrun xctrace export --input "$out/$name.trace" --toc > "$out/$name.toc.xml" 2>> "$out/$name.txt"
+  for schema in $(grep -oE 'schema="[a-z-]*(hitch|gpu|display|frame)[a-z-]*"' "$out/$name.toc.xml" | cut -d'"' -f2 | sort -u | head -12); do
+    xcrun xctrace export --input "$out/$name.trace" --xpath "/trace-toc/run/data/table[@schema=\"$schema\"]" > "$out/$name.$schema.xml" 2>> "$out/$name.txt"
+  done
   rm -rf "$out/$name.trace"
+  kill "$collector"
+  wait "$collector" 2>/dev/null
 done
-xcrun simctl spawn "$SIMULATOR_UDID" log show --last 3m --style compact --predicate 'eventMessage CONTAINS[c] "metal-HUD"' > "$out/metal-hud.txt" 2>&1
-kill "$collector"
 exit $failed
