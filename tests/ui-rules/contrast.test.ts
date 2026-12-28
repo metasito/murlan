@@ -29,7 +29,6 @@ const SURFACES = {
   bg: Colors.bg,
   bgCard: Colors.bgCard,
   felt: Colors.felt,
-  panel: Colors.panel,
 } as const;
 
 test("the notice palette holds every shape, each with a tone", () => {
@@ -114,14 +113,14 @@ const LARGE_ONLY_TEXT_COLORS: Record<string, string> = {
   danger: Colors.danger,
 };
 
-/** Tokens never drawn as text on the felt or a panel, so those surfaces do not apply. */
+/** Tokens never drawn as text on the felt, so that surface does not apply. */
 const NOT_ON_FELT = new Set(["danger"]);
 
 for (const [name, color] of Object.entries(LARGE_ONLY_TEXT_COLORS)) {
   test(`Colors.${name} clears large-text contrast (>=${LARGE_MIN}:1) on every surface`, () => {
     const ratios = ratioAgainstAllSurfaces(color);
     for (const [surface, ratio] of Object.entries(ratios)) {
-      if ((surface === "felt" || surface === "panel") && NOT_ON_FELT.has(name)) continue;
+      if (surface === "felt" && NOT_ON_FELT.has(name)) continue;
       assert.ok(
         ratio >= LARGE_MIN,
         `Colors.${name} vs ${surface} is only ${ratio.toFixed(2)}:1, needs >=${LARGE_MIN}:1 even for large text`

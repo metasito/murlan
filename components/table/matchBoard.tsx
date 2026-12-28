@@ -8,6 +8,7 @@ import type { HomeMode } from "@/components/homeMenuModel";
 import { Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
 import type { Figure as FigureOf } from "@/components/parts/figureModel";
 import { KeyFace, KEY_TRAVEL, SIDE as KEY_SIDE } from "@/components/parts/GoldButton";
+import { FRAME_TALL } from "@/components/parts/frameModel";
 import { FIGURE_AT, Portrait, portraitPictures } from "@/components/parts/Portrait";
 import { useSink } from "@/components/parts/press";
 import { insidePictures, Room } from "@/components/parts/Room";
@@ -179,7 +180,7 @@ function hopPose(k: number, w: number) {
   const arc = (from: number, to: number) => (k <= from || k >= to ? 0 : Math.sin((Math.PI * (k - from)) / (to - from)));
   const tall = 1 - HOP.squash * (arc(0, crouch) + arc(down, 1)) + HOP.stretch * arc(crouch, down);
   const { scale, y } = FIGURE_AT;
-  const foot = ((1 - tall) * scale * BOARD.frameTall) / 2;
+  const foot = ((1 - tall) * scale * FRAME_TALL) / 2;
   return {
     transform: [
       { translateY: (y + foot - HOP.high * arc(crouch, down)) * w },
@@ -196,7 +197,7 @@ const GLINT = { w: 0.6, h: 2.2, lean: 24, from: -0.6, to: 1.3, strength: 1 };
 
 /** A glint once across the metal of the winner's frame as they hop. */
 function Glint({ w, ending }: { w: number; ending: SharedValue<number> }) {
-  const tall = w * BOARD.frameTall;
+  const tall = w * FRAME_TALL;
   const metal = w * METAL;
   const across = useAnimatedStyle(() => {
     const k = matchCheer(ending.value);
@@ -252,7 +253,7 @@ function MatchMedal({ w, ending }: { w: number; ending: SharedValue<number> }) {
     return { opacity, transform: [...evenly(scale)] };
   });
   return (
-    <Animated.View style={[styles.medal, { left: (w - size) / 2, top: w * BOARD.frameTall - size * (1 - BOARD.medal.hangs) }, pressed]}>
+    <Animated.View style={[styles.medal, { left: (w - size) / 2, top: w * FRAME_TALL - size * (1 - BOARD.medal.hangs) }, pressed]}>
       <MedalFace testID="match-medal" place={1} seats={SEATS_MAX} size={size} />
     </Animated.View>
   );

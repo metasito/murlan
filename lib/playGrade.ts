@@ -1,4 +1,4 @@
-// How grand a run of cards is, read once for what is seen and for what is heard.
+// How grand a run of cards is, for what is seen and for what is heard.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { Combination, Suit } from "./game/gameEngine";
@@ -15,6 +15,8 @@ export interface PlayGrade {
 
 const LONG = 7;
 const GREAT = 10;
+/** The shortest run, and the shortest that sounds the grander of the two landings: a step of the ear's own, past the eye's `GREAT`. */
+export const RUN_HEARD = { from: 5, grand: 12 } as const;
 
 export const runGrade = (cards: number): RunGrade => (cards >= GREAT ? 3 : cards >= LONG ? 2 : 1);
 

@@ -25,9 +25,9 @@ test("the Friends view ranks the viewer alone, then beside an accepted friend, o
   const rows = page.getByTestId("ladder-rows-friends");
   await expect(rows).toBeInViewport();
   const ranked = page.getByTestId("ladder-podium").getByText(username, { exact: true });
-  await expect(ranked).toBeInViewport();
+  // Alone there is no podium to stand on: the page's one card has the player's own strip.
   await expect(rows.getByText(username, { exact: true })).toHaveCount(1);
-  await expect(page.getByTestId("ladder-rounds")).toBeInViewport();
+  await expect(page.getByTestId("ladder-mine")).toBeInViewport();
 
   const findFriends = page.getByRole("button", { name: copy["ladder.friendsEmptyAction"] });
   await expect(findFriends).toBeVisible();

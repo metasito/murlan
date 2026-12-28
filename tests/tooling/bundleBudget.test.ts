@@ -21,6 +21,7 @@ import {
   DEFERRED_BUDGET_BYTES,
   firstLoadFiles,
   gzippedJsSize,
+  oldSafariCheck,
   report,
 } from "../../scripts/bundle-budget.mjs";
 import { catalogs } from "../../shared/i18n.ts";
@@ -178,4 +179,25 @@ describe("CanvasKit stays out of the web bundle", () => {
     const loader = require.resolve("canvaskit-wasm/bin/full/canvaskit.js");
     assert.ok(readFileSync(loader, "utf8").includes(CANVASKIT_MARK));
   });
+});
+
+describe("the web bundle parses on Safari 15", () => {
+  const cases: [string, string, boolean][] = [
+    ["a lookbehind", "s.split(/(?<=\\.) /)", false],
+    ["a negative lookbehind", "/(?<!x)y/.test(s)", false],
+    ["a static block", "class A{static{A.x=1}}", false],
+    ["a named group, a lookahead and a static field", "/(?<n>x)(?=y)/;class A{static x={}}", true],
+  ];
+  for (const [name, code, ok] of cases) {
+    test(`${ok ? "passes" : "refuses"} ${name}`, () => {
+      const dir = tempBundle({ "entry-a.js": "x()", "lazy-b.js": code });
+      try {
+        const verdict = oldSafariCheck(dir);
+        assert.equal(verdict.ok, ok);
+        if (!ok) assert.match(verdict.message, /lazy-b\.js/);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  }
 });

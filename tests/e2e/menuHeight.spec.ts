@@ -112,8 +112,8 @@ async function bottomAt(
 /**
  * Whether anything on the screen can actually be scrolled to.
  *
- * A box extending past the viewport is not the same question: `MenuCard` is
- * `overflow: 'hidden'`, so a card that grew past the window would report a
+ * A box extending past the viewport is not the same question: `MenuLayout`'s slab is
+ * `overflow: 'hidden'`, so one that grew past the window would report a
  * bottom far below it while silently clipping its own tail — and skipping on
  * that reading would excuse the one failure `grow` can cause.
  */
@@ -181,7 +181,8 @@ test("/leaderboard sizes its board to its content on a tall portrait window", as
   await page.goto("/leaderboard");
   await page.getByText("Classifica", { exact: true }).first().waitFor();
   await settled(page, SETTLE_CEILING_MS);
-  const board = (await page.getByTestId("ladder-board").boundingBox())!;
+  // With nobody ranked yet the page is one card, which is as bound to its content.
+  const board = (await page.getByTestId("ladder-board").or(page.getByTestId("one-card")).boundingBox())!;
   expect(board.y + board.height).toBeLessThan(1100);
 });
 

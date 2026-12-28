@@ -104,7 +104,6 @@ export default function OnlineGameScreen() {
 
   // Every hook must run unconditionally, before the `if (!gameState)` guard below.
 
-  // A match already decided is left without a question: there is nothing to discard.
   // Nobody left to play against, or everyone agreed to stop, before a round was counted: there is no result to show.
   const uncounted = matchState.roundsPlayed === 0 && (matchState.over ? !matchState.continues : playerLeft !== null);
   // The table is closed once somebody has left nobody to play against, whatever is missing to the target.
@@ -115,6 +114,7 @@ export default function OnlineGameScreen() {
     setOverSeen(matchOver);
     if (matchOver) setPhrasesHidden(false);
   }
+  // A match already decided is left without a question: there is nothing to discard.
   const requestLeave = useCallback(
     () =>
       matchIsOver

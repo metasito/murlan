@@ -61,7 +61,7 @@ haptic choreography, every cue timed to the card's landing (the flight's contact
 | Socket auth | Short-lived single-use signed ticket, minted by an authenticated REST endpoint, consumed in the handshake. No new dependencies. |
 | Game rules | Research Murlan rules from real sources, consolidate into one documented specification, reconcile code and UI against it. Escalate genuine ambiguities rather than guessing. |
 | Seating a friend in 2 v 2 | **A seat can be reserved, and the allocator knows about teams.** Invite a friend and their seat is held for them, on your own team; quick match fills what is left, seating each arrival on the team that needs a player. One rule at three reservation counts — one seat held for "bring one friend", three for "four friends", none for "four strangers". See below. |
-| The hand's two sizes | The change between them is a cut, not a transition. The turn is already signalled continuously by the lamp, the seat's ring, the lit turn pill and the hand's own eased lift — the size is the fifth signal, and the one the platform will not let us ease. See below. |
+| The hand's two sizes | The hand grows into the viewer's turn and back over 120 ms, at once under reduced motion. Decided by the owner, who asked for movement that flows. It replaces the cut this row held before. See below. |
 
 ### 3.1 Rule decisions
 
@@ -69,44 +69,19 @@ Before citing or changing a decided game rule, read its row in `docs/GAME-DECISI
 
 ---
 
-### 3.2 Why the hand's size change is a cut
+### 3.2 How the hand changes size
 
-`HAND_SCALE` 1.08 off the viewer's turn and `HAND_SCALE_ON_TURN` 1.20 on it are both real
-layout: the card's own width, height and type, and the air between cards, are all computed from
-that number. Easing between them means either transforming the row or laying it out repeatedly,
-and each was ruled out against something measured rather than argued.
+`HAND_SCALE` off the viewer's turn and `HAND_SCALE_ON_TURN` on it are both real layout: the card's
+own width and height, and the air between cards, are computed from that number, and at rest nothing
+is scaled. A turn change lays the row out once at its new size. Each card then starts from where it
+stood and how large it was, and one transform carries place and size together to the new ones
+(`Motion.handResize`, `components/table/hand.tsx`). `tests/e2e/handResizeNoPop.spec.ts` holds that no
+frame shows the new size early.
 
-**A `scale` transform is unusable.** Web rasterises text before transforming it, so a card under
-a scale carries a distorted rank glyph for as long as the transform lasts.
-`tests/e2e/a11yOverlays.spec.ts` measures a glyph's ink against the box that clips it and
-reports clipping the glyph does not have. Two CI runs on #418: 32 glyphs clipped with an eased
-size, 14 with a 2.5-second settle added before measuring. The settle could not fix it, because
-in a four-player game the turn changes every few seconds and the animation is running whenever
-anything looks.
-
-**A cross-fade of two rows is not ruled out by measurement — it is ruled out on cost.** Opacity
-does not affect the box model, so both rows would carry honest glyphs and the guard above would
-stay green. That is an inference from how the browser lays out `opacity`, not a measurement:
-nobody has implemented a cross-fade and run the suite against it, and `clippedGlyphs` never
-exercises one.
-
-What it would cost is concrete. It puts two hands in the DOM for the length of every transition,
-and two specs query the hand by its cards: `tests/e2e/cardScale.spec.ts:24` takes the *first*
-`[data-testid="card-box"]` in document order, and `tests/e2e/handBudget.spec.ts:26` takes *all*
-of them and measures the row's span. With two rows, the first is whichever row React rendered
-first, and the span is measured across both.
-
-Be precise about how much of that is demonstrated: neither spec fails today, and `cardScale`
-could not — it seeds `turn: 0`, the viewer's own seat, and never plays a card, so the size never
-changes while it runs. `handBudget` does play a combination, which hands the turn away, so it is
-genuinely exposed. So this is a real hazard in two specs that are not about the hand's size,
-plus the cost of a doubled card count and the a11y and `testID` duplication that comes with it —
-weighed against easing one of five turn signals. It is not worth it. It is not impossible.
-
-**Easing only the fan's spread** — `translateX` per card, which the guard does tolerate, since
-the deal already animates translate and rotate — was rejected on its own merits rather than on a
-constraint: the cards would jump size and *then* slide apart, which reads as two events where
-there is one.
+**A `scale` over text is still to be avoided on web**, which rasterises text before transforming it:
+`tests/e2e/a11yOverlays.spec.ts` measures a glyph's ink against the box that clips it, and reported 32
+clipped glyphs on #418, when the hand was eased with its ranks set as text. A card's face is a picture
+now and carries no text, so the hand is clear of it. Words added to a card would bring it back.
 
 ### 3.3 The held seat, and the team it is on
 

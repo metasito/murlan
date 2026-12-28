@@ -1,12 +1,12 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type TextInputInstance } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { AccountKeys, AccountPage, AccountSaid, PasswordField, useRefusals } from "@/components/AccountPage";
+import { AccountPage, PasswordField } from "@/components/AccountPage";
+import { CardTold, type Said } from "@/components/CardTold";
 import { useAuth } from "@/context/AuthContext";
-import { Font, FontSize, Menu, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
-import { EmailInput, FieldInput, FormField, FormLink, FormRow } from "@/components/FormField";
+import { Font, FontSize, Menu, pressDim, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { EmailInput, FieldInput, FormField, FormLink } from "@/components/FormField";
 import { Track } from "@/components/parts/Track";
-import { usePage } from "@/components/pageFrame";
 import { MenuButton } from "@/components/MenuButton";
 import { useTranslation } from "@/lib/i18n";
 import { useFormErrors } from "@/lib/useFormErrors";
@@ -15,32 +15,49 @@ import { authReasonFor, destinationAfterAuth } from "@/lib/authRedirect";
 import { useGuardedSubmit, useReturnFocuses } from "@/lib/useGuardedSubmit";
 import { useOpenLegalPage } from "@/components/useOpenLegalPage";
 import { PASSWORD_MIN } from "@/shared/passwordLength";
-import { USERNAME_MAX, USERNAME_MIN } from "@/shared/username";
+import { USERNAME_MAX, USERNAME_MIN, usernameProblem } from "@/shared/username";
 
-/** What creating an account agrees to, with the two pages opened from their own names in the sentence. */
-function Consent() {
+const CONSENT = { line: 16, letter: 0.435 };
+const consentWide = (words: string) => words.length * CONSENT.letter * FontSize.sm;
+
+/** What creating an account agrees to, over the two pages its sentence names: each opens from its own name, and is a finger tall. */
+function useConsent(): (w: number) => { h: number; node: ReactNode } {
   const { t } = useTranslation();
   const openLegalPage = useOpenLegalPage();
   const pages = [["terms", t("legal.terms")], ["privacy", t("legal.privacyPolicy")]] as const;
   const [before = "", between = "", after = ""] = pages.reduce<string[]>((parts, [, name]) => [...parts.slice(0, -1), ...parts[parts.length - 1]!.split(name)], [t("legal.agreeOnRegister")]);
-  const link = ([page, name]: (typeof pages)[number]) => (
-    <Pressable onPress={() => void openLegalPage(page)} accessibilityRole="link" accessibilityLabel={name} style={pressDim(styles.link)}>
-      <Text style={[styles.consentWords, styles.linkWords]} {...a11yHidden()}>{name}</Text>
-    </Pressable>
-  );
-  return (
-    <View testID="consent" style={styles.consent}>
-      <Text style={styles.consentWords}>{before}</Text>
-      {link(pages[0])}
-      <Text style={styles.consentWords}>{between}</Text>
-      {link(pages[1])}
-      <Text style={styles.consentWords}>{after}</Text>
-    </View>
-  );
+  return (w) => {
+    const oneLine = consentWide(pages[0][1] + between + pages[1][1] + after) <= w;
+    // What each name lacks of a finger's height, taken back from the line over it.
+    const reach = (TOUCH_TARGET_MIN - (oneLine ? 1 : 2) * CONSENT.line) / 2;
+    const link = ([page, name]: (typeof pages)[number]) => (
+      <Pressable onPress={() => void openLegalPage(page)} accessibilityRole="link" accessibilityLabel={name} style={pressDim(styles.link)}>
+        <Text style={[styles.consentWords, styles.linkWords]} {...a11yHidden()}>{oneLine ? name : halved(name)}</Text>
+      </Pressable>
+    );
+    return {
+      h: Math.ceil(consentWide(before.trim()) / w) * CONSENT.line - reach + TOUCH_TARGET_MIN,
+      node: (
+        <View testID="consent">
+          <Text style={styles.consentWords}>{before}</Text>
+          <View style={[styles.pages, { marginTop: -reach }]}>
+            {link(pages[0])}
+            <Text style={styles.consentWords}>{between}</Text>
+            {link(pages[1])}
+            <Text style={[styles.consentWords, !oneLine && { alignSelf: "flex-end", marginBottom: reach }]}>{after}</Text>
+          </View>
+        </View>
+      ),
+    };
+  };
 }
 
-/** A page lying down lower than this has not room for three fields, their key and the consent under each other. */
-const THREE_FIELDS = 360;
+/** Over two lines, broken at the space nearest the middle: words that break by themselves keep the width of one line. */
+function halved(name: string): string {
+  const spaces = [...name.matchAll(/ /g)].map(({ index }) => index);
+  const at = spaces.sort((a, b) => Math.abs(a - name.length / 2) - Math.abs(b - name.length / 2))[0];
+  return at === undefined ? name : `${name.slice(0, at)}\n${name.slice(at + 1)}`;
+}
 
 type Tab = "login" | "register";
 
@@ -51,20 +68,18 @@ interface CheckEmailState {
 
 export function AuthScreen() {
   const { t } = useTranslation();
-  const page = usePage();
   const { login, register, user } = useAuth();
   const params = useLocalSearchParams<{ notice?: string; next?: string }>();
   const afterAuth = destinationAfterAuth(params.next);
   const reason = authReasonFor(params.next);
   const [tab, setTab] = useState<Tab>("login");
-  const across = tab === "register" && page.lying && page.h < THREE_FIELDS;
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [unseen, setUnseen] = useState(false);
   const errors = useFormErrors(["username", "email", "password"]);
   // Each field gives its own reason to a reader, wherever the page shows it: a swipe onto a field gives it no focus.
-  const usernameHint = useA11yHint(errors.fields.username || t("auth.usernameA11yHint"));
+  const usernameHint = useA11yHint(errors.fields.username || (tab === "register" ? t("auth.usernameRule", { min: USERNAME_MIN, max: USERNAME_MAX }) : t("auth.usernameA11yHint")));
   const emailHint = useA11yHint(errors.fields.email || t("auth.emailA11yHint"));
   // Seeded from the query param components/screens/RecoverScreen.tsx returns through, once — a
   // later re-render (a field edit, a tab switch) must not resurrect it after
@@ -73,9 +88,11 @@ export function AuthScreen() {
     params.notice === "passwordReset" ? t("auth.passwordResetNotice") : null
   );
   const [checkEmail, setCheckEmail] = useState<CheckEmailState | null>(null);
-  /** The field last typed in, whose rule stands in the place of what the page is for: nothing moves as it comes. */
-  const [asked, setAsked] = useState<"username" | "email" | "password" | null>(null);
-  const says = (field: typeof asked) => setAsked(tab === "register" ? field : null);
+  /** The name has been typed in, so what it may be is said in its field. */
+  const [naming, setNaming] = useState(false);
+  const consent = useConsent();
+  const registers = tab === "register";
+  const usernameRef = useRef<TextInputInstance>(null);
   const emailRef = useRef<TextInputInstance>(null);
   const pwdRef = useRef<TextInputInstance>(null);
   const usernameReturn = useReturnFocuses(tab === "register" ? emailRef : pwdRef);
@@ -138,21 +155,9 @@ export function AuthScreen() {
         { value: "register", label: t("auth.tabRegister") },
       ]}
       value={tab}
-      onChange={(next: Tab) => { setTab(next); errors.dismiss(); setNotice(null); setAsked(null); }}
+      onChange={(next: Tab) => { setTab(next); errors.dismiss(); setNotice(null); setNaming(false); }}
     />
   );
-
-  const { refusal, under } = useRefusals(errors.fields, asked);
-  const why = refusal
-    ? refusal
-    : asked && asked !== "email" && !errors.bad(asked)
-    ? t(asked === "username" ? "auth.usernameRule" : "auth.passwordRule", { min: asked === "username" ? USERNAME_MIN : PASSWORD_MIN, max: USERNAME_MAX })
-    : reason
-      ? reason.key === "auth.joinCodeKept"
-        ? t(reason.key, reason.params)
-        : t(reason.key)
-      : t(tab === "login" ? "auth.subtitle" : "auth.subtitleRegister");
-  const title = t(tab === "login" ? "auth.tabLogin" : "auth.tabRegister");
 
   if (checkEmail) {
     // Read from the account rather than from what was true when this state was set: returning
@@ -160,102 +165,97 @@ export function AuthScreen() {
     const verified = user?.emailVerified;
     const on = t(checkEmail.signedIn ? "auth.checkEmailContinue" : "auth.checkEmailBackToSignIn");
     return (
-      <AccountPage title={title} room={reason?.room} name={username.trim()} mood={verified ? "glad" : undefined}>
-        <AccountSaid
+      <AccountPage title={t("auth.tabRegister")} room={reason?.room} name={username.trim()} mood={verified ? "glad" : undefined}>
+        <CardTold
           title={t(verified ? "auth.checkEmailVerifiedTitle" : "auth.checkEmailTitle")}
           body={t(verified ? "auth.checkEmailVerifiedBody" : "auth.checkEmailBody")}
         >
-          <AccountKeys>
-            <MenuButton label={on} onPress={continueFromCheckEmail} variant="primary" />
-            {!verified && <FormLink label={t("auth.checkEmailVerifyNow")} onPress={() => router.push({ pathname: "/verify-email", params: { email } })} />}
-          </AccountKeys>
-        </AccountSaid>
+          <MenuButton label={on} onPress={continueFromCheckEmail} variant="primary" />
+          {!verified && <FormLink label={t("auth.checkEmailVerifyNow")} onPress={() => router.push({ pathname: "/verify-email", params: { email } })} />}
+        </CardTold>
       </AccountPage>
     );
   }
 
-  const submit = (
-    <MenuButton
-      label={t(tab === "login" ? "auth.submitLogin" : "auth.submitRegister")}
-      onPress={handleSubmit}
-      variant="primary"
-      loading={loading}
+  const said: Said | null = errors.form ? { text: errors.form, of: "failed" } : notice ? { text: notice, of: "done" } : reason ? { text: reason.key === "auth.joinCodeKept" ? t(reason.key, reason.params) : t(reason.key) } : null;
+  const under = (field: "username" | "email" | "password") => ({ error: errors.fields[field], refused: errors.fields[field] });
+  const usernameField = (
+    <FormField label={t("auth.usernameLabel")} icon="person-outline" rule={registers && naming ? { text: t("auth.usernameRuleShort", { min: USERNAME_MIN, max: USERNAME_MAX }), kept: usernameProblem(username.trim()) === null } : undefined} {...under("username")}>
+      <FieldInput
+        ref={usernameRef}
+        value={username}
+        onChangeText={(v) => { setUsername(v); errors.dismiss(); }}
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="username"
+        textContentType="username"
+        {...usernameReturn}
+        onFocus={() => setNaming(true)}
+        accessibilityLabel={t("auth.usernameLabel")}
+        {...usernameHint.props}
+        {...a11yInvalid(errors.bad("username"))}
+      />
+      {usernameHint.node}
+    </FormField>
+  );
+  const emailField = (
+    <FormField label={t("auth.emailLabel")} icon="mail-outline" {...under("email")}>
+      <EmailInput
+        ref={emailRef}
+        value={email}
+        onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
+        autoComplete="email"
+        textContentType="emailAddress"
+        {...emailReturn}
+        accessibilityLabel={t("auth.emailLabel")}
+        {...emailHint.props}
+        {...a11yInvalid(errors.bad("email"))}
+      />
+      {emailHint.node}
+    </FormField>
+  );
+  const passwordField = (
+    <PasswordField
+      ref={pwdRef}
+      label={t("auth.passwordLabel")}
+      hint={errors.fields.password || (registers ? t("auth.passwordRule", { min: PASSWORD_MIN }) : t("auth.passwordA11yHint"))}
+      rule={registers ? { text: t("auth.passwordRuleShort", { min: PASSWORD_MIN }), kept: password.length >= PASSWORD_MIN } : undefined}
+      {...under("password")}
+      invalid={errors.bad("password")}
+      value={password}
+      onChangeText={(v) => { setPassword(v); errors.dismiss(); }}
+      autoComplete={registers ? "new-password" : "current-password"}
+      textContentType={registers ? "newPassword" : "password"}
+      {...submitField}
+      onSeen={setUnseen}
     />
   );
   return (
-    <AccountPage title={title} tabs={tabs} room={reason?.room} name={username.trim()} mood={unseen ? "shut" : errors.any ? "sour" : undefined} words={why} failed={errors.form} done={notice} alert={!!refusal} lines={tab === "register" && (page.lying || !errors.any) ? 2 : 1} three={tab === "register"}>
-      <FormRow across={across}>
-        <FormField label={t("auth.usernameLabel")} icon="person-outline" {...under("username")}>
-          <FieldInput
-            value={username}
-            onChangeText={(v) => { setUsername(v); errors.dismiss(); }}
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="username"
-            textContentType="username"
-            {...usernameReturn}
-            onFocus={() => says("username")}
-            accessibilityLabel={t("auth.usernameLabel")}
-            {...usernameHint.props}
-            {...a11yInvalid(errors.bad("username"))}
-          />
-          {usernameHint.node}
-        </FormField>
-        {tab === "register" && (
-          <FormField label={t("auth.emailLabel")} icon="mail-outline" {...under("email")}>
-            <EmailInput
-              ref={emailRef}
-              value={email}
-              onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
-              autoComplete="email"
-              textContentType="emailAddress"
-              {...emailReturn}
-              onFocus={() => says("email")}
-              accessibilityLabel={t("auth.emailLabel")}
-              {...emailHint.props}
-              {...a11yInvalid(errors.bad("email"))}
-            />
-            {emailHint.node}
-          </FormField>
-        )}
-        <PasswordField
-          ref={pwdRef}
-          label={t("auth.passwordLabel")}
-          hint={errors.fields.password || (tab === "register" ? t("auth.passwordRule", { min: PASSWORD_MIN }) : t("auth.passwordA11yHint"))}
-          {...under("password")}
-          invalid={errors.bad("password")}
-          value={password}
-          onChangeText={(v) => { setPassword(v); errors.dismiss(); }}
-          autoComplete={tab === "login" ? "current-password" : "new-password"}
-          textContentType={tab === "login" ? "password" : "newPassword"}
-          {...submitField}
-          onFocus={() => says("password")}
-          onSeen={setUnseen}
-        />
-        {across && submit}
-      </FormRow>
-      {tab === "register" ? (
-        <>
-          {!across && submit}
-          <Consent />
-        </>
-      ) : (
-        <AccountKeys>
-          {submit}
-          <FormLink label={t("auth.forgotPassword")} onPress={() => router.push("/recover")} />
-        </AccountKeys>
-      )}
-    </AccountPage>
+    <AccountPage
+      title={t("auth.keeps")}
+      tabs={tabs}
+      room={reason?.room}
+      name={username.trim()}
+      mood={unseen ? "shut" : errors.any ? "sour" : undefined}
+      said={said}
+      form={{
+        fields: [
+          { name: "username", ref: usernameRef, node: usernameField, error: errors.fields.username },
+          ...(registers ? [{ name: "email", ref: emailRef, node: emailField, error: errors.fields.email }] : []),
+          { name: "password", ref: pwdRef, node: passwordField, error: errors.fields.password },
+        ],
+        refused: errors.first,
+        submit: { label: t(registers ? "auth.submitRegister" : "auth.submitLogin"), onPress: handleSubmit, loading },
+        link: registers ? undefined : <FormLink label={t("auth.forgotPassword")} onPress={() => router.push("/recover")} />,
+        foot: registers ? consent : undefined,
+      }}
+    />
   );
 }
 
-const CONSENT_LINE_H = 20;
-/** What a name in the sentence lacks of a finger's height, over and under its line. */
-const REACH = (TOUCH_TARGET_MIN - CONSENT_LINE_H) / 2;
-
 const styles = StyleSheet.create({
-  consent: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", marginTop: Spacing.xs },
-  consentWords: { ...Type.body, lineHeight: CONSENT_LINE_H, color: Menu.line },
-  link: { minHeight: TOUCH_TARGET_MIN, minWidth: TOUCH_TARGET_MIN, marginVertical: -REACH, justifyContent: "center" },
+  pages: { flexDirection: "row", alignItems: "center" },
+  consentWords: { ...Type.body, lineHeight: CONSENT.line, color: Menu.line },
+  link: { minHeight: TOUCH_TARGET_MIN, minWidth: TOUCH_TARGET_MIN, flexShrink: 1, justifyContent: "center" },
   linkWords: { fontFamily: Font.textStrong, fontSize: FontSize.sm, color: Menu.words, textDecorationLine: "underline" },
 });

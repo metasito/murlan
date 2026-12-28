@@ -39,7 +39,7 @@ export function MatchStopped({ seats, gone, sentence, onHome }: { seats: readonl
   const keyH = Math.max(TOUCH_TARGET_MIN, PAGE.key.h * u);
   const cloth = roomCloth({ width, height });
   // What happened, and what becomes of the match: a line each.
-  const lines = sentence.split(/(?<=\.) /);
+  const lines = sentence.replace(/\. /g, ".\n").split("\n");
   const tall = cloth.h - 2 * PAGE.clear - keyH - (2 * PAGE.under + PAGE.line * lines.length) * u;
   const w = Math.min(PAGE.frame * k, (room - PAGE.apart * (seats.length - 1)) / seats.length, tall / FRAME_TALL);
   const said = cloth.w - 2 * PAGE.words;

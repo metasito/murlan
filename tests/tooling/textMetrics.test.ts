@@ -15,7 +15,7 @@ import { TEXT_METRICS } from "../../components/table/textMetrics.generated.ts";
 import { RECONNECT_CODES } from "../../components/table/connectionNote.ts";
 import { SUPPORTED_LOCALES, catalogs } from "../../shared/i18n.ts";
 import { urgentThresholdSeconds } from "../../components/turnTimerUi.ts";
-import { CLOCK_CEILING_MS, clockDigits } from "../../shared/clock.ts";
+import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 import { TURN_TIMEOUT_MS } from "../../lib/game/gameEngine.ts";
 import { afkTimeoutMs, voteDeadlineMs } from "../../server/game/gameTimers.ts";
 
@@ -492,7 +492,7 @@ test("a locale missing a key the table draws stops the generator rather than fal
 });
 
 test("no clock a seat is given runs past its ceiling, nor counts out more digits than its bead holds", () => {
-  assert.ok(clockDigits(urgentThresholdSeconds(CLOCK_CEILING_MS / 1000) * 1000) <= 2);
+  assert.ok(String(Math.ceil(urgentThresholdSeconds(CLOCK_CEILING_MS / 1000))).length <= 2);
   for (const [name, ms] of [["an offline turn", TURN_TIMEOUT_MS]] as const)
     assert.ok(ms <= CLOCK_CEILING_MS, `${name} counts from ${ms} ms, over the clock's ${CLOCK_CEILING_MS} ms ceiling`);
   const knobs = [["MURLAN_AFK_TIMEOUT_MS", afkTimeoutMs], ["MURLAN_VOTE_DEADLINE_MS", voteDeadlineMs]] as const;

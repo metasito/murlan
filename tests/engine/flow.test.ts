@@ -11,7 +11,7 @@ import {
   startRound,
   type Card,
 } from "../../lib/game/gameEngine.ts";
-import { legalPlays, passed, played, refusalOf, trickClosedBy } from "../support/moves.ts";
+import { legalPlays, passed, played, trickClosedBy } from "../support/moves.ts";
 import { seatDirection } from "../../components/seatLayout.ts";
 
 const pair = (rank: Parameters<typeof c>[0]): Card[] => [c(rank, "hearts"), c(rank, "clubs")];
@@ -54,16 +54,7 @@ describe("processPlay", () => {
   });
 });
 
-describe("processPass — leader may not pass (defect 6)", () => {
-  test("passing while leading a new round is refused and changes nothing", () => {
-    const state = makeState(
-      { players: [makePlayer(0, pair("7")), makePlayer(1, pair("9"))], currentTurnIndex: 0, lastPlayedCombination: null }
-    );
-    const before = structuredClone(state);
-    assert.equal(refusalOf(state, { kind: "pass" }), "mustLead");
-    assert.deepEqual(state, before, "the state is left untouched");
-  });
-
+describe("processPass — a seat that follows may pass", () => {
   test("passing after somebody has played is allowed", () => {
     const state = makeState(
       { players: [

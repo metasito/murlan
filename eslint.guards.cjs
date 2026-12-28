@@ -245,6 +245,19 @@ function nativeEventEscapes(node) {
 /** @type {readonly Guard[]} */
 const GUARDS = [
   {
+    id: "old-safari-parses",
+    why: "Safari before 16.4 (17 for the `v` flag) refuses the whole file this is in, and the web entry is one file: every screen is blank. Write it with a capture or a replace, and a class's static block as a statement after it. What a dependency brings is scripts/bundle-budget.mjs's to find.",
+    selector: ["Literal[regex.pattern=/\\(\\?<[=!]/]", "Literal[regex.flags=/v/]", "StaticBlock"].join(", "),
+    files: CLIENT,
+    plant: { file: "components/Plant.tsx", code: [
+      "const a = /(?<=\\.) /;",
+      "const b = /(?<!x)y/g;",
+      "const c = /[a--b]/v;",
+      "class D { static { D.ready = true; } }",
+    ].join("\n"), hits: 4 },
+    spare: ["const a = /(?=\\.) (?!x)(?:y)(?<name>z)/giu;", "class D { static ready = true; }"].map((code) => ({ file: "components/Plant.tsx", code })),
+  },
+  {
     id: "no-focused-test",
     why: "A focused test makes jest skip the rest of its file and Playwright the rest of its shard, green either way: drop the `.only` (tests/e2e/playwright.config.ts forbids one on CI alone).",
     selector: [

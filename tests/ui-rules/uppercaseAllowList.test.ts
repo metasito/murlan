@@ -1,19 +1,13 @@
-// Sentence case everywhere; capitals only on the table keys and the match-board buttons (owner).
+// Sentence case everywhere: nothing the app draws is set in capitals.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { clientSources } from "../helpers/sourceScan.ts";
 import { pendingProblems } from "../helpers/pendingList.ts";
-import { Type } from "../../lib/tokens.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const UPPERCASE = /textTransform\s*:[^,}]*?["']uppercase["']|\.to(?:Locale)?UpperCase\(/g;
-
-// Type.key is the table keys' and the match-board buttons' style.
-const KEYS: Record<string, number> = {
-  "lib/tokens.ts": 1,
-};
 
 // Capitals that are not display: a code, a hex, a first letter of a sentence, a width measure.
 const NOT_DISPLAY: Record<string, number> = {
@@ -31,12 +25,6 @@ const NOT_DISPLAY: Record<string, number> = {
 const PENDING: Record<string, number> = {
 };
 
-function allowed(): Record<string, number> {
-  const out: Record<string, number> = { ...KEYS };
-  for (const [file, n] of Object.entries(NOT_DISPLAY)) out[file] = (out[file] ?? 0) + n;
-  return out;
-}
-
 function counts(sources: [string, string][]): Record<string, number> {
   const out: Record<string, number> = {};
   for (const [file, src] of sources) {
@@ -46,10 +34,10 @@ function counts(sources: [string, string][]): Record<string, number> {
   return out;
 }
 
-test("uppercase appears only on the keys, the named non-display uses and the pending list", () => {
+test("uppercase appears only in the named non-display uses and the pending list", () => {
   const sources = clientSources(root);
   assert.ok(sources.length > 100, `only ${sources.length} files scanned`);
-  assert.deepEqual(pendingProblems(counts(sources), allowed(), PENDING), []);
+  assert.deepEqual(pendingProblems(counts(sources), NOT_DISPLAY, PENDING), []);
 });
 
 test("every disc drawing a player's letter asks lib/game/initials.ts for it", async () => {
@@ -61,11 +49,6 @@ test("every disc drawing a player's letter asks lib/game/initials.ts for it", as
     assert.ok(src, `${file} was not scanned`);
     assert.match(src, /\bnameInitial\(/, `${file} draws its own initial`);
   }
-});
-
-test("a label is sentence case and the key is not", () => {
-  assert.equal("textTransform" in Type.label, false);
-  assert.equal((Type.key as { textTransform?: string }).textTransform, "uppercase");
 });
 
 test("the scan reads a value on the next line and a case call", () => {

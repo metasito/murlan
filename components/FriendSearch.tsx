@@ -1,7 +1,9 @@
-import React, { type ComponentProps, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import React, { useRef, type ComponentProps, type ReactNode } from "react";
+import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { FormField, fieldStyles } from "@/components/FormField";
+import { AskCard } from "@/components/AskCard";
+import type { CardPlace } from "@/components/cardPlace";
+import { FieldInput, FormField, fieldStyles } from "@/components/FormField";
 import { FigurePlace, FrameKey } from "@/components/FriendFigure";
 import { IconButton } from "@/components/IconButton";
 import { usePage } from "@/components/pageFrame";
@@ -9,6 +11,7 @@ import { FreePlace, SunkPlace } from "@/components/rooms/SunkPlace";
 import { a11yHidden, a11yTabStop, useA11yHint } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import { Colors, Enamel, Font, FontSize, Menu, Spacing, Type } from "@/lib/theme";
+import { USERNAME_MAX } from "@/shared/username";
 
 /** Its side in the place's width, and its stroke in the drawing's own points. */
 const PLUS = { long: 0.42, thick: 5 };
@@ -42,7 +45,6 @@ export function FriendSearch({
   onQuery,
   field,
   refused,
-  nobody,
   busy,
   focus,
   onSearch,
@@ -55,13 +57,10 @@ export function FriendSearch({
   /** The field's own way to be sent. */
   field: ComponentProps<typeof TextInput>;
   refused?: string;
-  /** There is no friend yet at all. */
-  nobody: boolean;
   busy: boolean;
   focus: boolean;
   onSearch: () => void;
-  /** Absent where there is nothing to go back to. */
-  onClose?: () => void;
+  onClose: () => void;
   found: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -93,17 +92,10 @@ export function FriendSearch({
             {hint.node}
           </View>
           <IconButton name="search" label={t("friends.searchButtonA11yLabel")} onPress={onSearch} disabled={busy || !query.trim()} gold={!!query.trim() && !found} />
-          {onClose && <IconButton name="close-outline" label={t("common.close")} onPress={onClose} />}
+          <IconButton name="close-outline" label={t("common.close")} onPress={onClose} />
         </View>
         <View style={styles.said}>
-          {refused ? (
-            <Text style={styles.line} {...a11yHidden()}>{refused}</Text>
-          ) : nobody ? (
-            <>
-              <Text style={styles.line}>{t("friends.emptyFriendsTitle")}</Text>
-              <Text style={styles.small}>{t("friends.emptyFriendsBody")}</Text>
-            </>
-          ) : null}
+          {refused && <Text style={styles.line} {...a11yHidden()}>{refused}</Text>}
         </View>
       </View>
       {found || (
@@ -115,7 +107,67 @@ export function FriendSearch({
   );
 }
 
+/** The same on the page's one card, while there is no friend at all: whoever is found turns up on it in the player's own place. */
+export function FriendCard({ place, self, query, onQuery, field, refused, busy, onSearch, found }: {
+  place: CardPlace;
+  /** Whose page it is. */
+  self?: string;
+  query: string;
+  onQuery: (query: string) => void;
+  field: ComponentProps<typeof TextInput>;
+  refused?: string;
+  busy: boolean;
+  onSearch: () => void;
+  found: { username: string; adding: boolean; onAdd: () => void; onMore: () => void } | null;
+}) {
+  const { t } = useTranslation();
+  const hint = useA11yHint(t("friends.searchA11yHint"));
+  const ref = useRef<TextInputInstance>(null);
+  const input = (
+    <FormField label={t("friends.searchByUsername")} icon="person-outline" error={refused} refused={refused}>
+      <FieldInput
+        ref={ref}
+        value={query}
+        onChangeText={onQuery}
+        placeholder={t("friends.usernamePlaceholder")}
+        autoCapitalize="none"
+        autoCorrect={false}
+        maxLength={USERNAME_MAX}
+        returnKeyType="search"
+        accessibilityLabel={t("friends.searchByUsername")}
+        {...hint.props}
+        {...field}
+      />
+      {hint.node}
+    </FormField>
+  );
+  return (
+    <AskCard
+      place={place}
+      title={found && place.strip ? found.username : t("friends.sectionAddFriend")}
+      name={found?.username ?? self}
+      said={found ? { text: found.username } : null}
+      form={{
+        rows: 2,
+        fields: [{ name: "username", ref, node: input, error: refused }],
+        submit: found
+          ? { label: t("friends.add"), a11yLabel: t("friends.sendRequestA11yLabel", { username: found.username }), onPress: found.onAdd, loading: found.adding }
+          : { label: t("friends.searchButtonA11yLabel"), onPress: query.trim() ? onSearch : () => ref.current?.focus(), loading: busy },
+        link: found ? (
+          <IconButton name="ellipsis-horizontal-outline" testID="player-menu" label={t("playerMenu.openA11yLabel", { username: found.username })} onPress={found.onMore} />
+        ) : (
+          <View style={styles.told}>
+            <Text style={styles.line}>{t("friends.emptyFriendsTitle")}</Text>
+            <Text style={styles.small}>{t("friends.emptyFriendsBody")}</Text>
+          </View>
+        ),
+      }}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
+  told: { alignSelf: "stretch" },
   search: { alignSelf: "center", alignItems: "center", width: "100%", maxWidth: WORDS_MOST, gap: Spacing.md },
   beside: { flexDirection: "row", maxWidth: undefined, justifyContent: "center", gap: Spacing.xl },
   words: { alignSelf: "stretch", justifyContent: "center", gap: Spacing.sm },

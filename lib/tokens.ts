@@ -41,7 +41,6 @@ const ON_BRIGHT = '#0C0C10';
 const IVORY = '#F6F2EC';
 const INK = '#12131B';
 /** The chosen one of several: gold is kept for what to do now. */
-const CHOSEN = '#F8F4EA';
 const SURFACE = '#1D1F2C';
 const SUCCESS = '#4CAF50';
 // White words clear body contrast on this; on the menu's own red (`Menu.mark`) they do not.
@@ -97,7 +96,6 @@ const Palette = {
   danger:       DANGER,                       // fills, borders, icons, text at the large-text bar; white on it reads as body text
   dangerDim:    '#FF9089',                    // the same alarm below that bar
   dangerScrim:  withAlpha(DANGER, 0.92),      // the lobby's error banner
-  redMuted:     withAlpha(DANGER, 0.15),      // the error box's wash, bordered by dangerDim
   // The lantern mockup's #turn.ok and #turn.bad: the turn pill carrying the connection, and `offline*`
   // also a refusal's float.
   onlineInk:    '#D4ECCE',
@@ -154,7 +152,6 @@ const Palette = {
   podiumBronze: '#CD7F32',
 };
 
-const PANEL_LIT = '#1C1E2B';
 
 export const Colors = {
   ...Palette,
@@ -164,10 +161,7 @@ export const Colors = {
   actionLit:    '#FFF0AE',
   actionSide:   BRIGHT_SIDE,
   actionInk:    ON_BRIGHT,
-  iconInk:      INK, // two icons drawn a shade off the ink beside them, on the action and on a mark
 
-  // What is chosen or switched on.
-  chosen:       CHOSEN,
   scrubKnob:    BRIGHT_LIT, // the replay's
 
   // Anything else that is pressed.
@@ -185,16 +179,10 @@ export const Colors = {
   mark:         BRIGHT,
 
   fill:         light(0.05),
-  fillStrong:   light(0.1),
   edgeSoft:     light(0.13),
   edge:         light(0.18),
 
   dangerInk:    Palette.white,
-  dangerFill:   Palette.redMuted,
-
-  panelLit:     PANEL_LIT,
-  panel:        INK,
-  panelFoot:    '#0D0E15',
   backdropFoot: '#070B24',
 
 };
@@ -517,6 +505,14 @@ export const RoomGround = {
   passAndPlay: ['#0E8872', '#05483D'],
 } as const;
 
+/** The half of a page's one card that is written on, from its light to its foot. */
+export const CardInside = {
+  online:      ['#17329F', '#081249'],
+  friends:     ['#8A0F40', '#3A0219'],
+  offline:     ['#8A1D05', '#360500'],
+  passAndPlay: ['#0A5F50', '#032B25'],
+} as const;
+
 /**
  * Which band a view paints in.
  *
@@ -617,12 +613,8 @@ export const Tracking = {
 export const Type = {
   title:      { fontFamily: Font.display,      fontSize: FontSize.xxl,  color: Colors.text },
   heading:    { fontFamily: Font.display,      fontSize: FontSize.xl,   color: Colors.text },
-  subheading: { fontFamily: Font.name,       fontSize: FontSize.md,   color: Colors.textSecondary },
   body:       { fontFamily: Font.text,       fontSize: FontSize.sm,   color: Colors.textSecondary },
   bodyStrong: { fontFamily: Font.textStrong, fontSize: FontSize.sm,   color: Colors.text },
-  label:      { fontFamily: Font.name,       fontSize: FontSize.sm,   color: Colors.textSecondary },
-  /** A felt key and a match-board button. The table sets the size and `Tracking.caps` against its scale. */
-  key:        { fontFamily: Font.title,      textTransform: 'uppercase' },
 } as const satisfies Record<string, TextStyle>;
 
 
