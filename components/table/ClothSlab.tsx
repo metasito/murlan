@@ -15,7 +15,7 @@ import { TableText } from "./TableText";
 
 type Glyph = ComponentProps<typeof Ionicons>["name"];
 
-/** What the table says over its cloth: a slab in the middle of `at`, or `low` on its foot in a single row, who or what it is about at its left, one sentence with a side note, and the ways on from there. */
+/** What the table says over its cloth: a slab in the middle of `at`, or `low` from its top in a single row, who or what it is about at its left, one sentence with a side note, and the ways on from there. */
 export function ClothSlab({ at, scale: u, testID, veil = {}, lead, sentence, note, noteID, alert = false, low = false, children }: {
   at: Rect;
   /** The furniture's. */
@@ -29,7 +29,7 @@ export function ClothSlab({ at, scale: u, testID, veil = {}, lead, sentence, not
   noteID?: string;
   /** Read out as it comes. Without, whoever draws it says it. */
   alert?: boolean;
-  /** All in one row, on the foot of `at`: too high for it, it rises out of its top. */
+  /** All in one row, from the top of `at`: too high for it, it laps what lies under it. */
   low?: boolean;
   /** Its keys. */
   children?: ReactNode;
@@ -105,7 +105,7 @@ export function LineSlab({ at, scale: u, testID, icon, text, label, onPress }: {
 const styles = StyleSheet.create({
   place: { position: "absolute", alignItems: "center", justifyContent: "center" },
   said: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
-  low: { justifyContent: "flex-end" },
+  low: { justifyContent: "flex-start" },
   row: { flexDirection: "row", alignItems: "center" },
   keys: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   words: { flexShrink: 1 },
