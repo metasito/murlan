@@ -16,3 +16,4 @@ export { SettingsModal } from "../SettingsModal";
 export { WaitingRoomScreen } from "./WaitingRoomScreen";
 export * as rooms from "../rooms/rooms";
 export * as tableSettings from "../table/settingsSheet";
+export * as tableMedals from "../table/medalsWon";

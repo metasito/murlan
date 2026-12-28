@@ -218,6 +218,21 @@ test("a run of failed changes is reported once, and the next run after a success
   assert.equal(await change("six", true), 2, "told after it stopped listening");
 });
 
+test("a refused discard is not reported, and leaves the next failed write to be", async () => {
+  const full = async () => {
+    throw new Error("storage unavailable");
+  };
+  const slot = slotOf({ ...fakeStorage({ [PRIMARY]: "one" }).storage, setItem: full, removeItem: full });
+  let reports = 0;
+  slot.onFailure(() => reports++);
+  slot.discard();
+  await slot.flush();
+  assert.equal(reports, 0, "a match left behind was said to be unsaved");
+  slot.write("two");
+  await slot.flush();
+  assert.equal(reports, 1);
+});
+
 test("a change refused to protect a newer build's document is not a failure", async () => {
   const slot = slotOf(fakeStorage({ [PRIMARY]: "newer:doc" }).storage);
   let reports = 0;
