@@ -3,13 +3,14 @@
 // scale against shipped pixels, with sub-3x allowed only as named debt.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   checkResolution,
   checkTree,
+  NAMED_ENTRIES,
   variantEntries,
 } from "../../tools/ci/resolutionCheck.mjs";
 
@@ -36,9 +37,13 @@ function fixture(files: Record<string, Buffer>): string {
 
 describe("the resolution checker", () => {
   test("the committed tree passes, over every scale-variant family it ships", () => {
-    const { problems, checked } = checkTree(path.join(ROOT, "assets", "images"));
+    const images = path.join(ROOT, "assets", "images");
+    const { problems, checked } = checkTree(images);
     assert.deepEqual(problems, []);
-    assert.ok(checked >= 9, `only ${checked} pictures checked — the floor is not looking`);
+    const scaled = readdirSync(images, { recursive: true, encoding: "utf8" }).filter((file) => /@\d+x\.\w+$/.test(file));
+    const families = new Set(scaled.map((file) => file.replace(/@\d+x(?=\.\w+$)/, "")));
+    assert.ok(families.size > 0, "no picture is kept in several scales, so nothing was checked");
+    assert.equal(checked, families.size + NAMED_ENTRIES.length);
   });
 
   test("a family whose largest copy is @2x is sub-3x and fails unnamed", () => {
