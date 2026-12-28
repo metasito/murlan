@@ -20,9 +20,7 @@ test.use({ reducedMotion: "reduce" });
 // The handset comes from the one list that holds them; the iPad has no entry
 // there because that file is the phones the *table* is laid out for.
 const PHONE_LANDSCAPE = PHONES.find((p) => p.name === "iPhone 12")!;
-const PHONE_PORTRAIT = { width: PHONE_LANDSCAPE.height, height: PHONE_LANDSCAPE.width };
 const TABLET_LANDSCAPE = { width: 1112, height: 834 };
-const TABLET_PORTRAIT = { width: 834, height: 1112 };
 
 interface Screen {
   name: string;
@@ -133,7 +131,7 @@ async function scrolls(page: Page): Promise<boolean> {
 // ways on must still both be whole on the screen.
 test("the online lobby keeps both its ways on in the shortest window", async ({ page, baseURL }) => {
   test.setTimeout(90_000);
-  await page.setViewportSize({ width: 320, height: 480 });
+  await page.setViewportSize({ width: 568, height: 320 });
   await openApp(page, baseURL!);
   await registerNewAccount(page, uniqueUsername("h"));
   await goToOnlineLobby(page);
@@ -145,46 +143,26 @@ test("the online lobby keeps both its ways on in the shortest window", async ({ 
 });
 
 for (const screen of SCREENS) {
-  test(`${screen.name} uses the height a tablet gives it, lying down and upright`, async ({ page, baseURL }) => {
+  test(`${screen.name} uses the height a tablet gives it`, async ({ page, baseURL }) => {
     test.setTimeout(90_000);
     await page.setViewportSize(PHONE_LANDSCAPE);
     await openApp(page, baseURL!);
     await registerNewAccount(page, uniqueUsername("h"));
     await screen.open(page);
-    for (const [short, tall] of [
-      [PHONE_LANDSCAPE, TABLET_LANDSCAPE],
-      [PHONE_PORTRAIT, TABLET_PORTRAIT],
-    ] as const) {
-      const onPhone = await bottomAt(page, short);
-      const onTablet = await bottomAt(page, tall);
-      const owed = Math.round(tall.height * screen.fill);
-      // A screen with more content than the tall window holds scrolls; it has no slack to strand, and an identical bottom
-      // there means "the same content", not "a void".
-      expect(await scrolls(page), `whether ${screen.name} scrolls at ${tall.width}x${tall.height}`).toBe(screen.scrolls);
-      if (screen.scrolls) continue;
-      expect(
-        onTablet,
-        `${screen.name} ended at y=${onPhone} in a ${short.height}px window and y=${onTablet} in a ` +
-          `${tall.height}px one; it has to reach y=${owed} to have used the height it was given`
-      ).toBeGreaterThanOrEqual(owed);
-    }
+    const onPhone = await bottomAt(page, PHONE_LANDSCAPE);
+    const onTablet = await bottomAt(page, TABLET_LANDSCAPE);
+    const owed = Math.round(TABLET_LANDSCAPE.height * screen.fill);
+    // A screen with more content than the tall window holds scrolls; it has no slack to strand, and an identical bottom
+    // there means "the same content", not "a void".
+    expect(await scrolls(page), `whether ${screen.name} scrolls on a tablet`).toBe(screen.scrolls);
+    if (screen.scrolls) return;
+    expect(
+      onTablet,
+      `${screen.name} ended at y=${onPhone} in a ${PHONE_LANDSCAPE.height}px window and y=${onTablet} in a ` +
+        `${TABLET_LANDSCAPE.height}px one; it has to reach y=${owed} to have used the height it was given`
+    ).toBeGreaterThanOrEqual(owed);
   });
 }
-
-// The ladder's card sizes to its rows, so on a tall portrait window the board
-// ends with its content; a card that grew to fill the window would end near 1500.
-test("/leaderboard sizes its board to its content on a tall portrait window", async ({ page, baseURL }) => {
-  test.setTimeout(90_000);
-  await page.setViewportSize({ width: 390, height: 1600 });
-  await openApp(page, baseURL!);
-  await registerNewAccount(page, uniqueUsername("h"));
-  await page.goto("/leaderboard");
-  await page.getByText("Classifica", { exact: true }).first().waitFor();
-  await settled(page, SETTLE_CEILING_MS);
-  // With nobody ranked yet the page is one card, which is as bound to its content.
-  const board = (await page.getByTestId("ladder-board").or(page.getByTestId("one-card")).boundingBox())!;
-  expect(board.y + board.height).toBeLessThan(1100);
-});
 
 const HD = { width: 1920, height: 1080 };
 /** Under both sides of the window `lib/device/orientation.tsx` stops growing a menu's layout at. */

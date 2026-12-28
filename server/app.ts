@@ -19,7 +19,7 @@ import { connectRateLimits } from "./http/rateLimit.ts";
 import { ensureSchema } from "./store/schemaDdl.ts";
 import { ALLOWED_METHODS, allowedOrigins, isAllowedOrigin, publicOrigin, trustProxySetting } from "./http/cors.ts";
 import { checkMailConfigOnBoot } from "./http/mail.ts";
-import { ANSWERED_BY_SHELL, CONTENT_HASHED, isUnservedAsset, OPENING_ART } from "./http/staticPaths.ts";
+import { ANSWERED_BY_SHELL, CONTENT_HASHED, isUnservedAsset } from "./http/staticPaths.ts";
 import { isClientRoute } from "./http/clientRoutes.ts";
 import { servePrecompressed } from "./http/precompressed.ts";
 import { workerScript } from "./http/serviceWorker.ts";
@@ -117,6 +117,9 @@ function setupBodyParsing(app: express.Application) {
   app.use(express.json({ limit: BODY_LIMIT_BYTES }));
   app.use(express.urlencoded({ extended: false, limit: BODY_LIMIT_BYTES }));
 }
+
+/** The opening pictures `public/index.html` names by a fixed address. Not its fonts: a new build's words may need a letter the old subset lacks. */
+const OPENING_ART = /\.webp$/;
 
 /**
  * Cache-Control for one file under `dist/`. Content-hashed files get a year;

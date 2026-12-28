@@ -2,7 +2,10 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { SCREEN_PATTERNS } from "./clientRoutes.ts";
-import { CONTENT_HASHED, OPENING_ART } from "./staticPaths.ts";
+import { CONTENT_HASHED } from "./staticPaths.ts";
+
+/** The fonts and opening pictures `public/index.html` names by a fixed address. */
+const OPENING = /\.(woff2|webp)$/;
 
 /** What a table against bots draws that home does not fetch by itself: the small faces, less the four-colour deck's own, and the backs in the one density a browser asks for. */
 const CARDS = /\/images\/cards\/(faces\/[a-z0-9]+_(of_[a-z]+|bw|colored)|back_[a-z]+)\.[0-9a-f]{32}\.webp$/;
@@ -34,7 +37,7 @@ export function workerScript(distPath: string, shell: string): string | null {
     version: createHash("sha256").update(worker).update(shell).update(all.join()).digest("hex").slice(0, 16),
     first,
     play: files.filter((file) => !first.includes(file) && (file.endsWith(".js") || CARDS.test(file))),
-    fixed: all.filter((file) => !CONTENT_HASHED.test(file) && OPENING_ART.test(file)),
+    fixed: all.filter((file) => !CONTENT_HASHED.test(file) && OPENING.test(file)),
     files,
   };
   return `const BUILD = ${JSON.stringify(build)};\nconst SCREENS = [${SCREEN_PATTERNS.join(", ")}];\n${worker}`;

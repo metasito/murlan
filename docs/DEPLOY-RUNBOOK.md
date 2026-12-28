@@ -568,6 +568,15 @@ reading. `version` stays local and moves when the product does.
   (`modules/murlan-diagnostics/app.plugin.js`), and the e2e flags inline test-only behaviour.
   `tests/tooling/appVersions.test.ts` keeps them out of `eas.json`'s store profiles; nothing
   can check the EAS environment variables, so never set them there.
+- **Node:** `eas.json` names the version, since EAS reads no `.node-version` and its images carry an older major.
+- **Prebuilt pods:** EAS links Expo's binaries of some libraries, built without `package.json`'s flags or `patches/`.
+  `expo.autolinking.ios.buildFromSource` lists the ones that must compile here; `tools/ci/easPods.rb` checks it
+  against Expo's resolver. The rest stay prebuilt: `ios.usePrecompiledModules: false` would compile every Expo module too.
+- **ccache** (`EAS_USE_CACHE`) is on for development and preview only: a store binary compiles clean.
+- **Machines** are EAS's default size. `resourceClass: "large"` is faster, needs a paid plan and costs more a build.
+- **Android's predictive back stays off** (`android.predictiveBackGestureEnabled`): on Android 13 to 15 it stops
+  `onBackPressed`, and React Native 0.88 listens another way only from 16 on, so `lib/useBackGuard.ts` would go
+  unheard and a swipe would leave the match.
 - `.github/workflows/eas-build.yml` waits for EAS to finish, so its run's outcome is the
   build's; the binary itself is on expo.dev.
 

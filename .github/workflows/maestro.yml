@@ -136,8 +136,8 @@ jobs:
       # Release, not debug: it bundles the JS into the APK, so there is no dev
       # server to start, no manifest to fetch, no port to reverse and no deep
       # link to follow. Expo's bare template signs release with the bundled
-      # debug keystore and leaves `enableMinifyInReleaseBuilds` false, so this
-      # needs no secrets and carries no ProGuard risk.
+      # debug keystore, so this needs no secrets. It is shrunk as a store build
+      # is (`app.json`), so a class or a picture R8 drops shows here.
       #
       # Gradle's own task makes the bundle before the APK is keyed, so a cached APK receives exactly
       # what a full build would have packed.

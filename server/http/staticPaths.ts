@@ -9,9 +9,6 @@ import path from "node:path";
 // `<name>-<hash>.<ext>` for the JS bundles. Those URLs never change their bytes.
 export const CONTENT_HASHED = /[.-][0-9a-f]{32}(@[0-9]+x)?\.[^.]+$/;
 
-/** The fonts and opening pictures `public/index.html` names by a fixed address. */
-export const OPENING_ART = /\.(woff2|webp)$/;
-
 /** The files under `dist/` that keep their URL across deploys. */
 const SHELL_FILES = new Set([
   "index.html",

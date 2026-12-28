@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
+import { Pressable } from "@/components/parts/Pressable";
 import { Opacity, pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { a11yState, useA11yHint } from "@/lib/a11y";

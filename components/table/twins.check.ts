@@ -16,5 +16,7 @@ import type * as gameTableSlot from "../gameTableSlot";
 import * as gameTableSlotWeb from "../gameTableSlot.web";
 import type * as roomsSlot from "../rooms/roomsSlot";
 import * as roomsSlotWeb from "../rooms/roomsSlot.web";
+import type * as Pressable from "../parts/Pressable";
+import * as PressableWeb from "../parts/Pressable.web";
 
-export const twins: [typeof CaptureSlot, typeof gameTableSlot, typeof medalsSlot, typeof menuSlots, typeof particleLayer, typeof ReplaySlot, typeof roomsSlot, typeof settingsSheetSlot] = [CaptureSlotWeb, gameTableSlotWeb, medalsSlotWeb, menuSlotsWeb, particleLayerWeb, ReplaySlotWeb, roomsSlotWeb, settingsSheetSlotWeb];
+export const twins: [typeof CaptureSlot, typeof gameTableSlot, typeof medalsSlot, typeof menuSlots, typeof particleLayer, typeof Pressable, typeof ReplaySlot, typeof roomsSlot, typeof settingsSheetSlot] = [CaptureSlotWeb, gameTableSlotWeb, medalsSlotWeb, menuSlotsWeb, particleLayerWeb, PressableWeb, ReplaySlotWeb, roomsSlotWeb, settingsSheetSlotWeb];

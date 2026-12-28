@@ -1,5 +1,6 @@
 import React, { type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable } from "@/components/parts/Pressable";
 import { Gradient } from "@/components/parts/Gradient";
 import Animated from "react-native-reanimated";
 import { IS_KEY } from "@/components/parts/keyInput";
