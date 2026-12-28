@@ -301,6 +301,7 @@ export function ExchangeLegs({
   }, [chosen, choiceAt]);
   // Read after commit: the hand publishes where it drew each card then. A leg keeps the points it left with.
   useEffect(() => {
+    if (stages.receive !== "waiting" && (jokers || oneWay || stages.give !== "waiting")) return;
     const next = readExchangeLegs(announced, layout, seating, handOrigins.current, table?.poses);
     const cur = pointsValue.get();
     const fresh = (stage: LegStage) => stage === "waiting";
@@ -356,7 +357,7 @@ export function ExchangeLegs({
       onStartShouldSetResponder={() => tapToRelease}
       onResponderTerminationRequest={() => false}
       onResponderRelease={() => calls.current.onDismiss()}
-      style={StyleSheet.absoluteFill}
+      style={[StyleSheet.absoluteFill, styles.over]}
     >
       <A11yStatus label={a11yLabel} role="alert" live="assertive" />
       <View style={StyleSheet.absoluteFill} {...a11yHidden()}>

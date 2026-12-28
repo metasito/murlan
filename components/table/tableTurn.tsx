@@ -24,11 +24,19 @@ const Turn = createContext<TableTurn | null>(null);
 
 type Facts = Omit<Parameters<typeof turnPresentation>[0], "shownTurnIsMine" | "onMoveName" | "shownTurnSeat">;
 
+/** Something else than the turn has the light, and the seat the lamp burns over meanwhile. */
+export type LightHeld = { lamp: number | null } | null;
+
+/** The side whose lamp burns: over whoever holds the light, else over the seat the turn is at. */
+export function lampSide(held: LightHeld, turnSeat: number, viewerSeat: number, seats: number): FlyDirection | null {
+  const lamp = held ? held.lamp : turnSeat;
+  return lamp === null ? null : seatDirection(lamp, viewerSeat, seats);
+}
+
 /** Draws `children` again only where they read the turn (`WithTurn`): the turn going on is told to who shows it, and not to the table. */
 export function TableTurnProvider({ shown, held, facts, names, viewerSeat, concealed, currentTurnIndex, lamps, lasts, children }: {
   shown: ShownTurn;
-  /** Something else than the turn has the light, and the seat the lamp burns over meanwhile. */
-  held: { lamp: number | null } | null;
+  held: LightHeld;
   facts: Facts;
   /** By seat. */
   names: readonly string[];
@@ -42,8 +50,7 @@ export function TableTurnProvider({ shown, held, facts, names, viewerSeat, conce
 }) {
   const seat = useSyncExternalStore(shown.subscribe, shown.now, shown.now);
   const onMoveSeat = held ? null : seat;
-  const lamp = held ? held.lamp : seat;
-  const on = lamp === null ? null : seatDirection(lamp, viewerSeat, names.length);
+  const on = lampSide(held, seat, viewerSeat, names.length);
   const mine = viewerOwnsSeat(seat, viewerSeat, concealed);
   const turn = turnPresentation({ ...facts, shownTurnIsMine: mine, onMoveName: names[seat] ?? "", shownTurnSeat: onMoveSeat });
   useLampsFollow(lamps, on, lasts);
