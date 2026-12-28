@@ -1,7 +1,8 @@
 import type { FontSource } from "expo-font";
 
 /**
- * The faces `useFonts` loads, on the platforms that load fonts through it. Web resolves
+ * The faces `useFonts` waits for on native. app.json embeds them under these names, so it answers at
+ * once, and loads them only in a binary built without them. Web resolves
  * lib/device/fonts.web.ts instead: the browser gets WOFF2 subsets through @font-face.
  */
 export const APP_FONTS: Record<string, FontSource> = {

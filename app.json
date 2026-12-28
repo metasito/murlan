@@ -65,7 +65,17 @@
           "asyncRoutes": false
         }
       ],
-      "expo-font",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/SpecialGothic_Title.ttf",
+            "./assets/fonts/SpecialGothic_Name.ttf",
+            "./assets/fonts/SpecialGothic_Text.ttf",
+            "./assets/fonts/SpecialGothic_Small.ttf"
+          ]
+        }
+      ],
       [
         "expo-splash-screen",
         {

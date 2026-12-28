@@ -73,7 +73,17 @@ test("each shipped face keeps tabular figures and a PostScript name of its own",
     const widths = (tabular: boolean) => new Set(shapeRun(font, "0123456789", tabular).map((g) => g.advance)).size;
     assert.ok(widths(false) > 1, `${file}: the default figures are already of one width`);
     assert.equal(widths(true), 1, `${file}: tnum does not give the figures one width`);
-    assert.equal(face.getName(6, "en"), path.parse(file).name.replace("_", "-"), file);
+    if (file.endsWith(".woff2")) assert.equal(face.getName(6, "en"), path.parse(file).name.replace("_", "-"), file);
+  }
+});
+
+test("the native builds embed every face under the name the styles use: the file's on Android, the font's own on iOS", async () => {
+  const { plugins } = JSON.parse(readFileSync(path.join(repoRoot, "app.json"), "utf8")).expo;
+  const [, options] = plugins.find((plugin: unknown) => Array.isArray(plugin) && plugin[0] === "expo-font") ?? [];
+  assert.deepEqual(options?.fonts, families.map((family) => `./assets/fonts/${family}.ttf`));
+  for (const family of families) {
+    const { face } = await loadFont(readFileSync(path.join(repoRoot, "assets", "fonts", `${family}.ttf`)));
+    assert.deepEqual([1, 6].map((id) => face.getName(id, "en")), [family, family], "iOS finds no such font, and startup waits to load it");
   }
 });
 
