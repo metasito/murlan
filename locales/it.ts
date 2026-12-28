@@ -702,7 +702,7 @@ export const it: Record<keyof typeof en, string> = {
   "ladder.emptyBody": "Servono {{n}} smazzate classificate di {{playOnline}} per comparire qui.",
   "ladder.rowA11yLabel": "{{rank}}: {{name}}, punteggio {{rating}}",
   "ladder.rowSelfA11yLabel": "{{rank}}: {{name}} (tu), punteggio {{rating}}",
-  "ladder.rankedOnlyNote": "Contano le smazzate di {{playOnline}}, tranne {{mode2v2}}. Le stanze con codice o invito non contano. Gli amici allo stesso tavolo non si tolgono punti a vicenda.",
+  "ladder.rankedOnlyNote": "Contano le smazzate di {{playOnline}}, tranne {{mode2v2}}. Una stanza aperta da un giocatore non conta, anche se la trovi lì, né un tavolo dove si entra con codice o invito. Gli amici allo stesso tavolo non si tolgono punti a vicenda.",
   "ladder.whatCountsTitle": "Cosa conta",
   "ladder.whatCountsA11yLabel": "Come si forma il punteggio",
   "ladder.scopeGlobal": "Globale",
