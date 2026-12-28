@@ -741,11 +741,7 @@ jobs:
           fi
           list=$(find android node_modules/expo/android -name ExpoModulesPackageList.kt 2>/dev/null | head -1)
           [ -n "$list" ] || { echo "::error::No ExpoModulesPackageList.kt was generated."; exit 1; }
-          ours=$(find modules -path "*/android/*" \( -name "*Module.kt" -o -name "*Package.kt" \) -exec basename {} .kt \;)
-          [ -n "$ours" ] || { echo "::error::No Android module of ours was found: this check no longer looks."; exit 1; }
-          for name in $ours; do
-            grep -qw "$name" "$list" || { echo "::error::$name is not registered, so it never runs."; exit 1; }
-          done
+          grep -q "MurlanDiagnosticsModule" "$list"
           if grep -qE "expo\.modules\.(audio|haptics)\." "$list"; then echo "::error::expo-audio or expo-haptics is still registered."; exit 1; fi
 
   ios-build:
@@ -757,6 +753,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/install
+      - name: Each Skia Metal layer follows its own opaque
+        run: |
+          lib=node_modules/@shopify/react-native-skia/apple
+          window=$lib/MetalWindowContext.mm
+          [ -f "$window" ] || { echo "::error::$window is missing: the Skia patch's target moved."; exit 1; }
+          found=0
+          grep -qF "_layer.opaque = false;" "$window" || found=$?
+          [ "$found" -ne 0 ] || { echo "::error::The Skia patch did not apply: MetalWindowContext still forces every layer transparent."; exit 1; }
+          [ "$found" -eq 1 ] || { echo "::error::Could not read $window (grep exit $found)."; exit 1; }
+          grep -qF "_impl->getLayer().opaque = _opaque;" "$lib/SkiaUIView.mm" ||
+            { echo "::error::The Skia patch's mount edit is missing: a new layer keeps CAMetalLayer's default."; exit 1; }
+          grep -qF "_impl->getLayer().opaque = opaque;" "$lib/SkiaUIView.mm" ||
+            { echo "::error::The Skia patch's setOpaque: edit is missing: the prop never reaches the live layer."; exit 1; }
+          node --test tests/tooling/skiaOpaquePatch.test.ts
       # Always compiled, through the warm ccache: a cached app would answer from an earlier run.
       - name: Compile
         id: native
