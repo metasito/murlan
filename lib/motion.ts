@@ -76,9 +76,9 @@ export function repeatTimes(cycle: number, times: number, reverse = false): numb
 
 const WEB = Platform.OS === "web";
 
-const LIFTED = { willChange: "transform, opacity" } as ViewStyle;
-const LAID_DOWN = { willChange: "auto" } as ViewStyle;
-const AS_IT_IS: ViewStyle = {};
+const LIFTED = { willChange: "transform, opacity" };
+const LAID_DOWN = { willChange: "auto" };
+const AS_IT_IS = {};
 const UNPAINTED = { opacity: 0, visibility: "hidden" };
 
 /** `share` in so many even steps, exactly 0 and 1 at its ends: a slow end of a move writes its view at every frame for what nobody sees. */
@@ -117,7 +117,7 @@ export function underway(share: number): boolean {
  * its whole box at the screen's density, and what is painted over it is lifted into another. For a move of ten frames or more. An app's
  * views are pictures already. `web` is a parameter for the tests.
  */
-export function ownLayer(moving: boolean, web?: boolean): ViewStyle {
+export function ownLayer(moving: boolean, web?: boolean): object {
   "worklet";
   if (!(web ?? WEB)) return AS_IT_IS;
   return moving ? LIFTED : LAID_DOWN;
