@@ -485,7 +485,7 @@ times against the zod-slimmed baseline:
 
 With `asyncRoutes` off, granular finds nothing to split (it cuts at async boundaries) and only moves
 Metro's 10 KB runtime out of the entry. With it on, the first load falls to 289 KB and the deferred JS
-rises to 886.6 KB in 94 files, 642 KB over `DEFERRED_BUDGET_BYTES`; `web.output: "single"` writes no
+rises to 886.6 KB in 94 files, 642 KB over the 250,000 bytes `DEFERRED_BUDGET_BYTES` then allowed; `web.output: "single"` writes no
 route manifest, so `index.html` preloads none of the chunks home needs. Runs ranged 1.4 to 3.3 s in
 every arm, FCP and LCP did not move (LCP is 2.98 to 3.02 s in all three), and the medians differ by less
 than a run's own spread. The audit's TBT 2.1-2.7 s to 1.14 s was not reproduced. Reverted; revisit only
