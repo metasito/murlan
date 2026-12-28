@@ -1,8 +1,11 @@
 import type { GameState } from "@/lib/game/gameEngine";
+import type { ProofProps } from "./surface/model";
 
 export interface BenchContext {
   params: Record<string, string | undefined>;
-  showTable(state: GameState | null): Promise<void>;
+  /** `points` sets the match a round's ending pays into: with it the table raises the podium. */
+  showTable(state: GameState | null, points?: Record<string, number>): Promise<void>;
+  showProof?(shot: ProofShot | null): Promise<void>;
   sleep(ms: number): Promise<void>;
   /** Null while the app stayed in front; after it left, waits for it to be back and clears the interruption, so a scenario that pauses and goes on is not recorded as cut. */
   awaitForeground?(): Promise<boolean>;
@@ -15,6 +18,8 @@ export interface BenchContext {
   /** One gallery fixture mounted over the table, or none. */
   showNotice(shot: NoticeShot | null): void;
 }
+
+export type ProofShot = Pick<ProofProps, "way" | "scene">;
 
 export type NoticeShot = { kind: string; fixture: number };
 
