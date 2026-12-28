@@ -1,13 +1,13 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { alpha, createParticles, landingSpawns, LATE, matchPieces, P, pace, PARTICLE_BUDGET, rgb, rimSpawns, spawn, step, STRIDE, type Landed, type Particles } from "../../components/table/particles.ts";
-import { SuitPieces } from "../../lib/tokens.ts";
+import { RimLight, SuitPieces } from "../../lib/tokens.ts";
 import type { ImpactTier } from "../../components/impact.ts";
 import { mulberry32 } from "../support/game.ts";
 
 const DT = 1 / 60;
 const DUST = "#C4E8CE";
-const landed = (tier: ImpactTier, cards = 2): Landed => ({ tier, grade: { height: 0, run: 0, cards, suit: null }, cards, x: 422, y: 175, w: 60 + 30 * (cards - 1), h: 88, from: "left", rim: { x: 138, y: 60, w: 576 } });
+const landed = (tier: ImpactTier, cards = 2): Landed => ({ tier, grade: { height: 0, run: 0, cards, suit: null }, cards, x: 422, y: 175, w: 60 + 30 * (cards - 1), h: 88, from: "left", crowned: null, rim: { x: 138, y: 60, w: 576 } });
 const thrown = (tier: ImpactTier, cards?: number, seed = 1) => landingSpawns(landed(tier, cards), DUST, 1, mulberry32(seed));
 
 function trace(seed: number): number[] {
@@ -173,4 +173,13 @@ test("a royal straight throws pieces of its own suit and gold, more and larger o
   assert.equal(new Set(short.map((p) => p.gold)).size, 2);
   assert.equal(off(12, null).length, 0);
   assert.ok(landingSpawns({ ...landed("royal_straight", 13), grade: { height: 3, run: 3, cards: 13, suit: "hearts" } }, DUST, 1, mulberry32(2)).length <= PARTICLE_BUDGET);
+});
+
+test("a round that ends sends its gold along the rim from whoever has won it, but a bomb that ends it keeps its own light", () => {
+  const rim = (l: Partial<Landed>) => landingSpawns({ ...landed("single"), ...l }, "#fff", 1, () => 0.5).filter((s) => s.shape === "glint");
+  const first = (l: Partial<Landed>) => rim(l).reduce((a, b) => ((b.delay ?? 0) < (a.delay ?? 0) ? b : a));
+  assert.equal(rim({ tier: "single" }).length, 0);
+  assert.ok(rim({ tier: "single", crowned: "right" }).every((s) => s.col === RimLight.gold));
+  assert.ok(first({ tier: "single", crowned: "right" }).x > first({ tier: "single", crowned: "left" }).x);
+  assert.deepEqual(rim({ tier: "bomb", crowned: "right" }), rim({ tier: "bomb" }));
 });

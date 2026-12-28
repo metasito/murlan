@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Easing, ReduceMotion, useAnimatedReaction, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
-import type { PlayForce } from "@/components/impact";
+import { litBy, type PlayForce } from "@/components/impact";
 import type { FlyDirection } from "@/components/seatLayout";
 import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
 import { Motion } from "@/lib/theme";
@@ -63,11 +63,12 @@ export function useShowClock(landing: SharedValue<LandingSignal>, lamps: Lamps, 
     "worklet";
     if (l.catchUp) return;
     const { height } = l.grade;
-    const calm = gentle || soonAfter(l.tier, l.at - brightAt.value);
-    if (showOf(l.tier, height, calm).back) brightAt.set(l.at);
+    const { tier, by } = litBy(l);
+    const calm = gentle || soonAfter(tier, l.at - brightAt.value);
+    if (showOf(tier, height, calm).back) brightAt.set(l.at);
     if (ms.value >= 0) left.set({ light: told.value, atMs: 0 });
-    play.set({ tier: l.tier, height, by: l.from, calm });
-    const { endMs } = showOf(l.tier, height, calm);
+    play.set({ tier, height, by, calm });
+    const { endMs } = showOf(tier, height, calm);
     ms.set(0);
     ms.set(withTiming(endMs, { duration: endMs, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
   });

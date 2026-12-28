@@ -124,6 +124,12 @@ export function landingTier(input: {
   return input.matchOver ? "matchWon" : "roundWon";
 }
 
+/** Whose lamp a landing lights and as what: a round that ends lights whoever has won it, unless the table stopped for the play. */
+export function litBy<Side>(l: { tier: ImpactTier; from: Side; crowned: Side | null }): { tier: ImpactTier; by: Side } {
+  "worklet";
+  return l.crowned === null || isGrandTier(l.tier) ? { tier: l.tier, by: l.from } : { tier: "roundWon", by: l.crowned };
+}
+
 interface TableShake { x: number; y: number; rot: number; scale: number }
 
 /**

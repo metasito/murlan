@@ -38,5 +38,5 @@ export const rolledOf = (f: Falling, rim: Rect): Lights => {
 /** `rim`: null for whom running light troubles. */
 export function landedOf(l: LandingPayload, scale: number, rim: Rect | null): Landed {
   "worklet";
-  return { tier: l.tier, grade: l.grade, cards: l.cards, x: l.x, y: l.y, w: l.span, h: CARD_H(scale * pileScale(l.cards)), from: l.from, rim };
+  return { tier: l.tier, grade: l.grade, cards: l.cards, x: l.x, y: l.y, w: l.span, h: CARD_H(scale * pileScale(l.cards)), from: l.from, crowned: l.crowned, rim };
 }

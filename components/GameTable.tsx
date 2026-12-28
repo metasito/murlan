@@ -828,6 +828,7 @@ export function GameTable({
     roundOver: gameState.roundOver,
     matchOver,
     viewerWon: (matchOver ? matchOutcome : outcome) === "won",
+    winner: players.findIndex((p) => p.id === gameState.finishingOrder[0]),
     layout,
     seating,
     timeline,

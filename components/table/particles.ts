@@ -4,7 +4,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import { BombFx, JokerFx, RimLight, RoyalFx, SuitPieces } from "../../lib/tokens.ts";
-import { dustOf, isBombTier, type ImpactTier } from "../impact.ts";
+import { dustOf, isBombTier, litBy, type ImpactTier } from "../impact.ts";
 import type { FlyDirection } from "../seatLayout.ts";
 import { RIM_ART } from "./clothRect.ts";
 import { rimAt } from "./lampLight.ts";
@@ -186,6 +186,7 @@ export interface Landed {
   w: number;
   h: number;
   from: FlyDirection;
+  crowned: FlyDirection | null;
   /** Where the table's rim lies, null where none of it is to be lit. */
   rim: { x: number; y: number; w: number } | null;
 }
@@ -282,10 +283,16 @@ export function rimSpawns(l: Lights, few: boolean, /** How long its cards take t
   return out;
 }
 
+const rimLights = (l: Landed): Lights => {
+  "worklet";
+  const { tier, by } = litBy(l);
+  return { tier, from: by, grade: l.grade, rim: l.rim };
+};
+
 /** Everything one landing throws, what matters most first: what the cap leaves out is the dust. */
 export function landingSpawns(l: Landed, dust: string, k: number, rng: Rng, few = false): ParticleSpawn[] {
   "worklet";
-  return [...(isBombTier(l.tier) ? bombSpawns(l, k, rng) : l.grade.suit ? royalSpawns(l, l.grade.suit, k, rng) : jokerSpawns(l, k, rng)), ...rimSpawns(l, few), ...dustSpawns(l, dust, k, rng)];
+  return [...(isBombTier(l.tier) ? bombSpawns(l, k, rng) : l.grade.suit ? royalSpawns(l, l.grade.suit, k, rng) : jokerSpawns(l, k, rng)), ...rimSpawns(rimLights(l), few), ...dustSpawns(l, dust, k, rng)];
 }
 
 /** A won match: suit pieces thrown out from `at` as the frame lands there, and more of them coming down over a room `w` wide. */

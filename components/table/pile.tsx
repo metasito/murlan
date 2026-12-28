@@ -545,6 +545,8 @@ export interface PileFlightInput {
    */
   matchOver: boolean;
   viewerWon: boolean;
+  /** The seat first out, -1 before anyone is. */
+  winner: number;
   /** The table's one timeline: a throw's landing sound waits there for the flight's reported contact. */
   timeline: Pick<TableTimeline, "awaitFlight" | "moment" | "holdTurn" | "flightStarted" | "drop" | "inFlight" | "landsAt">;
   playTrickStart: () => void;
@@ -576,6 +578,7 @@ export function usePileFlight({
   roundOver,
   matchOver,
   viewerWon,
+  winner,
   layout,
   seating,
   timeline,
@@ -617,10 +620,10 @@ export function usePileFlight({
   const prevComboKeyRef = useRef<string>("");
   const beatsRef = useRef<{ combo: Combination; by: number } | null>(null);
   const atRestRef = useRef(restored);
-  const closureRef = useRef({ matchOver, viewerWon });
+  const closureRef = useRef({ matchOver, viewerWon, winner });
   const clocks = useRef(new Map<string, FlightClock>());
   useLayoutEffect(() => {
-    closureRef.current = { matchOver, viewerWon };
+    closureRef.current = { matchOver, viewerWon, winner };
     for (const f of flightsRef.current) {
       if (touched.current.has(f.key)) continue;
       clocks.current.get(f.key)?.arm({
@@ -637,7 +640,7 @@ export function usePileFlight({
         }),
       });
     }
-  }, [matchOver, viewerWon]);
+  }, [matchOver, viewerWon, winner]);
 
   useEffect(
     () => () => {
@@ -740,6 +743,7 @@ export function usePileFlight({
     const landing: LandingPayload = {
       by: lastPlayedBy,
       struck: beats && isHighPlay(beats.combo) ? beats.by : -1,
+      crowned: roundOver && closureRef.current.winner >= 0 ? seatDirection(closureRef.current.winner, seating.viewerSeat, seating.players.length) : null,
       from: thrown.dir,
       tier: landingTier({ force, roundOver: roundOver, ...closureRef.current }),
       grade,
