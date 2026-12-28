@@ -378,7 +378,7 @@ function SeatRing({
     transform: [...evenly(pingScale.value)],
   }));
 
-  const { risen, light, named } = useRise(lit, keyScale(scale), side, clock.shown !== null, lamps);
+  const { risen, light, named } = useRise(isActive, mark?.lit === true, keyScale(scale), side, clock.shown !== null, lamps);
 
   const { t } = useTranslation();
   const u = keyScale(scale);
@@ -438,17 +438,18 @@ function SeatRing({
   );
 }
 
-/** The figure on move stands a little higher and nearer than the rest, in the light of the lamp over it. Over a table that lamp alone says when: it stays a moment on a seat's last card, and nobody else may be named meanwhile. */
-function useRise(up: boolean, u: number, side: OpponentSide, /** Its clock stands where its ring would. */ timed: boolean, lamps?: Lamps) {
+/** The figure on move, or marked by an exchange, stands a little higher and nearer than the rest, in the light over it. Over a table the lamp alone says when a turn is on: it stays a moment on a seat's last card, and nobody else may be named meanwhile. No lamp burns for a mark. */
+function useRise(active: boolean, marked: boolean, u: number, side: OpponentSide, /** Its clock stands where its ring would. */ timed: boolean, lamps?: Lamps) {
   const reduceMotion = usePrefersReducedMotion();
+  const up = marked || (active && !lamps);
   const at = useOwnedValue(up ? 1 : 0);
   useEffect(() => {
     at.set(withTiming(up ? 1 : 0, { duration: motionMs("turnLight", reduceMotion), easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never }));
   }, [up, reduceMotion, at]);
-  const stands = lamps?.[side] ?? at;
+  const stands = useDerivedValue(() => Math.max(at.value, lamps ? lamps[side].value : 0));
   const risen = useAnimatedStyle(() => ({ transform: [{ translateY: -RISE * u * stands.value }, ...evenly(1 + NEARER * stands.value)] }));
   const named = useAnimatedStyle(() => ({ opacity: timed ? 0 : stands.value }));
-  const light = useDerivedValue(() => (lamps ? shines(burning(stands.value, lamps.dip.value, lamps.own[side].value), lamps.swell.value) : stands.value));
+  const light = useDerivedValue(() => (lamps ? Math.max(at.value, shines(burning(lamps[side].value, lamps.dip.value, lamps.own[side].value), lamps.swell.value)) : at.value));
   return { risen, light, named };
 }
 
