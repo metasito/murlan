@@ -6,7 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { bootFeedback, haptics, sounds } from './helpers/feedback';
 import { GameTable } from '@/components/GameTable';
 import { cardSpokenName } from '@/lib/cardNames';
-import { STANDING_PASS_MS } from '@/lib/game/turnSchedule';
+import { BOT_THINK_MS, turnSchedule } from '@/lib/game/turnSchedule';
 import { t } from '@/lib/i18n';
 import type { OwnLink } from '@/lib/ownLink';
 import type { Card, Combination, GameState, LastMove, Player } from '@/lib/game/gameEngine';
@@ -155,17 +155,33 @@ describe('a pass that stands until the trick ends', () => {
     expect(pressed()).toBe(true);
     expect(key().props.accessibilityLabel).toBe(t('gameTable.passA11yStanding'));
     expect(screen.getByTestId('btn-passa-stands', hidden)).toBeTruthy();
-    await wait(2 * STANDING_PASS_MS);
+    await wait(2 * BOT_THINK_MS);
     expect(onPass).not.toHaveBeenCalled();
 
     await r.rerender(tableOf(MINE, onPass));
-    await wait(STANDING_PASS_MS - 1);
+    await wait(BOT_THINK_MS - 1);
     expect(onPass).not.toHaveBeenCalled();
     await wait(1);
     expect(onPass.mock.calls).toEqual([[MINE.lastMove]]);
 
     await r.rerender(tableOf({ ...MINE }, onPass));
-    await wait(3 * STANDING_PASS_MS);
+    await wait(3 * BOT_THINK_MS);
+    expect(onPass).toHaveBeenCalledTimes(1);
+    await r.unmount();
+  });
+
+  it('leaves the word on a bomb its time, as a bot does', async () => {
+    const bomb: Combination = { type: 'bomb', cards: (['hearts', 'clubs', 'spades', 'diamonds'] as const).map((suit) => card('9', suit)), strength: 9 };
+    const onPass = jest.fn<() => void>();
+    const r = await render(tableOf(THEIRS, onPass));
+    await pressPassa();
+    const bombed: GameState = { ...MINE, lastPlayedCombination: bomb, lastPlayedBy: 1, lastMove: { seq: 6, kind: 'play', seat: 1 } };
+    await r.rerender(tableOf(bombed, onPass));
+    const slot = turnSchedule(bombed, 'online', () => true);
+    expect(slot?.thinkMs).toBeGreaterThan(BOT_THINK_MS);
+    await wait((slot?.thinkMs ?? 0) - 1);
+    expect(onPass).not.toHaveBeenCalled();
+    await wait(1);
     expect(onPass).toHaveBeenCalledTimes(1);
     await r.unmount();
   });
@@ -180,7 +196,7 @@ describe('a pass that stands until the trick ends', () => {
     const r = await render(tableOf(THEIRS, onPass));
     await pressPassa();
     await r.rerender(tableOf(MINE, onPass));
-    await wait(STANDING_PASS_MS / 2);
+    await wait(BOT_THINK_MS / 2);
     const said = () => screen.getByTestId('table-status', hidden).props.accessibilityLabel;
     expect(said()).not.toContain(t('gameTable.a11yYourTurn'));
 
@@ -188,7 +204,7 @@ describe('a pass that stands until the trick ends', () => {
     await r.rerender(tableOf(MINE, onPass, over));
     await r.rerender(tableOf(MINE, onPass));
     expect(said()).toContain(t('gameTable.a11yYourTurn'));
-    await wait(3 * STANDING_PASS_MS);
+    await wait(3 * BOT_THINK_MS);
     expect(pressed()).toBeFalsy();
     expect(onPass).not.toHaveBeenCalled();
     await r.unmount();
@@ -199,10 +215,10 @@ describe('a pass that stands until the trick ends', () => {
     const r = await render(tableOf(THEIRS, onPass));
     await pressPassa();
     await r.rerender(tableOf(MINE, onPass));
-    await wait(STANDING_PASS_MS - 100);
+    await wait(BOT_THINK_MS - 100);
 
     await r.rerender(tableOf(MINE, onPass, { passHeld: true }));
-    await wait(3 * STANDING_PASS_MS);
+    await wait(3 * BOT_THINK_MS);
     expect(onPass).not.toHaveBeenCalled();
 
     await r.rerender(tableOf(MINE, onPass));
@@ -215,7 +231,7 @@ describe('a pass that stands until the trick ends', () => {
     const r = await render(tableOf(THEIRS, async () => false));
     await pressPassa();
     await r.rerender(tableOf(MINE, async () => false));
-    await wait(STANDING_PASS_MS - 1);
+    await wait(BOT_THINK_MS - 1);
     expect(pressed()).toBe(true);
     await wait(1);
     expect(pressed()).toBeFalsy();
