@@ -231,6 +231,8 @@ function LaidBehind({ children }: { children: ReactNode }) {
 
 /** Every stack's pages: one fades out to the night, and the next in from it. */
 export const SCREENS = { headerShown: false, animation: "fade", contentStyle: { backgroundColor: Colors.backdropFoot } } as const;
+/** The same under reduced motion: the next is simply there. */
+export const STILL_SCREENS = { ...SCREENS, animation: "none" } as const;
 
 /** A navigator's `screenLayout`: every menu through `WindowZoom`. */
 export function zoomedScreen({ route, children }: { route: { name: string }; children: ReactNode }) {

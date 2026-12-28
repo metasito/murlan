@@ -139,7 +139,7 @@ describe('the tray and the settings sheet', () => {
     expect(tray()).toBeNull();
     expect(left()).toBe(0);
     await back();
-    expect(left()).toBe(1);
+    await waitFor(() => expect(left()).toBe(1));
   });
 });
 
