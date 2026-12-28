@@ -185,10 +185,16 @@ function runsOf(ref, workflow) {
 
 function watch(id) {
   console.log(`• Waiting for build ${id} (a native change compiles in ~20 min, anything else ~4)…`);
+  const from = Date.now();
+  const beat = setInterval(() => console.log(`  …still building, ${((Date.now() - from) / 60_000).toFixed(1)} min so far`), 30_000);
   return new Promise((resolve) =>
     spawn("gh", ["run", "watch", String(id), "--exit-status", "--compact", "--interval", "30"], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] }).on(
       "exit",
-      (code) => (code === 0 ? resolve(id) : fail(`Build ${id} failed: gh run view ${id} --log-failed`)),
+      (code) => {
+        clearInterval(beat);
+        if (code === 0) resolve(id);
+        else fail(`Build ${id} failed: gh run view ${id} --log-failed`);
+      },
     ),
   );
 }

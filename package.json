@@ -142,6 +142,7 @@
     "harfbuzzjs": "1.6.4",
     "jest": "^30.5.2",
     "jest-expo": "~58.0.13",
+    "metro-minify-terser": "0.87.1",
     "mpg123-decoder": "^1.0.3",
     "patch-package": "^8.0.0",
     "pino-pretty": "^13.2.0",
