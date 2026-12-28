@@ -7,7 +7,7 @@ import { royalPress } from "@/components/impact";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import type { TableFeltId } from "@/lib/cosmetics";
-import { faded, lightInSteps, useOwnedValue } from "@/lib/motion";
+import { faded, inSteps, useOwnedValue } from "@/lib/motion";
 import type { Suit } from "@/lib/game/gameEngine";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { usePicture } from "@/lib/pictures";
@@ -121,8 +121,8 @@ export function ClothLight({ rim, pile, landing, show, armed, deal, royal }: { r
     webDeps([armed, ready, answer])
   );
   const { clock: dealt, startMs } = deal;
-  const under = useAnimatedStyle(() => faded(lightInSteps(Math.max(reduceMotion ? 0 : show.pile.value, DEAL_BREATH * dealLight(dealt.value - startMs, dealt.value), ready.value))));
-  const round = useAnimatedStyle(() => faded(lightInSteps(Math.max(reduceMotion ? 0 : show.cloth.value, DEAL.cloth * dealLight(dealt.value - startMs, dealt.value)))));
+  const under = useAnimatedStyle(() => faded(inSteps(Math.max(reduceMotion ? 0 : show.pile.value, DEAL_BREATH * dealLight(dealt.value - startMs, dealt.value), ready.value), 100)));
+  const round = useAnimatedStyle(() => faded(inSteps(Math.max(reduceMotion ? 0 : show.cloth.value, DEAL.cloth * dealLight(dealt.value - startMs, dealt.value)), 100)));
   // The suit outlasts its play, whose answer may land over it.
   const [pressed, setPressed] = useState(royal);
   if (royal !== null && royal !== pressed) setPressed(royal);

@@ -49,6 +49,14 @@ it("a figure on move is not left in the dark while its lit picture has not come,
   expect(dark()).toEqual([TableLook.out.waits]);
 });
 
+it("a figure somebody else is on move beside stays in the dark, its lit picture come or not", async () => {
+  await render(<Figure name="besnik" size={64} waits lit={makeMutable(0)} litFrom="left" />);
+  await fail('figure-lit');
+  await pass(20);
+  const tints = screen.root!.queryAll((n) => n.props.tintColor !== undefined).map((n) => StyleSheet.flatten(n.props.style).opacity);
+  expect(tints).toEqual([TableLook.out.waits]);
+});
+
 it('a picture that never comes is asked for three times and no more', async () => {
   await render(<Figure name="besnik" size={64} />);
   const seen = new Set<unknown>();

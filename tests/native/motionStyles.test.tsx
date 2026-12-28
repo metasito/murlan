@@ -45,9 +45,9 @@ describe('inPixels', () => {
 });
 
 describe('lightInSteps', () => {
-  it('is out and full exactly at its ends, and never a thirtieth from where it was between them', () => {
+  it('is out and full exactly at its ends, and never a fortieth from where it was between them', () => {
     expect([lightInSteps(0), lightInSteps(1)]).toEqual([0, 1]);
-    for (let level = 0; level <= 1; level += 0.01) expect(Math.abs(lightInSteps(level) - level)).toBeLessThanOrEqual(1 / 30);
+    for (let level = 0; level <= 1; level += 0.003) expect(Math.abs(lightInSteps(level) - level)).toBeLessThanOrEqual(1 / 40 + 1e-9);
   });
 
   it('leaves a light standing at the level it was given', () => {

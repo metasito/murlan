@@ -87,7 +87,7 @@ export function inSteps(share: number, steps: number): number {
   return Math.round(share * steps) / steps;
 }
 
-/** How a light comes and goes: by twentieths, less than its own quick middle takes at a frame. The levels lights stand at are whole ones. */
+/** How a lamp or a shade comes and goes in a quarter of a second: by twentieths, less than its quick middle takes at a frame. A faint or a slow light wants `inSteps(level, 100)`, or it is seen to jump. */
 export function lightInSteps(level: number): number {
   "worklet";
   return inSteps(level, 20);

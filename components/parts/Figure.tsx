@@ -1,6 +1,7 @@
-import React, { type ComponentProps, type ReactNode } from "react";
+import React, { useState, type ComponentProps, type ReactNode } from "react";
 import { Image, Platform, StyleSheet, Text, View, type ImageStyle, type StyleProp, type ViewStyle } from "react-native";
-import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { Gradient } from "@/components/parts/Gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Eyes, type Mood } from "@/components/parts/Eyes";
@@ -9,6 +10,7 @@ import { a11yHidden } from "@/lib/a11y";
 import { nameInitial } from "@/lib/game/initials";
 import { faded, lightInSteps } from "@/lib/motion";
 import { usePicture } from "@/lib/pictures";
+import { webDeps } from "@/lib/platform";
 import { inTwo, useDecoded, useSharpest } from "@/lib/sharp";
 import { Colors, Font, IconSize, Menu, TableLook } from "@/lib/theme";
 
@@ -152,7 +154,8 @@ export function Figure({
   const litPicture = useSharpest(lit ? LIT[litFrom][who][hat]() : BUST[who][hat](), tall * BUST_IN_MEDALS.w);
   const bustLit = usePicture(litPicture);
   // Whoever is on move waits in the dark too, with their light over it: where that has not come nothing would say it is their turn.
-  const dark = out ? TableLook.out.of : waits && !(lit && bustLit.missing) ? TableLook.out.waits : 0;
+  const unlit = useBurns(lit, bustLit.missing);
+  const dark = out ? TableLook.out.of : waits && !unlit ? TableLook.out.waits : 0;
   const shaded = WEB && dark > 0 ? { filter: darkened(dark) } : undefined;
   const eyes = EYES[who][hat];
   const disc = { inset: -MEDAL.edge * u, borderRadius: size / 2 + MEDAL.edge * u };
@@ -189,6 +192,19 @@ export function Figure({
       {out && tint}
     </View>
   );
+}
+
+/** Whether the lamp over a figure burns, followed only `when` asked. */
+function useBurns(lit: SharedValue<number> | undefined, when: boolean): boolean {
+  const [burns, setBurns] = useState(false);
+  useAnimatedReaction(
+    () => when && lit !== undefined && lit.get() > 0.5,
+    (now, was) => {
+      if (now !== (was ?? false)) scheduleOnRN(setBurns, now);
+    },
+    webDeps([when, lit])
+  );
+  return when && burns;
 }
 
 interface Lit { testID: string; on: SharedValue<number>; /** Out of the trick, which no light hides. */ out: boolean; style: ViewStyle }
