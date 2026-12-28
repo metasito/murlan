@@ -67,12 +67,19 @@ const spoken = (entry: Entry, self: boolean, t: TFn) =>
 
 type Named = { room: number; size: { fontSize: number } };
 
-/** The names of one list in the room a strip has beside its figure, all of one size: a name too long even at the least size is cut, and makes nobody else's smaller. */
+/** The names of one list in the room a strip has beside its figure, all of one size: a name too long even at the least size makes nobody else's smaller, and goes on a second line. */
 function stripNames(names: readonly string[], w: number, text: number): Named {
   const { fixed, letters } = STRIP_TAKES[w < NARROW ? "narrow" : "wide"];
   const room = w - fixed - letters * text;
   const whole = names.filter((name) => nameFits(name, room));
   return { room, size: { fontSize: Math.min(FontSize.md, ...whole.map((name) => nameSet(name, room, FontSize.md, text))) } };
+}
+
+function StripName({ name, named: { room, size }, own }: { name: string; named: Named; own: boolean }) {
+  const text = Math.max(1, useFontScale());
+  const one = nameFits(name, room);
+  const least = nameSet(name, room, FontSize.md, text);
+  return <Text numberOfLines={one ? 1 : 2} style={[styles.name, one ? size : { fontSize: least, lineHeight: least * SAID_LEADING }, own && styles.ink]} {...a11yHidden()} adjustsFontSizeToFit={one} minimumFontScale={TEXT_FIT_MIN_SCALE}>{name}</Text>;
 }
 
 /** How high the line about the player's rating is, which holds all of it. */
@@ -154,7 +161,7 @@ function Mine({ me, rank, name, w, named }: { me: RatingDto; rank?: number; name
   const { t, tn } = useTranslation();
   const { short, spoken: said } = ratingWords(me, t, tn);
   const text = Math.max(1, useFontScale());
-  const { room, size } = named;
+  const { room } = named;
   const close = w < NARROW;
   // Where the line is wider than the name's room it has the rating's too, which then stands beside the name alone.
   const under = !nameFits(short, room / text);
@@ -168,7 +175,7 @@ function Mine({ me, rank, name, w, named }: { me: RatingDto; rank?: number; name
         <Avatar name={name} size={close ? "xs" : "sm"} />
         <View style={styles.named} {...a11yHidden()}>
           <View style={styles.nameRow}>
-            <Text numberOfLines={1} style={[styles.name, styles.ink, size]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{name}</Text>
+            <StripName name={name} named={named} own />
             {told && under && rating}
           </View>
           {told && <Text numberOfLines={1} style={[styles.rounds, styles.ink, { fontSize: nameSet(short, lineRoom, FontSize.sm, text) }]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{short}</Text>}
@@ -266,7 +273,7 @@ export function RankingScreen() {
                 <View style={[styles.told, close && styles.toldClose]} {...a11yGroup(spoken(entry, self, t))}>
                   <Text style={[styles.rank, close && styles.rankClose, scale > 1 && { width: STRIP.place * scale }, self && styles.ink]} {...a11yHidden()}>{entry.rank}</Text>
                   <Avatar name={entry.username} size={close ? "xs" : "sm"} />
-                  <Text numberOfLines={1} style={[styles.name, named.size, self && styles.ink]} {...a11yHidden()} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{entry.username}</Text>
+                  <StripName name={entry.username} named={named} own={self} />
                   <Text style={[styles.rating, close && styles.ratingClose, self && styles.ink]} {...a11yHidden()}>{entry.rating}</Text>
                 </View>
                 {self ? <View style={styles.menuSlot} /> : <PlayerMenu player={{ id: entry.userId, username: entry.username }} />}
