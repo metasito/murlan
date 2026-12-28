@@ -86,7 +86,7 @@ export function FriendsLobbyScreen() {
   ) : null;
 
   return (
-    <RoomScreen>
+    <RoomScreen mode="friends">
       <HubRoom table={table} onTable={setTable} code={code} onCode={type} wrong={wrong} notice={notice} onBack={back} onCreate={create} field={field} onJoin={() => void join()} onWatch={watch} />
     </RoomScreen>
   );

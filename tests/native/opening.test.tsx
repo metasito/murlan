@@ -38,8 +38,9 @@ function screens() {
   );
 }
 
+const { setOpeningStage } = jest.requireActual<typeof import('@/components/openingStage')>('@/components/openingStage');
+
 async function open() {
-  const { setOpeningStage } = jest.requireActual<typeof import('@/components/openingStage')>('@/components/openingStage');
   setOpeningStage('covered');
   return renderApp(screens());
 }
@@ -88,6 +89,26 @@ describe('the opening', () => {
     expect(stage()).toBe('done');
     await wait(600);
     expect(screen.queryByTestId('opening', { includeHiddenElements: true })).toBeNull();
+    await r.unmount();
+  });
+
+  it('ends as home goes, before the next screen is there, and its logo never turns back from its way there', async () => {
+    const event = jest.spyOn(feedback, 'event');
+    const r = await open();
+    await wait(100);
+    await act(async () => film!.onStart());
+    await act(async () => film!.onReveal());
+    expect(film!.mark.get()).toBe(1);
+    await act(async () => setOpeningStage('done'));
+    await wait(150);
+    expect(film!.mark.get()).toBe(0);
+    mockPath = '/lobby';
+    await r.rerender(screens());
+    expect(film!.flies).toBe(true);
+    await wait(400);
+    expect(screen.queryByTestId('opening', { includeHiddenElements: true })).toBeNull();
+    expect(event).not.toHaveBeenCalled();
+    event.mockRestore();
     await r.unmount();
   });
 

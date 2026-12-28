@@ -10,6 +10,7 @@ import { queryClient } from '@/lib/query-client';
 import { clearReactions } from '@/lib/reactions';
 import { en as locale } from '@/locales/en';
 import { aThreePlayed, state } from '../support/game';
+import { setStoredMotion } from './harness/env';
 import { renderApp } from './harness/renderApp';
 import { roundOver, wire } from './harness/wire';
 import { httpRequests, route, unreachable, type HttpReply } from './mocks/http';
@@ -46,7 +47,8 @@ const mount = async (beside: React.ReactNode = null) => {
   await view.socket().deliver('game:state', wire(table, 0), () => {});
 };
 const tray = () => screen.queryByTestId('reaction-panel', hidden);
-const sheet = () => screen.queryByTestId('settings-sheet', hidden);
+/** The sheet in reach: one that is closed is still drawn while it fades. */
+const sheet = () => (screen.queryByTestId('settings-place', hidden)?.props.pointerEvents === 'none' ? null : screen.queryByTestId('settings-sheet', hidden));
 const pressTrayKnob = async () => {
   await fireEvent.press(screen.getByTestId('reaction-trigger', hidden));
 };
@@ -91,6 +93,26 @@ describe('the tray and the settings sheet', () => {
     expect(tray()).toBeNull();
     await pressTrayKnob();
     expect(tray()).toBeTruthy();
+  });
+
+  it('leave no reach to the sheet on its way out, which comes back as the one that was going and is gone once it has faded', async () => {
+    await setStoredMotion('off');
+    await mount();
+    await pressMenuKnob();
+    const going = sheet();
+    const place = () => screen.queryByTestId('settings-place', hidden);
+    // The fade is short enough for a busy machine to run out between two presses.
+    jest.useFakeTimers();
+    await pressMenuKnob();
+    expect(place()?.props).toMatchObject({ pointerEvents: 'none', accessibilityElementsHidden: true });
+    await pressMenuKnob();
+    expect(sheet()).toBe(going);
+    expect(place()?.props).toMatchObject({ pointerEvents: 'box-none', accessibilityElementsHidden: false });
+    await pressMenuKnob();
+    expect(place()).not.toBeNull();
+    await act(async () => void jest.advanceTimersByTime(1000));
+    expect(place()).toBeNull();
+    jest.useRealTimers();
   });
 
   it('leave one layer for one Escape', async () => {

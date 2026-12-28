@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
 import { activate } from './tapHelpers';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -125,6 +125,7 @@ describe('the legal plays of a hand', () => {
     await r.rerender(table(onPile({ lastPlayedCombination: JACKS })));
 
     expect(passaLine()).toBe(2 * plain);
+    expect(within(screen.getByTestId('your-turn', { includeHiddenElements: true })).getByText(t('gameTable.nothingToPlay'), { includeHiddenElements: true })).toBeTruthy();
     await r.unmount();
   });
 

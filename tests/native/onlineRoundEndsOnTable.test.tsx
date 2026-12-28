@@ -9,6 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setMotionPreference } from '@/lib/accessibility';
 import { SETTINGS_KEY } from '@/lib/storageKeys';
 import type { GameState, Player } from '@/lib/game/gameEngine';
+import { Hold } from '@/lib/tokens';
 import { ROUND_BACK, roundEndingOnsets } from '@/lib/timeline/roundEnding';
 import { t } from '@/lib/i18n';
 import { positionLabel } from '@/lib/placement';
@@ -109,6 +110,57 @@ describe('a round ending online', () => {
       await advance(50);
     }
     expect(place(4)).toBeGreaterThan(0);
+    await view.unmount();
+  });
+
+  it('strikes each new medal once, by name, after the podium has landed, and lets the vote go on', async () => {
+    const view = await mount(screenNow());
+    const unlocks = (...achievementIds: string[]) => view.socket().deliver('game:achievements_unlocked', { achievementIds });
+    const struck = () => screen.queryAllByTestId('medal-won', HIDDEN).length;
+    const name = () => screen.queryByTestId('medal-won-name', HIDDEN)?.props.children;
+    const spoken = () => screen.getByTestId('medals-won-status', HIDDEN).props.accessibilityLabel;
+    const all = `${t('gameTable.medalsWon_other', { count: 2 })}: ${t('achievements.firstWin.name')}, ${t('achievements.purist.name')}`;
+    await unlocks('first_win', 'a_goal_of_tomorrow', 'purist');
+    await advance(close - 100);
+    expect(struck()).toBe(0);
+    expect(spoken()).toBe('');
+
+    await advance(200);
+    await advance(1);
+    expect([struck(), name()]).toEqual([1, t('achievements.firstWin.name')]);
+    expect(spoken()).toBe(all);
+    expect(voteShown()).toBe(true);
+    await fireEvent.press(voteButton()!);
+    expect(view.socket().sentAs('game:rematch_vote')).toHaveLength(1);
+    await advance(Hold.reveal);
+    expect([struck(), name()]).toEqual([2, t('achievements.purist.name')]);
+
+    // A rejoin at the results is told the same again.
+    await sends(view, ENDED);
+    await scores(view, ENDED, POINTS);
+    await unlocks('first_win', 'purist');
+    await advance(Hold.reveal * 2);
+    expect([struck(), name()]).toEqual([2, t('achievements.purist.name')]);
+
+    await sends(view, DEALT);
+    await advance(settled);
+    await sends(view, ENDED);
+    await scores(view, ENDED, POINTS);
+    await advance(close + settled);
+    await advance(1);
+    expect(podiumUp()).toBe(true);
+    expect(struck()).toBe(0);
+    await view.unmount();
+  });
+
+  it('strikes a medal beside the board of a match it ended', async () => {
+    const view = await mount(screenNow(), { points: null });
+    await view.socket().deliver('game:round_over', roundOver(ENDED, POINTS, { totals: TOTALS, matchOver: true, matchWinnerIds: ['player_0'] }));
+    await view.socket().deliver('game:achievements_unlocked', { achievementIds: ['match_champion'] });
+    await advance(5_000);
+    await advance(1);
+    expect(overlayLeave()).not.toBeNull();
+    expect(screen.getByTestId('medal-won-name', HIDDEN).props.children).toBe(t('achievements.matchChampion.name'));
     await view.unmount();
   });
 

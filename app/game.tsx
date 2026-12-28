@@ -130,6 +130,7 @@ export default function GameScreen() {
       turnTimer={driver.turnTimer}
       ownClock
       autoPassed={driver.autoPassed}
+      passHeld={driver.held}
       exchangeAnnouncement={{
         visible: exchangeAnnouncing,
         data: exchangeAnnounceData,

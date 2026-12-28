@@ -31,7 +31,9 @@ const subscribe = (fn: () => void) => {
 const read = () => now;
 
 export const useOpening = (): Opening => useSyncExternalStore(subscribe, read, read);
-export const setOpeningStage = (stage: OpeningStage): void => set({ stage });
+export const setOpeningStage = (stage: OpeningStage): void => {
+  if (now.stage !== stage) set({ stage });
+};
 export const setOpeningRoom = (room: HomeMode): void => {
   if (now.room !== room) set({ room });
 };

@@ -5,12 +5,13 @@ import { Motion } from "@/lib/theme";
 import { evenly } from "@/lib/evenly";
 
 /** Under the finger: down at once, back up with a spring. `travel` is how far down, in points. */
-export function useSink(travel: number, shrink = 0) {
+export function useSink(travel: number, shrink = 0, down = false) {
   const reduceMotion = usePrefersReducedMotion();
   const press = useOwnedValue(0);
-  const sunk = useAnimatedStyle(() => ({
-    transform: [{ translateY: press.get() * travel }, ...evenly(1 - press.get() * shrink)],
-  }));
+  const sunk = useAnimatedStyle(() => {
+    const at = down ? 1 : press.get();
+    return { transform: [{ translateY: at * travel }, ...evenly(1 - at * shrink)] };
+  });
   return {
     sunk,
     sink: {

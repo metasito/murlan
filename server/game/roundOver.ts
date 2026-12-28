@@ -10,7 +10,7 @@ import { clearEndMatchVotes, restartAway } from "./seatLedger.ts";
 import { replaySeatsOf } from "./replayShape.ts";
 import { firstTargetFor } from "../../lib/game/gameEngine.ts";
 import { activeGames } from "./gameRoom.ts";
-import { isTransientDbError, type CommittedRatings } from "./roundResults.ts";
+import { isTransientDbError, type CommittedRatings, type UnlockedAchievements } from "./roundResults.ts";
 import type { RoundOverPayload } from "../../shared/protocol.ts";
 import type { PendingResult, RoundOutcome } from "../../shared/persistedEnvelope.ts";
 import { track } from "../shared/inFlight.ts";
@@ -38,7 +38,7 @@ export interface RoundOverWriters {
 /** `held: false`: this process no longer owns the table, and committed nothing more. */
 export interface AppliedResults {
   /** `ratings` is null for a round found already applied, whose ratings this process never saw. */
-  applied: { entry: PendingResult; ratings: CommittedRatings | null }[];
+  applied: { entry: PendingResult; ratings: CommittedRatings | null; unlocked?: UnlockedAchievements }[];
   held: boolean;
   failure?: unknown;
 }
@@ -153,9 +153,11 @@ let failedCommits = 0;
 export async function settleRoundResults(rt: TableRuntime, game: OnlineGameState): Promise<void> {
   const { roomId } = game;
   const { applied, held, failure } = await rt.writers.applyPendingResults(roomId, game);
-  for (const { entry, ratings } of applied) {
+  for (const { entry, ratings, unlocked } of applied) {
     if (ratings) foldRatings(game, entry.round, ratings.ratingDeltas);
     if (game.roundOverDue === entry.round) announce(rt, game, entry.outcome, ratings);
+    // Whichever round the table is on by now: a commit that landed on a retry is the only one that names them.
+    tellUnlocked(rt, game, unlocked ?? {});
   }
   if (!held) return;
   if (failure === undefined) {
@@ -228,6 +230,14 @@ function announce(rt: TableRuntime, game: OnlineGameState, outcome: RoundOutcome
   // Kept so `announceRejoin` can hand this round's scores to a client that
   // rejoins after everyone still in the room has already been sent them.
   game.lastRoundOverPayload = over;
+}
+
+/** Each player their own, and nobody else's. Kept for a rejoin until the next deal, as the round's own payload is. */
+function tellUnlocked(rt: TableRuntime, game: OnlineGameState, unlocked: UnlockedAchievements): void {
+  for (const [userId, achievementIds] of Object.entries(unlocked)) {
+    game.unlocked = { ...game.unlocked, [userId]: [...(game.unlocked?.[userId] ?? []), ...achievementIds] };
+    rt.out.user(userId).emit("game:achievements_unlocked", { achievementIds });
+  }
 }
 
 /** A round that records nothing: its status and its row, through the chain. */
