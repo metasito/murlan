@@ -425,7 +425,7 @@ builds web + server on the manifest's Node; the image holds only what
 
 The image carries V8's compiled code for every module the server loads (`NODE_COMPILE_CACHE`, about
 150 ms of CPU less at boot), and the server's packages are a layer of their own, unchanged by a
-release that changes no dependency.
+release that changes no dependency if the builder kept its cache; a fresh builder makes it anew.
 
 `scripts/assemble-server.mjs <dir>` makes the same directory for a file host. Neither
 holds a checkout, so `/api/admin/version`'s `commit` reads `unknown`: tag the image with

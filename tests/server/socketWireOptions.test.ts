@@ -15,3 +15,7 @@ test("a link that dies as a turn begins is noticed before the turn is played for
   const noticedWithin = SOCKET_WIRE_OPTIONS.pingInterval + SOCKET_WIRE_OPTIONS.pingTimeout;
   assert.ok(noticedWithin < afkTimeoutMs(), `a dead link goes unnoticed for ${noticedWithin} ms of a ${afkTimeoutMs()} ms turn`);
 });
+
+test("a phone that stalls for twelve seconds keeps its link", () => {
+  assert.ok(SOCKET_WIRE_OPTIONS.pingTimeout > 12_000, `a link is given up after ${SOCKET_WIRE_OPTIONS.pingTimeout} ms without an answer`);
+});
