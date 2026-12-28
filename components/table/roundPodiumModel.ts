@@ -28,7 +28,6 @@ export const PODIUM = {
   total: 14,
   /** Between a plate and the key that takes the table on. */
   key: 12,
-  note: 26,
   /** Kept free inside the cloth's edge. */
   edge: { x: 24, y: 8 },
 } as const;
@@ -46,13 +45,14 @@ export interface PodiumPlace {
   stands: PodiumStand[][];
   /** Each group's name and points. */
   plates: Rect[];
-  /** What the table says meanwhile. */
+  /** What the table says meanwhile: in the head row, or where that is too narrow for it, over the players. */
   note: Rect;
+  noteUnder: Rect;
 }
 
 /** On `cloth`, inside the table's rim. `groups` are how many stand together, in the order the round was finished; the first of the first is its winner. Without the key that takes the table on, not `keyed`, all of the cloth is theirs. */
-export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furniture" | "corners" | "buttons">, cloth: Rect, groups: readonly number[], noteFrom: number, keyed = true): PodiumPlace {
-  const { window, frame, furniture, corners, buttons } = layout;
+export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furniture" | "corners" | "buttons" | "topRow">, cloth: Rect, groups: readonly number[], noteFrom: number, keyed = true): PodiumPlace {
+  const { window, frame, furniture, corners, buttons, topRow } = layout;
   const P = PODIUM;
   const widthOf = (group: number, at: number) => P.frame * (group === 0 && at === 0 ? P.lead : 1);
   const teams = groups.some((n) => n > 1);
@@ -97,11 +97,15 @@ export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furn
     return group;
   });
   const half = Math.min(mid - noteFrom, (corners.reactions?.x ?? window.width - frame.tableRight) - mid) - CLEAR.apart * furniture;
+  const glass = Math.min(mid - frame.leftPad, window.width - frame.rightPad - mid) - CLEAR.edge;
+  const rowFoot = topRow.y + topRow.h + CLEAR.apart * furniture;
+  const heads = Math.min(...stands.flat().map((s) => s.frame.y - s.frame.w * P.hat)) - CLEAR.apart * furniture;
   return {
     unit,
     stands,
     plates,
-    note: { x: mid - half, y: frame.tableTop, w: 2 * half, h: P.note * furniture },
+    note: { x: mid - half, y: topRow.y, w: 2 * half, h: topRow.h },
+    noteUnder: { x: mid - glass, y: rowFoot, w: 2 * glass, h: heads - rowFoot },
   };
 }
 

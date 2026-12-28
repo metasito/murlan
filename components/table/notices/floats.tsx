@@ -1,16 +1,19 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { StyleSheet, View } from "react-native";
+import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
+import { PixelRatio, StyleSheet, View } from "react-native";
 import { Layer } from "@/lib/theme";
 import { A11yStatus, a11yHidden } from "@/lib/a11y";
 import { NoticeDot, NoticeText, TableNotice } from "../TableNotice";
 import { NoticeIcon } from "../noticeIcon";
 import type { Rect } from "@/components/tableLayout";
-import { mockupPx, tableNoteKind } from "../noticeModel";
+import { useTranslation } from "@/lib/i18n";
+import { mockupPx } from "../noticeModel";
+import { AFTER_TITLE, setNote, type NoteSet } from "../noteSet";
 import { notificationGlyph } from "@/components/notificationGlyph";
 import { refusalMs, refuses, type Float, type FloatNote } from "../floatModel";
 import type { SelectionStore } from "../selection";
 
 export type { Float };
+type NoteRooms = readonly [Rect, ...Rect[]];
 
 /** Any width past the widest float, G2's toast: the slot only centres it. */
 const FLOAT_SLOT = 440;
@@ -58,44 +61,50 @@ export function ErrorToast({ text, scale }: { text: string; scale: number }) {
   );
 }
 
-/**
- * A notification the table says itself, where no seat is: its type's glyph, its title, its words. `strip` is
- * the room it is given, which picks title over words or one row.
- */
+/** A notification the table says itself, where no seat is: its type's glyph, its title, its words, set as `setNote` finds them room. */
 export function TableNoteFloat({
   note,
-  text,
+  set: { kind, room, lines, fontSize, lineHeight },
   scale,
-  strip,
   onGone,
 }: {
   note: FloatNote;
-  text: string;
+  set: NoteSet;
   scale: number;
-  strip: { w: number; h: number };
   onGone?: () => void;
 }) {
-  const { title } = note;
-  const tone = note.type === "game_error" ? "bad" : "neutral";
-  const glyph = <NoticeIcon name={notificationGlyph(note.type)} />;
-  if (tableNoteKind(strip.h, scale) === "tableNoteRow")
-    return (
-      <TableNotice kind="tableNoteRow" tone={tone} scale={scale} hold={note.hold} room={strip.w} onGone={onGone}>
-        {glyph}
-        <NoticeText>
-          {title !== null && <NoticeText strong>{`${title}  `}</NoticeText>}
-          {text}
-        </NoticeText>
-      </TableNotice>
-    );
+  const size = kind === "tableNoteRow" ? { fontSize, lineHeight } : undefined;
   return (
-    <TableNotice kind="tableNote" tone={tone} scale={scale} hold={note.hold} room={strip.w} onGone={onGone}>
-      {glyph}
+    <TableNotice kind={kind} tone={note.type === "game_error" ? "bad" : "neutral"} scale={scale} hold={note.hold} room={room.w} onGone={onGone}>
+      <NoticeIcon name={notificationGlyph(note.type)} />
       <View style={styles.lines}>
-        {title !== null && <NoticeText strong>{title}</NoticeText>}
-        <NoticeText>{text}</NoticeText>
+        {size
+          ? lines.map(({ title, text }) => (
+              <NoticeText key={text} size={size}>
+                {title !== null && <NoticeText strong size={size}>{text ? title + AFTER_TITLE : title}</NoticeText>}
+                {text}
+              </NoticeText>
+            ))
+          : lines.map(({ title, text }) => (
+              <Fragment key={text}>
+                {title !== null && <NoticeText strong>{title}</NoticeText>}
+                <NoticeText>{text}</NoticeText>
+              </Fragment>
+            ))}
       </View>
     </TableNotice>
+  );
+}
+
+function Note({ float, rooms, scale, onGone }: { float: Float & { note: FloatNote }; rooms: NoteRooms; scale: number; onGone?: () => void }) {
+  const { locale } = useTranslation();
+  const { text, note } = float;
+  const set = setNote({ title: note.title, text }, rooms, scale, locale, PixelRatio.getFontScale());
+  const { x, y, w, h } = set.room;
+  return (
+    <View pointerEvents="none" {...a11yHidden()} style={[styles.between, { left: x, width: w, top: y, height: h }]}>
+      <TableNoteFloat note={note} set={set} scale={scale} onGone={onGone} />
+    </View>
   );
 }
 
@@ -110,6 +119,7 @@ export function FloatSlot({
   refusal,
   choice,
   between,
+  hushed = false,
   onNoteGone,
   onSaid,
   scale,
@@ -121,8 +131,10 @@ export function FloatSlot({
   refusal: Rect | null;
   /** The viewer's chosen cards. */
   choice: Choice;
-  /** The room a note centres in: `TableLayout.noteRoom`. */
-  between: { x: number; y: number; w: number; h: number };
+  /** The rooms a note may centre in, the first that holds it before the next: `TableLayout.noteRoom`, or the podium's. */
+  between: NoteRooms;
+  /** The standings are open over a note's rooms: it goes, and is read from its start once they close. */
+  hushed?: boolean;
   /** The note has faded out, so the notification it says is done with. */
   onNoteGone?: () => void;
   /** The refusal has gone. */
@@ -131,24 +143,16 @@ export function FloatSlot({
   veiled: boolean;
 }) {
   const slot = mockupPx(FLOAT_SLOT, scale);
-  const place =
-    float?.kind === "note"
-      ? [styles.between, { left: between.x, width: between.w, top: between.y, height: between.h }]
-      : [styles.slot, float?.kind === "toast" && styles.overBoard, { width: slot, left: at.x - slot / 2, top: at.y }];
+  const { note } = float ?? {};
   const spoken = float?.note?.title ? `${float.note.title}. ${float.text}` : (float?.text ?? "");
   return (
     <>
       <A11yStatus testID="float-status" label={float?.live ? spoken : ""} veiled={veiled} nonce={float?.id} />
       {float && refusal && refuses(float) && <Refusal key={float.id} text={float.text} scale={scale} place={refusal} choice={choice} onGone={onSaid} />}
-      {float && float.kind !== "reject" && !float.over && (
-        <View pointerEvents="none" {...a11yHidden()} style={place}>
-          {float.kind === "toast" ? (
-            <ErrorToast key={float.id} text={float.text} scale={scale} />
-          ) : float.note ? (
-            <TableNoteFloat key={float.id} note={float.note} text={float.text} scale={scale} strip={between} onGone={onNoteGone} />
-          ) : (
-            <PassFloat key={float.id} text={float.text} scale={scale} />
-          )}
+      {float && note && !float.over && !hushed && <Note key={float.id} float={{ ...float, note }} rooms={between} scale={scale} onGone={onNoteGone} />}
+      {float && float.kind !== "reject" && !note && !float.over && (
+        <View pointerEvents="none" {...a11yHidden()} style={[styles.slot, float.kind === "toast" && styles.overBoard, { width: slot, left: at.x - slot / 2, top: at.y }]}>
+          {float.kind === "toast" ? <ErrorToast key={float.id} text={float.text} scale={scale} /> : <PassFloat key={float.id} text={float.text} scale={scale} />}
         </View>
       )}
     </>

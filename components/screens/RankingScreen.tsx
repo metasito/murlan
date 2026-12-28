@@ -36,17 +36,21 @@ import { Colors, Enamel, Font, FontSize, Radius, Spacing, TOUCH_TARGET_MIN, Type
 import type { LeaderboardEntryDto, RatingDto } from "@/shared/http";
 
 /** Beside the list the podium has this share of the page, and more where its names need it and the list has its least to spare. */
-const PODIUM_W = { share: 0.42, names: 334, listLeast: 214 };
+const PODIUM_W = { share: 0.42, roomy: 0.56, names: 334, listLeast: 214 };
+/** A page taller than this has more room than its list needs: the podium takes more of it. */
+const ROOMY = 400;
 /** How the three stand: the second to the left of the first, the third to the right. */
 const STAND = [1, 0, 2] as const;
 /** The step under each, and the medal set in it. */
 const STEPS = [{ h: 82, medal: 34 }, { h: 68, medal: 30 }, { h: 58, medal: 26 }] as const;
 const NAME_H = UNDER_FRAME.gap + UNDER_FRAME.name * UNDER_FRAME.leading;
 const NAME_OUT = Spacing.xxs;
+/** How much higher a step gets where its room is left over, and from where on its medal is larger with it. */
+const GROWN = { most: 1.6, medalFrom: 1.3, medal: 1.3 };
 /** A figure's hat stands this much of its frame's width out of it. */
 const HAT = 0.1;
 /** Of its column a frame takes this much, and the first's no more than this. */
-const FACE = { share: 0.92, most: 132, least: 40 };
+const FACE = { share: 0.92, most: 150, least: 40 };
 /** How many strips are drawn at first, and how many more each time their end comes near. */
 const DRAWN = 16;
 /** Upright, what the list keeps under the podium. */
@@ -88,19 +92,21 @@ function saidH(words: string, w: number, text: number, least: number): number {
   return Math.max(least, Math.ceil(nameWidth(words, FontSize.sm * text) / room) * FontSize.sm * SAID_LEADING * text + 2 * Spacing.sm);
 }
 
-/** How wide a frame the podium has room for, and how high it is with that. */
-function podiumSize(w: number, h: number, text: number): { column: number; face: number; tall: number } {
+/** How wide a frame the podium has room for, and how high it is with that; where it `fills` its room the steps take what is left over, up to a height a step still has. */
+function podiumSize(w: number, h: number, text: number, fills: boolean): { column: number; face: number; tall: number; steps: number } {
   const column = (w - (STAND.length - 1) * Spacing.sm) / STAND.length;
   const under = (STEPS[0].h + NAME_H) * text;
   const face = Math.max(FACE.least, Math.min(FACE.most, column * FACE.share, (h - under) / (FRAME_TALL + HAT)));
-  return { column, face, tall: face * (FRAME_TALL + HAT) + under };
+  const tall = face * (FRAME_TALL + HAT) + under;
+  return { column, face, tall, steps: fills ? Math.min(GROWN.most * text, text + Math.max(0, h - tall) / STEPS[0].h) : text };
 }
 
 /** The first three, each on their step with their medal and their rating; a place nobody has yet shows its suit. */
-function Podium({ entries, selfId, size: { column, face } }: { entries: readonly Entry[]; selfId?: string; size: ReturnType<typeof podiumSize> }) {
+function Podium({ entries, selfId, size: { column, face, steps } }: { entries: readonly Entry[]; selfId?: string; size: ReturnType<typeof podiumSize> }) {
   const { t } = useTranslation();
   const text = useTextRoom();
   const nameW = column + 2 * NAME_OUT;
+  const grown = steps > GROWN.medalFrom * text;
   return (
     <View testID="ladder-podium" style={styles.podium}>
       {STAND.map((place) => {
@@ -120,9 +126,9 @@ function Podium({ entries, selfId, size: { column, face } }: { entries: readonly
             ) : (
               <View style={{ paddingBottom: NAME_H * text }}><FreePlace w={face} seat={place} /></View>
             )}
-            <Slab of={self ? "ivory" : "slab"} style={[styles.step, { width: column, height: step.h * text }]}>
+            <Slab of={self ? "ivory" : "slab"} style={[styles.step, grown && styles.stepGrown, { width: column, height: step.h * steps }]}>
               <View style={styles.framed} {...(entry ? a11yGroup(spoken(entry, self, t)) : a11yHidden())}>
-                <PlaceMedal metal={podiumMetal(place + 1)!} size={step.medal}>{String(place + 1)}</PlaceMedal>
+                <PlaceMedal metal={podiumMetal(place + 1)!} size={grown ? step.medal * GROWN.medal : step.medal}>{String(place + 1)}</PlaceMedal>
                 {entry && <Text style={[styles.rating, styles.podiumRating, self && styles.ink]} {...a11yHidden()}>{entry.rating}</Text>}
               </View>
             </Slab>
@@ -230,7 +236,7 @@ export function RankingScreen() {
       };
   const { lying, across, h: pageH } = usePage();
   const h = lying ? pageH - LIP : pageH - HEADER_TABS_H;
-  const podiumW = lying ? Math.max(across * PODIUM_W.share, Math.min(PODIUM_W.names, across - ASIDE_GAP - PODIUM_W.listLeast)) : across;
+  const podiumW = lying ? Math.max(across * (pageH > ROOMY ? PODIUM_W.roomy : PODIUM_W.share), Math.min(PODIUM_W.names, across - ASIDE_GAP - PODIUM_W.listLeast)) : across;
   const w = lying ? across - podiumW - ASIDE_GAP : across;
   const place = board.findIndex((entry) => entry.userId === user?.id);
   const onPodium = place >= 0 && place < STAND.length;
@@ -238,7 +244,7 @@ export function RankingScreen() {
   const named = stripNames([...rest.map((entry) => entry.username), ...(user && !onPodium ? [user.username] : [])], w, scale);
   const mine = me && user && !onPodium ? <Mine me={me} rank={board[place]?.rank} name={user.username} w={w} named={named} /> : null;
   const underH = me && onPodium ? saidH(ratingWords(me, t, tn).rounds, w, text, stripH) + Spacing.sm : 0;
-  const podium = podiumSize(podiumW, lying ? h : h - underH - Spacing.md - LIST_LEAST * (stripH + Spacing.sm), text);
+  const podium = podiumSize(podiumW, lying ? h : h - underH - Spacing.md - LIST_LEAST * (stripH + Spacing.sm), text, lying);
   const own = place - STAND.length;
   const [drawn, setDrawn] = useState(DRAWN);
   const close = w < NARROW;
@@ -322,7 +328,7 @@ export function RankingScreen() {
           </OneCard>
         </View>
       ) : (
-        <View testID={`ladder-rows-${scope}`} style={lying && [styles.middle, { height: h }]}>
+        <View testID={`ladder-rows-${scope}`} style={lying && [styles.toFoot, { height: h }]}>
           <View style={lying ? styles.beside : styles.under}>
             <Podium entries={board.slice(0, STAND.length)} selfId={user?.id} size={podium} />
             <View testID="ladder-board" style={[styles.board, { width: w }, !lying && styles.fills]}>
@@ -341,6 +347,7 @@ export function RankingScreen() {
 const styles = StyleSheet.create({
   beside: { flexDirection: "row", alignItems: "flex-end", gap: ASIDE_GAP },
   middle: { justifyContent: "center" },
+  toFoot: { justifyContent: "flex-end" },
   under: { gap: Spacing.md },
   board: { gap: Spacing.sm },
   fills: { flexShrink: 1 },
@@ -348,6 +355,7 @@ const styles = StyleSheet.create({
   framed: { alignItems: "center" },
   podiumName: { marginHorizontal: -NAME_OUT, paddingTop: UNDER_FRAME.gap },
   step: { justifyContent: "center", borderBottomLeftRadius: Radius.sm, borderBottomRightRadius: Radius.sm },
+  stepGrown: { justifyContent: "flex-start", paddingTop: Spacing.cosy },
   podiumRating: { fontSize: FontSize.lg, minWidth: 0, textAlign: "center" },
   strip: { paddingRight: STRIP.end, gap: Spacing.xs },
   told: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.sm },

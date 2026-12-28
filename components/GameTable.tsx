@@ -1328,6 +1328,9 @@ export function GameTable({
           </A11yVeil>
         </Animated.View>
 
+        {/* Before the score in the tree, on its layer: the open standings lie over the players. */}
+        {podium && <RoundPodium podium={podium} seats={layout.seats} watched={watched?.at} clock={roundEnding.clock} veil={behindVeil} />}
+
         {pillStandings && matchScore && (pillDrawn || roomUp) && (
           <Animated.View {...behindVeil} testID="score-pill-layer" pointerEvents="box-none" style={[styles.pillLayer, greyStyle, standing]}>
             {pillDrawn && (
@@ -1399,8 +1402,6 @@ export function GameTable({
           />
         )}
 
-        {podium && <RoundPodium podium={podium} seats={layout.seats} watched={watched?.at} clock={roundEnding.clock} veil={behindVeil} />}
-
         {resultOnTable && !spectating && (
           <View {...behindVeil} pointerEvents="box-none" style={[styles.voteSpot, styles.resultSpot, { left: layout.buttons.gioca.x, top: layout.buttons.gioca.y }]}>
             <A11yVeil veil={behindVeil}>
@@ -1425,7 +1426,8 @@ export function GameTable({
           at={{ x: anchors.pile.x, y: layout.floatTop }}
           refusal={pileOpen && refused === null ? layout.refusal : null}
           choice={shownSelection}
-          between={podiumNow ? podiumNow.note : layout.noteRoom[stage]}
+          between={podiumNow ? [podiumNow.note, podiumNow.noteUnder] : [layout.noteRoom[stage]]}
+          hushed={scoreOpen && podiumNow !== null}
           onNoteGone={noteGone}
           onSaid={said}
           scale={scale}
