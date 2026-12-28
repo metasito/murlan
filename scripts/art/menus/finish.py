@@ -237,7 +237,7 @@ def words():
     for name in names:
         im = raw(name)
         im = im if name.startswith("run") else im.crop(seen(im))
-        tall = 320 if name.startswith("won") else 156 if name[:-1] in ("run_it", "run_en", "run_sq") else 312
+        tall = 320 if name.startswith("won") else 156 if name[:-1] in ("run_it", "run_en", "run_sq") else 192 if name.startswith("run") else 312
         keep(im.resize((1724 if name == "royal_en" else round(im.width * tall / im.height / 2) * 2, tall), Image.LANCZOS), "table/" + name, 78, alpha_quality=80)
 
 
