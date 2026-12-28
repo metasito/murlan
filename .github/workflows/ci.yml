@@ -742,6 +742,7 @@ jobs:
           list=$(find android node_modules/expo/android -name ExpoModulesPackageList.kt 2>/dev/null | head -1)
           [ -n "$list" ] || { echo "::error::No ExpoModulesPackageList.kt was generated."; exit 1; }
           grep -q "MurlanDiagnosticsModule" "$list"
+          grep -q "MurlanRNPatchesPackage" "$list" || { echo "::error::Nothing asks for more than 60 Hz: Android 15 holds a game there."; exit 1; }
           if grep -qE "expo\.modules\.(audio|haptics)\." "$list"; then echo "::error::expo-audio or expo-haptics is still registered."; exit 1; fi
 
   ios-build:
@@ -773,6 +774,8 @@ jobs:
         uses: ./.github/actions/ios-app
         with:
           mode: compile
+      - name: An EAS build compiles the libraries this repository flags or patches
+        run: ruby tools/ci/easPods.rb
       - name: The audio library's downloads are off
         run: |
           grep -qF "ENV['DISABLE_AUDIOAPI_FFMPEG'] = '1'" ios/Podfile
