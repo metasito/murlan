@@ -21,6 +21,9 @@ the only place that creates or tears down a socket. Nothing else is allowed to c
    ticket — the two paths server/CLAUDE.md's ticket-auth rule allows. Rejected connections get
    `next(new Error("Not authenticated"))`, or `AUTH_UNAVAILABLE` when the check itself failed.
 
+**Heartbeat:** the server pings each socket and closes one that does not answer, inside a turn
+(`SOCKET_WIRE_OPTIONS`, `server/socket/socket.ts`; `docs/DISCONNECT-POLICY.md` §2).
+
 **Single session per account:** a second connection for the same user evicts the first
 rather than the two coexisting. The older socket receives `SESSION_REPLACED` over the
 `socket:error` path and disconnects itself — `SocketProvider`'s retry loop

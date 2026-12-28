@@ -60,9 +60,11 @@ const HANDSHAKES_PER_MINUTE = 60;
 const HANDSHAKE_WINDOW_MS = 60_000;
 
 /**
- * The wire bounds, named so a test holds them: no per-message deflate
- * (docs/BACKEND-HARNESS.md § perMessageDeflate — measured candidate only,
- * never a default), and a 16 KiB inbound cap. The largest legitimate
+ * The wire bounds, named so a test holds them: no per-message deflate,
+ * which fails its load run (docs/BACKEND-HARNESS.md § perMessageDeflate); a
+ * heartbeat inside one turn (docs/DISCONNECT-POLICY.md § 2), where a dead
+ * link is found within interval + timeout and a slow one survives any stall
+ * shorter than the timeout; and a 16 KiB inbound cap. The largest legitimate
  * intent is a play of 14 card ids (shared/socketSchemas.ts), two orders
  * under the cap; Socket.IO's 100 KB default only sizes what a hostile
  * socket may make each queued intent hold (socketSafety.ts).
@@ -70,6 +72,8 @@ const HANDSHAKE_WINDOW_MS = 60_000;
 export const SOCKET_WIRE_OPTIONS = {
   perMessageDeflate: false,
   maxHttpBufferSize: 16_384,
+  pingInterval: 10_000,
+  pingTimeout: 15_000,
 } as const;
 
 

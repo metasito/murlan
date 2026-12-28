@@ -412,6 +412,20 @@ builds web + server on the manifest's Node; the image holds only what
 - **The SIGTERM grace**, `deploy/runtime.json`'s `sigtermGraceMs`: Docker's own default is 10 s, too
   short for the table hand-off (`docker run --stop-timeout 12`).
 - **The probes** (§ Health and metrics): the image's `HEALTHCHECK` asks `/health/live` only.
+- **512 MB of memory at least.** Node takes its heap limit from the container's: about half, 268 MB
+  under 512 MB, which leaves room for the 180–220 MB the process holds outside its heap. 800 sockets
+  playing peaked at 315 MB. Under 256 MB the default heap limit is the whole container.
+- **No heap flags.** `--max-old-space-size-percentage=50` is the default up to 2 GB, and the heap never
+  passed 106 MB. `--max-semi-space-size` at 16 and 32 MB cut collection from 4.5% of the time to 3.0%
+  and 2.2%, tripled and quadrupled the median pause (3.5 to 10 and 15 ms), held 25–80 MB more, and
+  moved neither the CPU per move nor the ack p99.
+- **Postgres directly, not through a transaction-mode pooler.** A table's ownership is a session
+  advisory lock, the pools set session options at connect, and the write each move makes is a named
+  prepared statement (`server/store/activeGameStore.ts`).
+
+The image carries V8's compiled code for every module the server loads (`NODE_COMPILE_CACHE`, about
+150 ms of CPU less at boot), and the server's packages are a layer of their own, unchanged by a
+release that changes no dependency.
 
 `scripts/assemble-server.mjs <dir>` makes the same directory for a file host. Neither
 holds a checkout, so `/api/admin/version`'s `commit` reads `unknown`: tag the image with
