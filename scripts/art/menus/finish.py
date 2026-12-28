@@ -126,17 +126,30 @@ def medal(px=288):
     r = np.hypot(x, y)
     toward = -(x * 0.8 + y * 0.6) / np.maximum(r, 1e-6)
     inside = np.clip((32 - r) / 0.6, 0, 1)
-    dish = 0.42 * np.exp(-(np.hypot(x + 19, y + 14) / 15) ** 2) * inside
+    dish = 0.48 * np.exp(-(np.hypot(x + 18, y + 13) / 17) ** 2) * inside
     arc = lambda at, wide, strength: strength * np.exp(-(((r - at) / wide) ** 2))
     near = np.clip((toward - 0.05) / 0.95, 0, 1) ** 1.5
     a = np.clip(dish + near * (arc(33.4, 0.9, 1) + arc(35.4, 0.5, 0.7)), 0, 1)
     return np.dstack([np.broadcast_to(np.array([255, 240, 214], np.float32), (px, px, 3)), a * 255])
 
 
+#: How much brighter than their renders the figures on the move are, in light, and from where on more adds ever less.
+LAMP_UP, ROLLS = 1.25, 0.7
+
+
+def brighter(im):
+    a = np.asarray(im, np.float32) / 255
+    y = a[..., :3]
+    y = LAMP_UP * np.where(y <= 0.04045, y / 12.92, ((y + 0.055) / 1.055) ** 2.4)
+    y = np.where(y < ROLLS, y, ROLLS + (1 - ROLLS) * (1 - np.exp((ROLLS - y) / (1 - ROLLS))))
+    y = np.where(y <= 0.0031308, y * 12.92, 1.055 * y ** (1 / 2.4) - 0.055)
+    return picture(np.dstack([y, a[..., 3]]) * 255)
+
+
 def lit():
     keep(picture(medal()), "table/lit_medal", 80, alpha_quality=90)
     for name in (f"{who}_{hat}_{side}" for who in ("bot", "person") for hat in HATS for side in ("left", "right")):
-        bust(raw(name), f"lit_{name}")
+        bust(brighter(raw(name)), f"lit_{name}")
 
 
 def panes():

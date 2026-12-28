@@ -95,6 +95,8 @@ async function tap(c: Card) {
 }
 /** Past the line, and well short of it. */
 const CLOTH = -150;
+/** A held card stands this much over the finger. */
+const RISE = 8;
 const LOW = -20;
 async function lift(c: Card, by: number, holdMs = 0) {
   const from = strip(c);
@@ -313,6 +315,29 @@ describe('a card dragged up out of the hand', () => {
     await letGo();
     await step(2500);
     expect(order()).toEqual([second, ...left.slice(2), first].map((c) => c.id));
+  });
+
+  it.each([['at rest', 600], ['while the hand grows', 16]])('hangs from the point of it that was pressed, %s', async (_, after) => {
+    const view = await mount(state({ currentTurnIndex: 1 }));
+    /** Its middle as drawn, and how large. */
+    const drawn = () => {
+      const node = screen.queryByTestId(`hand-held-${NINE.id}`) ?? wrapper(NINE);
+      const b = StyleSheet.flatten(node.props.style) as { left: number; bottom: number; width: number; height: number };
+      const { transform } = getAnimatedStyle(node) as unknown as { transform: Record<string, number>[] };
+      return { x: b.left + b.width / 2 + transform[0].translateX, y: row().height - b.bottom - b.height / 2 + transform[1].translateY, s: transform[3].scaleX };
+    };
+    await view.rerender(table(state()));
+    await step(after);
+    const was = drawn();
+    if (after < 100) expect(was.s).toBeLessThan(0.97);
+    const at = { x: was.x + 8, y: was.y - 10 };
+    await send('onTouchesDown', touch(at));
+    await goTo({ x: at.x + 30, y: at.y + CLOTH });
+    await step(1000);
+    const { x, y } = drawn();
+    expect(x - was.x).toBeCloseTo(30, 0);
+    expect(y - was.y).toBeCloseTo(CLOTH - RISE, 0);
+    await letGo();
   });
 
   it('held first, the picked group moves to one slot with its order kept', async () => {

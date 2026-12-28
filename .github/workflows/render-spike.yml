@@ -9,17 +9,23 @@ on:
         default: spike
         required: true
       platform:
-        description: Which platform to run
+        description: Which platform to run; real-web and real-ios play `realTable` on a Mac's GPU, `before` against this branch
         type: choice
-        options: [both, android, ios]
+        options: [both, android, ios, real-web, real-ios]
         default: both
       timeout_seconds:
         description: Seconds to wait for the scenario to end
         default: "600"
         required: true
+      before:
+        description: real-web and real-ios only, the commit this branch is measured against
+        default: 3a56b745e
+      cells:
+        description: real-web only, the browsers or cells to run (tools/ci/real-table/web.mjs)
+        default: chrome,webkit
 
 concurrency:
-  group: render-spike-${{ github.ref }}
+  group: render-spike-${{ github.ref }}-${{ inputs.platform }}
   cancel-in-progress: true
 
 permissions:
@@ -32,7 +38,7 @@ env:
 
 jobs:
   android:
-    if: inputs.platform != 'ios'
+    if: inputs.platform == 'both' || inputs.platform == 'android'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -74,7 +80,7 @@ jobs:
           path: ${{ runner.temp }}/spike/
 
   ios:
-    if: inputs.platform != 'android'
+    if: inputs.platform == 'both' || inputs.platform == 'ios'
     runs-on: macos-latest
     timeout-minutes: 90
     steps:
@@ -114,3 +120,90 @@ jobs:
         with:
           name: render-spike-ios
           path: ${{ runner.temp }}/spike/
+
+  real-web:
+    if: inputs.platform == 'real-web'
+    runs-on: macos-latest
+    timeout-minutes: 75
+    env:
+      BEFORE: ${{ inputs.before }}
+      CELLS: ${{ inputs.cells }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/install
+      - name: Export both builds with the bench in them, this commit's bench in each
+        run: |
+          npx expo export --platform web --output-dir "$RUNNER_TEMP/now"
+          git checkout --quiet --detach "$BEFORE"
+          git checkout --quiet "$GITHUB_SHA" -- lib/diagnostics components/BenchScreen.tsx
+          npx expo export --platform web --output-dir "$RUNNER_TEMP/before"
+          git checkout --quiet --force --detach "$GITHUB_SHA"
+      - name: Install WebKit
+        run: npx playwright install webkit
+      - name: Play the table in each browser
+        run: node tools/ci/real-table/web.mjs "$RUNNER_TEMP/real" "$RUNNER_TEMP/before" "$RUNNER_TEMP/now" "$CELLS"
+      - name: Report
+        if: always()
+        run: |
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          system_profiler SPDisplaysDataType
+          node tools/ci/real-table/report.mjs "$RUNNER_TEMP/real" | tee "$RUNNER_TEMP/real/report.txt"
+          rm -f "$RUNNER_TEMP/real/"*.trace.json
+      - name: Upload the records
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: real-web
+          path: ${{ runner.temp }}/real/
+
+  real-ios:
+    if: inputs.platform == 'real-ios'
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      BEFORE: ${{ inputs.before }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/install
+      - uses: ./.github/actions/ios-app
+        id: native
+        with:
+          flavour: diagnostics
+      - name: Put the other commit's JS, with this one's bench, into a copy of the app
+        env:
+          APP: ${{ steps.native.outputs.app }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/apps/now" "$RUNNER_TEMP/apps/before"
+          cp -R "$APP" "$RUNNER_TEMP/apps/now/"
+          cp -R "$APP" "$RUNNER_TEMP/apps/before/"
+          name=$(basename "$APP")
+          git checkout --quiet --force --detach "$BEFORE"
+          git checkout --quiet "$GITHUB_SHA" -- lib/diagnostics components/BenchScreen.tsx tools/ci
+          tools/ci/rebundle-ios-app.sh "$RUNNER_TEMP/apps/before/$name"
+          git checkout --quiet --force --detach "$GITHUB_SHA"
+          echo "BEFORE_APP=$RUNNER_TEMP/apps/before/$name" >> "$GITHUB_ENV"
+          echo "NOW_APP=$RUNNER_TEMP/apps/now/$name" >> "$GITHUB_ENV"
+          echo "APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" >> "$GITHUB_ENV"
+          echo "APP_EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")" >> "$GITHUB_ENV"
+      - name: Boot an iPhone simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | node tools/ci/pick-simulator.mjs)
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$udid" -b
+      - name: Play the table in each build
+        run: bash tools/ci/real-table/ios.sh "$RUNNER_TEMP/real" "$BEFORE_APP" "$NOW_APP"
+      - name: Report
+        if: always()
+        run: |
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          node tools/ci/real-table/report.mjs "$RUNNER_TEMP/real" | tee "$RUNNER_TEMP/real/report.txt"
+      - name: Upload the records
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: real-ios
+          path: ${{ runner.temp }}/real/
