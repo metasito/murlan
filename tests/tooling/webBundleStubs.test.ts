@@ -74,10 +74,10 @@ test("on web the router's head is the provider around the app, which is all the 
   const read = filesUnder(ROUTER)
     .filter((file) => !file.startsWith(path.dirname(HEAD) + path.sep))
     .map((file) => readFileSync(file, "utf8"))
-    .filter((source) => /require\("[^"]*\/head(?:\/[^"]*)?"\)/.test(source))
     .flatMap((source) => [...source.matchAll(/\b_head\.([\w.]+)/g)].map(([, name]) => name));
   assert.deepEqual([...new Set(read)], ["Head.Provider"]);
-  const { Head } = require(at(HEAD).filePath);
+  const { Head, default: imported } = require(at(HEAD).filePath);
+  assert.equal(imported, Head);
   assert.equal(Head.Provider({ children: "app" }), "app");
   assert.throws(() => Head(), /metro\.config\.js/);
 });
