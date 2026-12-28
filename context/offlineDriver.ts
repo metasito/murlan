@@ -103,7 +103,8 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   const roundEnding = gameState?.roundOver === true && !match.over;
   if (!roundEnding && nextDeal !== null) setNextDeal(null);
   const onRoundLanded = useCallback(
-    (landsAt: number) => setNextDeal({ landsAt, seconds: (landsAt + dealAfter - performance.now()) / 1000 }),
+    // Never nothing, however late an app that was suspended tells it: a window with no length never ends.
+    (landsAt: number) => setNextDeal({ landsAt, seconds: Math.max(1, landsAt + dealAfter - performance.now()) / 1000 }),
     [dealAfter]
   );
   const dealClock = useCountdown({
