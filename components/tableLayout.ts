@@ -117,6 +117,8 @@ export interface TableLayout {
   noteRoom: Record<TableStage, Rect>;
   /** Where a slab over the cloth stands (`ClothSlab`), centred on the pile, clear of every seat. */
   slab: Rect;
+  /** The cloth between the pile's lowest card and the hand at its highest rest: what is said there covers neither. */
+  underPile: Rect;
   /** The same for the exchange: while a card is passed on it, ending over the resting hand, which lifts that card `lift` over the pile's middle, and while one is chosen, clear of the chosen cards. */
   exchangeSlab: { pass: Rect; ask: Rect; lift: number };
   /** The middle of the box the table's contents lay out in. */
@@ -322,6 +324,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
     noteRoom,
     slab,
+    underPile: { ...onCloth, ...wordRoom },
     exchangeSlab,
     tableCentre: { x: (frame.tableLeft + width - frame.tableRight) / 2, y: (frame.tableTop + height - frame.surplus) / 2 },
     furniture: u,

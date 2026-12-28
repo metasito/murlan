@@ -94,30 +94,29 @@ const RESULT_SIZES = [[568, 320], [667, 375], [844, 390], [932, 430], [1024, 768
 const SEED = 2283;
 const RELAID = 20;
 
-test("a note at the round's result covers neither the result, nor its button, nor a player, at any table size", async ({ page, baseURL }) => {
-  test.setTimeout(3 * 60_000);
-  await page.setViewportSize(SMALLEST_LANDSCAPE);
-  await installVirtualClock(page, SEED);
-  await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [E2E_AWAY_SUMMARY_KEY, JSON.stringify(SUMMARY)] as const);
-  await resumeOnVirtualClock(page, baseURL!, offlineSave({ seats: 4, length: "match", turn: 3, holding: ENDS_AT_ONCE }), undefined, {});
-  const result = page.getByTestId("round-onward");
-  await stepUntil(page, () => result.isVisible(), "the round's result", { chunkMs: STEP_MS });
-  await stepFrames(page, RELAID);
-  const found: string[] = [];
-  for (const [width, height] of RESULT_SIZES) {
+for (const [width, height] of RESULT_SIZES) {
+  const where = `${width}x${height}`;
+  // Each on a page of its own: the note is up for three seconds, less than a walk through them all.
+  test(`a note at the round's result covers neither the result, nor its button, nor a player — ${where}`, async ({ page, baseURL }) => {
+    test.setTimeout(60_000);
     await page.setViewportSize({ width, height });
-    await atRest(page, '[data-testid="game-table"]');
+    await installVirtualClock(page, SEED);
+    await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [E2E_AWAY_SUMMARY_KEY, JSON.stringify(SUMMARY)] as const);
+    await resumeOnVirtualClock(page, baseURL!, offlineSave({ seats: 4, length: "match", turn: 3, holding: ENDS_AT_ONCE }), undefined, {});
+    const result = page.getByTestId("round-onward");
+    await stepUntil(page, () => result.isVisible(), "the round's result", { chunkMs: STEP_MS });
     await stepFrames(page, RELAID);
     await atRest(page, '[data-testid="game-table"]');
-    const where = `${width}x${height}`;
     const [plate] = await boxes(page, NOTE);
     expect(plate, `${where}: the note is no longer up`).toBeTruthy();
+    await expect(page.locator(NOTE), `${where}: the note is seen`).toHaveCSS("opacity", "1");
+    const found: string[] = [];
     if (plate!.x < 0 || plate!.x + plate!.w > width) found.push(`${where}: the note leaves the window`);
     for (const [name, selector] of [["the result", '[data-testid="round-onward"]'], ["a player", '[data-testid="podium-portrait"], [data-testid="podium-plate"], [data-testid="podium-mine"]'], ["the standings", '[data-testid="score-pill-plate"]']] as const) {
       const others = await boxes(page, selector);
       expect(others.length, `${where}: ${name} is not on the table`).toBeGreaterThan(0);
       for (const other of others) if (overlaps(plate!, other)) found.push(`${where}: the note ${JSON.stringify(plate)} covers ${name} ${JSON.stringify(other)}`);
     }
-  }
-  expect(found).toEqual([]);
-});
+    expect(found).toEqual([]);
+  });
+}

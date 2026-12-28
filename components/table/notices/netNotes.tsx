@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
-import type { AccessibilityProps } from "react-native";
+import { View, type AccessibilityProps } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import type { Rect } from "@/components/tableLayout";
 import { A11yStatus, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
-import { FontSize, IconSize, Reading, TableLook } from "@/lib/theme";
+import { Enamel, FontSize, IconSize, Reading, TableLook, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { BoardButton } from "../matchBoard";
 import { ClothSlab, LineSlab } from "../ClothSlab";
-import { CLOTH_SLAB } from "../clothSlabModel";
+import { LOW_SLAB } from "../clothSlabModel";
 import type { ConnectionNote } from "../connectionNote";
 
 export type EndMatchVoteNote = { voted: boolean; votes: number; total: number; onPress: () => void };
@@ -22,9 +22,17 @@ type OnCloth = { at: Rect; scale: number; veil?: AccessibilityProps };
 export function LinkDown({ note, ...on }: OnCloth & { note: ConnectionNote }) {
   const { action, state, text } = note;
   const { scale } = on;
+  const px = LOW_SLAB;
+  const target = Math.max(TOUCH_TARGET_MIN, px.key * scale);
   return (
     <ClothSlab {...on} low testID="link-down" lead={<Ionicons name={state === "reconnecting" ? "refresh-outline" : "wifi-outline"} size={tableFontSize(IconSize.l, scale)} color={TableLook.ivory} {...a11yHidden()} />} sentence={text}>
-      {action && <BoardButton primary testID="btn-retry" label={action.label} a11yLabel={`${text}, ${action.label}`} onPress={action.onPress} unit={CLOTH_SLAB.lowKey * scale} live />}
+      {action && (
+        <SlabKey gold testID="btn-retry" k={scale} corner={px.keyCorner} label={`${text}, ${action.label}`} onPress={action.onPress} face={px.key * scale} style={{ height: target, marginVertical: (px.key * scale - target) / 2 }}>
+          <View style={{ paddingHorizontal: px.keySide * scale }}>
+            <SlabText size={tableFontSize(px.keyText, scale)} color={Enamel.gold.ink}>{action.label}</SlabText>
+          </View>
+        </SlabKey>
+      )}
     </ClothSlab>
   );
 }

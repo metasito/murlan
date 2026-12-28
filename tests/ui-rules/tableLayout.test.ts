@@ -31,7 +31,7 @@ import { topBandHeight } from "../../components/tableFrame.ts";
 import { noticeBox, tableNoteKind } from "../../components/table/noticeModel.ts";
 import { faceWordsWidth } from "../../components/table/noticeWidth.ts";
 import { scorePillHitBox } from "../../components/table/scorePillModel.ts";
-import { LINE_SLAB, lineHolds } from "../../components/table/clothSlabModel.ts";
+import { CLOTH_SLAB, LINE_SLAB, lineHolds, LOW_SLAB } from "../../components/table/clothSlabModel.ts";
 import { IconSize } from "../../lib/tokens.ts";
 import { seatNameRow } from "../../components/table/seatWords.ts";
 import { SUPPORTED_LOCALES, translate } from "../../shared/i18n.ts";
@@ -649,6 +649,17 @@ describe("the table's sentence has room for every state it can carry", () => {
 });
 
 const PASSED = ["me", "right", "top", "left"].map((id) => ({ id, name: id, type: "bot", hand: [] })) as unknown as Player[];
+
+test("the lost link's row, its key and all, stands between the pile and the hand at its highest rest", () => {
+  const row = Math.max(LOW_SLAB.key, CLOTH_SLAB.line) + 2 * LOW_SLAB.over;
+  for (const { width, height } of WINDOWS)
+    for (const [name, insets] of Object.entries(INSETS)) {
+      const l = tableLayout({ width, height, insets });
+      const { y, h } = l.underPile;
+      assert.ok(Math.abs(y - l.anchors.pile.y - CARD_H(l.scale * pileScale(1)) / 2) < 0.01, `${width}×${height} at ${name}: its room begins at the pile's lowest edge`);
+      assert.ok(row * l.furniture <= h, `${width}×${height} at ${name}: ${row * l.furniture} in ${h}`);
+    }
+});
 
 test("the exchange's slab ends over the resting hand and begins on the cloth, whatever it is for, and lifts a passed card with it", () => {
   for (const { width, height } of WINDOWS)
