@@ -173,7 +173,7 @@ const LEAN = -7;
 /** How far under the window's foot it starts, in its own widths. */
 const BELOW = 0.2;
 
-function StandingPortrait({ who, seat, of, clock, window }: { who: Standing; seat: Rect | null; of: number; clock: SharedValue<number>; window: TableLayout["window"] }) {
+function StandingPortrait({ who, seat, of, clock, window }: { who: Standing; seat: Rect | undefined; of: number; clock: SharedValue<number>; window: TableLayout["window"] }) {
   const still = usePrefersReducedMotion();
   const { frame, medal, order } = who;
   const place = order + 1;
@@ -263,8 +263,8 @@ function Plate({ group, target, unit: u, clock }: { group: Together; target: num
   );
 }
 
-/** The end of a round: everybody in the frame of the menu's cards on the table's middle, with the medal of their place and their points. */
-export function RoundPodium({ podium, seats, clock, veil }: { podium: Podium; seats: TableLayout["seats"]; clock: SharedValue<number>; veil: ReturnType<typeof a11yHidden> }) {
+/** The end of a round: everybody in the frame of the menu's cards on the table's middle, with the medal of their place and their points. `watched`: the seat a spectator watches from, where a player has only a hand. */
+export function RoundPodium({ podium, seats, watched, clock, veil }: { podium: Podium; seats: TableLayout["seats"]; watched?: Rect; clock: SharedValue<number>; veil: ReturnType<typeof a11yHidden> }) {
   const { standing, groups, target, unit, window } = podium;
   return (
     <View testID="round-podium" pointerEvents="none" {...veil} style={[StyleSheet.absoluteFill, styles.podium]}>
@@ -274,7 +274,7 @@ export function RoundPodium({ podium, seats, clock, veil }: { podium: Podium; se
         ))}
       </A11yVeil>
       {standing.map((who) => (
-        <StandingPortrait key={who.order} who={who} seat={who.side && seats[who.side]} of={standing.length} clock={clock} window={window} />
+        <StandingPortrait key={who.order} who={who} seat={who.side ? seats[who.side] : watched} of={standing.length} clock={clock} window={window} />
       ))}
     </View>
   );
