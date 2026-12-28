@@ -13,6 +13,12 @@ import ts from "typescript";
 import { OUT, TABLE_TEXT, renderTextMetrics, textMetrics } from "../../scripts/build-text-metrics.mjs";
 import { TEXT_METRICS } from "../../components/table/textMetrics.generated.ts";
 import { RECONNECT_CODES } from "../../components/table/connectionNote.ts";
+import { clothFit, clothWidth } from "../../components/table/clothFit.ts";
+import { tableFontSize } from "../../components/cardFaceModel.ts";
+import { tableLayout } from "../../components/tableLayout.ts";
+import { USERNAME_MAX } from "../../shared/username.ts";
+import { PHONES } from "../e2e/helpers/phones.ts";
+import { TABLETS } from "../helpers/tableScenes.ts";
 import { SUPPORTED_LOCALES, catalogs } from "../../shared/i18n.ts";
 import { urgentThresholdSeconds } from "../../components/turnTimerUi.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
@@ -151,19 +157,20 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
 };
 
 const SLAB_WORDS = "a ClothSlab's words, which wrap in a slab that grows with them";
+const CLOTH_WORDS = "said on the cloth in the room of the exchange's words, which the test below holds them to";
 const LINE_WORDS = "a LineSlab's words, on up to two lines in the room of the table's sentence";
 /** Words a notice's source translates that are not a Text run it draws, with what carries them instead. */
 const NOT_A_RUN: Record<string, string> = {
   "common.back": "the way out of a replay, a key that shows only its arrow",
-  "exchange.chipOneWayYou": SLAB_WORDS,
-  "exchange.chipOneWay": SLAB_WORDS,
-  "exchange.pillNothing": SLAB_WORDS,
-  "exchangeAnnouncement.noExchangeText": SLAB_WORDS,
-  "exchange.pileYouGive": SLAB_WORDS,
-  "exchange.pileGivesYou": SLAB_WORDS,
-  "exchange.pileGives": SLAB_WORDS,
-  "exchange.waitingForYou": SLAB_WORDS,
-  "exchange.watching": SLAB_WORDS,
+  "exchange.chipOneWayYou": CLOTH_WORDS,
+  "exchange.chipOneWay": CLOTH_WORDS,
+  "exchange.pillNothing": CLOTH_WORDS,
+  "exchangeAnnouncement.noExchangeText": CLOTH_WORDS,
+  "exchange.pileYouGive": CLOTH_WORDS,
+  "exchange.pileGivesYou": CLOTH_WORDS,
+  "exchange.pileGives": CLOTH_WORDS,
+  "exchange.waitingForYou": CLOTH_WORDS,
+  "exchange.watching": CLOTH_WORDS,
   "onlineGame.connectionLost": SLAB_WORDS,
   "onlineGame.reconnecting": SLAB_WORDS,
   "offlineBanner.text": SLAB_WORDS,
@@ -184,7 +191,7 @@ const NOT_A_RUN: Record<string, string> = {
   "game.endMatchVoteButton": "the vote's accessibility label",
   "game.endMatchWithdrawButton": "the vote's accessibility label",
   "exchange.chipTitle": "spoken to a screen reader, never drawn",
-  "exchange.chipGive": "a ClothWord on one line, cut to the room GivePrompt is given, on no notice",
+  "exchange.chipGive": CLOTH_WORDS,
   "settings.muted": "a volume slider's spoken value, never drawn",
   "settings.volumePercent": "a volume slider's spoken value, never drawn",
   "gameTable.a11yCardMoved": "spoken to a screen reader, never drawn",
@@ -492,6 +499,31 @@ test("a locale missing a key the table draws stops the generator rather than fal
     () => textMetrics({ root: repoRoot, locales: { ...catalogs, sq } }),
     new RegExp(`locales/sq\\.ts has no "${key!.replace(/\./g, "\\.")}"`)
   );
+});
+
+test("what an exchange says is never cut, with names as long as they may be, in every language and on every table", () => {
+  const said = Object.keys(NOT_A_RUN).filter((key) => NOT_A_RUN[key] === CLOTH_WORDS);
+  // Thirty capitals as wide as a W are left to end in dots: one such name is a line by itself.
+  const names = ["Ana", "Konstantinos_Maximilianus_1998", "W".repeat(12), "abcdefghijklmnopqrstuvwxyz".repeat(2).slice(0, USERNAME_MAX)];
+  for (const { width, height } of [...PHONES, ...TABLETS]) {
+    const l = tableLayout({ width, height, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
+    const { pass, ask } = l.exchangeWords;
+    const room = Math.min(pass.w, ask.w);
+    const lineH = Math.min(pass.h, ask.h / 2);
+    for (const locale of SUPPORTED_LOCALES)
+      for (const key of said)
+        for (const name of names) {
+          const words = catalogs[locale] as Record<string, string>;
+          for (const card of ["2♥", words["cardView.jokerColored"]!, words["cardView.jokerBlack"]!]) {
+            const text = words[key]!.replace("{{card}}", card).replace(/\{\{\w+\}\}/g, name);
+            const { size, lines } = clothFit(text, room / l.furniture);
+            const drawn = (part: string) => clothWidth(part) * tableFontSize(size, l.furniture);
+            const set = lines === 1 ? [text] : text.split(" ").reduce<string[]>((rows, word) => (rows.length > 0 && drawn(`${rows.at(-1)} ${word}`) <= room ? [...rows.slice(0, -1), `${rows.at(-1)} ${word}`] : [...rows, word]), []);
+            assert.ok(set.length <= lines && set.every((row) => drawn(row) <= room + 0.01), `${width}x${height} ${locale}: "${text}" in ${lines} of ${room}`);
+            assert.ok(lineH / lines >= tableFontSize(size, l.furniture), `${width}x${height}: ${lines} lines in ${lineH}`);
+          }
+        }
+  }
 });
 
 test("no clock a seat is given runs past its ceiling, nor counts out more digits than its bead holds", () => {

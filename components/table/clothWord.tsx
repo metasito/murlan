@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 import { StyleSheet, type TextProps } from "react-native";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { Font, TableLook } from "@/lib/theme";
+import { WORD_FS } from "./clothFit";
 import { TableText } from "./TableText";
 
-export const WORD_FS = 25;
 const DEEP = 2;
 
 /** Words laid on the cloth itself, under every card: gold for what is the viewer's to do, ivory for anybody else's. */

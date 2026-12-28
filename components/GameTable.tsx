@@ -149,7 +149,7 @@ import { useCloth } from "@/components/table/cloth";
 import { ParticleLayer } from "@/components/table/particleLayer";
 import { clothOf } from "@/components/table/clothRect";
 import { useLampLevels } from "@/components/table/lamps";
-import { TableTurnProvider, WithTurn, type TableTurn } from "@/components/table/tableTurn";
+import { TableTurnProvider, WithTurn, lampSide, type TableTurn } from "@/components/table/tableTurn";
 import { RoyalSign } from "@/components/table/royalSign";
 import { useShowClock } from "@/components/table/showClock";
 import { MATCH_DARK, type Cue } from "@/components/table/playShow";
@@ -1117,7 +1117,6 @@ export function GameTable({
     t,
   };
   const held = shownExchange ? { lamp: exchangeLamp(shownExchange, stages) } : shown !== null ? { lamp: null } : null;
-  const firstLamp = held ? held.lamp : gameState.currentTurnIndex;
   const clockActive = clockIsActive(turnFacts);
   const linkDown = linkIsDown(connectionNote) ? connectionNote : null;
   /** A note stands between the pile and the hand, where the cloth's own words are. */
@@ -1175,7 +1174,7 @@ export function GameTable({
   const heard = voteCalls ? votePlace : (watching ?? (link !== null && !linkIsDown(link) ? layout.sentence : null));
   const seatWords = { top: seatLines(layout, "top", heard), left: seatLines(layout, "left"), right: seatLines(layout, "right") };
   const lasts = OPPONENT_SIDES.filter((side) => opponents[side] && handCountOf(opponents[side].player) === 1).join(" ");
-  const lamps = useLampLevels(firstLamp === null ? null : seatDirection(firstLamp, viewerSeat, players.length));
+  const lamps = useLampLevels(lampSide(held, gameState.currentTurnIndex, viewerSeat, players.length));
   // The most one round is worth to a side, and who would win the match with it.
   const most = pointsFor(0, players.length) + (isTeamMode ? pointsFor(1, players.length) : 0);
   const callsMatch = matchScore && !matchScore.single && !gameState.roundOver
