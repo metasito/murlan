@@ -131,7 +131,7 @@ export function tableRects(input: {
 
   const { sentence } = layout;
   const said = state.chips.turn;
-  const heard = said.length > 0 || state.chips.slab === true;
+  const heard = state.chips.slab ? layout.voteCall : said.length > 0 ? layout.sentence : null;
   const plate = said.length > 0 ? sentencePlate(locale, u, said, "snapped", sentence.w) : null;
   const overcount: TableRects["overcount"] = {};
   const capped: TableRects["capped"] = {};
