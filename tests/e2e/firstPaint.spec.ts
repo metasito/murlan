@@ -130,7 +130,7 @@ for (const [pressed, next] of [["home-rules", /\/rules/], ["home-hero", /\/lobby
     await page.setViewportSize({ width: 844, height: 390 });
     await page.addInitScript((key) => window.localStorage.setItem(key, "1"), E2E_OPENING_KEY);
     await withPicturesIn(page, baseURL!);
-    await openApp(page, baseURL!);
+    await openApp(page, baseURL!, { flies: true });
     const opening = page.getByTestId("opening");
     // Home may be pressed as soon as the opening lets presses through, with the logo still flying.
     await page.waitForFunction(() => {
@@ -163,7 +163,7 @@ for (const [pressed, next] of [["home-rules", /\/rules/], ["home-hero", /\/lobby
 
 test("home is still seen as the camera goes past it to a page, and nothing of it can be scrolled out of its place", async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 844, height: 390 });
-  await openApp(page, baseURL!);
+  await openApp(page, baseURL!, { flies: true });
   expect(await page.locator("main").evaluate((home) => { home.scrollTop = 100; return home.scrollTop; }), "home scrolls").toBe(0);
   const covered = await page.getByTestId("home-rules").evaluate(async (el: HTMLElement) => {
     el.click();
