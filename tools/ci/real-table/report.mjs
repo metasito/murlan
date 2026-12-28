@@ -64,7 +64,7 @@ function readCell(files) {
   return moments;
 }
 
-console.log("cell | moment | frames | median ms | late at 60, % (lost) | over 8.3 ms, % | longest ms | JS stalls, longest ms | CPU, % of a core | wake-ups/s | MB | busiest threads\n--- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | ---");
+console.log("cell | moment | frames | median ms | late at 60, % (lost) | hitch ms/s | over 8.3 ms, % | longest ms | JS stalls, longest ms | CPU, % of a core | wake-ups/s | MB | busiest threads\n--- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | ---");
 const cells = {};
 for (const f of readdirSync(DIR).filter((f) => f.endsWith(".ndjson") && !f.endsWith(".threads.ndjson")).sort()) (cells[f.replace(/(\.\d+)?\.ndjson$/, "")] ??= []).push(f);
 for (const [cell, files] of Object.entries(cells)) {
@@ -76,6 +76,7 @@ for (const [cell, files] of Object.entries(cells)) {
       [
         cell, name, dts.length, quantile(dts, 0.5).toFixed(1),
         `${pct(dts.filter((d) => d > TICK_60 * 1.5).length, dts.length)} (${sum(dts.map((dt) => Math.max(0, Math.round(dt / TICK_60) - 1)))})`,
+        dts.length ? ((1000 * sum(dts.filter((d) => d > TICK_60 * 1.5).map((d) => d - TICK_60))) / sum(dts)).toFixed(1) : "–",
         pct(dts.filter((d) => d > TICK_120 * 1.1).length, dts.length),
         Math.max(0, ...dts).toFixed(0),
         `${lags.length}, ${Math.max(0, ...lags).toFixed(0)}`,
