@@ -712,8 +712,10 @@ export const OpponentSeat = memo(function OpponentSeat({
         <Animated.View
           testID="seat-line"
           pointerEvents="none"
-          style={[seatStyles.words, words, { left: row.x - at.x, top: row.y - at.y, width: row.w, height: row.h }, coming && standing, nameless && seatStyles.covered]}
+          style={[seatStyles.words, words, { left: row.x - at.x, top: row.y - at.y, width: row.w, height: row.h }, coming && standing]}
         >
+          {/* A view of its own: on the web the arrival's opacity is written over any other of the line's. */}
+          <View style={[seatStyles.line, nameless && seatStyles.covered]}>
           <View style={seatStyles.named}>
           <TableText
             testID="seat-name"
@@ -730,6 +732,7 @@ export const OpponentSeat = memo(function OpponentSeat({
           ) : (
             <View style={{ flexShrink: 0, width: (SEAT_COUNT.gap + seatCountBox(held === 1).w) * u }} />
           ))}
+          </View>
         </Animated.View>
       )}
       {!focusMode && says && under && (
@@ -757,6 +760,7 @@ const seatStyles = StyleSheet.create({
   // important thing on the seat.
   seatDim: { opacity: SEAT_AWAY },
   words: { position: "absolute", flexDirection: "row", alignItems: "center" },
+  line: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
   covered: { opacity: 0 },
   name: { color: TableLook.ivory },
   named: { flexShrink: 1 },

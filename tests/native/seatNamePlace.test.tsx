@@ -2,11 +2,13 @@ import { describe, it, expect } from '@jest/globals';
 import React from 'react';
 import { PixelRatio, StyleSheet } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
+import { makeMutable } from 'react-native-reanimated';
 import { seatNameSet } from '@/components/seatLayout';
 import { NOTICE_FACES } from '@/components/table/noticeModel';
 import { roomBeside, seatMarkRow, seatNameRow, type SeatMarkState } from '@/components/table/seatWords';
 import { seatLines } from '@/components/tableLayout';
 import type { Player } from '@/lib/game/gameEngine';
+import { getAnimatedStyle } from './harness/animatedStyle';
 import { LAYOUT, OpponentSeat } from './helpers/tableSeat';
 
 const PLAYER: Player = { id: 'player_1', name: 'Besnik', hand: [], type: 'human' };
@@ -18,6 +20,15 @@ const MARKS: [string, SeatMarkState, object][] = [
 ];
 
 describe("a seat's words sit where tableRects places them", () => {
+  it('a covered name is hidden by a view the arrival writes nothing on', async () => {
+    const coming = { clock: makeMutable(1e6), sits: 'right', from: { x: 0, y: 0, w: 84 } } as const;
+    const r = await render(<OpponentSeat place="right" player={PLAYER} isActive={false} cardCount={CARDS} coming={coming} nameless />);
+    const line = screen.getByTestId('seat-line', { includeHiddenElements: true });
+    expect((getAnimatedStyle(line as never) as { opacity: number }).opacity).toBe(1);
+    expect(StyleSheet.flatten((line.children[0] as typeof line).props.style).opacity).toBe(0);
+    await r.unmount();
+  });
+
   describe.each(['top', 'left', 'right'] as const)('on the %s seat', (place) => {
     const lines = seatLines(LAYOUT, place);
     const at = LAYOUT.seats[place];
