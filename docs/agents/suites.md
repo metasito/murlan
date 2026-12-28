@@ -76,7 +76,8 @@ language and window. A pull request takes Albanian through every window, Italian
 ## The viewer's own connection
 
 The drop, the hold, give-up, the way back: `tests/ui-rules/ownLink.test.ts` and
-`tests/native/{ownLinkHold,onlineCatchUp}.test.tsx`, then `tests/e2e/reconnect.spec.ts`.
+`tests/native/{ownLinkHold,onlineCatchUp}.test.tsx`, then `tests/e2e/reconnect.spec.ts` and, at a
+round's end, `tests/e2e/reconnectRoundEnd.spec.ts`.
 
 They catch the pill's states and paint and Riprova, and (native only) the turn pill's lost state
 and Riprova handed to the table over a finished match.
