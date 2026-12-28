@@ -372,7 +372,7 @@ test("the landscape host sees every match length without scrolling, whatever kin
   };
   const isPublic = async (L: Catalogue, name: string) => {
     await page.setViewportSize(ORIENTATIONS.portrait);
-    // Past the wait for bots, and short of the ping timeout: a longer jump drops the socket, and every key waits for it to come back.
+    // Past the wait for bots, and past the heartbeat with it: the socket drops, and every key waits for it to come back.
     await page.clock.fastForward(BOTS_OFFERED_AFTER_MS);
     await openPlaces(L, true);
     const bots = page.getByRole("switch", { name: L["room.fillWithBotsA11yLabel"] });

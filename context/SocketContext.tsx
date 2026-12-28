@@ -121,8 +121,8 @@ const ONLINE_LIST_OVERDUE_MS = 5_000;
 
 /**
  * Away from the foreground longer than this, a socket that still says it is connected is asked to
- * prove it: iOS drops the connection of a suspended app without telling it, and the ping timeout
- * would take most of a minute to notice.
+ * prove it: iOS drops the connection of a suspended app without telling it, and the heartbeat
+ * would take up to 25 s to notice.
  */
 export const PROBE_AFTER_AWAY_MS = 5_000;
 /** A radio waking from the background can take seconds to carry the first packet of a live connection. */
@@ -456,7 +456,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
       else retryNow();
     });
     // A phone that moves from Wi-Fi to mobile data leaves a socket that still says it is connected
-    // until the heartbeat gives up, longer than a turn.
+    // until the heartbeat gives up, most of a turn.
     let network: string | null = null;
     const stopNetInfo = NetInfo.addEventListener(({ type }) => {
       const moved = network !== null && type !== network;

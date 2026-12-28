@@ -161,9 +161,8 @@ their branch targeting already points back at redesign.
 
 ## perMessageDeflate
 
-Measure-only. Production sets it explicitly off
-(`SOCKET_WIRE_OPTIONS` in `server/socket/socket.ts`); nothing here
-changes that.
+Off, by a load run it failed on 2026-12-28 (`SOCKET_WIRE_OPTIONS` in
+`server/socket/socket.ts`).
 
 Decision rule, written before measuring: it becomes a *candidate* only
 if, at ~2 KB state payloads, wire saving ≥ 35% **and** added CPU
@@ -177,3 +176,31 @@ never justifies CPU on the event loop.
 raw-deflate wire bytes and CPU per message at 1.5/2/2.5 KB, zlib levels
 1/3/6, with and without context takeover. It cannot measure ack latency
 or lag; its verdict vocabulary stops at "candidate".
+
+The load run: 100 tables of bots with a think time, the server on one core
+under 1 GB, Postgres and Valkey beside it, off and on alternated. "On" is
+level 1, memLevel 7, 1 KB threshold, no context takeover either way,
+concurrency 4.
+
+| | bytes/move | ack p50 | ack p99 | CPU/move | peak RSS |
+|---|---|---|---|---|---|
+| ~150 moves/s, off (3 runs) | 6.8 KB | 2.6–4.7 ms | 13–66 ms | 1.5–1.8 ms | 247–249 MB |
+| ~150 moves/s, on (3 runs) | 2.7 KB | 7.6–14.4 ms | 62–159 ms | 2.0–2.2 ms | 291–295 MB |
+| ~400 moves/s, off (3 runs) | 6.0 KB | 5.3–10.8 ms | 68–154 ms | 1.3–1.7 ms | 261–279 MB |
+| ~350 moves/s, on (3 runs) | 2.5 KB | 21–80 ms | 182–320 ms | 1.6–1.8 ms | 290–308 MB |
+
+p99 rose by 66% or more in every pair, against the 10% allowed: `ws` queues
+each message through zlib on the thread pool, and an ack waits behind the
+state sent before it. Keeping the context with a 2 KB window saved more
+(1.6 KB/move) and was no faster (p99 124 and 266 ms against 38 and 46). It
+would also have saved an iPhone nothing: React Native's SocketRocket does
+not offer the extension. A state holds the viewer's hand beside names other
+players chose, so a compressed length would say something about a secret to
+whoever watches the wire; without a gain there is no reason to accept that.
+
+## Logs
+
+Written synchronously, pino's default. Buffering (`sync: false`,
+`minLength: 4096`) saved at most 2.5 µs of the 10 a line costs, and no line
+is written per move. In exchange a process that ran out of heap or was
+killed lost all ten of its last ten lines; written synchronously, none.
