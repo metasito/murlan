@@ -19,8 +19,6 @@ const ROOM_AT: Record<HomeMode, Href> = {
   friends: "/(online)",
 };
 
-/** The least a turn on the way in takes. */
-const TURN_MS = 160;
 /** It goes on for a moment at the speed it had, so that the camera swings round instead of jolting. */
 const TURNS = Easing.bezier(0.3, -0.3, 0.6, 1);
 
@@ -230,7 +228,7 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
     const flown = Math.min(1, (performance.now() - setOff.current) / FLOWN_MS.in);
     setOff.current = null;
     setTrip((now) => (now?.way === "in" ? { ...now, turned: true } : now));
-    const duration = Math.max(TURN_MS, flown * CAMERA_MS.out);
+    const duration = Math.max(CAMERA_MS.turn, flown * CAMERA_MS.out);
     event([{ kind: "camera", ms: duration }]);
     clock.set(
       withTiming(0, { duration, easing: TURNS, reduceMotion: ReduceMotion.Never }, (finished) => {
