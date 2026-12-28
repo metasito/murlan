@@ -56,11 +56,11 @@ interface Impact {
 
 /** One ladder of force: each rung is plainly stronger than the last, and a bomb outranks the round or match it closes, being the surprise (#101). */
 const LADDER: Record<ImpactTier, Impact> = {
-  single: { dip: 1.2, sway: 0, turn: 0, punch: 0, ms: 200, dust: 0.3, knock: 0 },
-  pair: { dip: 1.9, sway: 0, turn: 0, punch: 0, ms: 200, dust: 0.42, knock: 0.1 },
-  triple: { dip: 2.7, sway: 0.8, turn: 0, punch: 0, ms: 220, dust: 0.55, knock: 0.2 },
-  straight: { dip: 3, sway: 1.4, turn: 0, punch: 0, ms: 240, dust: 0.62, knock: 0.2 },
-  royal_straight: { dip: 5, sway: 4, turn: 0.2, punch: 0.007, ms: 420, dust: 0.62, knock: 0.6 },
+  single: { dip: 1, sway: 0, turn: 0, punch: 0, ms: 200, dust: 0.12, knock: 0 },
+  pair: { dip: 2, sway: 0.4, turn: 0, punch: 0, ms: 220, dust: 0.42, knock: 0.15 },
+  triple: { dip: 3.6, sway: 1.8, turn: 0.06, punch: 0.003, ms: 280, dust: 0.8, knock: 0.35 },
+  straight: { dip: 3.8, sway: 2.4, turn: 0.08, punch: 0.003, ms: 300, dust: 0.8, knock: 0.35 },
+  royal_straight: { dip: 5.4, sway: 5, turn: 0.25, punch: 0.008, ms: 440, dust: 0.92, knock: 0.7 },
   roundWon: { dip: 4, sway: 4, turn: 0.2, punch: 0.004, ms: 360, dust: 0.62, knock: 0.2 },
   matchWon: { dip: 5, sway: 5.5, turn: 0.3, punch: 0.007, ms: 440, dust: 0.8, knock: 0.45 },
   bomb: { dip: 7, sway: 9, turn: 0.5, punch: 0.012, ms: 500, dust: 1, knock: 1 },
@@ -68,11 +68,11 @@ const LADDER: Record<ImpactTier, Impact> = {
 };
 
 /** How high a play's cards are thrown, 1 the plain throw; past `SLAM_FROM` they come down harder than they went up (`flightPose`). */
-const THROW_HEIGHT: Record<PlayForce, number> = { single: 1, pair: 1.12, triple: 1.25, straight: 1.25, royal_straight: 1.6, bomb: 2.1, bomb_on_bomb: 2.4 };
+const THROW_HEIGHT: Record<PlayForce, number> = { single: 1, pair: 1.15, triple: 1.4, straight: 1.4, royal_straight: 1.7, bomb: 2.1, bomb_on_bomb: 2.4 };
 
 /** What a high play of a kind reaches for, and the share of the way there by its `PlayHeight`: an ace falls as hard as a pair, a Joker nearly as three. */
 const RAISED: Partial<Record<ImpactTier, { to: PlayForce; share: readonly [number, number, number, number] }>> = {
-  single: { to: "triple", share: [0, 0.25, 0.5, 0.9] },
+  single: { to: "triple", share: [0, 0.25, 0.55, 0.95] },
   pair: { to: "straight", share: [0, 0.25, 0.5, 0.9] },
   triple: { to: "royal_straight", share: [0, 0.15, 0.35, 0.35] },
   straight: { to: "royal_straight", share: [0, 0, 0.38, 0.72] },

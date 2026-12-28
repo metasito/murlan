@@ -3,7 +3,7 @@
 // passes through it.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
-import { BombFx, JokerFx, RoyalFx, SuitPieces } from "../../lib/tokens.ts";
+import { BombFx, JokerFx, RoyalFx, RunFx, SuitPieces, TripleFx } from "../../lib/tokens.ts";
 import { dustOf, isBombTier, type ImpactTier } from "../impact.ts";
 import type { FlyDirection } from "../seatLayout.ts";
 import type { Cue } from "./playShow.ts";
@@ -191,7 +191,10 @@ export interface Landed {
 
 /** How long each kind lives, in seconds, from and to. */
 const LIFE = { puff: [0.3, 0.5], thrown: [1.1, 1.8], falling: [1.5, 2.1] } as const;
-const PUFF_ALPHA = 0.34;
+/** How dense a puff is, off a card laid down and off a bomb. */
+const PUFF_ALPHA = [0.18, 0.42] as const;
+/** The grains that the light catches in the dust: from this force on, and how many more at the full. */
+const GRAINS = { from: 0.2, more: 18, alpha: 0.9, size: [2, 3.6], lifeSec: [0.45, 0.9] } as const;
 
 /** What a play raises off the cloth, out from under its cards on every side: `dust` is the cloth's own colour, lighter. */
 function dustSpawns(l: Landed, dust: string, k: number, rng: Rng): ParticleSpawn[] {
@@ -200,14 +203,22 @@ function dustSpawns(l: Landed, dust: string, k: number, rng: Rng): ParticleSpawn
   const force = dustOf(l.tier, l.grade.height);
   const out: ParticleSpawn[] = [];
   const puffs = Math.round(8 + 16 * force);
+  const grains = Math.round(GRAINS.more * Math.max(0, force - GRAINS.from));
   for (let i = 0; i < puffs; i++) {
     const a = ((i + rng()) / puffs) * TAU;
     const c = Math.cos(a);
     const s = Math.sin(a);
     // From where the ray at `a` leaves the cards' box.
     const from = Math.min(l.w / 2 / Math.max(1e-6, Math.abs(c)), l.h / 2 / Math.max(1e-6, Math.abs(s))) - 5 * k;
-    const v = R(50, 90) * (0.5 + force) * k;
-    out.push({ x: l.x + c * from, y: l.y + s * from, vx: c * v, vy: s * v, drag: 0.9, life: R(...LIFE.puff) * (0.8 + 0.5 * force), size: R(7, 11) * k, grow: 26 * force * k, col: dust, alpha: PUFF_ALPHA, shape: "soft" });
+    const v = R(55, 95) * (0.3 + 1.3 * force) * k;
+    out.push({ x: l.x + c * from, y: l.y + s * from, vx: c * v, vy: s * v, drag: 0.9, life: R(...LIFE.puff) * (0.8 + 0.5 * force), size: R(7, 11) * (0.85 + 0.35 * force) * k, grow: 36 * force * k, col: dust, alpha: PUFF_ALPHA[0] + (PUFF_ALPHA[1] - PUFF_ALPHA[0]) * force, shape: "soft" });
+  }
+  for (let i = 0; i < grains; i++) {
+    const a = ((i + rng()) / grains) * TAU;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const from = Math.min(l.w / 2 / Math.max(1e-6, Math.abs(c)), l.h / 2 / Math.max(1e-6, Math.abs(s)));
+    const v = R(110, 300) * (0.3 + force) * k;
+    out.push({ x: l.x + c * from, y: l.y + s * from, vx: c * v, vy: s * v, drag: 0.92, life: R(...GRAINS.lifeSec), size: R(...GRAINS.size) * k, col: dust, alpha: GRAINS.alpha, shape: "soft" });
   }
   return out;
 }
@@ -244,17 +255,35 @@ function royalSpawns(l: Landed, suit: (typeof SUITS)[number], k: number, rng: Rn
   return out;
 }
 
-/** A Joker's few pieces, red and gold; none for anything lower. */
-function jokerSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
+/** The few small pieces that a Joker knocks loose, red and gold, and three of a kind, of every suit. */
+function looseSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
   "worklet";
-  if (l.grade.height < 3 || (l.tier !== "single" && l.tier !== "pair")) return [];
+  const joker = l.grade.height === 3 && (l.tier === "single" || l.tier === "pair");
+  if (!joker && l.tier !== "triple") return [];
   const R = (a: number, b: number) => a + rng() * (b - a);
-  const { pieceCount, sizes, lifeSec } = JokerFx;
+  const { pieceCount, sizes, lifeSec, speed, from } = joker ? JokerFx : TripleFx;
   const out: ParticleSpawn[] = [];
   for (let i = 0; i < pieceCount; i++) {
     const a = ((i + 0.2 + 0.6 * rng()) / pieceCount) * TAU;
-    const v = R(210, 340) * k;
-    out.push({ x: l.x + Math.cos(a) * l.w * 0.4, y: l.y + Math.sin(a) * l.h * 0.4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 70 * k, g: 320 * k, drag: 0.945, turn: R(-0.5, 0.5), spin: R(-2.5, 2.5), tumble: R(5, 9), life: R(lifeSec[0], lifeSec[1]), size: R(sizes[0], sizes[1]) * k, gold: i % 3 === 1, shape: i % 2 === 0 ? "diamonds" : "hearts" });
+    const v = R(speed[0], speed[1]) * k;
+    const shape = joker ? (i % 2 === 0 ? "diamonds" : "hearts") : SUITS[i % SUITS.length];
+    out.push({ x: l.x + Math.cos(a) * l.w * from, y: l.y + Math.sin(a) * l.h * from, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 70 * k, g: 320 * k, drag: 0.945, turn: R(-0.5, 0.5), spin: R(-2.5, 2.5), tumble: R(5, 9), life: R(lifeSec[0], lifeSec[1]), size: R(sizes[0], sizes[1]) * k, gold: l.grade.height >= 2 && i % 3 === 1, shape });
+  }
+  return out;
+}
+
+/** What a run shakes loose along its edges once its last card is down, from its lowest card to its highest: the longer, the more. */
+function runSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
+  "worklet";
+  if (l.tier !== "straight") return [];
+  const R = (a: number, b: number) => a + rng() * (b - a);
+  const { perCard, overSec, sizes, lifeSec, colour } = RunFx;
+  const n = l.cards * perCard;
+  const out: ParticleSpawn[] = [];
+  for (let i = 0; i < n; i++) {
+    const along = (i + 0.5) / n;
+    const up = i % 2 === 0 ? -1 : 1;
+    out.push({ x: l.x + (along - 0.5) * l.w, y: l.y + up * (l.h / 2 - 2 * k), vx: R(20, 80) * k, vy: up * R(70, 170) * k, drag: 0.93, delay: along * overSec, life: R(lifeSec[0], lifeSec[1]), size: R(sizes[0], sizes[1]) * k, col: colour, alpha: 0.9, shape: "soft" });
   }
   return out;
 }
@@ -262,7 +291,7 @@ function jokerSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
 /** Everything one landing throws, what matters most first: what the cap leaves out is the dust. */
 export function landingSpawns(l: Landed, dust: string, k: number, rng: Rng): ParticleSpawn[] {
   "worklet";
-  return [...(isBombTier(l.tier) ? bombSpawns(l, k, rng) : l.grade.suit ? royalSpawns(l, l.grade.suit, k, rng) : jokerSpawns(l, k, rng)), ...dustSpawns(l, dust, k, rng)];
+  return [...(isBombTier(l.tier) ? bombSpawns(l, k, rng) : l.grade.suit ? royalSpawns(l, l.grade.suit, k, rng) : looseSpawns(l, k, rng)), ...runSpawns(l, k, rng), ...dustSpawns(l, dust, k, rng)];
 }
 
 /** A won match: suit pieces thrown out from `at` as the frame lands there, and more of them coming down over a room `w` wide. */

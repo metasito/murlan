@@ -92,7 +92,9 @@ export interface Played {
 
 export const PILE_UP_WINDOW_MS = 120;
 const MATCH_LEAD_MS = 300;
-const COMBO_GAIN_PAIR = 0.85;
+/** A card laid down is the quietest of the landings, and each step up its kind is heard. */
+const PLAY_GAIN = [0.72, 0.84, 1, 1] as const;
+const COMBO_GAIN_PAIR = 0.8;
 const COMBO_FULL_CARDS = 5;
 
 export const LANDING_PULSES: Record<LandingKind, readonly PulseStep[]> = {
@@ -203,7 +205,7 @@ export const MOMENTS = {
       if (kind === "goingOut") return { ...hit, under: "goingOutCard" };
       if (m.grade?.run) return { ...hit, ...runCue(m.cards) };
       const height = m.grade?.height ?? 0;
-      return { ...hit, ...(kind === "combo" && { gain: comboGain(m.cards) }), ...(height > 0 && { rate: HEIGHT_RATE[height] }) };
+      return { ...hit, ...(kind === "combo" ? { gain: comboGain(m.cards), ...(m.cards > 2 && { under: "comboWeight" as const }) } : { gain: PLAY_GAIN[height] }), ...(height > 0 && { rate: HEIGHT_RATE[height] }) };
     },
   },
   pass: { priority: 60, cue: (m) => sfx("pass", m.mine ? tap("light") : []) },

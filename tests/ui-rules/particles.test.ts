@@ -154,7 +154,7 @@ test("a high play's light runs along the rim from its thrower, and none for whom
   const first = knotsAt(bands, 60).map((k) => k.light);
   assert.ok(first.indexOf(Math.max(...first)) < KNOTS / 3, "it sets out beside the player on the left");
   assert.ok(knotsAt(bands, 240)[Math.floor(KNOTS * 0.8)].light > 0.3, "and goes all the way round");
-  assert.ok(knotsAt(bands, 200).every((k) => k.col.every((c, i) => Math.abs(c - rgb(RimLight.steel)[i]) < 1e-3)), "a dark knot has another colour");
+  assert.ok(knotsAt(bands, 200).every((k) => k.col.every((c, i) => Math.abs(c - rgb(RimLight.gold)[i]) < 1e-3)), "a dark knot has another colour");
   assert.ok(bands.every((band) => bandOver({ ...band, ms: 1000 }) && !bandOver({ ...band, ms: 200 })));
   assert.equal(rimBands(landedLights({ ...JOKER, rim: null })).length, 0);
   assert.equal(rimBands(landedLights(landed("single", 1))).length, 0);
