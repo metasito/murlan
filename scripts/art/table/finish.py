@@ -1,37 +1,42 @@
-"""finish.py <renders> <out> [cloth...]: the sharp copies of every table's picture out of its two renders (cloth.py): the
-cloth's colour set, the rim made steel whatever cloth lies beside it, the threads laid in, and each copy at its own size.
+"""finish.py <renders> <out> [cloth...]: every table's picture and its lamps out of the renders of the one table (cloth.py).
+
+A table is painted in full light: the soft light it stands in, in its own cloth's and floor's colour, the rim in steel, the
+threads laid in. What a lamp does not reach is shade over that, one neutral picture for all cloths: shade keeps a cloth's hue,
+where light laid over it washes it out. On the rim, which is all but black, the lamp is light.
 
 Every measure is in the picture's own units, 1000 by 880 (`TABLE_ART` in components/table/clothRect.ts)."""
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image
 
-RAW = {"rosso": "rosso", "blu": "blu2", "bordeaux": "bordeaux2", "verde": "verde2", "petrolio": "petrolio", "notte": "notte"}
-# Saturation and value the middle of the cloth is brought to, in percent; the others keep the render's.
-TONE = {"bordeaux": (83, 66), "rosso": (89, 67), "blu": (84, 78), "petrolio": (85, 46)}
-MIDDLE = (260, 165, 740, 440)
-LUMA = np.array([0.2126, 0.7152, 0.0722], "f4")
+#: The cloth and the floor of each table where the light is full.
+FULL = {
+    "rosso": ("#E42C18", "#98200C"), "blu": ("#2951E8", "#2A39AE"), "bordeaux": ("#D62657", "#832945"),
+    "verde": ("#2B905E", "#267355"), "petrolio": ("#169E82", "#266457"), "notte": ("#546A8B", "#313C5C"),
+}
+#: How much of the soft light's fall is kept, on the cloth and on the floor.
+FALLS = {"cloth": .5, "floor": .62}
+STEEL = np.array([1.12, 1.09, 1.13], "f4")
 TABLE = {"px": 4, "x": 60, "y": 20, "w": 880, "h": 600}
-HEAD = {"px": 8, "x": 280, "y": 88, "w": 440, "h": 352}
 #: Begins at the whole picture's top edge, over the table's render: a phone held upright sees that far, the room there one colour.
 TALL = {"x": 280, "y": 0, "w": 440, "h": 880}
 #: How far past the table's foot the light on the cloth still falls, in its pixels: as in the whole picture.
 FALLS_FOR = 57 * 4
-#: Where the render of the head begins; the strip above it is taken from the table's.
-HEAD_FROM = 100
 THREAD = {"long": 1.9, "thick": 0.32, "nap": 0.3, "strength": 0.019}
+#: The shade where no lamp reaches (`REST_SHADE` in components/table/lampLight.ts), the light at which a lamp has lifted all of it, and how much deeper its own shadows go.
+REST, REACH, DEEPER = .36, .40, .16
+WHITE = np.array([255, 243, 222], "f4") / 255
+#: Pixels to a unit of a lamp's shade.
+SHADE_PX = .75
 
 lin = lambda x: np.where(x <= 0.04045, x / 12.92, ((np.maximum(x, 0) + 0.055) / 1.055) ** 2.4)
 srgb = lambda x: np.where(x <= 0.0031308, x * 12.92, 1.055 * np.maximum(x, 0) ** (1 / 2.4) - 0.055)
+rgb = lambda h: np.array([int(h[i : i + 2], 16) for i in (1, 3, 5)], "f4") / 255
 
 
-def rounded(piece, box, r, blur):
-    px = piece["px"]
-    m = Image.new("L", (piece["w"] * px, piece["h"] * px), 0)
-    x0, y0, x1, y1 = [(v - o) * px for v, o in zip(box, (piece["x"], piece["y"]) * 2)]
-    ImageDraw.Draw(m).rounded_rectangle([x0, y0, x1, y1], r * px, fill=255)
-    return np.asarray(m.filter(ImageFilter.GaussianBlur(max(blur * px, 0.7))), "f4")[..., None] / 255
+def read(piece, light):
+    return np.load(f"{SRC}/{piece}_{light}.npy").astype("f4")
 
 
 def blurred(a, sx, sy):
@@ -54,46 +59,19 @@ def threads(h, w, px):
     return unit(lay(THREAD["long"], THREAD["thick"]) + lay(THREAD["thick"], THREAD["long"]) + 0.8 * lay(THREAD["nap"], THREAD["nap"])).astype("f4")
 
 
-def measures(a):
-    px = TABLE["px"]
-    x0, y0, x1, y1 = [round((v - o) * px) for v, o in zip(MIDDLE, (TABLE["x"], TABLE["y"]) * 2)]
-    mid = a[y0:y1, x0:x1]
-    v = mid.max(-1)
-    return np.median(np.where(v > 0, (v - mid.min(-1)) / np.maximum(v, 1e-6), 0)), np.median(v), np.median(mid.reshape(-1, 3), 0)
+def steel(ground):
+    return srgb(ground.mean(-1))[..., None] * STEEL
 
 
-def finished(cloth, raw, piece, seen):
-    a = raw
-    ms, mv, own_colour = seen
-    if cloth in TONE:
-        ts, tv = [t / 100 for t in TONE[cloth]]
-        m = rounded(piece, (226.5, 142.5, 773, 1200), 88, 0.6)
-        v = a.max(-1)
-        sat = np.where(v > 0, (v - a.min(-1)) / np.maximum(v, 1e-6), 0)
-        v2 = v * tv / mv
-        v2 = np.where(v2 > tv, tv + (v2 - tv) * 0.75, v2)
-        s2 = 1 - (1 - sat) * (1 - ts) / (1 - ms)
-        hue = (a - (v * (1 - sat))[..., None]) / np.maximum((v * sat)[..., None], 1e-6)
-        a = a * (1 - m) + (hue * (v2 * s2)[..., None] + (v2 * (1 - s2))[..., None]).clip(0, 1) * m
-    if cloth == "rosso":
-        m = 1 - rounded(piece, (210, 126, 790, 1300), 104, 1.5)
-        v = a.max(-1)
-        s = 1 - (1 - (v - a.min(-1)) / np.maximum(v, 1e-6)) * 0.24
-        o = lin(np.stack([v, v * (1 - s * (1 - 8 / 60)), v * (1 - s)], -1))
-        o *= ((lin(a) @ LUMA) / np.maximum(o @ LUMA, 1e-9))[..., None]
-        a = a * (1 - m) + srgb(o).clip(0, 1) * m
-    ring = rounded(piece, (211, 127, 789, 1300), 103, 0.3) - rounded(piece, (238, 154, 762, 1300), 76.5, 1)
-    y = (raw @ LUMA)[..., None]
-    ch = raw - raw.min(-1, keepdims=True)
-    cc = own_colour - own_colour.min()
-    own = (ch @ cc) / np.maximum(np.linalg.norm(ch, axis=-1) * np.linalg.norm(cc), 1e-6)
-    sat = ch.max(-1) / np.maximum(raw.max(-1), 1e-6)
-    of_cloth = (np.clip((own - 0.80) / 0.15, 0, 1) * np.clip((sat - 0.35) / 0.2, 0, 1))[..., None]
-    steel = y * (1 + np.clip(1 - y / 0.35, 0, 1) * np.array([-0.05, -0.02, 0.16]))
-    k = ring * (1 - of_cloth)
-    a = a * (1 - k) + steel * k
-    h, w = a.shape[:2]
-    return (a * (1 + THREAD["strength"] * threads(h, w, piece["px"])[..., None] * (1 - k))).astype("f4")
+def painter(piece, px):
+    """The table's `piece` in the colours of any cloth."""
+    ground, mask = read(piece, "ground"), read(piece, "mask")
+    of = {name: mask[..., i : i + 1] for i, name in enumerate(("cloth", "floor", "metal"))}
+    y = ground.mean(-1, keepdims=True)
+    light = {name: (y / MIDDLE[name]) ** FALLS[name] for name in FALLS}
+    woven = 1 + THREAD["strength"] * threads(*y.shape[:2], px)[..., None]
+    rim = steel(ground) * of["metal"]
+    return lambda cloth: (sum(rgb(c) * light[n] * of[n] for n, c in zip(FALLS, FULL[cloth])) * woven + rim).astype("f4")
 
 
 def write(a, path, size, quality):
@@ -128,9 +106,55 @@ def tall(table):
     return grown(np.concatenate([over, column]), TALL["h"] * px)
 
 
+def shade(lamp):
+    """How dark each place is with this lamp alone lit: 0 where its light is full, `REST` where none comes, more in the shadows it casts inside its own light."""
+    y = read("light", lamp).mean(-1)
+    lit = 1 - np.exp(-2.3 * y / REACH)
+    lit = lit / lit.max()
+    # A shadow is where far less comes than comes round about.
+    about = blurred(y, 24, 24)
+    cast = np.clip(1 - y / np.maximum(about, 1e-4) * 1.6, 0, 1) * np.clip(about / .06, 0, 1) * read("light", "mask")[..., 0]
+    return REST * (1 - lit) + DEEPER * cast
+
+
+def write_alpha(alpha, colour, path, size):
+    a = np.asarray(Image.fromarray(alpha.astype("f4")).resize(size, Image.LANCZOS)) * 255
+    out = np.empty((size[1], size[0], 4), "uint8")
+    out[..., :3] = np.round(np.asarray(colour) * 255)
+    out[..., 3] = np.where(a < 1, 0, a.round().clip(0, 255))
+    Image.fromarray(out).save(path, quality=80, method=6)
+
+
+#: Which ends of each piece of rim run on out of it: its light is let out there.
+RUNS_ON = {"left": ("right", "foot"), "top": ("left", "right"), "hand": ("head", "foot")}
+LETS_OUT = 60 * 4
+
+
+def edge(lamp):
+    """The lamp in the steel: what brings the rim's own picture up to it, as light over it."""
+    piece = f"rim_{lamp}"
+    dark, lit = (steel(read(piece, "ground") + k * read(piece, lamp)) for k in (0, 3))
+    a = np.clip((lit - dark).mean(-1) / np.maximum(1 - dark.mean(-1), .1), 0, 1) * read(piece, "mask")[..., 2]
+    y, x = np.mgrid[: a.shape[0], : a.shape[1]]
+    to = {"left": x, "right": a.shape[1] - 1 - x, "head": y, "foot": a.shape[0] - 1 - y}
+    for end in RUNS_ON[lamp]:
+        t = np.clip(to[end] / LETS_OUT, 0, 1)
+        a = a * t * t * (3 - 2 * t)
+    return a
+
+
+def glint(w, h):
+    """A light running in the steel: a bright heart as wide as the rim's crown, drawn out long both ways."""
+    x, y = np.meshgrid(np.linspace(-1, 1, w), np.linspace(-1, 1, h))
+    streak = np.exp(-((x / .42) ** 2)) * np.exp(-((y / .10) ** 2))
+    bloom = .32 * np.exp(-((x / .5) ** 2)) * np.exp(-((y / .38) ** 2))
+    end = np.clip(1 - x * x, 0, 1) * np.clip(1 - y * y, 0, 1)
+    return np.clip((streak + bloom) * end, 0, 1)
+
+
 def pieces(src, out):
-    """The thrown suits (pieces.py), and under them in white what is coloured as it is drawn: a puff, and a length of the
-    rim's steel with light on both its edges, soft at its ends so that the next one runs on out of it."""
+    """The thrown suits (pieces.py), and under them in white what is coloured as it is drawn: a puff, and the
+    light that runs in the rim's steel."""
     cell = 96
     suits = Image.open(f"{src}/pieces.png").convert("RGBA")
     sheet = Image.new("RGBA", (suits.width, suits.height + cell))
@@ -138,10 +162,7 @@ def pieces(src, out):
     y, x = np.mgrid[0:cell, 0:cell] - (cell - 1) / 2
     away = np.hypot(x, y) / 46
     puff = np.interp(away, [0, 0.5, 1], [1, 0.45, 0])
-    y, x = np.mgrid[0:cell, 0 : 2 * cell] - np.array([(cell - 1) / 2, cell - 0.5])[:, None, None]
-    line = lambda at, thick: np.exp(-(((y - at) / thick) ** 2))
-    glint = np.clip(0.95 * line(-9, 3.2) + 0.7 * line(8, 2.6) + 0.3 * line(0, 13), 0, 1) * np.cos(np.clip(np.abs(x) / cell, 0, 1) * np.pi / 2) ** 2
-    row = np.concatenate([puff, glint], 1)
+    row = np.concatenate([puff, glint(2 * cell, cell)], 1)
     white = np.full((*row.shape, 4), 255, "u1")
     white[..., 3] = np.round(row * 255)
     sheet.paste(Image.fromarray(white, "RGBA"), (0, suits.height))
@@ -152,18 +173,22 @@ if __name__ == "__main__":
     if sys.argv[1] == "pieces":
         pieces(*sys.argv[2:4])
         sys.exit()
-    src, out = sys.argv[1:3]
-    read = lambda c, of: np.asarray(Image.open(f"{src}/cloth_{RAW[c]}_{of}.png").convert("RGB"), "f4") / 255
-    for cloth in sys.argv[3:] or RAW:
-        raw = read(cloth, "table")
-        seen = measures(raw)
-        table = finished(cloth, raw, TABLE, seen)
-        write(table, f"{out}/table_large_{cloth}.webp", (3520, 2400), 88)
-        write(table, f"{out}/table_{cloth}.webp", (2640, 1800), 86)
+    SRC, out = sys.argv[1:3]
+    full = lambda i: float(np.median(read("light", "ground").mean(-1)[read("light", "mask")[..., i] > .99]))
+    MIDDLE = {"cloth": full(0), "floor": full(1)}
+    copies = [painter("light", 2), painter("table", TABLE["px"]), painter("head", 8)]
+    for cloth in sys.argv[3:] or FULL:
+        whole, table, head = (paint(cloth) for paint in copies)
+        write(whole, f"{out}/cloth_{cloth}.webp", (2000, 1760), 80)
+        write(table, f"{out}/sharp/table_large_{cloth}.webp", (3520, 2400), 86)
+        write(table, f"{out}/sharp/table_{cloth}.webp", (2640, 1800), 84)
         px = TABLE["px"]
-        write(tall(table), f"{out}/tall_{cloth}.webp", (TALL["w"] * px, TALL["h"] * px), 86)
-        above = raw[(HEAD["y"] - 20) * px : (HEAD_FROM - 20) * px, (280 - 60) * px : (720 - 60) * px].repeat(2, 0).repeat(2, 1)
-        head = finished(cloth, np.concatenate([above, read(cloth, "head")]), HEAD, seen)
-        write(head, f"{out}/head_large_{cloth}.webp", (3520, 2816), 86)
-        write(head, f"{out}/head_{cloth}.webp", (2640, 2112), 84)
+        write(tall(table), f"{out}/sharp/tall_{cloth}.webp", (TALL["w"] * px, TALL["h"] * px), 82)
+        write(head, f"{out}/sharp/head_large_{cloth}.webp", (3520, 2816), 83)
+        write(head, f"{out}/sharp/head_{cloth}.webp", (2640, 2112), 82)
         print(cloth, flush=True)
+    for lamp in ("left", "top", "hand"):
+        write_alpha(shade(lamp), (0, 0, 0), f"{out}/lamp_{lamp}.webp", (round(1000 * SHADE_PX), round(880 * SHADE_PX)))
+        rim = edge(lamp)
+        write_alpha(rim, WHITE, f"{out}/lamp_rim_{lamp}.webp", rim.shape[::-1])
+    write_alpha(glint(384, 128), WHITE, f"{out}/lamp_glint.webp", (384, 128))

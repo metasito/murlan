@@ -1,5 +1,5 @@
 """finish.py <part> <renders> <assets/images>: the pictures as the app ships them, out of the renders of the scenes beside this
-file. Parts, in the README's order: players panes cards depth shadow suits words medals reactions insides walls opening logo."""
+file. Parts, in the README's order: players lit panes cards depth shadow suits words medals reactions insides walls opening logo."""
 import json
 import os
 import re
@@ -90,26 +90,54 @@ def grain(w, h):
     return g / g.std()
 
 
+SEAT = {"bot_crown": "bust_right", "bot_horns": "bust_top", "bot_nightcap": "bust_left"}
+
+
+def bust(im, name):
+    """At a seat the figure rises out of its disc: whole above the disc's middle, cut by its rim below."""
+    z = 2
+    a = Image.new("RGBA", (300 * z, 348 * z))
+    a.paste(im.resize((round(237.3 * z), round(237.3 * z * 1.7 / 1.3)), Image.LANCZOS), (31 * z, 71 * z))
+    q = z * 4
+    disc = Image.new("L", (300 * q, 348 * q))
+    d = ImageDraw.Draw(disc)
+    d.rectangle((0, 0, 300 * q, 270 * q), fill=255)
+    d.ellipse((54.5 * q, 145 * q, 245.5 * q, 336 * q), fill=255)
+    a = np.asarray(a).copy()
+    a[..., 3] = np.minimum(a[..., 3], np.asarray(disc.resize((300 * z, 348 * z), Image.LANCZOS)))
+    keep(Image.fromarray(a), f"table/large/{name}", 80, alpha_quality=85)
+    # From the same cut, not one of its own: the seat must not change as its large copy takes over.
+    keep(Image.fromarray(a).resize((300, 348), Image.LANCZOS), f"table/{name}", 76, alpha_quality=85)
+
+
 def players():
-    seat = {"bot_crown": "bust_right", "bot_horns": "bust_top", "bot_nightcap": "bust_left"}
     for name in (f"{who}_{hat}" for who in ("bot", "person") for hat in HATS):
         im = raw(name)
         k = im.width / 1.3
         keep(im.crop([round(v * k) for v in (0.05, 0.04, 1.25, 1.66)]).resize((800, 1080), Image.LANCZOS), f"room/large/{name}", 80, alpha_quality=85)
-        # At a seat the figure rises out of its disc: whole above the disc's middle, cut by its rim below.
-        z = 2
-        bust = Image.new("RGBA", (300 * z, 348 * z))
-        bust.paste(im.resize((round(237.3 * z), round(237.3 * z * 1.7 / 1.3)), Image.LANCZOS), (31 * z, 71 * z))
-        q = z * 4
-        disc = Image.new("L", (300 * q, 348 * q))
-        d = ImageDraw.Draw(disc)
-        d.rectangle((0, 0, 300 * q, 270 * q), fill=255)
-        d.ellipse((54.5 * q, 145 * q, 245.5 * q, 336 * q), fill=255)
-        a = np.asarray(bust).copy()
-        a[..., 3] = np.minimum(a[..., 3], np.asarray(disc.resize(bust.size, Image.LANCZOS)))
-        keep(Image.fromarray(a), f"table/large/{seat.get(name, name)}", 80, alpha_quality=85)
-        # From the same cut, not one of its own: the seat must not change as its large copy takes over.
-        keep(Image.fromarray(a).resize((300, 348), Image.LANCZOS), f"table/{seat.get(name, name)}", 76, alpha_quality=85)
+        bust(im, SEAT.get(name, name))
+
+
+def medal(px=288):
+    """The lamp on a medal: down its dish from the upper left, along the near arc of its rim, and thinly on the far one. In
+    `Figure`'s MEDAL: a face of 64 across, its rim 2.5 wide and a line round it out to 4."""
+    k = 72 / px
+    x, y = np.meshgrid((np.arange(px) + 0.5) * k - 36, (np.arange(px) + 0.5) * k - 36)
+    r = np.hypot(x, y)
+    toward = -(x * 0.6 + y * 0.8) / np.maximum(r, 1e-6)
+    inside = np.clip((32 - r) / 0.6, 0, 1)
+    dish = 0.5 * np.exp(-(np.hypot(x + 9, y + 14) / 17) ** 2) * inside
+    arc = lambda at, wide, strength: strength * np.exp(-(((r - at) / wide) ** 2))
+    near = np.clip((toward - 0.05) / 0.95, 0, 1) ** 1.5
+    far = np.clip((-toward - 0.55) / 0.45, 0, 1) ** 1.5
+    a = np.clip(dish + near * (arc(33.4, 0.9, 1) + arc(35.4, 0.5, 0.7)) + far * arc(33.0, 0.6, 0.45), 0, 1)
+    return np.dstack([np.broadcast_to(np.array([255, 240, 214], np.float32), (px, px, 3)), a * 255])
+
+
+def lit():
+    keep(picture(medal()), "table/lit_medal", 80, alpha_quality=90)
+    for name in (f"{who}_{hat}" for who in ("bot", "person") for hat in HATS):
+        bust(raw(f"{name}_lit"), f"lit_{name}")
 
 
 def panes():

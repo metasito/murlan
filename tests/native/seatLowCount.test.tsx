@@ -1,11 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, renderHook, screen } from '@testing-library/react-native';
 import { makeMutable } from 'react-native-reanimated';
 
-import { TurnLight } from '@/components/table/tablePicture';
-import { LAYOUT, OpponentSeat } from './helpers/tableSeat';
+import type { FlyDirection } from '@/components/seatLayout';
+import { burnOf, REST_SHADE, restOf, shadeOf } from '@/components/table/lampLight';
+import { levelsOf, useLamps } from '@/components/table/lamps';
+import { OpponentSeat } from './helpers/tableSeat';
 import { LastCard, Motion } from '@/lib/theme';
 import type { Player } from '@/lib/game/gameEngine';
 import { getAnimatedStyle } from './harness/animatedStyle';
@@ -56,30 +58,45 @@ describe("the light on a seat that comes down to its last card", () => {
     jest.useRealTimers();
   });
   const pass = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
-  const light = () => {
-    const [x, , { scaleX: scale }] = (getAnimatedStyle(screen.getByTestId('turn-light', { includeHiddenElements: true })) as { transform: [{ translateX: number }, object, { scaleX: number }, object] }).transform;
-    return { x: x.translateX, scale };
-  };
 
   it.each([
     ['off', true],
     ['on', false],
-  ] as const)('less motion %s: spreads once and only then moves on: %s', async (motion, spreads) => {
+  ] as const)('less motion %s: swells once and only then moves on: %s', async (motion, swells) => {
     await setMotion(motion);
-    const r = await render(<TurnLight places={LAYOUT.turnLight} on="left" />);
-    const left = light().x;
-    await r.rerender(<TurnLight places={LAYOUT.turnLight} on="left" lasts="left" />);
+    const r = await renderHook(({ on, lasts }: { on: FlyDirection; lasts: string }) => useLamps(on, lasts), { initialProps: { on: 'left', lasts: '' } });
+    const lamps = r.result.current;
+    await r.rerender({ on: 'left', lasts: 'left' });
     await pass(60);
-    await r.rerender(<TurnLight places={LAYOUT.turnLight} on="right" lasts="left" />);
+    await r.rerender({ on: 'right', lasts: 'left' });
     await pass(Motion.lastCard / 2 - 60);
-    expect(light().scale > 1.2).toBe(spreads);
-    expect(light().x === left).toBe(spreads);
+    expect(lamps.swell.get() > 0.2).toBe(swells);
+    expect(lamps.left.get()).toBe(swells ? 1 : 0);
     await pass(Motion.lastCard + 400);
-    expect(light().scale).toBeCloseTo(1);
-    expect(light().x).toBeGreaterThan(left + 100);
-    await r.rerender(<TurnLight places={LAYOUT.turnLight} on="left" lasts="left" />);
+    expect(lamps.swell.get()).toBeCloseTo(0);
+    expect([lamps.left.get(), lamps.right.get()]).toEqual([0, 1]);
+    await r.rerender({ on: 'left', lasts: 'left' });
     await pass(Motion.lastCard / 2);
-    expect(light().scale).toBeCloseTo(1);
+    expect(lamps.swell.get()).toBeCloseTo(0);
+    await r.unmount();
+  });
+
+  it('is one lamp at a time, and lights the table and its figures more where all swell', async () => {
+    const r = await renderHook(({ on }: { on: FlyDirection | null }) => useLamps(on), { initialProps: { on: 'top' as FlyDirection | null } });
+    const lamps = r.result.current;
+    expect([shadeOf('top', levelsOf(lamps)), restOf(levelsOf(lamps)), burnOf('left', levelsOf(lamps))]).toEqual([1, 0, 0]);
+    await act(async () => lamps.swell.set(1));
+    expect([shadeOf('top', levelsOf(lamps)), restOf(levelsOf(lamps)), burnOf('left', levelsOf(lamps))]).toEqual([0, 0, 1]);
+    await act(async () => lamps.swell.set(0));
+    await act(async () => lamps.own.top.set(0.3));
+    expect([shadeOf('top', levelsOf(lamps)), burnOf('top', levelsOf(lamps)), burnOf('left', levelsOf(lamps))]).toEqual([0.7, 1, 0]);
+    await act(async () => (lamps.own.top.set(0), lamps.dip.set(1), lamps.own.left.set(0.5)));
+    expect([shadeOf('top', levelsOf(lamps)), shadeOf('left', levelsOf(lamps)), restOf(levelsOf(lamps))]).toEqual([0, 0.5, REST_SHADE / 2]);
+    await act(async () => (lamps.own.left.set(0), lamps.dip.set(0)));
+    await r.rerender({ on: null });
+    await pass(Motion.turnLight + 100);
+    expect([shadeOf('top', levelsOf(lamps)), restOf(levelsOf(lamps))]).toEqual([0, REST_SHADE]);
+    expect(lamps.pass.get()).toBeNull();
     await r.unmount();
   });
 });

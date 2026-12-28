@@ -8,7 +8,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FeltGradients, over, RoyalFx, TableLook } from "../lib/tokens.ts";
 import { suitMarksPath } from "../components/cardFaceModel.ts";
-import { CLOTH_COPIES, GROOVE_PIXELS, SUIT_GLOW } from "../components/table/clothRect.ts";
+import { CLOTH_COPIES, GROOVE_PIXELS, SUIT_GLOW, TABLE_ART } from "../components/table/clothRect.ts";
+import { LOW_LAMP } from "../components/table/lampLight.ts";
 import { SAMPLE } from "../components/lookPlaces.ts";
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "assets", "images", "table");
@@ -49,7 +50,13 @@ function bakeSample(felt) {
   const { x, y, w } = PIECE;
   const { px, x: left, y: top } = CLOTH_COPIES.tableLarge;
   const from = CK.XYWHRect((x - left) * px, (y - top) * px, w * px, (w * px * SAMPLE.h) / SAMPLE.w);
-  surface.getCanvas().drawImageRectOptions(table, from, CK.XYWHRect(0, 0, SAMPLE.w, SAMPLE.h), CK.FilterMode.Linear, CK.MipmapMode.Linear, null);
+  const all = CK.XYWHRect(0, 0, SAMPLE.w, SAMPLE.h);
+  surface.getCanvas().drawImageRectOptions(table, from, all, CK.FilterMode.Linear, CK.MipmapMode.Linear, null);
+  // In the lamp the chosen cloth lies under (components/LookTable.tsx).
+  const lamp = CK.MakeImageFromEncoded(readFileSync(path.join(OUT, "lamp_top.webp")));
+  const k = lamp.width() / TABLE_ART.w;
+  surface.getCanvas().drawImageRectOptions(lamp, CK.XYWHRect(x * k, y * k, w * k, (w * k * SAMPLE.h) / SAMPLE.w), all, CK.FilterMode.Linear, CK.MipmapMode.None, null);
+  surface.getCanvas().drawColor(rgba("#000000", LOW_LAMP));
   return surface.makeImageSnapshot();
 }
 const bakeSuit = (lit) =>

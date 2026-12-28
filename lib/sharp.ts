@@ -51,6 +51,11 @@ export function bring(picture: PictureSource): Promise<void> {
   return came;
 }
 
+/** Has a picture decoded that stands unseen, so that the frame it first shows in waits for nothing. */
+export function useDecoded(picture: PictureSource): void {
+  useEffect(() => void bring(picture).catch(() => undefined), [picture]);
+}
+
 /** The smallest copy with a pixel for each it is drawn over, or the largest. They stand smallest first. */
 export const copyFor = <T extends { px: number }>(copies: readonly T[], px: number): T => copies.find((copy) => copy.px >= px) ?? copies[copies.length - 1];
 

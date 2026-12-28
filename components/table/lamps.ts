@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Easing, ReduceMotion, useAnimatedReaction, withDelay, withSequence, withTiming, type SharedValue } from "react-native-reanimated";
+import { Easing, ReduceMotion, useAnimatedReaction, withSequence, withTiming, type SharedValue } from "react-native-reanimated";
 import type { FlyDirection } from "@/components/seatLayout";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
@@ -42,7 +42,7 @@ export function useLamps(on: FlyDirection | null, /** The seats that hold one ca
   const [lastOn, setLastOn] = useState(on);
   if (on !== null && on !== lastOn) setLastOn(on);
   const had = useRef(lasts);
-  /** 1 while where the light goes next waits. */
+  /** Over 0 while where the light goes next waits. */
   const stays = useOwnedValue(0);
   const next = useOwnedValue({ on, ms: 0 });
   useEffect(() => {
@@ -51,7 +51,7 @@ export function useLamps(on: FlyDirection | null, /** The seats that hold one ca
     if (!called || reduceMotion) return;
     const half = { duration: Motion.lastCard / 2, easing: GLIDE, reduceMotion: ReduceMotion.Never };
     stays.set(1);
-    stays.set(withDelay(Motion.lastCard, withTiming(0, { duration: 0, reduceMotion: ReduceMotion.Never }), ReduceMotion.Never));
+    stays.set(withTiming(0, { duration: Motion.lastCard, reduceMotion: ReduceMotion.Never }));
     swell.set(withSequence(withTiming(LAST_SWELL, half), withTiming(0, half)));
   }, [lasts, lastOn, reduceMotion, stays, swell]);
   useEffect(() => next.set({ on, ms: motionMs("turnLight", reduceMotion) }), [on, reduceMotion, next]);

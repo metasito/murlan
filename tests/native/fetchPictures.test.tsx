@@ -15,11 +15,11 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-it.each(['web', 'native'])('fetches a cloth, its light, the groove and the two words a hand may bring ahead only on the web: %s', (on) => {
+it.each(['web', 'native'])('fetches a cloth, its light, the lamps, the groove and the two words a hand may bring ahead only on the web: %s', (on) => {
   const fetched = jest.spyOn(Image, 'prefetch').mockResolvedValue(true);
   if (on === 'web') Platform.OS = 'web';
   fetchPictures(tablePictures(['rosso'], 'it'));
-  expect(fetched).toHaveBeenCalledTimes(on === 'web' ? 5 : 0);
+  expect(fetched).toHaveBeenCalledTimes(on === 'web' ? 12 : 0);
 });
 
 it('fetches the cloth a table of this window is drawn from, not one of the smaller one home is laid out in', async () => {

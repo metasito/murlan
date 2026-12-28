@@ -11,7 +11,7 @@ import { useCloth } from "@/components/table/cloth";
 import { clothCopyFor } from "@/components/table/clothRect";
 import { TABLE_COPIES } from "@/components/table/tableArt";
 import { rimWideFor, TablePicture } from "@/components/table/tablePicture";
-import { turnGlow } from "@/components/table/turnGlow";
+import { LampShade } from "@/components/table/tableLamps";
 import { useTextRoom } from "@/components/textRoom";
 import { useSettings } from "@/context/SettingsContext";
 import { a11yHidden } from "@/lib/a11y";
@@ -31,8 +31,6 @@ const PAST = 0.18;
 const BEHIND_TITLE = 12;
 /** How thick its rail is, with a little air under it, in shares of the table's width. */
 const RAIL = 0.0265;
-/** The light the chosen back lies in, in shares of that back. */
-const LIGHT = { w: 3.1, h: 1.75 };
 /** The chosen back's name. */
 const NAME = { letter: 0.64, least: 16, full: 44 };
 /** The spot a cloth spreads from, in shares of what it grows to. */
@@ -66,7 +64,7 @@ function Cloth({ cloth, from, page }: { cloth: TableFeltId; from: number | null;
   const { width, height } = useOrientedWindow();
   const at = places(page, useTextRoom());
   const left = page.left + Math.max(0, (width - page.across - page.left - page.right) / 2);
-  const { chosen, cloths } = at;
+  const { cloths } = at;
   const come = useOwnedValue(from === null ? 1 : 0);
   useEffect(() => come.set(withTiming(1, { duration: motionMs("travel", reduceMotion), easing: SPREADS, reduceMotion: ReduceMotion.Never })), [come, reduceMotion]);
   const out = cloths[from ?? 0];
@@ -76,13 +74,9 @@ function Cloth({ cloth, from, page }: { cloth: TableFeltId; from: number | null;
   const r = Math.hypot(Math.max(x, width - x), Math.max(y, height - y));
   const spreads = useAnimatedStyle(() => (reduceMotion ? { opacity: come.get() } : { transform: [...evenly(mix(SPOT, 1, come.get()))] }));
   const still = useAnimatedStyle(() => (reduceMotion ? {} : { transform: [...evenly(1 / mix(SPOT, 1, come.get()))] }));
-  const light = { w: chosen.w * LIGHT.w, h: chosen.h * LIGHT.h };
   const table = (
     <TablePicture cloth={cloth} rim={rimBehind(page, { width, height })}>
-      <View
-        style={[turnGlow(cloth, "seat"), styles.at, boxStyle({ x: left + chosen.x + (chosen.w - light.w) / 2, y: page.top + chosen.y + (chosen.h - light.h) / 2, ...light })]}
-        {...a11yHidden()}
-      />
+      <LampShade side="top" rim={rimBehind(page, { width, height })} />
     </TablePicture>
   );
   if (from === null) return <View style={StyleSheet.absoluteFill}>{table}</View>;
