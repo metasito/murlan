@@ -2,6 +2,7 @@
 // arms.mjs <arm>: switches one part of the table off in this checkout, for a build that is only measured. `git checkout -- components lib` undoes it.
 import { readFileSync, writeFileSync } from "node:fs";
 
+const TABLE = "components/GameTable.tsx";
 const REAL = "lib/diagnostics/scenarios/realTable.ts";
 const NATIVE = "components/table/particleLayer.tsx";
 const WEB = "components/table/particleLayer.web.tsx";
@@ -13,10 +14,14 @@ const LANDINGS = [
 const OFF = {
   effects: [
     [NATIVE, "if (!sheet) return null;", "return null;"],
-    [WEB, 'pointerEvents: "none" }}', 'pointerEvents: "none", display: "none" }}'],
+    [WEB, 'visibility: "hidden" }}', 'visibility: "hidden", display: "none" }}'],
   ],
   rim: [["components/table/rimBand.ts", "export const RIM_STROKES = [{ wide: 22, light: 0.14 }, { wide: 11, light: 0.3 }, { wide: 4.5, light: 0.95 }] as const;", "export const RIM_STROKES: { wide: number; light: number }[] = [];"]],
-  lamps: [["components/GameTable.tsx", "<TableLamps rim={layout.rim} places={layout.turnLight} lamps={lamps} on={lightOn} />", "{null}"]],
+  lamps: [[TABLE, "<TableLamps rim={layout.rim} places={layout.turnLight} lamps={lamps} on={lightOn} />", "{null}"]],
+  glows: [
+    [TABLE, "<MoodLight rim={layout.rim} places={layout.turnLight} lamps={lamps} lasts={oneLeft} match={callsMatch} on={lightOn} late={show.late} />", "{null}"],
+    [TABLE, "<ClothLight rim={layout.rim} pile={anchors.pile} show={show} armed={dropArmed} deal={deal} />", "{null}"],
+  ],
   shake: [["components/impact.ts", "return reduceMotion || shakeOff ? 0 : strikes[", "return reduceMotion || shakeOff || strikes.length > 0 ? 0 : strikes["]],
   ring: [["components/table/seats.tsx", "{clock.shown && <CountdownRing", "{clock.shown && size < 0 && <CountdownRing"]],
 };
@@ -24,9 +29,10 @@ const ARMS = {
   now: [],
   ...OFF,
   bare: Object.values(OFF).flat(),
-  hidden: [
-    [WEB, "return !burstIdle(scene);", 'if (cv) cv.style.visibility = burstIdle(scene) ? "hidden" : "visible";\n    return !burstIdle(scene);'],
-    [WEB, 'pointerEvents: "none" }}', 'pointerEvents: "none", visibility: "hidden" }}'],
+  // On the web, the flying cards and the shaking table as pictures the compositor moves, and not drawn anew at each frame.
+  lifted: [
+    ["components/table/pile.tsx", "...evenly(p.scale - (pressed ? pressAt(t - landsAt) : 0))],\n    };", '...evenly(p.scale - (pressed ? pressAt(t - landsAt) : 0))],\n      willChange: !still && t < spec.end + LAND_WOBBLE_MS ? "transform" : "auto",\n    };'],
+    ["components/useTableFeedback.ts", "{ rotate: `${shr}deg` }, ...evenly(ks)] };", '{ rotate: `${shr}deg` }, ...evenly(ks)], willChange: "transform" };'],
   ],
   // A fifth of the window's pixels, and on native the burst is drawn in the wrong place.
   small: [
