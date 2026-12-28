@@ -1,0 +1,202 @@
+// What the table's light does for each play, as one row of numbers a play, read against the milliseconds since its contact: the
+// lamps (lamps.ts), the light under its cards and the light that runs along the rim. The higher a play, the farther its
+// light goes.
+//
+// JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
+import type { FlyDirection } from "../seatLayout.ts";
+import type { ImpactTier } from "../impact.ts";
+import { glintRun, LAMP_SIDES } from "./lampLight.ts";
+
+type Curve = "line" | "in" | "out" | "inOut";
+/** `value` is reached at `ms`, by `curve` from the key before it. */
+type Key = readonly [ms: number, value: number, curve?: Curve];
+
+/** Light along the rim. `on`: one way, from the thrower round to the far foot. `both`: from the thrower both ways. `hit`: from over the pile both ways down to the viewer's hand. `round`: from foot to foot. */
+export interface RimRun {
+  way: "on" | "both" | "hit" | "round";
+  metal: "steel" | "gold" | "suit";
+  /** The share of the way it goes. */
+  reach: number;
+  /** When it sets out after contact, how long it is on its way, and how long it stays lit behind its head. */
+  fromMs: number;
+  runMs: number;
+  staysMs: number;
+  light: number;
+}
+
+export interface Show {
+  /** How long before contact the lamps begin to sink: a shorter throw sinks them faster. */
+  leadMs: number;
+  endMs: number;
+  dip: readonly Key[];
+  swell: readonly Key[];
+  /** What the thrower's own lamp gains. */
+  own: readonly Key[];
+  /** The light out from under the cards, near them and over the whole cloth. */
+  pile: readonly Key[];
+  cloth: readonly Key[];
+  rim: readonly RimRun[];
+  /** The seats' lamps come back one after another, from the left, and leave the table to the one whose turn it is. */
+  back: { fromMs: number; stepMs: number; upMs: number; holdMs: number; outMs: number } | null;
+}
+
+const NEVER: readonly Key[] = [[0, 0]];
+const breath = (light: number, ms: number): readonly Key[] => [[0, 0], [30, light, "out"], [ms, 0, "inOut"]];
+const run = (way: RimRun["way"], reach: number, runMs: number, light: number, more: Partial<RimRun> = {}): RimRun => ({ way, metal: "steel", reach, fromMs: 10, runMs, staysMs: 320, light, ...more });
+const show = (s: Partial<Show>): Show => ({ leadMs: 0, endMs: 480, dip: NEVER, swell: NEVER, own: NEVER, pile: NEVER, cloth: NEVER, rim: [], back: null, ...s });
+
+const low = show({ endMs: 280, pile: breath(0.35, 280) });
+const court = show({ endMs: 340, pile: breath(0.6, 340), cloth: breath(0.12, 340) });
+const high = show({ own: [[0, 0], [90, 0.35, "out"], [480, 0, "inOut"]], pile: breath(0.75, 420), cloth: breath(0.2, 420), rim: [run("both", 0.3, 130, 0.75)] });
+const joker = show({ endMs: 620, own: [[0, 0], [80, 0.45, "out"], [560, 0, "inOut"]], swell: [[0, 0], [90, 0.15, "out"], [420, 0, "inOut"]], pile: breath(0.9, 460), cloth: breath(0.3, 460), rim: [run("both", 1, 240, 0.95)] });
+
+const pair = show({ endMs: 320, pile: breath(0.6, 320), cloth: breath(0.14, 320) });
+const three = show({ endMs: 380, pile: breath(0.8, 380), cloth: breath(0.28, 380), rim: [run("both", 0.16, 90, 0.5)] });
+
+/** A straight's own light under each of its cards is the pile's; the rim takes the last of it on. */
+const straight = (reach: number, light: number, cloth: number) => show({ endMs: 640, pile: breath(0.8, 420), cloth: breath(cloth, 420), rim: [run("on", reach, 210, light)] });
+
+const royal = show({
+  leadMs: 260, endMs: 1150,
+  dip: [[-260, 0], [-60, 0.55, "in"], [0, 0.55], [60, 0, "out"]],
+  swell: [[0, 0], [120, 0.3, "out"], [900, 0, "inOut"]],
+  pile: breath(1, 700), cloth: breath(0.6, 800),
+  rim: [
+    run("round", 1, 400, 1, { metal: "suit", fromMs: 0 }), run("round", 1, 400, 0.8, { metal: "gold", fromMs: 110 }),
+    run("round", 1, 440, 0.9, { metal: "suit", fromMs: 430 }), run("round", 1, 460, 0.7, { metal: "gold", fromMs: 540 }),
+  ],
+});
+
+const BACK = { fromMs: 420, stepMs: 100, upMs: 120, holdMs: 180, outMs: 260 };
+const bomb = show({
+  leadMs: 380, endMs: 1240,
+  dip: [[-380, 0], [-85, 1, "in"], [420, 1], [900, 0, "inOut"]],
+  swell: [[0, 0], [30, 0.8, "out"], [170, 0.34, "inOut"], [214, 0.55, "out"], [640, 0, "inOut"]],
+  pile: [[0, 0], [30, 1, "out"], [490, 0, "inOut"]],
+  cloth: [[0, 0], [40, 1, "out"], [170, 0.55, "inOut"], [214, 0.75, "out"], [620, 0, "inOut"]],
+  rim: [run("hit", 1, 170, 1, { staysMs: 430 })],
+  back: BACK,
+});
+const bombOnBomb = show({
+  ...bomb, endMs: 1400,
+  swell: [[0, 0], [30, 1, "out"], [170, 0.4, "inOut"], [214, 0.8, "out"], [760, 0, "inOut"]],
+  rim: [run("hit", 1, 150, 1, { staysMs: 430 }), run("hit", 1, 210, 1, { metal: "gold", fromMs: 194, staysMs: 560 })],
+  back: { ...BACK, fromMs: 560 },
+});
+
+const won = show({
+  endMs: 1100,
+  own: [[0, 0], [260, 0.5, "out"], [700, 0.5], [1100, 0, "inOut"]],
+  swell: [[0, 0], [260, 0.3, "out"], [1000, 0, "inOut"]],
+  pile: breath(0.9, 420), cloth: breath(0.35, 600),
+  rim: [run("both", 1, 420, 0.9, { metal: "gold", fromMs: 80, staysMs: 520 })],
+});
+
+/** By the play's rung, and by its `PlayHeight`. */
+export const SHOWS: Readonly<Record<ImpactTier, readonly [Show, Show, Show, Show]>> = {
+  single: [low, court, high, joker],
+  pair: [pair, pair, high, joker],
+  triple: [three, three, high, high],
+  straight: [straight(0.6, 0.8, 0.3), straight(0.6, 0.8, 0.3), straight(0.8, 0.9, 0.4), straight(1, 1, 0.5)],
+  royal_straight: [royal, royal, royal, royal],
+  bomb: [bomb, bomb, bomb, bomb],
+  bomb_on_bomb: [bombOnBomb, bombOnBomb, bombOnBomb, bombOnBomb],
+  roundWon: [won, won, won, won],
+  matchWon: [won, won, won, won],
+};
+
+function eased(curve: Curve, k: number): number {
+  "worklet";
+  if (curve === "in") return k * k;
+  if (curve === "out") return 1 - (1 - k) ** 3;
+  if (curve === "inOut") return k < 0.5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2;
+  return k;
+}
+
+/** Where a row of keys stands at `ms`: its first value before the first, its last after the last. */
+export function at(keys: readonly Key[], ms: number): number {
+  "worklet";
+  let i = 0;
+  while (i < keys.length && keys[i][0] <= ms) i++;
+  if (i === 0) return keys[0][1];
+  const [from, was] = keys[i - 1];
+  if (i === keys.length) return was;
+  const [to, value, curve = "line"] = keys[i];
+  return was + (value - was) * eased(curve, (ms - from) / (to - from));
+}
+
+/** A flight's own time as a show's: its contact is 0, and all that comes before it is as long as `leadMs`. */
+export function showMs(show: Show, elapsedMs: number, contactMs: number): number {
+  "worklet";
+  const since = elapsedMs - contactMs;
+  return since >= 0 || contactMs <= 0 ? Math.max(0, since) : (since / contactMs) * Math.max(show.leadMs, 1);
+}
+
+/** What the lamps are told at `ms`: `turn` is whose lamp stays when a bomb's have come back. */
+export function lampsAt(show: Show, ms: number, by: FlyDirection, turn: FlyDirection | null): { dip: number; swell: number; own: Record<FlyDirection, number> } {
+  "worklet";
+  const own = { bottom: 0, right: 0, top: 0, left: 0 };
+  own[by] = at(show.own, ms);
+  const dip = at(show.dip, ms);
+  if (show.back) {
+    const { fromMs, stepMs, upMs, holdMs, outMs } = show.back;
+    let nth = 0;
+    for (let i = LAMP_SIDES.length - 1; i > 0; i--) {
+      const side = LAMP_SIDES[i];
+      const since = ms - fromMs - stepMs * nth++;
+      const up = Math.min(1, Math.max(0, since / upMs));
+      const stays = side === turn;
+      const gone = stays ? 0 : Math.min(1, Math.max(0, (since - upMs - holdMs) / outMs));
+      // The lamp that stays hands over to its own turn's as the dip clears.
+      own[side] += eased("out", up) * (stays ? dip : 1 - eased("inOut", gone));
+    }
+  }
+  return { dip, swell: at(show.swell, ms), own };
+}
+
+/** The same show for a player whom flashes trouble: one slow rise and fall of half the light, no run along the rim, and the lamps back together. */
+export function calmShow(show: Show): Show {
+  const peak = (keys: readonly Key[]) => 0.5 * Math.max(...keys.map(([, value]) => value));
+  const slow = (keys: readonly Key[]): readonly Key[] => (peak(keys) === 0 ? NEVER : [[0, 0], [260, peak(keys), "inOut"], [900, 0, "inOut"]]);
+  const dips = peak(show.dip) > 0;
+  return { ...show, endMs: 900, dip: dips ? [[-show.leadMs, 0], [0, peak(show.dip), "inOut"], [700, 0, "inOut"]] : NEVER, swell: slow(show.swell), own: slow(show.own), pile: slow(show.pile), cloth: slow(show.cloth), rim: [], back: null };
+}
+
+/** Steps of light a run lays along the whole rim. */
+const STEPS = 36;
+const WHOLE = glintRun("bottom", "top").from;
+const seatOn = (side: FlyDirection): number => {
+  "worklet";
+  return glintRun(side, "top").from;
+};
+
+interface Leg { from: number; dir: 1 | -1; far: number }
+
+function legsOf(way: RimRun["way"], by: FlyDirection): readonly Leg[] {
+  "worklet";
+  const seat = by === "bottom" ? 0 : seatOn(by);
+  if (way === "round") return [{ from: 0, dir: 1, far: WHOLE }];
+  if (way === "hit") return [{ from: WHOLE / 2, dir: 1, far: WHOLE / 2 }, { from: WHOLE / 2, dir: -1, far: WHOLE / 2 }];
+  if (way === "on") return [by === "right" ? { from: seat, dir: -1, far: seat } : { from: seat, dir: 1, far: WHOLE - seat }];
+  // Out of the viewer's own hand it climbs both sides of the table.
+  if (by === "bottom") return [{ from: 0, dir: 1, far: WHOLE / 2 }, { from: WHOLE, dir: -1, far: WHOLE / 2 }];
+  return [{ from: seat, dir: 1, far: WHOLE - seat }, { from: seat, dir: -1, far: seat }];
+}
+
+export interface RimStep { s: number; atMs: number; light: number }
+
+/** The light a run lays along the rim: where along it (`rimAt`), when after contact each step comes on, and how strong it is. `few`: half as many, for a phone that runs late. */
+export function rimSteps(run: RimRun, by: FlyDirection, few = false): RimStep[] {
+  "worklet";
+  const gap = WHOLE / (few ? STEPS / 2 : STEPS);
+  const legs = legsOf(run.way, by);
+  const longest = Math.max(...legs.map((leg) => leg.far)) * run.reach;
+  const out: RimStep[] = [];
+  for (const { from, dir, far } of legs) {
+    for (let d = gap / 2; d <= Math.min(far, longest); d += gap) {
+      const k = d / longest;
+      out.push({ s: from + dir * d, atMs: run.fromMs + run.runMs * k, light: run.light * (run.reach < 1 ? 1 - k * k : 1) });
+    }
+  }
+  return out;
+}
