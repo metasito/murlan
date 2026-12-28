@@ -12,6 +12,7 @@ import { StyleSheet } from 'react-native';
 import { render as renderBare, fireEvent, act } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ReplayTransport, ReplayMoveList } from '@/components/ReplayControls';
+import { bootFeedback, haptics } from './helpers/feedback';
 import { replayMoments } from '@/lib/game/replay';
 import type { ReplayDto } from '@/lib/game/replay';
 import { translate, DEFAULT_LOCALE } from '@/shared/i18n';
@@ -112,6 +113,24 @@ describe('the replay scrubber', () => {
     await fireEvent(hit, 'layout', { nativeEvent: { layout: { width: 318, height: 44 } } });
     for (const locationX of [0, 9, 159, 309, 318]) await fireEvent(hit, 'responderGrant', { nativeEvent: { locationX } });
     expect(onScrub.mock.calls.map(([to]) => to)).toEqual([-1, -1, 1, 2, 2]);
+  });
+
+  it('ticks once as a drag reaches or passes a bomb or a royal straight, either way, and at nothing else', async () => {
+    await bootFeedback();
+    const moments = [{ index: 2, kind: 'bomb' }, { index: 5, kind: 'royal' }, { index: 9, kind: 'end' }] as const;
+    const view = await transport({ total: 10, index: -1, moments: [...moments] });
+    const hit = view.getByTestId('scrub-hit');
+    await fireEvent(hit, 'layout', { nativeEvent: { layout: { width: 318, height: 44 } } });
+    const drag = async (kind: 'responderGrant' | 'responderMove', to: number) => {
+      const before = haptics().length;
+      await fireEvent(hit, kind, { nativeEvent: { locationX: 9 + (to + 1) * 30 } });
+      return haptics().slice(before);
+    };
+    expect(await drag('responderGrant', 2)).toEqual([]);
+    const felt = [];
+    for (const to of [1, 2, 2, 3, 4, 7, 9, 5, 4, 0]) felt.push([to, await drag('responderMove', to)]);
+    const tick = ['impactLight'];
+    expect(felt).toEqual([[1, []], [2, tick], [2, []], [3, []], [4, []], [7, tick], [9, []], [5, tick], [4, []], [0, tick]]);
   });
 
   it('jumps to the next bomb without a drag, and only when there is somewhere to jump to', async () => {
