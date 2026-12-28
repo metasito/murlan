@@ -172,6 +172,7 @@ const NOT_A_RUN: Record<string, string> = {
   "onlineGame.leftTableTitle": SLAB_WORDS,
   "onlineGame.leftTableBody": SLAB_WORDS,
   "gameTable.watching": LINE_WORDS,
+  "gameTable.waitingOthers": LINE_WORDS,
   "game.endMatchVoteShort": LINE_WORDS,
   "game.endMatchVoted": LINE_WORDS,
   "common.retry": "a BoardButton's label, a control on the slab",

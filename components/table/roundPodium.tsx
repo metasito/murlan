@@ -85,6 +85,8 @@ interface Finished {
   /** What the match is played to. */
   target: number | undefined;
   layout: TableLayout;
+  /** The key that takes the table on is there for this viewer. */
+  keyed: boolean;
   cloth: Rect;
   /** The score pill's left edge, which a note stands short of. */
   noteFrom: number;
@@ -101,7 +103,7 @@ function podiumOf(i: Finished): Podium {
   });
   const keys = [...new Set(finished.map((f) => f.key))];
   const members = keys.map((key) => finished.filter((f) => f.key === key));
-  const { unit, note, stands, plates } = podiumPlace(layout, i.cloth, members.map((m) => m.length), i.noteFrom);
+  const { unit, note, stands, plates } = podiumPlace(layout, i.cloth, members.map((m) => m.length), i.noteFrom, i.keyed);
   const sideOf = (seat: number) => OPPONENT_SIDES.find((side) => i.sides[side]?.seat === seat) ?? null;
   const mineAt = (seat: number) => players[seat].id === i.viewerId;
   return {

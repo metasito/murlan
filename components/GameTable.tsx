@@ -891,6 +891,7 @@ export function GameTable({
           rows: pillStandings?.rows,
           target: matchScore?.target,
           layout,
+          keyed: !spectating,
           cloth,
           noteFrom: scoreBox.x + scoreBox.w,
           you: t("gameShared.you"),
@@ -1177,7 +1178,9 @@ export function GameTable({
   });
   const watched = spectating ? watchedSeat(layout) : null;
   const voteCalls = useEndMatchCall(endMatchVote, link !== null);
-  const watchingSaid = spectating && !link && !gameState.roundOver && lineHolds(t("gameTable.watching"), layout.sentence.w, furniture);
+  // Between two rounds they wait as somebody who went out does: the players say when it goes on.
+  const watchingText = t(gameState.roundOver ? "gameTable.waitingOthers" : "gameTable.watching");
+  const watchingSaid = spectating && !link && !matchOver && lineHolds(watchingText, layout.sentence.w, furniture);
   const heard = voteCalls || watchingSaid || (link !== null && !linkIsDown(link));
   const seatWords = { top: seatLines(layout, "top", heard), left: seatLines(layout, "left"), right: seatLines(layout, "right") };
   const lasts = OPPONENT_SIDES.filter((side) => opponents[side] && handCountOf(opponents[side].player) === 1).join(" ");
@@ -1370,7 +1373,7 @@ export function GameTable({
           <View {...behindVeil} pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: BANNER_BAND_Z }]}>
             <A11yVeil veil={behindVeil}>
               {endMatchVote && <EndMatchCall {...endMatchVote} at={layout.sentence} scale={furniture} stands={voteCalls && !settingsOpen} />}
-              {watchingSaid && !settingsOpen && <LineSlab testID="watching" at={layout.sentence} scale={furniture} icon="eye-outline" text={t("gameTable.watching")} />}
+              {watchingSaid && !settingsOpen && <LineSlab testID="watching" at={layout.sentence} scale={furniture} icon="eye-outline" text={watchingText} />}
             </A11yVeil>
           </View>
         )}
