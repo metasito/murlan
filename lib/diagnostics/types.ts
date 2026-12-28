@@ -34,6 +34,8 @@ export interface DiagRows {
   /** One stretch of `realTable`; `wall` is the epoch ms a host-side sampler reads the same clock in. */
   moment: { name: string; round: number; phase: "start" | "end"; wall: number };
   screen: { density: number };
+  /** What `effectsOnOff` ends on, as the phone shows it: lines of cells apart by `|`. */
+  figures: { text: string };
   gallery: { kinds: number; fixtures: number };
   shown: { kind: string; fixture: number; reduced: boolean };
   orientation: { rn: { w: number; h: number }; native: Record<string, unknown> | null; error?: string };

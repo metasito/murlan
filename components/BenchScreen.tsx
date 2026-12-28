@@ -16,11 +16,13 @@ import { benchScenarios, needsCapture, type BenchContext, type NoticeShot, type 
 import { benchBuild } from "@/lib/diagnostics/build";
 import { FrameProbe, armFrames, recordFrames } from "@/lib/diagnostics/FrameProbe";
 import { startJsLag } from "@/lib/diagnostics/jsLag";
-import { ProofStage } from "@/lib/diagnostics/surface";
+import { Figures } from "@/lib/diagnostics/Figures";
+import { ProofStage, ScreenPace } from "@/lib/diagnostics/surface";
 import { probe } from "@/lib/diagnostics/probe";
 import "@/lib/diagnostics/scenarios";
 
-const COPY = { runAll: "Run all", refused: (host: string) => `Bench refused host "${host}": use the PC's dotted IPv4 address.` } as const;
+const TABLE_TEST = "effectsOnOff";
+const COPY = { runAll: "Run all (50 minutes)", table: "Effects on and off (4 minutes)", refused: (host: string) => `Bench refused host "${host}": use the PC's dotted IPv4 address.` } as const;
 
 const BENCH_TARGET = 21;
 
@@ -80,6 +82,7 @@ export function BenchScreen() {
   useKeepAwake();
   const params = useLocalSearchParams<Record<string, string>>();
   const [table, setTable] = useState<{ state: GameState | null; points?: Record<string, number>; proof?: ProofShot }>({ state: null });
+  const [pace, setPace] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, string>>({});
   const shown = useRef<() => void>(() => {});
@@ -163,6 +166,7 @@ export function BenchScreen() {
           if (!capturing) void started.then((late) => late && probe.stopCapture().catch(captureFailed("stop")));
         };
         diag({ k: "build", t: performance.now(), ...benchBuild() });
+        let said: string | null = null;
         const ctx: BenchContext = {
           params,
           showTable: (state, points) =>
@@ -175,6 +179,10 @@ export function BenchScreen() {
               shown.current = resolve;
               setTable({ state: null, proof: proof ?? undefined });
             }),
+          showPace: setPace,
+          report: (text) => {
+            said = text;
+          },
           sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
           awaitForeground: async () => {
             if (!interrupted.current) return false;
@@ -199,7 +207,8 @@ export function BenchScreen() {
         const cuts: Record<string, number> = {};
         const finish = (name: string, error: string | null) => {
           progress.done.push(name);
-          progress.results[name] = error ?? "done";
+          progress.results[name] = error ?? said ?? "done";
+          said = null;
           setResults({ ...progress.results });
           return saveProgress(progress);
         };
@@ -254,6 +263,8 @@ export function BenchScreen() {
     void run(params.scenario === "all" ? undefined : params.scenario.split(","));
   }, [params.scenario, run]);
 
+  const figures = results[TABLE_TEST]?.includes("|") ? results[TABLE_TEST] : null;
+  const playTable = () => void run([TABLE_TEST], true);
   return (
     <>
       <FrameProbe />
@@ -267,10 +278,15 @@ export function BenchScreen() {
           onExchangeGive={() => {}}
           onQuit={() => router.replace("/bench")}
         />
+      ) : figures !== null ? (
+        <Figures text={figures} onAgain={playTable} />
       ) : (
         <ScrollView contentContainerStyle={styles.page}>
           <Pressable accessibilityRole="button" onPress={() => void run(undefined, true)} style={pressDim(styles.button)}>
             <Text style={styles.text}>{COPY.runAll}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={playTable} style={pressDim(styles.button)}>
+            <Text style={styles.text}>{COPY.table}</Text>
           </Pressable>
           {refused !== null ? (
             <Text accessibilityRole="alert" style={styles.text}>
@@ -284,6 +300,7 @@ export function BenchScreen() {
       )}
       {table.proof && <ProofStage {...table.proof} />}
       <GalleryStage bind={bindStage} />
+      {pace && <ScreenPace />}
     </>
   );
 }

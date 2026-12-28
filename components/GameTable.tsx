@@ -176,7 +176,7 @@ import {
 } from "@/lib/theme";
 import { useTableChoices } from "@/context/SettingsContext";
 import { A11yStatus, A11yVeil, a11yGroup, a11yHidden, a11yVeiled } from "@/lib/a11y";
-import { useBenchHandle, useTurnLag } from "@/lib/diagnostics";
+import { useBenchHandle, useEffectsOff, useTurnLag } from "@/lib/diagnostics";
 import { boxStyle } from "@/components/boxStyle";
 
 /** The banner band sits over the felt. */
@@ -929,6 +929,7 @@ export function GameTable({
   );
   const leaving = useLookUp(matchEnding.clock, matchOnTable);
   const effects = useRef<ParticleEmitter>(null);
+  const effectsOff = useEffectsOff();
   const wonMatch = matchOnTable && matchOutcome === "won";
   const rainPieces = () => {
     const { box, unit } = layout.matchBoard;
@@ -1498,7 +1499,7 @@ export function GameTable({
 
         {/* The light on the rim shakes with the rim. */}
         <Animated.View testID="effects" pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: matchOnTable ? Layer.matchPieces : Layer.particles }, shakeStyle]}>
-          <ParticleLayer room={layout.window} scale={scale} rim={layout.rim} dust={dust} landing={landingSignal} falling={show.falling} ref={effects} />
+          {!effectsOff && <ParticleLayer room={layout.window} scale={scale} rim={layout.rim} dust={dust} landing={landingSignal} falling={show.falling} ref={effects} />}
         </Animated.View>
 
         {/* Same coordinates, overflow visible so slots and buttons can extend out.

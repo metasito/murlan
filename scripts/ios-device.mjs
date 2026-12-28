@@ -8,6 +8,7 @@
  * Flags: `--ref <branch>` builds from another branch, `--reinstall` forces a fresh install,
  * `--login` signs in to the Apple ID again, `--diagnostics` serves the diagnostics build and its collector (verdicts unrun), `--bench` installs the Release bench build that gates read,
  * `--gates` (implies `--bench`) waits for the run a plain icon tap starts and writes its verdict table to diagnostics/.
+ * `--table` (implies `--bench`) has the icon play only the table with its effects on and off, four minutes, and show the figures on the phone and here.
  * `--resume <diagnostics/….ndjson>` continues an earlier run: the scenarios that file shows finished cleanly on a Release bundle are skipped, and its rows keep going into the same file, so one verdict covers both days.
  */
 import { spawn, spawnSync } from "node:child_process";
@@ -198,21 +199,21 @@ export function artifactFor(bench) {
     : { workflow: "ios-device.yml", name: "murlan-ios-dev", ipa: "murlan-dev.ipa" };
 }
 
-export function withBenchHost(configJson, ip, skip = []) {
+export function withBenchHost(configJson, ip, skip = [], only = []) {
   const config = JSON.parse(configJson);
-  return JSON.stringify({ ...config, extra: { ...config.extra, benchHost: ip, ...(skip.length ? { benchSkip: skip } : {}) } });
+  return JSON.stringify({ ...config, extra: { ...config.extra, benchHost: ip, ...(skip.length ? { benchSkip: skip } : {}), ...(only.length ? { benchOnly: only } : {}) } });
 }
 
 /** expo-constants serves this file as `Constants.expoConfig`; the app reads `extra.benchHost` at launch (lib/diagnostics/benchLaunch.ts). */
-export function patchBenchHost(ipa, ip, skip = []) {
-  const { zip, edited } = rewriteZipText(readFileSync(ipa), (name) => /^Payload\/[^/]+\.app\/EXConstants\.bundle\/app\.config$/.test(name), (text) => withBenchHost(text, ip, skip));
+export function patchBenchHost(ipa, ip, skip = [], only = []) {
+  const { zip, edited } = rewriteZipText(readFileSync(ipa), (name) => /^Payload\/[^/]+\.app\/EXConstants\.bundle\/app\.config$/.test(name), (text) => withBenchHost(text, ip, skip, only));
   if (edited.length !== 1) fail(`${ipa} has ${edited.length} EXConstants.bundle/app.config entries to carry the PC's address, not 1.`);
   writeFileSync(`${ipa}.part`, zip);
   renameSync(`${ipa}.part`, ipa);
 }
 
-export function benchUrl(ip, skip = []) {
-  return `murlan://bench?host=${ip}&scenario=all${skip.length ? `&skip=${skip.join(",")}` : ""}`;
+export function benchUrl(ip, skip = [], only = []) {
+  return `murlan://bench?host=${ip}&scenario=${only.length ? only.join(",") : "all"}${skip.length ? `&skip=${skip.join(",")}` : ""}`;
 }
 
 async function latestBuild(home, ref, bench) {
@@ -378,16 +379,31 @@ export function metroEnv(env, ip, diagnostics) {
 
 const RUN_TIMEOUT_MS = 7 * 24 * 60 * 60 * 1000;
 
-async function benchServe(ip, gates, resumeFile, skip) {
+/** The figures a phone sent as it finished `effectsOnOff`, in columns. */
+export function figuresTable(rows) {
+  const text = rows.findLast((r) => r.k === "figures")?.text;
+  if (!text) return null;
+  const lines = text.split("\n").map((line) => line.split("|"));
+  const wide = lines.filter((cells) => cells.length > 1).reduce((w, cells) => cells.map((cell, i) => Math.max(w[i] ?? 0, cell.length)), []);
+  return lines.map((cells) => (cells.length > 1 ? cells.map((cell, i) => cell.padEnd(wide[i])).join("  ").trimEnd() : cells[0])).join("\n");
+}
+
+async function benchServe(ip, gates, resumeFile, skip, only) {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const file = resumeFile ?? path.join(ROOT, "diagnostics", `${stamp}.ndjson`);
   const earlier = resumeFile ? readRows(file).length : 0;
   if (await portOpen(COLLECTOR_PORT)) fail(`Port ${COLLECTOR_PORT} is taken (a leftover collector?); stop it and rerun.`);
   const collector = spawn(process.execPath, [path.join(ROOT, "scripts", "diagnostics-collector.mjs"), file], { cwd: ROOT, stdio: "inherit" });
   process.on("exit", () => stopChild(collector));
-  if (gates) collector.on("exit", (code) => fail(`The diagnostics collector exited (${code}); no rows can land.`));
-  console.log(`• Bench build installed. Tap the Murlan Royale icon on the iPhone (or open ${benchUrl(ip, skip)}, not both) and leave it face up.`);
+  if (gates || only.length) collector.on("exit", (code) => fail(`The diagnostics collector exited (${code}); no rows can land.`));
+  console.log(`• Bench build installed. Tap the Murlan Royale icon on the iPhone (or open ${benchUrl(ip, skip, only)}, not both) and leave it face up.`);
   if (skip.length) console.log(`• Resuming ${path.basename(file)}: skipping ${skip.join(", ")}.`);
+  if (only.length) {
+    console.log("• It plays by itself for about four minutes, then shows its figures: take a screenshot. The same figures come here (Ctrl-C if the phone has finished and nothing came).");
+    await waitForRunEnd(() => readRows(file), { timeoutMs: RUN_TIMEOUT_MS });
+    console.log(`\n${figuresTable(readRows(file)) ?? "The run ended without figures."}\n\n• Kept in ${path.relative(ROOT, file)}`);
+    process.exit(0);
+  }
   if (!gates) return;
   console.log("• Waiting for the run to finish (pauses and interruptions are fine; Ctrl-C and rerun with --resume any time)…");
   const { names, timedOut } = await waitForRunEnd(() => readRows(file).slice(earlier), { timeoutMs: RUN_TIMEOUT_MS });
@@ -484,7 +500,10 @@ async function main() {
   mkdirSync(path.join(home, "builds"), { recursive: true });
 
   const gates = args.includes("--gates");
-  const bench = gates || args.includes("--bench");
+  const table = args.includes("--table");
+  if (table && (gates || args.includes("--resume"))) fail("--table plays one short test: leave out --gates and --resume.");
+  const bench = gates || table || args.includes("--bench");
+  const only = table ? ["effectsOnOff"] : [];
   const resumeAt = args.indexOf("--resume");
   const resumeFile = resumeAt === -1 ? undefined : path.resolve(args[resumeAt + 1] ?? "");
   if (resumeFile && !existsSync(resumeFile)) fail(`--resume needs an existing diagnostics file; ${resumeFile} is not one.`);
@@ -497,14 +516,14 @@ async function main() {
   const [plumesign, build] = await Promise.all([ensurePlumesign(home), latestBuild(home, ref, bench)]);
   const statePath = path.join(home, "state.json");
   const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")) : null;
-  if (bench) build.fingerprint += `@${ip}${skip.length ? `+skip:${skip.join(",")}` : ""}`;
+  if (bench) build.fingerprint += `@${ip}${skip.length ? `+skip:${skip.join(",")}` : ""}${only.length ? `+only:${only.join(",")}` : ""}`;
   if (args.includes("--reinstall") || args.includes("--login") || needsInstall(state, { fingerprint: build.fingerprint, now: Date.now() })) {
-    if (bench) patchBenchHost(build.ipa, ip, skip);
+    if (bench) patchBenchHost(build.ipa, ip, skip, only);
     await install(home, plumesign, build, args.includes("--login"));
   } else {
     console.log(`• The installed build is current (signed ${((Date.now() - state.installedAt) / 86400000).toFixed(1)} days ago).`);
   }
-  if (bench) await benchServe(ip, gates, resumeFile, skip);
+  if (bench) await benchServe(ip, gates, resumeFile, skip, only);
   else await serve(home, args.includes("--diagnostics"), serverPromise);
 }
 

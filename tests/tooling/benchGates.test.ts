@@ -6,7 +6,7 @@ import path from "node:path";
 import { crc32, inflateRawSync } from "node:zlib";
 import { doneScenarios, gateTable, untilRunEnd, waitForRunEnd } from "../../scripts/bench-gates.mjs";
 import { GATES } from "../../scripts/diagnostics-verdict.mjs";
-import { benchUrl, patchBenchHost, withBenchHost } from "../../scripts/ios-device.mjs";
+import { benchUrl, figuresTable, patchBenchHost, withBenchHost } from "../../scripts/ios-device.mjs";
 import { benchLaunchHref, benchTargetHost } from "../../lib/diagnostics/benchLaunch.ts";
 
 const RELEASE = { k: "build", t: 0, dev: false, scriptURL: "file:///var/x/murlan.app/main.jsbundle" };
@@ -214,6 +214,18 @@ test("a resumed run carries what the log shows finished into the app's launch li
   assert.equal(benchUrl("10.0.0.7"), "murlan://bench?host=10.0.0.7&scenario=all");
   assert.deepEqual(JSON.parse(withBenchHost("{}", "10.0.0.7", skip)).extra, { benchHost: "10.0.0.7", benchSkip: skip });
   assert.equal("benchSkip" in JSON.parse(withBenchHost("{}", "10.0.0.7")).extra, false);
+});
+
+test("an install made for one test starts that one from the icon, and no other", () => {
+  const extra = JSON.parse(withBenchHost("{}", "10.0.0.7", [], ["effectsOnOff"])).extra;
+  assert.equal(benchLaunchHref(extra), "/bench?host=10.0.0.7&scenario=effectsOnOff");
+  assert.equal(benchUrl("10.0.0.7", [], ["effectsOnOff"]), "murlan://bench?host=10.0.0.7&scenario=effectsOnOff");
+  assert.equal("benchOnly" in JSON.parse(withBenchHost("{}", "10.0.0.7")).extra, false);
+});
+
+test("the PC prints the figures the phone ended on", () => {
+  assert.equal(figuresTable([{ k: "run", phase: "end" }]), null);
+  assert.equal(figuresTable([{ k: "figures", text: "After|late\nEffects on|3.0 %\nios 27" }]), "After       late\nEffects on  3.0 %\nios 27");
 });
 
 test("doneScenarios names what finished cleanly on a Release bundle: not an error, an interruption, a Debug run, an unfinished start, or a later failed attempt", () => {

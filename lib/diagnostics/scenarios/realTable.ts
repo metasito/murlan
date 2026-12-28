@@ -73,7 +73,7 @@ async function playOn(ctx: BenchContext): Promise<void> {
   }
 }
 
-async function playRound(ctx: BenchContext, round: number, landingsOnly: boolean): Promise<void> {
+export async function playRound(ctx: BenchContext, round: number, landingsOnly: boolean): Promise<void> {
   const moment = async (name: string, framed: boolean, body: () => Promise<void>) => {
     if (framed) ctx.frames(true);
     momentRow(name, round, "start");

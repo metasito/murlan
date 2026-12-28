@@ -6,6 +6,10 @@ export interface BenchContext {
   /** `points` sets the match a round's ending pays into: with it the table raises the podium. */
   showTable(state: GameState | null, points?: Record<string, number>): Promise<void>;
   showProof?(shot: ProofShot | null): Promise<void>;
+  /** `ScreenPace` over the table. */
+  showPace?(on: boolean): void;
+  /** What the bench page shows as this scenario's result. */
+  report?(text: string): void;
   sleep(ms: number): Promise<void>;
   /** Null while the app stayed in front; after it left, waits for it to be back and clears the interruption, so a scenario that pauses and goes on is not recorded as cut. */
   awaitForeground?(): Promise<boolean>;

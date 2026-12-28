@@ -11,8 +11,17 @@ const recorder: { push(row: DiagRow): void; hold?(on: boolean): void } | null =
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- a static import would ship the recorder
   process.env.EXPO_PUBLIC_DIAGNOSTICS === "1" ? require("./recorder").recorder : null;
 
+const watchers = new Set<(row: DiagRow) => void>();
+
 export function diag(row: DiagRow): void {
   recorder?.push(row);
+  for (const watch of watchers) watch(row);
+}
+
+/** Every row from now on, for figures the phone works out itself; the answer ends it. */
+export function watchRows(watch: (row: DiagRow) => void): () => void {
+  watchers.add(watch);
+  return () => void watchers.delete(watch);
 }
 
 const turnLag: typeof import("./turnLag").turnLag | null =
@@ -83,23 +92,34 @@ export function useOrientationRows(w: number, h: number): void {
 
 export const RING_PROBE_MS = 250;
 
-let ringProbeOn = false;
-const ringProbeListeners = new Set<() => void>();
-const ringProbeState = () => ringProbeOn;
-
-function subscribeRingProbe(listener: () => void): () => void {
-  ringProbeListeners.add(listener);
-  return () => ringProbeListeners.delete(listener);
+function benchSwitch() {
+  let on = false;
+  const listeners = new Set<() => void>();
+  const state = () => on;
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  };
+  return {
+    set(to: boolean) {
+      on = to;
+      for (const listener of listeners) listener();
+    },
+    useOn: () => useSyncExternalStore(subscribe, state, state),
+  };
 }
 
-export function setRingProbe(on: boolean): void {
-  ringProbeOn = on;
-  for (const listener of ringProbeListeners) listener();
-}
+const ringProbe = benchSwitch();
+export const setRingProbe = ringProbe.set;
+
+const effectsOff = benchSwitch();
+export const setEffectsOff = effectsOff.set;
+/** The bench plays the table without its effects layer; never outside diagnostics. */
+export const useEffectsOff: () => boolean = DIAGNOSTICS ? effectsOff.useOn : () => false;
 
 export function useRingProbe(name: string): RefObject<ViewInstance | null> {
   const ref = useRef<ViewInstance>(null);
-  const on = useSyncExternalStore(subscribeRingProbe, ringProbeState, ringProbeState);
+  const on = ringProbe.useOn();
   useEffect(() => {
     if (!DIAGNOSTICS || !on) return;
     const id = setInterval(
