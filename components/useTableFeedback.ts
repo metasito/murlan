@@ -15,7 +15,7 @@ import type { LastMove } from "@/lib/game/gameEngine";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useScreenShakeEnabled } from "@/lib/screenShake";
 import { scheduleOnRN } from "react-native-worklets";
-import { shakeMs, tableShake, type ImpactTier } from "@/components/impact";
+import { shakeMs, tableShake } from "@/components/impact";
 import { moveSince } from "@/lib/game/moves";
 import { cancelLandingPulses, runLandingPulses } from "@/lib/device/feedback";
 import type { RoundOutcome } from "@/lib/game/matchState";
@@ -24,7 +24,7 @@ import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { useOwnedValue } from "@/lib/motion";
 import { viewerOwnsSeat } from "@/components/seatLayout";
 import { useLandingReaction } from "@/components/table/useLandingReaction";
-import type { LandingSignal } from "@/components/table/useFlightClock";
+import { NO_LANDING, type LandingSignal } from "@/components/table/useFlightClock";
 import type { TableTimeline } from "@/components/table/tableTimeline";
 import { TABLE_AT_REST, type TableMotion } from "@/components/table/cardRects";
 import { evenly } from "@/lib/evenly";
@@ -107,7 +107,7 @@ function useImpactFeedback(landing: SharedValue<LandingSignal>, reduceMotion: bo
   const giocaRejectX = useOwnedValue(0);
   const passaRejectX = useOwnedValue(0);
   const struck = useOwnedValue(Number.POSITIVE_INFINITY);
-  const by = useSharedValue<ImpactTier>("single");
+  const by = useSharedValue<Pick<LandingSignal, "tier" | "grade">>(NO_LANDING);
 
   const reduceMotionRef = useRef(reduceMotion);
   useEffect(() => {
@@ -118,10 +118,10 @@ function useImpactFeedback(landing: SharedValue<LandingSignal>, reduceMotion: bo
   useLandingReaction(landing, (l) => {
     "worklet";
     runLandingPulses(l.pulses);
-    const ms = shakeMs(l.tier, reduceMotion, !screenShake);
+    const ms = shakeMs(l.tier, reduceMotion, !screenShake, l.grade.height);
     if (ms === 0) return;
     scheduleOnRN(traceOnset, "moment", l.tier);
-    by.set(l.tier);
+    by.set({ tier: l.tier, grade: l.grade });
     struck.set(0);
     struck.set(withTiming(ms, { duration: ms, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
   });
@@ -133,7 +133,7 @@ function useImpactFeedback(landing: SharedValue<LandingSignal>, reduceMotion: bo
   };
 
   const tableMotion = useDerivedValue<TableMotion>(() => {
-    const s = tableShake(struck.value, by.value);
+    const s = tableShake(struck.value, by.value.tier, by.value.grade.height);
     return { ...TABLE_AT_REST, kx: s.x * scale, ky: s.y * scale, ks: s.scale, shr: s.rot };
   });
   const shakeStyle = useAnimatedStyle(() => {
@@ -142,7 +142,7 @@ function useImpactFeedback(landing: SharedValue<LandingSignal>, reduceMotion: bo
   });
   useTraceSource("shake", () => {
     "worklet";
-    const s = tableShake(struck.value, by.value);
+    const s = tableShake(struck.value, by.value.tier, by.value.grade.height);
     return { x: s.x * scale, y: s.y * scale, rotate: s.rot };
   });
 

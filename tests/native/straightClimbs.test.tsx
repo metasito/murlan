@@ -44,7 +44,7 @@ describe('a straight', () => {
 
   it('climbs no further than thirteen cards, the landing the last of them', async () => {
     const at = performance.now() + 1500;
-    event([{ kind: 'landing', cards: 14, bomb: false, mine: false, grade: { run: 3, cards: 14, suit: null }, stepMs: 60 }], at);
+    event([{ kind: 'landing', cards: 14, bomb: false, mine: false, grade: { height: 3, run: 3, cards: 14, suit: null }, stepMs: 60 }], at);
     await settle();
     expect(startsOf('runLong')).toEqual([expect.closeTo(ctxAt(at), 3)]);
     expect(startsOf('climb')).toEqual(Array.from({ length: 12 }, (_, i) => expect.closeTo(ctxAt(at - (12 - i) * 60), 3)));

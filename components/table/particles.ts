@@ -185,7 +185,7 @@ const PUFF_ALPHA = 0.34;
 function dustSpawns(l: Landed, dust: string, k: number, rng: Rng): ParticleSpawn[] {
   "worklet";
   const R = (a: number, b: number) => a + rng() * (b - a);
-  const force = dustOf(l.tier);
+  const force = dustOf(l.tier, l.grade.height);
   const out: ParticleSpawn[] = [];
   const puffs = Math.round(8 + 16 * force);
   for (let i = 0; i < puffs; i++) {

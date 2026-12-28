@@ -5,7 +5,7 @@
 
 import type { Combination } from "@/lib/game/gameEngine";
 import { LANDING_PULSES } from "../lib/device/moments.ts";
-import type { RunGrade } from "../lib/playGrade";
+import type { PlayHeight, RunGrade } from "../lib/playGrade";
 import { Motion } from "../lib/tokens.ts";
 
 // ─── Flight and impact timing ─────────────────────────────────────────────────
@@ -72,8 +72,30 @@ const LADDER: Record<ImpactTier, Impact> = {
 /** How high a play's cards are thrown, 1 the plain throw; past `SLAM_FROM` they come down harder than they went up (`flightPose`). */
 const THROW_HEIGHT: Record<PlayForce, number> = { single: 1, pair: 1.12, triple: 1.25, straight: 1.25, royal_straight: 1.6, bomb: 2.1, bomb_on_bomb: 2.4 };
 
-export function throwHeight(force: PlayForce): number {
-  return THROW_HEIGHT[force];
+/** What a high play of a kind reaches for, and the share of the way there by its `PlayHeight`: an ace falls as hard as a pair, a Joker nearly as three. */
+const RAISED: Partial<Record<ImpactTier, { to: PlayForce; share: readonly [number, number, number, number] }>> = {
+  single: { to: "triple", share: [0, 0.25, 0.5, 0.9] },
+  pair: { to: "straight", share: [0, 0.25, 0.5, 0.9] },
+  triple: { to: "royal_straight", share: [0, 0.15, 0.35, 0.35] },
+  straight: { to: "royal_straight", share: [0, 0, 0.38, 0.72] },
+};
+
+/** What a landing earns: its kind's rung, raised by how high it stands in its kind. */
+function impactOf(tier: ImpactTier, height: PlayHeight): Impact {
+  "worklet";
+  const own = LADDER[tier];
+  const raise = RAISED[tier];
+  const by = raise ? raise.share[height] : 0;
+  if (!raise || by === 0) return own;
+  const over = LADDER[raise.to];
+  const up = (key: keyof Impact) => own[key] + (over[key] - own[key]) * by;
+  return { dip: up("dip"), sway: up("sway"), turn: up("turn"), punch: up("punch"), ms: Math.round(up("ms")), dust: up("dust"), light: up("light"), knock: up("knock") };
+}
+
+export function throwHeight(force: PlayForce, height: PlayHeight = 0): number {
+  const own = THROW_HEIGHT[force];
+  const raise = RAISED[force];
+  return raise ? own + (THROW_HEIGHT[raise.to] - own) * raise.share[height] : own;
 }
 
 /** The rung a played combination's own shape lands at, thrown over a bomb or not. */
@@ -120,16 +142,16 @@ function strikesOf(tier: ImpactTier): readonly { at: number; share: number }[] {
 }
 
 /** How long a tier's table takes to rest; none where the player asked for less motion or no shake. */
-export function shakeMs(tier: ImpactTier, reduceMotion: boolean, shakeOff: boolean): number {
+export function shakeMs(tier: ImpactTier, reduceMotion: boolean, shakeOff: boolean, height: PlayHeight = 0): number {
   "worklet";
   const strikes = strikesOf(tier);
-  return reduceMotion || shakeOff ? 0 : strikes[strikes.length - 1].at + LADDER[tier].ms;
+  return reduceMotion || shakeOff ? 0 : strikes[strikes.length - 1].at + impactOf(tier, height).ms;
 }
 
 /** Where the table stands `elapsedMs` after a landing, at scale 1: swinging back to rest from each strike. */
-export function tableShake(elapsedMs: number, tier: ImpactTier): TableShake {
+export function tableShake(elapsedMs: number, tier: ImpactTier, height: PlayHeight = 0): TableShake {
   "worklet";
-  const { dip, sway, turn, punch, ms } = LADDER[tier];
+  const { dip, sway, turn, punch, ms } = impactOf(tier, height);
   let [x, y, rot, near] = [0, 0, 0, 0];
   for (const { at, share } of strikesOf(tier)) {
     const since = elapsedMs - at;
@@ -149,19 +171,12 @@ const { breath: BREATH_FOR, groove: GROOVE_FOR, royal: ROYAL_FOR, bombLight: BOM
 /** How much larger than the carved suit a grand play presses it into the cloth, and in how long. */
 const PRESSED = { bomb: 1.35, royal: 1.6, from: 0.25, ms: 120 };
 
-/** The light of a run by its grade, where that is more than its rung's. */
-const RUN_LIGHT = [0, 0, 0.68, 0.8] as const;
-function lightOf(tier: ImpactTier, run: RunGrade): number {
-  "worklet";
-  return Math.max(LADDER[tier].light, RUN_LIGHT[run]);
-}
-
 /** The carved suit's light `elapsedMs` after a landing: a swell as bright as the play is strong, or the whole suit pressed large into the cloth. */
-export function landingLight(elapsedMs: number, tier: ImpactTier, run: RunGrade = 0): { opacity: number; scale: number } {
+export function landingLight(elapsedMs: number, tier: ImpactTier, height: PlayHeight = 0): { opacity: number; scale: number } {
   "worklet";
   const grand = isGrandTier(tier);
   const left = 1 - Math.min(1, elapsedMs / (grand ? BOMB_LIGHT_FOR : BREATH_FOR));
-  const light = lightOf(tier, run);
+  const { light } = impactOf(tier, height);
   if (left === 0) return { opacity: 0, scale: 1 };
   if (grand) {
     const over = PRESSED.from * Math.pow(1 - Math.min(1, elapsedMs / PRESSED.ms), 2);
@@ -173,15 +188,14 @@ export function landingLight(elapsedMs: number, tier: ImpactTier, run: RunGrade 
 /** How wide the lit groove stands as a play lands, 1 the carved suit itself: out from under a play that would cover it. */
 const GROOVE_AT: Partial<Record<ImpactTier, number>> = { triple: 1.12, straight: 1.32, roundWon: 1.12, matchWon: 1.32 };
 const GROOVE = { least: 0.62, held: 0.3, press: 0.86, pressMs: 90 };
-/** A run's light goes round with its cards, from the first to the last. */
 
 /** The light in the carved suit's groove `elapsedMs` after a landing: it leaps to the play's own strength, stands a moment and sinks back. `lit`: how much of it burns yet, from the left. */
-export function grooveLight(elapsedMs: number, tier: ImpactTier, run: RunGrade = 0): { opacity: number; scale: number; lit: number } {
+export function grooveLight(elapsedMs: number, tier: ImpactTier, run: RunGrade = 0, height: PlayHeight = run): { opacity: number; scale: number; lit: number } {
   "worklet";
   const grand = isGrandTier(tier);
   const at = Math.min(1, elapsedMs / (grand ? BOMB_LIGHT_FOR : GROOVE_FOR));
   if (at === 1) return { opacity: 0, scale: 1, lit: 1 };
-  const light = lightOf(tier, run);
+  const { light } = impactOf(tier, height);
   const left = Math.min(1, (1 - at) / (1 - GROOVE.held));
   const opacity = (GROOVE.least + (1 - GROOVE.least) * light) * Math.pow(left, 1.4);
   if (grand) return { opacity, scale: landingLight(elapsedMs, tier).scale, lit: 1 };
@@ -222,9 +236,9 @@ export function royalPress(elapsedMs: number, cards: number): { opacity: number;
 }
 
 /** How strongly a landing raises the cloth's dust, 1 the most. */
-export function dustOf(tier: ImpactTier): number {
+export function dustOf(tier: ImpactTier, height: PlayHeight = 0): number {
   "worklet";
-  return LADDER[tier].dust;
+  return impactOf(tier, height).dust;
 }
 
 /** How much of a grand play's dark the cloth takes under the longest runs. */
@@ -239,9 +253,9 @@ export function bombDark(elapsedMs: number, contact: number, run: RunGrade = 0):
   return peak * (1 - Math.min(1, (elapsedMs - contact) / clears));
 }
 
-export function knockOf(tier: ImpactTier): number {
+export function knockOf(tier: ImpactTier, height: PlayHeight = 0): number {
   "worklet";
-  return LADDER[tier].knock;
+  return impactOf(tier, height).knock;
 }
 
 /** A moulded word `t` ms after it began to fall: down onto its place, and ringing there a moment. */

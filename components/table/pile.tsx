@@ -235,7 +235,7 @@ function PlayGroup({ play, flight, role, leaving, beyond, sweep, sweepTop, hidde
     if (buried) gone.set(withTiming(1, timing));
     if (!beaten) return;
     under.set(withTiming(1, timing));
-    const far = beatenMs > 0 ? knockOf(l.tier) : 0;
+    const far = beatenMs > 0 ? knockOf(l.tier, l.grade.height) : 0;
     if (far > 0) knock.set(withSequence(withTiming(far, timing), withTiming(far * KNOCK_REST, timing)));
   });
   // A rewind takes plays off the top with no landing: what they had covered lies as it did.
@@ -620,6 +620,7 @@ export function usePileFlight({
           cards: f.landing.cards,
           bomb: f.landing.heavy,
           mine: f.landing.mine,
+          grade: f.landing.grade,
           goingOut: f.landing.goingOut,
           closesRound: f.roundOver,
           closesMatch: f.roundOver && matchOver,
@@ -701,8 +702,9 @@ export function usePileFlight({
     const thrown = readThrownPlay({ combo, playedBy: lastPlayedBy }, layout, seating, handOrigins.current, handPoses);
     const force = playForce(combo.type, beatsRef.current?.type === "bomb");
     beatsRef.current = combo;
+    const grade = playGrade(combo);
     const { slots, at, reach } = placeOf(thrown.cards.length, thrown.dir, layout.scale, roomW);
-    const spec = flightSpec(key, thrown.from, slots, catchUp || (playingOut && thrown.dir !== "bottom"), reduceMotion, Platform.OS !== "web", throwHeight(force));
+    const spec = flightSpec(key, thrown.from, slots, catchUp || (playingOut && thrown.dir !== "bottom"), reduceMotion, Platform.OS !== "web", throwHeight(force, grade.height));
     const play: TrickPlay = { key, combo, playedBy: lastPlayedBy, dir: thrown.dir, spec };
     if (atRest) {
       setTrick((t) => playOnto(t, play));
@@ -719,10 +721,10 @@ export function usePileFlight({
       mine: thrown.dir === "bottom",
       goingOut: thrown.emptiedHand,
       closesRound: roundOver,
+      grade,
     };
     const climbs = (combo.type === "straight" || combo.type === "royal_straight") && !spec.catchUp && !reduceMotion;
-    const grade = playGrade(combo);
-    moment({ kind: "landing", ...landed, grade, ...(climbs && { stepMs: throwStaggerMs(false, spec.native) }) });
+    moment({ kind: "landing", ...landed, ...(climbs && { stepMs: throwStaggerMs(false, spec.native) }) });
 
     const landing: LandingPayload = {
       by: lastPlayedBy,

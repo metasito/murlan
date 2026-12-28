@@ -23,6 +23,7 @@ import {
   type ImpactTier,
   type PlayForce,
 } from "../../components/impact.ts";
+import type { PlayHeight } from "../../lib/playGrade.ts";
 import { LANDING_PULSES } from "../../lib/device/moments.ts";
 import type { RunGrade } from "../../lib/playGrade.ts";
 import { Motion } from "../../lib/tokens.ts";
@@ -162,6 +163,20 @@ describe("what a landing earns", () => {
       assert.ok(landingLight(0, over).opacity > landingLight(0, under).opacity, `${over} is no brighter`);
       assert.ok(knockOf(over) >= knockOf(under), `${over} knocks less`);
     }
+  });
+
+  test("a higher card of its kind lands harder in everything, and never as hard as the kind it reaches for", () => {
+    const push = (tier: ImpactTier, height: PlayHeight) => Math.max(...Array.from({ length: 700 }, (_, ms) => Math.hypot(tableShake(ms, tier, height).x, tableShake(ms, tier, height).y)));
+    const force = (type: PlayForce, height: PlayHeight) => [push(type, height), dustOf(type, height), landingLight(0, type, height).opacity, throwHeight(type, height), shakeMs(type, false, false, height)];
+    for (const [type, over, heights] of [["single", "triple", [0, 1, 2, 3]], ["pair", "straight", [0, 1, 2, 3]], ["triple", "royal_straight", [0, 1, 2]], ["straight", "royal_straight", [1, 2, 3]]] as const) {
+      const steps = heights.map((h) => force(type, h));
+      steps.forEach((step, i) => step.forEach((v, k) => {
+        if (i > 0) assert.ok(v >= steps[i - 1][k], `${type} ${heights[i]} is weaker in ${k}`);
+        assert.ok(v <= force(over, 0)[k], `${type} ${heights[i]} outdoes ${over} in ${k}`);
+      }));
+      assert.ok(steps.at(-1)![0] > steps[0][0] && steps.at(-1)![2] > steps[0][2]);
+    }
+    for (const height of [0, 1, 2, 3] as const) assert.deepEqual(force("bomb", height), force("bomb", 0));
   });
 
   // The round rung is `GameState.roundOver` (processPlay: "the round is
