@@ -7,7 +7,7 @@ import type { HomeMode } from "@/components/homeMenuModel";
 import { beatAt, type Flight } from "@/components/parts/camera";
 import { Room } from "@/components/parts/Room";
 import { useOrientedWindow } from "@/lib/device/orientation";
-import { mix } from "@/lib/timeline/easing";
+import { clamp01, mix } from "@/lib/timeline/easing";
 
 /** How deep the inside stands before the camera is there. */
 const DEEP = 0.16;
@@ -16,8 +16,10 @@ const PAST = 1.12;
 const CORNER = 34;
 /** It opens sideways, as tall as the card's picture, in shares of the window's height. */
 const TALL = 0.8;
+/** Below this much of its way it is a strip over the figure's face, and fades there. */
+const STRIP = 0.2;
 
-/** The inside of the front card, opening sideways in the card itself until it is all there is: nothing of it is ever seen through anything. */
+/** The inside of the front card, opening sideways in the card itself until it is all there is: past its first strip nothing of it is ever seen through anything. */
 export function Opening({ mode, flight }: { mode: HomeMode; flight: Flight }) {
   const { width, height } = useOrientedWindow();
   const { x, y } = homeLayout({ width, height }, useSafeAreaInsets()).cards.places[0];
@@ -32,7 +34,7 @@ export function Opening({ mode, flight }: { mode: HomeMode; flight: Flight }) {
   const opens = useAnimatedStyle(() => {
     const e = beatAt("room", flight.clock.get(), flight.heading.get());
     const [{ by, down }, at] = [size(e), place(e)];
-    return { opacity: e > 0.001 ? 1 : 0, transform: [{ translateX: at.x }, { translateY: at.y }, { scaleX: by }, { scaleY: down }] };
+    return { opacity: clamp01(e / STRIP), transform: [{ translateX: at.x }, { translateY: at.y }, { scaleX: by }, { scaleY: down }] };
   });
   const still = useAnimatedStyle(() => {
     const e = beatAt("room", flight.clock.get(), flight.heading.get());
