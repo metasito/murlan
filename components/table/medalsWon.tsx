@@ -115,7 +115,9 @@ export function MedalsWon({ ids, podium, layout, ending, givesWay, veil }: {
                   <TableText numberOfLines={1} style={[styles.title, { fontSize: tableFontSize(ROW.title, u) }]}>{title}</TableText>
                   {/* Every name is laid, so the plate is as wide as its longest from the first. */}
                   {won.map((a, i) => (
-                    <TableText key={a.id} testID={i === struck - 1 ? "medal-won-name" : undefined} numberOfLines={1} style={[styles.name, { fontSize: tableFontSize(ROW.name, u) }, i !== struck - 1 && styles.unsaid]}>{t(a.nameKey)}</TableText>
+                    <View key={a.id} style={i !== struck - 1 && styles.unsaid}>
+                      <TableText testID={i === struck - 1 ? "medal-won-name" : undefined} numberOfLines={1} style={[styles.name, { fontSize: tableFontSize(ROW.name, u) }]}>{t(a.nameKey)}</TableText>
+                    </View>
                   ))}
                 </View>
               </View>
