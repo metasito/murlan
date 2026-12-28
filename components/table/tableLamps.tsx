@@ -1,13 +1,13 @@
 import { memo, useState } from "react";
 import { Image, Platform, StyleSheet, View, type ViewStyle } from "react-native";
-import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { Asset } from "expo-asset";
 import { boxStyle } from "@/components/boxStyle";
 import type { FlyDirection } from "@/components/seatLayout";
 import type { Rect, TableLayout } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { useOrientedWindow } from "@/lib/device/orientation";
-import { faded, lightInSteps, ownLayer, useOwnedValue } from "@/lib/motion";
+import { faded, lightInSteps, ownLayer, useDuring, useOwnedValue } from "@/lib/motion";
 import { webDeps } from "@/lib/platform";
 import { useDecoded } from "@/lib/sharp";
 import { mix } from "@/lib/timeline/easing";
@@ -18,8 +18,8 @@ import { levelsOf, type Lamps } from "./lamps";
 import { GLINT_ART, LAMP_ART, type LampPiece } from "./tableArt";
 
 const WEB = Platform.OS === "web";
-/** How long the lamps have stood still once the shades leave their layers: more than a slow phone's late frame, which would else end it under way. */
-const SETTLES_MS = 120;
+/** Frames the lamps have stood still once the shades leave their layers. */
+const STILL_FRAMES = 4;
 
 /** A piece of the table's picture where it lies in the window, turned over for a lamp on the other side. */
 function pieceAt({ x, y, w, h }: LampPiece, rim: Rect, over: boolean): Rect {
@@ -89,14 +89,20 @@ function Lamp({ side, rim, at, lamps, moves, testID }: { side: FlyDirection; rim
 /** Over 0 while a lamp's level changes, and a few frames on. Lamps also stand between out and full. */
 function useMoving(lamps: Lamps): SharedValue<number> {
   const moves = useOwnedValue(0);
+  const [settle] = useState(() => (): boolean => {
+    "worklet";
+    moves.set(Math.max(0, moves.get() - 1));
+    return moves.get() > 0;
+  });
+  const wake = useDuring(settle);
   useAnimatedReaction(
     () => (WEB ? LAMP_SIDES.map((side) => shadeOf(side, levelsOf(lamps))).join() : ""),
     (now, was) => {
       if (was === null || now === was) return;
-      moves.set(1);
-      moves.set(withTiming(0, { duration: SETTLES_MS, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
+      moves.set(STILL_FRAMES);
+      wake();
     },
-    webDeps([lamps, moves])
+    webDeps([lamps, moves, wake])
   );
   return moves;
 }

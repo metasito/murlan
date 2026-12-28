@@ -5,6 +5,7 @@ import { Asset } from "expo-asset";
 import type { FrameInfo } from "react-native-reanimated";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
+import { whenIdle } from "@/lib/chunk";
 import { useDuring } from "@/lib/motion";
 import type { PictureSource } from "@/lib/pictures";
 import { isBombTier } from "@/components/impact";
@@ -20,8 +21,6 @@ import { useLandingReaction } from "./useLandingReaction";
 
 /** A denser canvas than this costs more to clear than its small shapes gain. */
 const MAX_DENSITY = 1.5;
-
-const OPENED_MS = 1000;
 
 const offscreen = (width: number, height: number): HTMLCanvasElement => Object.assign(document.createElement("canvas"), { width, height });
 
@@ -123,20 +122,20 @@ export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }:
     lies.current = rim;
   }, [rim]);
   const wake = useDuring(frame, false);
-  // Its sheet is made once the table has opened, whose first frames have enough to draw, or by a burst before that. A table whose picture does not come plays on without its pieces.
+  // Its sheet is made once the opening table leaves a moment for it, or by a burst before that. A table whose picture does not come plays on without its pieces.
   useEffect(() => {
-    let opened: ReturnType<typeof setTimeout> | undefined;
+    let callOff: (() => void) | undefined;
     let gone = false;
     brought().then(
       (picture) => {
         paint.current.picture = picture;
-        if (!gone) opened = setTimeout(() => sheetOf(paint.current), OPENED_MS);
+        if (!gone) callOff = whenIdle(() => void sheetOf(paint.current));
       },
       () => {}
     );
     return () => {
       gone = true;
-      clearTimeout(opened);
+      callOff?.();
     };
   }, []);
   useEffect(() => {

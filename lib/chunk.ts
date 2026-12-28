@@ -16,7 +16,7 @@ type IdleHost = {
 };
 
 /** Runs `run` at idle time, by the deadline at the latest; the answer calls it off. */
-function whenIdle(run: () => void): () => void {
+export function whenIdle(run: () => void): () => void {
   const host = globalThis as IdleHost;
   if (host.requestIdleCallback) {
     const id = host.requestIdleCallback(run, { timeout: PRELOAD_BY_MS });
