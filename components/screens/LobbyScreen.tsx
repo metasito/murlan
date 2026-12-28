@@ -1,4 +1,4 @@
-import React, { startTransition, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { landingOf, toTable } from "@/components/rooms/flightPlan";
@@ -26,8 +26,7 @@ export function LobbyScreen() {
     if (opening.current) return;
     opening.current = true;
     toTable(() => {
-      // Home and this room draw again for the match; in the press's own frame that would hold up the way out.
-      startTransition(() => setupGame(setup.players, setup.gameMode, setup.matchLength));
+      setupGame(setup.players, setup.gameMode, setup.matchLength);
       router.replace("/game", { inTransition: true });
     });
   };

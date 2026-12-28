@@ -325,9 +325,10 @@ settled tables above sit at 1,020 to 1,363.
   - The bots room's own screen, laid over home's copy of it once the camera is in, was one task of 163 ms;
     pushed in a transition it is made in slices and the longest is 67 ms, the screen there 49 ms later under
     a picture that does not change.
-  - Start's own press fell from 65 ms to 22 with the match set up in a transition. The table's one commit fell
-    from 172 ms to 149 (162 to 139 and 159 to 135 in two series alone) once react-native-web's `Image` no
+  - The table's one commit fell from 172 ms to 149 (162 to 139 and 159 to 135 in two series alone) once react-native-web's `Image` no
     longer drew each picture three times (`patches/`), while the room still stands.
+  - Not kept, though Start's own press fell from 65 ms to 22: setting the match up in a transition. React may commit
+    the later push of `/game` first, and a table that finds no match goes home.
   - Not kept, inside the spread: laying the table out while the room stands (137 to 135), fetching the wake lock at
     idle time (139 to 138), starting the music a second later (131 to 134). Baking the particle sheet a second later
     read 131 to 116 and is not done here.

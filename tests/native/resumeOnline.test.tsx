@@ -10,8 +10,8 @@ import { useResumeOnline } from '@/context/SocketContext';
 import { renderApp } from './harness/renderApp';
 import { lastSocket } from './mocks/socketIo';
 
-jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }));
-const replace = (require('expo-router') as { router: { replace: jest.Mock } }).router.replace;
+jest.mock('expo-router', () => ({ router: { dismissTo: jest.fn() } }));
+const dismissTo = (require('expo-router') as { router: { dismissTo: jest.Mock } }).router.dismissTo;
 
 function Resume() {
   useResumeOnline();
@@ -41,7 +41,7 @@ describe('leaving the replaced-session notice', () => {
     await act(async () => {
       fireEvent.press(view.getByLabelText(locale['common.backToMenu']));
     });
-    expect(replace).toHaveBeenCalledWith('/');
+    expect(dismissTo).toHaveBeenCalledWith('/');
     expect(view.queryByText(locale['sessionReplaced.title'])).toBeNull();
     await act(async () => {
       jest.advanceTimersByTime(60_000);
