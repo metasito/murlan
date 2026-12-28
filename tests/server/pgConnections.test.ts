@@ -21,7 +21,7 @@ const CONNECTION = new RegExp(
   "g"
 );
 const READS_URL: Record<string, { reads: number; why: string }> = {
-  "server/http/bootEnv.ts": { reads: 3, why: "checks the variable at boot, and names it in two messages" },
+  "server/http/bootEnv.ts": { reads: 5, why: "names it in the required list, reads it for the TLS check, and names it in three messages" },
   "server/store/redis.ts": { reads: 1, why: "derives the Redis keyspace from its search_path, a string" },
 };
 
@@ -75,7 +75,7 @@ const REDIS_CONNECTION = new RegExp(
   "g"
 );
 const READS_REDIS_URL: Record<string, { reads: number; why: string }> = {
-  "server/http/bootEnv.ts": { reads: 1, why: "checks the variable at boot" },
+  "server/http/bootEnv.ts": { reads: 4, why: "names it in the required list, reads it for the scheme check, and names it in two messages" },
 };
 
 function redisSites(sources: [string, string][]): string[] {

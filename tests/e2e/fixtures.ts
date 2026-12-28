@@ -27,6 +27,7 @@ export function isExpectedNoise(text: string, url: string): boolean {
     READBACK_NOISE.test(text) ||
     (NOT_FOUND.test(text) && url.endsWith(NO_SUCH_SCREEN)) ||
     text === OFFLINE_RESOURCE ||
+    (text === OFFLINE_WORKER_FILE && /\/assets\/.*\.(webp|webm)$/.test(url)) ||
     OFFLINE_SOCKET.test(text)
   );
 }
@@ -38,8 +39,10 @@ const UNAUTHORIZED = "Failed to load resource: the server responded with a statu
 export const NO_SUCH_SCREEN = "/no-such-screen";
 const NOT_FOUND = /^Failed to load resource: the server responded with a status of 404/;
 
-// Only a context a spec set offline can raise these two: the reconnect specs drop the network on purpose.
+// Only a context a spec set offline can raise these three: the reconnect specs drop the network on purpose.
 const OFFLINE_RESOURCE = "Failed to load resource: net::ERR_INTERNET_DISCONNECTED";
+// The same picture or loop asked for through the service worker, which has not kept it; the server's own refusal is a status.
+const OFFLINE_WORKER_FILE = "Failed to load resource: net::ERR_FAILED";
 const OFFLINE_SOCKET =
   /^WebSocket connection to 'ws:\/\/127\.0\.0\.1:\d+\/socket\.io\/\?EIO=4&transport=websocket' failed: Error in connection establishment: net::ERR_INTERNET_DISCONNECTED$/;
 

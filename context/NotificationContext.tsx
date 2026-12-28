@@ -8,7 +8,6 @@ import React, {
   ReactNode,
 } from "react";
 import { t, translateServerPayload, type ServerPayload } from "@/lib/i18n";
-import { useZoom } from "@/lib/device/orientation";
 import { Reading } from "@/lib/theme";
 
 export type NotificationType =
@@ -16,6 +15,8 @@ export type NotificationType =
   | "friend_accepted"
   | "game_invite"
   | "game_info"
+  /** What the player asked for has happened. */
+  | "done"
   | "game_error"
   | "afk"
   | "connection";
@@ -24,8 +25,10 @@ export interface NotificationData {
   type: NotificationType;
   title: string;
   message: string;
+  /** All that is said where there is no room for both. */
+  brief?: string;
   onPress?: () => void;
-  /** How long it stays readable. Defaults to `Reading.notice`. */
+  /** How long it stays readable. Defaults to the time its words take, and never under `Reading.slab`. */
   duration?: number;
   /** Stays until pressed or withdrawn, whatever `duration` says. */
   sticky?: boolean;
@@ -44,22 +47,17 @@ export interface NotificationCommands {
 interface BannerValue {
   notification: NotificationData | null;
   dismissNotification: () => void;
-  /**
-   * The window y a visible banner reaches down to, and 0 when none is up.
-   *
-   * Measured rather than derived: the height is the message's, and a title
-   * with two lines under it is not the same banner as one line.
-   */
-  bannerBottom: number;
-  reportBannerBottom: (bottom: number) => void;
 }
 
 export const NOTIFICATION_QUEUE_MAX = 3;
 
-/** How long a notification stays readable, on whichever surface shows it. */
-export const noticeDuration = (n: NotificationData): number => n.duration ?? Reading.notice;
+/** Of reading time, for what is longer than a slab's own. */
+const LETTER_MS = 40;
 
-const TABLE_TYPES: readonly NotificationType[] = ["game_info", "game_error", "afk", "connection"];
+/** How long a notification stays readable, on whichever surface shows it. */
+export const noticeDuration = ({ duration, title, message }: NotificationData): number => duration ?? Math.max(Reading.slab, (title.length + message.length) * LETTER_MS);
+
+const TABLE_TYPES: readonly NotificationType[] = ["game_info", "done", "game_error", "afk", "connection"];
 
 /**
  * Where a notification is shown. A table in view says the game's own news under its pile, clear of every
@@ -80,6 +78,7 @@ function createNotifyCommands(
       type: "game_error",
       title: opts?.title ?? t("common.error"),
       message,
+      brief: message,
       duration: opts?.duration,
     });
   return {
@@ -107,19 +106,6 @@ export function useBanner(): BannerValue {
   return ctx;
 }
 
-/**
- * How far down a visible banner reaches in the caller's own points, for a layout that has to make room.
- *
- * Answers 0 rather than throwing when there is no provider: the banner lives
- * inside the provider too, so no provider means no banner, and a shared layout
- * must not be the reason a screen cannot be rendered on its own — the capture
- * harness and every component test do exactly that.
- */
-export function useBannerBottom(): number {
-  const zoom = useZoom();
-  return (useContext(BannerContext)?.bannerBottom ?? 0) / zoom;
-}
-
 type TableValue = {
   notice: NotificationData | null;
   take: (n: NotificationData) => void;
@@ -129,18 +115,19 @@ const TableContext = createContext<TableValue | null>(null);
 const noop = () => {};
 
 /**
- * The next notification for a table in view, which the table takes once its note has gone; nothing while
- * `inView` is false, so it waits for the banner instead. No provider, no notice: a table rendered on its own.
+ * The next notification for the table, which takes it once its note has gone; nothing while `held`, and it waits:
+ * what lies over the table for a moment is never written over. Off the table, it is the banner's. No provider, no
+ * notice: a table rendered on its own.
  */
-export function useTableNotice(inView: boolean): { notice: NotificationData | null; take: (n: NotificationData) => void } {
+export function useTableNotice(onTable: boolean, held = false): { notice: NotificationData | null; take: (n: NotificationData) => void } {
   const ctx = useContext(TableContext);
   const claimTable = ctx?.claimTable;
   useEffect(() => {
-    if (!inView || !claimTable) return;
+    if (!onTable || !claimTable) return;
     claimTable(1);
     return () => claimTable(-1);
-  }, [inView, claimTable]);
-  return { notice: inView ? (ctx?.notice ?? null) : null, take: ctx?.take ?? noop };
+  }, [onTable, claimTable]);
+  return { notice: onTable && !held ? (ctx?.notice ?? null) : null, take: ctx?.take ?? noop };
 }
 
 export function NotificationProvider({
@@ -209,14 +196,6 @@ export function NotificationProvider({
     if (notification) withdrawNotification(notification);
   }, [notification, withdrawNotification]);
 
-  const [bannerBottom, setBannerBottom] = useState(0);
-  // Ignores a repeat of the same value: the banner measures on every layout
-  // pass, and re-rendering every screen because it measured the same height
-  // again is a re-render per frame of its own slide-in.
-  const reportBannerBottom = useCallback((bottom: number) => {
-    setBannerBottom((prev) => (Math.abs(prev - bottom) < 1 ? prev : bottom));
-  }, []);
-
   const commands = useMemo(
     () => createNotifyCommands(showNotification, withdrawNotification),
     [showNotification, withdrawNotification]
@@ -226,10 +205,8 @@ export function NotificationProvider({
     () => ({
       notification,
       dismissNotification,
-      bannerBottom: notification ? bannerBottom : 0,
-      reportBannerBottom,
     }),
-    [notification, dismissNotification, bannerBottom, reportBannerBottom]
+    [notification, dismissNotification]
   );
 
   const table = useMemo(

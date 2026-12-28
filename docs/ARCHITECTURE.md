@@ -57,6 +57,8 @@ lib/game/gameEngine.ts (offline: called directly)   server/socket/socket.ts (onl
   `roundOver.ts` (`handleRoundOver`) and `dealRound.ts` (the shared fresh-round reset used by
   both the first deal and a rematch). See §3 for how `applyOrForward` reaches the process that
   owns the room.
+- **`public/sw.js`**, sent by `server/http/serviceWorker.ts` and started by `lib/device/serviceWorker.web.ts`,
+  is what opens the web app with no network: ADR-0030.
 - **`components/GameTable.tsx`** + the table's pure model (`seatLayout.ts`,
   `tableLayout.ts`, `impact.ts`, `passes.ts`, `turnTimerUi.ts`, `tableFrame.ts`, `tableA11y.ts` — all
   JSX-free) +
@@ -78,7 +80,9 @@ lib/game/gameEngine.ts (offline: called directly)   server/socket/socket.ts (onl
   test is where you find out.
 - **`locales/en.ts`, `it.ts` and `sq.ts`** back every `t()` call (components/CLAUDE.md's
   translation-coverage rule); `DEFAULT_LOCALE` and every fallback in `lib/i18n.ts` resolve to
-  English.
+  English. `shared/catalogs.ts` holds all three; on web `metro.config.js` answers with
+  `shared/catalogs.web.ts`, which has English and downloads another when it is chosen, so a client
+  reads a string through `translate` and never through `catalogs`.
 
 ## 2. Data flow
 
@@ -86,10 +90,15 @@ lib/game/gameEngine.ts (offline: called directly)   server/socket/socket.ts (onl
 User actions call context methods that call the engine directly and set new state. The
 whole match — engine state, scoreboard, and the seat setup the next
 round is dealt from — is written to AsyncStorage on every change (`lib/offlineSave.ts`),
-so a kill mid-round is resumable from the home screen. A save from an older app version is
-resumed if its stored version is at least `OLDEST_OFFLINE_SAVE_VERSION`, read by the shape that
-version was written in; an older or newer one is discarded and the player is told. `active_games`
-rows are read on the same policy (`OLDEST_GAME_SCHEMA_VERSION`, `shared/persistedEnvelope.ts`).
+so a kill mid-round is resumable from the home screen. The write goes through a two-slot
+store (`lib/durableSlot.ts`, wired in `lib/saveSlots.ts`, shared with the settings
+document): serialized, coalesced behind any in-flight write, and rotating the previous
+save into a backup slot a torn primary falls back to. A change storage refuses is told to
+the player once per run of failures, and play goes on. A save is resumed only at the current
+stored version (`OFFLINE_SAVE_VERSION`); an older or unreadable one is discarded and the
+player is told, and a newer one is refused and kept for the build that wrote it — the same
+policy `active_games` rows are read on (`GAME_SCHEMA_VERSION`,
+`shared/persistedEnvelope.ts`).
 
 **Online:** `OnlineGameContext` holds a `GameState` it only ever receives from the server
 via socket events (`game:state`, `game:round_over`, …). User actions call context methods
@@ -249,7 +258,7 @@ Each was proposed for consolidation, researched and refused; read the entry befo
   finding and was reviewed separately on 2026-09-10: the blocks rhyme but differ in the busy flag
   they set, the success action they take (`setStep`, `router.replace`, `refreshUser`, a cache
   invalidation, a notification) and the surface the error lands on, so a shared hook would take
-  five callbacks and save nothing. `app/auth.tsx` and `app/recover.tsx` additionally carry #897's
+  five callbacks and save nothing. `app/auth.tsx` and `components/screens/RecoverScreen.tsx` additionally carry #897's
   enumeration-safety behaviour on their success paths, which must survive any change to them.
 
 - **The online table's surface** — the fields a screen reads from `OnlineGameContext`, exposed

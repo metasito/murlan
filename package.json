@@ -1,16 +1,17 @@
 {
   "name": "expo-app",
-  "main": "expo-router/entry",
+  "main": "entry.ts",
   "version": "1.0.0",
   "engines": {
     "node": ">=26"
   },
   "scripts": {
     "postinstall": "node scripts/postinstall.mjs",
-    "expo:dev": "npx expo start --tunnel",
-    "expo:dev:clean": "npx expo start --tunnel --clear",
+    "expo:dev": "expo start --tunnel",
+    "expo:dev:clean": "expo start --tunnel --clear",
+    "expo:dev:lan": "expo start --dev-client --lan",
     "server:dev": "node --watch server/index.ts",
-    "expo:web:build": "node scripts/assertNotE2EFast.js && npx expo export --platform web --source-maps && node scripts/moveSourceMaps.mjs && node scripts/precompressDist.mjs",
+    "expo:web:build": "node scripts/assertNotE2EFast.js && expo export --platform web --source-maps && node scripts/moveSourceMaps.mjs && node scripts/precompressDist.mjs",
     "bundle:budget": "node scripts/bundle-budget.mjs",
     "server:build": "esbuild server/index.ts --platform=node --target=node26 --packages=external --bundle --format=esm --outdir=server_dist --out-extension:.js=.mjs",
     "server:prod": "node scripts/server-prod.mjs",
@@ -27,11 +28,12 @@
     "queue:claim": "node tools/loop/claim.mjs",
     "queue:loop": "node tools/loop/run-loop.mjs",
     "queue:pre": "node tools/loop/workspace.mjs check",
-    "start": "npx expo start",
+    "start": "expo start",
     "play": "node scripts/e2e-server.mjs --play",
+    "dev:api": "node scripts/e2e-server.mjs --play --api-only",
     "ios:device": "node scripts/ios-device.mjs",
-    "lint": "npx expo lint . -- --max-warnings 0 --cache --cache-strategy content",
-    "lint:fix": "npx expo lint . --fix",
+    "lint": "expo lint . -- --max-warnings 0 --cache --cache-strategy content --concurrency auto",
+    "lint:fix": "expo lint . --fix",
     "pretest": "node tools/ci/preflightMemory.mjs",
     "pretest:tooling": "node tools/ci/preflightMemory.mjs",
     "preloop:test": "node tools/ci/preflightMemory.mjs",
@@ -44,15 +46,16 @@
     "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
     "typecheck": "node node_modules/typescript7/bin/tsc --noEmit",
     "typecheck:strict": "node scripts/checkStrictIndexed.mjs",
-    "art": "uv run --script scripts/art/render.py",
     "bake:card-art": "node scripts/bake-card-art.mjs",
     "loop:cost": "node tools/loop/loop-cost.mjs",
     "verify": "npm run typecheck && npm run typecheck:strict && npm run test && npm run test:native && npm run lint",
-    "soak": "node tests/soak/soak.ts"
+    "soak": "node tests/soak/soak.ts",
+    "load:sockets": "node tests/soak/load-sockets.ts",
+    "db:backup:encrypted": "node scripts/backup-encrypted.mjs",
+    "db:restore:verify": "node scripts/restore-verify.mjs",
+    "bench:deflate": "node scripts/bench-deflate.mjs"
   },
   "dependencies": {
-    "@expo-google-fonts/inter": "^0.4.2",
-    "@expo-google-fonts/rajdhani": "^0.4.1",
     "@expo/vector-icons": "^15.0.3",
     "@prometheus-io/client": "^0.16.1",
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -61,7 +64,6 @@
     "@socket.io/component-emitter": "^3.1.2",
     "@socket.io/redis-streams-adapter": "^0.3.1",
     "@tanstack/react-query": "^5.105.1",
-    "bcryptjs": "^3.0.3",
     "compression": "^1.8.1",
     "connect-pg-simple": "^10.0.0",
     "drizzle-orm": "^0.45.4",
@@ -69,10 +71,8 @@
     "expo-asset": "~58.0.19",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.14",
-    "expo-dev-client": "~58.0.18",
     "expo-font": "~58.0.11",
     "expo-keep-awake": "~58.0.3",
-    "expo-linear-gradient": "~58.0.3",
     "expo-linking": "~58.0.15",
     "expo-localization": "~58.0.5",
     "expo-notifications": "~58.1.7",
@@ -87,7 +87,6 @@
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
-    "pino-pretty": "^13.2.0",
     "rate-limit-redis": "^6.0.2",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -99,7 +98,7 @@
     "react-native-screens": "~4.30.1",
     "react-native-svg": "15.16.0",
     "react-native-turbo-haptics": "1.2.0",
-    "react-native-web": "~0.21.4",
+    "react-native-web": "0.21.4",
     "react-native-worklets": "0.13.0",
     "redis": "6.3.1",
     "socket.io": "^4.8.4",
@@ -110,7 +109,6 @@
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
-    "@breezystack/lamejs": "^1.2.7",
     "@expo/env": "^2.5.3",
     "@jest/globals": "^30.5.2",
     "@playwright/test": "^1.64.1",
@@ -137,6 +135,8 @@
     "eslint-plugin-import-x": "^4.17.1",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "expo-build-properties": "~58.0.12",
+    "expo-dev-client": "~58.0.18",
     "fast-check": "^4.10.2",
     "fontverter": "^2.0.0",
     "globals": "^17.14.0",
@@ -145,14 +145,26 @@
     "jest-expo": "~58.0.13",
     "mpg123-decoder": "^1.0.3",
     "patch-package": "^8.0.0",
-    "pngjs": "^3.4.0",
+    "pino-pretty": "^13.2.0",
     "playwright": "^1.64.1",
+    "pngjs": "^3.4.0",
     "subset-font": "^2.9.0",
     "typescript": "~6.0.3",
     "typescript7": "npm:typescript@~7.0.2",
     "yaml": "^2.9.1"
   },
   "private": true,
+  "expo": {
+    "autolinking": {
+      "ios": {
+        "buildFromSource": [
+          "react-native-reanimated",
+          "react-native-worklets",
+          "@shopify/react-native-skia"
+        ]
+      }
+    }
+  },
   "reanimated": {
     "staticFeatureFlags": {
       "IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS": true,

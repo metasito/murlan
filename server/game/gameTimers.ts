@@ -132,7 +132,7 @@ export const seatHoldMs = () => timeoutFromEnv("MURLAN_SEAT_HOLD_MS", 120_000);
 export const stateAckTimeoutMs = () => timeoutFromEnv("MURLAN_STATE_ACK_TIMEOUT_MS", 5_000);
 // Tunable for tests, which otherwise pay it on every move of every table a
 // disconnect hands over to the bot.
-export const botMoveDelayMs = () => timeoutFromEnv("MURLAN_BOT_MOVE_DELAY_MS", BOT_THINK_MS);
+export const botMoveDelayMs = (thinkMs: number = BOT_THINK_MS) => timeoutFromEnv("MURLAN_BOT_MOVE_DELAY_MS", thinkMs);
 export const sweepIntervalMs = () => timeoutFromEnv("MURLAN_SWEEP_INTERVAL_MS", 5 * 60_000);
 /**
  * How long a matchmade table waits, once full, before dealing itself.

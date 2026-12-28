@@ -8,6 +8,7 @@ import {
   BOT_PERSONALITIES,
   DEFAULT_BOT_PERSONALITY,
   botBlurbKey,
+  botIntro,
   botSeatNames,
   difficultyLabelKey,
   getBotPersonality,
@@ -67,11 +68,8 @@ test("personalities are distinguishable, not just named", () => {
   assert.equal(new Set(traits).size, traits.length);
 });
 
-// Both the difficulty-ladder label (difficultyLabelKey, keyed by tier) and the
-// ladder glyph's bar count (DifficultyLadder, indexed into BOT_PERSONALITIES)
-// assume exactly one personality per tier, in easy/medium/hard order. A
-// second personality on one tier would read as two "Normal" segments; a
-// reordered array would give the wrong bar count to the wrong label.
+// The level's label (difficultyLabelKey, keyed by tier) assumes exactly one personality per tier, in
+// easy/medium/hard order: a second one on a tier would read as two "Normal" levels.
 test("exactly one personality per tier, in easy/medium/hard order", () => {
   assert.deepEqual(
     BOT_PERSONALITIES.map((p) => p.difficulty),
@@ -308,6 +306,7 @@ test("the personalities rules.faq.a17 singles out are still the hard ones", () =
 
 test("each personality has its own blurb and each tier its own label", () => {
   assert.deepEqual(BOT_PERSONALITIES.map((p) => botBlurbKey(p.id)), ["bot.luanBlurb", "bot.besnikBlurb", "bot.gentBlurb"]);
+  assert.equal(botIntro("besnik", "Contests every trick"), "Besnik: contests every trick");
   assert.deepEqual(
     BOT_PERSONALITIES.map((p) => difficultyLabelKey(p.difficulty)),
     ["bot.difficultyEasy", "bot.difficultyNormal", "bot.difficultyHard"]

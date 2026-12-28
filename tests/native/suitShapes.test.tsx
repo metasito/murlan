@@ -10,6 +10,7 @@ import { render } from '@testing-library/react-native';
 
 import { CardView } from '@/components/CardView';
 import { SUIT_GLYPHS } from '@/components/cardFaceModel';
+import { RANK_GLYPHS } from '@/components/rankGlyphs.generated';
 import type { Card, Rank, Suit } from '@/lib/game/gameEngine';
 // The instance type behind every RNTL query in this codebase's installed
 // version — `test-renderer`'s own, not `react-test-renderer`'s.
@@ -44,11 +45,11 @@ describe('a suit is distinguishable by shape, not only by fill colour', () => {
 });
 
 // Android redraws a <Use> template at each reference, dispatching a layout event per mark per frame (#1222).
-describe('every suit mark on a face is one path, drawn in place, never through <Use>', () => {
+describe('the rank and every suit mark on a face are one path, drawn in place, never through <Use>', () => {
   it.each(SUITS)('ten of %s', async (suit) => {
     const { paths, uses } = await drawn('10', suit);
     expect(uses).toBe(0);
     expect(paths).toHaveLength(1);
-    expect(subpaths(paths[0])).toBe(12 * subpaths(SUIT_GLYPHS[suit]));
+    expect(subpaths(paths[0])).toBe(subpaths(RANK_GLYPHS['10'].d) + 11 * subpaths(SUIT_GLYPHS[suit]));
   });
 });

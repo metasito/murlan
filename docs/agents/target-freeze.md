@@ -79,7 +79,6 @@ make every intended change unlandable:
   readings of the app. The captures are written under `AUDIT_UPDATE=1` and never compared. The
   survey is compared, and it is regenerated with every layout change.
 - Thresholds that live in unit tests that also judge the app:
-  - `tests/ui-rules/lampRig.test.ts`'s 1.2-point mockup-seat tolerance.
   - `tests/ui-rules/cardShadows.test.ts`'s shadow bounds, which are the owner's 2026-11-03 ruling.
 - `tests/e2e/pileBeaten.spec.ts` and `reconnect.spec.ts`, which assert app behaviour.
 - A threshold written inside app code. The list covers only the files it names.

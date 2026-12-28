@@ -2,15 +2,19 @@ import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals
 import {
   backgroundMusic, clockRunningOut, event, setHapticsEnabled, setMusicVolume, setSoundVolume, silence, startLandingPulses, uiFeedback, withdraw,
 } from '@/lib/device/feedback';
-import { bootFeedback, ctxAt, ctxTime, effects, fileOf, gainAt, hapticCalls, haptics, loops, musicBus, settle, sounds, startsOf } from './helpers/feedback';
+import {
+  appStateHandler, bootFeedback, ctxAt, ctxTime, effects, fileOf, gainAt, hapticCalls, haptics, loops, musicBus, settle, soundOf, sounds, startsOf,
+} from './helpers/feedback';
 
 const NINE_DB_DOWN = 10 ** (-9 / 20);
 const STING_S = 1;
 
 /** A deck started in this test: the engine outlives one, and asked for the track it already plays it starts nothing. */
-const freshMusic = () => {
+const freshMusic = async () => {
   backgroundMusic('hand');
+  await settle(1000);
   backgroundMusic('menu');
+  await settle(1000);
 };
 
 describe('feedback', () => {
@@ -27,11 +31,11 @@ describe('feedback', () => {
     event([{ kind: 'pass' }, { kind: 'trickWon', mine: true }]);
     await settle();
     expect(sounds()).toEqual(['trick_win']);
-    expect(haptics()).toEqual(['impactLight']);
+    expect(haptics()).toEqual(['impactMedium']);
   });
 
   it('a sting ducks the music 9 dB over 60 ms at its start, and returns over 400 ms at its end', async () => {
-    freshMusic();
+    await freshMusic();
     const at = performance.now() + 500;
     event([{ kind: 'roundOver', outcome: 'won' }], at);
     await settle();
@@ -44,7 +48,7 @@ describe('feedback', () => {
   });
 
   it('a sting inside a longer one leaves the music down until the longer one ends', async () => {
-    freshMusic();
+    await freshMusic();
     const at = performance.now() + 500;
     event([{ kind: 'roundOver', outcome: 'won' }], at);
     event([{ kind: 'landing', cards: 4, bomb: true, mine: true }], at - 400);
@@ -54,23 +58,66 @@ describe('feedback', () => {
     expect(gainAt(musicBus(), ctxAt(at) + STING_S + 0.4)).toBeCloseTo(1, 1);
   });
 
-  it("the music's trim keeps the slider's range under a fixed headroom", async () => {
-    freshMusic();
-    const trim = () => gainAt(musicBus().outputs[0], ctxTime(performance.now()) + 2);
+  it('both trims are the slider squared, each loop carries its own trim, and the buses sum through a -3 dB master', async () => {
+    await freshMusic();
+    const at = () => ctxTime(performance.now()) + 2;
+    const trim = () => gainAt(musicBus().outputs[0], at());
     setMusicVolume(1);
-    expect(trim()).toBeCloseTo(0.5, 2);
+    expect(trim()).toBeCloseTo(1, 2);
     setMusicVolume(0.5);
     expect(trim()).toBeCloseTo(0.25, 2);
+    // The loops are mastered 4.5 LU apart; the deck trims differ by that much,
+    // so entering the table changes the arrangement, not the level.
+    expect(gainAt(loops().at(-1)!.outputs[0], at())).toBeCloseTo(0.7, 2);
+    backgroundMusic('hand');
+    await settle(1000);
+    expect(gainAt(loops().at(-1)!.outputs[0], at())).toBeCloseTo(1.175, 2);
+    const master = musicBus().outputs[0].outputs[0];
+    expect(master.gain.value).toBeCloseTo(0.708, 3);
+    expect(master.outputs[0].kind).toBe('destination');
+    setSoundVolume(0.5);
+    event([{ kind: 'select' }]);
+    await settle();
+    const voice = effects().at(-1)!;
+    expect(gainAt(voice.outputs[0].outputs[0].outputs[0], at())).toBeCloseTo(0.25, 2);
   });
 
-  it('the music switch after a sting waits for the sting to end', async () => {
-    backgroundMusic('menu');
-    const at = performance.now() + 500;
-    event([{ kind: 'roundOver', outcome: 'lost' }], at);
-    await settle();
+  it('leaving the table mid-sting fades the sting out over 600 ms, and the menu and its sounds wait for nothing', async () => {
+    await freshMusic();
     backgroundMusic('hand');
-    const hand = loops().find((n) => fileOf(n) === 'hand')!;
-    expect(hand.startedAt!).toBeGreaterThanOrEqual(ctxAt(at) + STING_S - 1e-3);
+    await settle(1000);
+    event([{ kind: 'matchOver', outcome: 'won' }], performance.now() + 500);
+    await settle(800);
+    const sting = effects().find((n) => soundOf(n) === 'matchWon')!;
+    const left = ctxTime(performance.now());
+    backgroundMusic('menu');
+    event([{ kind: 'seatFill' }]);
+    await settle();
+    const menu = loops().at(-1)!;
+    expect(fileOf(menu)).toBe('menu');
+    expect(menu.startedAt).toBeCloseTo(left, 2);
+    expect(startsOf('seat_fill')).toEqual([expect.closeTo(left, 2)]);
+    expect(gainAt(musicBus(), left + 0.5)).toBeCloseTo(1, 1);
+    const heard = (t: number) => gainAt(sting.outputs[0], left + t);
+    expect([heard(0), heard(0.6)]).toEqual([expect.closeTo(1, 2), expect.closeTo(0, 1)]);
+    expect(heard(0.15)).toBeGreaterThan(0.2);
+    expect(sting.stoppedAt).toBeCloseTo(left + 0.6, 2);
+  });
+
+  it('a win left for the menu, with the app put away mid-sting, comes back to one loop', async () => {
+    await freshMusic();
+    backgroundMusic('hand');
+    await settle(1000);
+    event([{ kind: 'matchOver', outcome: 'won' }]);
+    await settle(300);
+    backgroundMusic('menu');
+    await settle(100);
+    appStateHandler()('background');
+    await settle(5000);
+    appStateHandler()('active');
+    await settle(2000);
+    const now = ctxTime(performance.now());
+    expect(loops().filter((n) => (n.stoppedAt ?? Infinity) > now && gainAt(n.outputs[0], now) > 0.01).map(fileOf)).toEqual(['menu']);
   });
 
   it('a vote cue arriving over a sting starts when the sting ends, and over none starts at once', async () => {
@@ -175,9 +222,34 @@ describe('feedback', () => {
     expect(effects()[0].stoppedAt).toBeUndefined();
   });
 
+  it('a count taken back stops every tick that has yet to start, and no other', async () => {
+    event([{ kind: 'count', ms: 500, points: 6 }], performance.now() + 700);
+    await settle(400);
+    const now = ctxTime(performance.now());
+    const ticks = effects();
+    const [sounded, ahead] = [ticks.filter((n) => n.startedAt! <= now), ticks.filter((n) => n.startedAt! > now)];
+    expect([sounded.length, ahead.length].every((n) => n > 0)).toBe(true);
+    withdraw('count');
+    expect(ahead.every((n) => n.stoppedAt !== undefined)).toBe(true);
+    expect(sounded.every((n) => n.stoppedAt === undefined)).toBe(true);
+  });
+
+  it('a straight whose landing yields takes the climb to it back as well', async () => {
+    const at = performance.now() + 700;
+    event([{ kind: 'landing', cards: 5, bomb: false, mine: false, stepMs: 60 }], at);
+    await settle();
+    expect(effects().length).toBeGreaterThan(2);
+    const climb = effects();
+    event([{ kind: 'roundOver', outcome: 'won' }], at);
+    await settle();
+    expect(climb.every((n) => n.stoppedAt !== undefined)).toBe(true);
+  });
+
   it('music plays the track the route asks for, once', async () => {
+    await freshMusic();
     backgroundMusic('menu');
-    backgroundMusic('menu');
-    expect(loops().map(fileOf)).toEqual(['menu']);
+    await settle();
+    expect(loops().map(fileOf).filter((f) => f === 'menu')).toHaveLength(1);
+    expect(fileOf(loops().at(-1)!)).toBe('menu');
   });
 });

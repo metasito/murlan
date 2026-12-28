@@ -4,25 +4,30 @@ import { scheduleOnRN } from "react-native-worklets";
 import { inBackground, startOf, stampChange, useDuring } from "@/lib/motion";
 import { contactMs, flightEndMs, type CardFrom, type CardSlot } from "@/components/flightPose";
 import { LAND_WOBBLE_MS, type ImpactTier } from "@/components/impact";
+import type { FlyDirection } from "@/components/seatLayout";
 import type { PulseStep } from "@/lib/device/feedback";
+import type { PlayGrade } from "@/lib/playGrade";
 
 export interface FlightSpec {
   key: string; n: number; from: CardFrom[]; to: CardSlot[]; catchUp: boolean; reduced: boolean; native?: boolean;
+  /** How high it is thrown (`throwHeight`). */
+  height?: number;
   /** Computed on JS when the spec is built (`flightSpec`), never on the UI thread's first frame. */
   contact: number;
   end: number;
 }
-export interface LandingPayload { tier: ImpactTier; cards: number; x: number; y: number; goingOut: boolean; heavy: boolean; mine: boolean; catchUp: boolean; pulses: readonly PulseStep[] }
+/** `span`: how wide the landed cards lie. `by`: the seat that threw them, and `from` its side of the table. `struck`: the seat whose high play it beats, -1 for none. `crowned`: the side of whoever has won the round this landing ends. */
+export interface LandingPayload { by: number; struck: number; crowned: FlyDirection | null; from: FlyDirection; tier: ImpactTier; grade: PlayGrade; cards: number; span: number; x: number; y: number; goingOut: boolean; heavy: boolean; mine: boolean; catchUp: boolean; pulses: readonly PulseStep[] }
 /** `key`: the play whose contact this is. */
 export interface LandingSignal extends LandingPayload { key: string; seq: number; at: number }
-export const NO_LANDING: LandingSignal = { key: "", seq: 0, at: 0, tier: "ordinary", cards: 0, x: 0, y: 0, goingOut: false, heavy: false, mine: false, catchUp: false, pulses: [] };
+export const NO_LANDING: LandingSignal = { key: "", seq: 0, at: 0, by: -1, struck: -1, crowned: null, from: "bottom", tier: "single", grade: { height: 0, run: 0, cards: 0, suit: null }, cards: 0, span: 0, x: 0, y: 0, goingOut: false, heavy: false, mine: false, catchUp: false, pulses: [] };
 
-export function flightSpec(key: string, from: CardFrom[], to: CardSlot[], catchUp: boolean, reduced: boolean, native = false): FlightSpec {
+export function flightSpec(key: string, from: CardFrom[], to: CardSlot[], catchUp: boolean, reduced: boolean, native = false, height = 1): FlightSpec {
   const n = to.length;
   return {
-    key, n, from, to, catchUp, reduced, native,
-    contact: reduced ? 0 : contactMs(n, from, to, catchUp, native),
-    end: reduced ? 0 : flightEndMs(n, catchUp, native),
+    key, n, from, to, catchUp, reduced, native, height,
+    contact: reduced ? 0 : contactMs(n, from, to, catchUp, native, height),
+    end: reduced ? 0 : flightEndMs(n, catchUp, native, height),
   };
 }
 

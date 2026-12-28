@@ -1,7 +1,19 @@
 // The stored `active_games.game_state` envelope, shared so `shared/schema.ts` can type the column
 // without importing the server.
 import { z } from "zod";
-import type { GameMode, GameState, LastMove } from "../lib/game/gameEngine.ts";
+import {
+  buildCombination,
+  RANK_ORDER,
+  SUITS,
+  type Card,
+  type Combination,
+  type ExchangePhase,
+  type GameMode,
+  type GameState,
+  type LastMove,
+  type Player,
+  type StartReason,
+} from "../lib/game/gameEngine.ts";
 import type { LadderTerms } from "../lib/game/rating.ts";
 import { MAX_REPLAY_MOVES, type ReplayMove, type ReplaySeat } from "../lib/game/replay.ts";
 import { roundOverSchema, type RoundOverPayload } from "./protocol.ts";
@@ -12,8 +24,6 @@ import {
   matchLengthSchema,
   parseGameState,
   seat,
-  storedShapeAt,
-  type ShapesSince,
 } from "./gameStateSchema.ts";
 
 const isSeat = (value: unknown): value is number =>
@@ -45,7 +55,7 @@ export interface AwayMark {
 export interface VacatedSeat {
   userId: string;
   username: string;
-  /** Null on a vacancy a row stored before version 16, or with a mark it cannot read: still reclaimable, with nothing to report. */
+  /** Null on a vacancy whose mark cannot be read: still reclaimable, with nothing to report. */
   away: AwayMark | null;
 }
 
@@ -124,23 +134,14 @@ function readPersistedSeats(stored: unknown): PersistedSeats {
 
 /**
  * Bumped whenever the persisted shape of a game changes, or how strictly it is
- * read. A row older than `OLDEST_GAME_SCHEMA_VERSION` can hold hands that no
- * longer match the current rules — rehydrating it deals a silently corrupt game
- * instead of crashing, so it is rejected, not restored. Rows from
- * `OLDEST_GAME_SCHEMA_VERSION` on are restored, each held to the current parse.
+ * read. Only this version is restored: a row at any other version can hold
+ * hands that no longer match the current rules — rehydrating it deals a
+ * silently corrupt game instead of crashing, so it is rejected, not restored.
+ * A newer row is rejected distinctly (`newer`), so the restore path keeps it
+ * for the revision that wrote it instead of deleting it.
  * Held to the stored shape by tests/server/storedShapeVersions.test.ts.
  */
-export const GAME_SCHEMA_VERSION = 17;
-
-/**
- * The oldest row still restored. Raise it to GAME_SCHEMA_VERSION when a bump changes what a
- * row holds and `parseGameState` keeps no reading of the older shape; leave it when the bump only
- * tightens the parse, which still holds every row to it.
- */
-export const OLDEST_GAME_SCHEMA_VERSION = 5;
-
-/** The version each later stored shape began at (`storedShapeAt`). */
-export const SHAPES_SINCE: ShapesSince = { exchangeFlags: 7, current: 8 };
+export const GAME_SCHEMA_VERSION = 18;
 
 /** A row that does not say, or says it unreadably, counts for nothing. */
 const ladderTerms = z
@@ -168,9 +169,9 @@ export const persistedMatchSchema = z.object({
   matchLength: z.enum(matchLengthSchema.options, { error: (iss) => `match length ${String(iss.input)}` }),
   matchTarget: z.number({ error: "match target missing" }).int("match target missing").min(1, "match target missing"),
   maxPlayers: z.number({ error: "max players missing" }).int("max players missing").min(1, "max players missing"),
-  // Defaulted rather than required: a row written before the field existed
-  // restores as a match with no rounds behind it, which costs the results
-  // board one number and never the round.
+  // Defaulted rather than required: a row missing it restores as a match with
+  // no rounds behind it, which costs the results board one number and never
+  // the round.
   roundsPlayed: z.number().int().min(0).catch(0).default(0),
   endedByVote: z.boolean().catch(false).default(false),
   matchOver: z.boolean({ error: "match verdict missing" }),
@@ -179,6 +180,60 @@ export const persistedMatchSchema = z.object({
 }, { error: "no match state" });
 
 export type PersistedMatch = z.infer<typeof persistedMatchSchema>;
+
+/**
+ * A card as the row stores it: its id alone, which names its rank and suit —
+ * `createDeck` mints nothing else, so packing a card the engine dealt loses
+ * nothing. Every move rewrites the envelope, and a round's writes weighed a
+ * mean of ~572 KB to keep a ~10 KB row when each card played so far rode
+ * along as an object.
+ */
+export type StoredCard = string;
+
+export interface StoredCombination {
+  type: Combination["type"];
+  cards: StoredCard[];
+  strength: number;
+}
+
+type StoredPlayer = Omit<Player, "hand"> & { hand: StoredCard[] };
+
+/** `ExchangePhase` with its cards as `StoredCard`s, kind for kind. */
+type StoredExchangePhase =
+  | { kind: "twoJokers"; winnerIdx: number; loserIdx: number }
+  | { kind: "open"; winnerIdx: number; loserIdx: number; cardFromLoser: StoredCard }
+  | {
+      kind: "settled";
+      winnerIdx: number;
+      loserIdx: number;
+      cardFromLoser: StoredCard;
+      cardToLoser?: StoredCard;
+      settledAt?: number;
+    };
+
+type StoredStartReason = Omit<StartReason, "card"> & { card?: StoredCard };
+
+type StoredGameState = Omit<
+  GameState,
+  "players" | "lastPlayedCombination" | "openingCard" | "startReason" | "exchangePhase"
+> & {
+  players: StoredPlayer[];
+  lastPlayedCombination: StoredCombination | null;
+  openingCard: StoredCard | null;
+  startReason?: StoredStartReason;
+  exchangePhase?: StoredExchangePhase;
+};
+
+/**
+ * One replayed move as the row stores it: seat, the ids of the cards played
+ * (null for a pass) and the hand sizes after it. A combination's type and
+ * strength are `buildCombination`'s to re-derive from its cards — it built
+ * every combination the engine played, so it rebuilds each one exactly.
+ */
+export type StoredReplayMove = [seat: number, combo: string[] | null, handCounts: number[]];
+
+/** A `PendingResult` as the row stores it: its replay in the stored move form. */
+export type StoredPendingResult = Omit<PendingResult, "moveLog"> & { moveLog: StoredReplayMove[] | null };
 
 /**
  * The stored `game_state` blob: everything about a live table except the room
@@ -192,7 +247,7 @@ export type PersistedMatch = z.infer<typeof persistedMatchSchema>;
  */
 export interface PersistedEnvelope {
   schemaVersion: number;
-  gameState: GameState;
+  gameState: StoredGameState;
   roundFlags: RoundFlags;
   dealFirstSeat: number;
   /**
@@ -205,15 +260,19 @@ export interface PersistedEnvelope {
   match: PersistedMatch;
   seats: PersistedSeats;
   /** The round's replay so far; null when it will produce none. */
-  moveLog: ReplayMove[] | null;
+  moveLog: StoredReplayMove[] | null;
   replayOpening: LastMove | null;
   /** Oldest first; the row is never discarded while one is here. */
-  pendingResults: PendingResult[];
+  pendingResults: StoredPendingResult[];
   /** The last `seq` a state of this table was sent under (`StateOrder` in shared/protocol.ts). */
   seq: number;
 }
 
-export type PersistedReplay = Pick<PersistedEnvelope, "moveLog" | "replayOpening">;
+/** The replay a caller hands `packPersistedState`, before it is stored. */
+export interface PersistedReplay {
+  moveLog: ReplayMove[] | null;
+  replayOpening: LastMove | null;
+}
 
 const gameResult = z.object({
   userId: z.string(),
@@ -250,6 +309,55 @@ export interface PendingResult {
   moveLog: ReplayMove[] | null;
 }
 
+/** The card as the row stores it: its id (`StoredCard`). */
+const packCard = (card: Card): StoredCard => card.id;
+
+const packCombination = (combo: Combination): StoredCombination => ({
+  type: combo.type,
+  cards: combo.cards.map(packCard),
+  strength: combo.strength,
+});
+
+function packExchangePhase(phase: ExchangePhase): StoredExchangePhase {
+  if (phase.kind === "twoJokers") return phase;
+  if (phase.kind === "open") return { ...phase, cardFromLoser: packCard(phase.cardFromLoser) };
+  const { cardToLoser, ...settled } = phase;
+  return {
+    ...settled,
+    cardFromLoser: packCard(phase.cardFromLoser),
+    ...(cardToLoser ? { cardToLoser: packCard(cardToLoser) } : {}),
+  };
+}
+
+function packStartReason(reason: StartReason): StoredStartReason {
+  const { card, ...rest } = reason;
+  return { ...rest, ...(card ? { card: packCard(card) } : {}) };
+}
+
+function packGameState(state: GameState): StoredGameState {
+  const { players, lastPlayedCombination, openingCard, startReason, exchangePhase, ...rest } = state;
+  return {
+    ...rest,
+    players: players.map((player) => ({ ...player, hand: player.hand.map(packCard) })),
+    lastPlayedCombination: lastPlayedCombination ? packCombination(lastPlayedCombination) : null,
+    openingCard: openingCard ? packCard(openingCard) : null,
+    ...(startReason ? { startReason: packStartReason(startReason) } : {}),
+    ...(exchangePhase ? { exchangePhase: packExchangePhase(exchangePhase) } : {}),
+  };
+}
+
+function packReplayMove(move: ReplayMove): StoredReplayMove {
+  return [move.seat, move.combo ? move.combo.cards.map(packCard) : null, [...move.handCounts]];
+}
+
+const packMoveLog = (moveLog: ReplayMove[] | null): StoredReplayMove[] | null =>
+  moveLog === null ? null : moveLog.map(packReplayMove);
+
+/** A pending round in its stored form; the store appends one to a row it keeps the rest of. */
+export function packPendingResult(entry: PendingResult): StoredPendingResult {
+  return { ...entry, moveLog: packMoveLog(entry.moveLog) };
+}
+
 export function packPersistedState(
   gameState: GameState,
   roundFlags: RoundFlags,
@@ -263,24 +371,99 @@ export function packPersistedState(
 ): PersistedEnvelope {
   return {
     schemaVersion: GAME_SCHEMA_VERSION,
-    gameState,
+    gameState: packGameState(gameState),
     roundFlags,
     dealFirstSeat,
     joinCode,
     match,
     seats,
-    ...replay,
-    pendingResults,
+    moveLog: packMoveLog(replay.moveLog),
+    replayOpening: replay.replayOpening,
+    pendingResults: pendingResults.map(packPendingResult),
     seq,
   };
 }
 
+/** The envelope read back: cards and replay moves whole again. */
 export type PersistedRestore =
-  | ({ ok: true; unreadablePendingResults: number } & Omit<PersistedEnvelope, "schemaVersion">)
+  | ({
+      ok: true;
+      unreadablePendingResults: number;
+      gameState: GameState;
+      moveLog: ReplayMove[] | null;
+      pendingResults: PendingResult[];
+    } & Omit<PersistedEnvelope, "schemaVersion" | "gameState" | "moveLog" | "pendingResults">)
   | { ok: false; reason: string; newer?: true };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The card an id names. Anything else — an id no deck card has, a card stored
+ * whole as an object — comes back as a string, which is what is left for the
+ * schemas to refuse, in their words: only the id form is read.
+ */
+function expandCard(value: unknown): unknown {
+  if (typeof value !== "string") return "";
+  if (value === "joker_bw" || value === "joker_colored") {
+    return { id: value, suit: null, rank: value, isJoker: true };
+  }
+  const at = value.lastIndexOf("_");
+  const rank = value.slice(0, at);
+  const suit = value.slice(at + 1);
+  if (!(RANK_ORDER as readonly string[]).includes(rank) || !(SUITS as readonly string[]).includes(suit)) return value;
+  return { id: value, suit, rank, isJoker: false };
+}
+
+const expandCards = (value: unknown): unknown => (Array.isArray(value) ? value.map(expandCard) : value);
+
+function expandCombination(value: unknown): unknown {
+  return isPlainObject(value) && Array.isArray(value.cards) ? { ...value, cards: expandCards(value.cards) } : value;
+}
+
+function expandGameState(value: unknown): unknown {
+  if (!isPlainObject(value)) return value;
+  const state: Record<string, unknown> = { ...value };
+  if (Array.isArray(value.players)) {
+    state.players = value.players.map((player) =>
+      isPlainObject(player) && Array.isArray(player.hand) ? { ...player, hand: expandCards(player.hand) } : player
+    );
+  }
+  if (isPlainObject(value.lastPlayedCombination)) state.lastPlayedCombination = expandCombination(value.lastPlayedCombination);
+  if (value.openingCard !== null && value.openingCard !== undefined) state.openingCard = expandCard(value.openingCard);
+  if (isPlainObject(value.startReason) && value.startReason.card !== undefined) {
+    state.startReason = { ...value.startReason, card: expandCard(value.startReason.card) };
+  }
+  if (isPlainObject(value.exchangePhase)) {
+    const phase: Record<string, unknown> = { ...value.exchangePhase };
+    if (phase.cardFromLoser !== undefined) phase.cardFromLoser = expandCard(phase.cardFromLoser);
+    if (phase.cardToLoser !== undefined) phase.cardToLoser = expandCard(phase.cardToLoser);
+    state.exchangePhase = phase;
+  }
+  return state;
+}
+
+/** A stored move whole again. A combination stored as an object is not read: it fails the move schema, costing the replay. */
+function expandReplayMove(value: unknown): unknown {
+  if (!Array.isArray(value) || value.length !== 3) return value;
+  const [seat, combo, handCounts] = value as [unknown, unknown, unknown];
+  if (combo === null) return { seat, combo: null, handCounts };
+  if (Array.isArray(combo) && combo.every((id) => typeof id === "string")) {
+    const cards = combo.map(expandCard);
+    const rebuilt = cards.every(isPlainObject) ? buildCombination(cards as unknown as Card[]) : null;
+    if (rebuilt) return { seat, combo: rebuilt, handCounts };
+  }
+  return value;
+}
+
+const expandMoveLog = (value: unknown): unknown => (Array.isArray(value) ? value.map(expandReplayMove) : value);
+
+function expandPendingResults(value: unknown): unknown {
+  if (!Array.isArray(value)) return value;
+  return value.map((entry) =>
+    isPlainObject(entry) && Array.isArray(entry.moveLog) ? { ...entry, moveLog: expandMoveLog(entry.moveLog) } : entry
+  );
 }
 
 const replayMove = z.object({ seat, combo: z.nullable(combination), handCounts: z.array(z.number().int().nonnegative()) });
@@ -330,14 +513,13 @@ export const persistedEnvelopeSchema = z.object({
   joinCode: z.string({ error: "no join code" }).min(1, "no join code"),
   match: persistedMatchSchema,
   // Read through a filter rather than declared required, so a row without the
-  // block restores with four empty collections. Refusing it instead would
-  // dispose every live table that lacks it.
+  // block restores with empty collections rather than being refused.
   seats: z.unknown().optional().transform(readPersistedSeats),
   // A log that does not parse costs the round its replay, never the table.
   moveLog: z.array(replayMove).max(MAX_REPLAY_MOVES).nullable().catch(null),
   replayOpening: z.nullable(lastMove).catch(null),
   pendingResults: z.unknown().optional().transform(readPendingResults),
-  // A row from before the counter restores at 0: its restore moves the epoch, which outranks any seq.
+  // A row with no readable counter restores at 0: its restore moves the epoch, which outranks any seq.
   seq: z.number().int().nonnegative().catch(0).default(0),
 });
 
@@ -356,14 +538,21 @@ export function unpackPersistedState(persisted: unknown): PersistedRestore {
   if (typeof version === "number" && version > GAME_SCHEMA_VERSION) {
     return { ok: false, newer: true, reason: `schema version ${version} is newer` };
   }
-  if (typeof version !== "number" || version < OLDEST_GAME_SCHEMA_VERSION) {
+  if (version !== GAME_SCHEMA_VERSION) {
     return { ok: false, reason: `schema version ${String(persisted.schemaVersion)}` };
   }
-  const parsed = persistedEnvelopeSchema.safeParse(persisted);
+  // Cards and replay moves are made whole first, so the schemas below stay
+  // the one validation authority.
+  const parsed = persistedEnvelopeSchema.safeParse({
+    ...persisted,
+    gameState: expandGameState(persisted.gameState),
+    moveLog: expandMoveLog(persisted.moveLog),
+    pendingResults: expandPendingResults(persisted.pendingResults),
+  });
   if (!parsed.success) {
     return { ok: false, reason: parsed.error.issues[0]?.message ?? "malformed envelope" };
   }
-  const gameState = parseGameState(parsed.data.gameState, storedShapeAt(version, SHAPES_SINCE));
+  const gameState = parseGameState(parsed.data.gameState);
   if (!gameState.ok) return { ok: false, reason: gameState.reason };
   const stored = persisted.pendingResults;
   const unreadablePendingResults = Array.isArray(stored) ? stored.length - parsed.data.pendingResults.length : 0;

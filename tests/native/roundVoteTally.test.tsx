@@ -4,13 +4,13 @@
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import React from 'react';
 import { render } from '@testing-library/react-native';
-import { RoundVote } from '@/components/table/notices/netNotes';
+import { OnwardKey } from '@/components/table/actions';
 import { MatchBoardButtons } from '@/components/table/matchBoard';
 import { event } from '@/lib/device/feedback';
 import { bootFeedback, ctxAt, settle, sounds, startsOf } from './helpers/feedback';
 
 const noop = () => {};
-const round = (votes: number, voted: boolean) => <RoundVote scale={1} votes={votes} voted={voted} total={3} onPress={noop} />;
+const round = (votes: number, voted: boolean) => <OnwardKey ready={{ votes, voted, total: 3 }} testID="next" a11yLabel="Next" size={50} width={100} scale={1} onPress={noop} />;
 const match = (votes: number, voted: boolean) => (
   <MatchBoardButtons
     unit={1}

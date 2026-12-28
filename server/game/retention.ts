@@ -2,7 +2,7 @@
 // server/game/gamePersistence.ts's startSweeper.
 import { and, gte, lt, sql, type SQL } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
-import { db, transaction } from "../store/db.ts";
+import { db, pool, transaction } from "../store/db.ts";
 import { roomStore } from "../store/roomStore.ts";
 import { now } from "../http/clock.ts";
 import {
@@ -27,6 +27,7 @@ import { BUG_REPORT_RETENTION_DAYS } from "../http/bugReports.ts";
 import { PLAYER_REPORT_RETENTION_DAYS } from "../store/playerReports.ts";
 import { TICKET_TTL_MS } from "../socket/ticket.ts";
 import { logger } from "../shared/logger.ts";
+import { retentionSweepLockFailures, retentionSweepsSkipped, sessionsPruned } from "../shared/metrics.ts";
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -51,9 +52,7 @@ export const ABANDONED_GAME_MAX_AGE_MS = 24 * 60 * 60_000;
 /**
  * How long a `rooms` row may live before the sweeper takes it.
  *
- * Derived from `created_at` rather than a "finished at" column, because a
- * timestamp on `rooms` would be a new column on a table written every time
- * anyone opens a table — the write that breaks until `db:push` runs. No game
+ * Derived from `created_at` rather than a "finished at" column: no game
  * lasts a day, so age alone separates a live room from a dead one, and it
  * covers the rooms a restart stranded in `waiting` as well as the finished
  * ones.
@@ -116,6 +115,12 @@ export async function pruneStaleRooms(): Promise<number> {
   const cutoff = new Date(now() - STALE_ROOM_MAX_AGE_MS);
   let total = 0;
   for (let i = 0; i < MAX_BATCHES; i++) {
+    // Live rooms are excluded in the query, not filtered from the batch:
+    // a full batch of them would otherwise be re-selected every sweep and
+    // starve every stale room behind it. One uuid[] parameter however many
+    // are live — `sql.param` binds the array whole, where a plain array in
+    // the template would expand to a parameter per room.
+    const live = [...liveGames.keys()];
     const { rows } = await db().execute<{ id: string }>(
       sql`SELECT ${rooms.id} AS id FROM ${rooms}
           WHERE ${lt(rooms.createdAt, cutoff)}
@@ -123,10 +128,15 @@ export async function pruneStaleRooms(): Promise<number> {
               SELECT 1 FROM ${activeGames}
               WHERE ${activeGames.roomId} = ${rooms.id} AND ${gte(activeGames.updatedAt, cutoff)}
             )
+            ${live.length > 0 ? sql`AND ${rooms.id} <> ALL(${sql.param(live)}::uuid[])` : sql``}
+          ORDER BY ${rooms.createdAt}, ${rooms.id}
           LIMIT ${STALE_ROOM_BATCH}`
     );
     const ids = rows.map((r) => r.id).filter((id) => !liveGames.has(id));
-    if (ids.length === 0) break;
+    if (ids.length === 0) {
+      if (rows.length < STALE_ROOM_BATCH) break;
+      continue;
+    }
     const gone = await transaction((tx) => roomStore.purgeRooms(tx, ids));
     total += gone;
     if (rows.length < STALE_ROOM_BATCH || gone === 0) break;
@@ -136,11 +146,104 @@ export async function pruneStaleRooms(): Promise<number> {
 }
 
 /**
+ * Deletes expired `session` rows, a batch per statement like every other rule.
+ *
+ * The table is connect-pg-simple's, absent from shared/schema.ts, so the delete is raw
+ * SQL; `expire` is judged exactly as the library judged it (`expire < to_timestamp(...)`,
+ * on the server clock, which is the real clock in production), and IDX_session_expire backs the scan.
+ * The library's own prune timer is off (server/http/session.ts): this runs under the
+ * leader lock, so exactly one instance prunes, in bounded batches.
+ */
+export async function pruneExpiredSessions(batch = BATCH, maxBatches = MAX_BATCHES): Promise<number> {
+  let total = 0;
+  for (let i = 0; i < maxBatches; i++) {
+    const result = await db().execute(
+      sql`DELETE FROM session WHERE ctid IN (SELECT ctid FROM session WHERE expire < to_timestamp(${now() / 1000}) LIMIT ${batch})`
+    );
+    const gone = result.rowCount ?? 0;
+    total += gone;
+    if (gone < batch) break;
+  }
+  if (total > 0) {
+    sessionsPruned.inc(total);
+    logger.info({ count: total }, "Pruned expired sessions");
+  }
+  return total;
+}
+
+/** The two-key form, which keeps it out of the one-key space room ownership locks in. */
+const RETENTION_LOCK_CLASS = 0x6d757273;
+
+/** The slice of a pooled client the leader lock needs, so a unit test can stand in for Postgres. */
+export interface RetentionLockClient {
+  query(sql: string, params?: unknown[]): Promise<{ rows: { locked?: boolean; released?: boolean }[] }>;
+  release(err?: unknown): void;
+}
+
+/**
+ * Runs `run` only while this instance holds the retention leader lock, so the instances'
+ * timers cannot delete the same backlog against each other. The lock is session-scoped:
+ * a crashed holder's connection ends and Postgres hands the lock back, so no lease or
+ * heartbeat is needed. Schema-scoped like the DDL lock, so suites sharing one database
+ * do not block each other.
+ */
+export async function withRetentionLock(
+  connect: () => Promise<RetentionLockClient>,
+  run: () => Promise<void>
+): Promise<"ran" | "skipped"> {
+  // A database that cannot hand out the lock is counted apart from a peer
+  // holding it: the skip counter alone reads a dead database as a healthy
+  // leader elsewhere, and the sweep silently never runs.
+  let client: RetentionLockClient;
+  try {
+    client = await connect();
+  } catch (err) {
+    retentionSweepLockFailures.inc();
+    throw err;
+  }
+  let locked: boolean;
+  try {
+    const { rows } = await client.query(
+      "SELECT pg_try_advisory_lock($1, hashtext(current_schema() || ':retention')) AS locked",
+      [RETENTION_LOCK_CLASS]
+    );
+    locked = rows[0]?.locked === true;
+  } catch (err) {
+    retentionSweepLockFailures.inc();
+    client.release(err);
+    throw err;
+  }
+  if (!locked) {
+    client.release();
+    retentionSweepsSkipped.inc();
+    logger.info("Retention sweep skipped: a peer holds the leader lock");
+    return "skipped";
+  }
+  try {
+    await run();
+  } finally {
+    try {
+      await client.query(
+        "SELECT pg_advisory_unlock($1, hashtext(current_schema() || ':retention')) AS released",
+        [RETENTION_LOCK_CLASS]
+      );
+      client.release();
+    } catch (err) {
+      // Back in the pool this session would hold the lock idle and every later sweep,
+      // on every instance, would skip. Destroying the client ends the session instead.
+      logger.error({ err }, "Could not release the retention leader lock; destroying its connection");
+      client.release(err);
+    }
+  }
+  return "ran";
+}
+
+/**
  * Never thrown: this is diagnostic hygiene, not gameplay, and one rule
  * failing (e.g. a transient connection error) must not stop the others —
  * each rule is independent and gets its own try/catch.
  */
-export async function sweepRetention(): Promise<void> {
+async function sweepRetentionRules(): Promise<void> {
   const daysAgo = (days: number) => sql`now() - make_interval(days => ${days})`;
   await pruneOlderThan("events", () =>
     deleteInBatches(events, lt(events.occurredAt, daysAgo(EVENT_RETENTION_DAYS)))
@@ -166,6 +269,7 @@ export async function sweepRetention(): Promise<void> {
   await pruneOlderThan("socket_ticket_nonces", () =>
     deleteInBatches(socketTicketNonces, lt(socketTicketNonces.expiresAt, new Date(now() - TICKET_TTL_MS)))
   );
+  await pruneOlderThan("session", pruneExpiredSessions);
   await pruneOlderThan("active_games", pruneAbandonedGames);
   await pruneOlderThan("rooms", pruneStaleRooms);
 }
@@ -175,5 +279,19 @@ async function pruneOlderThan(table: string, run: () => Promise<unknown>): Promi
     await run();
   } catch (err) {
     logger.error({ err, table }, "Retention sweep failed");
+  }
+}
+
+/**
+ * One retention pass, on whichever instance takes the leader lock; the others skip and
+ * say so. Never thrown: a database that cannot even hand out the lock is logged here,
+ * as each rule's own failure already is.
+ */
+export async function sweepRetention(): Promise<"ran" | "skipped"> {
+  try {
+    return await withRetentionLock(() => pool().connect(), sweepRetentionRules);
+  } catch (err) {
+    logger.error({ err }, "Retention sweep could not take the leader lock");
+    return "skipped";
   }
 }

@@ -1,16 +1,13 @@
-// tests/native/onlineStatusRow.test.tsx — the online lobby's connection dot
-// carries its state by colour alone (Colors.success vs Colors.textMuted);
-// the text beside it (components/ConnectionStatus.tsx) is the non-colour
-// channel a colour-blind player reads instead. #130's promise is that the
-// pairing survives, not just that the text node exists somewhere in the
-// tree — see tests/native/visibilityHelpers.ts.
-import { describe, it, jest } from '@jest/globals';
+// tests/native/onlineStatusRow.test.tsx — the online lobby says in words that it is not
+// connected yet, and takes the words away once it is: there is no state told by colour alone
+// (#130). See tests/native/visibilityHelpers.ts.
+import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
 import { screen } from '@testing-library/react-native';
 import { setWindow } from './harness/env';
 import { renderApp } from './harness/renderApp';
 
-import { getVisibleText } from './visibilityHelpers';
+import { expectVisible } from './visibilityHelpers';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() } }));
 
@@ -24,15 +21,19 @@ const mount = async (id: string, connected: boolean) => {
 };
 
 describe('the online lobby connection status', () => {
-  it('names the connected state next to the dot, actually visible — not colour alone', async () => {
+  it('says nothing about a connection that stands', async () => {
     const r = await mount('u1', true);
-    getVisibleText(screen, 'Connected as Ana');
+    expect(screen.queryByText('Connecting…')).toBeNull();
     await r.unmount();
   });
 
-  it('names the connecting state next to the dot, actually visible — not colour alone', async () => {
+  it('names the connecting state, actually visible, and says it aloud', async () => {
     const r = await mount('u2', false);
-    getVisibleText(screen, 'Connecting…');
+    const said = screen.getAllByText('Connecting…', { includeHiddenElements: true });
+    const drawn = said.filter((node) => !node.props.accessibilityLiveRegion);
+    expect([said.length, drawn.length]).toEqual([2, 1]);
+    // The drawn words are kept from the screen reader, which the matcher counts as unseen: what they stand on answers for them.
+    expectVisible(drawn[0].parent!, 'Connecting…');
     await r.unmount();
   });
 });

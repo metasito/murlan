@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { PassThrough, Writable } from "node:stream";
-import { artifactFor, benchUrl, errorLine, lanAddress, metroEnv, needsInstall, parseDevices, pickRun, readHidden } from "../../scripts/ios-device.mjs";
+import { answeringServer, artifactFor, benchUrl, errorLine, isAnisetteError, isServerDown, lanAddress, metroEnv, needsInstall, parseDevices, pickRun, readHidden, serverReady } from "../../scripts/ios-device.mjs";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -93,8 +93,44 @@ test("--bench fetches the Release bench build, never the dev client", () => {
   assert.equal(benchUrl("192.168.1.5"), "murlan://bench?host=192.168.1.5&scenario=all");
 });
 
-test("the game server is never started on a reused dist", () => {
+test("the device server is api-only: no web export on the iPhone path", () => {
   const src = readFileSync(path.join(import.meta.dirname, "..", "..", "scripts", "ios-device.mjs"), "utf8");
-  assert.match(src, /"e2e-server\.mjs"\), "--play"\]/, "the scan no longer sees the server spawn");
-  assert.match(src, /E2E_SKIP_BUILD: undefined/);
+  assert.match(src, /"e2e-server\.mjs"\), "--play", "--api-only"\]/);
+  assert.doesNotMatch(src, /E2E_SKIP_BUILD/);
+});
+
+test("server readiness needs db and redis connected, not just an open port", async () => {
+  const fake = (body: object, ok = true) => (async () => ({ ok, json: async () => body })) as unknown as typeof fetch;
+  assert.equal(await serverReady(fake({ db: "connected", redis: "connected" })), true);
+  assert.equal(await serverReady(fake({ db: "connected", redis: "down" })), false);
+  assert.equal(await serverReady(fake({}, false)), false);
+  assert.equal(await serverReady((async () => { throw new Error("refused"); }) as unknown as typeof fetch), false);
+});
+
+test("anisette failures are recognised for server rotation", () => {
+  for (const e of ["Error: Anisette error: Provisioning socket error HTTP error: 502 Bad Gateway", "Error: HTTP request error 503 attempting to connect to https://gsa.apple.com/grandslam/GsService2", "Error: Plist error: Serde(\"invalid type: string \\\"<html>\\\"\")", "unknown variant `Busy`"]) assert.equal(isAnisetteError(e), true, e);
+  assert.equal(isAnisetteError("Error: Device ID 86 not found"), false);
+});
+
+test("a slow signing server keeps the sign-in; an identity Apple refuses asks for another server", () => {
+  const slow = [
+    "Error: Anisette error: Invalid argument anisette request failed; error sending request for url (https://a/v3/get_headers): tcp connect error: deadline has elapsed",
+    "Error: Anisette error: Invalid argument anisette server returned HTTP 502 Bad Gateway; please try again later",
+    "Error: Anisette error: Invalid argument anisette server connection timed out after 10s: wss://a/v3/provisioning_session",
+  ];
+  for (const e of slow) assert.equal(isServerDown(e), true, e);
+  const refused = "Error: Authentication SRP error -29004: This action could not be completed due to possible environment mismatch.";
+  assert.equal(isAnisetteError(refused), true);
+  assert.equal(isServerDown(refused), false);
+  assert.equal(isServerDown("Error: Developer API error 1100 (HTTP Some(200)): Your session has expired. Please log in."), false);
+});
+
+test("the next signing server is the first that answers and was not tried", async () => {
+  const up = (...names: string[]) => (async (url: string) => {
+    if (!names.some((name) => url.startsWith(`${name}/`))) throw new Error("timed out");
+    return { ok: true };
+  }) as unknown as typeof fetch;
+  assert.equal(await answeringServer(["a", "b", "c"], [], up("b", "c")), "b");
+  assert.equal(await answeringServer(["a", "b", "c"], ["b"], up("b", "c")), "c");
+  assert.equal(await answeringServer(["a", "b", "c"], ["c"], up("c")), null);
 });

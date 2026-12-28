@@ -44,7 +44,7 @@ function flowBody(rel: string, src: (rel: string) => string = read): string {
     .split(/^---$/m)
     .slice(1)
     .join("---")
-    .replace(/^- runFlow:(?:\n {4}file: (_\w+\.yaml)(?:\n {4,}.*)*)/gm, (_m, file) => flowBody(`.maestro/${file}`, src));
+    .replace(/^- runFlow:(?: (_\w+\.yaml)|\n {4}file: (_\w+\.yaml)(?:\n {4,}.*)*)/gm, (_m, inline, file) => flowBody(`.maestro/${inline ?? file}`, src));
 }
 
 /** The one top-level block containing a device-wide `setOrientation: LANDSCAPE_*`. */
@@ -211,36 +211,36 @@ describe("the Android job drives this app, not Expo Go", () => {
 });
 
 describe("the landscape screen is read on a landscape device", () => {
-  // iOS draws a landscape-locked screen turned inside a portrait simulator,
+  // The app lies down everywhere. iOS draws it turned inside a portrait simulator,
   // and XCUITest then returns only the part of the tree starting within the
   // unrotated width - 173 nodes against 345, missing half the hand and the
   // play button, all of them painted (#685). Nothing about this is visible in
   // a screenshot, which is why it took an artefact to find and a guard to keep.
-  // Every flow that reaches `game-table` carries its own copy of this same
-  // rotation block, and each is exactly as exposed to #685 as the others.
-  const gameTableFlows = [
+  // `clearState` resets the app and not the simulator, so no flow inherits it.
+  const flows = [
+    ".maestro/smoke.yaml",
     ".maestro/offline-game.yaml",
     ".maestro/exchange-phase.yaml",
     ".maestro/new-match.yaml",
   ];
 
-  for (const flow of gameTableFlows) {
-    test(`${flow}: the device is in landscape before the table is read`, () => {
+  for (const flow of flows) {
+    test(`${flow}: the device is in landscape before the app is read`, () => {
       // One assertion rather than "a rotation happens" plus "landscape appears
       // somewhere", which two flows satisfy together while forbidding neither:
-      // `PORTRAIT` before the table and `LANDSCAPE_LEFT` after it passes both
+      // `PORTRAIT` before the app and `LANDSCAPE_LEFT` after it passes both
       // and reintroduces the truncation exactly.
       const body = flowBody(flow, code);
       const landscape = body.search(/^\s*- setOrientation: LANDSCAPE_(LEFT|RIGHT)$/m);
-      const table = body.indexOf('id: "game-table"');
+      const read = body.search(/^- (assertVisible|extendedWaitUntil|tapOn):/m);
       assert.notEqual(landscape, -1, `${flow} never rotates the device to landscape`);
-      assert.notEqual(table, -1, `${flow} no longer waits for the table`);
-      assert.ok(landscape < table, `${flow} reaches the table before rotating, which is too late`);
+      assert.notEqual(read, -1, `${flow} no longer reads anything`);
+      assert.ok(landscape < read, `${flow} reads the app before rotating, which is too late`);
     });
 
     test(`${flow}: the Android emulator is never asked to rotate a screen it already turned itself`, () => {
       // The AVD physically rotates on its own once the app's own landscape lock
-      // takes effect on the table mounting - confirmed in run 33553366797's
+      // takes effect - confirmed in run 33553366797's
       // logcat, a full second before Maestro's own command starts. Asking
       // Maestro to set the same rotation again is a no-op the WindowManager
       // never reports as a change, and `setOrientation` takes no
@@ -259,20 +259,6 @@ describe("the landscape screen is read on a landscape device", () => {
       );
     });
   }
-
-  test("a flow that reads the menus asks for portrait rather than inheriting it", () => {
-    // Device orientation outlives a flow: `clearState` resets the app, not the
-    // simulator, and a flow that fails never reaches a step that would restore
-    // it. So the flow needing portrait declares it, rather than depending on
-    // the one before it having tidied up.
-    const body = flowBody(".maestro/smoke.yaml", code);
-    const portrait = body.search(/^- setOrientation: PORTRAIT$/m);
-    assert.notEqual(portrait, -1, "smoke.yaml reads the menus on whatever orientation it inherits");
-    assert.ok(
-      portrait < body.search(/^- assertVisible:/m),
-      "smoke.yaml asserts before it has settled the orientation those assertions depend on",
-    );
-  });
 });
 
 for (const rel of FLOWS) {

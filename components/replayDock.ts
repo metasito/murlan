@@ -1,23 +1,33 @@
-// How the replay transport spends the dock's width: the full row where there is room, and a
-// compact one (no restart, no jump, no counter text) where the scrub bar would be squeezed.
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { Spacing, TOUCH_TARGET_MIN } from "../lib/tokens.ts";
+import { tableScale } from "./cardFaceModel.ts";
+import { keyScale } from "./seatLayout.ts";
+import { sideMargin } from "./tableFrame.ts";
 
-export const MIN_SCRUB_W = 120;
-export const COUNTER_W = 56;
-const FULL_KEYS = 8;
-const COMPACT_KEYS = 6;
+const BAR_H = 62;
+/** Under the bar, to the window's edge. */
+const AIR = 8;
+/** The list of the moves, and what the table beside it is left of its own height; with less it lies over the table. */
+const MOVES = { least: 232, most: 300, share: 0.31, aspect: 1.05 };
 
-function scrubWidth(dockW: number, compact: boolean): number {
-  const keys = compact ? COMPACT_KEYS : FULL_KEYS;
-  const gap = compact ? Spacing.xs : Spacing.sm;
-  const items = keys + (compact ? 0 : 1) + 1;
-  const pad = 2 * Spacing.md;
-  return dockW - pad - keys * TOUCH_TARGET_MIN - (compact ? 0 : COUNTER_W) - (items - 1) * gap;
+export interface TransportSize {
+  /** How much larger than on a phone the bar is drawn: as the table's own keys. */
+  k: number;
+  /** How tall it is, and how much of the window it takes with the air under it. */
+  bar: number;
+  h: number;
+  /** From either edge of the window to it, and to the table over it, as a table in play stands. */
+  margin: number;
+  moves: { w: number; over: boolean };
 }
 
-export function transportPlan(dockW: number): { compact: boolean; scrubW: number } {
-  const compact = scrubWidth(dockW, false) < MIN_SCRUB_W;
-  return { compact, scrubW: scrubWidth(dockW, compact) };
+/** How the replay's controls share the window with its table. */
+export function transportSize({ width, height, bottom, left = 0, right = 0 }: { width: number; height: number; bottom: number; left?: number; right?: number }): TransportSize {
+  const scale = tableScale({ width, height });
+  const k = Math.max(1, keyScale(scale));
+  const bar = BAR_H * k;
+  const h = bar + Math.max(AIR, bottom);
+  const margin = sideMargin(width, { top: 0, bottom, left, right }, scale);
+  const w = Math.round(Math.min(MOVES.most, Math.max(MOVES.least, width * MOVES.share))) + right;
+  return { k, bar, h, margin, moves: { w, over: width - w < (height - h) * MOVES.aspect } };
 }

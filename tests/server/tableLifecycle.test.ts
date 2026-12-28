@@ -503,7 +503,7 @@ describe("restoring a table from active_games", () => {
   });
 
   test("a row that cannot be restored is deleted, and the claim on it is left alone", async (t) => {
-    const { rows } = useMemoryTableStores(t, { rows: [[ROOM, { ...row(), schemaVersion: 1 }]] });
+    const { rows } = useMemoryTableStores(t, { rows: [[ROOM, { ...row(), schemaVersion: 0 }]] });
     const { rt } = recordingRuntime();
     assert.equal(await rehydrateClaimed(t, rt, ROOM, "ana"), "unrestorable");
     assert.equal(rows.has(ROOM), false);
@@ -542,7 +542,7 @@ describe("the sweep for tables nobody holds", () => {
   });
 
   test("leaves a row it cannot restore alone", async (t) => {
-    assert.deepEqual(await sweep(useCluster(t, [["r1", { schemaVersion: 1 }]], ["besi"])), []);
+    assert.deepEqual(await sweep(useCluster(t, [["r1", { schemaVersion: 0 }]], ["besi"])), []);
   });
 
   test("leaves a table this process already holds alone", async (t) => {
@@ -578,7 +578,7 @@ describe("the sweep for tables nobody holds", () => {
       useCluster(
         t,
         [
-          ["r0", { schemaVersion: 1 }],
+          ["r0", { schemaVersion: 0 }],
           ["r1", duelRow()],
           ["r2", duelRow()],
         ],

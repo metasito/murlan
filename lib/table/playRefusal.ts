@@ -1,4 +1,4 @@
-import { getCardDisplayRank, getSuitSymbol, type Card } from "../game/gameEngine.ts";
+import { getCardDisplayRank, getSuitSymbol, type Card, type CombinationType, type TableDemand } from "../game/gameEngine.ts";
 import { cardSpokenName } from "../cardNames.ts";
 import type { TFn, TranslationKey } from "../i18n.ts";
 import type { PlayButtonLabel } from "./stagedPlay.ts";
@@ -17,6 +17,36 @@ export const PLAY_SPOKEN_KEYS: Record<PlayButtonLabel, TranslationKey> = {
   wrongLength: "gameTable.playA11ySpokenWrongLength",
   tooLow: "gameTable.playA11ySpokenTooLow",
 };
+
+/** What a play here takes, in the few words a key has room for; null where the choice may still become one. */
+export function playNeedLabel(refusal: PlayButtonLabel, demand: TableDemand, t: TFn): string | null {
+  const toBeat = demand.toBeat;
+  const card = demand.mustInclude;
+  switch (refusal) {
+    case "play":
+      return null;
+    case "needsStartCard":
+      return t("gameTable.need.card", { card: card ? `${getCardDisplayRank(card.rank)}${getSuitSymbol(card.suit)}` : "" });
+    case "wrongType":
+    case "notACombination":
+      return toBeat && toBeat.type in NEED_TYPE ? t(NEED_TYPE[toBeat.type as keyof typeof NEED_TYPE]) : null;
+    case "wrongLength":
+      return t("gameTable.need.length", { n: toBeat?.cards.length ?? 0 });
+    case "tooLow":
+      return t("gameTable.need.higher");
+    case "bombOnly":
+      return t("gameTable.need.bomb");
+    case "royalUnbeatable":
+      return t("gameTable.need.royal");
+  }
+}
+
+const NEED_TYPE = {
+  single: "gameTable.need.single",
+  pair: "gameTable.need.pair",
+  triple: "gameTable.need.triple",
+  straight: "gameTable.need.straight",
+} as const satisfies Partial<Record<CombinationType, TranslationKey>>;
 
 /** Why PASSA refuses a press: the viewer leads, so passing is not allowed. */
 export function passRefusalLabel(t: TFn): string {

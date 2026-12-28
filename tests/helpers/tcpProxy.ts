@@ -1,6 +1,5 @@
 // A TCP proxy that can turn any connection half-open: bytes stop flowing both ways while both
-// sockets stay open, which is what a partition looks like to a client. Copied from the audit's
-// docs/research/2026-11-01-system-audit/sim/repro/db/proxy.ts.
+// sockets stay open, which is what a partition looks like to a client.
 import net from "node:net";
 
 export interface Link {

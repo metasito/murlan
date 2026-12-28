@@ -11,7 +11,8 @@ import { Text, Pressable } from "react-native";
 import { render, act, fireEvent, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GameProvider, useGameSession, useGameTable } from "@/context/GameContext";
-import { OFFLINE_SAVE_KEY, OFFLINE_SAVE_VERSION, OLDEST_OFFLINE_SAVE_VERSION, decodeOfflineSave } from "@/lib/offlineSave";
+import { OFFLINE_SAVE_KEY, OFFLINE_SAVE_VERSION, decodeOfflineSave } from "@/lib/offlineSave";
+import { OFFLINE_SAVE_BACKUP_KEY } from "@/lib/storageKeys";
 import { NotificationProvider, useBanner } from "@/context/NotificationContext";
 import { t } from "@/lib/i18n";
 import { aThreePlayed } from "../support/game";
@@ -198,13 +199,52 @@ test("with nothing stored, there is nothing to offer", async () => {
 
 test("a save an update can no longer read is removed, and the player is told", async () => {
   const stale = JSON.parse(midExchangeSave());
-  stale.version = OLDEST_OFFLINE_SAVE_VERSION - 1;
+  stale.version = OFFLINE_SAVE_VERSION - 1;
   await AsyncStorage.setItem(OFFLINE_SAVE_KEY, JSON.stringify(stale));
 
   const r = await mount();
   await waitFor(() => expect(textOf(r, "notice")).toBe(t("offlineGame.saveDiscardedTitle")));
   await waitFor(async () => expect(await AsyncStorage.getItem(OFFLINE_SAVE_KEY)).toBeNull());
   expect(textOf(r, "saved")).toBe("false");
+  await unmount(r);
+});
+
+// The other direction: a downgrade meets a save it cannot read. Deleting it
+// would lose a match the newer build could still resume, so it is kept —
+// through the boot, through leaving, and through a new match played meanwhile.
+test("a save from a newer build is kept, and nothing overwrites it", async () => {
+  const newer = JSON.parse(midExchangeSave());
+  newer.version = OFFLINE_SAVE_VERSION + 1;
+  const raw = JSON.stringify(newer);
+  await AsyncStorage.setItem(OFFLINE_SAVE_KEY, raw);
+
+  const r = await mount();
+  await waitFor(() => expect(textOf(r, "notice")).toBe(t("offlineGame.saveDiscardedTitle")));
+  expect(textOf(r, "saved")).toBe("false");
+  expect(await AsyncStorage.getItem(OFFLINE_SAVE_KEY)).toBe(raw);
+
+  await press(r, "setup");
+  await press(r, "play");
+  await press(r, "reset");
+  await act(async () => {});
+  expect(await AsyncStorage.getItem(OFFLINE_SAVE_KEY)).toBe(raw);
+  await unmount(r);
+});
+
+// A torn primary write — the kill this whole path exists for — falls back to
+// the previous whole save in the backup slot instead of losing the match.
+test("a corrupt primary resumes from the backup, and the primary is healed", async () => {
+  await AsyncStorage.setItem(OFFLINE_SAVE_KEY, "{torn write");
+  await AsyncStorage.setItem(OFFLINE_SAVE_BACKUP_KEY, midExchangeSave());
+
+  const r = await mount();
+  await waitFor(() => expect(textOf(r, "saved")).toBe("true"));
+  expect(textOf(r, "notice")).toBe("none");
+  await waitFor(async () =>
+    expect(await AsyncStorage.getItem(OFFLINE_SAVE_KEY)).toBe(midExchangeSave())
+  );
+  await press(r, "resume");
+  expect(textOf(r, "exchange")).toBe("open 1>0");
   await unmount(r);
 });
 
@@ -261,6 +301,21 @@ test("resuming again after a move goes back to the live table, not the save the 
   expect(textOf(r, "saved")).toBe("true");
   await press(r, "resume");
   expect(textOf(r, "hand")).toBe("1");
+  await unmount(r);
+});
+
+test("a match the device cannot save plays on, and the player is told so", async () => {
+  await AsyncStorage.setItem(OFFLINE_SAVE_KEY, freeLeadSave());
+  const setItem = jest.mocked(AsyncStorage.setItem);
+  const stores = setItem.getMockImplementation();
+  setItem.mockRejectedValue(new Error("QuotaExceededError"));
+  const r = await mount();
+  await waitFor(() => expect(textOf(r, "saved")).toBe("true"));
+  await press(r, "resume");
+  await waitFor(() => expect(textOf(r, "notice")).toBe(t("offlineGame.saveFailedTitle")));
+  await press(r, "playFirst");
+  expect(textOf(r, "hand")).toBe("1");
+  setItem.mockImplementation(stores!);
   await unmount(r);
 });
 

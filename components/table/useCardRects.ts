@@ -4,10 +4,9 @@ import type { HandPose } from "@/components/fanGeometry";
 import type { OpponentSide } from "@/components/seatLayout";
 import { E2E_FAST } from "@/lib/e2eConfig";
 import { designRect, sameRect, type CardRect, type CardRects, type DrawnCard, type Felt, type Point, type TableMotion } from "./cardRects";
-import type { GlossLight } from "./cardGloss";
 
 /**
- * The one registry, and the laid-out places every owner measures its cards from, in window points.
+ * The one registry, which only the browser harness reads and only its build publishes to, and the laid-out places every owner measures its cards from, in window points.
  * A publisher's `read` takes the places and never `rects`: a mapper re-runs on every shared value its
  * closure reaches, so one reaching the registry would re-run on every other card's write.
  */
@@ -23,9 +22,6 @@ export interface CardTable {
   seats: Record<OpponentSide, Point>;
   /** Where each seat's hand reports the pose it is drawn in, for a throw to leave from. */
   poses?: HandPoses;
-  glossLight: SharedValue<GlossLight>;
-  /** The lamp's level alone, which a card's shade reads (`LevelShade`). */
-  shadeLevel: SharedValue<number>;
 }
 
 /** Each seat's hand as it stands now, or as it stood when its last card left, read on JS; a seat that has held none has no entry. */
@@ -43,7 +39,7 @@ export function useCardTable(): CardTable | null {
 
 type Places = Pick<CardTable, "pile" | "hand" | "handWindow" | "seats" | "felt">;
 
-export function useCardTableValue(places: Places, motion: SharedValue<TableMotion>, glossLight: SharedValue<GlossLight>, shadeLevel: SharedValue<number>, poses?: HandPoses): CardTable {
+export function useCardTableValue(places: Places, motion: SharedValue<TableMotion>, poses?: HandPoses): CardTable {
   const rects = useSharedValue<CardRects>({});
   const key = JSON.stringify(places);
   useEffect(() => {
@@ -61,7 +57,7 @@ export function useCardTableValue(places: Places, motion: SharedValue<TableMotio
       if (e2e.murlanCardPile === pile) delete e2e.murlanCardPile;
     };
   }, [rects, key]);
-  return useMemo(() => ({ ...(JSON.parse(key) as Places), poses, rects, motion, glossLight, shadeLevel }), [key, poses, rects, motion, glossLight, shadeLevel]);
+  return useMemo(() => ({ ...(JSON.parse(key) as Places), poses, rects, motion }), [key, poses, rects, motion]);
 }
 
 function forget(rects: SharedValue<CardRects>, key: string, prefix: boolean) {
@@ -90,7 +86,7 @@ export function useCardRect(
   const rects = table?.rects;
   const own = useSharedValue<CardRects>({}) as OwnedRects;
   useLayoutEffect(() => {
-    if (!rects) return;
+    if (!E2E_FAST || !rects) return;
     if (!drawn) {
       own.value = {};
       return forget(rects, key, false);
@@ -132,7 +128,7 @@ export function useCardGroupRects(table: CardTable | null, prefix: string, input
   const motion = table?.motion;
   const own = useSharedValue<CardRects>({}) as OwnedRects;
   useLayoutEffect(() => {
-    if (!rects || !felt || !motion) return;
+    if (!E2E_FAST || !rects || !felt || !motion) return;
     const alive = makeMutable(true);
     const publish = () => {
       "worklet";

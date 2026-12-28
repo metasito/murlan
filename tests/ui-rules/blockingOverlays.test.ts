@@ -27,11 +27,11 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const BLOCKING_OVERLAYS: [string, string][] = [
   ["components/ConfirmDialog.tsx", "onBackdropPress="],
   ["components/PlayerMenu.tsx", "onBackdropPress="],
-  ["components/SettingsModal.tsx", "onBackdropPress="],
   ["components/ErrorFallback.tsx", "styles.modalOverlay"],
   ["components/SessionReplacedNotice.tsx", "<TerminalNotice"],
-  ["app/(online)/index.tsx", "onBackdropPress="],
-  ["app/profile.tsx", "onBackdropPress="],
+  ["components/rooms/InviteSheet.tsx", "onBackdropPress="],
+  ["components/AccountDialogs.tsx", "onBackdropPress="],
+  ["components/screens/RankingScreen.tsx", "onBackdropPress="],
 ];
 
 /**
@@ -41,10 +41,38 @@ const BLOCKING_OVERLAYS: [string, string][] = [
  * level up.
  */
 const NOT_A_BLOCKER: [string, number, string][] = [
-  ["components/GameTable.tsx", 3, "the game itself at Layer.table, over the felt it is dealt on — the whole table rather than a layer across it, and the one thing a landing displaces; the score pill's box-none layer, which takes no touch and holds only the pill; and the rail's box-none layer, which takes no touch and holds only the rail, greyed with the table"],
-  ["components/table/scorePill.tsx", 4, "the pill's press target, its open panel, the board's winner box and a standing bar's fill, each absolute within its own box, never the table"],
+  ["components/parts/Frame.tsx", 1, "the clip inside each of a frame's openings, absolute within that opening, which is absolute within the frame's own box"],
+  ["components/TeamMark.tsx", 1, "a figure's team ring, absolute within that figure's own box: it takes no touch, and the figure is what a tap reaches"],
+  ["components/GameTable.tsx", 10, "the room standing up over a table that is being left, which takes no touch and is gone with it; the box-none layers of the table's one line and of the slab over its cloth, each no wider or higher than what it holds to press; the table's picture and its lights, which a landing dips, at the back of the felt's own layer; the game itself at Layer.table, over the felt it is dealt on — the whole table rather than a layer across it; the score pill's box-none layer, which takes no touch and holds only the pill and, under a match's end, the room that covers it; the match board's box-none layer over that room; the rail's box-none layer, which takes no touch and holds only the rail, greyed with the table; and, within the hand's own row, the box-none layers in which Passa and Gioca fade in as the table arrives, each holding only its key"],
+  ["components/ModalBanner.tsx", 1, "the box-none layer a Modal's banner stands in, for Android's gestures: it takes no touch itself, and holds only the banner"],
+  ["components/table/ExchangeWords.tsx", 2, "what beats at a refused card and the words in it, both within a layer that takes no touch"],
+  ["components/table/MatchStopped.tsx", 1, "a page of its own: the table it was played on is gone"],
+  ["components/table/scorePill.tsx", 2, "the pill's press target and its open panel, each absolute within its own box, never the table"],
   ["components/table/chrome.tsx", 1, "the rail is a fixed-width strip down one edge: full-height, never full-screen, and the table is laid out beside it"],
-  ["app/index.tsx", 1, "the face of one animated card, absolute within that card's own view"],
+  ["components/table/seats.tsx", 2, "a seat's medal and figure, and the box its moves are made in, each absolute within that seat's own box: it takes no touch, and the seat is what a tap reaches"],
+  ["components/table/miniTable.tsx", 1, "the two hands over the small table of the rotate prompt, inside that picture's own box"],
+  ["components/table/tablePicture.tsx", 1, "the room and the cloth, under everything on the table: there is nothing beneath it to withdraw"],
+  ["components/table/wall.tsx", 3, "the wall of a room lying down into its table: the wall, the floor and the dark at its far end, within a layer that takes no touch and is gone before the first card lands"],
+  ["app/index.tsx", 4, "home itself over its room: the box-none layer all of it steps back in under a banner; the logo, the words, the button and the links in another, the one inside it that arrives after the opening, and the links' own, which drops out of sight with them"],
+  ["components/HomeBackdrop.tsx", 2, "the picture behind home and the layer that brings it nearer, inside one that takes no touch and is drawn under everything else"],
+  ["components/tutorial/TutorialStage.tsx", 2, "the lesson's own table, which is the screen itself, and the layer of its cards, none of which takes a touch"],
+  ["components/LookTable.tsx", 1, "the room the chosen back lies in, behind every choice and out of every touch"],
+  ["components/LookPicker.tsx", 4, "the room the choices are placed in, which takes no touch of its own; and a band of a cloth's sample, absolute within that sample's own box"],
+  ["components/parts/OwnCard.tsx", 4, "a card's two sides and what is on its back, each absolute within that card's own box"],
+  ["components/parts/Figure.tsx", 1, "the first letter of a name where its picture did not come, absolute within that figure's own box"],
+  ["components/table/menuGlyph.tsx", 2, "the menu key's cross and the bars it turns through, over its own icon inside the key, which takes no touch"],
+  ["components/table/playWord.tsx", 1, "the bomb's word in letters where its picture did not come, absolute within the word's own box, which takes no touch"],
+  ["components/OneCard.tsx", 1, "the figure's half of a page's one card, absolute within that half's own box, which takes no touch"],
+  ["components/parts/Portrait.tsx", 2, "a portrait's head as it turns on its collar, and its frame, each absolute within that portrait's own box"],
+  ["components/rooms/FlyingRoom.tsx", 1, "the room home draws while the camera flies into it: hidden and out of reach before and after, and for those 640 ms the screen itself, home's own parts having flown out of sight"],
+  ["components/rooms/Seats.tsx", 4, "a seat's words and its figure's double, each absolute within that seat's own box; and the box-none layer the label stands in"],
+  ["components/rooms/leaving.tsx", 2, "the box-none layer that takes a room's keys away before its table opens, and the one all its things come back in once that table is left"],
+  ["components/rooms/Opening.tsx", 1, "the inside of the front card, opening in it as the camera comes: it takes no touch"],
+  ["components/rooms/TableRoom.tsx", 1, "the box-none layer its three tracks stand in"],
+  ["components/rooms/RoomStage.tsx", 2, "the room itself, a screen rather than a layer over one; and the button's earlier words, absolute within its own box"],
+  ["components/rooms/Places.tsx", 2, "a place's hollow and the portrait in one, each absolute within that place's own box"],
+  ["components/screens/WaitingRoomScreen.tsx", 3, "the box-none layer the waiting room's things stand in; and, each absolute within the code's own board, the word that it is copied and the press that copies it"],
+  ["components/HomeCards.tsx", 8, "home's hand of cards: the hidden, pointer-transparent layer they are drawn in, the box-none one that holds their targets, and a card's own object, dimming, name and the portrait of who invites the player, each absolute within that card"],
   ["components/table/ExchangeLegs.tsx", 4, "a exchanged card's face and back, each absolute within that card's own box; the pointer-transparent layer the cards and tags ride on; and the overlay's root, which takes no touch except in a device e2e build, where it takes the one tap exchange-phase.yaml releases it with"],
   ["components/table/settingsSheet.tsx", 1, "the sheet's clip, a box-none layer from the rail's edge that takes no touch and holds only the sheet, so its slide never passes over the knob"],
   ["app/(online)/game.tsx", 1,'the overlay layer itself is pointerEvents="box-none" — it takes no touch and holds no content, only the overlays that do'],
@@ -65,14 +93,28 @@ const NON_MODAL_OVERLAYS: [string, number, string, string, [string, RegExp][]][]
       "the table veils itself behind the cover (`tests/native/tableRelocksAfterEntry.test.tsx`)",
     [
       ["hides its siblings from VoiceOver", /portraitOverlayStyles\.overlay\b[^>]* accessibilityViewIsModal=\{up\}/],
-      ["names itself", /a11yGroup\(`\$\{title\}/],
+      ["names itself", /a11yGroup\(\[`\$\{title\}/],
+    ],
+  ],
+  [
+    "components/Opening.tsx",
+    1,
+    "styles.over",
+    "the opening holds nothing to focus and leaves on its own clock, and a Modal's native window would hold the screen " +
+      "under it back from the launch it is meant to cover",
+    [
+      ["is unreachable rather than landed on", /testID="opening"[\s\S]{0,240}\{\.\.\.a11yHidden\(\)\}/],
+      ["is ended by a tap", /onResponderRelease=\{\(\) => leave\(true\)\}/],
+      ["is ended by any key", /addEventListener\("keydown", skip\)/],
+      ["gives up on a film that has not arrived", /setTimeout\(giveUp, LOAD_MS\)/],
+      ["takes no touch once home is handed over", /pointerEvents=\{covered \? "auto" : "none"\}/],
     ],
   ],
   [
     "components/table/settingsSheet.tsx",
-    1,
+    2,
     'testID="settings-veil"',
-    "a full-screen modal takes the tap away from the rail knob that opened it, and the knob is the sheet's own close control (#195)",
+    "two halves, over the table and over the strip under the rail knob that opened it, which stays above both: the knob is the sheet's own close control (#195)",
     [
       ["traps focus", /useFocusTrap\(/],
       ["answers Escape", /useEscapeToClose\(/],
@@ -81,7 +123,7 @@ const NON_MODAL_OVERLAYS: [string, number, string, string, [string, RegExp][]][]
     ],
   ],
   [
-    "components/table/notices/panels.tsx",
+    "components/table/whoStarts.tsx",
     1,
     'testID="start-reason-gate"',
     "there is nothing inside it to focus and nothing to answer: it holds the table for one " +

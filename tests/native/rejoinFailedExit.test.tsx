@@ -60,10 +60,10 @@ describe('a refused rejoin', () => {
     mockSegments = ['(online)', 'game'];
   });
 
-  it('returns to the lobby without releasing the seat', async () => {
+  it('at a table loaded again goes home without releasing the seat', async () => {
     const view = await refusedRejoin();
 
-    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/(online)'));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/'));
     expect(mockDismissTo).toHaveBeenCalledTimes(1);
     expect(mockReplace).not.toHaveBeenCalled();
     expect(view.socket().sentAs('room:leave')).toHaveLength(0);

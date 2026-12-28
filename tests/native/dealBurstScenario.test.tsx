@@ -21,9 +21,6 @@ it('dealBurst unmounts the table, opens a frame window, mounts a fresh deal insi
     sleep: async () => {},
     frames: (on) => void log.push(`frames ${on}`),
     armFrames: async (on) => void log.push(`arm ${on}`),
-    feltSample: async () => {
-      throw new Error('unused');
-    },
     gallery: {},
     showNotice: () => {},
   });

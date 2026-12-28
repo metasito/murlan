@@ -22,7 +22,7 @@ versions nobody had chosen on purpose:
 "Usable" means generally available, supported by the libraries we depend on, and offered by the
 hosting candidates in #1107: Render recommended, Fly.io the cheaper alternative. The evidence,
 the full version table and every feature considered are in
-`docs/research/2026-11-02-latest-stable/REPORT.md` and the per-product files beside it. Nothing
+`docs/research/2026-11-02-latest-stable/REPORT.md`. Nothing
 was benchmarked or run on a new version there; the measured gains are the job of the measurement
 ticket below.
 
@@ -101,7 +101,7 @@ ticket below.
      - `@types/node` declared at the production Node's major, so typecheck refuses a builtin
        production lacks.
      - `crypto.argon2` hashes passwords, off the event loop (`server/http/passwordHash.ts`).
-       `bcryptjs` stays only to check a hash stored before it, which the next login replaces.
+       No bcrypt fallback: greenfield, no hash predates argon2id.
    - *Rejected:*
      - Running `.ts` in production: the esbuild bundle is the artefact CI boots.
      - zstd: still experimental in Node.

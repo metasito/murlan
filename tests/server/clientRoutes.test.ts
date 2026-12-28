@@ -10,8 +10,8 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import express from "express";
 import { __testables } from "../../server/app.ts";
-import { CLIENT_ROUTES } from "../../server/http/clientRoutes.ts";
-import { Colors } from "../../lib/tokens.ts";
+import { CLIENT_ROUTES, isClientRoute } from "../../server/http/clientRoutes.ts";
+import { Menu } from "../../lib/tokens.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 const publicDir = path.join(repoRoot, "public");
@@ -93,6 +93,14 @@ test("an address with no screen answers 404 and still carries the app", async ()
   }
 });
 
+test("a malformed %-escape names no screen and is never a 500", async () => {
+  for (const at of ["/%", "/%zz", "/join/%"]) {
+    assert.equal(isClientRoute(at), false, at);
+    const res = await get(at);
+    assert.ok(res.status === 400 || res.status === 404, `${at} answered ${res.status}`);
+  }
+});
+
 test("robots.txt, the manifest and every picture the page names are real files", async () => {
   const robots = await get("/robots.txt");
   assert.equal(robots.status, 200);
@@ -102,9 +110,9 @@ test("robots.txt, the manifest and every picture the page names are real files",
   const manifest = await get("/manifest.webmanifest");
   assert.match(manifest.type, /manifest\+json/);
   const { icons, theme_color } = JSON.parse(manifest.body.toString()) as { icons: { src: string; sizes: string }[]; theme_color: string };
-  assert.equal(theme_color, Colors.bg);
+  assert.equal(theme_color, Menu.night);
   const page = (await get("/")).body.toString();
-  assert.ok(page.includes(`<meta name="theme-color" content="${Colors.bg}" />`));
+  assert.ok(page.includes(`<meta name="theme-color" content="${Menu.night}" />`));
 
   const named = [
     ...icons.map(({ src, sizes }) => [src, ...sizes.split("x").map(Number)] as const),

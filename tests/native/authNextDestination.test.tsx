@@ -12,11 +12,15 @@ let mockParams: Record<string, string> = {};
 // Wrapped rather than passed by reference: `import AuthScreen` hoists above
 // `const mockReplace`, so a factory that reads the binding eagerly captures
 // `undefined` and every replace throws into the screen's own catch.
+const mockBack = jest.fn();
+/** Whether the sign-in lies over the screen it was asked for from. */
+let mockOver = true;
 jest.mock('expo-router', () => ({
   router: {
     replace: (...args: unknown[]) => mockReplace(...args),
     push: jest.fn(),
-    back: jest.fn(),
+    back: () => mockBack(),
+    canGoBack: () => mockOver,
   },
   useLocalSearchParams: () => mockParams,
 }));
@@ -41,6 +45,8 @@ async function signIn() {
 describe('where signing in lands', () => {
   beforeEach(() => {
     mockReplace.mockClear();
+    mockBack.mockClear();
+    mockOver = true;
     mockParams = {};
   });
 
@@ -72,17 +78,23 @@ describe('where signing in lands', () => {
     }
   });
 
-  it('lands on home when nothing sent them', async () => {
+  it('goes back to where the player stood when nothing waits behind it, and home when it was opened by its address', async () => {
     const view = await mount();
+    await signIn();
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(mockReplace).not.toHaveBeenCalled();
+    await view.unmount();
 
+    mockOver = false;
+    const alone = await mount();
     await signIn();
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
-
-    await view.unmount();
+    await alone.unmount();
   });
 
   it('refuses a destination outside the app', async () => {
     mockParams = { next: 'https://evil.example.com' };
+    mockOver = false;
     const view = await mount();
 
     await signIn();

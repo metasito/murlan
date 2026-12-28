@@ -3,13 +3,10 @@
 // scenarios) registration.
 
 import type { Page } from "@playwright/test";
-import { TUTORIAL_SEEN_KEY } from "../../../lib/storageKeys.ts";
-import { en } from "../../../locales/en.ts";
+import { E2E_NO_FLIGHT_KEY, TUTORIAL_SEEN_KEY } from "../../../lib/storageKeys.ts";
 import { it } from "../../../locales/it.ts";
-import { sq } from "../../../locales/sq.ts";
-import { usernameProblem } from "../../../shared/username.ts";
 import { DEFAULT_MATCH_LENGTH, type MatchLength } from "../../../lib/game/gameEngine.ts";
-import { MATCH_LENGTH_TITLE } from "../../../lib/matchLengthLabel.ts";
+import { MATCH_LENGTH_START, MATCH_LENGTH_TITLE } from "../../../lib/matchLengthLabel.ts";
 
 /**
  * A chip whose accessible name starts with `label`, and not a longer label that starts the same way:
@@ -41,20 +38,27 @@ const HOME_SCREEN_MS = 45_000;
  * every recorded failure was a home-screen click, and why they burned the full
  * timeout rather than arriving late. Seeding the answer the decision reads
  * removes the race instead of racing it faster.
+ *
+ * `flies` lets the menu's camera take its time between home, a room, a page and the table; without it
+ * each is there at once, for a spec that is there for something else.
  */
-export async function openApp(page: Page, baseURL: string): Promise<void> {
-  await page.addInitScript((key: string) => {
-    window.localStorage.setItem(key, "1");
-  }, TUTORIAL_SEEN_KEY);
+export async function openApp(page: Page, baseURL: string, o: { flies?: boolean } = {}): Promise<void> {
+  await page.addInitScript((keys) => {
+    for (const key of keys) window.localStorage.setItem(key, "1");
+  }, o.flies ? [TUTORIAL_SEEN_KEY] : [TUTORIAL_SEEN_KEY, E2E_NO_FLIGHT_KEY]);
   await page.goto(baseURL);
-  // `networkidle` is the bundle arriving, not the app being interactive. The
-  // offline tile is the one home entry rendered unconditionally — the resume
-  // hero appears only with a saved game. Callers open the app in any locale.
-  const tile = (name: string) => page.getByRole("button", { name, exact: true });
-  await tile(en["lobby.titleVsBot"])
-    .or(tile(it["lobby.titleVsBot"]))
-    .or(tile(sq["lobby.titleVsBot"]))
-    .waitFor({ state: "visible", timeout: HOME_SCREEN_MS });
+  // `networkidle` is the bundle arriving, not the app being interactive. The one button home always has is.
+  await page.getByTestId("home-hero").waitFor({ state: "visible", timeout: HOME_SCREEN_MS });
+}
+
+const VISIBLE = " >> visible=true";
+
+/** From home: goes into the way to play called `label`, by its card where it waits and by the button where it is in front. */
+export async function openWay(page: Page, label: string): Promise<void> {
+  const waiting = page.locator(`[data-testid="home-mode-tile"]${VISIBLE}`).and(page.getByRole("button", { name: label }));
+  const action = page.locator(`[data-testid="home-hero"]${VISIBLE}`).and(page.getByRole("button", { name: label }));
+  await waiting.or(action).waitFor();
+  await waiting.or(action).click();
 }
 
 export type LobbyMode = "bot" | "local";
@@ -68,19 +72,15 @@ export interface OfflineSetup {
 
 /** From the home screen: opens the offline lobby, configures it, and starts the game. */
 export async function startOfflineGame(page: Page, setup: OfflineSetup): Promise<void> {
-  await page.getByRole("button", { name: it["lobby.titleVsBot"] }).click();
-  await page.getByRole("radio", { name: `${setup.playerCount} giocatori`, exact: true }).click();
-
-  if (setup.playerCount === 4) {
-    const name = setup.gameMode === "teams" ? it["term.mode.teams"] : it["term.mode.freeForAll"];
-    await page.getByRole("radio", { name, exact: true }).click();
-  }
+  await openWay(page, it["lobby.titleVsBot"]);
+  const table = setup.gameMode === "teams" ? it["quickmatch.mode2v2Label"] : `${setup.playerCount} giocatori`;
+  await page.getByRole("radio", { name: table, exact: true }).click();
 
   if (setup.format !== undefined && setup.format !== DEFAULT_MATCH_LENGTH) {
     await page.getByRole("radio", { name: chipName(it[MATCH_LENGTH_TITLE[setup.format]]) }).click();
   }
 
-  await page.getByRole("button", { name: it["lobby.start"] }).click();
+  await page.getByRole("button", { name: it[MATCH_LENGTH_START[setup.format ?? DEFAULT_MATCH_LENGTH]] }).click();
   await page.locator('[data-testid="game-table"]').waitFor({ timeout: 60_000 });
   await dismissStartAnnouncement(page);
 }
@@ -105,24 +105,7 @@ export async function dismissStartAnnouncement(page: Page): Promise<void> {
   await Promise.race([gate.click({ timeout: 10_000 }).then(() => gone, () => gone), gone]);
 }
 
-let minted = 0;
-
-/**
- * The one way a test mints a fresh username; tests/helpers/uniqueUsername.ts hands it to the
- * integration suites. Registration writes to a database shared with every other spec and every
- * earlier run, so a fixed name passes once and 409s forever after. Names minted in one loop share a
- * millisecond: the count keeps a worker's apart, the random tail other workers'. The username
- * filter reads leetspeak, so about 3 random names in 100,000 spell a refused word.
- */
-export function uniqueUsername(prefix: string): string {
-  minted += 1;
-  const tail = Math.floor(Math.random() * 36 ** 4).toString(36).padStart(4, "0");
-  const name = `${prefix}${Date.now().toString(36).slice(-6)}${minted.toString(36)}${tail}`;
-  const problem = usernameProblem(name);
-  if (problem === "notAllowed") return uniqueUsername(prefix);
-  if (problem) throw new Error(`uniqueUsername("${prefix}") minted "${name}", which is ${problem}`);
-  return name;
-}
+export { uniqueUsername } from "../../helpers/uniqueUsername.ts";
 
 /** Registers a brand-new account through the UI and lands back on the home screen. */
 export async function registerNewAccount(page: Page, username: string): Promise<void> {

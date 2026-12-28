@@ -75,6 +75,9 @@ describe('the turn clock in the table settings sheet', () => {
     clockIs('off');
     await act(async () => fireEvent.press(within(row!).getByLabelText(new RegExp(`^${t('settings.turnClockStandard')}`), hidden)));
     clockIs('standard');
+    const times = within(row!).getAllByText(/^\d+ s$/, hidden).map((n) => n.children.join(''));
+    expect(times.length).toBeGreaterThan(1);
+    for (const time of times) expect(time).not.toContain(' ');
     await view.unmount();
   });
 

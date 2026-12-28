@@ -24,7 +24,9 @@ export async function boot(databaseUrl: string, env: Record<string, string> = {}
       env: {
         ...process.env,
         DATABASE_URL: databaseUrl,
-        SESSION_SECRET: "cross-instance-secret",
+        SESSION_COOKIE_SECRET: "cross-instance-cookie-secret",
+        SOCKET_TICKET_SECRET: "cross-instance-ticket-secret",
+        RATE_LIMIT_SECRET: "cross-instance-rate-limit-secret",
         NODE_ENV: "development",
         ...env,
         PORT: "0",

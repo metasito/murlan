@@ -20,8 +20,8 @@ const NONE: readonly string[] = [];
 export interface HandOrder {
   /** `sorted` in this seat's own arrangement. */
   arranged: Card[];
-  /** Puts `id` at slot `to` of the hand without it. */
-  moveTo: (id: string, to: number) => void;
+  /** Puts `moved`, one card or several, at slot `to` of the hand without it. */
+  moveTo: (moved: string | readonly string[], to: number) => void;
   /** The arrangement as ids, cards that have left included. */
   order: readonly string[];
 }
@@ -56,8 +56,8 @@ export function useHandOrder(seat: number, sorted: Card[]): HandOrder {
   const arranged = useMemo(() => applyHandOrder(sorted, kept), [sorted, kept]);
 
   const moveTo = useCallback(
-    (id: string, to: number) => {
-      setOrders((held) => ({ ...held, [seat]: moveCard(arranged.map((c) => c.id), id, to) }));
+    (moved: string | readonly string[], to: number) => {
+      setOrders((held) => ({ ...held, [seat]: moveCard(arranged.map((c) => c.id), moved, to) }));
     },
     [seat, arranged]
   );

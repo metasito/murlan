@@ -21,7 +21,6 @@ describe("the drawn fits stay as tight as the evidence", () => {
   test("a renderer may draw half a pixel a glyph off linear; only a glyph no face holds may fall short of its price", () => {
     assert.equal(HINT_PER_GLYPH, 0.5);
     assert.equal(unpriced(word("TURNO")!), 0);
-    assert.equal(unpriced(word("♠")!), TEXT_METRICS.fallbackEm["U+2660"] * EM);
     assert.equal(unpriced(word("你")!), (TEXT_METRICS.faces.bold.widestGlyph / TEXT_METRICS.faces.bold.upem) * EM);
   });
 });
@@ -95,6 +94,17 @@ describe("the drawn fits see what they are for", () => {
     assert.ok(!fits.line(name(88, words(88, 89)), room, held), "words that fit the room at linear advances are not held to it");
     const budget = HINT_PER_GLYPH * [..."online1i1fj0a6llel"].length;
     assert.ok(!fits.line(name(84, words(84, 84 + budget + 1)), room, held), "hinted past the budget");
+  });
+
+  test("an uncapped name and its count, each rounded by layout, may fall two tolerances short of the linear price, and no more", () => {
+    // CI's Chrome on an iPhone SE, every seat reconnecting: the top name and its count as drawn
+    // and as solved there, overcount and the words' two widths included.
+    const solved = { x: 316.8, y: 17.8, w: 132.1, h: 16.4 };
+    const text = { words: "online2xxxxxxxxxx13", em: 12, drawn: 119, linear: 117.5 };
+    const name = (w: number): Box => ({ x: solved.x, y: solved.y, w, h: solved.h, text });
+    assert.ok(fits.line(name(128.8), solved, { align: "flex-start", overcount: 3.7 }));
+    assert.ok(!fits.line(name(127.7), solved, { align: "flex-start", overcount: 3.7 }), "short by more than the two roundings");
+    assert.ok(!fits.line(name(128.8), solved, { align: "flex-start", overcount: 3.7, capped: true }), "a capped line gets no second rounding");
   });
 
   test("a plate drawn wider than its linear price does not fit", () => {

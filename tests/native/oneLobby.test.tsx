@@ -85,7 +85,7 @@ const boot = async (from = '/') => {
     await seat(roomId);
     await view.socket().deliver('game:state', wire(state(), 0, { roomId }), () => {});
   };
-  const leave = () => act(async () => at.room!.leaveRoom());
+  const leave = (to?: 'menu') => act(async () => at.room!.leaveRoom(to));
   return {
     seat,
     deal,
@@ -121,6 +121,19 @@ describe('the stack after a table', () => {
     await go(from);
     await app.playMatches(3);
     expect(app.stack()).toEqual(['index', ['(online)', left]]);
+    expect(asked).not.toHaveBeenCalled();
+    await app.unmount();
+  });
+
+  it('left for the menu is the menu alone, and the next table is left for its lobby again', async () => {
+    const app = await boot();
+    await go('/(online)');
+    await app.sit('r1');
+    await app.leave('menu');
+    expect(app.stack()).toEqual(['index']);
+    await go('/(online)');
+    await app.playMatches(1);
+    expect(app.stack()).toEqual(['index', ['(online)', ['index']]]);
     expect(asked).not.toHaveBeenCalled();
     await app.unmount();
   });

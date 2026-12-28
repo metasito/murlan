@@ -1,14 +1,11 @@
 // tests/native/landingNotDropped.test.tsx — a play thrown while the last is still in the air
-// does not cancel that one's landing: both sound, both throw their dust.
+// does not cancel that one's landing: both sound, both land on the table.
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import { act, render } from '@testing-library/react-native';
 
-jest.mock('@/components/table/particles', () => {
-  const actual = jest.requireActual<typeof import('@/components/table/particles')>('@/components/table/particles');
-  return { ...actual, landingDust: jest.fn(actual.landingDust) };
-});
+jest.mock('@/components/table/useLandingReaction', () => (require('./helpers/landingLog') as typeof import('./helpers/landingLog')).recording());
 
-import { landingDust } from '@/components/table/particles';
+import { landings } from './helpers/landingLog';
 import type { Combination } from '@/lib/game/gameEngine';
 import { bootFeedback, settle, sounds } from './helpers/feedback';
 import { card, PAIR, tableAfter } from './helpers/landing';
@@ -19,6 +16,7 @@ const frames = (n: number) => settle(16 * n);
 describe('two plays in the air at once', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
+    landings.length = 0;
     jest.useFakeTimers();
     await bootFeedback();
   });
@@ -32,7 +30,7 @@ describe('two plays in the air at once', () => {
     await act(async () => view.rerender(tableAfter({ by: 0, combo: PAIR })));
     await frames(60);
     expect(sounds()).toEqual(expect.arrayContaining(['play', 'combo']));
-    expect(jest.mocked(landingDust).mock.calls.map(([l]) => l.cards)).toEqual([1, 2]);
+    expect(landings.map((l) => l.cards)).toEqual([1, 2]);
     await view.unmount();
   });
 
@@ -45,7 +43,7 @@ describe('two plays in the air at once', () => {
     await frames(5);
     await act(async () => view.rerender(tableAfter({ by: 1, combo: SINGLE })));
     await frames(60);
-    expect(jest.mocked(landingDust).mock.calls.map(([l]) => l.cards)).toEqual([2, 1, 2, 1]);
+    expect(landings.map((l) => l.cards)).toEqual([2, 1, 2, 1]);
     await view.unmount();
   });
 });

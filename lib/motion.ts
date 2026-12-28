@@ -1,18 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Platform, type ViewStyle } from "react-native";
 import {
   cancelAnimation,
   cubicBezier,
   type CSSAnimationKeyframes,
-  type CSSAnimationTimingFunction,
-  steps,
   useFrameCallback,
   useSharedValue,
   withRepeat,
-  withSequence,
   type FrameCallback,
   type FrameInfo,
-  type ReduceMotion,
   type SharedValue,
 } from "react-native-reanimated";
 import { isRNRuntime, scheduleOnRN } from "react-native-worklets";
@@ -23,39 +19,6 @@ export function useOwnedValue<T>(initial: T): SharedValue<T> {
   const value = useSharedValue(initial);
   useEffect(() => () => cancelAnimation(value), [value]);
   return value;
-}
-
-export interface Loop {
-  /** One pass, run again each time it ends. */
-  cycle: number;
-  /** Plays every other pass backwards instead of jumping back to the start. */
-  reverse?: boolean;
-  /** Runs once, before the first pass. */
-  lead?: number;
-  reduceMotion?: ReduceMotion;
-}
-
-/**
- * Runs `value` on an endless loop while `loop` is given and the player has not asked for less
- * motion, and cancels it the moment either stops holding, or on unmount. The loop is built when it
- * starts; a new `loop` while one runs restarts it only when `key` changes. Where the value rests
- * when no loop runs is the caller's to set.
- */
-export function useLoop(value: SharedValue<number>, loop: (() => Loop) | null, key?: string | number): void {
-  const reduceMotion = usePrefersReducedMotion();
-  const running = loop !== null && !reduceMotion;
-  const latest = useRef(loop);
-  useLayoutEffect(() => {
-    latest.current = loop;
-  });
-  useEffect(() => {
-    const build = latest.current;
-    if (!running || !build) return;
-    const { cycle, reverse = false, lead, reduceMotion: mode } = build();
-    const repeated = withRepeat(cycle, -1, reverse, undefined, mode);
-    value.set(lead === undefined ? repeated : withSequence(lead, repeated));
-    return () => cancelAnimation(value);
-  }, [running, value, key]);
 }
 
 /** Penner's easeInOutSine as a bezier: within 0.0175 of the move from `Easing.inOut(Easing.sin)`. */
@@ -70,47 +33,6 @@ export function thereAndBack(from: ViewStyle, to: ViewStyle): CSSAnimationKeyfra
   } as CSSAnimationKeyframes;
 }
 
-const CHROMIUM = Platform.OS === "web" && typeof navigator !== "undefined" && /Chrome\//.test(navigator.userAgent);
-
-/** The rate the motes' steps run at: a distance a mote moves in one is at most a fifth of a point. */
-export const AMBIENT_HZ = 30;
-
-/** A timing function that holds a keyframe's value for `steps` frames of its segment, where the browser composites it: Chromium (Edge, Opera and WebViews carry its token) does; WebKit runs `steps()` on the main thread every frame and Firefox is unmeasured, so there, on native and on a server render it is undefined and the track stays linear. */
-export const ambientHold: ((steps: number) => CSSAnimationTimingFunction) | undefined = CHROMIUM ? (n) => (n === 1 ? "step-end" : steps(n, "jump-end")) : undefined;
-
-/** Whether a whole track may hold its values by one `linear()` table: where `ambientHold` holds, but for a Chromium older than the function (113), whose tracks stay linear between keyframes. */
-export const ambientSteps = CHROMIUM && CSS.supports("animation-timing-function", "linear(0, 1)");
-
-const FRAME_SAMPLES = 16;
-let frameMs = 1000 / 60;
-
-/** The display's frame interval in milliseconds, 60 Hz until the page's first frames have been timed: the median gap of `FRAME_SAMPLES` animation frames, so a dropped frame does not move it. */
-export const frameIntervalMs = (): number => frameMs;
-
-const frameListeners = new Set<() => void>();
-const onFrameInterval = (listener: () => void) => {
-  frameListeners.add(listener);
-  return () => void frameListeners.delete(listener);
-};
-
-/** `frameIntervalMs` as state: a component that reads it re-renders when the measurement lands, so no one keeps the 60 Hz it started with. */
-export const useFrameIntervalMs = (): number => useSyncExternalStore(onFrameInterval, frameIntervalMs, frameIntervalMs);
-
-if (typeof requestAnimationFrame === "function") {
-  const gaps: number[] = [];
-  let last = -1;
-  const tick = (now: number) => {
-    if (last >= 0) gaps.push(now - last);
-    last = now;
-    if (gaps.length < FRAME_SAMPLES) requestAnimationFrame(tick);
-    else {
-      frameMs = [...gaps].sort((a, b) => a - b)[FRAME_SAMPLES >> 1]!;
-      frameListeners.forEach((l) => l());
-    }
-  };
-  requestAnimationFrame(tick);
-}
-
 export interface AmbientSpec {
   /** Opacity or transform keyframes; a module constant, so the engine registers them once. */
   keyframes: CSSAnimationKeyframes;
@@ -118,27 +40,19 @@ export interface AmbientSpec {
   duration: number;
   /** A negative delay starts the loop that far into its pass. */
   delay?: number;
-  /** Passes before it ends; endless when omitted. */
-  iterations?: number;
-  /** After its last pass, holds that pass's last frame instead of returning to the view's own style. */
-  holdEnd?: boolean;
-  /** Holds where it stands, and resumes from there. */
-  paused?: boolean;
 }
 
 /**
  * An endless loop of opacity or transform keyframes, as the style that runs it: a CSS animation on web, Reanimated's
  * C++ engine on native, neither on the JS or UI thread per frame. A style the caller wears on an `Animated.View`.
  */
-export function ambient({ keyframes, duration, delay = 0, iterations, holdEnd = false, paused = false }: AmbientSpec): ViewStyle {
+function ambient({ keyframes, duration, delay = 0 }: AmbientSpec): ViewStyle {
   return {
     animationName: keyframes,
     animationDuration: `${duration}ms`,
-    animationIterationCount: iterations ?? "infinite",
+    animationIterationCount: "infinite",
     animationTimingFunction: "linear",
     animationDelay: `${delay}ms`,
-    ...(holdEnd && { animationFillMode: "forwards" }),
-    animationPlayState: paused ? "paused" : "running",
   } as ViewStyle;
 }
 
@@ -161,6 +75,58 @@ export function repeatTimes(cycle: number, times: number, reverse = false): numb
 }
 
 const WEB = Platform.OS === "web";
+
+const LIFTED = { willChange: "transform, opacity" };
+const LAID_DOWN = { willChange: "auto" };
+const AS_IT_IS = {};
+const UNPAINTED = { opacity: 0, visibility: "hidden" };
+
+/** `share` in so many even steps, exactly 0 and 1 at its ends: a slow end of a move writes its view at every frame for what nobody sees. */
+export function inSteps(share: number, steps: number): number {
+  "worklet";
+  return Math.round(share * steps) / steps;
+}
+
+/** How a lamp or a shade comes and goes in a quarter of a second: by twentieths, less than its quick middle takes at a frame. A faint or a slow light wants `inSteps` by sixtieths, or it is seen to jump. */
+export function lightInSteps(level: number): number {
+  "worklet";
+  return inSteps(level, 20);
+}
+
+/** `share` of a move of `reach` points, by thirds of a point: a pixel of the densest phones. */
+export function inPixels(share: number, reach: number): number {
+  "worklet";
+  return inSteps(share, Math.max(1, Math.ceil(reach * 3)));
+}
+
+/** A share of the way that is neither end of it. */
+export function underway(share: number): boolean {
+  "worklet";
+  return share > 0 && share < 1;
+}
+
+/**
+ * Spread into the animated style that moves a view: while `moving`, a browser keeps it as a picture of its own and only places that
+ * anew, where it would redraw the page around it at every frame. It has to come false once the view has settled: the picture holds
+ * its whole box at the screen's density, and what is painted over it is lifted into another. For a move of ten frames or more. An app's
+ * views are pictures already. `web` is a parameter for the tests.
+ */
+export function ownLayer(moving: boolean, web?: boolean): object {
+  "worklet";
+  if (!(web ?? WEB)) return AS_IT_IS;
+  return moving ? LIFTED : LAID_DOWN;
+}
+
+/**
+ * How a light or a shade that is always there is written while it is faded: at 0 a browser would still paint it whole, under every card
+ * that moves over it, which an app does not. `web` is a parameter for the tests.
+ */
+export function faded(opacity: number, web?: boolean): { opacity: number } {
+  "worklet";
+  if (!(web ?? WEB)) return { opacity };
+  const shown = { opacity, visibility: "inherit" };
+  return opacity > 0 ? shown : UNPAINTED;
+}
 
 /**
  * A frame callback that runs only while it has something to move: `step` returns whether it does, and the callback is
@@ -211,49 +177,12 @@ export function useDuring(step: (frame: FrameInfo) => boolean, awake = false): (
   return wake;
 }
 
-/** `step` on the frame `frames` ahead; returns the cancel. */
-export function afterFrames(frames: number, step: () => void): () => void {
-  let id = requestAnimationFrame(function arrive() {
-    if (--frames > 0) id = requestAnimationFrame(arrive);
-    else step();
-  });
-  return () => cancelAnimationFrame(id);
-}
-
-const held = new WeakMap<Element, Animation>();
-
-// `getAnimations()` flushes style, so it is asked once per animation; a cancelled CSS animation reads `currentTime === null`.
-function animationOf(element: Element): Animation | undefined {
-  const kept = held.get(element);
-  if (kept && kept.currentTime !== null) return kept;
-  const found = element.getAnimations()[0];
-  if (found) held.set(element, found);
-  else held.delete(element);
-  return found;
-}
-
-/** Where the CSS animation on `element` is in its pass, in seconds; null where none runs. Web only. */
-export function ambientPlace(element: Element): number | null {
-  const timing = animationOf(element)?.effect?.getComputedTiming();
-  return timing?.progress == null || typeof timing.duration !== "number" ? null : (timing.progress * timing.duration) / 1000;
-}
-
-/** Moves the CSS animation on `element` to `place` seconds into its pass (its delay counted in) without restarting it, or holds or releases it. Web only. */
-export function steerAmbient(element: Element, steer: { place: number } | { paused: boolean }): void {
-  const animation = animationOf(element);
-  if (!animation) return;
-  if ("place" in steer) animation.currentTime = steer.place * 1000 + Number(animation.effect?.getTiming().delay ?? 0);
-  else if (steer.paused) animation.pause();
-  else animation.play();
-}
-
 /** No frames are drawn: a hidden page (react-native-web maps visibility here) or a backgrounded app. */
 export const inBackground = () => AppState.currentState === "background";
 
 /** When a change happened, on the clock `startOf` reads, taken on the JS thread; `Infinity` while no frames are drawn, so the first frame back starts the motion rather than finding it half over. */
 export const stampChange = () => (inBackground() ? Infinity : performance.now());
 
-const ON_WEB = Platform.OS === "web";
 
 /**
  * When a motion that began at `at` (`stampChange`) starts, given its first frame's timestamp. Web hands a woken frame
@@ -262,5 +191,5 @@ const ON_WEB = Platform.OS === "web";
  */
 export function startOf(frameTimestamp: number, at: number, web?: boolean): number {
   "worklet";
-  return (web ?? ON_WEB) ? Math.min(frameTimestamp, at) : frameTimestamp;
+  return (web ?? WEB) ? Math.min(frameTimestamp, at) : frameTimestamp;
 }

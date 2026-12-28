@@ -8,6 +8,7 @@ import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
 import { BackHandler, Platform } from 'react-native';
 import { fireEvent, act, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { setWindow } from './harness/env';
 import { state } from '../support/game';
 import { renderApp } from './harness/renderApp';
@@ -24,28 +25,41 @@ const mockGuard: { prevent: boolean | null; onPrevented: ((e: Prevented) => void
 const POP: Prevented = { data: { action: { type: 'POP' } } };
 
 jest.mock('expo-router', () => ({
-  router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() },
+  router: { replace: jest.fn(), push: jest.fn(), back: jest.fn(), dismissTo: jest.fn() },
 }));
 
 jest.mock('expo-router/react-navigation', () => ({
+  ...jest.requireActual<object>('expo-router/react-navigation'),
   usePreventRemove: (prevent: boolean, onPrevented: (e: Prevented) => void) => {
     mockGuard.prevent = prevent;
     mockGuard.onPrevented = onPrevented;
   },
 }));
 
-const mockBrowserBack: { active: boolean | null; onBack: (() => void) | null } = { active: null, onBack: null };
+const mockBrowserBack: { guards: (() => void)[]; active: boolean; onBack: (() => void) | undefined } = {
+  guards: [],
+  get active() {
+    return this.guards.length > 0;
+  },
+  get onBack() {
+    return this.guards[this.guards.length - 1];
+  },
+};
 jest.mock('@/lib/browserBack', () => ({
   useBrowserBackGuard: (active: boolean, onBack: () => void) => {
-    mockBrowserBack.active = active;
-    mockBrowserBack.onBack = onBack;
+    const { useEffect } = jest.requireActual<typeof React>('react');
+    useEffect(() => {
+      if (!active) return;
+      mockBrowserBack.guards.push(onBack);
+      return () => void mockBrowserBack.guards.splice(mockBrowserBack.guards.indexOf(onBack), 1);
+    }, [active, onBack]);
   },
 }));
 
 const RoomScreen = (require('@/app/(online)/room') as { default: React.ComponentType }).default;
 
 
-const START = locale['room.startGame'];
+const START = locale['lobby.start'];
 const MATCHMAKING = locale['room.fillWithMatchmakingA11yLabel'];
 
 let accounts = 0;
@@ -69,6 +83,8 @@ const mount = async ({ connected = true }: { connected?: boolean } = {}) => {
   return view;
 };
 type View = Awaited<ReturnType<typeof mount>>;
+/** Who may sit in the empty places is asked behind one of them. */
+const openPlaces = () => act(async () => void fireEvent.press(screen.getAllByRole('button', { name: locale['room.invite'] })[0]!));
 const left = (view: View) => view.socket().sentAs('room:leave').length;
 /** The server telling the player, back on a new socket, that their room is gone. */
 const goneAway = async (view: View) => {
@@ -79,8 +95,7 @@ const goneAway = async (view: View) => {
 beforeEach(() => {
   mockGuard.prevent = null;
   mockGuard.onPrevented = null;
-  mockBrowserBack.active = null;
-  mockBrowserBack.onBack = null;
+  mockBrowserBack.guards.length = 0;
 });
 
 describe('the waiting room without a connection', () => {
@@ -89,8 +104,9 @@ describe('the waiting room without a connection', () => {
 
     expect(screen.getByText(locale['onlineLobby.connecting'])).toBeTruthy();
     expect(screen.getByRole('button', { name: START })).toBeDisabled();
-    expect(screen.getByRole('switch', { name: MATCHMAKING })).toBeDisabled();
     await fireEvent.press(screen.getByRole('button', { name: START }));
+    await openPlaces();
+    expect(screen.getByRole('switch', { name: MATCHMAKING })).toBeDisabled();
     expect(view.socket().sentAs('room:start')).toEqual([]);
     await view.unmount();
   });
@@ -100,6 +116,7 @@ describe('the waiting room without a connection', () => {
 
     expect(screen.queryByText(locale['onlineLobby.connecting'])).toBeNull();
     expect(screen.getByRole('button', { name: START })).not.toBeDisabled();
+    await openPlaces();
     expect(screen.getByRole('switch', { name: MATCHMAKING })).not.toBeDisabled();
     await view.unmount();
   });
@@ -138,7 +155,10 @@ describe('back on the waiting room', () => {
     const dealt = await mount();
     await dealt.socket().deliver('game:state', wire(state(), 0), () => {});
     expect(mockGuard.prevent).toBe(false);
-    expect(mockBrowserBack.active).toBe(false);
+    // The room may still stand for its table: the browser's own back leads home, which offers the seat again.
+    mockBrowserBack.onBack!();
+    expect(router.dismissTo).toHaveBeenCalledWith('/');
+    expect(left(dealt)).toBe(0);
     await dealt.unmount();
 
     const gone = await mount();
@@ -217,24 +237,13 @@ describe('the room of a match already running', () => {
   });
 });
 
-describe("the room's column", () => {
-  it('fades again once turned, however far the last one was scrolled', async () => {
-    await mount();
-    const more = () => screen.queryByTestId('room-more-below', { includeHiddenElements: true }) !== null;
-    const measured = async (viewport: number, content: number) => {
-      const inside = screen.getByText('ABCDEF', { includeHiddenElements: true });
-      await fireEvent(inside, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: viewport } } });
-      await fireEvent(inside, 'contentSizeChange', 300, content);
-      return inside;
-    };
-    for (const turned of [{ width: 844, height: 390 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
-      const inside = await measured(600, 900);
-      expect(more()).toBe(true);
-      await fireEvent.scroll(inside, { nativeEvent: { contentOffset: { x: 0, y: 300 } } });
-      expect(more()).toBe(false);
-      await setWindow(turned);
-    }
-    await measured(600, 900);
-    expect(more()).toBe(true);
+describe("the room's places", () => {
+  it('stand on one screen, with nothing to scroll to', async () => {
+    const view = await mount();
+    await setWindow({ width: 844, height: 390, fontScale: 1 });
+    expect(view.container.queryAll((node) => node.type === 'RCTScrollView')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: START })).toBeTruthy();
+    expect(screen.getAllByTestId(/^room-seat-\d$/).length).toBeGreaterThan(1);
+    await view.unmount();
   });
 });

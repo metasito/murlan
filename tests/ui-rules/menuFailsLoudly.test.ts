@@ -41,7 +41,8 @@ export function errorBlocks(source: string): { line: number; stale: string | und
 const isLiteral = (stale: string | undefined) => stale === undefined || stale === "true" || stale === "false";
 
 const sources = sourcesUnder(repoRoot, ["app", "components"]);
-const appSources = sources.filter(([rel]) => rel.startsWith("app/"));
+/** All but the slots a screen loads through, which have no query. */
+const appSources = sources.filter(([rel]) => !/Slots?\.web\.tsx$/.test(rel));
 
 test("the scans see the shapes they exist to refuse", () => {
   assert.deepEqual(cappedMaxHeights("const s = { maxHeight: height.value * 400 };"), [1]);

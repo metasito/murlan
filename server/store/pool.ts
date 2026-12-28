@@ -1,4 +1,4 @@
-import { Client, Pool, type ClientConfig, type PoolClient, type PoolConfig } from "pg";
+import { Client, Pool, types, type ClientConfig, type PoolClient, type PoolConfig } from "pg";
 import { logger } from "../shared/logger.ts";
 
 /**
@@ -37,6 +37,8 @@ const PROFILES = {
     transactionTimeoutMs: 15_000,
     settings: {
       connectionTimeoutMillis: APP_CONNECT_TIMEOUT_MS,
+      // Kept through a quiet spell, so the next query does not wait for a TLS handshake and a login.
+      min: 2,
       idleTimeoutMillis: 30_000,
       statement_timeout: QUERY_TIMEOUT_MS,
       query_timeout: QUERY_TIMEOUT_MS,
@@ -89,6 +91,33 @@ const EVERY_CONNECTION = {
 
 const POOL_LIFETIME_SECONDS = 1_800;
 
+/**
+ * A `timestamp without time zone` as the instant it names. Every such column is
+ * written and compared in UTC — sessions pin `timezone=UTC` below — so the wall
+ * time Postgres sends back is UTC, whatever timezone this host runs in. pg's
+ * own parser reads it as host-local time, which made an invite's hold expiry
+ * and a token's spent attempts shift by the host's offset.
+ */
+export function parseUtcTimestamp(value: string): Date | number {
+  // As pg's own parser answers them: no Date holds either.
+  if (value === "infinity") return Infinity;
+  if (value === "-infinity") return -Infinity;
+  const match = /^(\d+)-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?$/.exec(value);
+  if (!match) return new Date(`${value.replace(" ", "T")}Z`);
+  const [, year = "", month = "", day = "", hour = "", minute = "", second = "", fraction = ""] = match;
+  const ms = Math.round(1000 * Number(`0.${fraction || "0"}`));
+  // Date.UTC maps years 0-99 onto 1900-1999; the stored year is the year.
+  const date = new Date(0);
+  date.setUTCFullYear(+year, +month - 1, +day);
+  date.setUTCHours(+hour, +minute, +second, ms);
+  return date;
+}
+
+// OID 1114 is timestamp without time zone; 1184 (with time zone) already
+// carries its offset and keeps pg's parser. Global, because every Postgres
+// connection in the process is opened here.
+types.setTypeParser(1114, parseUtcTimestamp);
+
 export function applicationName(profile: ProfileName): string {
   return `murlan-${profile}`;
 }
@@ -98,21 +127,47 @@ export function profileMax(profile: PoolProfile): number {
   return PROFILES[profile].max;
 }
 
-export function connectionsPerInstance(): number {
-  return Object.values(PROFILES).reduce((sum, p: Profile) => sum + (p.kind === "pool" ? p.max : 1), 0);
+/**
+ * Connections one instance may hold. `appPoolMax` is the app pool's actual
+ * ceiling (`MURLAN_PG_POOL_MAX` when set, server/store/db.ts): the budget
+ * must count the pool that runs, not the deployed default it replaced.
+ */
+export function connectionsPerInstance(appPoolMax: number = PROFILES.app.max): number {
+  return Object.entries(PROFILES).reduce(
+    (sum, [name, p]: [string, Profile]) => sum + (p.kind === "pool" ? (name === "app" ? appPoolMax : p.max) : 1),
+    0
+  );
 }
 
 /**
- * The URL and startup options a profile connects with. `pg` sends `transaction_timeout` only through
- * `options`, and a URL's own `options` replaces the config's whole, so with one the bound joins it there.
+ * A profile's startup options. `timezone=UTC` on every connection: the schema's
+ * timestamps carry no timezone, so the session's decides what wall time an
+ * instant is stored and compared as, and two instances on hosts that disagree
+ * would write different rows for the same moment. `transaction_timeout` rides
+ * here too, the only way `pg` sends it.
+ */
+export function startupOptions(profile: ProfileName): string {
+  const { transactionTimeoutMs }: Profile = PROFILES[profile];
+  const parts = ["-c timezone=UTC"];
+  if (transactionTimeoutMs !== undefined) parts.push(`-c transaction_timeout=${transactionTimeoutMs}`);
+  return parts.join(" ");
+}
+
+/**
+ * The URL and startup options a profile connects with. A URL's own `options`
+ * replaces the config's whole, so with one the profile's options join it there,
+ * last, where a repeated setting wins over the URL's.
  */
 function connection(profile: ProfileName): Pick<ClientConfig, "connectionString" | "options"> {
   const url = process.env.DATABASE_URL;
-  const { transactionTimeoutMs }: Profile = PROFILES[profile];
-  if (transactionTimeoutMs === undefined) return { connectionString: url };
-  const bound = `-c transaction_timeout=${transactionTimeoutMs}`;
-  const joined = url?.replace(/([?&]options=)/, `$1${encodeURI(bound)}%20`);
-  return joined === url ? { connectionString: url, options: bound } : { connectionString: joined };
+  const options = startupOptions(profile);
+  // The last `options` parameter: pg-connection-string keeps that one whole
+  // and drops any earlier, so a pin joined to the first would never reach
+  // the session.
+  const at = url ? [...url.matchAll(/[?&]options=[^&]*/g)].at(-1) : undefined;
+  if (!url || !at) return { connectionString: url, options };
+  const end = at.index + at[0].length;
+  return { connectionString: `${url.slice(0, end)}%20${encodeURI(options)}${url.slice(end)}` };
 }
 
 const opened = new Map<Pool, string>();
@@ -240,7 +295,8 @@ export function pgConnectionHeadroom(): number | undefined {
  */
 export async function checkConnectionBudget(
   db: Pick<Pool, "query">,
-  ownershipConnected: boolean
+  ownershipConnected: boolean,
+  appPoolMax?: number
 ): Promise<number> {
   const limit = await db.query<{ max_connections: string }>("SHOW max_connections");
   const held = await db.query<{ name: string; sessions: number }>(
@@ -250,7 +306,7 @@ export async function checkConnectionBudget(
   const maxConnections = Number(limit.rows[0]?.max_connections);
   const sessions = Object.fromEntries(held.rows.map((r) => [r.name, r.sessions]));
   const instances = (sessions[applicationName("ownership")] ?? 0) + (ownershipConnected ? 0 : 1);
-  const perInstance = connectionsPerInstance();
+  const perInstance = connectionsPerInstance(appPoolMax);
   headroom = maxConnections - RESERVED_CONNECTIONS - instances * perInstance;
   if (headroom < 0) {
     logger.error(

@@ -9,8 +9,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import { CardView } from "@/components/CardView";
-import { BACK_SCALE, CARD_BACK_H, CARD_BACK_W, CARD_H, CARD_W, FIELD_SCALE } from "@/components/cardFaceModel";
-import { FAN_CARD_SCALE } from "@/components/impact";
+import { CARD_BACK_H, CARD_BACK_W, CARD_H, CARD_W, cardRadius, FIELD_SCALE } from "@/components/cardFaceModel";
 import type { Seating, TableLayout } from "@/components/tableLayout";
 import { JOKERS, oneWayWords, readExchangeLegs, type ExchangeStages } from "@/components/table/exchangeModel";
 import type { CardFrom } from "@/components/flightPose";
@@ -23,9 +22,12 @@ import type { Card } from "@/lib/game/gameEngine";
 import type { ExchangeAnnounceData, ExchangeHold } from "@/lib/game/sharedGameFlow";
 import { ceremonyEndsAt, choiceOpensAt, legPose, legShows, legStage, legTimes, oneWayEndsAt, type LegPoints, type LegStage } from "@/lib/timeline/exchangeTimeline";
 import { useTranslation } from "@/lib/i18n";
+import { castBox, castPose, castStyles } from "./castShadow";
 import { armGateWatchdog, gateForced } from "./gateForced";
 import { designRect, legCard } from "./cardRects";
 import { useCardRect, useCardTable } from "./useCardRects";
+import { evenly } from "@/lib/evenly";
+import { Layer } from "@/lib/theme";
 
 export interface RingFlash { seq: number; seat: number }
 export type LegName = "receive" | "give";
@@ -35,12 +37,12 @@ const BACK_CARD: Card = { id: "exchange-back", suit: null, rank: "3", isJoker: f
 /** The points of the receive, the give and the two Jokers, in that order. */
 type Points = LegPoints[];
 
-interface Run { origin: number; stage: number[]; ready: boolean; done: boolean }
-interface Report { cue: (at: number) => void; stage: (leg: number, stage: number) => void; ready: () => void; done: () => void }
+interface Run { origin: number; stage: number[]; called: boolean; ready: boolean; done: boolean }
+interface Report { cue: (at?: number) => void; stage: (leg: number, stage: number) => void; ready: () => void; done: () => void }
 
 /**
  * One clock for the exchange: the receive (or both Jokers) shows `beat` after the go, the give
- * `giveWait` after the choice and never before the receive has landed and been read. A one-way
+ * on the choice and never before the receive has landed and been read. A one-way
  * exchange has no give: it opens the choice's moment all the same, and closes a beat after it.
  */
 function stepper(
@@ -76,8 +78,13 @@ function stepper(
     }
     const t = frame.timestamp - r.origin;
     if (!jokers && shows.value[1] === Infinity && choiceAt.value >= 0) {
-      shows.value = legShows(Math.min(frame.timestamp, choiceAt.value) - r.origin, reduced.value);
-      scheduleOnRN(report.cue, r.origin + shows.value[1]);
+      // Its flier comes with the choice and is drawn a frame after it: shown any sooner, the card is nowhere for that frame.
+      if (r.called) {
+        shows.value = legShows(t, reduced.value);
+        // On this very frame, unless it still waits for the receive: as a time, it would be late by the time the engine has it.
+        scheduleOnRN(report.cue, shows.value[1] > t ? r.origin + shows.value[1] : undefined);
+      }
+      r.called = true;
     }
     clock.value = t;
     for (let leg = 0; leg < 2; leg++) {
@@ -132,17 +139,17 @@ function LegCard({ card, leg, show, points, clock, shows, reduced, drawn, scale,
     const p = pose.value;
     return {
       opacity: p.visible ? 1 : 0,
-      transform: [{ translateX: p.x }, { translateY: p.y }, { rotate: `${p.rot}deg` }, { scale: p.scale }, { scaleX: p.flip }],
+      transform: [{ translateX: p.x }, { translateY: p.y }, { rotate: `${p.rot}deg` }, ...evenly(p.scale), { scaleX: p.flip }],
     };
   });
   const table = useCardTable();
-  const backScale = (scale * BACK_SCALE) / FAN_CARD_SCALE;
+  const backScale = h / CARD_BACK_H(1);
   const backW = CARD_BACK_W(backScale);
   const backH = CARD_BACK_H(backScale);
   const pile = table?.pile;
   const felt = table?.felt;
   const motion = table?.motion;
-  const ownRects = useCardRect(
+  useCardRect(
     table,
     `leg:${testID}`,
     true,
@@ -156,21 +163,22 @@ function LegCard({ card, leg, show, points, clock, shows, reduced, drawn, scale,
   );
   const face = useAnimatedStyle(() => ({ opacity: pose.value.face ? 1 : 0 }));
   const back = useAnimatedStyle(() => ({ opacity: pose.value.face ? 0 : 1 }));
+  const cast = useAnimatedStyle(() => castPose(pose.value.up, w, h));
   return (
     <Animated.View testID={testID} nativeID={`card-leg:${testID}`} pointerEvents="none" style={[styles.box, { width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2 }, style]}>
-      <Animated.View style={[StyleSheet.absoluteFill, face]}>
-        <CardView card={card} scale={scale * FIELD_SCALE} decorative rectKey={`leg:${testID}`} rects={ownRects} />
+      <Animated.View testID="exchange-cast" style={[castStyles.cast, castBox(cardRadius(w), scale * FIELD_SCALE), cast]} />
+      <Animated.View testID="exchange-face" style={[StyleSheet.absoluteFill, styles.over, face]}>
+        <CardView card={card} scale={scale * FIELD_SCALE} decorative />
       </Animated.View>
-      <Animated.View style={[StyleSheet.absoluteFill, styles.centred, back]}>
-        <CardView card={BACK_CARD} faceDown scale={backScale} rectKey={`leg:${testID}`} rects={ownRects} />
+      <Animated.View style={[StyleSheet.absoluteFill, styles.over, styles.centred, back]}>
+        <CardView card={BACK_CARD} faceDown scale={backScale} />
       </Animated.View>
     </Animated.View>
   );
 }
 
 /**
- * The exchange on the table, giver → pile → receiver (tests/e2e/fixtures/exchange-legs, "Through the
- * pile"). Mounted from the phase opening; `go` is the deal having landed. It reports each leg's
+ * The exchange on the table, giver → pile → receiver, between the hands the two hold. Mounted from the phase opening; `go` is the deal having landed. It reports each leg's
  * stage, the choice opening (`onReady`) and the ceremony's end, all off its own frame clock.
  */
 export function ExchangeLegs({
@@ -207,8 +215,8 @@ export function ExchangeLegs({
   holdMsOverride?: ExchangeHold;
 }) {
   const { t } = useTranslation();
-  const poses = useCardTable()?.poses;
   const reduceMotion = usePrefersReducedMotion();
+  const table = useCardTable();
   const jokers = announced.twoJokers;
   const oneWay = announced.oneWay;
   const key = stages.key;
@@ -217,7 +225,7 @@ export function ExchangeLegs({
     calls.current = { onStage, onReady, onDismiss, key };
   });
 
-  const run = useSharedValue<Run>({ origin: -1, stage: [0, 0], ready: false, done: false });
+  const run = useSharedValue<Run>({ origin: -1, stage: [0, 0], called: false, ready: false, done: false });
   const goAt = useSharedValue(-1);
   const choiceAt = useSharedValue(-1);
   const clock = useSharedValue(0);
@@ -233,7 +241,7 @@ export function ExchangeLegs({
   });
   const pointsValue = useSharedValue<Points>(initial);
   const holdRef = useRef(holdMsOverride);
-  const cue = useCallback((at: number) => event([{ kind: "exchange" }], at), []);
+  const cue = useCallback((at?: number) => event([{ kind: "exchange" }], at), []);
   const stage = useCallback(
     (leg: number, s: number) => calls.current.onStage(calls.current.key, leg === 0 ? "receive" : "give", STAGES[s]),
     []
@@ -293,7 +301,8 @@ export function ExchangeLegs({
   }, [chosen, choiceAt]);
   // Read after commit: the hand publishes where it drew each card then. A leg keeps the points it left with.
   useEffect(() => {
-    const next = readExchangeLegs(announced, layout, seating, handOrigins.current, poses);
+    if (stages.receive !== "waiting" && (jokers || oneWay || stages.give !== "waiting")) return;
+    const next = readExchangeLegs(announced, layout, seating, handOrigins.current, table?.poses);
     const cur = pointsValue.get();
     const fresh = (stage: LegStage) => stage === "waiting";
     pointsValue.set([
@@ -348,7 +357,7 @@ export function ExchangeLegs({
       onStartShouldSetResponder={() => tapToRelease}
       onResponderTerminationRequest={() => false}
       onResponderRelease={() => calls.current.onDismiss()}
-      style={StyleSheet.absoluteFill}
+      style={[StyleSheet.absoluteFill, styles.over]}
     >
       <A11yStatus label={a11yLabel} role="alert" live="assertive" />
       <View style={StyleSheet.absoluteFill} {...a11yHidden()}>
@@ -365,5 +374,6 @@ export function ExchangeLegs({
 
 const styles = StyleSheet.create({
   box: { position: "absolute", left: "50%", top: "50%" },
+  over: { zIndex: Layer.table },
   centred: { alignItems: "center", justifyContent: "center" },
 });

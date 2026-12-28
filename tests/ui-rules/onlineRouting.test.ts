@@ -74,6 +74,12 @@ test("a table that is gone leaves the room or the game for the lobby it came fro
   }
 });
 
+test("a table left for the menu goes there, whichever lobby it came from", () => {
+  for (const entrySource of ["quickmatch", "friends", null] as const) {
+    assert.deepEqual(navigationFor(seated(), { ...NO_TABLE, toMenu: true }, "game", entrySource), { kind: "home" });
+  }
+});
+
 test("a refused rejoin leaves the table for the lobby, and moves nobody anywhere else", () => {
   assert.deepEqual(navigationFor(seated(), refused, "game", null), { kind: "dismissTo", to: "/(online)" });
   assert.deepEqual(navigationFor(room(), refused, "room", "quickmatch"), {
@@ -151,7 +157,7 @@ test("segments name the online place the player is on", () => {
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const ROUTER = "context/useOnlineRouting.ts";
 const TABLE = "context/onlineRouting.ts";
-const SCREENS = ["index", "quickmatch", "friends", "room", "game"].map((s) => `app/(online)/${s}.tsx`);
+const SCREENS = ["app/(online)/game.tsx", ...["FriendsLobby", "Quickmatch", "WaitingRoom", "Friends"].map((s) => `components/screens/${s}Screen.tsx`)];
 const TO_TABLE = /["'`](?:\/\(online\)\/(?:room|game)|\/room)["'`]/g;
 const ROUTES = /\brouter\./;
 
@@ -200,7 +206,7 @@ test("where a table was entered from is spelled once", () => {
 });
 
 test("no online screen routes from an effect", () => {
-  const effects = sourcesUnder(repoRoot, ["app/(online)"]).flatMap(([file, src]) =>
+  const effects = sourcesUnder(repoRoot, ["app/(online)", "components/screens"]).flatMap(([file, src]) =>
     effectBodies(src).map((body) => [file, body] as const)
   );
   assert.ok(effects.length > 0, "the online screens' effects are read");
@@ -223,7 +229,8 @@ test("no navigation away from the room is ever met by the back guard", () => {
   for (const roomId of [null, "r1", "r2"])
     for (const hasGame of [false, true])
       for (const isSpectator of [false, true])
-        for (const rejoinFailed of [false, true]) all.push({ roomId, hasGame, isSpectator, rejoinFailed });
+        for (const rejoinFailed of [false, true])
+          for (const toMenu of [false, true]) all.push({ roomId, hasGame, isSpectator, rejoinFailed, toMenu });
   let moves = 0;
   for (const prev of all)
     for (const next of all)

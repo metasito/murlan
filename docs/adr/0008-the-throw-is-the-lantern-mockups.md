@@ -44,13 +44,13 @@ and sound fired at 56 % (Debug) and 78 % (Release) of the travel
    deleted.
 5. `Motion.duration.travel` stays for the deal and fades; the throw gets its own tokens
    (`Motion.throw.card`, `Motion.throw.stagger`, `Motion.throw.catchUpCard`, `Motion.throw.catchUpStagger`, in `lib/tokens.ts`).
-6. **The exchange goes through the pile** (amended 2026-09-29). Each exchanged card lifts at its
-   giver, flies to the pile centre, rests there still and face up for `Hold.reveal`, then flies to
-   its receiver: the receive first, the give after the choice, one leg at a time on one frame clock
+6. **The exchange goes through the pile** (amended 2026-09-29 and 2026-12-28). Each exchanged card leaves its
+   giver's own hand, goes round to the pile centre, hangs there face up for `Hold.reveal`, then goes into
+   its receiver's hand, with no plate or second portraits on the cloth: the receive first, the give after the choice, one leg at a time on one frame clock
    (`components/table/ExchangeLegs.tsx`, `lib/timeline/exchangeTimeline.ts`, `Motion.exchange`).
-   Attribution is the pile label during each rest ("Luan dà 2♥ a Gent") and the lit seats: the
+   Attribution is the line on the cloth during each rest ("Luan dà 2♥ a Gent"), the lamps and the lit seats: the
    giver from the leg's first frame, the receiver from the rest. The owner rejected tags riding
-   with the cards on 2026-09-29. The approved design is `tests/e2e/fixtures/exchange-legs/index.html`.
+   with the cards on 2026-09-29. The stages are those of `tests/e2e/fixtures/exchange-legs/index.html`.
 
 ## Consequences
 

@@ -23,6 +23,7 @@ jest.mock('expo-router', () => ({
 }));
 
 jest.mock('expo-router/react-navigation', () => ({
+  ...jest.requireActual<object>('expo-router/react-navigation'),
   usePreventRemove: (prevent: boolean, onPrevented: (e: Prevented) => void) => {
     mockGuard.prevent = prevent;
     mockGuard.onPrevented = onPrevented;

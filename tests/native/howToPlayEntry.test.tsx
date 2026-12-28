@@ -54,16 +54,15 @@ describe('the How to play screen', () => {
     expect(
       r.getByText(en['rules.startTutorialSubtitle'], { includeHiddenElements: true })
     ).toBeTruthy();
-    // The rank reference is the first thing under the offer. If it needed a
-    // tap this query would find nothing.
-    expect(r.getByText(en['rules.strengthSectionLabel'])).toBeTruthy();
+    // If the reference of what beats what needed a tap this query would find nothing.
+    expect(r.getByTestId('rules-values').props.accessibilityLabel).toContain(en['rules.strongest']);
     await r.unmount();
   });
 
   it('starts the tutorial', async () => {
     const r = await mount();
     await fireEvent.press(r.getByLabelText(en['rules.startTutorialA11yLabel']));
-    expect(router.push).toHaveBeenCalledWith('/tutorial');
+    expect(router.push).toHaveBeenCalledWith('/tutorial', { inTransition: true });
     await r.unmount();
   });
 });

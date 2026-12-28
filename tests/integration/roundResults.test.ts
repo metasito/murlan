@@ -105,6 +105,12 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
       const first = await server.rt.writers.applyPendingResults(game.roomId, game);
       assert.equal(first.failure, undefined);
       assert.notEqual(first.applied[0]?.ratings, null, "the first application commits");
+      const unlocked = first.applied[0]?.unlocked;
+      const sorted = (won: typeof unlocked) => Object.fromEntries(Object.entries(won ?? {}).map(([id, those]) => [id, [...those].sort()]));
+      assert.deepEqual(sorted(unlocked), {
+        [ids[0]!]: ["duelist", "first_win", "minimalist", "purist"],
+        [ids[1]!]: ["runner_up"],
+      });
       assert.deepEqual(await recorded(ids), { stats: 2, history: 2, ratings: 2, replays: 1 });
 
       // The commit landed, and this process never heard: the round is still pending in memory.
@@ -112,10 +118,15 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
       game.landedResults.add(entry.round);
       const second = await server.rt.writers.applyPendingResults(game.roomId, game);
       assert.equal(second.failure, undefined);
-      assert.deepEqual(second.applied, [{ entry, ratings: null }], "found already applied");
+      const [found] = second.applied;
+      assert.deepEqual([second.applied.length, found?.entry, found?.ratings], [1, entry, null], "found already applied");
+      assert.deepEqual(sorted(found?.unlocked), sorted(unlocked), "what it unlocked was lost with the commit's answer");
       assert.deepEqual(game.pendingResults, []);
       assert.deepEqual(await recorded(ids), { stats: 2, history: 2, ratings: 2, replays: 1 }, "nothing applied twice");
       assert.equal(ownsRoom(game.roomId), true, "an applied round is not a lost table");
+
+      const next = await recordRound([seat(ids[0]!, 1), seat(ids[1]!, 2)], "free_for_all", new Date(entry.finishedAt + 1));
+      assert.deepEqual(next.kind === "committed" && next.unlocked, {}, "an achievement is unlocked once");
     } finally {
       await releaseRoom(game.roomId);
     }
@@ -165,7 +176,7 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
       assert.deepEqual(await rowRounds(game.roomId), [], "a snapshot wrote memory's pending rounds into the row");
 
       const retry = await server.rt.writers.applyPendingResults(game.roomId, game);
-      assert.deepEqual(retry.applied, [{ entry, ratings: null }]);
+      assert.deepEqual(retry.applied.map((a) => [a.entry, a.ratings]), [[entry, null]]);
       assert.deepEqual(await recorded(ids), { stats: 2, history: 2, ratings: 2, replays: 1 }, "the retry applied the round again");
     } finally {
       activeGames.delete(game.roomId);
@@ -188,7 +199,7 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
       await between(game);
       const retry = await server.rt.writers.applyPendingResults(game.roomId, game);
       assert.equal(retry.failure, undefined);
-      assert.deepEqual(retry.applied, [{ entry, ratings: null }], "found already applied");
+      assert.deepEqual(retry.applied.map((a) => [a.entry, a.ratings]), [[entry, null]], "found already applied");
       assert.deepEqual(await recorded(ids), { stats: 2, history: 2, ratings: 2, replays: 1 }, "the retry applied the round again");
     } finally {
       activeGames.delete(game.roomId);
@@ -332,7 +343,7 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
   test("the room is finished by the last round it owes, and not while the next is being played", async () => {
     const ids = await users(2, "finishes");
     const game = await liveTable(ids);
-    await server.query("INSERT INTO rooms (id, code, status) VALUES ($1, $2, 'in_progress')", [game.roomId, game.roomId.slice(0, 6)]);
+    await server.query("INSERT INTO rooms (id, code, host_user_id, status) VALUES ($1, $2, $3, 'in_progress')", [game.roomId, game.roomId.slice(0, 6), ids[0]]);
     try {
       const first = roundOf(ids, Date.now());
       game.pendingResults.push(first);
@@ -475,10 +486,13 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
       const [bob] = clients.slice(1);
       const over = waitFor(bob!.socket, "game:round_over", 10_000);
       const state = waitForWhere(bob!.socket, "game:state", (s) => s.roundOver, 10_000);
+      const unlocked = waitFor(bob!.socket, "game:achievements_unlocked", 10_000);
       bob!.socket.emit("game:rejoin", { roomId });
       await state;
       assert.deepEqual(servedFirst, [false], "committed before the table was back in memory");
       assert.equal(Object.keys((await over).ratingDeltas).length, 2, "the rejoin hears the committed ratings");
+      const own = await server.query<{ id: string }>("SELECT achievement_id AS id FROM user_achievements WHERE user_id = $1", [ids[1]]);
+      assert.deepEqual((await unlocked).achievementIds.toSorted(), own.map((r) => r.id).toSorted(), "and what they unlocked, theirs alone");
       assert.deepEqual(await recorded(ids), { stats: 2, history: 2, ratings: 2, replays: 1 });
       assert.equal(await pendingInRow(roomId), 0, "the round is cleared from the row");
     } finally {

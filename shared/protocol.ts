@@ -2,6 +2,8 @@
 // Bump PROTOCOL_VERSION with any change to this file or to a type it sends:
 // tests/server/protocolVersion.test.ts holds the file, tests/server/storedShapeVersions.test.ts
 // the types. Raise MIN_PROTOCOL_VERSION to turn away the bundles a change breaks.
+// A bundle newer than the server is accepted: during a rolling deploy the
+// client can land first, and MIN is the floor that protects the server.
 import { z } from "./zod.ts";
 import { matchLengthSchema } from "./gameStateSchema.ts";
 import type { Card, GameState, MatchLength, Player } from "../lib/game/gameEngine.ts";
@@ -9,8 +11,8 @@ import type { FriendRequestAccepted, FriendRequestIncoming } from "./http.ts";
 import type * as Inbound from "./socketSchemas.ts";
 import type { TranslationParams } from "./i18n.ts";
 
-export const PROTOCOL_VERSION = 35;
-export const MIN_PROTOCOL_VERSION = 27;
+export const PROTOCOL_VERSION = 37;
+export const MIN_PROTOCOL_VERSION = 37;
 
 /** The handshake's refusal for a bundle older than MIN_PROTOCOL_VERSION. */
 export const CLIENT_OUTDATED = "CLIENT_OUTDATED";
@@ -54,8 +56,8 @@ export type ViewerGameState = Omit<ViewedGameState, "players"> & {
 /** As the server sends it. */
 export type OrderedGameState = ViewerGameState & StateOrder;
 
-/** As a client reads it: a server before protocol 16 sends no order, and its states apply as they come. */
-export type WireGameState = ViewerGameState & Partial<StateOrder>;
+/** As a client reads it: every state carries its order. */
+export type WireGameState = OrderedGameState;
 
 export interface WireRoomState {
   roomId: string;
@@ -65,13 +67,13 @@ export interface WireRoomState {
   gameMode: "free_for_all" | "teams";
   visibility: "public" | "private";
   maxPlayers: number;
-  /** The table deals itself once full; a server that sends none leaves it to the host. */
-  autoStart?: boolean;
-  /** The accounts the match counts for on the ladder, or would, dealt to the people here now. A server before 34 sends none. */
+  /** The table deals itself once full, rather than waiting for its host. */
+  autoStart: boolean;
+  /** The accounts the match counts for on the ladder, or would, dealt to the people here now; absent once finished. */
   rankedFor?: string[];
   players: { seatIndex: number; userId: string; username: string }[];
   /** Remaining, never a deadline: the client's clock is not the server's. */
-  seatHolds?: { seatIndex: number; username: string; expiresInMs: number }[];
+  seatHolds: { seatIndex: number; username: string; expiresInMs: number }[];
 }
 
 export interface ServerPayload {
@@ -80,7 +82,7 @@ export interface ServerPayload {
   params?: TranslationParams;
 }
 
-/** `graceMs` is how long the answering server holds a seat dropped mid-round; an older server omits it. */
+/** `graceMs` is how long the answering server holds a seat dropped mid-round. */
 export type RejoinRefusal = ServerPayload & { roomId?: string; graceMs?: number };
 
 interface SeatEvent {
@@ -114,7 +116,6 @@ export interface VoteState {
   remainingMs?: number;
 }
 
-/** A bundle older than 17 reads only `onlineIds`. */
 export interface OnlineList {
   onlineIds: string[];
   /** When each friend not online was last seen. */
@@ -140,9 +141,14 @@ export interface ServerToClientEvents {
   "game:player_reconnected": (seat: MaybeSeated & ServerPayload) => void;
   /** To the reclaiming player alone, once the reclaim is applied, and only when something changed; it may arrive before that table's `game:state`. */
   "game:away_summary": (summary: AwaySummary) => void;
+  /**
+   * To the player alone, once the commit of the round that earned them lands: after `game:round_over`,
+   * and where that commit was retried, possibly in a later round. A rejoin before the next deal hears it again.
+   */
+  "game:achievements_unlocked": (unlocked: { achievementIds: string[] }) => void;
   "game:rejoin_failed": (refusal: RejoinRefusal) => void;
   "game:reaction": (reaction: { emoji: string } & Speaker) => void;
-  /** Not a shape of `game:reaction`, whose `emoji` a bundle before 33 draws as it comes; those hear nothing here. */
+  /** Not a shape of `game:reaction`: a phrase is words, a reaction is an emoji. */
   "game:phrase": (said: { phrase: string } & Speaker) => void;
   "game:error": (error: ServerPayload) => void;
   "room:error": (error: ServerPayload) => void;
@@ -222,7 +228,7 @@ export const gameStateSchema = z.looseObject({
   players: z.array(wirePlayer).check(z.minLength(1)),
   currentTurnIndex: z.number(),
   roundOver: z.boolean(),
-  finishingOrder: z._default(z.array(z.string()), []),
+  finishingOrder: z.array(z.string()),
   // Looser than parseGameState's tally on purpose: the server already held its state to that,
   // and a stricter wire would refuse a state over a tally a newer server reshaped.
   playedRanks: z.array(z.number()),
@@ -251,7 +257,7 @@ const scoreLine = z.object({
 const ratingAfter = z.object({
   rating: z.number(),
   rounds: z.number(),
-  /** What the whole match has done to the rating so far; absent where a restart lost the count, and from a server before 35. */
+  /** What the whole match has done to the rating so far; absent where a restart lost the count. */
   matchDelta: z.optional(z.number()),
 });
 

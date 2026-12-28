@@ -7,16 +7,18 @@
 // every control the moment needs is reachable and every card the rules refuse
 // is not. Either way it is only observable in a document that has focus in it.
 // What a large text setting does to the table's fixed card geometry is the
-// other question no renderer can answer: it needs real font metrics.
+// other question no renderer can answer: it needs real font metrics. The menus are
+// walked by keyboard here too: where focus is, and whether a player can see it.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { openApp, registerNewAccount, startOfflineGame, uniqueUsername } from "./helpers/navigation";
+import { openApp, openWay, registerNewAccount, startOfflineGame, uniqueUsername } from "./helpers/navigation";
 import { exchangeSave, offlineSave, resumeSaved } from "./helpers/offlineSeed";
 import { resumeToExchangePrompt } from "./helpers/exchangePrompt";
 import { atRest } from "./helpers/settle";
 
 import { HAND_CARDS, TABLE } from "./helpers/selectors.ts";
 import { it as copy } from "../../locales/it";
+import { TABLE_FONT_SCALE_MAX } from "../../lib/tokens";
 
 // ── A11Y-02 ──────────────────────────────────────────────────────────────────
 
@@ -106,11 +108,11 @@ test("the exchange leaves reachable exactly the cards the rules allow", async ({
 // that the cap is declared; whether the cap is *enough* is a question about
 // glyph metrics inside a card that clips (CardView styles.card is
 // `overflow: hidden`), which only a real text engine can answer.
-const TABLE_FONT_SCALE_MAX = 1.2;
+
 // What iOS goes up to with no cap at all — the state the prop exists to refuse.
 const IOS_MAX_TEXT_SCALE = 3.1;
 /** The pass key's label, the widest a key reads in Italian. */
-const PASSA = "PASSA";
+const PASSA = "Passa";
 
 interface Clipped {
   label: string;
@@ -184,7 +186,7 @@ async function clippedGlyphs(page: Page, scale: number): Promise<Clipped[]> {
   }, scale);
 }
 
-test("no rank glyph clips at the table's font-scale cap", async ({ page, baseURL }) => {
+test("no word on the table clips at its font-scale cap", async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   await openApp(page, baseURL!);
   await startOfflineGame(page, { playerCount: 4, gameMode: "free_for_all" });
@@ -213,6 +215,9 @@ ${JSON.stringify(atCap, null, 2)}`
   ).toBeGreaterThan(0);
 });
 
+/** On top of the cap: the label at this size is wider than its key. */
+const PASSA_TOO_LARGE = 3;
+
 /** A straight to the Jack on the pile and a hand with nothing to beat it, so PASSA is the only move and wears its ring. */
 const passOnlySave = () =>
   offlineSave({
@@ -229,16 +234,16 @@ const passOnlySave = () =>
 test("PASSA's label fits at the font-scale cap when it is the only move", async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   await resumeSaved(page, baseURL!, passOnlySave());
-  await expect(page.getByTestId("btn-passa-surface"), "PASSA wears the only-move ring").toHaveCSS("border-top-width", "2px", { timeout: 15_000 });
+  await expect(page.getByTestId("btn-passa-surface"), "PASSA wears the only-move ring").toHaveCSS("border-top-width", "3px", { timeout: 15_000 });
   await atRest(page, TABLE);
 
   const atCap = await clippedGlyphs(page, TABLE_FONT_SCALE_MAX);
   expect(atCap, `clipped at the declared cap of ${TABLE_FONT_SCALE_MAX}x:\n${JSON.stringify(atCap, null, 2)}`).toEqual([]);
 
-  const uncapped = await clippedGlyphs(page, IOS_MAX_TEXT_SCALE / TABLE_FONT_SCALE_MAX);
+  const tooLarge = await clippedGlyphs(page, PASSA_TOO_LARGE);
   expect(
-    uncapped.map((c) => c.text),
-    "the measurement reaches PASSA's label, which clips uncapped"
+    tooLarge.map((c) => c.text),
+    "the measurement reaches PASSA's label, which clips where its key cannot hold it"
   ).toContain(PASSA);
 });
 
@@ -262,12 +267,16 @@ test("every menu dialog has a name, takes focus onto something a reader can see,
   );
   const press = (name: string) => page.getByRole("button", { name, exact: true }).locator("visible=true").first().click();
   const opened: [string, string, () => Promise<unknown>][] = [
-    ["/", copy["settings.title"], () => press(copy["home.settingsA11yLabel"])],
-    ["/profile", copy["profile.changePasswordModalTitle"], () => press(copy["profile.changePasswordAction"])],
+    ["/", copy["profile.changePasswordModalTitle"], async () => {
+      await press(copy["home.settingsA11yLabel"]);
+      await page.getByRole("tab", { name: copy["settings.viewAccount"], exact: true }).click();
+      await press(copy["profile.changePasswordAction"]);
+    }],
     ["/leaderboard", "Ana", () => press(copy["playerMenu.openA11yLabel"].replace("{{username}}", "Ana"))],
-    ["/", copy["onlineLobby.joinModalTitle"], async () => {
-      await press(copy["onlineLobby.title"]);
-      await press("Inserisci codice stanza");
+    ["/", copy["room.inviteFriendsTitle"], async () => {
+      await openWay(page, copy["onlineLobby.title"]);
+      await press(copy["onlineLobby.createRoom"]);
+      await press(copy["room.invite"]);
     }],
   ];
   const found: Record<string, unknown> = {};
@@ -282,7 +291,77 @@ test("every menu dialog has a name, takes focus onto something a reader can see,
     // A screen still arriving scrolls the document under the press, on its own time.
     await page.evaluate(() => document.dispatchEvent(new Event("scroll")));
     await page.mouse.up();
-    await expect(page.locator('[role="dialog"][aria-modal="true"]'), `${name} closes on its backdrop`).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name, exact: true }), `${name} closes on its backdrop`).toHaveCount(0);
   }
   expect(found).toEqual(owed);
+});
+
+/** Tabs until focus comes round: how many controls it stopped at, and those that show the browser's own ring or none. A field is ringed by its row. */
+async function tabStops(page: Page): Promise<{ stops: number; bare: string[] }> {
+  const bare: string[] = [];
+  let stops = 0;
+  await page.evaluate(() => Object.assign(window, { murlanStops: new Set() }));
+  for (;;) {
+    await page.keyboard.press("Tab");
+    const stop = await page.evaluate(() => {
+      const seen = (window as unknown as { murlanStops: Set<Element> }).murlanStops;
+      const at = document.activeElement!;
+      if (seen.has(at)) return null;
+      seen.add(at);
+      if (at === document.body) return { name: "body", ringed: true };
+      const drawn = [at];
+      if (at.matches("input,textarea")) for (let up = at.parentElement; up && drawn.length < 4; up = up.parentElement) drawn.push(up);
+      // A zoomed page says less than the two pixels it draws.
+      const ringed = drawn.some((el) => getComputedStyle(el).outlineStyle === "solid" && parseFloat(getComputedStyle(el).outlineWidth) >= 1);
+      return { name: at.getAttribute("aria-label") ?? at.tagName, ringed };
+    });
+    if (!stop) return { stops, bare };
+    if (stop.name !== "body") stops++;
+    if (!stop.ringed) bare.push(stop.name);
+  }
+}
+
+test("by keyboard every stop on the menus is ringed, a screen takes focus as it opens, and one Escape goes back once, to what opened it", async ({ page, baseURL }) => {
+  test.setTimeout(3 * 60_000);
+  await openApp(page, baseURL!);
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
+  const ringed = async (where: string, least: number) => {
+    const { stops, bare } = await tabStops(page);
+    expect(bare, `${where}: stops with no ring of the app's`).toEqual([]);
+    expect(stops, `${where}: controls Tab reaches`).toBeGreaterThanOrEqual(least);
+  };
+  const enter = async (name: string) => {
+    await page.getByRole("button", { name, exact: true }).locator("visible=true").first().focus();
+    await page.keyboard.press("Enter");
+  };
+  await page.keyboard.press("Tab");
+  await ringed("home", 5);
+  for (const [name, path, back, least] of [
+    [copy["lobby.titleVsBot"], "/lobby", copy["common.back"], 5],
+    [copy["home.customize"], "/profile", copy["common.back"], 3],
+    [copy["home.settingsA11yLabel"], "/settings", copy["settings.closeA11yLabel"], 5],
+  ] as const) {
+    await enter(name);
+    await expect.poll(focused, `${name} takes focus`).toBe(back);
+    expect(new URL(page.url()).pathname).toBe(path);
+    await ringed(name, least);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect.poll(focused, `home has its place back after ${name}`).toBe(name);
+    expect(new URL(page.url()).pathname, "and is still there after a second Escape").toBe("/");
+  }
+  await enter(copy["home.settingsA11yLabel"]);
+  await page.getByRole("tab", { name: copy["settings.viewHelp"] }).press("Enter");
+  await page.getByRole("button", { name: copy["home.howToPlay"] }).locator("visible=true").last().press("Enter");
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/rules");
+  await expect.poll(focused, "the rules take focus").toBe(copy["common.back"]);
+  await page.keyboard.press("Escape");
+  await expect.poll(focused, "the settings have their place back after the rules").toBe(copy["home.howToPlay"]);
+  await page.keyboard.press("Escape");
+  await expect.poll(focused, "home has its place back after the settings and a page out of them").toBe(copy["home.settingsA11yLabel"]);
+  for (const [path, least] of [["/rules", 3], ["/auth", 5]] as const) {
+    await page.goto(`${baseURL}${path}`);
+    await page.getByRole("button", { name: copy["common.back"], exact: true }).waitFor();
+    await ringed(path, least);
+  }
 });

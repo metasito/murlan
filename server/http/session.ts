@@ -1,6 +1,7 @@
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import { pool } from "../store/db.ts";
+import { sessionCookieSecrets } from "./bootEnv.ts";
 
 /** What `/api/auth/*` puts on the session, and what the socket handshake reads back. */
 declare module "express-session" {
@@ -16,18 +17,29 @@ const PgSession = connectPgSimple(session);
 /** Named so `docs/PRIVACY.md`'s stated cookie lifetime can be checked against it. */
 export const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
+/** The store's options, named so the pruning decision below can be pinned by a test. */
+export function sessionStoreOptions() {
+  return {
+    pool: pool(),
+    tableName: "session",
+    createTableIfMissing: false,
+    // `rolling` is off, so the cookie expires SESSION_MAX_AGE_MS after
+    // issue whatever the row says: a touch would only buy a write per read.
+    disableTouch: true,
+    // connect-pg-simple's own prune is one unbounded DELETE on every instance's timer.
+    // Expired rows are the retention sweep's instead: batched, and on one instance
+    // under its leader lock (server/game/retention.ts).
+    pruneSessionInterval: false,
+  } as const;
+}
+
 export function createSessionMiddleware() {
   const isProduction = process.env.NODE_ENV === "production";
   return session({
-    store: new PgSession({
-      pool: pool(),
-      tableName: "session",
-      createTableIfMissing: false,
-      // `rolling` is off, so the cookie expires SESSION_MAX_AGE_MS after
-      // issue whatever the row says: a touch would only buy a write per read.
-      disableTouch: true,
-    }),
-    secret: process.env.SESSION_SECRET!,
+    store: new PgSession(sessionStoreOptions()),
+    // An array signs with the first secret and verifies with any: that is
+    // the rotation window `bootEnv.ts` resolves the previous secret into.
+    secret: sessionCookieSecrets(),
     resave: false,
     saveUninitialized: false,
     proxy: isProduction,

@@ -3,25 +3,29 @@
 // here — docs/agents/checks.md.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { CARD_H, CARD_W, handCardSize, INDEX_TEXT_W, tableScale } from "../../components/cardFaceModel.ts";
+import { CARD_H, CARD_W, handCardSize, INDEX_W, tableScale } from "../../components/cardFaceModel.ts";
 import { computeTableFrame } from "../../components/tableFrame.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { dealCards } from "../../lib/game/gameEngine.ts";
-import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
+import { Motion, TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 import {
   MAX_STEP_RATIO,
   MIN_STRIP_PT,
+  movingStrips,
   minReadableStep,
   SELECT_TILT,
   selectTilt,
   cardUnder,
   restingOrigin,
+  risen,
   computeHandLayout,
   handRoom,
   slotForCard,
   hitWidth,
   layoutHandRow,
   type HandStrips,
+  gapsBetween,
+  rippleMs,
 } from "../../components/handLayout.ts";
 import { HAND_ARC } from "../../components/tableArc.ts";
 
@@ -32,7 +36,7 @@ const CW = CARD_W(1);
 const CH = CARD_H(1);
 const CARD = { w: CW, h: CH };
 const FLOOR = minReadableStep(CW);
-const AT_REST = { raised: [], gone: [], lift: 16, tilt: 0 };
+const AT_REST = { raised: [], gone: [], lift: 16, tilt: 0, edge: 0 };
 
 /** A level row of `n` cards stepping `step`, every card at rest. */
 function flatRow(n: number, step: number): HandStrips {
@@ -62,7 +66,7 @@ describe("computeHandLayout", () => {
   test("the step floor is the card's own index column, and never under 16pt", () => {
     assert.equal(MIN_STRIP_PT, 16);
     for (const w of [CARD_W(0.5), CARD_W(0.82), CW, CARD_W(1.85)]) {
-      assert.equal(minReadableStep(w), Math.max(w * INDEX_TEXT_W, MIN_STRIP_PT));
+      assert.equal(minReadableStep(w), Math.max(w * INDEX_W, MIN_STRIP_PT));
     }
     assert.equal(minReadableStep(CARD_W(0.5)), MIN_STRIP_PT, "a small card does not take its strip under 16pt");
     assert.ok(FLOOR < CW);
@@ -81,18 +85,20 @@ describe("handRoom", () => {
   const near = handCardSize(1, true, false);
   const far = handCardSize(1, false, false);
   const row = (n: number, size: typeof near, roomW: number, availW: number) =>
-    layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW, availW, bottomPad: 0, ceiling: Infinity });
+    layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW, availW, ceiling: Infinity });
 
   // A share keeps a hand that already steps a finger's width from spreading; one that does not
   // takes the whole window for it, never more than the finger asks.
   for (const availW of [304, 378, 548, 572, 636, 838]) {
     for (const n of [9, 13, 14, 18]) {
-      test(`n=${n} availW=${availW}: under a finger's step, the near hand takes the window`, () => {
+      test(`n=${n} availW=${availW}: under a finger's step, the near hand takes the window, less the keys' air while its strips stay wide`, () => {
         const roomW = availW * 0.7;
         const { step, totalW, scrollable } = row(n, near, roomW, availW);
         if (scrollable) return;
         if (step < Math.min(TOUCH_TARGET_MIN, near.w * MAX_STEP_RATIO) - 1e-9) {
-          assert.ok(Math.abs(totalW - availW) < 1e-6, `spans ${totalW} of ${availW} at step ${step}`);
+          assert.ok(totalW <= availW + 1e-6 && totalW >= availW - 16 - 1e-6, `spans ${totalW} of ${availW} at step ${step}`);
+          if (totalW < availW - 1e-6) assert.ok(step >= 38 - 1e-6, `leaves the keys ${availW - totalW} at step ${step}`);
+          if (step > 38 + 1e-6) assert.ok(availW - totalW >= 16 - 1e-6, `leaves the keys only ${availW - totalW} at step ${step}`);
         } else {
           const need = Math.max(roomW * near.reach, TOUCH_TARGET_MIN * (n - 1) + near.w);
           assert.ok(totalW <= need + 1e-6, `spans ${totalW} past the ${need} the finger needs`);
@@ -279,7 +285,6 @@ describe("which card a tap belongs to", () => {
             size: handCardSize(scale, onTurn, false),
             roomW: frame.handRoomW,
             availW: frame.handAvailW,
-            bottomPad: frame.bottomPad,
             ceiling: Infinity,
           });
           const { lefts, widths } = row.strips;
@@ -337,15 +342,131 @@ describe("which card a tap belongs to", () => {
     assert.equal(cardUnder(row, x, -AT_REST.lift / 2, CARD, raised), 3);
   });
 
+  /** A hand laid out for the turn, and how each card stands before it has come nearer. */
+  const coming = (n: number) => {
+    const phone = { width: 844, height: 390 };
+    const scale = tableScale(phone);
+    const frame = computeTableFrame({ ...phone, insets: { top: 0, bottom: 0, left: 0, right: 0 }, scale });
+    const ids = Array.from({ length: n }, (_, i) => `c${i}`);
+    const [far, near] = [false, true].map((onTurn) =>
+      layoutHandRow({ ids, size: handCardSize(scale, onTurn, false), roomW: frame.handRoomW, availW: frame.handAvailW, ceiling: Infinity })
+    );
+    const from = near.cards.map((c, i) => ({ dx: far.cards[i].restX - c.restX, dy: far.cards[i].restY - c.restY, s: far.size.w / near.size.w }));
+    return { near, at: (k: number) => movingStrips(near.strips, from.map((f) => ({ from: f, k })), near.size) };
+  };
+  /** The middle of what is seen of card `i`, `up` over its own middle: from its left edge to the next one's. */
+  const seen = (s: HandStrips, i: number, size: { w: number; h: number }, up: number) => {
+    const edge = (j: number, side: -1 | 1) => {
+      const by = s.scales?.[j] ?? 1;
+      const rad = (s.rots[j] * Math.PI) / 180;
+      return s.lefts[j] + (size.w * by) / 2 + (side * (size.w * by)) / 2 / Math.cos(rad) + up * Math.tan(rad);
+    };
+    const middle = s.tops[i] + (size.h * (s.scales?.[i] ?? 1)) / 2;
+    return { x: (edge(i, -1) + (i === s.ids.length - 1 ? edge(i, 1) : edge(i + 1, -1))) / 2, y: middle - up };
+  };
+
+  test("while the hand comes nearer a press lands on the card seen under it", () => {
+    for (const n of [10, 14, 18]) for (const ms of [0, 60, 120, 200]) {
+      const { near, at } = coming(n);
+      const strips = at(1 - Math.min(1, ms / Motion.handResize));
+      for (let i = 0; i < strips.ids.length; i++) {
+        for (const up of [30, 0, -30]) {
+          const { x, y } = seen(strips, i, near.size, up);
+          assert.equal(cardUnder(strips, x, y, near.size, { ...AT_REST, lift: near.lift }), i, `card ${i} of ${n}, ${up} up, at ${ms} ms`);
+        }
+      }
+    }
+  });
+
+  test("beside a leaning card's edge a press is on the card seen there, chosen or not", () => {
+    const { near } = coming(12);
+    const { lefts, tops, rots } = near.strips;
+    const i = 8;
+    const rad = (rots[i + 1] * Math.PI) / 180;
+    for (const up of [-25, 20]) {
+      const edge = lefts[i + 1] + (near.size.w / 2) * (1 - 1 / Math.cos(rad)) + up * Math.tan(rad);
+      const y = tops[i + 1] + near.size.h / 2 - up;
+      for (const raised of [[], [`c${i}`]]) {
+        const pose = { ...AT_REST, raised, lift: near.lift, tilt: SELECT_TILT };
+        assert.equal(cardUnder(near.strips, edge - 0.5, y, near.size, pose), i, `${up} up, left of the edge`);
+        assert.equal(cardUnder(near.strips, edge + 0.5, y, near.size, pose), i + 1, `${up} up, right of the edge`);
+      }
+    }
+  });
+
+  test("a chosen card keeps the place it rose from, which its tipping bares", () => {
+    const { near } = coming(12);
+    for (let i = 0; i < 12; i++) {
+      for (const up of [-30, 0, 30]) {
+        const { x, y } = seen(near.strips, i, near.size, up);
+        for (const at of [x, near.strips.lefts[i] + (near.size.w / 2) * (1 - 1 / Math.cos((near.strips.rots[i] * Math.PI) / 180)) + up * Math.tan((near.strips.rots[i] * Math.PI) / 180) + 1]) {
+          const pose = { ...AT_REST, raised: [`c${i}`], lift: near.lift, tilt: SELECT_TILT };
+          assert.equal(cardUnder(near.strips, at, y, near.size, pose), i, `card ${i}, ${up} up, at ${at.toFixed(1)}`);
+        }
+      }
+    }
+  });
+
+  test("the edge a chosen card wears is the card's", () => {
+    const row = flatRow(N, step);
+    const chosen = { ...AT_REST, raised: ["c0"], edge: 3 };
+    assert.equal(cardUnder(row, -2, 0, CARD, chosen), 0);
+    assert.equal(cardUnder(row, -4, 0, CARD, chosen), null);
+    assert.equal(cardUnder(row, -2, 0, CARD, AT_REST), null, "none is worn at rest");
+  });
+
   test("a card drawn elsewhere takes no tap", () => {
     assert.equal(cardUnder(flatRow(N, step), step / 2, CH / 2, CARD, { ...AT_REST, gone: ["c0"] }), null);
   });
+});
+
+test("a hand with cards out of it, and their slot held open anywhere along it, is no wider than the whole one", () => {
+  for (const phone of PHONES) {
+    const scale = tableScale(phone);
+    const frame = computeTableFrame({ width: phone.width, height: phone.height, insets: { top: 0, bottom: 0, left: 0, right: 0 }, scale });
+    for (const n of [5, 9, 13, 18]) for (const out of [1, 3]) {
+      const ids = Array.from({ length: n }, (_, i) => `c${i}`);
+      const at = { ids, size: handCardSize(scale, true, false), roomW: frame.handRoomW, availW: frame.handAvailW, ceiling: Infinity };
+      const { gapW, totalW, width, cards, size } = layoutHandRow({ ...at, held: ids.slice(0, out) });
+      const lefts = cards.map((c) => c.left + c.shift);
+      for (let slot = 0; slot <= cards.length; slot++) {
+        const drawn = lefts.map((x, i) => x + (i >= slot ? gapW / 2 : -gapW / 2) - (width - totalW) / 2);
+        assert.ok(
+          Math.min(...drawn) >= -0.5 && Math.max(...drawn) + size.w <= totalW + 0.5,
+          `${phone.name}, ${n} cards, ${out} out at ${slot}: ${Math.min(...drawn).toFixed(1)} to ${(Math.max(...drawn) + size.w).toFixed(1)} of ${totalW.toFixed(1)}`
+        );
+      }
+    }
+  }
 });
 
 // The gap #650's arrival descends into. The row is stepped for the hand
 // *including* the card still in the air, and the slot it is coming to is left
 // empty — so the card lands in a space already waiting rather than over a fan
 // that has not moved.
+describe("risen", () => {
+  test("a card comes out of the fan along its own length, whichever way it leans", () => {
+    for (const rot of [-7, 0, 3]) {
+      const { dx, dy } = risen(33, rot);
+      assert.ok(Math.abs(Math.hypot(dx, dy) - 33) < 1e-9);
+      assert.ok(Math.abs((Math.atan2(dx, -dy) * 180) / Math.PI - rot) < 1e-9);
+    }
+  });
+
+  test("a finger finds a risen card where it is drawn", () => {
+    const row: HandStrips = { ids: ["end"], lefts: [0], widths: [CARD.w], tops: [0], rots: [7] };
+    const pose = { raised: ["end"], gone: [], lift: 60, tilt: 0, edge: 0 };
+    const up = risen(pose.lift, 7);
+    const rad = (7 * Math.PI) / 180;
+    const under = (above: number) => {
+      const from = CARD.h / 2 + above;
+      return cardUnder(row, CARD.w / 2 + up.dx + from * Math.sin(rad), CARD.h / 2 + up.dy - from * Math.cos(rad), CARD, pose);
+    };
+    assert.equal(under(-1), 0, "just inside its top edge");
+    assert.equal(under(1), null, "just over it");
+  });
+});
+
 describe("restingOrigin", () => {
   test("reads only the axis asked for, each time it is asked", () => {
     const reads = { shift: 0, lift: 0, tilt: 0 };
@@ -355,11 +476,12 @@ describe("restingOrigin", () => {
       lift: () => (reads.lift++, -4),
       tilt: () => (reads.tilt++, 5),
     });
-    assert.equal(o.x, 13);
-    assert.deepEqual(reads, { shift: 1, lift: 0, tilt: 0 });
-    assert.equal(o.y, 16);
+    const up = risen(4, place.rot);
+    assert.equal(o.x, 13 + up.dx);
+    assert.deepEqual(reads, { shift: 1, lift: 1, tilt: 0 });
+    assert.equal(o.y, 20 + up.dy);
     assert.equal(o.rot, 7);
-    assert.deepEqual(reads, { shift: 1, lift: 1, tilt: 1 });
+    assert.deepEqual(reads, { shift: 1, lift: 2, tilt: 1 });
   });
 });
 
@@ -449,12 +571,22 @@ describe("a tap strip left at the previous hand's width", () => {
     // it does not hold. Here the hand is on the floor and the hand it becomes
     // is just off it, and the difference accumulates along the row like any
     // other pair's.
-    assert.equal(computeHandLayout(18, 330, CW).step, FLOOR);
-    assert.ok(computeHandLayout(17, 330, CW).step > FLOOR);
+    const room = CW + 16.95 * FLOOR;
+    assert.equal(computeHandLayout(18, room, CW).step, FLOOR);
+    assert.ok(computeHandLayout(17, room, CW).step > FLOOR);
     assert.notEqual(
-      firstMisrouted(18, 330),
+      firstMisrouted(18, room),
       -1,
       "a step leaving a stop moves like any other, and the strips must move with it"
     );
   });
+});
+
+test("a hand closes from the gap outwards, whatever went, and opens the same way", () => {
+  const waits = (was: string, now: string) => [...now].map((_, i) => rippleMs(i, gapsBetween([...was], [...now])));
+  assert.deepEqual(waits("abcdef", "abdef"), [16, 0, 0, 16, 32]);
+  assert.deepEqual(waits("abdef", "abcdef"), [16, 0, 0, 16, 32, 48]);
+  assert.deepEqual(waits("abcdef", "abef"), [16, 0, 0, 16]);
+  assert.deepEqual(waits("abcdef", "badcef"), [null, null, null, null, null, null]);
+  assert.ok(Math.max(...waits("abcdefghijklmnopqr", "bcdefghijklmnopqr").map(Number)) <= 96);
 });

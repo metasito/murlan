@@ -2,10 +2,11 @@
 // refused puts the row back and says so; a pending list that failed to load
 // says that instead of "nothing pending".
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 
+import { useBanner, type NotificationData } from '@/context/NotificationContext';
 import { queryClient as qc } from '@/lib/query-client';
 import { bannerLog } from './harness/bannerLog';
 import { setWindow } from './harness/env';
@@ -36,7 +37,7 @@ const SEED: Record<string, unknown[]> = {
   '/api/friends/sent': [{ id: 's1', username: 'Gent', createdAt: '2026-09-01T10:00:00.000Z' }],
 };
 
-async function mount(failing: string[] = [], seed: Record<string, unknown[]> = SEED) {
+async function mount(failing: string[] = [], seed: Record<string, unknown[]> = SEED, banner = <BannerLog />) {
   for (const key of Object.keys(seed)) {
     if (failing.includes(key)) {
       route('GET', key, unreachable);
@@ -48,7 +49,7 @@ async function mount(failing: string[] = [], seed: Record<string, unknown[]> = S
   await setWindow({ width: 390, height: 844 });
   return renderApp(
     <>
-      <BannerLog />
+      {banner}
       <FriendsScreen />
     </>,
     { user: { id: 'u1', username: 'Ana' }, online: true }
@@ -83,6 +84,7 @@ describe('a refused friend action is undone and reported', () => {
   it('remove puts the friend back and shows the error', async () => {
     route('DELETE', '/api/friends/f1', REFUSED);
     const view = await mount();
+    await fireEvent.press(screen.getByRole('button', { name: /^Besi, / }));
     await fireEvent.press(screen.getByLabelText('More for Besi: report, remove or block'));
     await fireEvent.press(screen.getByLabelText(/remove besi/i));
     await fireEvent.press(screen.getByLabelText(/remove besi/i));
@@ -111,6 +113,27 @@ describe('declining a request is held for the undo toast', () => {
     await act(async () => toast.onPress!());
     expect(await screen.findByText('Dora')).toBeTruthy();
     expect(declined()).toBe(0);
+    await view.unmount();
+  });
+
+  it('says the undo of the request declined last, not of one already sent', async () => {
+    route('POST', DECLINE, { body: { ok: true } });
+    const two = [...SEED['/api/friends/requests']!, { id: 'r2', username: 'Enis', createdAt: '2026-09-01T09:00:00.000Z' }];
+    const onScreen: { current: NotificationData | null } = { current: null };
+    const Banner = () => {
+      const { notification } = useBanner();
+      useEffect(() => {
+        onScreen.current = notification;
+      }, [notification]);
+      return null;
+    };
+    const view = await mount([], { ...SEED, '/api/friends/requests': two }, <Banner />);
+    await fireEvent.press(screen.getByLabelText(/decline dora/i));
+    await fireEvent.press(screen.getByLabelText(/decline enis/i));
+    await waitFor(() => expect(declined()).toBe(1));
+    await act(async () => onScreen.current!.onPress!());
+    expect(await screen.findByText('Enis')).toBeTruthy();
+    expect(onScreen.current).toBeNull();
     await view.unmount();
   });
 

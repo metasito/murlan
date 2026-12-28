@@ -2,20 +2,23 @@
 // Start never replaces a saved match unasked, however early it is pressed.
 import { describe, it, expect, afterEach, beforeEach, jest } from '@jest/globals';
 import React from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { useGameSession, useGameTable } from '@/context/GameContext';
 import { OFFLINE_SAVE_KEY } from '@/lib/offlineSave';
+import { setLocale } from '@/lib/i18n';
 import { en as locale } from '@/locales/en';
+import { it as it_ } from '@/locales/it';
 import { setWindow } from './harness/env';
 import { renderApp } from './harness/renderApp';
 
 const mockReplace = jest.fn();
+let mockMode = 'bot';
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: (...a: unknown[]) => mockReplace(...a) },
-  useLocalSearchParams: () => ({ mode: 'bot' }),
+  useLocalSearchParams: () => ({ mode: mockMode }),
 }));
 
 import LobbyScreen from '@/app/lobby';
@@ -82,6 +85,7 @@ const start = () => fireEvent.press(screen.getAllByLabelText(locale['lobby.start
 beforeEach(async () => {
   await AsyncStorage.clear();
   mockReplace.mockClear();
+  mockMode = 'bot';
 });
 
 describe('Start in the lobby, against the real session', () => {
@@ -107,7 +111,7 @@ describe('Start in the lobby, against the real session', () => {
     await start();
     await fireEvent.press(screen.getByTestId('confirm-accept'));
 
-    expect(mockReplace).toHaveBeenCalledWith('/game');
+    expect(mockReplace).toHaveBeenCalledWith('/game', { inTransition: true });
     await waitFor(async () => {
       const stored = await AsyncStorage.getItem(OFFLINE_SAVE_KEY);
       expect(stored).not.toBeNull();
@@ -116,6 +120,16 @@ describe('Start in the lobby, against the real session', () => {
     // The table now holds the lobby's players, not the seeded match.
     expect(screen.getByTestId('live').props.children).not.toBe('none');
     expect(screen.getByTestId('live').props.children).not.toContain('Ana|Luan');
+    await view.unmount();
+  });
+
+  it('pressed again while its table opens, deals nothing more and asks nothing about the match it has just dealt', async () => {
+    const view = await mount(<><LobbyScreen /><Probe /></>);
+    await start();
+    await waitFor(() => expect(screen.getByTestId('saved').props.children).toBe('true'));
+    await start();
+    expect(screen.queryByText(locale['lobby.replaceSavedTitle'])).toBeNull();
+    expect(mockReplace).toHaveBeenCalledTimes(1);
     await view.unmount();
   });
 
@@ -133,5 +147,43 @@ describe('Start in the lobby, against the real session', () => {
     expect(screen.getByText(locale['lobby.replaceSavedTitle'])).toBeTruthy();
     expect(mockReplace).not.toHaveBeenCalled();
     await view.unmount();
+  });
+
+  it('takes one start only, though the room stands on while the table is made', async () => {
+    await mount(<LobbyScreen />);
+    await waitFor(() => expect(screen.getAllByLabelText(locale['lobby.start'])[0]).toBeEnabled());
+    await start();
+    await start();
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(locale['lobby.replaceSavedTitle'])).toBeNull();
+  });
+});
+
+describe('who sits at the table of the lobby', () => {
+  const HIDDEN = { includeHiddenElements: true };
+  it('has names of one line each on the smallest phone lying down, told apart by their number', async () => {
+    mockMode = 'local';
+    await act(async () => setLocale('it'));
+    const view = await mount(<LobbyScreen />);
+    await setWindow({ width: 568, height: 320, scale: 2, fontScale: 1 });
+    await fireEvent.press(screen.getByRole('radio', { name: new RegExp(`^${it_['quickmatch.mode4FreeLabel']}`) }));
+    const names = [1, 2, 3, 4].flatMap((n) => screen.queryAllByText(it_['lobby.playerName'].replace('{{n}}', String(n)), HIDDEN));
+    expect(names).toHaveLength(4);
+    expect(names.map((name) => name.props.numberOfLines)).toEqual([1, 1, 1, 1]);
+    await act(async () => setLocale('en'));
+    await act(async () => { view.unmount(); });
+  });
+
+  it('has names of one size in teams, the short one of the player too', async () => {
+    mockMode = 'local';
+    await act(async () => setLocale('it'));
+    await setWindow({ width: 667, height: 375, scale: 2, fontScale: 1 });
+    const view = await renderApp(<LobbyScreen />, { user: { id: 'u1', username: 'Arta' } });
+    await fireEvent.press(screen.getByRole('radio', { name: new RegExp(`^${it_['quickmatch.mode2v2Label']}`) }));
+    const names = ['Arta', ...[2, 3, 4].map((n) => it_['lobby.playerName'].replace('{{n}}', String(n)))];
+    const sizes = names.map((name) => StyleSheet.flatten(screen.getByText(name, HIDDEN).props.style).fontSize);
+    expect(new Set(sizes).size).toBe(1);
+    await act(async () => setLocale('en'));
+    await act(async () => { view.unmount(); });
   });
 });

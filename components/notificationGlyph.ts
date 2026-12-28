@@ -7,6 +7,7 @@ const ICON: Record<NotificationType, ComponentProps<typeof Ionicons>["name"]> = 
   friend_accepted: "people-outline",
   game_invite: "game-controller-outline",
   game_info: "information-circle-outline",
+  done: "checkmark-circle-outline",
   game_error: "alert-circle-outline",
   afk: "timer-outline",
   connection: "wifi-outline",

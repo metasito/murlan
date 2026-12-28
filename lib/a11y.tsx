@@ -219,6 +219,11 @@ export function useA11yHint(hint: string | undefined): {
   };
 }
 
+/** A page's name for a reader alone, where a sighted player has it from the page itself. */
+export function A11yHeading({ children }: { children: string }) {
+  return <Text accessibilityRole="header" style={styles.srOnly}>{children}</Text>;
+}
+
 /** What a keyboard can land on, as react-native-web renders this app. */
 const FOCUSABLE = 'a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"])';
 /** A react-native-web `Modal`, which brings a focus trap of its own. */
@@ -259,6 +264,16 @@ export function useFocusTrap(testIDs: string[]) {
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [within]);
+}
+
+/** An `A11yStatus` for what comes with its words in it: the region stands empty for a task first, for one that mounts already saying something announces nothing. */
+export function A11yArriving({ label, ...status }: React.ComponentProps<typeof A11yStatus>) {
+  const [said, setSaid] = useState("");
+  useEffect(() => {
+    const id = setTimeout(() => setSaid(label), 0);
+    return () => clearTimeout(id);
+  }, [label]);
+  return <A11yStatus {...status} label={said} />;
 }
 
 /**

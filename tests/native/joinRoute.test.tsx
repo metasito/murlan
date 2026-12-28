@@ -25,7 +25,7 @@ jest.mock('expo-router', () => {
   };
 });
 
-jest.mock('expo-router/react-navigation', () => ({ useNavigationState: () => undefined }));
+jest.mock('expo-router/react-navigation', () => ({ ...jest.requireActual<object>('expo-router/react-navigation'), useNavigationState: () => undefined }));
 
 import JoinScreen from '@/app/join/[code]';
 

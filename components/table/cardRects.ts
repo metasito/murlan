@@ -1,9 +1,10 @@
 // Every card on the table as the felt sees it: one rectangle per drawn card, in the lamp's design
-// space (lampRig.ts `DESIGN`), written on the UI thread by whichever view draws the card.
+// space (designScale.ts `DESIGN`), written on the UI thread by whichever view draws the card.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { stretched, type HandStretch, type HeldFan } from "../fanGeometry.ts";
+import { shifted, type HandShift, type HeldFan } from "../fanGeometry.ts";
+import { clamp01 } from "../../lib/timeline/easing.ts";
 
 /**
  * `x`/`y`: the centre in the felt's design space (874 × 402), window point / `Felt.sx` and `/ Felt.sy`.
@@ -58,11 +59,6 @@ function turned(x: number, y: number, deg: number): Point {
   return { x: x * Math.cos(r) - y * Math.sin(r), y: x * Math.sin(r) + y * Math.cos(r) };
 }
 
-const unit = (v: number) => {
-  "worklet";
-  return Math.min(1, Math.max(0, v));
-};
-
 export function designRect(d: DrawnCard, felt: Felt, m: TableMotion): CardRect {
   "worklet";
   const shaken = turned(d.cx - felt.shakeAt.x, d.cy - felt.shakeAt.y, m.shr);
@@ -76,9 +72,9 @@ export function designRect(d: DrawnCard, felt: Felt, m: TableMotion): CardRect {
     h: d.h * k,
     rot: d.rot + m.shr,
     back: d.back,
-    lift: unit(d.lift),
-    glow: unit(d.glow),
-    seen: unit(d.seen ?? 1),
+    lift: clamp01(d.lift),
+    glow: clamp01(d.glow),
+    seen: clamp01(d.seen ?? 1),
     ...(d.aloft && { shadow: NO_SHADOW }),
   };
 }
@@ -102,19 +98,20 @@ export interface HandPlace { x: number; y: number; clip: { x: number; w: number 
 
 export function handCard(
   row: HandPlace,
-  card: { left: number; bottom: number; w: number; h: number; tx: number; ty: number; rot: number; scale: number; back: boolean; lift: number; glow: number },
+  card: { left: number; bottom: number; w: number; h: number; /** How much longer than its face its stock runs, away from the middle it turns about. */ tail: number; tx: number; ty: number; rot: number; scale: number; back: boolean; lift: number; glow: number },
   pan: number
 ): DrawnCard {
   "worklet";
-  const cx = row.x + card.left + card.w / 2 + card.tx - pan;
+  const stock = turned(0, (card.tail / 2) * card.scale, card.rot);
+  const cx = row.x + card.left + card.w / 2 + card.tx - pan + stock.x;
   const w = card.w * card.scale;
   const clip = row.clip;
   const seen = clip ? (Math.min(cx + w / 2, clip.x + clip.w) - Math.max(cx - w / 2, clip.x)) / w : 1;
   return {
     cx,
-    cy: row.y - card.bottom - card.h / 2 + card.ty,
+    cy: row.y - card.bottom - card.h / 2 + card.ty + stock.y,
     w,
-    h: card.h * card.scale,
+    h: (card.h + card.tail) * card.scale,
     rot: card.rot,
     back: card.back,
     lift: card.lift,
@@ -166,10 +163,10 @@ export function legCard(pile: Point, pose: { x: number; y: number; rot: number; 
  * A seat's hand of backs as the felt's shadow pass sees them (`HeldHand`), each from its four corners
  * about the hand's `grip`, drawn where `stretch` puts them: the middle of them, and the span and turn between its opposite edges' middles.
  */
-export function fanBacks(grip: Point, backs: readonly Pick<HeldFan["backs"][number], "corners">[], stretch: HandStretch, aloft = false): DrawnCard[] {
+export function fanBacks(grip: Point, backs: readonly Pick<HeldFan["backs"][number], "corners">[], shift: HandShift, aloft = false): DrawnCard[] {
   "worklet";
   return backs.map(({ corners }) => {
-    const [a, b, c, d] = corners.map((corner) => stretched(corner, stretch));
+    const [a, b, c, d] = corners.map((corner) => shifted(corner, shift));
     const mid = (p: [number, number], q: [number, number]) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
     const [left, right, top, bottom] = [mid(a, d), mid(b, c), mid(a, b), mid(d, c)];
     return {

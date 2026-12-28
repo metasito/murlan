@@ -6,10 +6,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { cardScale, chipScale } from "../../components/cardFaceModel.ts";
-import { voteTop } from "../../components/table/scorePillModel.ts";
+import { cardScale } from "../../components/cardFaceModel.ts";
 import { bannerTop, type EdgeInsets } from "../../components/tableFrame.ts";
-import { seatLabelW } from "../../components/seatLayout.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
 import { TABLETS } from "../helpers/tableScenes.ts";
 
@@ -50,30 +48,24 @@ function current(c: { viewport: string; insets: string }) {
     floatTop: layout.floatTop,
     chipsBottom: bannerTop(at.width > at.height ? layout : null, at.insets.top),
     tableBox: layout.tableBox,
-    dock: layout.dock,
     pill: layout.pill,
-    voteTop: layout.votes.top,
+    sentence: layout.sentence,
+    corners: layout.corners,
   };
 }
 
 function derived(c: { viewport: string; insets: string }) {
   const at = place(c);
   const layout = tableLayout(at);
-  const { pill, frame, buttons } = layout;
+  const { frame, buttons } = layout;
   return {
     actual: {
-      votes: layout.votes,
-      floatBeside: layout.floatBeside,
+      keysTop: layout.keysTop,
       bannerBand: layout.bannerBand,
       tableCentre: layout.tableCentre,
     },
     expected: {
-      votes: {
-        right: at.width - pill.right,
-        top: voteTop(pill, chipScale(at.scale, at.width)),
-        room: pill.right - (layout.anchors.top.x + seatLabelW("centre", at.scale) / 2 + frame.pad),
-      },
-      floatBeside: { giocaTopFromBottom: at.height - buttons.gioca.y, left: frame.tableLeft, right: frame.tableRight, mirrored: false },
+      keysTop: at.height - buttons.gioca.y,
       bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
       tableCentre: { x: (frame.tableLeft + at.width - frame.tableRight) / 2, y: (frame.tableTop + at.height - frame.surplus) / 2 },
     },
@@ -99,7 +91,7 @@ describe("the table lays out where it was pinned", () => {
   }
 });
 
-describe("the overlay places stand where the score pill, GIOCA and the frame put them", () => {
+describe("the overlay places stand where GIOCA and the frame put them", () => {
   for (const c of cases()) {
     test(`${c.viewport}, ${c.insets}`, () => {
       const { actual, expected } = derived(c);

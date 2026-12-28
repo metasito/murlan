@@ -49,18 +49,24 @@ interface Strip {
  * absolutely positioned wrapper: the slot is the wrapper's `left` and the strip
  * is the pressable's width, so read alone every card reports `offsetLeft` 0.
  * The fan's tilt and spread are transforms on top of that, which is exactly the
- * part a press does not see.
+ * part a press does not see; the wrapper's scale is the size the hand is held at.
  */
 async function strips(page: Page): Promise<Strip[]> {
   const measured = await page.locator(HAND_CARDS).evaluateAll((els) =>
     els.map((el) => {
+      const px = (value: string) => parseFloat(value) || 0;
       let left = 0;
       let node = el as HTMLElement | null;
       while (node && node.dataset.testid !== "hand-row") {
-        left += node.offsetLeft;
+        // `offsetLeft` rounds, and two roundings pass the tolerance.
+        left += px(getComputedStyle(node).left) || node.offsetLeft;
         node = node.offsetParent as HTMLElement | null;
       }
-      return { label: el.getAttribute("aria-label") ?? "", left, width: (el as HTMLElement).offsetWidth };
+      const card = el.closest<HTMLElement>('[data-testid^="hand-card-"]')!;
+      const m = new DOMMatrixReadOnly(getComputedStyle(card).transform);
+      const by = Math.hypot(m.a, m.b);
+      left += (px(getComputedStyle(card).width) * (1 - by)) / 2;
+      return { label: el.getAttribute("aria-label") ?? "", left, width: px(getComputedStyle(el).width) * by };
     })
   );
   return measured.sort((a, b) => a.left - b.left);
@@ -79,7 +85,6 @@ function expected(n: number, onTurn: boolean): { left: number; width: number }[]
     size: handCardSize(scale, onTurn, false),
     roomW: frame.handRoomW,
     availW: frame.handAvailW,
-    bottomPad: frame.bottomPad,
     ceiling: Infinity,
   });
   return strips.lefts.map((left, i) => ({ left, width: strips.widths[i] }));

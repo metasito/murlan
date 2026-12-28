@@ -21,6 +21,7 @@ const notClient: Record<string, string> = {
   scripts: "build and CI scripts",
   tools: "build and CI scripts",
   docs: "research scripts, never bundled",
+  "entry.ts": "the bundle's entry, which only loads others",
   "drizzle.config.ts": "the schema tool's config",
   node_modules: "installed packages",
   dist: "build output",
@@ -104,7 +105,7 @@ test("fetch, getApiUrl and requestOf appear only as calls, each one named here",
   const { calls, strays } = scan();
   assert.deepEqual(strays, []);
   assert.deepEqual(calls.sort(), [
-    "app/(online)/room.tsx: getApiUrl()",
+    "components/screens/WaitingRoomScreen.tsx: getApiUrl()",
     "context/AuthContext.tsx: fetch(url)",
     'context/AuthContext.tsx: requestOf("GET auth/me")',
     "lib/device/audioEngine.web.ts: fetch(file as unknown as string)",

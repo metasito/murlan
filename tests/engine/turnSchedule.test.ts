@@ -3,6 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { applyMove, buildCombination, createDeck, startRound, TURN_TIMEOUT_MS, type GameState } from "../../lib/game/gameEngine.ts";
 import { BOT_THINK_MS, isOfflineClock, OFFLINE_CLOCKS, offlineTurnSeconds, playingOut, turnSchedule, type Gate, type TableKind, type TurnAction } from "../../lib/game/turnSchedule.ts";
+import { flightEndMs } from "../../components/flightPose.ts";
+import { Motion } from "../../lib/tokens.ts";
 import { aThreePlayed } from "../support/game.ts";
 
 const SEATS = [0, 1, 2, 3].map((i) => ({ name: `S${i}`, type: "human" as const, id: `player_${i}` }));
@@ -71,17 +73,17 @@ interface Row {
   think: boolean;
 }
 
-const row = (name: string, state: () => GameState, action: TurnAction, bot: Gate[], human: Gate[], offlineTimed: boolean, thinks = true): Row[] =>
+const row = (name: string, state: () => GameState, action: TurnAction, bot: Gate[], human: Gate[], offlineTimed: boolean, passedByHand: Gate[] = ["handoff"], thinks = true): Row[] =>
   (["online", "offline"] as const).flatMap((table) => [
     { name, state, table, bot: true, action, gates: bot, timed: false, think: thinks },
-    { name, state, table, bot: false, action, gates: table === "offline" ? ["handoff", ...human] : human, timed: table === "online" || offlineTimed, think: false },
+    { name, state, table, bot: false, action, gates: table === "offline" ? [...passedByHand, ...human] : human, timed: table === "online" || offlineTimed, think: false },
   ]);
 
 const ROWS: Row[] = [
   ...row("deal, the opening card leads", dealt, "lead", ["deal"], ["opening"], false),
-  ...row("play", played, "follow", [], [], true),
-  ...row("pass closing the trick", passedClosingTrick, "lead", [], [], false),
-  ...row("pass inside the trick", passedInTrick, "follow", [], [], true),
+  ...row("play", played, "follow", [], [], true, ["show", "handoff"]),
+  ...row("pass closing the trick", passedClosingTrick, "lead", [], [], false, ["show", "handoff"]),
+  ...row("pass inside the trick", passedInTrick, "follow", [], [], true, ["show", "handoff"]),
   ...row("giveback, the opener leads", gaveBack, "lead", ["ceremony"], ["opening"], false),
   ...row("deal into an open exchange, the winner gives", () => exchangeDealt(false), "give", ["deal", "receive"], [], false),
   ...row("deal holding both Jokers", () => exchangeDealt(true), "lead", ["deal", "ceremony"], ["opening"], false),
@@ -106,7 +108,7 @@ test("a device is handed over only between humans who share it", () => {
   const human = (...seats: number[]) => turnSchedule(table, "offline", (seat) => !seats.includes(seat), "standard");
   const onMove = table.currentTurnIndex;
   assert.deepEqual(human(onMove)?.gates, []);
-  assert.deepEqual(human(onMove, (onMove + 1) % SEATS.length)?.gates, ["handoff"]);
+  assert.deepEqual(human(onMove, (onMove + 1) % SEATS.length)?.gates, ["show", "handoff"]);
   assert.equal(human((onMove + 1) % SEATS.length, (onMove + 2) % SEATS.length)?.gates.includes("handoff"), false);
 });
 
@@ -202,19 +204,35 @@ test("a round is still being played out at its last card, and the next deal is n
   assert.equal(playingOut(dealt(), "offline", humans(0)), false);
 });
 
-test("a trick's winner, a bomb, a royal straight and an emptied hand are given longer than an ordinary move", () => {
+test("a trick's winner and an emptied hand are given longer than an ordinary move", () => {
   const out = handsEmptied(botAnswers(), 0);
   const ordinary = pace(out, humans(0)).thinkMs;
-  const cards = (test: (c: GameState["players"][number]["hand"][number]) => boolean) => createDeck().filter(test);
-  const over = (hand: ReturnType<typeof createDeck>) => ({ ...out, lastPlayedCombination: buildCombination(hand) });
   const moments = {
     closed: { ...out, lastPlayedCombination: null, lastMove: { ...PASSED, closedTrick: true } },
-    bomb: over(cards((c) => c.rank === "9")),
-    royal: over(cards((c) => c.suit === "hearts" && ["5", "6", "7", "8", "9"].includes(c.rank))),
     emptied: handsEmptied(out, 2),
   };
   for (const [what, state] of Object.entries(moments)) {
     const { thinkMs } = pace(state, humans(0));
     assert.ok(thinkMs >= 1.5 * ordinary && thinkMs < BOT_THINK_MS, `${what}: ${thinkMs} ms against ${ordinary}`);
+  }
+});
+
+test("after a bomb or a royal straight a bot acts only once the word on it has cleared, at every table and pace, and a human's turn waits for nothing", () => {
+  const hearts = createDeck().filter((c) => c.suit === "hearts");
+  const named = { bomb: createDeck().filter((c) => c.rank === "9"), royal: hearts.slice(0, 5), "longest royal": hearts };
+  for (const [what, cards] of Object.entries(named)) {
+    const follow = { ...botAnswers(), lastPlayedCombination: buildCombination(cards) };
+    const cleared = flightEndMs(cards.length, false, true) + Motion.landing.word.end;
+    for (const table of ["online", "offline"] as const) {
+      const { gates, thinkMs } = pace(follow, humans(0), table);
+      assert.deepEqual(gates, []);
+      assert.ok(thinkMs >= cleared, `${what}, ${table}: ${thinkMs} ms, and its word is gone at ${cleared}`);
+      assert.deepEqual(pace({ ...follow, lastMove: PASSED }, humans(0), table).thinkMs, BOT_THINK_MS, "the pass after it is an ordinary move");
+    }
+    const quick = pace(handsEmptied(follow, 0), humans(0));
+    assert.deepEqual(quick.gates, ["landing"]);
+    assert.ok(quick.thinkMs >= Motion.landing.word.end && quick.thinkMs < 2 * BOT_THINK_MS, `${what}, played out: ${quick.thinkMs} ms from its landing`);
+    const human = turnSchedule(follow, "offline", humans(1), "standard");
+    assert.deepEqual([human?.gates, human?.timed, human?.thinkMs], [[], true, 0]);
   }
 });

@@ -29,7 +29,7 @@ export async function sweepSizes(page: Page, where: string, allow: string[] = []
       if (el.getAttribute("aria-disabled") === "true") continue;
       // A control nested inside another is part of that control's target.
       if (el.parentElement?.closest('button, [role="button"]')) continue;
-      // A hand card's target is the strip it wins along the row, which tests/e2e/helpers/handFit.ts
+      // A hand card's target is the strip it wins along the row, which tests/e2e/handFit.spec.ts
       // measures with elementFromPoint: its pressable's own box overlaps its neighbours'.
       if (el.closest('[data-testid^="hand-card-"]')) continue;
       const r = el.getBoundingClientRect();

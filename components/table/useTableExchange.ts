@@ -33,9 +33,11 @@ export interface TableExchange {
   exchangeLoserName: string;
   choiceOpen: boolean;
   exchangeChip: string | null;
+  /** What a reader hears of the exchange, words drawn or not. */
+  exchangeSpoken: string | null;
   /** The winner's ask, which stands above the hand rather than in the chip. */
   exchangePrompt: string | null;
-  /** What the last-played pill says while a traded card rests, or the winner has nothing to give back. */
+  /** What the slab says while a traded card rests, or the winner has nothing to give back. */
   pillNote: PillNote | null;
 }
 
@@ -66,7 +68,8 @@ export function useTableExchange(input: {
   if (!!shownExchange !== exchangeSeq.open) setExchangeSeq({ open: !!shownExchange, seq: exchangeSeq.seq + (shownExchange ? 1 : 0) });
   const exchangeId = shownExchange ? `${exchangeSeq.seq}:${exchangeKey(shownExchange)}` : "";
   const [reported, setReported] = useState<ExchangeStages>({ key: "", ...NO_STAGES });
-  const stages: ExchangeStages = shownExchange && reported.key === exchangeId ? reported : { key: exchangeId, ...NO_STAGES };
+  const told = shownExchange !== null && reported.key === exchangeId;
+  const stages = useMemo<ExchangeStages>(() => (told ? reported : { key: exchangeId, ...NO_STAGES }), [told, reported, exchangeId]);
   const choiceReady = reported.key === exchangeId && reported.ready;
   const onExchangeStage = useCallback((key: string, leg: LegName, stage: LegStage) => {
     setReported((s) => ({ ...(s.key === key ? s : { key, ...NO_STAGES }), [leg]: stage }));
@@ -107,6 +110,7 @@ export function useTableExchange(input: {
     exchangeLoserName: exchange.loser?.name ?? "",
     choiceOpen: exchange.open && stages.ready,
     exchangeChip: notes.chip,
+    exchangeSpoken: notes.spoken,
     pillNote: notes.pillNote,
     exchangePrompt: notes.prompt,
   };

@@ -76,6 +76,8 @@ describe("the offline exchange overlay's E2E hold", () => {
         ".github/workflows/ios-app-cache.yml",
         ".github/workflows/ios.yml",
         ".github/workflows/maestro.yml",
+        // debug-ios, whose app never leaves its runner.
+        ".github/workflows/render-spike.yml",
         "scripts/e2e-server.mjs",
       ],
       `EXPO_PUBLIC_E2E_FAST zeroes every bot/result delay app/game.tsx has, not only the ` +

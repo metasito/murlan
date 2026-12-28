@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
-import { act } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -88,14 +88,15 @@ describe('the hand is not rebuilt by a render that changes nothing about it', ()
     expect(mockCardRenders.n).toBe(1);
   });
 
-  // The reason GameTable stabilizes handleCardPress with useCallback: a fresh
-  // arrow per render defeats every comparator below it.
-  it('a new onActivate reference rebuilds every card', async () => {
+  it('a new onActivate reference draws no card again, and is the one a card then calls', async () => {
     const r = await mount(view(hand(), noop));
     mockCardRenders.n = 0;
 
-    await r.rerender(view(hand(), () => {}));
-    expect(mockCardRenders.n).toBe(RANKS.length);
+    const next = jest.fn();
+    await r.rerender(view(hand(), next));
+    expect(mockCardRenders.n).toBe(0);
+    await fireEvent(within(screen.getByTestId('hand-card-5_spades')).getByRole('button'), 'accessibilityAction', { nativeEvent: { actionName: 'activate' } });
+    expect(next).toHaveBeenCalledWith('5_spades');
   });
 });
 
@@ -174,12 +175,16 @@ describe('cardItemPropsEqual compares every prop it is given', () => {
     onActivate: [fn, () => {}],
     shown: [{ value: [] }, { value: [] }],
     pressed: [{ value: null }, { value: null }],
+    pressAt: [{ value: 0 }, { value: 0 }],
+    carry: [{ by: fn }, { by: fn }],
+    held: [null, { order: 0, out: true, armed: undefined }],
     disabled: [false, true],
     zIndex: [0, 10],
     faceDown: [false, true],
     giveable: [false, true],
     hint: ['give this card', 'play this card'],
     isStartCard: [false, true],
+    opens: [false, true],
     a11yActions: [[{ name: 'left' }], [{ name: 'right' }]],
     onMove: [fn, () => {}],
     onDrawn: [fn, () => {}],
@@ -187,9 +192,16 @@ describe('cardItemPropsEqual compares every prop it is given', () => {
     marked: [false, true],
     nudge: [0, 1],
     hidden: [{ value: [] }, { value: [] }],
+    rejectX: [{ value: 0 }, { value: 0 }],
     rects: [{ place: { x: 0 } }, { place: { x: 0 } }],
     lift: [16, 12],
+    tail: [0, 12],
+    unlit: [false, true],
     tabStop: [false, true],
+    waitMs: [null, 16],
+    gapNth: [0, 1],
+    holds: [false, true],
+    turns: [undefined, { value: 0 }],
   };
   const equal = cardItemPropsEqual as (a: object, b: object) => boolean;
   const base = Object.fromEntries(keys.map((k) => [k, PAIRS[k]?.[0]]));

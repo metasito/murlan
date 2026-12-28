@@ -8,8 +8,8 @@
 // underneath it. So the property to pin is not a duration — it is that the
 // table having moved on is enough, on its own, to take the announcement away.
 import { describe, it, expect, beforeEach } from '@jest/globals';
-import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import React, { useEffect } from 'react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -19,7 +19,10 @@ const WINDOW = { width: 844, height: 390, scale: 2, fontScale: 1 };
 import { GameTable } from '@/components/GameTable';
 import type { TurnTimerConfig } from '@/components/turnTimerUi';
 import { t, tn } from '@/lib/i18n';
+import { NotificationProvider, useNotification, type NotificationCommands } from '@/context/NotificationContext';
 import { RANK_SLOTS, type Card, type GameState, type Player } from '@/lib/game/gameEngine';
+import { cardSpokenName } from '@/lib/cardNames';
+import { activate } from './tapHelpers';
 import { setMotion, setWindow } from './harness/env';
 
 const INSETS = { top: 0, left: 47, right: 0, bottom: 21 };
@@ -65,13 +68,14 @@ const midRound = (currentTurnIndex: number) => state(currentTurnIndex, 1);
 
 const noop = () => {};
 
-function table(gameState: GameState, opts: { viewerSeat?: number; turnTimer?: TurnTimerConfig } = {}) {
+function table(gameState: GameState, opts: { viewerSeat?: number; turnTimer?: TurnTimerConfig; exchangeTold?: boolean } = {}) {
   return (
     <SafeAreaProvider initialMetrics={METRICS}>
       <GameTable
         gameState={gameState}
         viewerSeat={opts.viewerSeat ?? 0}
         turnTimer={opts.turnTimer}
+        exchangeAnnouncement={opts.exchangeTold === undefined ? undefined : { visible: opts.exchangeTold, data: null, onDismiss: noop }}
         onPlay={noop}
         onPass={noop}
         onQuit={noop}
@@ -80,18 +84,6 @@ function table(gameState: GameState, opts: { viewerSeat?: number; turnTimer?: Tu
     </SafeAreaProvider>
   );
 }
-
-/**
- * The stacking this node inherits: its own `zIndex`, or the nearest ancestor's.
- * A leaf carries none of its own, and what decides whether it is covered is the
- * positioned box it sits in.
- */
-const zIndexAbove = (node: { parent: unknown; props: { style?: unknown } } | null): number => {
-  if (!node) return 0;
-  const own = (StyleSheet.flatten(node.props?.style as Parameters<typeof StyleSheet.flatten>[0]) as Record<string, number> | undefined)?.zIndex;
-  if (typeof own === 'number') return own;
-  return zIndexAbove(node.parent as Parameters<typeof zIndexAbove>[0]);
-};
 
 /** True when this node is withdrawn from the accessibility tree on either platform. */
 const withdrawn = (props: Record<string, unknown>) =>
@@ -175,6 +167,29 @@ describe('the round-opening announcement', () => {
     await view.unmount();
   });
 
+  // The hand answers while the exchange is still being told. A gate that came up then took the
+  // release of the finger already down on GIOCA, and the play was never sent.
+  it('does not come up over a card the viewer has already chosen', async () => {
+    const viewer = { viewerSeat: OPENER };
+    const view = await render(table(state(OPENER), { ...viewer, exchangeTold: true }));
+    const chosen = screen.getAllByLabelText(cardSpokenName(card('any'), t))[0]!;
+    await act(async () => { await activate(chosen); });
+
+    await view.rerender(table(state(OPENER), { ...viewer, exchangeTold: false }));
+    expect(screen.queryByTestId('start-reason-gate', { includeHiddenElements: true })).toBeNull();
+
+    await view.unmount();
+  });
+
+  it('comes up after the exchange over a hand nobody has touched', async () => {
+    const viewer = { viewerSeat: OPENER };
+    const view = await render(table(state(OPENER), { ...viewer, exchangeTold: true }));
+    await view.rerender(table(state(OPENER), { ...viewer, exchangeTold: false }));
+    expect(screen.getByTestId('start-reason-gate', { includeHiddenElements: true })).toBeTruthy();
+
+    await view.unmount();
+  });
+
   // Withdrawing the table from the reader is half of it; the other half is
   // covering it, and only the gate's own box says whether it does. A layer that
   // paints under the table gates nothing — every card and both buttons stay
@@ -232,7 +247,7 @@ describe('the round-opening announcement', () => {
     const view = await render(table(state(OPENER), { viewerSeat: OPENER, turnTimer: serverClock }));
 
     expect(screen.getByTestId('start-reason-gate', { includeHiddenElements: true })).toBeTruthy();
-    const clock = screen.getByText(String(serverClock.seconds), { includeHiddenElements: true });
+    const clock = screen.getByTestId('key-clock', { includeHiddenElements: true });
     // Reachable, not merely rendered: the default query excludes anything an
     // ancestor has withdrawn, which is what the hold does to the rest of the
     // table. The digit is withdrawn by design, so the reader's stop is the name.
@@ -242,38 +257,34 @@ describe('the round-opening announcement', () => {
       )
     ).toBeTruthy();
 
-    const gateZ = Number(
-      (
-        StyleSheet.flatten(
-          screen.getByTestId('start-reason-gate', { includeHiddenElements: true }).props.style
-        ) as Record<string, number>
-      ).zIndex
-    );
-    expect(zIndexAbove(clock)).toBeGreaterThan(gateZ);
+    const gate = screen.getByTestId('start-reason-gate', { includeHiddenElements: true });
+    expect(clock).toBeTruthy();
+    expect(StyleSheet.flatten(gate.props.style).backgroundColor).toBeUndefined();
+    expect(gate.children).toHaveLength(0);
 
     await view.unmount();
   });
 
-  it('is one panel while the gate holds and the start card is due, and stays until the first play', async () => {
+  it('is one sentence while the gate holds and the start card is due, and stays until the first play', async () => {
     const dealt: GameState = {
       ...state(OPENER),
       openingCard: card(`3_${OPENER}`),
       startReason: { type: 'start_card', card: card(`3_${OPENER}`), playerIdx: OPENER },
     };
-    const plates = () => screen.queryAllByTestId('notice-whoStarts', { includeHiddenElements: true });
+    const said = () => screen.queryAllByTestId('who-starts', { includeHiddenElements: true });
     const view = await render(table(dealt));
 
     expect(screen.getByTestId('start-reason-gate', { includeHiddenElements: true })).toBeTruthy();
-    expect(plates()).toHaveLength(1);
+    expect(said()).toHaveLength(1);
     expect(screen.getAllByRole('alert')).toHaveLength(1);
 
     await fireEvent.press(screen.getByTestId('start-reason-gate', { includeHiddenElements: true }));
     expect(screen.queryByTestId('start-reason-gate', { includeHiddenElements: true })).toBeNull();
-    expect(plates()).toHaveLength(1);
+    expect(said()).toHaveLength(1);
     expect(screen.getAllByRole('alert')).toHaveLength(1);
 
     await view.rerender(table({ ...midRound(OPENER + 1), openingCard: null }));
-    expect(plates()).toHaveLength(0);
+    await waitFor(() => expect(said()).toHaveLength(0));
 
     await view.unmount();
   });
@@ -298,6 +309,35 @@ describe('the round-opening announcement', () => {
     expect(screen.getByTestId('game-table')).toBeTruthy();
     expect(screen.getByTestId('control-rail')).toBeTruthy();
 
+    await view.unmount();
+  });
+
+  it.each([
+    ['the seat that lost the last round', { type: 'lost_round', playerIdx: OPENER } as const, 0, ['P1', ' starts', t('gameShared.opensAfterLoss')]],
+    ['the viewer, who won it with no exchange', { type: 'won_no_exchange', playerIdx: OPENER } as const, OPENER, [t('gameShared.opensYou'), t('gameShared.opensAfterWin')]],
+  ])('says on the cloth who opens and why: %s', async (_, startReason, viewerSeat, words) => {
+    const view = await render(table({ ...state(OPENER), startReason }, { viewerSeat }));
+    const said = within(screen.getByTestId('who-starts', { includeHiddenElements: true }));
+    for (const word of words) expect(said.getByText(word, { includeHiddenElements: true, normalizer: (words) => words })).toBeTruthy();
+    await view.unmount();
+  });
+
+  it('makes way at once for a note, which stands in its place', async () => {
+    let show: NotificationCommands['showNotification'] = noop;
+    function Shows() {
+      const { showNotification } = useNotification();
+      useEffect(() => {
+        show = showNotification;
+      }, [showNotification]);
+      return null;
+    }
+    const view = await render(<NotificationProvider><Shows />{table({ ...state(OPENER), openingCard: card(`3_${OPENER}`) })}</NotificationProvider>);
+    await fireEvent.press(screen.getByTestId('start-reason-gate', { includeHiddenElements: true }));
+    const said = () => screen.queryAllByTestId('who-starts', { includeHiddenElements: true });
+    expect(said()).toHaveLength(1);
+    await act(async () => show({ type: 'game_info', title: '', message: 'P2 left' }));
+    expect(screen.getAllByText('P2 left', { includeHiddenElements: true }).length).toBeGreaterThan(0);
+    await waitFor(() => expect(said()).toHaveLength(0));
     await view.unmount();
   });
 

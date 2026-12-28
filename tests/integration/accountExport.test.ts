@@ -34,8 +34,8 @@ describe("a player's data export", { skip: hasDatabase() ? false : skipMessage()
       );
       await server.query(`INSERT INTO events (user_id, name, context) VALUES ($1, 'lobby.entered', '{}')`, [userId]);
       await server.query(`INSERT INTO bug_reports (user_id, description) VALUES ($1, $2)`, [userId, `report by ${userId}`]);
-      await server.query(`INSERT INTO client_errors (user_id, message) VALUES ($1, $2)`, [userId, `crash of ${userId}`]);
-      await server.query(`INSERT INTO push_tokens (token, user_id, platform) VALUES ($1, $2, 'ios')`, [`ExponentPushToken[${userId}]`, userId]);
+      await server.query(`INSERT INTO client_errors (user_id, message, fingerprint) VALUES ($1, $2, md5($2))`, [userId, `crash of ${userId}`]);
+      await server.query(`INSERT INTO push_tokens (token, user_id, platform, locale) VALUES ($1, $2, 'ios', 'en')`, [`ExponentPushToken[${userId}]`, userId]);
       await server.query(`INSERT INTO user_achievements (user_id, achievement_id) VALUES ($1, 'first_win')`, [userId]);
     }
     const seats: ReplaySeat[] = [

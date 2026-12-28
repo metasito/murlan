@@ -4,7 +4,7 @@ import { isOneWay } from "./sharedGameFlow.ts";
 export type TableKind = "online" | "offline";
 
 /** What the table shows before the seat on move may act, in the order it shows them. */
-export const GATES = ["landing", "handoff", "deal", "receive", "ceremony", "oneWay", "opening"] as const;
+export const GATES = ["landing", "show", "handoff", "deal", "receive", "ceremony", "oneWay", "opening"] as const;
 export type Gate = (typeof GATES)[number];
 
 export type TurnAction = "give" | "lead" | "follow";
@@ -37,8 +37,8 @@ export function underDeadline(table: TableKind, action: TurnAction, bot: boolean
 
 export const BOT_THINK_MS = 1200;
 
-/** A bot's think while the round is `playingOut`, by what it follows; `moment` is a bomb, a royal straight or a hand emptied. */
-export const PLAYING_OUT_THINK_MS = { play: 200, pass: 200, trickClosed: 450, moment: 700 } as const;
+/** A bot's think while the round is `playingOut`, by what it follows; `moment` is a hand emptied. */
+export const PLAYING_OUT_THINK_MS = { play: 100, pass: 100, trickClosed: 450, moment: 500 } as const;
 
 /** docs/GAME-RULES.md § Decisions, "The turn clock": the offline player's own choice of how long the turns `TURN_POLICY` times there run. */
 export const OFFLINE_CLOCKS = ["standard", "relaxed", "off"] as const;
@@ -58,11 +58,6 @@ export function isOfflineClock(v: unknown): v is OfflineClock {
 export function offlineTurnSeconds(clock: OfflineClock): number | null {
   const ms = OFFLINE_TURN_MS[clock];
   return ms === null ? null : ms / 1000;
-}
-
-/** The longest any timed turn runs, at either table and on any offline clock. */
-export function longestTurnSeconds(): number {
-  return Math.max(TURN_TIMEOUT_MS, ...Object.values(OFFLINE_TURN_MS).map((ms) => ms ?? 0)) / 1000;
 }
 
 /** docs/GAME-RULES.md § Decisions, "The turn clock": whether the table's open menu holds the seat on move. */
@@ -99,15 +94,29 @@ export function playingOut(state: GameState, table: TableKind, isBot: (seat: num
   return table === "offline" && humans.length > 0 && humans.every((p) => p.hand.length === 0);
 }
 
-function playingOutThinkMs({ lastMove, lastPlayedCombination, players }: GameState): number {
+type Moved = Pick<GameState, "players" | "lastMove" | "lastPlayedCombination">;
+
+function playingOutThinkMs({ lastMove, players }: Moved): number {
   if (lastMove.kind === "pass") return PLAYING_OUT_THINK_MS[lastMove.closedTrick ? "trickClosed" : "pass"];
   const emptied = "seat" in lastMove && players[lastMove.seat]?.hand.length === 0;
-  return PLAYING_OUT_THINK_MS[emptied || (lastPlayedCombination && isBombOrRoyal(lastPlayedCombination)) ? "moment" : "play"];
+  return PLAYING_OUT_THINK_MS[emptied ? "moment" : "play"];
 }
+
+/** A bomb or a royal straight costs the bot after it one more `BOT_THINK_MS` at either pace: the table's word on it clears within that (tests/engine/turnSchedule.test.ts). */
+function botThinkMs(state: Moved, quick: boolean): number {
+  const { lastMove, lastPlayedCombination } = state;
+  const named = lastMove.kind === "play" && lastPlayedCombination !== null && isBombOrRoyal(lastPlayedCombination);
+  return (quick ? playingOutThinkMs(state) : BOT_THINK_MS) + (named ? BOT_THINK_MS : 0);
+}
+
+/** How long a turn met by the viewer's standing pass is left on the table before it passes: a bot's beat, so the table keeps its pace. */
+export const standingPassMs = (state: Moved): number => botThinkMs(state, false);
 
 function humanGates(state: GameState, table: TableKind, isBot: (seat: number) => boolean): readonly Gate[] {
   const opening: readonly Gate[] = openingIsPending(state) ? ["opening"] : NO_GATES;
-  return table === "offline" && deviceIsShared(state, isBot) ? ["handoff", ...opening] : opening;
+  if (table === "online" || !deviceIsShared(state, isBot)) return opening;
+  const { kind } = state.lastMove;
+  return [...(kind === "play" || kind === "pass" ? (["show"] as const) : NO_GATES), "handoff", ...opening];
 }
 
 function tableGates(state: GameState, quick: boolean): readonly Gate[] {
@@ -134,7 +143,7 @@ export function turnAction(facts: { exchangeOpen: boolean; leading: boolean }): 
 /**
  * Who acts next, after which gates, and whether against a deadline; null once the round is over.
  * A human's gates are the opening notice, which its own client holds out of the server's sight, and,
- * where several humans share one device, that device reaching the seat; every other gate runs inside
+ * where several humans share one device, the last move shown to its end and that device reaching the seat; every other gate runs inside
  * the human's own window. `offlineClock` is the offline
  * player's setting, which an offline caller must name.
  */
@@ -153,7 +162,7 @@ export function turnSchedule(state: GameState, table: TableKind, isBot: (seat: n
     action,
     gates: bot ? tableGates(state, quick) : humanGates(state, table, isBot),
     timed: underDeadline(table, action, bot) && (table === "online" || (offlineClock !== undefined && offlineTurnSeconds(offlineClock) !== null)),
-    thinkMs: bot && policy.thinks ? (quick ? playingOutThinkMs(state) : BOT_THINK_MS) : 0,
+    thinkMs: bot && policy.thinks ? botThinkMs(state, quick) : 0,
     menuHolds: MENU_HOLDS[table],
   };
 }

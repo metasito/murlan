@@ -1,4 +1,6 @@
 # An allowlist, so a new file, a dump or a credential is never sent to the build by default.
+# Runtime + build inputs only: no tests/, tools/, docs/ (except the served legal pages),
+# .claude/, or tooling scripts beyond those the image build runs.
 *
 !package.json
 !package-lock.json
@@ -6,6 +8,7 @@
 !babel.config.js
 !metro.config.js
 !tsconfig.json
+!entry.ts
 !patches
 !app
 !assets
@@ -16,12 +19,31 @@
 !modules
 !plugins
 !public
-!scripts
 !server
 !shared
 !deploy/runtime.json
 !docs/PRIVACY.md
 !docs/TERMS.md
+!scripts
+scripts/*
+!scripts/postinstall.mjs
+!scripts/assertNotE2EFast.js
+!scripts/moveSourceMaps.mjs
+!scripts/precompressDist.mjs
+!scripts/assemble-server.mjs
+!scripts/lib
+scripts/lib/*
+!scripts/lib/entry.mjs
+!scripts/metro
+scripts/metro/*
+!scripts/metro/minify.js
+!scripts/metro/webExport.js
+!scripts/metro/workletsVersionOk.js
+!scripts/metro/ionicons.glyphs.json
+!scripts/metro/rnwLeftOut.js
+!scripts/metro/rnwStillAnimated.js
+!scripts/metro/routerHead.js
+**/CLAUDE.md
 **/node_modules
 **/.DS_Store
 **/.env*

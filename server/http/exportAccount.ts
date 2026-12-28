@@ -75,7 +75,7 @@ async function inviteRows(userId: string): Promise<Rows> {
 
 function seatRows(userId: string): Promise<Rows> {
   return db()
-    .select({ roomCode: rooms.code, seatIndex: roomPlayers.seatIndex, team: roomPlayers.team })
+    .select({ roomCode: rooms.code, seatIndex: roomPlayers.seatIndex })
     .from(roomPlayers)
     .innerJoin(rooms, eq(rooms.id, roomPlayers.roomId))
     .where(eq(roomPlayers.userId, userId));

@@ -1,9 +1,15 @@
 import type { GameState } from "@/lib/game/gameEngine";
-import type { LampSide } from "./lampLegibility";
+import type { ProofProps } from "./surface/model";
 
 export interface BenchContext {
   params: Record<string, string | undefined>;
-  showTable(state: GameState | null): Promise<void>;
+  /** `points` sets the match a round's ending pays into: with it the table raises the podium. `dealt` shows it as the game does a next round, in a transition. */
+  showTable(state: GameState | null, points?: Record<string, number>, dealt?: boolean): Promise<void>;
+  showProof?(shot: ProofShot | null): Promise<void>;
+  /** `ScreenPace` over the table. */
+  showPace?(on: boolean): void;
+  /** What the bench page shows as this scenario's result. */
+  report?(text: string): void;
   sleep(ms: number): Promise<void>;
   /** Null while the app stayed in front; after it left, waits for it to be back and clears the interruption, so a scenario that pauses and goes on is not recorded as cut. */
   awaitForeground?(): Promise<boolean>;
@@ -11,13 +17,13 @@ export interface BenchContext {
   frames(on: boolean, until?: number): void;
   /** Arming resolves once the frame loop is running. */
   armFrames(on: boolean): Promise<void>;
-  /** Each seat's mean linear luminance round its ring, in one snapshot of the felt on screen; throws when there is none. */
-  feltSample(): Promise<Readonly<Record<LampSide, number>>>;
   /** Each notice kind's gallery fixtures, by name. */
   gallery: Readonly<Record<string, readonly string[]>>;
   /** One gallery fixture mounted over the table, or none. */
   showNotice(shot: NoticeShot | null): void;
 }
+
+export type ProofShot = Pick<ProofProps, "way" | "scene">;
 
 export type NoticeShot = { kind: string; fixture: number };
 

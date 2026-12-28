@@ -12,7 +12,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({
-  router: { replace: (...args: unknown[]) => mockReplace(...args), push: jest.fn(), back: jest.fn() },
+  router: { replace: (...args: unknown[]) => mockReplace(...args), push: jest.fn(), back: jest.fn(), canGoBack: () => false },
   useLocalSearchParams: () => ({}),
 }));
 
@@ -74,6 +74,17 @@ describe('registering signs this device in', () => {
     view.unmount();
   });
 
+  it('puts the code it asks for on the first key, and the way on after it', async () => {
+    const view = await mount();
+    await fillAndSubmitRegister();
+    await waitFor(() => expect(screen.getByText(locale['auth.checkEmailTitle'], { includeHiddenElements: true })).toBeTruthy());
+    const keys = screen.getAllByRole('button').map((key) => key.props.accessibilityLabel);
+    const [code, on] = [keys.indexOf(locale['auth.checkEmailVerifyNow']), keys.indexOf(locale['auth.checkEmailContinue'])];
+    expect(code).toBeGreaterThanOrEqual(0);
+    expect(on).toBeGreaterThan(code);
+    view.unmount();
+  });
+
   it('continues into the app on request, not on its own', async () => {
     const view = await mount();
     await fillAndSubmitRegister();
@@ -101,7 +112,7 @@ describe('registering to an address this device did not end up signed in with', 
     await fillAndSubmitRegister();
 
     await waitFor(() => expect(screen.getByText(locale['auth.checkEmailTitle'], { includeHiddenElements: true })).toBeTruthy());
-    expect(screen.queryByText(locale['auth.unknownError'])).toBeNull();
+    expect(screen.queryByText(locale['auth.serverSilent'])).toBeNull();
     view.unmount();
   });
 
@@ -137,7 +148,7 @@ describe('a network hiccup right after registering', () => {
     const view = await mount();
     await fillAndSubmitRegister();
 
-    await waitFor(() => expect(screen.getByText(locale['auth.unknownError'])).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(locale['auth.serverSilent'])).toBeTruthy());
     expect(screen.queryByText(locale['auth.checkEmailTitle'], { includeHiddenElements: true })).toBeNull();
     expect(mockReplace).not.toHaveBeenCalled();
     await view.unmount();

@@ -79,7 +79,7 @@ const ONLINE: Record<string, string[]> = {
   ],
   useOnlineRoom: [
     "room", "entrySource", "isSpectator", "hasGame", "createRoom", "joinRoom",
-    "spectateRoom", "leaveRoom", "quickmatch", "setRoomVisibility", "startGame",
+    "spectateRoom", "leaveRoom", "toMenu", "quickmatch", "setRoomVisibility", "startGame",
     "seatElsewhere", "returnToSeat", "leaveSeatElsewhere", "dismissSeatElsewhere",
   ],
   useOnlineTable: [
@@ -88,7 +88,7 @@ const ONLINE: Record<string, string[]> = {
   ],
   useOnlineTurnClock: ["turnRemainingMs", "turnDeadlineMs"],
   useOnlineMatch: [
-    "matchState", "cumulativeScores", "placementPoints", "placementPointsCurrent", "ratingDeltas", "roundRecorded", "ratingsAfter",
+    "matchState", "cumulativeScores", "placementPoints", "placementPointsCurrent", "ratingDeltas", "roundRecorded", "ratingsAfter", "unlocked",
     "rematchVoteState", "endMatchVoteState", "voteRematch", "voteToEndMatch",
   ],
   useOnlineExchange: [
@@ -105,8 +105,8 @@ const VIA: Record<string, string> = {
 };
 
 const LOCAL: Record<string, string[]> = {
-  useLocalTable: ["gameState", "playCards", "passTurn", "runBotTurn"],
-  useLocalSession: ["setupGame", "resetGame", "hasSavedGame", "resumeGame", "restored", "bootSettled"],
+  useLocalTable: ["gameState", "restored", "playCards", "passTurn", "runBotTurn"],
+  useLocalSession: ["setupGame", "resetGame", "hasSavedGame", "resumeGame", "bootSettled"],
   useLocalMatch: ["match", "startNextRound", "startNewMatch"],
   useLocalExchange: [
     "exchangeAnnouncing", "exchangeAnnounceData", "chooseExchangeCard", "acknowledgeExchange",

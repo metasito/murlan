@@ -123,6 +123,35 @@ public final class MurlanDiagnosticsModule: Module {
 
     Function("stopMotion") { self.motion.stopAccelerometerUpdates() }
 
+    #if MURLAN_DIAGNOSTICS
+    AsyncFunction("startMeter") { () -> Void in
+      Meter.shared.start { [weak self] rows in
+        guard let self else { return }
+        self.queue.async { self.keep(rows) }
+      }
+    }.runOnQueue(.main)
+
+    AsyncFunction("stopMeter") { () -> Void in Meter.shared.stop() }.runOnQueue(.main)
+
+    AsyncFunction("countRefreshes") { (on: Bool) -> Void in Meter.shared.countRefreshes(on) }.runOnQueue(.main)
+
+    AsyncFunction("phone") { () -> [String: Any] in Meter.phone() }.runOnQueue(.main)
+
+    AsyncFunction("census") { () -> [String: Any] in Meter.census() }.runOnQueue(.main)
+
+    AsyncFunction("saveReport") { (text: String) -> Void in
+      try text.write(to: Meter.reportFile, atomically: true, encoding: .utf8)
+    }
+
+    AsyncFunction("shareReport") { () -> Bool in
+      guard FileManager.default.fileExists(atPath: Meter.reportFile.path), let screen = self.appContext?.utilities?.currentViewController() else { return false }
+      let sheet = UIActivityViewController(activityItems: [Meter.reportFile], applicationActivities: nil)
+      sheet.popoverPresentationController?.sourceView = screen.view
+      screen.present(sheet, animated: true)
+      return true
+    }.runOnQueue(.main)
+    #endif
+
     Function("drain") { () -> [[String: Any]] in
       self.queue.sync {
         let out = self.rows

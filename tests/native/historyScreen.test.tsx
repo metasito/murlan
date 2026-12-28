@@ -1,21 +1,12 @@
-// tests/native/historyScreen.test.tsx — every round the player has, a page at
-// a time. The property under test is that it pages: an endless scroll is the
-// defect #678 exists to remove, so a list with no last page would be the same
-// defect one screen along.
+// tests/native/historyScreen.test.tsx — every round the player has: who was at the table,
+// which of them can still be watched, and that the list draws more as its end comes near
+// and stops at the last one held.
 import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 
-const mockBack = jest.fn();
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
-  router: { back: mockBack, canGoBack: () => true, push: jest.fn(), replace: jest.fn() },
+  router: { back: jest.fn(), canGoBack: () => true, push: (...args: unknown[]) => mockPush(...args), replace: jest.fn() },
   useLocalSearchParams: () => ({}),
-}));
-
-const mockScrollTo = jest.fn();
-jest.mock('@/components/MenuLayout', () => ({
-  MenuLayout: ({ children, scrollRef }: { children: unknown; scrollRef?: { current: unknown } }) => {
-    if (scrollRef) scrollRef.current = { scrollTo: mockScrollTo };
-    return children;
-  },
 }));
 
 import React from 'react';
@@ -54,6 +45,14 @@ const hands = (n: number) =>
 const seats = (names: string) =>
   new RegExp(t('history.with', { names }).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 
+/** The label a watchable row carries, whatever summary it wraps. */
+const WATCH_LABEL = new RegExp(t('history.watchA11yLabel', { summary: '' }));
+
+const scrolledTo = (view: Awaited<ReturnType<typeof renderApp>>, y: number) =>
+  fireEvent.scroll(view.getByTestId('history-list'), {
+    nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 800, height: 700 }, layoutMeasurement: { width: 800, height: 200 } },
+  });
+
 /** The screen once the server has answered `answer` for the player's rounds. */
 async function show(answer: { status?: number; body?: unknown }) {
   route('GET', HISTORY, answer);
@@ -78,7 +77,7 @@ async function refreshFails() {
 }
 
 beforeEach(() => {
-  mockBack.mockClear();
+  mockPush.mockClear();
 });
 
 describe('the full history screen', () => {
@@ -86,58 +85,28 @@ describe('the full history screen', () => {
     const view = await rounds(hands(1));
     await act(async () => {});
 
-    expect(view.getByLabelText(new RegExp(`^${t('result.position2')}`))).toBeTruthy();
+    expect(view.getByLabelText(new RegExp(`^${t('result.position2')}.*${t('history.with', { names: 'Seat0' })}`))).toBeTruthy();
     await view.unmount();
   });
 
-  it('shows one page of rounds and says which page it is', async () => {
-    const view = await rounds(hands(23));
-    await act(async () => {});
-
-    expect(view.getByText(t('history.pageLabel', { page: 1, total: 3 }))).toBeTruthy();
+  it('draws the first rounds, and more of them each time the end comes near', async () => {
+    const view = await rounds(hands(30));
     expect(view.getByLabelText(seats('Seat0'))).toBeTruthy();
-    expect(view.queryByLabelText(seats('Seat10'))).toBeNull();
-    await view.unmount();
-  });
+    expect(view.queryByLabelText(seats('Seat12'))).toBeNull();
 
-  it('walks forward and back through the pages', async () => {
-    const view = await rounds(hands(23));
-    await act(async () => {});
-
-    await fireEvent.press(view.getByLabelText(t('history.nextA11yLabel')));
-    expect(view.getByText(t('history.pageLabel', { page: 2, total: 3 }))).toBeTruthy();
-    expect(view.getByLabelText(seats('Seat10'))).toBeTruthy();
-    expect(view.queryByLabelText(seats('Seat0'))).toBeNull();
-
-    await fireEvent.press(view.getByLabelText(t('history.prevA11yLabel')));
-    expect(view.getByText(t('history.pageLabel', { page: 1, total: 3 }))).toBeTruthy();
+    await scrolledTo(view, 0);
+    expect(view.queryByLabelText(seats('Seat12'))).toBeNull();
+    await scrolledTo(view, 500);
     expect(view.getByLabelText(seats('Seat0'))).toBeTruthy();
+    expect(view.getByLabelText(seats('Seat12'))).toBeTruthy();
+    expect(view.queryByLabelText(seats('Seat24'))).toBeNull();
     await view.unmount();
   });
 
-  // The last page is short, and it is the last: there is no page four to walk
-  // into, which is the whole difference from a scroll that never ends.
-  it('ends, with a final page that is not full', async () => {
-    const view = await rounds(hands(23));
-    await act(async () => {});
-
-    await fireEvent.press(view.getByLabelText(t('history.nextA11yLabel')));
-    await fireEvent.press(view.getByLabelText(t('history.nextA11yLabel')));
-    expect(view.getByText(t('history.pageLabel', { page: 3, total: 3 }))).toBeTruthy();
-    expect(view.getByLabelText(seats('Seat22'))).toBeTruthy();
-
-    await fireEvent.press(view.getByLabelText(t('history.nextA11yLabel')));
-    expect(view.getByText(t('history.pageLabel', { page: 3, total: 3 }))).toBeTruthy();
-    await view.unmount();
-  });
-
-  it('offers no paging at all when everything fits on one page', async () => {
-    const view = await rounds(hands(4));
-    await act(async () => {});
-
-    expect(view.queryByLabelText(t('history.nextA11yLabel'))).toBeNull();
-    expect(view.queryByLabelText(t('history.prevA11yLabel'))).toBeNull();
-    expect(view.getByLabelText(seats('Seat3'))).toBeTruthy();
+  it('ends with the last round held', async () => {
+    const view = await rounds(hands(14));
+    for (let i = 0; i < 3; i++) await scrolledTo(view, 500);
+    expect(view.getAllByLabelText(seats('Seat'))).toHaveLength(14);
     await view.unmount();
   });
 
@@ -146,7 +115,6 @@ describe('the full history screen', () => {
     await act(async () => {});
 
     expect(view.getByLabelText(new RegExp(t('history.emptyTitle')))).toBeTruthy();
-    expect(view.queryByLabelText(t('history.nextA11yLabel'))).toBeNull();
     await view.unmount();
   });
 });
@@ -168,20 +136,55 @@ describe('a refresh that fails over rounds already shown', () => {
     const view = await show({ status: 500 });
     await act(async () => {});
 
-    expect(view.getByText(t('history.errorTitle'))).toBeTruthy();
+    expect(view.getByLabelText(new RegExp(`^${t('history.errorTitle')}`))).toBeTruthy();
     expect(view.queryByText(t('common.refreshFailed'))).toBeNull();
     await view.unmount();
   });
 });
 
-describe('changing page', () => {
-  it('scrolls back to the top of the list', async () => {
-    const view = await rounds(hands(23));
-    await act(async () => {});
-    mockScrollTo.mockClear();
+const hand = (participants: { name: string | null; bot: boolean }[], replayId: string | null = null) => ({ ...hands(1)[0], participants, replayId });
 
-    await fireEvent.press(view.getByLabelText(t('history.nextA11yLabel')));
-    expect(mockScrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 0 }));
+describe('one round of the history', () => {
+  it('names who was at the table, bots and humans alike', async () => {
+    const view = await rounds([hand([{ name: 'Bea', bot: false }, { name: 'Luan', bot: true }])]);
+    expect(view.getByLabelText(seats('Bea, Luan'))).toBeTruthy();
+    await view.unmount();
+  });
+
+  // The bot and the deleted account are different facts, and the server sends neither
+  // sentence: it does not know the reader's language.
+  it('names a seat it cannot resolve rather than inventing one', async () => {
+    const view = await rounds([hand([{ name: null, bot: true }, { name: null, bot: false }])]);
+    expect(view.getByLabelText(seats(`${t('history.botSeat')}, ${t('history.unknownSeat')}`))).toBeTruthy();
+    await view.unmount();
+  });
+
+  it('says nothing about the table when the row carries no seats', async () => {
+    const view = await rounds([hand([])]);
+    expect(view.queryByLabelText(new RegExp(`, ${t('history.with', { names: '' })}`))).toBeNull();
+    await view.unmount();
+  });
+
+  it('offers a watchable round as one labelled control, and plays it', async () => {
+    const view = await rounds([hand([{ name: 'Bea', bot: false }], 'r1')]);
+    await fireEvent.press(view.getByLabelText(WATCH_LABEL));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/(online)/replay', params: { id: 'r1' } });
+    await view.unmount();
+  });
+
+  it('gives three long names two lines on a narrow page', async () => {
+    const view = await rounds([hand(['MaximilianoRossi22', 'BesaTheGreatOne', 'Valbona'].map((name) => ({ name, bot: false })))]);
+    const lines = () => view.getByTestId('history-names', { includeHiddenElements: true }).props.numberOfLines;
+    expect(lines()).toBe(1);
+    await setWindow({ width: 390, height: 844 });
+    expect(lines()).toBe(2);
+    await view.unmount();
+  });
+
+  it('offers nothing on a round whose replay is gone', async () => {
+    const view = await rounds([hand([{ name: 'Bea', bot: false }])]);
+    expect(view.getByLabelText(seats('Bea'))).toBeTruthy();
+    expect(view.queryByLabelText(WATCH_LABEL)).toBeNull();
     await view.unmount();
   });
 });

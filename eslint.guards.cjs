@@ -117,11 +117,9 @@ function answersPress(element, context) {
 }
 
 const SCALERS = /^(tableFontSize|mockupPx)$/;
-// The owner kept these four illustrations off the scale (#2243), each at its own site.
+// The owner kept these two illustrations off the scale (#2243), each at its own site.
 const OVERSIZED_AT = {
   replay: "components/HistoryRow.tsx",
-  globe: "app/(online)/quickmatch.tsx",
-  globeSmall: "app/(online)/quickmatch.tsx",
   rotate: "components/table/rotateOverlay.tsx",
 };
 // A size the icon scale owns: a step, a ternary of steps, a step scaled by a bare identifier (the table's scale).
@@ -247,6 +245,19 @@ function nativeEventEscapes(node) {
 /** @type {readonly Guard[]} */
 const GUARDS = [
   {
+    id: "old-safari-parses",
+    why: "Safari before 16.4 (17 for the `v` flag) refuses the whole file this is in, and the web entry is one file: every screen is blank. Write it with a capture or a replace, and a class's static block as a statement after it. What a dependency brings is scripts/bundle-budget.mjs's to find.",
+    selector: ["Literal[regex.pattern=/\\(\\?<[=!]/]", "Literal[regex.flags=/v/]", "StaticBlock"].join(", "),
+    files: CLIENT,
+    plant: { file: "components/Plant.tsx", code: [
+      "const a = /(?<=\\.) /;",
+      "const b = /(?<!x)y/g;",
+      "const c = /[a--b]/v;",
+      "class D { static { D.ready = true; } }",
+    ].join("\n"), hits: 4 },
+    spare: ["const a = /(?=\\.) (?!x)(?:y)(?<name>z)/giu;", "class D { static ready = true; }"].map((code) => ({ file: "components/Plant.tsx", code })),
+  },
+  {
     id: "no-focused-test",
     why: "A focused test makes jest skip the rest of its file and Playwright the rest of its shard, green either way: drop the `.only` (tests/e2e/playwright.config.ts forbids one on CI alone).",
     selector: [
@@ -270,10 +281,10 @@ const GUARDS = [
   },
   {
     id: "skia-image-fit",
-    why: "A Skia <Image> with no `fit` is drawn `contain`, and an <ImageShader> `none`: an image whose aspect or pixel size differs from its box is letterboxed or cropped, and only on windows shaped unlike the one it was checked on. Pass the fit by name, never through a spread or as undefined; an image laid over a design rect is `fill`, as components/table/feltCanvas.tsx draws its cloth.",
+    why: "A Skia <Image> with no `fit` is drawn `contain`, and an <ImageShader> `none`: an image whose aspect or pixel size differs from its box is letterboxed or cropped, and only on windows shaped unlike the one it was checked on. Pass the fit by name, never through a spread or as undefined; an image laid over a design rect is `fill`. The one Skia canvas is the bench's (lib/diagnostics/surface/Surface.tsx).",
     selector: 'JSXOpeningElement[name.name=/^(Image|ImageShader)$/]:has(> JSXAttribute[name.name="image"])',
     refine: (node) => !namesAttribute(node, "fit"),
-    files: DRAWN,
+    files: [...DRAWN, "lib/diagnostics/surface/**/*.tsx"],
     plant: { file: "components/Plant.tsx", code: [
       "const a = <Image image={cloth} x={0} y={0} width={w} height={h} />;",
       "const b = <Image\n  image={rail}\n  width={w}\n  height={h}\n/>;",
@@ -291,6 +302,19 @@ const GUARDS = [
       'const d = <ImageShader image={weave} fit="fill" rect={r} />;',
       "const e = <Image image={cloth} fit={fit} width={w} height={h} />;",
     ].map((code) => ({ file: "components/Plant.tsx", code })),
+  },
+  {
+    id: "scale-is-flat",
+    why: "`{ scale }` stretches a view's depth too, which iOS takes for a move in space: inside another scaled view it is drawn at one pixel a point, blurred, and on the web nothing shows. Spread `...evenly(by)` (lib/evenly.ts), or give the whole transform to `onePlane` (lib/onePlane.ts).",
+    selector: ['ArrayExpression', 'ArrayExpression > ConditionalExpression', 'ArrayExpression > LogicalExpression'].map((held) => `${held} > ObjectExpression[properties.length=1] > Property[key.name="scale"]`).join(", "),
+    refine: (node) => {
+      for (let at = node.parent; at; at = at.parent) if (at.type === "CallExpression" && /^(onePlane|flatMatrix)$/.test(at.callee.name ?? "")) return false;
+      return true;
+    },
+    files: ["{app,components,lib}/**/*.{ts,tsx}"],
+    ignores: [{ glob: "components/table/arrivalModel.ts", reason: "its turn is the `Op`s components/table/arrival.tsx hands to `onePlane`" }],
+    plant: { file: "components/Plant.tsx", code: ["const a = { transform: [{ scale: 2 }] };", "const b = [{ translateX: 1 }, { scale }];", "const c = [near ? { scale } : { translateX: 1 }];"].join("\n"), hits: 3 },
+    spare: ["const a = { transform: [{ translateX: 1 }, ...evenly(2)] };", "const b = onePlane([{ rotateY: turn }, { scale }]);", "const c = [{ scale: 2, x: 1 }];"].map((code) => ({ file: "components/Plant.tsx", code })),
   },
   {
     id: "icon-size-scale",
@@ -314,9 +338,7 @@ const GUARDS = [
     },
     files: DRAWN,
     ignores: [
-      { glob: "components/Avatar.tsx", reason: "The glyphs sit inside a circle and take a ratio of its diameter." },
       { glob: "components/table/knobGlyph.tsx", reason: "A rail knob's glyph is a ratio of its touch target, which the table's scale sizes." },
-      { glob: "components/table/medal.tsx", reason: "The trophy takes a ratio of the medal's disc." },
       { glob: "components/table/noticeIcon.tsx", reason: "NoticeIcon is a letter of its plate's run and takes the run's font size." },
     ],
     plant: { file: "components/Plant.tsx", code: [
@@ -356,7 +378,6 @@ const GUARDS = [
       'const k = <Ionicons name="play" size={IconSize.m} style={{ marginRight: 2 }} />;',
     ].map((code) => ({ file: "components/Plant.tsx", code })).concat([
       { file: "components/table/rotateOverlay.tsx", code: 'const a = <Ionicons name="phone-landscape-outline" size={IconOversized.rotate} />;' },
-      { file: "app/(online)/quickmatch.tsx", code: 'const a = <Ionicons name="earth-outline" size={wide ? IconOversized.globeSmall : IconOversized.globe} />;' },
     ]),
   },
   {
@@ -722,11 +743,11 @@ const GUARDS = [
   },
   {
     id: "field-not-random",
-    why: "The home screen's drifting cards are a fixed composition (components/homeCardField.ts), so no part of it is drawn at random.",
+    why: "The home screen's cards stand in a fixed composition (components/homeCardField.ts), so no part of it is drawn at random.",
     selector: 'CallExpression[callee.object.name="Math"][callee.property.name="random"]',
     files: ["app/index.tsx", "components/homeCardField.ts"],
     plant: { file: "app/index.tsx", code: "const x = Math.random() * 10;", hits: 1 },
-    spare: ["const x = restingPose(card).rise;", "const random = 1; const y = rng.random();"].map((code) => ({ file: "app/index.tsx", code })),
+    spare: ["const x = cardPose(field, turn).x;", "const random = 1; const y = rng.random();"].map((code) => ({ file: "app/index.tsx", code })),
   },
   {
     id: "seat-identity",
@@ -793,16 +814,16 @@ const GUARDS = [
   },
   {
     id: "landscape-only",
-    why: "Only the game table forces an orientation, through useLandscapeLock (lib/device/orientation.tsx): it is the one screen that needs the width.",
+    why: "The app is landscape, and lib/device/orientation.tsx alone holds it there: useLandscapeApp on a phone, useLandscapeLock at the table.",
     selector: "Identifier[name=/^lock\\w*Async$/]",
     files: SCREENS,
-    ignores: [{ glob: "lib/device/orientation.tsx", reason: "useLandscapeLock, which only the game table calls: the one screen that needs the width" }],
+    ignores: [{ glob: "lib/device/orientation.tsx", reason: "the one module that holds the app in landscape" }],
     plant: { file: "components/Plant.tsx", code: ["ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);", 'import { lockPlatformAsync as lockPlatform } from "expo-screen-orientation";'].join("\n"), hits: 2 },
     spare: ["ScreenOrientation.unlockAsync();", "const locked = true;", '// lockAsync\nconst s = "lockAsync";'].map((code) => ({ file: "components/Plant.tsx", code })),
   },
   {
     id: "no-portrait-lock",
-    why: "Nothing may lock the player into portrait: one held in landscape would be yanked round behind their back, and useLandscapeLock (lib/device/orientation.tsx) locks landscape alone.",
+    why: "Nothing may lock the player into portrait: the app is landscape, and lib/device/orientation.tsx locks landscape alone.",
     selector: 'MemberExpression[property.name=/^PORTRAIT/]:matches([object.name="OrientationLock"], [object.property.name="OrientationLock"])',
     files: SCREENS,
     plant: { file: "components/Plant.tsx", code: ["lockAsync(ScreenOrientation.OrientationLock.PORTRAIT);", "lockAsync(OrientationLock.PORTRAIT_UP);"].join("\n"), hits: 2 },
@@ -1137,7 +1158,7 @@ const GUARDS = [
   },
   {
     id: "repeat-through-motion",
-    why: "A repeat is lib/motion.ts's: run an endless one with `useLoop`, which never starts under reduced motion and is cancelled when it stops or its owner unmounts, and a counted one with `repeatTimes`, which never reads a count of 0 as forever.",
+    why: "A repeat is lib/motion.ts's: run an endless keyframe one with `useAmbient`, which never starts under reduced motion (extend lib/motion.ts for a value loop), and a counted one with `repeatTimes`, which never reads a count of 0 as forever.",
     selector: [
       'CallExpression[callee.name="withRepeat"]',
       'MemberExpression[property.name="withRepeat"]',
@@ -1146,7 +1167,7 @@ const GUARDS = [
       'ExportSpecifier[local.name="withRepeat"]',
     ].join(", "),
     files: SCREENS,
-    ignores: [{ glob: "lib/motion.ts", reason: "useLoop and repeatTimes, the two owners of a repeat" }],
+    ignores: [{ glob: "lib/motion.ts", reason: "repeatTimes, the owner of a repeat" }],
     plant: { file: "components/Plant.tsx", code: [
       'import { withRepeat } from "react-native-reanimated";',
       'import { withRepeat as again } from "react-native-reanimated";',
@@ -1156,7 +1177,7 @@ const GUARDS = [
       'a.value = R["withRepeat"](b, 2);',
     ].join("\n"), hits: 6 },
     spare: [
-      "useLoop(a, () => ({ cycle: b }));",
+      "const style = useAmbient(spec);",
       'a.value = R["withRepeatCount"];',
       "a.value = repeatTimes(b, beats);",
       '// withRepeat(b, -1)\nconst s = "withRepeat(b, -1)";',
@@ -1512,21 +1533,19 @@ const GUARDS = [
   },
   {
     id: "one-animation-owner",
-    why: "lib/motion.ts owns every per-frame callback and endless loop: use useDuring or useLoop from there, and a CSS animation only through it. The exemptions are pinned in tests/ui-rules/animationOwner.test.ts and only shrink.",
+    why: "lib/motion.ts owns every per-frame callback and endless loop: use useDuring or useAmbient from there, and a CSS animation only through it. The exemptions are pinned in tests/ui-rules/animationOwner.test.ts and only shrink.",
     selector: 'Identifier[name=/^(useFrameCallback|requestAnimationFrame|withRepeat|animationName)$/], Literal[value="animationName"]',
     files: CLIENT,
     ignores: [
       { glob: "lib/motion.ts", reason: "the owner" },
       { glob: "lib/e2eTrace.ts", reason: "wraps the host's requestAnimationFrame to count frames for the specs" },
       { glob: "lib/diagnostics/FrameProbe.tsx", reason: "measures the frame callback itself, so it cannot be driven by one it owns" },
-      { glob: "components/table/feltSkia.web.tsx", reason: "a one-shot, deferring the Skia probe past first paint" },
-      { glob: "components/table/feltCanvas.tsx", reason: "a one-shot, waiting two frames for the canvas to be drawn" },
     ],
     plant: [
       { file: "components/Plant.tsx", code: ["useFrameCallback(step, true);", "const id = requestAnimationFrame(tick);", "window.requestAnimationFrame(tick);", "value.set(withRepeat(1, -1));", "const style = { animationName: [] };", 'const style = { "animationName": [] };'].join("\n"), hits: 6 },
       { file: "lib/errorReporting.ts", code: "const raf = requestAnimationFrame;", hits: 1 },
     ],
-    spare: ["const wake = useDuring(step);", "cancelAnimationFrame(id);", "useLoop(glow, () => ({ cycle: 1 }));", "// useFrameCallback(step)\nconst s = 'requestAnimationFrame';"].map((code) => ({ file: "components/Plant.tsx", code })),
+    spare: ["const wake = useDuring(step);", "cancelAnimationFrame(id);", "const style = useAmbient(spec);", "// useFrameCallback(step)\nconst s = 'requestAnimationFrame';"].map((code) => ({ file: "components/Plant.tsx", code })),
   },
   {
     id: "press-feedback",
@@ -1557,6 +1576,23 @@ const GUARDS = [
     ].map((code) => ({ file: "components/Plant.tsx", code }))),
   },
   {
+    id: "press-on-the-move",
+    why: "React Native measures a Pressable where it was last laid out, not where Reanimated has since moved it, and drops the press once the finger stirs. Import Pressable from components/parts/Pressable.tsx.",
+    selector: "ImportDeclaration[source.value=\"react-native\"] > ImportSpecifier[imported.name=\"Pressable\"]",
+    files: [...DRAWN, "lib/**/*.tsx"],
+    ignores: [
+      { glob: "components/parts/Pressable.tsx", reason: "the shared piece itself" },
+      { glob: "components/CardView.tsx", reason: "has no onPress to lose: a tap on the hand is useHandDrag's gesture" },
+      { glob: "components/ErrorFallback.tsx", reason: "stands still, and imports as little as it can" },
+      { glob: "{components/{BenchScreen,CaptureHarness},lib/diagnostics/Figures}.tsx", reason: "still screens no player reaches" },
+    ],
+    plant: { file: "components/Plant.tsx", code: 'import { View, Pressable } from "react-native";\nimport { Pressable as Key } from "react-native";', hits: 2 },
+    spare: [
+      'import { Pressable } from "@/components/parts/Pressable";',
+      'import { View, type PressableProps } from "react-native";',
+    ].map((code) => ({ file: "components/Plant.tsx", code })),
+  },
+  {
     id: "box-pointer-events-need-a-sheet",
     why: "react-native-web turns `box-none` and `box-only` into CSS only in a StyleSheet.create style or the `pointerEvents` prop; in any other style the browser drops the word and keeps the last valid one. Use the prop, as components/NotificationBanner.tsx does.",
     selector: 'Property[key.name="pointerEvents"]:has(Literal[value=/^box-/]):not(CallExpression[callee.object.name="StyleSheet"][callee.property.name="create"] Property)',
@@ -1573,17 +1609,13 @@ const GUARDS = [
   },
   {
     id: "one-bake-context",
-    why: "Skia's web MakeOffscreen, and every Skia helper built on it, opens a WebGL context per surface and never closes it; past sixteen Chromium loses the oldest, which can be the table's own canvas. Bake on components/table/bakeSurface.ts, whose web twin draws every bake on one context (components/table/bakeContext.ts).",
+    why: "Skia's web MakeOffscreen, and every Skia helper built on it, opens a WebGL context per surface and never closes it; past sixteen Chromium loses the oldest, which can be the table's own canvas. Ship the picture, or draw it on a plain 2D canvas on the web as components/table/particleLayer.web.tsx does.",
     selector: [
       `MemberExpression[property.name=${OFFSCREEN_CALLS}]`,
       `ObjectPattern > Property[key.name=${OFFSCREEN_CALLS}]`,
       `ImportDeclaration[source.value=/^@shopify\\x2Freact-native-skia(\\x2F|$)/] > ImportSpecifier[imported.name=/^(drawAsImage|drawAsImageFromPicture|useTexture|usePictureAsTexture|useImageAsTexture)$/]`,
     ].join(", "),
     files: SCREENS,
-    ignores: [
-      { glob: "components/table/bakeSurface.ts", reason: "the native bake surface, one per bake as Skia makes it" },
-      { glob: "components/table/bakeContext.ts", reason: "the one WebGL context every web bake draws on" },
-    ],
     plant: [
       { file: "components/Plant.tsx", code: [
         'import { drawAsImage } from "@shopify/react-native-skia";',
@@ -1594,13 +1626,12 @@ const GUARDS = [
         "const gr = CanvasKit.MakeWebGLContext(handle);",
         "const target = CanvasKit.MakeRenderTarget(gr, 10, 10);",
       ].join("\n"), hits: 7 },
-      { file: "lib/canvaskit.ts", code: "const surface = Skia.Surface.MakeOffscreen(10, 10);", hits: 1 },
+      { file: "lib/i18n.ts", code: "const surface = Skia.Surface.MakeOffscreen(10, 10);", hits: 1 },
     ],
     spare: [
       'import { useImage } from "@shopify/react-native-skia";',
       'import { drawAsImage } from "./drawAsImage";',
       "const surface = Skia.Surface.Make(10, 10);",
-      "const surface = bakeSurface(10, 10);",
       "// Skia.Surface.MakeOffscreen\nconst s = 'MakeOffscreen';",
     ].map((code) => ({ file: "components/Plant.tsx", code })),
   },

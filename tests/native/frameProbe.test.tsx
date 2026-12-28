@@ -99,9 +99,6 @@ describe('the frame loop runs only while armed or recording', () => {
         sleep: (ms) => jest.advanceTimersByTimeAsync(ms),
         frames: (on, until) => probe.recordFrames(on, until),
         armFrames: probe.armFrames,
-        feltSample: async () => {
-          throw new Error('unused');
-        },
         gallery: {},
         showNotice: () => {},
       }).then(() => void (done = true));

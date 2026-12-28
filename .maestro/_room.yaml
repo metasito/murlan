@@ -1,0 +1,20 @@
+# From home into the room of the card named CARD and back out. A waiting card opens its room at once, unless the room
+# wants an account: that card only comes forward, and the button leads on.
+appId: "${MAESTRO_APP_ID}"
+---
+- tapOn: "${CARD}"
+- runFlow:
+    when:
+      notVisible: "Indietro"
+    commands:
+      - tapOn:
+          id: "home-hero"
+          optional: true
+- extendedWaitUntil:
+    visible: "Indietro"
+    timeout: 30000
+- tapOn: "Indietro"
+- extendedWaitUntil:
+    visible:
+      id: "home-hero"
+    timeout: 30000

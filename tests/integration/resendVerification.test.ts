@@ -20,9 +20,12 @@ describe("resend-verification", { skip: hasDatabase() ? false : skipMessage() },
   after(async () => { if (server) await server.stop(); });
 
   function resend(cookie: string) {
+    // As the client sends it (components/AccountDialogs.tsx): the locale is
+    // optional, the body is not.
     return fetch(`${server.url}/api/auth/resend-verification`, {
       method: "POST",
-      headers: { cookie },
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ locale: "en" }),
     });
   }
 

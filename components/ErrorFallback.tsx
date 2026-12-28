@@ -1,6 +1,4 @@
 import React, { useContext, useState } from "react";
-import { reloadAppAsync } from "expo";
-import { router } from "expo-router";
 import {
   StyleSheet,
   View,
@@ -13,6 +11,9 @@ import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Colors, Font, IconSize, Spacing, Radius, FontSize, TOUCH_TARGET_MIN, Layer } from "@/lib/theme";
 import { TerminalNotice } from "@/components/TerminalNotice";
+import { reloadFresh } from "@/lib/device/freshReload";
+import { WindowZoom } from "@/lib/device/orientation";
+import { goHome } from "@/lib/goHome";
 import { useTranslation } from "@/lib/i18n";
 import { a11yHidden } from "@/lib/a11y";
 import { AppModal } from "./AppModal";
@@ -35,14 +36,14 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [restarting, setRestarting] = useState(false);
   const leaveToHome = () => {
-    router.replace("/");
+    goHome();
     resetError();
   };
   const handleRestart = async () => {
     setRestarting(true);
     try {
       await leaveTable();
-      await reloadAppAsync();
+      await reloadFresh();
     } catch (restartError) {
       console.error("Failed to restart app:", restartError);
       setRestarting(false);
@@ -81,8 +82,9 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
         </Pressable>
       ) : null}
 
+      <WindowZoom page>
       <TerminalNotice
-        icon="warning-outline"
+        mood="sour"
         title={t("errorFallback.title")}
         body={t("errorFallback.message")}
         primary={{
@@ -102,6 +104,7 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
           hint: t("errorFallback.continueA11yHint"),
         }}
       />
+      </WindowZoom>
 
       {__DEV__ ? (
         <AppModal
@@ -164,8 +167,6 @@ const styles = StyleSheet.create({
     height: TOUCH_TARGET_MIN,
     borderRadius: Radius.sm,
     backgroundColor: Colors.control,
-    borderWidth: 1,
-    borderColor: Colors.border,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -173,7 +174,6 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: Colors.overlay,
     justifyContent: "flex-end",
   },
   modalContainer: {
@@ -182,9 +182,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.bgCard,
     borderTopLeftRadius: Radius.lg,
     borderTopRightRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderBottomWidth: 0,
   },
   modalHeader: {
     flexDirection: "row",
@@ -193,8 +190,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.md,
     paddingBottom: Spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
   },
   modalTitle: {
     fontFamily: Font.title,
@@ -217,13 +212,11 @@ const styles = StyleSheet.create({
     width: "100%",
     borderRadius: Radius.sm,
     backgroundColor: Colors.bgSurface,
-    borderWidth: 1,
-    borderColor: Colors.border,
     overflow: "hidden",
     padding: Spacing.md,
   },
   errorText: {
-    fontSize: FontSize.xs,
+    fontSize: FontSize.sm,
     lineHeight: 18,
     width: "100%",
     color: Colors.text,

@@ -14,6 +14,7 @@ const wireState = {
   players: [{ id: "p0", name: "a", hand: hand(2), handCount: 2, extra: 1 }],
   currentTurnIndex: 0,
   roundOver: false,
+  finishingOrder: [],
   playedRanks: [0, 1],
   openingCard: null,
   turn: "t",
@@ -77,7 +78,7 @@ const CASES: Record<string, () => unknown> = {
     const parsed = parseGameState({ ...JSON.parse(JSON.stringify(state())), stray: 1 });
     return parsed.ok ? Object.keys(parsed.state).includes("stray") : "refused";
   },
-  "wire state: valid, extras kept, finishingOrder defaulted": () => {
+  "wire state: valid, extras kept": () => {
     const parsed = gameStateSchema.safeParse(wireState);
     return parsed.success ? parsed.data : "refused";
   },
@@ -89,6 +90,7 @@ const CASES: Record<string, () => unknown> = {
   "wire state: turn a number": () => issues(gameStateSchema, { ...wireState, turn: 4 }),
   "wire state: ranks not numbers": () => issues(gameStateSchema, { ...wireState, playedRanks: ["a"] }),
   "wire state: finishing order wrong": () => issues(gameStateSchema, { ...wireState, finishingOrder: [1] }),
+  "wire state: finishing order absent": () => issues(gameStateSchema, { ...wireState, finishingOrder: undefined }),
   "round over: valid, extras kept": () => {
     const parsed = roundOverSchema.safeParse({ ...roundOver, newer: 1 });
     return parsed.success ? parsed.data : "refused";

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { isRecordedExclusion } from "../helpers/trackedFiles.ts";
 import { classify } from "../../scripts/lib/commentShape.ts";
 
-// A dated plan in docs/plans/ is
+// A dated plan is
 // a record of the tree it was written against: a later move leaves its paths stale by design, and
 // rewriting them would falsify the record. Excluded by `isRecordedExclusion` (tests/helpers), not silently: this comment is the
 // exclusions' record.

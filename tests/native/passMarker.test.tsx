@@ -13,7 +13,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { bootFeedback, settle, sounds } from './helpers/feedback';
 import { GameTable } from '@/components/GameTable';
 import { PILE_UP_WINDOW_MS } from '@/lib/device/moments';
-import { OpponentSeat } from '@/components/table/seats';
+import { OpponentSeat } from './helpers/tableSeat';
 import type { Card, Combination, GameState, LastMove, Player } from '@/lib/game/gameEngine';
 import { en as locale } from '@/locales/en';
 import { setMotion } from './harness/env';

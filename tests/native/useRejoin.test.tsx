@@ -31,6 +31,8 @@ const playing: WireRoomState = {
   gameMode: 'free_for_all',
   visibility: 'private',
   maxPlayers: 2,
+  autoStart: false,
+  seatHolds: [],
   players: [{ seatIndex: 0, userId: 'u1', username: 'Ana' }],
 };
 

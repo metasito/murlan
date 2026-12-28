@@ -2,12 +2,17 @@
  * Whether a change needs the Android and iOS compiles, for `scope.mjs`, which runs before any
  * `npm ci`: only `node:` imports here. The native projects are generated from app config (CNG).
  */
+import { isDeepStrictEqual } from "node:util";
 
-export const CONFIG = /^(app\.json|app\.config\.(js|ts)|eas\.json|modules\/.+|plugins\/.+|\.github\/actions\/ios-app\/.+)$/;
+export const CONFIG = /^(app\.json|app\.config\.(js|ts)|eas\.json|modules\/.+|plugins\/.+|\.github\/actions\/ios-app\/.+|assets\/fonts\/SpecialGothic_.+\.ttf)$/;
 
-const deps = (text) => {
+/** Changes no build, only what the iOS compile's job says of one. */
+const CHECK = "tools/ci/easPods.rb";
+
+const nativeInputs = (text) => {
   try {
-    return JSON.parse(text).dependencies ?? {};
+    const { dependencies, expo, reanimated, worklets } = JSON.parse(text);
+    return { dependencies: dependencies ?? {}, autolinking: expo?.autolinking, reanimated, worklets };
   } catch {
     return null;
   }
@@ -39,10 +44,9 @@ export const patchReader = (show, base) => (f) => {
 
 /** @param {(file: string) => string | null} [readPatch] */
 export function needsNative(changed, before, after, readPatch = () => null) {
-  if (changed.some((f) => CONFIG.test(f))) return true;
+  if (changed.some((f) => f === CHECK || CONFIG.test(f))) return true;
   if (changed.some((f) => f.startsWith("patches/") && patchIsNative(readPatch(f)))) return true;
   if (!changed.includes("package.json")) return false;
-  const [a, b] = [deps(before), deps(after)];
-  if (!a || !b) return true;
-  return [...new Set([...Object.keys(a), ...Object.keys(b)])].some((k) => a[k] !== b[k]);
+  const [a, b] = [nativeInputs(before), nativeInputs(after)];
+  return !a || !b || !isDeepStrictEqual(a, b);
 }

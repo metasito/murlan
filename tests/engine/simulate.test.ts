@@ -47,6 +47,12 @@ test("without a mover, every seat plays as the full-strength bot", () => {
   assert.deepEqual(simulateMatch(base), bot);
 });
 
+test("the seed alone replays the match, bot choices included", () => {
+  const { botRng: _dropped, ...seedOnly } = base;
+  assert.deepEqual(simulateMatch(seedOnly), simulateMatch(base));
+  assert.deepEqual(simulateMatch(seedOnly), simulateMatch(seedOnly));
+});
+
 test("a mover that is given plays every move", () => {
   let calls = 0;
   const r = simulateMatch({

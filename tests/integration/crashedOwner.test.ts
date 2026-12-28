@@ -30,7 +30,9 @@ const env = {
   // Off: whatever wakes the table must not be the five-minute sweep.
   MURLAN_SWEEP_INTERVAL_MS: "3600000",
   // The owner signs cookies and tickets with this, so a player moves between the two.
-  SESSION_SECRET: "cross-instance-secret",
+  SESSION_COOKIE_SECRET: "cross-instance-cookie-secret",
+  SOCKET_TICKET_SECRET: "cross-instance-ticket-secret",
+  RATE_LIMIT_SECRET: "cross-instance-rate-limit-secret",
 };
 
 describe("a table whose owner was killed", { skip: hasDatabase() ? false : skipMessage() }, () => {

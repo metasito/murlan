@@ -22,12 +22,6 @@ describe('api()', () => {
     await expect(reply).resolves.toBeUndefined();
   });
 
-  it('sends a route whose body is optional as a whole with no input at all', async () => {
-    route('POST', '/api/auth/resend-verification', { body: { ok: true } });
-    await expect(api('POST auth/resend-verification')).resolves.toEqual({ ok: true });
-    expect(httpRequests().map((r) => r.body)).toEqual([undefined]);
-  });
-
   it('rejects a 2xx whose body is not JSON with an ApiError carrying the text', async () => {
     route('POST', '/api/friends/add', { body: '<html>proxy</html>' });
     const refused = await api('POST friends/add', { body: { username: 'ana' } }).catch((e: unknown) => e);

@@ -48,7 +48,7 @@ describe("storedFlag", () => {
     const config = await built(false);
     assert.equal(config.storedFlag(E2E_SUSPEND_BOT_KEY), false);
     assert.equal(config.storedFlag(E2E_REAL_EXCHANGE_KEY), false);
-    assert.deepEqual(config.e2e, { suspendBot: false, realExchange: false, matchRating: undefined, awaySummary: undefined });
+    assert.deepEqual(config.e2e, { suspendBot: false, realExchange: false, matchRating: undefined, awaySummary: undefined, opening: false, noFlight: false });
     assert.equal(reads, 0, "the build gate must short-circuit before the store is read");
   });
 
@@ -75,7 +75,7 @@ describe("storedFlag", () => {
 test("the knobs read the keys the harness writes, once, as the bundle evaluates", async () => {
   stubStorage((key) => (key === E2E_REAL_EXCHANGE_KEY ? "1" : key === E2E_MATCH_RATING_KEY ? '{"delta":-9}' : null));
   const { e2e } = await built(true);
-  assert.deepEqual(e2e, { suspendBot: false, realExchange: true, matchRating: { delta: -9 }, awaySummary: undefined });
+  assert.deepEqual(e2e, { suspendBot: false, realExchange: true, matchRating: { delta: -9 }, awaySummary: undefined, opening: false, noFlight: false });
 });
 
 describe("the platform-shaped knobs", () => {

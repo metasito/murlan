@@ -34,13 +34,13 @@ function exchangeState(): GameState {
         id: "player_0",
         name: "Ana",
         type: "human",
-        hand: [{ id: "4_clubs", suit: "clubs", rank: "4", isJoker: false }],
+        hand: [{ id: "4_clubs", suit: "clubs", rank: "4", isJoker: false }, { id: "3_spades", suit: "spades", rank: "3", isJoker: false }],
       },
       {
         id: "player_1",
         name: "Gent",
         type: "bot",
-        hand: [{ id: "3_spades", suit: "spades", rank: "3", isJoker: false }],
+        hand: [{ id: "5_spades", suit: "spades", rank: "5", isJoker: false }],
       },
     ],
     currentTurnIndex: 0,
@@ -154,8 +154,8 @@ test("a give the engine refuses opens no announcement, and a valid one after it 
 
   expect(shown(view, "announcing")).toBe("false");
   expect(shown(view, "active")).toBe("true");
-  expect(shown(view, "winnerHand")).toBe("4_clubs");
-  expect(shown(view, "loserHand")).toBe("3_spades");
+  expect(shown(view, "winnerHand")).toBe("4_clubs,3_spades");
+  expect(shown(view, "loserHand")).toBe("5_spades");
 
   await press(view, "choose");
 
@@ -177,8 +177,8 @@ test("playCards during an open exchange is refused and moves no card", async () 
 
   expect(playResult).toBe(false);
   expect(shown(view, "active")).toBe("true");
-  expect(shown(view, "winnerHand")).toBe("4_clubs");
-  expect(shown(view, "loserHand")).toBe("3_spades");
+  expect(shown(view, "winnerHand")).toBe("4_clubs,3_spades");
+  expect(shown(view, "loserHand")).toBe("5_spades");
 
   await view.unmount();
 });
@@ -191,13 +191,13 @@ test("choosing an exchange card moves the card and announces it through the real
 
   await press(view, "resume");
   expect(shown(view, "active")).toBe("true");
-  expect(shown(view, "winnerHand")).toBe("4_clubs");
+  expect(shown(view, "winnerHand")).toBe("4_clubs,3_spades");
 
   await press(view, "choose");
 
   expect(shown(view, "active")).toBe("false");
-  expect(shown(view, "winnerHand")).toBe("");
-  expect(shown(view, "loserHand")).toBe("3_spades,4_clubs");
+  expect(shown(view, "winnerHand")).toBe("3_spades");
+  expect(shown(view, "loserHand")).toBe("4_clubs,5_spades");
   expect(shown(view, "turn")).toBe("1");
   expect(shown(view, "announcing")).toBe("true");
   expect(shown(view, "announceGiven")).toBe("4_clubs");

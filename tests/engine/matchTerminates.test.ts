@@ -49,7 +49,7 @@ import {
 const SOAK_START = Number(process.env.MURLAN_MATCH_SOAK_START ?? 1);
 
 /** One bot opponent per seat past the first — this repo's "bot" lobby default
- * (`app/lobby.tsx`'s `buildDefaultPlayers`). */
+ * (`components/rooms/useTableSetup.ts`). */
 function tableOf(playerCount: number): OfflinePlayerSetup[] {
   return Array.from({ length: playerCount }, (_, i) => ({
     name: i === 0 ? "You" : `Bot${i}`,

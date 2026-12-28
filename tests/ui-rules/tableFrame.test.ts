@@ -1,17 +1,18 @@
-// The frame the table is drawn inside: the rail, the cutout, and the pads they leave.
+// The frame the table is drawn inside: its margins, the cutout, and the pads they leave.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 import {
   actionBtnSize,
   HAND_ZONE_GAP,
   CHIP_H,
   HAND_WIDTH_SHARE,
+  KEY_ASPECT,
+  CLEAR,
 } from "../../components/seatLayout.ts";
 import { drawnShortEdge, tableScale } from "../../components/cardFaceModel.ts";
-import { bannerTop, computeTableFrame, railWidth } from "../../components/tableFrame.ts";
+import { bannerTop, computeTableFrame, sideMargin } from "../../components/tableFrame.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
-
+import { INSETS, WINDOWS } from "../helpers/tableMatrix.ts";
 
 
 describe("bannerTop", () => {
@@ -52,24 +53,28 @@ describe("bannerTop", () => {
 });
 
 
-describe("railWidth", () => {
-  test("holds a 44pt knob with air on both sides when there is no cutout at all", () => {
-    assert.ok(railWidth(0, 1) >= TOUCH_TARGET_MIN + 12);
+describe("sideMargin", () => {
+  const NONE = { top: 0, bottom: 0, left: 0, right: 0 };
+
+  test("48 on the design's own window, clear of a 44 pt notch, less on a narrower phone, never under 14", () => {
+    assert.equal(sideMargin(844, NONE, 1), 48);
+    assert.ok(sideMargin(780, NONE, 1) < 48);
+    assert.equal(sideMargin(600, NONE, 1), 14);
+    assert.equal(sideMargin(844, { top: 0, bottom: 0, left: 44, right: 44 }, 1), 48);
   });
 
-  test("a cutout narrower than the floor moves nothing", () => {
-    // An iPhone X..14's 44pt landscape inset still fits under the floor, so a
-    // notched phone and a notchless one lay out identically.
-    assert.equal(railWidth(44, 1), railWidth(0, 1));
+  test("a cutout on either side is cleared, by both sides alike", () => {
+    assert.equal(sideMargin(844, { top: 0, bottom: 0, left: 59, right: 0 }, 1), 59 + CLEAR.edge);
+    assert.equal(sideMargin(844, { top: 0, bottom: 0, left: 0, right: 59 }, 1), 59 + CLEAR.edge);
   });
 
-  test("a Dynamic Island's inset widens the rail past its floor, plus clearance", () => {
-    assert.equal(railWidth(59, 1), 59 + 12);
-    assert.ok(railWidth(59, 1) > railWidth(0, 1));
-  });
-
-  test("grows with the table's scale, so it is never a fixed column on a tablet", () => {
-    assert.ok(railWidth(0, 2) > railWidth(0, 1));
+  test("the table stands on the window's centre line, off every cutout, whichever side it is on", () => {
+    for (const { width, height } of WINDOWS)
+      for (const insets of Object.values(INSETS)) {
+        const f = computeTableFrame({ width, height, insets, scale: tableScale({ width, height }) });
+        assert.equal(f.tableLeft, f.tableRight);
+        assert.ok(f.tableLeft >= Math.max(insets.left, insets.right));
+      }
   });
 });
 
@@ -78,15 +83,13 @@ describe("computeTableFrame", () => {
   const frameOf = (over: Partial<{ width: number; insets: typeof insets; scale: number }> = {}) =>
     computeTableFrame({ width: 800, height: 390, insets, scale: 1, ...over });
 
-  // The felt itself is edge to edge; the frame is where things are *drawn* on
-  // it. Each edge is the safe-area inset or the table's own padding, whichever
-  // is further in — a device with no cutout still keeps the chrome off the rim.
+  // Each edge is the safe-area inset or the table's own padding, whichever is further in.
   test("each edge clears both the safe area and the table's own padding", () => {
     const f = frameOf();
     assert.equal(f.tableTop, 20);
-    assert.equal(f.tableRight, f.tableLeft, "the right edge matches the rail, so the table sits on the window's centre line");
-    assert.equal(f.tableLeft, 58);
-    assert.equal(f.tableBottom, 13);
+    assert.equal(f.tableLeft, 44 + CLEAR.edge);
+    assert.equal(f.tableRight, 44 + CLEAR.edge);
+    assert.equal(f.tableBottom, 20);
     assert.ok(f.pad > 0, "nothing separates the chrome from the table's edge");
   });
 
@@ -97,20 +100,6 @@ describe("computeTableFrame", () => {
     assert.ok(f.tableBottom > 0, "the hand sits on the bottom edge of the screen");
   });
 
-  test("the play area starts at the rail's outer edge, not at the safe-area inset", () => {
-    const f = frameOf();
-    assert.equal(f.rail, railWidth(insets.left, 1));
-    assert.equal(f.tableLeft, f.rail);
-  });
-
-  test("the play area's centre is the box's own centre, so flex centring is honest", () => {
-    // (rail + width - safeRight) / 2 — centring on 50% of the screen would put
-    // the pile and the top seat ~17px off on an 844pt phone.
-    const f = frameOf({ width: 844 });
-    const boxCentre = f.tableLeft + (844 - f.tableLeft - f.tableRight) / 2;
-    assert.equal(boxCentre, (f.rail + 844 - f.tableRight) / 2);
-  });
-
   test("web reads the same real insets as native — no fixed fallback pads", () => {
     const f = frameOf();
     assert.equal(f.topPad, insets.top);
@@ -119,16 +108,16 @@ describe("computeTableFrame", () => {
     assert.equal(f.rightPad, insets.right);
   });
 
-  test("the hand gets what the two buttons and their gaps leave", () => {
+  test("the hand gets what the two buttons at the cutout and their gaps leave", () => {
     const f = frameOf();
-    const tableW = 800 - f.tableLeft - f.tableRight;
-    assert.equal(f.handAvailW, tableW - (actionBtnSize(1) + HAND_ZONE_GAP) * 2);
+    const tableW = 800 - insets.left - insets.right;
+    assert.equal(f.handAvailW, tableW - (actionBtnSize(1) * KEY_ASPECT + HAND_ZONE_GAP) * 2);
   });
 
   test("the hand row leaves room for both side buttons", () => {
     const f = frameOf();
     assert.ok(f.handAvailW > 0);
-    assert.ok(f.handAvailW < 800 - actionBtnSize(1) * 2);
+    assert.ok(f.handAvailW < 800 - actionBtnSize(1) * KEY_ASPECT * 2);
   });
 
   // A button that shrinks below a thumb on a small phone is a button that gets
@@ -143,7 +132,7 @@ describe("computeTableFrame", () => {
     assert.ok(actionBtnSize(scale) > actionBtnSize(1.2) * 1.2);
     assert.ok(actionBtnSize(scale) / actionBtnSize(1.2) < scale / 1.2);
     const f = frameOf({ width: 1112, scale });
-    assert.ok(f.handAvailW / (1112 - f.tableLeft - f.tableRight) > 0.6);
+    assert.ok(f.handAvailW / (1112 - f.tableLeft - f.tableRight) > 0.55);
   });
 
   test("the hand aims at its share of the width and never stretches past it", () => {
@@ -173,49 +162,10 @@ describe("computeTableFrame", () => {
     assert.ok(f.handRoomW < 844);
   });
 
-  // Numbers, not the formula again: restating the bound passes whatever either
-  // term holds, which is how a column twice the prototype's width sat here
-  // unnoticed. The small phone is where the seats' own columns bind rather than
-  // the share.
-  test("the seats' columns are what caps the field on the smallest phone", () => {
+  // Numbers, not the formula again: restating the bound passes whatever either term holds.
+  test("the field takes its share of the smallest phone: the seats' columns, their hands held before them, leave it more", () => {
     const noInsets = { top: 0, bottom: 0, left: 0, right: 0 };
     const small = computeTableFrame({ width: 568, height: 320, insets: noInsets, scale: tableScale({ width: 568, height: 320 }) });
-    const tableW = 568 - small.tableLeft - small.tableRight;
-    assert.equal(Math.round(tableW - small.fieldRoomW), 152);
-    assert.ok(small.fieldRoomW < 568 * 0.55, "the share is meant to be the looser of the two bounds here");
-    assert.equal(Math.round(small.fieldRoomW), 300);
-  });
-
-});
-
-
-describe("computeTableFrame, the rail's side", () => {
-  const sides = [
-    { top: 20, bottom: 10, left: 59, right: 0 },
-    { top: 20, bottom: 10, left: 0, right: 59 },
-    { top: 20, bottom: 10, left: 44, right: 44 },
-    { top: 20, bottom: 10, left: 0, right: 0 },
-  ];
-
-  test("the rail is on the left whichever side the cutout is on", () => {
-    for (const insets of sides) {
-      const f = computeTableFrame({ width: 800, height: 390, insets, scale: 1 });
-      assert.equal(f.tableLeft, f.rail, `the rail left the left edge for ${JSON.stringify(insets)}`);
-      assert.equal(f.rail, railWidth(insets.left, 1), "the rail was grown from the right inset");
-    }
-  });
-
-  test("a cutout on the right is cleared by the right pad, not by growing the rail", () => {
-    for (const right of [44, 59, 68]) {
-      const insets = { top: 20, bottom: 10, left: 0, right };
-      const f = computeTableFrame({ width: 800, height: 390, insets, scale: 1 });
-      assert.equal(f.rail, railWidth(0, 1));
-      assert.ok(f.tableRight >= right, `the play area runs under a ${right}px cutout on the right`);
-    }
-  });
-
-  test("the frame carries no side for anything downstream to flip", () => {
-    const f = computeTableFrame({ width: 800, height: 390, insets: sides[1], scale: 1 });
-    assert.equal("railSide" in f, false);
+    assert.equal(Math.round(small.fieldRoomW), 312);
   });
 });

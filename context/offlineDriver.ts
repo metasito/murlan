@@ -5,9 +5,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { useLocalExchange, useLocalMatch, useLocalTable } from "@/context/gameHooks";
 import type { TableHand } from "@/components/GameTable";
+import { useCountdown, type CountdownClock } from "@/components/table/countdown";
 import { isOneWay, type ExchangeHold } from "@/lib/game/sharedGameFlow";
 import { E2E_FAST, e2e, exchangeHold } from "@/lib/e2eConfig";
 import { flushSync } from "@/lib/flushSync";
+import { roundUnplayed } from "@/lib/game/gameEngine";
 import { turnOf } from "@/lib/game/moves";
 import { deviceIsShared, offlineTurnSeconds, playingOut, thinkLeft, turnSchedule, type Gate } from "@/lib/game/turnSchedule";
 import { roundResultDealMs } from "@/lib/timeline/roundEnding";
@@ -27,6 +29,8 @@ export interface OfflineDriver {
   /** What the viewer's hand shows: nobody's faces until the player on move holds the device. */
   hand: TableHand;
   handOff: HandOff | null;
+  /** The table is given up to whoever takes the device; while it still shows the last move, only the hand is. */
+  tableCovered: boolean;
   autoPassed: number;
   /** The table has shown the received card, so a bot winner's choice follows what was seen. */
   onExchangeReady: () => void;
@@ -35,16 +39,21 @@ export interface OfflineDriver {
   onRoundLanded: ((landsAt: number) => void) | undefined;
   /** Present once every human is out: the bots play on at the schedule's quicker pace, each once the throw before it has landed. */
   onPlayOutThrow: ((inAir: boolean) => void) | undefined;
-  /** The round's result holds the table; `onContinue` deals the next round once the result has landed. */
-  roundResult: { onContinue: () => void } | undefined;
+  /** Present where the device is shared: the table has shown the move of this `seq` to its end. */
+  onShown: ((seq: number) => void) | undefined;
+  /** The round's result holds the table; `onContinue` deals the next round once the result has landed, and `clock` runs out into that deal. */
+  roundResult: { onContinue: () => void; clock?: CountdownClock } | undefined;
   /** Absent while the player has the offline clock off. */
   turnTimer: { seconds: number; table: "offline"; onExpire: () => void; held: boolean } | undefined;
+  /** Whether the seat on move is held: by the menu, its question, or the device going from hand to hand. */
+  held: boolean;
   exchangeHold: ExchangeHold | undefined;
 }
 
 /** What the table has shown, as the flags the screen reports it by. */
 export interface GatesSeen {
   inAir: boolean;
+  shown: boolean;
   dealing: boolean;
   announcing: boolean;
   received: boolean;
@@ -54,6 +63,7 @@ export interface GatesSeen {
 /** Whether each gate is past; a `Record` over `Gate`, so a gate added to the schedule fails to compile until it is answered here. */
 const PAST: Record<Gate, (seen: GatesSeen) => boolean> = {
   landing: (seen) => !seen.inAir,
+  show: (seen) => seen.shown,
   handoff: (seen) => seen.inHand,
   deal: (seen) => !seen.dealing,
   receive: (seen) => seen.received,
@@ -91,28 +101,44 @@ export function useOfflineDriver(asking = false): OfflineDriver {
     };
   }, [passTurn, runBotTurn]);
 
-  const [roundLandedAt, setRoundLandedAt] = useState<number | null>(null);
-  const dealAfter = roundResultDealMs(usePrefersReducedMotion());
+  const [menuOpen, setMenuOpen] = useState(false);
+  const asked = menuOpen || asking;
+  const [nextDeal, setNextDeal] = useState<{ landsAt: number; seconds: number } | null>(null);
+  const reduceMotion = usePrefersReducedMotion();
+  const dealAfter = roundResultDealMs(reduceMotion);
   const roundEnding = gameState?.roundOver === true && !match.over;
-  if (!roundEnding && roundLandedAt !== null) setRoundLandedAt(null);
-  useEffect(() => {
-    if (roundLandedAt === null) return;
-    const t = setTimeout(startNextRound, roundLandedAt + dealAfter - performance.now());
-    return () => clearTimeout(t);
-  }, [roundLandedAt, dealAfter, startNextRound]);
+  if (!roundEnding && nextDeal !== null) setNextDeal(null);
+  const onRoundLanded = useCallback(
+    // Never nothing, however late an app that was suspended tells it: a window with no length never ends.
+    (landsAt: number) => setNextDeal({ landsAt, seconds: Math.max(1, landsAt + dealAfter - performance.now()) / 1000 }),
+    [dealAfter]
+  );
+  const dealClock = useCountdown({
+    seconds: nextDeal?.seconds ?? 0,
+    resetKey: `deal|${nextDeal?.landsAt}`,
+    running: nextDeal !== null,
+    held: asked,
+    onExpire: startNextRound,
+  });
   const continueRound = useCallback(() => {
-    if (roundLandedAt !== null) startNextRound();
-  }, [roundLandedAt, startNextRound]);
+    if (nextDeal !== null) startNextRound();
+  }, [nextDeal, startNextRound]);
 
   // Bot turn loop. The key is the move the bot answers, and null whenever no bot is on move or a gate
   // is still up, so an update that records no move cannot restart the "thinking" timer. Each gate
   // lifts on the table's own event, never on a time computed here.
   const [dealing, setDealing] = useState(false);
+  /** Whether the table has told of this round's deal at all: it does so in an effect of its own, after the state that deals. */
+  const [dealTold, setDealTold] = useState(false);
+  const onDealing = useCallback((now: boolean) => {
+    setDealing(now);
+    if (now) setDealTold(true);
+  }, []);
   const [inAir, setInAir] = useState(false);
+  const [shown, setShown] = useState(gameState?.lastMove.seq ?? null);
   const exchangeOpen = gameState?.exchangePhase?.kind === "open";
   const [exchangeReady, setExchangeReady] = useState(false);
   if (!exchangeOpen && exchangeReady) setExchangeReady(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const isBot = (seat: number) => gameState?.players[seat]?.type === "bot";
   const slot = gameState && turnSchedule(gameState, "offline", isBot, offlineClock);
 
@@ -121,18 +147,24 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   // next one takes it; a new round finds it on the table.
   const [holder, setHolder] = useState<{ seat: number; roundEnded: boolean } | null>(null);
   const roundOver = gameState?.roundOver === true;
+  if (roundOver && dealTold) setDealTold(false);
+  if (roundOver && shown !== null) setShown(null);
   if (holder && holder.roundEnded !== roundOver) setHolder(roundOver ? { ...holder, roundEnded: true } : null);
   const phase = gameState?.exchangePhase;
   const givenBack = exchangeAnnouncing && phase?.kind === "settled" && !isOneWay(phase);
   const shared = gameState !== null && deviceIsShared(gameState, isBot);
   const handOffTo = slot?.gates.includes("handoff") && slot.seat !== holder?.seat && !givenBack ? slot.seat : null;
+  // The cards are dealt in everybody's sight, face down; whom the device goes to is asked over a table that rests.
+  const dealt = !dealing && (dealTold || reduceMotion || gameState === null || !roundUnplayed(gameState));
+  const moveShown = slot?.gates.includes("show") !== true || shown === gameState?.lastMove.seq;
   const viewerSeat = holder?.seat ?? handOffTo ?? gameState?.players.findIndex((p) => p.type === "human") ?? -1;
   const onReveal = () => {
     if (handOffTo !== null) setHolder({ seat: handOffTo, roundEnded: false });
   };
 
-  const gatesObserved = !!slot && gatesPast(slot.gates, { inAir, dealing, announcing: exchangeAnnouncing, received: exchangeReady, inHand: slot.seat === holder?.seat });
-  const menuHeld = !!slot?.menuHolds && (menuOpen || asking);
+  const gatesObserved = !!slot && gatesPast(slot.gates, { inAir, shown: moveShown, dealing, announcing: exchangeAnnouncing, received: exchangeReady, inHand: slot.seat === holder?.seat });
+  const menuHeld = !!slot?.menuHolds && asked;
+  const held = menuHeld || handOffTo !== null;
   const botTurnKey = gameState && slot?.bot && gatesObserved && !menuHeld && !e2e.suspendBot ? turnOf(gameState) : null;
   const thinkMs = E2E_FAST ? 0 : (slot?.thinkMs ?? 0);
   const think = useRef({ key: null as string | null, spent: 0 });
@@ -140,18 +172,18 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   useEffect(() => {
     if (botTurnKey === null) return;
     if (think.current.key !== botTurnKey) think.current = { key: botTurnKey, spent: 0 };
-    const held = think.current;
+    const thought = think.current;
     const started = Date.now();
     // Even at zero: the table raises the deal's flag in an effect of its own, and this commit still reads it down.
     let fired = false;
     const t = setTimeout(() => {
       fired = true;
-      held.spent = 0;
+      thought.spent = 0;
       runBotTurn();
-    }, thinkLeft(thinkMs, held.spent));
+    }, thinkLeft(thinkMs, thought.spent));
     return () => {
       clearTimeout(t);
-      if (!fired) held.spent += Date.now() - started;
+      if (!fired) thought.spent += Date.now() - started;
     };
   }, [botTurnKey, thinkMs, runBotTurn]);
 
@@ -171,16 +203,20 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   return {
     viewerSeat,
     hand: handOffTo !== null ? "covered" : shared && holder === null ? "backs" : "faces",
-    handOff: handOffTo !== null ? { to: handOffTo, onReveal } : null,
+    // A menu opened over the last move keeps the table until it is closed.
+    handOff: handOffTo !== null && dealt && moveShown && !menuOpen ? { to: handOffTo, onReveal } : null,
+    tableCovered: handOffTo !== null && moveShown,
     autoPassed,
     onExchangeReady,
-    onDealing: setDealing,
+    onDealing,
     onMenuOpen: setMenuOpen,
-    onRoundLanded: roundEnding ? setRoundLandedAt : undefined,
+    onRoundLanded: roundEnding ? onRoundLanded : undefined,
     onPlayOutThrow: gameState && playingOut(gameState, "offline", isBot) ? setInAir : undefined,
-    roundResult: roundEnding ? { onContinue: continueRound } : undefined,
+    onShown: shared ? setShown : undefined,
+    roundResult: roundEnding ? { onContinue: continueRound, clock: nextDeal ? dealClock : undefined } : undefined,
     // Nothing else is keeping this clock, so it can be stopped while an announcement holds the table.
-    turnTimer: turnSeconds === null ? undefined : { seconds: turnSeconds, table: "offline", onExpire, held: menuHeld || handOffTo !== null },
+    turnTimer: turnSeconds === null ? undefined : { seconds: turnSeconds, table: "offline", onExpire, held },
+    held,
     exchangeHold: EXCHANGE_HOLD,
   };
 }

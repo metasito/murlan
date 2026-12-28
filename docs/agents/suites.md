@@ -69,19 +69,24 @@ report-only, and files a red run under `parity`. Locally,
 `npx playwright test --config tests/e2e/playwright.parity.config.ts` runs them all, or one file
 named after it (the default config ignores them, so rule 3's command finds no test).
 
+The same workflow then runs `menuFit`, `menuHeight` and `menuSweep` with `MENUS_IN_EVERY_WINDOW=1`: every menu page in every
+language and window. A pull request takes Albanian through every window, Italian and English through the shortest
+(`tests/e2e/helpers/menuWindows.ts`).
+
 ## The viewer's own connection
 
 The drop, the hold, give-up, the way back: `tests/ui-rules/ownLink.test.ts` and
-`tests/native/{ownLinkHold,onlineCatchUp}.test.tsx`, then `tests/e2e/reconnect.spec.ts`.
+`tests/native/{ownLinkHold,onlineCatchUp}.test.tsx`, then `tests/e2e/reconnect.spec.ts` and, at a
+round's end, `tests/e2e/reconnectRoundEnd.spec.ts`.
 
 They catch the pill's states and paint and Riprova, and (native only) the turn pill's lost state
 and Riprova handed to the table over a finished match.
 
 ## A table card's shadow
 
-`tests/ui-rules/cardShadows.test.ts`, `tests/ui-rules/shadowSprites.test.ts`, `tests/native/tableCards.test.tsx`,
-`tests/native/shadowSprites.test.tsx` (no blur at draw time, one Atlas per pass), `tests/e2e/tableCanvases.spec.ts` (blocking: one WebGL context, the felt's),
-`tests/e2e/landingShadowStill.spec.ts` (blocking: no shadow rebuilt through a landing wobble).
+`tests/native/tableCards.test.tsx` (every card the table draws is in the registry) and
+`tests/e2e/cardRects.spec.ts` (each where the page draws it). Each card draws its own shadow;
+`tests/ui-rules/cardShadows.test.ts` holds how large it may be.
 
 ## Differential: how a round plays
 

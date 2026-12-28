@@ -14,6 +14,8 @@ import { render, act, fireEvent, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { SettingsProvider, useSettings } from "@/context/SettingsContext";
+import { SETTINGS_KEY } from "@/lib/storageKeys";
+import { SETTINGS_VERSION } from "@/lib/settingsEnvelope";
 
 /** A stored install with the sound off — #414's case, and the one that hurts. */
 const MUTED = JSON.stringify({ soundVolume: 0, soundVolumeRestore: 0.8, hapticsEnabled: false });
@@ -32,18 +34,28 @@ let failRead: (reason: Error) => void;
 let getItem: jest.SpiedFunction<typeof AsyncStorage.getItem>;
 let setItem: jest.SpiedFunction<typeof AsyncStorage.setItem>;
 
-/** Every value handed to `setItem`, oldest first. */
+/** Every settings record handed to `setItem`, oldest first, envelope unwrapped. */
 function writes(): Record<string, unknown>[] {
-  return setItem.mock.calls.map(([, value]) => JSON.parse(value));
+  return setItem.mock.calls
+    .filter(([key]) => key === SETTINGS_KEY)
+    .map(([, value]) => {
+      const parsed = JSON.parse(value);
+      expect(parsed.version).toBe(SETTINGS_VERSION);
+      return parsed.settings;
+    });
 }
 
 beforeEach(() => {
   getItem = jest
     .spyOn(AsyncStorage, "getItem")
-    .mockReturnValue(new Promise<string | null>((resolve, reject) => {
-      releaseRead = resolve;
-      failRead = reject;
-    }));
+    .mockImplementation((key: string) =>
+      key === SETTINGS_KEY
+        ? new Promise<string | null>((resolve, reject) => {
+            releaseRead = resolve;
+            failRead = reject;
+          })
+        : Promise.resolve(null)
+    );
   setItem = jest.spyOn(AsyncStorage, "setItem").mockResolvedValue(undefined);
 });
 

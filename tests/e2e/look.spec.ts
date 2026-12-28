@@ -3,7 +3,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { botMove, heldTurnTable, matchLostRatedTable, matchLostTable, matchWonTable, playLowest, roundLostTable, roundWonTable, STAGE } from "./helpers/seededTables";
-import { drawTable, EXACT, LOOK_THRESHOLD, SEED, SETTLE } from "./helpers/lookPicture";
+import { drawTable, EXACT, LOOK_THRESHOLD, SEED, SETTLE, DRAWN_ALIKE } from "./helpers/lookPicture";
 import { installVirtualClock, STEP_MS } from "./helpers/virtualClock";
 
 /** Inside a round result's hold: the next deal, after it, is random. */
@@ -12,7 +12,7 @@ const ROUND_HELD = Math.ceil(3000 / STEP_MS);
 /** A picture's colours moved by about 5 of 255, which no eye calls a change. */
 const FAINT_TINT = "body::after { content: ''; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; background: rgba(255, 255, 255, var(--tint, 0)); }";
 
-test.use({ viewport: STAGE, deviceScaleFactor: 1, reducedMotion: "reduce" });
+test.use({ ...DRAWN_ALIKE, viewport: STAGE, deviceScaleFactor: 1, reducedMotion: "reduce" });
 test.skip(process.platform !== "linux", "the pictures are drawn on the CI runner; another system draws other pixels");
 
 const PICTURES: { name: string; open: (page: Page, baseURL: string) => Promise<void>; move?: (page: Page) => Promise<unknown>; frames?: number; threshold?: number }[] = [

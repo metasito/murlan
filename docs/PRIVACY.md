@@ -36,7 +36,7 @@ room and your seat in it go the same way, so they outlive the game by up to a da
 When the service runs on more than one server and you are connected to a different one from the
 server running your table, the table's messages for you — the state of the table, including your
 own hand — pass between the two through the store our servers share. Each server's messages wait
-there in a queue that keeps about its newest 120,000 and drops older ones only as new ones
+there in a queue that keeps about its newest 24,000 and drops older ones only as new ones
 arrive, so a message is not deleted on delivery: it can stay for as long as that server keeps
 running, longer when the service is quiet. The queue is deleted within 2 minutes of its server
 stopping. While one server answers everyone, nothing passes through it.
@@ -106,7 +106,8 @@ matters to you.
 account details, any offline single-player game in progress, the last online room you were in,
 your chosen language, whether you've seen the tutorial and how far through it you got, and your
 settings — sound and music volumes, haptics, reduced motion, and your chosen card back and table
-felt. Deleting the app removes all of it.
+felt. Deleting the app removes all of it. On the web, your browser also keeps the game's own files, so that
+it opens without a connection; clearing the site's data removes them.
 
 ## Third parties
 
@@ -166,7 +167,7 @@ the same copy.
 | Account, friends, match history, ratings, stats, achievements | Until you delete your account |
 | In-progress round | Until the match ends, and in any case 24 hours |
 | Room and your seat in it | Swept once the room is more than 24 hours old |
-| Game messages passed between our servers | Only while the service runs on more than one server: about the newest 120,000 per server are kept, older ones dropped as new ones arrive; all are deleted within 2 minutes of that server stopping |
+| Game messages passed between our servers | Only while the service runs on more than one server: about the newest 24,000 per server are kept, older ones dropped as new ones arrive; all are deleted within 2 minutes of that server stopping |
 | Replays | 14 days after the round |
 | Crash reports, server error records, bug reports, usage events | 90 days, or until you delete your account; a server error record the deletion's search misses stays its 90 days |
 | Blocks | Until the block is lifted, or either account is deleted |

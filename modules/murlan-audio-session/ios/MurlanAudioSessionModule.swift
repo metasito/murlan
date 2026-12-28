@@ -7,6 +7,6 @@ public final class MurlanAudioSessionModule: Module {
 
     Function("outputLatencyMs") { () -> Double in AVAudioSession.sharedInstance().outputLatency * 1000 }
     Function("ioBufferMs") { () -> Double in AVAudioSession.sharedInstance().ioBufferDuration * 1000 }
-    Function("preferLowLatency") { try? AVAudioSession.sharedInstance().setPreferredIOBufferDuration(0.005) }
+    Function("preferLowLatency") { try? AVAudioSession.sharedInstance().setPreferredIOBufferDuration(0.01) }
   }
 }

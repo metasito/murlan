@@ -8,12 +8,12 @@ import { mockupPx, noticeRise } from '@/components/table/noticeModel';
 import { PassedMark } from '@/components/table/notices/seatMarks';
 
 const Pill = ({ shown }: { shown: boolean }) => (
-  <TableNotice kind="hudCombo" tone="neutral" scale={1} shown={shown}>
+  <TableNotice kind="turn" tone="ok" scale={1} shown={shown}>
     <NoticeText>Coppia</NoticeText>
   </TableNotice>
 );
 
-const drawn = (kind = 'hudCombo') => {
+const drawn = (kind = 'turn') => {
   const style = getAnimatedStyle(screen.getByTestId(`notice-${kind}`)) as {
     opacity?: number;
     transform?: Record<string, number>[];
@@ -58,7 +58,7 @@ describe('a notice enters the same way every time it is shown', () => {
   it('another seat’s PASSO rises 6 pt and fades in over 100 ms, and appears in place under reduced motion', async () => {
     jest.useFakeTimers();
     await act(async () => setMotionPreference('off'));
-    const r = await render(<PassedMark side="side" disc={33} scale={1} />);
+    const r = await render(<PassedMark scale={1} />);
     expect(drawn('passed')).toEqual({ opacity: 0, rise: mockupPx(6, 1) });
     await act(async () => {
       jest.advanceTimersByTime(120);
@@ -67,7 +67,7 @@ describe('a notice enters the same way every time it is shown', () => {
     await r.unmount();
 
     await act(async () => setMotionPreference('on'));
-    const still = await render(<PassedMark side="side" disc={33} scale={1} />);
+    const still = await render(<PassedMark scale={1} />);
     expect(drawn('passed').rise).toBe(0);
     await still.unmount();
   });

@@ -3,7 +3,8 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 
-import { FloatingReactions, REACTION_ANCHOR } from '@/components/ReactionLayer';
+import { FloatingReactions } from '@/components/ReactionLayer';
+import { reactionPlace } from '@/components/phrasePlaces';
 import { clearReactions, pushReaction } from '@/lib/reactions';
 import { tableLayout } from '@/components/tableLayout';
 
@@ -39,7 +40,7 @@ describe('a reaction re-renders the emoji layer and nothing above it', () => {
       pushReaction({ emoji: '🔥', username: 'Ana', fromSeat: 1, userId: 'u1' });
     });
 
-    expect(screen.getByText('🔥')).toBeTruthy();
+    expect(screen.getByTestId('picture-fire')).toBeTruthy();
     expect(tableRenders).toBe(afterMount);
   });
 
@@ -49,14 +50,15 @@ describe('a reaction re-renders the emoji layer and nothing above it', () => {
     await act(async () => {
       pushReaction({ emoji: '👏', username: 'Besi', fromSeat: 2, userId: 'u2' });
     });
-    expect(screen.getByText('👏')).toBeTruthy();
-    expect(screen.getByText('Besi')).toBeTruthy();
+    expect(screen.getByTestId('picture-applause')).toBeTruthy();
+    expect(screen.getByTestId('picture-applause').props.accessibilityLabel).toBe('Besi: applause');
+    expect(screen.queryByText('Besi')).toBeNull();
 
     await act(async () => clearReactions());
-    expect(screen.queryByText('👏')).toBeNull();
+    expect(screen.queryByTestId('picture-applause')).toBeNull();
   });
 
-  it("rises from the sender's side of the table as this viewer sees it", async () => {
+  it("pops up at the sender's side of the table as this viewer sees it, or at them on the podium", async () => {
     const view = await render(<FloatingReactions viewerSeat={2} playerCount={4} blocked={NOBODY} {...TABLE} />);
 
     await act(async () => {
@@ -65,8 +67,17 @@ describe('a reaction re-renders the emoji layer and nothing above it', () => {
     });
 
     const anchorOf = (seat: number) => StyleSheet.flatten(screen.getByTestId(`reaction-from-${seat}`).props.style);
-    expect(anchorOf(2)).toMatchObject(REACTION_ANCHOR.bottom);
-    expect(anchorOf(0)).toMatchObject(REACTION_ANCHOR.top);
+    const at = (dir: 'bottom' | 'top' | 'left', stand?: typeof STAND) => {
+      const { x, y, size } = reactionPlace(TABLE.layout, dir, 'play', false, stand);
+      return { left: x, top: y, width: size };
+    };
+    const STAND = { x: 200, y: 100, w: 90, h: 126 };
+    expect(anchorOf(2)).toMatchObject(at('bottom'));
+    expect(anchorOf(0)).toMatchObject(at('top'));
+    await view.rerender(<FloatingReactions viewerSeat={2} playerCount={4} blocked={NOBODY} {...TABLE} stands={{ left: STAND }} />);
+    expect(anchorOf(0)).toMatchObject(at('top'));
+    await act(async () => pushReaction({ emoji: '👏', username: 'Cen', fromSeat: 1, userId: 'u1' }));
+    expect(anchorOf(1)).toMatchObject(at('left', STAND));
     await view.unmount();
   });
 });

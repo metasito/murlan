@@ -9,9 +9,9 @@ import { sq } from '@/locales/sq';
 describe('MenuButton gives a long label room rather than an ellipsis', () => {
   it('wraps to a second line and shrinks beside an icon', async () => {
     const view = await render(
-      <MenuButton label={sq['onlineLobby.enterRoomCode']} onPress={() => {}} />
+      <MenuButton label={sq['onlineLobby.joinRoomTitle']} onPress={() => {}} />
     );
-    const text = view.getByText(sq['onlineLobby.enterRoomCode'], { includeHiddenElements: true });
+    const text = view.getByText(sq['onlineLobby.joinRoomTitle'], { includeHiddenElements: true });
     expect(text.props.numberOfLines).toBeGreaterThan(1);
     expect(StyleSheet.flatten(text.props.style).flexShrink).toBe(1);
     await view.unmount();

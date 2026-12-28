@@ -124,7 +124,11 @@ export function openInbox({
   async function deliver(raw: string | undefined): Promise<void> {
     let message: InstanceMessage;
     try {
-      message = JSON.parse(raw ?? "");
+      const parsed: unknown = JSON.parse(raw ?? "");
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("instance message is not an object");
+      }
+      message = parsed as InstanceMessage;
     } catch (err) {
       logger.error({ err }, "Unreadable instance message dropped");
       return;

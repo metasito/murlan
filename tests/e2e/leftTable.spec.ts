@@ -41,7 +41,7 @@ test("online — a player vacated by the vote deadline takes the seat back, with
     await nextRoundVote(voter).click();
 
     await expect(silent.getByTestId("left-table")).toBeVisible({ timeout: E2E_VOTE_DEADLINE_MS + 30_000 });
-    await expect(silent.getByTestId("notice-leftTable").getByText(copy["onlineGame.leftTableTitle"])).toBeVisible();
+    await expect(silent.getByTestId("left-table").getByText(copy["onlineGame.leftTableTitle"], { exact: true })).toBeVisible();
     await expect(nextRoundVote(silent), "the panel stands in the vote's place").toHaveCount(0);
     for (const button of [reclaim(silent), leave(silent)]) {
       await expect(button).toBeEnabled();
@@ -51,6 +51,9 @@ test("online — a player vacated by the vote deadline takes the seat back, with
       expect(box!.y).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(PHONE.width);
       expect(box!.y + box!.height).toBeLessThanOrEqual(PHONE.height);
+      const label = button.getByTestId("board-key-label");
+      expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth), "its words are whole").toBe(true);
+      expect((await label.boundingBox())!.width, "inside the key").toBeLessThan(box!.width);
     }
 
     await reclaim(silent).click();

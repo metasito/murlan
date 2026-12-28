@@ -21,11 +21,13 @@ const noop = () => {};
 type Node = ReturnType<typeof screen.getByTestId>;
 type Box = { left?: number; width?: number; overflow?: string; transform?: Record<string, number>[] };
 const shiftOf = (s: Box | null | undefined) => (s?.transform ?? []).reduce((x, t) => x + (t.translateX ?? 0), 0);
-/** A node's span on its parent's x axis: its left, its width, and the translation it is drawn at. */
+/** A node's span on its parent's x axis: its left, its width, and the translation and scale it is drawn at. */
 const span = (n: Node) => {
   const s = StyleSheet.flatten(n.props.style) as Box;
   const x = (s.left ?? 0) + shiftOf(s) + shiftOf(getAnimatedStyle(n) as Box);
-  return { x, w: s.width as number, clips: s.overflow === 'hidden' };
+  const w = s.width as number;
+  const by = (getAnimatedStyle(n) as Box)?.transform?.find((t) => 'scaleX' in t)?.scaleX ?? 1;
+  return { x: x + (w * (1 - by)) / 2, w: w * by, clips: s.overflow === 'hidden' };
 };
 const inside = (outer: { w: number }, inner: { x: number; w: number }) => inner.x >= -1e-6 && inner.x + inner.w <= outer.w + 1e-6;
 

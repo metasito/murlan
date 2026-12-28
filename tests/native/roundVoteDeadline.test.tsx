@@ -1,5 +1,5 @@
 // The next-round vote's deadline (docs/GAME-RULES.md § Decisions) counts down on
-// the results screen in the turn clock's chip, which no turn holds there.
+// the results screen round the key that carries the vote.
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import React from 'react';
 import { act, render, screen } from '@testing-library/react-native';
@@ -57,7 +57,12 @@ const table = (roundVote: RoundVoteNote) => (
 );
 
 const vote = { voted: false, votes: 0, total: 2, onPress: noop };
-const count = () => screen.queryByTestId('turn-chip-count', { includeHiddenElements: true })?.props.children;
+const count = () => screen.queryByTestId('key-clock-count', { includeHiddenElements: true })?.props.children;
+/** The share of the key's ring still standing. */
+const ring = () => {
+  const [left, all] = (screen.getByTestId('key-clock-left', { includeHiddenElements: true }).props.strokeDasharray as number[] | undefined) ?? [1, 1];
+  return left / all;
+};
 const advance = async (ms: number) => {
   await act(async () => {
     jest.advanceTimersByTime(ms);
@@ -75,14 +80,14 @@ describe('the next-round vote deadline on the results screen', () => {
   it('counts down from the seconds the server sent', async () => {
     const view = await render(table({ ...vote, deadline: { seconds: 30, resetKey: '1000' } }));
     await advance(0);
-    expect(count()).toBe(30);
+    expect(ring()).toBe(1);
 
     await advance(5000);
-    expect(count()).toBe(25);
+    expect(ring()).toBeCloseTo(25 / 30);
 
     await view.rerender(table({ ...vote, deadline: { seconds: 12, resetKey: '1000' } }));
     await advance(0);
-    expect(count()).toBe(12);
+    expect(ring()).toBe(1);
     await view.unmount();
   });
 
@@ -98,10 +103,10 @@ describe('the next-round vote deadline on the results screen', () => {
     await view.unmount();
   });
 
-  it('shows no count while the vote carries no deadline', async () => {
+  it('shows no clock while the vote carries no deadline', async () => {
     const view = await render(table(vote));
     await advance(1000);
-    expect(count()).toBeUndefined();
+    expect(screen.queryByTestId('key-clock', { includeHiddenElements: true })).toBeNull();
     await view.unmount();
   });
 });

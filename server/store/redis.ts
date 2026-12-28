@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createClient, type RedisScripts } from "redis";
-import runtime from "../../deploy/runtime.json" with { type: "json" };
+import { CLUSTER_GAP_SECONDS, maxClusterMessagesPerSecond } from "./clusterPeak.ts";
 import { logger } from "../shared/logger.ts";
 import { redisReconnects } from "../shared/metrics.ts";
 
@@ -24,10 +24,9 @@ const RECONNECT_CAP_MS = 2_000;
 const KEEPALIVE_MS = 10_000;
 const IDLE_SOCKET_MS = 30_000;
 
-/** How long Redis may be unreachable before a stream starts dropping what it missed. */
-export const CLUSTER_GAP_SECONDS = 120;
+export { CLUSTER_GAP_SECONDS };
 
-export function streamMaxLen(perSecond: number = runtime.maxClusterMessagesPerSecond): number {
+export function streamMaxLen(perSecond: number = maxClusterMessagesPerSecond()): number {
   return perSecond * CLUSTER_GAP_SECONDS;
 }
 

@@ -2,7 +2,7 @@ import { makeMutable } from "react-native-reanimated";
 import { scheduleOnUI } from "react-native-worklets";
 import { readStoredSettings } from "@/lib/storedSettings";
 import { LATE_SOUND_MS } from "@/lib/tokens";
-import { DEFAULT_MUSIC_VOLUME } from "@/lib/audioLevel";
+import { DEFAULT_MUSIC_VOLUME, sliderGain } from "@/lib/audioLevel";
 import { E2E_FAST } from "@/lib/e2eConfig";
 import { traceOnset } from "@/lib/e2eTrace";
 import { audioState, cut, durationMs, engineStats, music, play, ramp, setBusTrim, startAudio } from "./audioEngine";
@@ -10,6 +10,7 @@ import { pulse, setHapticsGate, tap, type TapHaptic } from "./hapticsEngine";
 import { LANDING_PULSES, cueFor, landingPulsesFor, mix, yieldsToSting, type Moment, type Played, type PulseStep } from "./moments";
 import type { SoundId } from "./soundAssets";
 import type { TrackId } from "./musicTracks";
+import { clamp01 } from "@/lib/timeline/easing";
 
 export type { LandingKind, Moment, MomentKind, PulseStep } from "./moments";
 export type { PulseStrength, TapHaptic } from "./hapticsEngine";
@@ -20,8 +21,7 @@ export type UiFeedbackKind = TapHaptic | "seatFill" | "roomFull";
 const STING_DUCK_GAIN = 0.355;
 const STING_DUCK_IN_MS = 60;
 const STING_DUCK_OUT_MS = 400;
-/** The loops are mastered about 10 LU over the card sounds: this brings them under without costing the slider its range. */
-const MUSIC_HEADROOM = 0.5;
+const STING_LEFT_FADE_MS = 600;
 const UI_SOUNDS = { seatFill: "seat_fill", roomFull: "room_full" } as const;
 
 let soundVolume = 1;
@@ -29,10 +29,11 @@ let musicVolume = DEFAULT_MUSIC_VOLUME;
 let hapticsOn = true;
 let track: TrackId | null = null;
 let stingEndsAt = 0;
+let stings: SoundId[] = [];
 let played: Played[] = [];
 let pending: { moments: Moment[]; at?: number; sentAt: number }[] = [];
 const generation = makeMutable(0);
-const trimMusic = () => setBusTrim("music", musicVolume * MUSIC_HEADROOM);
+const trimMusic = () => setBusTrim("music", sliderGain(musicVolume));
 trimMusic();
 
 // Read before SettingsProvider mounts, so a stored "off" holds from the first tap (CONTEXT.md, Feedback master state).
@@ -87,11 +88,16 @@ function fire(moments: Moment[], placed: number | undefined, now: number): void 
   const lead = Math.max(0, ...out.haptics.map((h) => -h.atMs));
   const t0 = lead > 0 ? Math.max(at ?? now, now + lead) : at;
   if (out.sound && soundVolume > 0) {
-    const { id, bus, gain, under, endsAt } = out.sound;
-    play(id, { at: t0, bus, gain, until: endsAt });
+    const { id, bus, gain, rate, under, steps, endsAt } = out.sound;
+    play(id, { at: t0, bus, gain, rate, until: endsAt });
     if (under) play(under, { at: t0, bus });
+    for (const s of steps ?? []) play(s.sound, { at: (t0 ?? now) - s.beforeMs, bus, rate: s.rate });
     trace("sound", id, t0 ?? now, now);
-    if (bus === "sting") duck(id, t0 ?? now);
+    if (bus === "sting") {
+      if (stingEndsAt <= now) stings = [];
+      stings.push(id);
+      duck(id, t0 ?? now);
+    }
   }
   if (!hapticsOn) return;
   for (const h of out.haptics) {
@@ -133,6 +139,19 @@ export function cancelLandingPulses(): void {
   scheduleOnUI(runLandingPulses, []);
 }
 
+/** A card of the deal down on the cloth, or the hand fanning open, at `at`: a run of its own, which no other cue masks nor it them. */
+export function dealHeard({ fans, gain, felt }: { fans: boolean; gain: number; felt: boolean }, at: number): void {
+  const now = performance.now();
+  if (soundVolume > 0) {
+    const id = fans ? "fanned" : "dealt";
+    play(id, { at, gain });
+    trace("sound", id, at, now);
+  }
+  if (!felt || !hapticsOn) return;
+  tap("light", at);
+  trace("haptic", "light", at, now);
+}
+
 export function uiFeedback(kind: UiFeedbackKind): void {
   if (kind === "seatFill" || kind === "roomFull") {
     if (soundVolume === 0) return;
@@ -170,28 +189,38 @@ export function silence(id: "clockRunningOut"): boolean {
 }
 
 /** Takes back a cue sent ahead for `kind` that has yet to start; one already sounding plays out. Its haptics cannot be taken back. */
-export function withdraw(kind: "exchange" | "deal"): void {
+export function withdraw(kind: "exchange" | "deal" | "count"): void {
   const now = performance.now();
   const ahead = (at: number | undefined) => at !== undefined && at > now;
   pending = pending.filter((p) => !(ahead(p.at) && p.moments.every((m) => m.kind === kind)));
-  const id = cueFor({ kind }).sound;
+  const id = kind === "count" ? kind : cueFor({ kind }).sound;
   if (id && waiting(id, now)) takeBack(id, now);
 }
 
+/** A sting belongs to the screen it sounded on: leaving fades it, and nothing on the next screen waits for it. */
+function leaveSting(now: number): void {
+  if (stingEndsAt <= now) return;
+  for (const id of stings) cut(id, STING_LEFT_FADE_MS);
+  played = played.filter((p) => !stings.includes(p.id));
+  stingEndsAt = now;
+  ramp("music", 1, { ms: STING_DUCK_OUT_MS });
+}
+
 export function backgroundMusic(next: TrackId): void {
+  if (track !== null && next !== track) leaveSting(performance.now());
   track = next;
-  if (musicVolume > 0) music(next, { at: Math.max(performance.now(), stingEndsAt) });
+  if (musicVolume > 0) music(next);
 }
 
 export function setSoundVolume(v: number): void {
-  soundVolume = Math.max(0, Math.min(1, v));
-  setBusTrim("sfx", soundVolume);
-  setBusTrim("sting", soundVolume);
+  soundVolume = clamp01(v);
+  setBusTrim("sfx", sliderGain(soundVolume));
+  setBusTrim("sting", sliderGain(soundVolume));
 }
 
 export function setMusicVolume(v: number): void {
   const was = musicVolume;
-  musicVolume = Math.max(0, Math.min(1, v));
+  musicVolume = clamp01(v);
   trimMusic();
   if (musicVolume === 0) music(null);
   else if (was === 0 && track) music(track);
@@ -210,6 +239,7 @@ export function resetFeedback(): void {
   pending = [];
   played = [];
   stingEndsAt = 0;
+  stings = [];
   track = null;
   setHapticsEnabled(true);
   setSoundVolume(1);

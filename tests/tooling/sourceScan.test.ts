@@ -118,8 +118,6 @@ function lastKept(src: string, out: string): number {
 // Membership: the planted template re-closes on a later backtick, and the span it
 // erased holds no column-0 declaration — so neither floor below reads it. #1046.
 const NEITHER_FLOOR_READS = [
-  "lib/device/fonts.web.ts",
-  "scripts/build-fonts.mjs",
   "tests/integration/friendRowTravelsWithTheEvent.test.ts",
   "tests/native/friendsPresenceRow.test.tsx",
   "tests/native/replayControls.test.tsx",

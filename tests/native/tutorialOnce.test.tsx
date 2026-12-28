@@ -16,11 +16,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
   useIsFocused: () => true,
+  useNavigation: () => ({ addListener: () => () => {}, isFocused: () => true }),
 }));
 
-// The settings sheet reaches for SettingsProvider and has nothing to do with
-// the onboarding gate.
-jest.mock('@/components/SettingsModal', () => ({ SettingsModal: () => null }));
 
 // The signed-in state each test boots into.
 let authUser: { id: string; username: string; tutorialSeenAt: string | null } | null = null;
@@ -115,7 +113,7 @@ describe('opening the tutorial is what marks it seen', () => {
     await AsyncStorage.setItem(PROGRESS_KEY, 'respond');
     const r = await show(<TutorialScreen />);
 
-    await waitFor(() => expect(screen.getByText(/^3 \/ \d+$/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByLabelText(t('tutorial.progressText', { current: 2, total: 8 }))).toBeTruthy());
     expect(await AsyncStorage.getItem(PROGRESS_KEY)).toBe('respond');
     await r.unmount();
   });
@@ -124,8 +122,8 @@ describe('opening the tutorial is what marks it seen', () => {
     await AsyncStorage.setItem(PROGRESS_KEY, stored);
     const r = await show(<TutorialScreen />);
 
-    await waitFor(() => expect(screen.getByText(/^1 \/ \d+$/)).toBeTruthy());
-    await waitFor(async () => expect(await AsyncStorage.getItem(PROGRESS_KEY)).toBe('welcome'));
+    await waitFor(() => expect(screen.getByLabelText(t('tutorial.progressText', { current: 1, total: 8 }))).toBeTruthy());
+    await waitFor(async () => expect(await AsyncStorage.getItem(PROGRESS_KEY)).toBe('open'));
     await r.unmount();
   });
 });
@@ -140,7 +138,7 @@ describe('the title screen offers the tutorial only while the flag is unset', ()
 
   it('pushes it on a fresh install', async () => {
     const r = await show(<HomeScreen />);
-    await waitFor(() => expect(jest.mocked(router.push)).toHaveBeenCalledWith('/tutorial'));
+    await waitFor(() => expect(jest.mocked(router.push)).toHaveBeenCalledWith('/tutorial', { inTransition: true }));
     await r.unmount();
   });
 
@@ -154,7 +152,7 @@ describe('the title screen offers the tutorial only while the flag is unset', ()
 
     const home = await renderHomeAndSettle();
 
-    expect(jest.mocked(router.push)).not.toHaveBeenCalledWith('/tutorial');
+    expect(jest.mocked(router.push)).not.toHaveBeenCalledWith('/tutorial', { inTransition: true });
     await home.unmount();
   });
 });
@@ -173,7 +171,7 @@ describe('the account answers where the install cannot', () => {
 
     const home = await renderHomeAndSettle();
 
-    expect(jest.mocked(router.push)).not.toHaveBeenCalledWith('/tutorial');
+    expect(jest.mocked(router.push)).not.toHaveBeenCalledWith('/tutorial', { inTransition: true });
     await home.unmount();
   });
 
@@ -182,7 +180,7 @@ describe('the account answers where the install cannot', () => {
 
     const home = await show(<HomeScreen />);
 
-    await waitFor(() => expect(jest.mocked(router.push)).toHaveBeenCalledWith('/tutorial'));
+    await waitFor(() => expect(jest.mocked(router.push)).toHaveBeenCalledWith('/tutorial', { inTransition: true }));
     await home.unmount();
   });
 
@@ -197,11 +195,11 @@ describe('the account answers where the install cannot', () => {
       booted: false,
     });
     await act(async () => {});
-    expect(jest.mocked(router.push)).not.toHaveBeenCalledWith('/tutorial');
+    expect(jest.mocked(router.push)).not.toHaveBeenCalledWith('/tutorial', { inTransition: true });
 
     await act(async () => answer({ status: 401 }));
 
-    await waitFor(() => expect(jest.mocked(router.push)).toHaveBeenCalledWith('/tutorial'));
+    await waitFor(() => expect(jest.mocked(router.push)).toHaveBeenCalledWith('/tutorial', { inTransition: true }));
     await home.unmount();
   });
 
@@ -213,7 +211,7 @@ describe('the account answers where the install cannot', () => {
 
     const home = await renderHomeAndSettle();
 
-    expect(jest.mocked(router.push)).not.toHaveBeenCalledWith('/tutorial');
+    expect(jest.mocked(router.push)).not.toHaveBeenCalledWith('/tutorial', { inTransition: true });
     await waitFor(() =>
       expect(asked()).toContainEqual(TUTORIAL_SEEN)
     );

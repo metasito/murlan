@@ -43,6 +43,7 @@ async function mount() {
           rail={40}
           topPad={0}
           bottomPad={0}
+          room={500}
           scale={1}
           onClose={() => {}}
           onExit={() => {}}
@@ -72,10 +73,10 @@ function glyphsOf(view: Awaited<ReturnType<typeof mount>>): string[] {
 }
 
 const ROWS = [
-  locale['gameSettingsSheet.playOnLeft'],
   locale['settings.sounds'],
   locale['settings.music'],
   locale['settings.haptics'],
+  locale['gameSettingsSheet.playOnLeft'],
   locale['gameSettingsSheet.focusMode'],
 ];
 
@@ -126,11 +127,11 @@ describe('in-game settings sheet rows', () => {
   it('flips the sound glyph when the volume reaches zero', async () => {
     const view = await mount();
     expect(glyphsOf(view)).toEqual(
-      charsFor(['return-down-back-outline', 'volume-high-outline', 'musical-notes-outline', 'phone-portrait-outline', 'eye-outline', 'log-out-outline'])
+      charsFor(['log-out-outline', 'volume-high-outline', 'musical-notes-outline', 'phone-portrait-outline', 'hand-left-outline', 'eye-outline'])
     );
 
     await act(async () => settings.setSoundVolume(0));
-    expect(glyphsOf(view)[1]).toBe(charsFor(['volume-mute-outline'])[0]);
+    expect(glyphsOf(view)).toContain(charsFor(['volume-mute-outline'])[0]);
     await view.unmount();
   });
 

@@ -34,7 +34,7 @@ const Y = 30;
 
 /** Each card's strip middle, as the row lays it out for `availW`. */
 function middles(availW: number): number[] {
-  const { strips } = layoutHandRow({ ids, size: handCardSize(1, false, false), roomW: ROOM, availW, bottomPad: 0, ceiling: Infinity });
+  const { strips } = layoutHandRow({ ids, size: handCardSize(1, false, false), roomW: ROOM, availW, ceiling: Infinity });
   return strips.lefts.map((l, i) => l + strips.widths[i] / 2);
 }
 
@@ -63,10 +63,11 @@ async function slide(availW: number, selected: string[], path: number[]) {
 }
 
 describe('a finger sliding along a hand that does not scroll', () => {
-  it('picks every card it crosses, each once, and leaves those already picked', async () => {
+  it('picks every card it crosses, gives them back on the way back, and leaves those already picked', async () => {
     const mid = middles(600);
-    const across = [...mid.slice(0, 6), ...mid.slice(0, 6).reverse()];
-    expect(await slide(600, [ids[2]], across)).toEqual([ids[0], ids[1], ids[3], ids[4], ids[5]]);
+    const out = [ids[0], ids[1], ids[3], ids[4], ids[5]];
+    expect(await slide(600, [ids[2]], mid.slice(0, 6))).toEqual(out);
+    expect(await slide(600, [ids[2]], [...mid.slice(0, 6), ...mid.slice(0, 6).reverse()])).toEqual([...out, ids[5], ids[4], ids[3], ids[1]]);
   });
 
   it('puts back every card it crosses when the first was picked', async () => {

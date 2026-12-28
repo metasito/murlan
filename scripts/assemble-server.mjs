@@ -19,12 +19,12 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 export const SHIPPED = ["server_dist", "dist", "sourcemaps", "assets", "docs/PRIVACY.md", "docs/TERMS.md"];
 
 const packageOf = (/** @type {string} */ specifier) => specifier.split("/", specifier.startsWith("@") ? 2 : 1).join("/");
-/** Skia's native libraries, 700 MB of iOS and Android: the server takes only its CanvasKit. */
+/** Native libraries are the app's, never the server's. */
 const NATIVE_ONLY = /^react-native-/;
 const RESOLVED = /createRequire\(import\.meta\.url\)\.resolve\("([^"]+)"\)/g;
 
 /**
- * The packages the server imports, or resolves by name at boot as it does skia's CanvasKit.
+ * The packages the server imports, or resolves by name at boot.
  * @param {string} entry the server's source entry, or its bundle
  */
 export async function serverPackages(entry = path.join(ROOT, "server", "index.ts")) {

@@ -13,16 +13,15 @@ import { screen, within } from '@testing-library/react-native';
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
   useIsFocused: () => true,
+  useNavigation: () => ({ addListener: () => () => {}, isFocused: () => true }),
 }));
 
-jest.mock('@/components/SettingsModal', () => ({ SettingsModal: () => null }));
 
 let authUser: { id: string; username: string; tutorialSeenAt: string | null } | null = null;
-let mockLandscape = true;
 
 jest.mock('@/lib/device/orientation', () => ({
   ...jest.requireActual<object>('@/lib/device/orientation'),
-  useIsLandscape: () => mockLandscape,
+  useIsLandscape: () => true,
 }));
 import HomeScreen from '@/app/index';
 import { t } from '@/lib/i18n';
@@ -40,7 +39,6 @@ beforeEach(() => setMotion('on'));
 
 describe('the landscape Settings pill', () => {
   beforeEach(() => {
-    mockLandscape = true;
     authUser = null;
   });
 
@@ -75,18 +73,6 @@ describe('the landscape Settings pill', () => {
     const word = within(pill).getByText(t('home.settingsA11yLabel'), HIDDEN);
     expect(word.props.accessibilityElementsHidden).toBe(true);
     expect(word.props.importantForAccessibility).toBe('no-hide-descendants');
-
-    await r.unmount();
-  });
-
-  // The bottom nav is one row in both orientations, every entry icon over word.
-  it('carries the word in portrait too', async () => {
-    mockLandscape = false;
-    authUser = { id: 'u1', username: 'Ana', tutorialSeenAt: null };
-    const r = await mount();
-
-    const pill = screen.getByTestId('home-account-settings');
-    expect(within(pill).getByText(t('home.settingsA11yLabel'), HIDDEN)).toBeTruthy();
 
     await r.unmount();
   });

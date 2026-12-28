@@ -1,5 +1,6 @@
-// A bot may read its own hand, the table, the played ranks and how many cards each seat holds.
-// Every card it cannot see is redealt under it, and its move may not change.
+// A bot may read its own hand, the table, the played ranks, how many cards each seat holds and
+// the exchange cards shown to the whole table. Every card it cannot see is redealt under it,
+// the shown ones staying with the seat that holds them, and its move may not change.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chooseMove } from "../../lib/game/autoMove.ts";
@@ -11,14 +12,43 @@ import { TABLES } from "../differential/trace.ts";
 
 const DECK = createDeck();
 
+/** The exchange cards the whole table was shown, by the seat holding each one now. */
+function shownExchangeCards(state: GameState): Map<number, string[]> {
+  const phase = state.exchangePhase;
+  const shown = new Map<number, string[]>();
+  if (!phase) return shown;
+  const pin = (holder: number, id: string) => {
+    if (state.players[holder]?.hand.some((c) => c.id === id)) {
+      shown.set(holder, [...(shown.get(holder) ?? []), id]);
+    }
+  };
+  if (phase.kind === "twoJokers") {
+    pin(phase.loserIdx, "joker_bw");
+    pin(phase.loserIdx, "joker_colored");
+  } else {
+    pin(phase.winnerIdx, phase.cardFromLoser.id);
+    if (phase.kind === "settled" && phase.cardToLoser) pin(phase.loserIdx, phase.cardToLoser.id);
+  }
+  return shown;
+}
+
 /** `state` with every card `seat` cannot place redealt among the other hands, their sizes kept. */
 function redealtAround(state: GameState, seat: number, gone: Set<string>, rand: () => number): GameState {
   const mine = new Set(state.players[seat].hand.map((c) => c.id));
-  const unseen = sample(DECK.filter((c) => !mine.has(c.id) && !gone.has(c.id)), DECK.length, rand);
-  const players = state.players.map((p, i) => (i === seat ? p : { ...p, hand: sortHand(unseen.splice(0, p.hand.length)) }));
-  const phase = state.exchangePhase;
-  const party = !phase || phase.kind === "twoJokers" || seat === phase.winnerIdx || seat === phase.loserIdx;
-  return { ...state, players, exchangePhase: party ? phase : { ...phase, cardFromLoser: sample(DECK, 1, rand)[0] } };
+  const shown = shownExchangeCards(state);
+  const pinned = new Set([...shown.values()].flat());
+  const unseen = sample(
+    DECK.filter((c) => !mine.has(c.id) && !gone.has(c.id) && !pinned.has(c.id)),
+    DECK.length,
+    rand
+  );
+  const byId = new Map(DECK.map((c) => [c.id, c]));
+  const players = state.players.map((p, i) => {
+    if (i === seat) return p;
+    const kept = (shown.get(i) ?? []).map((id) => byId.get(id)!);
+    return { ...p, hand: sortHand([...kept, ...unseen.splice(0, p.hand.length - kept.length)]) };
+  });
+  return { ...state, players };
 }
 
 for (const { id } of BOT_PERSONALITIES) {

@@ -12,7 +12,6 @@ import { isLiveRegion } from '../helpers/liveRegions';
 import { GameTable } from '@/components/GameTable';
 import { buildCombination, type Card, type GameState, type Player } from '@/lib/game/gameEngine';
 import { en as locale } from '@/locales/en';
-import { Colors } from '@/lib/theme';
 import { setMotion } from './harness/env';
 import { aThreePlayed } from '../support/game';
 
@@ -126,23 +125,18 @@ describe('the table description reaches a screen reader', () => {
 // The bottom seat belongs to someone else while spectating, so the seat the
 // table is drawn from is nobody's own — a self form there names a play the
 // watcher did not make.
-describe('the top-left chip names who played', () => {
-  // Painted text, not announced text: the chip is hidden from assistive
-  // technology because the group around it already says these words.
-  const shown = { includeHiddenElements: true };
+describe('the bar over the last play says who made it', () => {
+  const said = () => String(screen.getByTestId('game-top-bar').props.accessibilityLabel);
 
-  it('uses the self form for the viewer', async () => {
+  it('speaks the self form for the viewer', async () => {
     const r = await render(table(led(0)));
-    const chip = within(screen.getByTestId('game-top-bar'));
-    expect(chip.queryByText(locale['gameShared.you'], shown)).not.toBeNull();
+    expect(said()).toMatch(/^You played/);
     await r.unmount();
   });
 
-  it('names the seat rather than the watcher while spectating', async () => {
+  it("speaks the seat's name rather than the watcher's while spectating", async () => {
     const r = await render(table(led(0), true));
-    const chip = within(screen.getByTestId('game-top-bar'));
-    expect(chip.queryByText(locale['gameShared.you'], shown)).toBeNull();
-    expect(chip.queryByText('Ana', shown)).not.toBeNull();
+    expect(said()).toMatch(/^Ana played/);
     await r.unmount();
   });
 });
@@ -152,30 +146,22 @@ const filled = (key: keyof typeof locale, vars: Record<string, string>) =>
   Object.entries(vars).reduce((s, [k, v]) => s.replace(`{{${k}}}`, v), locale[key] as string);
 
 const START_CARD = card('start', '3', 'spades');
-const startsSelf = filled('gameTable.startCardBannerSelf', { rank: '3', suit: '♠' });
-const startsOther = filled('gameShared.startReasonCard', { name: 'Ana', rank: '3', suit: '♠' });
+const startsSelf = filled('gameTable.startCardBannerSelf', { rank: '3', suit: '♠\uFE0E' });
+const startSpoken = () => screen.getByTestId('who-starts-status', HIDDEN_TOO).props.accessibilityLabel;
+const startsOther = filled('gameShared.startReasonCard', { name: 'Ana', rank: '3', suit: '♠\uFE0E' });
 
 const dealt = (turn: number): GameState => ({
   ...state(turn),
   openingCard: START_CARD,
 });
 
-/** `chipDotLit` is the only thing that separates a lit dot from an unlit one. */
-const turnDotIsLit = () => {
-  // The chip's face is withdrawn by design — its name is on the group around it.
-  const style = screen.getByTestId('turn-chip-dot', { includeHiddenElements: true }).props.style;
-  return JSON.stringify(style).includes(Colors.goldLit);
-};
-
 describe('a watcher is never the player on move', () => {
   // Every seat, because `viewerSeat` is the watcher's drawing seat rather than
   // a claim about the turn: none of the four may address them as the player.
-  it.each([0, 1, 2, 3])('the turn chip is silent and dark, at seat %i', async (turn) => {
+  it.each([0, 1, 2, 3])('nothing says it is their turn, at seat %i', async (turn) => {
     const r = await render(table(state(turn), true));
-    const hud = within(screen.getByTestId('game-hud-stack'));
-    expect(hud.queryByText(locale['gameShared.yourTurn'], HIDDEN_TOO)).toBeNull();
     expect(chipNames(new RegExp(YOUR_TURN))).toHaveLength(0);
-    expect(turnDotIsLit()).toBe(false);
+    expect(screen.queryByTestId('key-clock', HIDDEN_TOO)).toBeNull();
     await r.unmount();
   });
 
@@ -193,27 +179,26 @@ describe('a watcher is never the player on move', () => {
 
   it('the start-card banner names the seat rather than the watcher', async () => {
     const r = await render(table(dealt(0), true));
-    const panel = within(screen.getByTestId('notice-whoStarts', HIDDEN_TOO));
-    expect(panel.queryByText(startsSelf, HIDDEN_TOO)).toBeNull();
-    expect(panel.queryByText(startsOther, HIDDEN_TOO)).not.toBeNull();
+    const words = within(screen.getByTestId('who-starts', HIDDEN_TOO));
+    expect(words.queryByText('Ana', HIDDEN_TOO)).not.toBeNull();
+    expect(startSpoken()).toBe(startsOther);
     await r.unmount();
   });
 });
 
 describe('a seated player is still the player on move', () => {
-  it('the turn chip speaks and lights', async () => {
+  it('the turn is spoken, and stands round their key', async () => {
     const r = await render(table(state(0)));
-    const hud = within(screen.getByTestId('game-hud-stack'));
-    expect(hud.queryByText(locale['gameShared.yourTurn'], HIDDEN_TOO)).not.toBeNull();
     expect(chipNames(new RegExp(YOUR_TURN))).toHaveLength(1);
-    expect(turnDotIsLit()).toBe(true);
+    expect(screen.queryByTestId('key-clock', HIDDEN_TOO)).not.toBeNull();
     await r.unmount();
   });
 
   it('the start-card banner uses the self form', async () => {
     const r = await render(table(dealt(0)));
-    const panel = within(screen.getByTestId('notice-whoStarts', HIDDEN_TOO));
-    expect(panel.queryByText(startsSelf, HIDDEN_TOO)).not.toBeNull();
+    const words = within(screen.getByTestId('who-starts', HIDDEN_TOO));
+    expect(words.queryByText(filled('gameShared.opensYou', {}), HIDDEN_TOO)).not.toBeNull();
+    expect(startSpoken()).toBe(startsSelf);
     await r.unmount();
   });
 

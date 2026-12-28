@@ -11,14 +11,14 @@ import { LOCALE_KEY } from "../../lib/storageKeys.ts";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 
 const FRIEND = { id: "f0", username: "Miku", lastSeen: null };
-const SIZES = [[568, 320], [667, 375], [844, 390], [390, 844], [320, 568], [1440, 900]] as const;
+const SIZES = [[568, 320], [667, 375], [844, 390], [1440, 900]] as const;
 
 /** Every place a word inside `selector` is split over two lines, and every text cut short. */
 const brokenWords = (page: Page, selector: string) =>
   page.evaluate((selector) => {
     const found: string[] = [];
     for (const el of document.querySelectorAll(selector)) {
-      if (el.childElementCount || !el.textContent) continue;
+      if (el.childElementCount || !el.textContent || el.closest('[data-testid="notification-banner"]')) continue;
       if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) found.push(`${el.textContent} is cut`);
       const text = el.firstChild as Text;
       const top = (i: number) => {
@@ -37,6 +37,7 @@ test("the report's reasons are whole words in a dialog inside the window, and Ca
   test.setTimeout(2 * 60_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route(/\/api\/friends(\?|$)/, (route) => route.fulfill({ json: [FRIEND] }));
+  await page.route(/\/api\/friends\/[^/]+\/record/, (route) => route.fulfill({ json: { won: 0, lost: 0 } }));
   await openApp(page, baseURL!);
   await registerNewAccount(page, uniqueUsername("report"));
   const found: string[] = [];
@@ -48,7 +49,15 @@ test("the report's reasons are whole words in a dialog inside the window, and Ca
       ["report", named("playerMenu.reportTitle"), named("playerMenu.reportSendA11yLabel")],
       ["block", named("playerMenu.blockA11yLabel"), named("playerMenu.blockConfirmA11yLabel")],
     ] as const) {
+      await page.getByTestId("friend-row").click();
       await page.getByTestId("player-menu").click();
+      await resized(page, 568, 320);
+      const menu = page.getByRole("dialog").getByRole("button");
+      for (const button of await menu.all()) {
+        if ((await button.getAttribute("aria-label")) === L["common.close"]) continue;
+        const box = (await button.boundingBox())!;
+        if (box.y < 0 || box.y + box.height > 320) found.push(`${locale} menu 568x320: a button runs from ${Math.round(box.y)} to ${Math.round(box.y + box.height)}`);
+      }
       await page.getByRole("button", { name: open, exact: true }).click();
       const act = page.getByRole("button", { name: go, exact: true });
       const cancel = page.getByRole("button", { name: L["common.cancel"], exact: true });
@@ -57,18 +66,18 @@ test("the report's reasons are whole words in a dialog inside the window, and Ca
         await resized(page, width, height);
         const [a, c] = [(await act.boundingBox())!, (await cancel.boundingBox())!];
         if (Math.abs(a.y + a.height / 2 - c.y - c.height / 2) > 1) found.push(`${where}: Cancel is off its row`);
+        if (Math.abs(a.height - c.height) > 1) found.push(`${where}: Cancel is ${Math.round(c.height)} high beside ${Math.round(a.height)}`);
         const title = (await page.getByRole("heading", { name: FRIEND.username }).last().boundingBox())!;
         if (title.y < 0 || a.y + a.height > height) found.push(`${where}: the dialog runs from ${Math.round(title.y)} to ${Math.round(a.y + a.height)}`);
         if (step === "block") continue;
         found.push(...(await brokenWords(page, '[role="radio"] div')).map((w) => `${where}: ${w}`));
-        if (width > 320) found.push(...(await brokenWords(page, `[aria-label="${go}"] div`)).map((w) => `${where}: ${w}`));
+        found.push(...(await brokenWords(page, `[aria-label="${go}"] div`)).map((w) => `${where}: ${w}`));
         for (const chip of await page.getByRole("radio").all()) {
           const box = (await chip.boundingBox())!;
           if (box.height < TOUCH_TARGET_MIN) found.push(`${where}: a reason ${box.height} high`);
         }
       }
       await cancel.click();
-      await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
     }
   }

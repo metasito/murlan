@@ -15,13 +15,16 @@ describe("resolvePoolMax", () => {
     assert.equal(resolvePoolMax("   "), 10);
   });
 
-  test("a positive integer is taken as given", () => {
+  test("an integer of at least two is taken as given", () => {
     assert.equal(resolvePoolMax("4"), 4);
-    assert.equal(resolvePoolMax("1"), 1);
+    assert.equal(resolvePoolMax("2"), 2);
   });
 
   test("anything pg cannot use is refused, not passed through", () => {
-    for (const raw of ["many", "4.5", "0", "-2", "1e3x", "NaN"]) {
+    // "1" included: the retention sweep holds one app-pool client for its
+    // leader lock while its deletes query the same pool, so a pool of one
+    // starves every rule into its connection timeout.
+    for (const raw of ["many", "4.5", "0", "1", "-2", "1e3x", "NaN"]) {
       assert.throws(
         () => resolvePoolMax(raw),
         /MURLAN_PG_POOL_MAX/,

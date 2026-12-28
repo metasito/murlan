@@ -21,6 +21,9 @@ the only place that creates or tears down a socket. Nothing else is allowed to c
    ticket — the two paths server/CLAUDE.md's ticket-auth rule allows. Rejected connections get
    `next(new Error("Not authenticated"))`, or `AUTH_UNAVAILABLE` when the check itself failed.
 
+**Heartbeat:** the server pings each socket and closes one that does not answer, inside a turn
+(`SOCKET_WIRE_OPTIONS`, `server/socket/socket.ts`; `docs/DISCONNECT-POLICY.md` §2).
+
 **Single session per account:** a second connection for the same user evicts the first
 rather than the two coexisting. The older socket receives `SESSION_REPLACED` over the
 `socket:error` path and disconnects itself — `SocketProvider`'s retry loop
@@ -241,7 +244,7 @@ along as a reset key only. The next-round vote is told the same way (`voteDeadli
   a `match` object holding `playerMap`
   (keyed by seat, not compacted by array position — a compacted array previously
   reassigned a rejoining player to the wrong seat and the wrong hand), `scores`,
-  `gameMode`, `matchTarget`, `matchLength`, `maxPlayers` and `isPublic`. One
+  `gameMode`, `matchTarget`, `matchLength` and `maxPlayers`. One
   version stamp therefore governs the whole row; it previously covered `gameState` alone,
   so a bump refused a stale hand while happily rehydrating the stale scoreboard beside it.
   `persistGameState()` runs after every state-mutating move and does a full
@@ -288,6 +291,9 @@ along as a reset key only. The next-round vote is told the same way (`voteDeadli
 - **A finished round's results** — stats, ratings, history, achievements and the replay —
   commit in one transaction (`server/game/roundResults.ts`), which also takes the round out of
   its row's `pendingResults`. A round whose commit failed stays in that list, and its row is
-  not deleted until it lands (ADR-0014, decision 1).
+  not deleted until it lands (ADR-0014, decision 1). What it unlocked is dated at the round's own
+  end and goes to each player alone (`game:achievements_unlocked`) once the commit lands, on a retry
+  too; a commit whose answer was lost is read back by that date, and a rejoin before the next deal
+  hears it again. A process killed between the commit and the message leaves it to the profile.
 - **`rooms` / `room_players` / `friends` / `users`**: relational state for lobby, matchmaking
   and the friends system, unrelated to in-hand game state.

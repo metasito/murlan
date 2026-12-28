@@ -10,13 +10,14 @@ import { Text } from 'react-native';
 import { renderApp } from './harness/renderApp';
 import { httpRequests, route } from './mocks/http';
 
-const mockReplace = jest.fn();
+const mockPush = jest.fn<(...to: unknown[]) => void>();
 jest.mock('@/lib/device/pushRegistration', () => ({
   registerForPush: async () => {},
   forgetPushRegistration: () => {},
 }));
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ replace: mockReplace }),
+  router: { push: (...to: unknown[]) => mockPush(...to), back: jest.fn(), canGoBack: () => true },
+  useLocalSearchParams: () => ({}),
   usePathname: () => '/lobby',
 }));
 
@@ -44,7 +45,7 @@ async function mountSignedIn() {
   await renderApp(
     <>
       <Probe />
-      <SettingsModal visible onClose={() => {}} />
+      <SettingsModal />
     </>,
     { user: SIGNED_IN }
   );
@@ -52,6 +53,7 @@ async function mountSignedIn() {
 }
 
 async function confirmDelete() {
+  await fireEvent.press(screen.getByLabelText(locale['settings.viewAccount']));
   await act(async () => {
     fireEvent.press(screen.getByLabelText(locale['settings.deleteAccount']));
   });
@@ -72,7 +74,7 @@ describe('deleting the account', () => {
     await mountSignedIn();
     await confirmDelete();
 
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/auth'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/auth', { inTransition: true }));
     expect(httpRequests().filter((r) => r.method === 'POST' && r.path === '/api/auth/logout')).toEqual([]);
     await waitFor(() => expect(screen.getByTestId('banner').props.children).toBe(locale['settings.deletedTitle']));
     expect(screen.getByTestId('user').props.children).toBe('signed-out');
@@ -87,7 +89,7 @@ describe('deleting the account', () => {
     await waitFor(() =>
       expect(screen.getByTestId('banner').props.children).toBe(locale['settings.deleteFailedTitle'])
     );
-    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
     expect(screen.getByTestId('user').props.children).toBe('Ana');
   });
 });

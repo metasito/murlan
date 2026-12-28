@@ -89,15 +89,15 @@ export const VerifyEmailSchema = z.object({
   code: text().regex(/^\d{6}$/, "6 digits"),
 });
 
-/** Optional as a whole: a client older than the locale sends no body at all. */
-export const ResendVerificationSchema = z.object({ locale: RegisterSchema.shape.locale }).optional();
+/** The locale is optional; the body is not. */
+export const ResendVerificationSchema = z.object({ locale: RegisterSchema.shape.locale });
 
 export const RequestPasswordResetSchema = z.object({
   email: RegisterSchema.shape.email,
   locale: RegisterSchema.shape.locale,
 });
 
-/** The existing-account migration nudge (#863) — same shape signup validates. */
+/** Setting an address on an account whose claim was cleared (#863) — same shape signup validates. */
 export const AddEmailSchema = z.object({
   email: RegisterSchema.shape.email,
   locale: RegisterSchema.shape.locale,
@@ -189,8 +189,7 @@ export const PushTokenSchema = z.object({
     message: "Invalid push token",
   }),
   platform: z.enum(["ios", "android"]),
-  // Optional: the DELETE sends no locale, and neither does a client older than
-  // this field. Absent means English (server/http/routes/account.ts).
+  // Optional: absent means English (server/http/routes/account.ts).
   locale: z.enum(SUPPORTED_LOCALES as [Locale, ...Locale[]]).optional(),
 });
 

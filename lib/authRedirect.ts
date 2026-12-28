@@ -24,15 +24,24 @@ export function returnPathFor(
   return destinationAfterAuth(`/${place.join("/")}${query ? `?${query}` : ""}`);
 }
 
+/** What waits behind signing in, and the room it stands in, by the screen asked for. */
+const WAITING = {
+  "": { key: "home.lockedFriends", room: "friends" },
+  friends: { key: "auth.whyFriends", room: "friends" },
+  leaderboard: { key: "auth.whyRanking", room: "online" },
+  history: { key: "auth.whyHistory", room: "online" },
+  replay: { key: "auth.whyHistory", room: "online" },
+} as const;
+
 /** Why the player is being asked to sign in, read from where they were going. */
 export function authReasonFor(next: string | undefined):
-  | { key: "auth.joinCodeKept"; params: { code: string } }
-  | { key: "home.lockedFriends" }
+  | { key: "auth.joinCodeKept"; params: { code: string }; room: "friends" }
+  | (typeof WAITING)[keyof typeof WAITING]
   | null {
   const target = destinationAfterAuth(next);
   const joining = /^\/join\/([^/?#]+)$/.exec(target);
   const code = joining && joinCode(joining[1]);
-  if (code) return { key: "auth.joinCodeKept", params: { code } };
-  if (target === "/(online)") return { key: "home.lockedFriends" };
-  return null;
+  if (code) return { key: "auth.joinCodeKept", params: { code }, room: "friends" };
+  const [, online] = /^\/\(online\)\/?([^/?#]*)/.exec(target) ?? [];
+  return online !== undefined && Object.hasOwn(WAITING, online) ? WAITING[online as keyof typeof WAITING] : null;
 }

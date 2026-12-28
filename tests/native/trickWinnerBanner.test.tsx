@@ -1,16 +1,14 @@
-// tests/native/trickWinnerBanner.test.tsx — the trick-winner tag over the pile
-// is announced once per trick, for every trick.
+// tests/native/trickWinnerBanner.test.tsx — the seat that takes a trick is shown once per trick, for every
+// trick: its name goes gold and its face glad as the cards reach it.
 //
 // The seat that wins a trick leads the next one, so the same seat winning two
 // tricks in a row is ordinary play rather than an edge case: with two players
 // one closing pass follows another with the same seat named, and with three a
-// pass that closes nothing comes between. The tag has to arrive both times
-// either way, and the sting with the close that raises it.
+// pass that closes nothing comes between.
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import React from 'react';
 import { act, render, screen, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { getAnimatedStyle } from './harness/animatedStyle';
 
 // Reduced motion collapses a played card's flight to a single timer, so the
@@ -18,11 +16,10 @@ import { getAnimatedStyle } from './harness/animatedStyle';
 import { bootFeedback, startsOf } from './helpers/feedback';
 import { GameTable } from '@/components/GameTable';
 import type { Card, Combination, GameState, Player } from '@/lib/game/gameEngine';
+import { TRICK_TAKEN_MS } from '@/components/table/trick';
 import { cardSpokenName } from '@/lib/cardNames';
 import { t } from '@/lib/i18n';
 import { setMotion } from './harness/env';
-import { BOT_THINK_MS } from '@/lib/game/turnSchedule';
-import { Motion } from '@/lib/theme';
 import { aThreePlayed } from '../support/game';
 import { replayStateAt, type ReplayDto } from '@/lib/game/replay';
 
@@ -77,25 +74,38 @@ const table = (gameState: GameState, scrubbed = false) => (
   </SafeAreaProvider>
 );
 
-/** The tag's scope over the pile, not the same name on its seat. */
-const pileArea = () => within(screen.getByTestId('pile-area'));
-const plate = () => pileArea().getByTestId('notice-trickWinner', { includeHiddenElements: true });
-const STAR = String.fromCodePoint(Number(Ionicons.glyphMap.star));
-const tagShown = async () => {
-  await act(async () => {
-    jest.advanceTimersByTime(Motion.mark.enter + 16);
-  });
-  expect((getAnimatedStyle(plate()) as { opacity?: number }).opacity).toBe(1);
-  within(plate()).getByText(WINNER, { includeHiddenElements: true });
-  within(plate()).getByText(STAR, { includeHiddenElements: true });
+/** How gold the winner's name is; 0 where nothing marks it. */
+const gold = () => {
+  const name = screen.queryByTestId('seat-name-gold', { includeHiddenElements: true });
+  return name ? Number((getAnimatedStyle(name) as { opacity?: number }).opacity) : 0;
 };
-/** Not present, hidden or otherwise — the tag unmounts on dismissal rather
- *  than fading in place, so a plain absence check is the real claim here. */
-const tagGone = () => pileArea().queryByText(WINNER, { includeHiddenElements: true }) === null;
+const pileArea = () => within(screen.getByTestId('pile-area'));
+/** The brightest the name gets within `ms`. */
+const brightest = async (ms: number) => {
+  let most = 0;
+  for (let at = 0; at < ms; at += 16) {
+    await act(async () => {
+      jest.advanceTimersByTime(16);
+    });
+    most = Math.max(most, gold());
+  }
+  return most;
+};
+const taken = () => brightest(TRICK_TAKEN_MS + 300);
+const settled = async () => {
+  await act(async () => {
+    jest.advanceTimersByTime(4000);
+  });
+  expect(gold()).toBe(0);
+};
+const turnWord = () => {
+  const word = within(screen.getByTestId('your-turn', { includeHiddenElements: true })).getByText(t('gameShared.yourTurn'), { includeHiddenElements: true });
+  return Number((getAnimatedStyle(word.parent!) as { opacity?: number }).opacity);
+};
 
 beforeEach(() => setMotion('on'));
 
-describe('the trick-winner tag', () => {
+describe('the seat that takes a trick', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     jest.useFakeTimers();
@@ -105,82 +115,55 @@ describe('the trick-winner tag', () => {
     jest.useRealTimers();
   });
 
-  it('shows the winner, dismisses itself, and shows the same winner again next trick', async () => {
-    const r = await render(table(closed(2)));
-    await tagShown();
+  it('is marked again when it takes the next one, and not by a pass that closes nothing', async () => {
+    const r = await render(table(leading(1)));
+    await settled();
+    await act(async () => r.rerender(table(closed(2))));
+    expect(await taken()).toBe(1);
+    await settled();
 
-    await act(async () => {
-      jest.advanceTimersByTime(4000);
-    });
-    expect(tagGone()).toBe(true);
+    await act(async () => r.rerender(table(leading(3))));
+    await settled();
+    await act(async () => r.rerender(table({ ...leading(3), ...between(4), lastPlayedCombination: LED })));
+    expect(await taken()).toBe(0);
 
-    // The pass that ends nothing, three-handed.
-    await act(async () => r.rerender(table(between(3))));
-    expect(tagGone()).toBe(true);
-    // Its own pass sound holds the mix, as a turn's wait does at a real table.
-    await act(async () => {
-      jest.advanceTimersByTime(BOT_THINK_MS);
-    });
-
-    await act(async () => r.rerender(table(closed(4))));
-    await tagShown();
-    expect(startsOf('trick_win_theirs')).toHaveLength(1);
-
+    await act(async () => r.rerender(table(closed(5))));
+    expect(await taken()).toBe(1);
+    expect(startsOf('trick_win_theirs')).toHaveLength(2);
     await r.unmount();
   });
 
-  it('announces the second win when the same seat takes it', async () => {
-    // Two-handed: the winner leads the next trick and takes it as well, so
-    // both closes name the same seat.
-    const r = await render(table(closed(5)));
-    await tagShown();
-
-    await act(async () => {
-      jest.advanceTimersByTime(4000);
-    });
-    expect(tagGone()).toBe(true);
-
-    await act(async () => r.rerender(table(leading(6))));
-    await act(async () => {
-      jest.advanceTimersByTime(500);
-    });
-    expect(tagGone()).toBe(true);
-
-    await act(async () => r.rerender(table(closed(7))));
-    await tagShown();
-    expect(startsOf('trick_win_theirs')).toHaveLength(1);
-
-    await r.unmount();
-  });
-
-  it('names the viewer as the rest of the table does, not by the seat name', async () => {
-    const r = await render(table(state({ lastPlayedBy: 0, lastMove: { seq: 2, kind: 'pass', seat: WINNER_SEAT, closedTrick: true } })));
-    await act(async () => {
-      jest.advanceTimersByTime(Motion.mark.enter + 16);
-    });
-    within(plate()).getByText(t('gameShared.you'), { includeHiddenElements: true });
-    expect(within(plate()).queryByText('Ana', { includeHiddenElements: true })).toBeNull();
-
-    await r.unmount();
-  });
-
-  it('announces a later round\'s close that repeats an earlier round\'s count and seat', async () => {
+  it("is marked by a later round's close that repeats an earlier round's count and seat", async () => {
     // `seq` starts again at every deal, so the same move number comes round again.
-    const r = await render(table(closed(8)));
-    await tagShown();
-    await act(async () => {
-      jest.advanceTimersByTime(4000);
-    });
-    expect(tagGone()).toBe(true);
+    const r = await render(table(leading(7)));
+    await settled();
+    await act(async () => r.rerender(table(closed(8))));
+    expect(await taken()).toBe(1);
+    await settled();
 
     await act(async () => r.rerender(table(state({ lastMove: { seq: 0, kind: 'deal' } }))));
     await act(async () => r.rerender(table(leading(7))));
-    await act(async () => {
-      jest.advanceTimersByTime(500);
-    });
+    await settled();
     await act(async () => r.rerender(table(closed(8))));
-    await tagShown();
+    expect(await taken()).toBe(1);
+    await r.unmount();
+  });
 
+  it('has its cards before the turn is called', async () => {
+    await act(async () => setMotion('off'));
+    const mine = { players: [seat('player_0', 'Ana'), seat('player_1', WINNER)].map((p) => ({ ...p, hand: [QUEEN] })) };
+    const r = await render(table({ ...state({ ...mine, lastPlayedCombination: LED, lastPlayedBy: 0, lastMove: { seq: 1, kind: 'play', seat: 0 } }), currentTurnIndex: 1 }));
+    await settled();
+    await act(async () => r.rerender(table(state({ ...mine, lastPlayedBy: 0, lastMove: { seq: 2, kind: 'pass', seat: 1, closedTrick: true } }))));
+    let at = 0;
+    for (; at < 3000 && turnWord() === 0; at += 16) {
+      await act(async () => {
+        jest.advanceTimersByTime(16);
+      });
+    }
+    expect(at).toBeGreaterThanOrEqual(TRICK_TAKEN_MS - 16);
+    expect(at).toBeLessThan(TRICK_TAKEN_MS + 200);
+    expect(screen.queryByTestId('sweep-cards', { includeHiddenElements: true })).toBeNull();
     await r.unmount();
   });
 });
@@ -207,7 +190,7 @@ const REPLAY = {
 const at = (index: number, scrubbed = false) => table(replayStateAt(REPLAY, index), scrubbed);
 const onFelt = (card: Card) => pileArea().queryByLabelText(cardSpokenName(card, t), { includeHiddenElements: true });
 
-describe('the trick-winner tag in a replay', () => {
+describe('a taken trick in a replay', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     jest.useFakeTimers();
@@ -217,39 +200,18 @@ describe('the trick-winner tag in a replay', () => {
     jest.useRealTimers();
   });
 
-  // D4: a replay shows the tag as live play does, when it steps onto the pass that closed the trick.
-  it('shows the winner once the scrubber reaches the closing pass', async () => {
+  // D4: a replay shows the winner as live play does, when it steps onto the pass that closed the trick.
+  it('marks the winner once the scrubber steps onto the closing pass', async () => {
     const r = await render(at(0));
-    expect(tagGone()).toBe(true);
     // Past the lead's landing, whose pile-up window would mask the sting.
-    await act(async () => {
-      jest.advanceTimersByTime(4000);
-    });
-
+    await settled();
     await act(async () => r.rerender(at(1)));
-    await tagShown();
+    expect(await taken()).toBe(1);
     expect(startsOf('trick_win_theirs')).toHaveLength(1);
-
     await r.unmount();
   });
 
-  it('shows the winner again when the scrubber steps back onto the closing pass', async () => {
-    const r = await render(at(0));
-    await act(async () => r.rerender(at(1)));
-    await tagShown();
-    await act(async () => {
-      jest.advanceTimersByTime(4000);
-    });
-    expect(tagGone()).toBe(true);
-
-    await act(async () => r.rerender(at(2)));
-    await act(async () => r.rerender(at(1, true)));
-    await tagShown();
-
-    await r.unmount();
-  });
-
-  it('clears the felt on a step back onto the closing pass, rather than holding the later lead under the tag', async () => {
+  it('clears the felt on a step back onto the closing pass, rather than sweeping the later lead to the winner', async () => {
     const r = await render(at(2));
     await act(async () => {
       jest.advanceTimersByTime(4000);
@@ -265,7 +227,7 @@ describe('the trick-winner tag in a replay', () => {
     await r.unmount();
   });
 
-  it('is silent on a scrub: a step back or a jump onto the closing pass sounds neither the pass nor the sting', async () => {
+  it('is silent on a scrub: a step back or a jump onto the closing pass sounds neither the pass nor the sting, and marks nobody', async () => {
     const back = await render(at(2));
     await act(async () => {
       jest.advanceTimersByTime(4000);
@@ -276,6 +238,7 @@ describe('the trick-winner tag in a replay', () => {
     });
     expect(startsOf('pass')).toHaveLength(0);
     expect(startsOf('trick_win_theirs')).toHaveLength(0);
+    expect(gold()).toBe(0);
     await back.unmount();
 
     const jump = await render(at(-1));
@@ -285,6 +248,7 @@ describe('the trick-winner tag in a replay', () => {
     });
     expect(startsOf('pass')).toHaveLength(0);
     expect(startsOf('trick_win_theirs')).toHaveLength(0);
+    expect(gold()).toBe(0);
     await jump.unmount();
   });
 });

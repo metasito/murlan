@@ -11,7 +11,7 @@ import { localPath } from "../helpers/specifiers.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const ROOTS = ["lib", "components"];
-const CHECK_FILES = [path.join("lib", "device", "twins.check.ts"), path.join("components", "table", "twins.check.ts")];
+const CHECK_FILES = [path.join("lib", "device", "twins.check.ts"), path.join("components", "table", "twins.check.ts"), path.join("lib", "diagnostics", "surface", "twins.check.ts")];
 const MIN_TWINS = 10;
 
 const files = sourcesUnder(repoRoot, ROOTS, /\.web\.tsx?$/).map(([rel]) => path.join(repoRoot, rel));

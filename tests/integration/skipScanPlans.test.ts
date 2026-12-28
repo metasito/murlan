@@ -27,12 +27,12 @@ describe("the plans that stand in for a dropped index", { skip: hasDatabase() ? 
       [ROWS, EVENT_RETENTION_DAYS + 1, [...EVENT_NAMES], user.id]
     );
     await server.query(
-      `INSERT INTO rooms (code, status, game_mode, visibility)
-       SELECT lpad(to_hex(i), 6, '0'), (CASE WHEN i % 100 = 0 THEN 'waiting' ELSE 'finished' END)::room_status,
+      `INSERT INTO rooms (code, host_user_id, status, game_mode, visibility)
+       SELECT lpad(to_hex(i), 6, '0'), $2, (CASE WHEN i % 100 = 0 THEN 'waiting' ELSE 'finished' END)::room_status,
          (CASE WHEN i % 5 = 0 THEN 'teams' ELSE 'free_for_all' END)::game_mode_type,
          (CASE WHEN i % 2 = 0 THEN 'public' ELSE 'private' END)::room_visibility
        FROM generate_series(1, $1::int) i`,
-      [ROWS]
+      [ROWS, user.id]
     );
     await server.query("ANALYZE events, rooms");
   });

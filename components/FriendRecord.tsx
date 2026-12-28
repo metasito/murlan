@@ -4,7 +4,7 @@ import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/StateBlock";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import { queryKey, useApi } from "@/lib/queries";
-import { Colors, Font, FontSize, Spacing, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, Spacing, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 
 /** Who placed better in the rounds the viewer and a friend played at one table. */
 export function FriendRecord({ friend }: { friend: { id: string; username: string } }) {
@@ -28,7 +28,6 @@ export function FriendRecord({ friend }: { friend: { id: string; username: strin
       <>
         {failed}
         <EmptyBlock
-          icon="people-outline"
           title={t("friendRecord.emptyTitle")}
           body={t("friendRecord.emptyBody", { mode2v2 })}
         />
@@ -42,6 +41,7 @@ export function FriendRecord({ friend }: { friend: { id: string; username: strin
   return (
     <>
       {failed}
+      <Text style={styles.head}>{t("friendRecord.head")}</Text>
       <View
         testID="friend-record"
         style={styles.score}
@@ -49,7 +49,7 @@ export function FriendRecord({ friend }: { friend: { id: string; username: strin
       >
         {sides.map((side) => (
           <View key={side.key} style={styles.side} {...a11yHidden()}>
-            <Text style={styles.name} numberOfLines={1}>{side.name}</Text>
+            <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{side.name}</Text>
             <Text style={[styles.rounds, side.ahead && styles.ahead]}>{side.rounds}</Text>
           </View>
         ))}
@@ -60,6 +60,7 @@ export function FriendRecord({ friend }: { friend: { id: string; username: strin
 }
 
 const styles = StyleSheet.create({
+  head: { ...Type.bodyStrong, fontSize: FontSize.md, textAlign: "center" },
   score: { flexDirection: "row", gap: Spacing.sm, paddingVertical: Spacing.sm },
   side: { flex: 1, alignItems: "center", gap: Spacing.xxs },
   name: { ...Type.bodyStrong },
@@ -69,6 +70,6 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     fontVariant: ["tabular-nums"],
   },
-  ahead: { color: Colors.accentText },
-  note: { ...Type.caption, textAlign: "center" },
+  ahead: { color: Colors.text },
+  note: { ...Type.body, textAlign: "center" },
 });

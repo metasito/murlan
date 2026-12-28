@@ -103,7 +103,7 @@ const exchange = (winner: "human" | "bot", winnerHand: Card[]): GameState => ({
   ...trick(),
   players: [
     { id: "player_0", name: "Ana", type: "human", hand: [card("4", "clubs")] },
-    { id: "player_1", name: "Luan", type: winner, hand: winnerHand },
+    { id: "player_1", name: "Luan", type: winner, hand: [...winnerHand, card("2", "clubs")] },
   ],
   currentTurnIndex: 1,
   lastPlayedCombination: null,
@@ -232,8 +232,8 @@ test("a clock that runs out in the tick the turn moved on passes nobody", async 
 });
 
 test("every gate the schedule names holds a bot until the table has observed it", () => {
-  const open = { inAir: true, dealing: true, announcing: true, received: false, inHand: false };
-  const clear = { inAir: false, dealing: false, announcing: false, received: true, inHand: true };
+  const open = { inAir: true, shown: false, dealing: true, announcing: true, received: false, inHand: false };
+  const clear = { inAir: false, shown: true, dealing: false, announcing: false, received: true, inHand: true };
   for (const gate of GATES) {
     expect(gatesPast([gate], clear)).toBe(true);
     if (gate !== "opening") expect(gatesPast([gate], open)).toBe(false);

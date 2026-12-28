@@ -3,7 +3,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { createDeck, type Combination } from "../../lib/game/gameEngine.ts";
 import { comboKey } from "../../components/passes.ts";
-import { beatenPlay, clearTrick, NO_TRICK, playOnto, roleOf, sweepEnded, sweepTrick, topPlay, type Trick, type TrickPlay } from "../../components/table/trick.ts";
+import { clearTrick, layTrick, NO_TRICK, playOnto, roleOf, sweepEnded, sweepTrick, topPlay, type Trick, type TrickPlay } from "../../components/table/trick.ts";
 import { mulberry32 } from "../support/game.ts";
 
 const combo = (ids: string[]): Combination => ({ type: "single", strength: 1, cards: ids.map((id) => ({ id })) }) as unknown as Combination;
@@ -11,7 +11,7 @@ const combo = (ids: string[]): Combination => ({ type: "single", strength: 1, ca
 const thrown = (ids: string[], playedBy: number): TrickPlay => {
   const c = combo(ids);
   const key = comboKey(c, playedBy);
-  return { key, combo: c, playedBy, spec: { key, n: ids.length, from: [], to: [], catchUp: false, reduced: true, contact: 0, end: 0 } };
+  return { key, combo: c, playedBy, dir: "bottom", spec: { key, n: ids.length, from: [], to: [], catchUp: false, reduced: true, contact: 0, end: 0 } };
 };
 
 const onFelt = (t: Trick) => [...t.plays, ...(t.swept?.plays ?? [])].flatMap((p) => p.combo.cards.map((c) => c.id));
@@ -53,6 +53,20 @@ describe("playOnto", () => {
   });
 });
 
+describe("layTrick", () => {
+  test("a jump lays the tape's trick, whatever was looked at last, and a play already there stays as it lies", () => {
+    const laid = layTrick(trickOf(b, thrown(["9_hearts"], 3)), [a, { ...b }, c]);
+    assert.deepEqual(keys(laid.plays), [a.key, b.key, c.key]);
+    assert.equal(laid.plays[1], b);
+  });
+
+  test("no card is on the felt twice: a sweep still holding one of them ends", () => {
+    const sweeping = sweepTrick(trickOf(a, b), { dx: 1, dy: 1 });
+    assert.deepEqual(onFelt(layTrick(sweeping, [a, b])), onFelt(trickOf(a, b)));
+    assert.equal(layTrick(sweeping, [c]).swept, sweeping.swept);
+  });
+});
+
 describe("the felt's roles", () => {
   const t = trickOf(a, b, c, thrown(["2_hearts"], 3));
 
@@ -60,11 +74,8 @@ describe("the felt's roles", () => {
     assert.deepEqual(t.plays.map((_, i) => roleOf(t.plays, i)), ["buried", "buried", "beaten", "top"]);
   });
 
-  test("topPlay and beatenPlay draw those two, and never the same play", () => {
+  test("topPlay is the last play, and nothing on an empty pile", () => {
     assert.equal(topPlay(t.plays)?.combo.cards[0].id, "2_hearts");
-    assert.equal(beatenPlay(t.plays)?.key, c.key);
-    assert.equal(beatenPlay(trickOf(a, b).plays)?.key, a.key);
-    assert.equal(beatenPlay([a]), null);
     assert.equal(topPlay([]), null);
   });
 });

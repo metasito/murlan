@@ -47,7 +47,9 @@ test("every screen and component that animates reads the motion preference", () 
   for (const rel of [...sourcesUnder("app"), ...sourcesUnder("components")]) {
     const source = readFileSync(path.join(repoRoot, rel), "utf8");
     if (!ANIMATES.test(source)) continue;
-    if (source.includes("usePrefersReducedMotion")) continue;
+    // useReduceFlashes folds reduced motion in (lib/accessibility.ts): a flash
+    // gated on it is gated on the motion preference too, and more.
+    if (source.includes("usePrefersReducedMotion") || source.includes("useReduceFlashes")) continue;
     offenders.push(rel);
   }
 
@@ -61,8 +63,8 @@ test("every screen and component that animates reads the motion preference", () 
 });
 
 // The looping ones are the ones that matter most: an entrance is over in half a
-// second, a `withRepeat(..., -1)` never is. lib/ too: `useLoop` (lib/motion.ts)
-// is where every loop asks.
+// second, a `withRepeat(..., -1)` never is. lib/ too: `useAmbient`
+// (lib/motion.ts) is where every endless loop asks.
 test("nothing loops forever without checking first", () => {
   const offenders: string[] = [];
   for (const rel of [...sourcesUnder("app"), ...sourcesUnder("components"), ...sourcesUnder("lib")]) {
@@ -231,18 +233,11 @@ test("the deal — hand.tsx's stagger, drop and turn grow all skip under reduced
   assert.deepEqual(ungatedAnimationBlocks(source), []);
 });
 
-test("the bomb — kick (useTableFeedback.ts) and flare/wave/flash (moments.tsx) all skip under reduced motion", () => {
-  const feedback = readFileSync(path.join(repoRoot, "components/useTableFeedback.ts"), "utf8");
-  const moments = readFileSync(path.join(repoRoot, "components/table/moments.tsx"), "utf8");
-  assert.deepEqual(ungatedAnimationBlocks(feedback), []);
-  assert.deepEqual(ungatedAnimationBlocks(moments), []);
-});
-
-test("going out — the sweep (moments.tsx) and the pile's own catch (pile.tsx) both skip under reduced motion", () => {
-  const moments = readFileSync(path.join(repoRoot, "components/table/moments.tsx"), "utf8");
-  const pile = readFileSync(path.join(repoRoot, "components/table/pile.tsx"), "utf8");
-  assert.deepEqual(ungatedAnimationBlocks(moments), []);
-  assert.deepEqual(ungatedAnimationBlocks(pile), []);
+test("a landing — the dip, the suit's light, the beaten play, the sweep and the catch all skip under reduced motion", () => {
+  for (const file of ["useTableFeedback.ts", "table/tablePicture.tsx", "table/pile.tsx"]) {
+    const source = readFileSync(path.join(repoRoot, "components", file), "utf8");
+    assert.deepEqual(ungatedAnimationBlocks(source), [], file);
+  }
 });
 
 // ─── The automation flag stays out of every player build (#837) ────────────

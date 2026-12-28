@@ -2,13 +2,15 @@ import { now } from "../http/clock.ts";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "../store/db.ts";
+import { socketTicketSecrets } from "../http/bootEnv.ts";
 import { socketTicketNonces } from "../../shared/schema.ts";
 
 /**
  * Short-lived, single-use socket handshake tickets.
  *
  * A ticket is minted only by an authenticated REST call, is signed with
- * SESSION_SECRET, expires after 60s and can be redeemed exactly once —
+ * the socket-ticket secret (`server/http/bootEnv.ts`), expires after 60s
+ * and can be redeemed exactly once —
  * trusting a bare `handshake.auth.userId` instead would let any client
  * connect as any user. Native clients frequently do not send the session
  * cookie on the websocket upgrade — the ticket is what makes those clients
@@ -27,10 +29,8 @@ export interface SocketTicket {
   expiresAt: number;
 }
 
-function sign(payload: string): string {
-  return createHmac("sha256", process.env.SESSION_SECRET!)
-    .update(payload)
-    .digest("base64url");
+function sign(payload: string, secret: string): string {
+  return createHmac("sha256", secret).update(payload).digest("base64url");
 }
 
 const encode = (s: string) => Buffer.from(s, "utf8").toString("base64url");
@@ -43,7 +43,7 @@ export function mintSocketTicket(userId: string, sid: string): {
   const nonce = randomBytes(16).toString("base64url");
   const expiresAt = now() + TICKET_TTL_MS;
   const payload = `${encode(userId)}.${encode(sid)}.${nonce}.${expiresAt}`;
-  return { ticket: `${payload}.${sign(payload)}`, expiresAt };
+  return { ticket: `${payload}.${sign(payload, socketTicketSecrets()[0]!)}`, expiresAt };
 }
 
 /**
@@ -70,10 +70,14 @@ export function verifySocketTicket(raw: unknown): SocketTicket | null {
   if (!Number.isFinite(expiresAt) || expiresAt <= at) return null;
   if (expiresAt > at + TICKET_TTL_MS * 2) return null;
 
-  const expected = sign(`${encodedUserId}.${encodedSid}.${nonce}.${expiresAtRaw}`);
+  const signed = `${encodedUserId}.${encodedSid}.${nonce}.${expiresAtRaw}`;
   const given = Buffer.from(signature);
-  const want = Buffer.from(expected);
-  if (given.length !== want.length || !timingSafeEqual(given, want)) return null;
+  // Current secret first, then the accept-only previous during a rotation.
+  const verified = socketTicketSecrets().some((secret) => {
+    const want = Buffer.from(sign(signed, secret));
+    return given.length === want.length && timingSafeEqual(given, want);
+  });
+  if (!verified) return null;
 
   const userId = decode(encodedUserId);
   const sid = decode(encodedSid);

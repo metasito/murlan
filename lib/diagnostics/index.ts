@@ -1,45 +1,27 @@
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 import type { ViewInstance } from "react-native";
-import { makeMutable, useAnimatedReaction, type SharedValue } from "react-native-reanimated";
 import orientation from "@/modules/murlan-orientation";
 import type { DiagRow } from "./types";
-import type { LampSide, Pixels } from "./lampLegibility";
 
 export type { DiagRow, DiagRows } from "./types";
 
 export const DIAGNOSTICS = process.env.EXPO_PUBLIC_DIAGNOSTICS === "1";
 
-/** How many times the felt canvas drew, and how many frames the rig stepped, of them at rest, read by the bench (rule 51); null outside diagnostics. */
-export const FeltDraws = DIAGNOSTICS
-  ? { felt: makeMutable(0), frames: makeMutable(0), rested: makeMutable(0) }
-  : null;
-
-function useCountedDraws(inputs: readonly Pick<SharedValue<unknown>, "value">[]): void {
-  const count = FeltDraws!.felt;
-  // Skia redraws a canvas once in each frame any shared value it was given changes, from a mapper over them as this one is, and again on each commit that re-records it.
-  useAnimatedReaction(
-    () => inputs.map((input) => {
-      "worklet";
-      return input.value;
-    }),
-    (_now, before) => {
-      if (before !== null) count.value += 1;
-    },
-  );
-  useEffect(() => {
-    count.set(count.get() + 1);
-  });
-}
-
-/** Counts every draw of the felt canvas, whose animated props are `inputs`, into `FeltDraws`; nothing outside diagnostics. */
-export const useCanvasDraws: (inputs: readonly Pick<SharedValue<unknown>, "value">[]) => void = DIAGNOSTICS ? useCountedDraws : () => {};
-
 const recorder: { push(row: DiagRow): void; hold?(on: boolean): void } | null =
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- a static import would ship the recorder
   process.env.EXPO_PUBLIC_DIAGNOSTICS === "1" ? require("./recorder").recorder : null;
 
+const watchers = new Set<(row: DiagRow) => void>();
+
 export function diag(row: DiagRow): void {
   recorder?.push(row);
+  for (const watch of watchers) watch(row);
+}
+
+/** Every row from now on, for figures the phone works out itself; the answer ends it. */
+export function watchRows(watch: (row: DiagRow) => void): () => void {
+  watchers.add(watch);
+  return () => void watchers.delete(watch);
 }
 
 const turnLag: typeof import("./turnLag").turnLag | null =
@@ -73,19 +55,8 @@ export function jsFromWall(): (wall: number) => number {
   return (wall) => wall + offset;
 }
 
-export interface TableAnchors {
-  width: number;
-  height: number;
-  /** Each seat's anchor, in the felt box's points. */
-  anchors: Readonly<Record<LampSide, { x: number; y: number }>>;
-}
-
 export interface BenchHandles {
   cardPress?: (id: string) => void;
-  feltSnapshot?: () => Promise<Pixels | null>;
-  feltOpaque?: (on: boolean) => void;
-  lampFreeze?: (amount: number) => void;
-  tableAnchors?: () => TableAnchors;
 }
 
 export const benchHandles: BenchHandles = {};
@@ -121,23 +92,34 @@ export function useOrientationRows(w: number, h: number): void {
 
 export const RING_PROBE_MS = 250;
 
-let ringProbeOn = false;
-const ringProbeListeners = new Set<() => void>();
-const ringProbeState = () => ringProbeOn;
-
-function subscribeRingProbe(listener: () => void): () => void {
-  ringProbeListeners.add(listener);
-  return () => ringProbeListeners.delete(listener);
+function benchSwitch() {
+  let on = false;
+  const listeners = new Set<() => void>();
+  const state = () => on;
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  };
+  return {
+    set(to: boolean) {
+      on = to;
+      for (const listener of listeners) listener();
+    },
+    useOn: () => useSyncExternalStore(subscribe, state, state),
+  };
 }
 
-export function setRingProbe(on: boolean): void {
-  ringProbeOn = on;
-  for (const listener of ringProbeListeners) listener();
-}
+const ringProbe = benchSwitch();
+export const setRingProbe = ringProbe.set;
+
+const effectsOff = benchSwitch();
+export const setEffectsOff = effectsOff.set;
+/** The bench plays the table without its effects layer; never outside diagnostics. */
+export const useEffectsOff: () => boolean = DIAGNOSTICS ? effectsOff.useOn : () => false;
 
 export function useRingProbe(name: string): RefObject<ViewInstance | null> {
   const ref = useRef<ViewInstance>(null);
-  const on = useSyncExternalStore(subscribeRingProbe, ringProbeState, ringProbeState);
+  const on = ringProbe.useOn();
   useEffect(() => {
     if (!DIAGNOSTICS || !on) return;
     const id = setInterval(

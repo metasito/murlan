@@ -51,10 +51,8 @@ export async function getUserStats(userId: string): Promise<UserStatsView> {
       .limit(MAX_HISTORY_ROWS_PER_USER),
   ]);
 
-  // Derived from history rather than stored in its own columns. New columns on
-  // user_stats could not be written until someone ran db:push in production, and
-  // until they did *every* stats write would fail — a far worse outcome than
-  // this figure being approximate. It is bounded by the retained history, so a
+  // Derived from history rather than stored in its own columns, so the
+  // figure is approximate: it is bounded by the retained history, and a
   // player with more than MAX_HISTORY_ROWS_PER_USER matches inside their streak
   // would see it undercounted; a match is a full match, so that is a great
   // many matches in a row of days.

@@ -12,7 +12,7 @@ import type { Card } from '@/lib/game/gameEngine';
 import { card, flightOf, pileOf } from './helpers/landing';
 
 const play = (k: string, rank: Card['rank'] = '5') => flightOf(k, [card(k, rank, 'clubs')], [{ x: 0, y: 160, rot: 0, scale: 1.4 }]);
-const resting = ({ key, combo, playedBy, spec }: Flight): TrickPlay => ({ key, combo, playedBy, spec });
+const resting = ({ key, combo, playedBy, dir, spec }: Flight): TrickPlay => ({ key, combo, playedBy, dir, spec });
 const style = (n: TestInstance) => (StyleSheet.flatten(n.props.style) ?? {}) as Record<string, unknown>;
 const shown = (n: TestInstance | null) => {
   for (; n; n = n.parent) if (style(n).display === 'none') return false;

@@ -69,6 +69,7 @@ const PLUMBING: Record<string, string> = {
   "tests/e2e/helpers/offlineSeed.ts": "puts the app in a saved state before a spec measures; the reading is taken after it",
   "tests/e2e/helpers/press.ts": "a press that takes time; it drives the app and reads nothing",
   "tests/e2e/helpers/navigation.ts": "menu clicks that cross the chrome before a table exists",
+  "tests/helpers/uniqueUsername.ts": "mints a fresh account name; it measures nothing and a refused name fails the spec",
   "tests/e2e/helpers/bot.ts": "plays a game through the UI; it asserts progress, not geometry or cost",
   "tests/e2e/helpers/labels.ts": "the Italian copy a spec looks a control up by; a changed label fails the lookup",
   "tests/support/game.ts": "builds game states for the engine; no time, size or count is read through it",
@@ -256,6 +257,7 @@ describe("the workflow runs base's script on the head's objects, and of the head
         'git fetch --no-tags origin "+$HEAD_SHA:refs/freeze/head"',
         '[ "$(git rev-parse refs/freeze/head)" = "$HEAD_SHA" ] || { echo "::error::the fetched head is not $HEAD_SHA."; exit 1; }',
         "node tools/ci/target-freeze.mjs HEAD refs/freeze/head",
+        'node tools/ci/scopeManifest.mjs HEAD refs/freeze/head --allow-empty | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"',
         "",
       ].join("\n"),
     );
@@ -356,7 +358,7 @@ describe("planted diffs", () => {
   const representative = [...TARGETS.map((t) => tracked.find(matcher(t.pattern))!), ...CODE.map((d) => tracked.find((f) => f.startsWith(d))!)];
   const spares = ["tests/e2e/helpers/settle.ts", "tests/e2e/helpers/phones.ts", inScratch("spare.nightly.spec.ts")];
   const SELF = "tools/ci/target-freeze.mjs";
-  const tools = [SELF, "tools/ci/codeowners.mjs", "scripts/lib/entry.mjs", "tools/loop/cli.mjs", "tools/loop/session-env.mjs", "tools/ci/verdict-name.mjs", ".github/workflows/test-verdict.yml"];
+  const tools = [SELF, "tools/ci/scopeManifest.mjs", "tools/ci/codeowners.mjs", "scripts/lib/entry.mjs", "tools/loop/cli.mjs", "tools/loop/session-env.mjs", "tools/ci/verdict-name.mjs", ".github/workflows/test-verdict.yml"];
   const FIXTURE = "tests/e2e/helpers/settle.ts";
   const targetAndCode = () => {
     write(FIXTURE, "moved\n");

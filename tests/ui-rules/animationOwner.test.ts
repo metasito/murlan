@@ -23,10 +23,8 @@ const CALL = /\b(?:useFrameCallback|requestAnimationFrame|withRepeat)\b|\banimat
 const EXEMPT: Record<string, number> = {
   "lib/e2eTrace.ts": 5,
   "lib/diagnostics/FrameProbe.tsx": 2,
-  "components/table/feltSkia.web.tsx": 1,
-  "components/table/feltCanvas.tsx": 2,
 };
-const MAX_EXEMPT_FILES = 4;
+const MAX_EXEMPT_FILES = 2;
 
 const code = (source: string) => source.replace(/\/\*[\s\S]*?\*\/|(?<![:"'`])\/\/.*$/gm, "");
 const hitsIn = (source: string) => code(source).match(CALL)?.length ?? 0;
@@ -52,7 +50,7 @@ test("each exemption still names the banned call as often as it is pinned to", (
 test("no source outside the owner and the exemptions names the banned calls", () => {
   const sources = sourcesUnder(root, ["app", "components", "context", "lib", "shared", "modules", "locales"], /\.tsx?$/);
   const stray = sources.filter(([rel, source]) => rel !== OWNER && !(rel in EXEMPT) && hitsIn(source) > 0).map(([rel]) => rel);
-  assert.deepEqual(stray, [], "a per-frame callback or endless loop outside lib/motion.ts: use useDuring or useLoop");
+  assert.deepEqual(stray, [], "a per-frame callback or endless loop outside lib/motion.ts: use useDuring or useAmbient");
 });
 
 test("the scan sees a planted stray", () => {

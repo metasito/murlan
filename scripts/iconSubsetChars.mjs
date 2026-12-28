@@ -550,16 +550,23 @@ function iconNames(repoRoot) {
   return Object.fromEntries(FAMILIES.map((f) => [f, analysis[f]]));
 }
 
-export function iconCharacters(repoRoot) {
+/** The part of each family's glyph map the app draws: name to code point. */
+export function iconGlyphs(repoRoot) {
   const names = iconNames(repoRoot);
   const glyphmapDir = vectorIconsVendorDir("glyphmaps");
-  const out = {};
-  for (const family of FAMILIES) {
-    const glyphMap = JSON.parse(readFileSync(path.join(glyphmapDir, `${family}.json`), "utf8"));
-    const chars = names[family]
-      .filter((n) => glyphMap[n] !== undefined)
-      .map((n) => String.fromCodePoint(glyphMap[n]));
-    out[family] = [...new Set(chars)].join("");
-  }
-  return out;
+  return Object.fromEntries(
+    FAMILIES.map((family) => {
+      const glyphMap = JSON.parse(readFileSync(path.join(glyphmapDir, `${family}.json`), "utf8"));
+      return [family, Object.fromEntries(names[family].filter((n) => glyphMap[n] !== undefined).map((n) => [n, glyphMap[n]]))];
+    })
+  );
+}
+
+export function iconCharacters(repoRoot) {
+  return Object.fromEntries(
+    Object.entries(iconGlyphs(repoRoot)).map(([family, glyphs]) => [
+      family,
+      [...new Set(Object.values(glyphs).map((code) => String.fromCodePoint(code)))].join(""),
+    ])
+  );
 }

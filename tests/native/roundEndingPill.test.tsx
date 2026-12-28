@@ -11,6 +11,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameTable } from '@/components/GameTable';
 import { setMotionPreference } from '@/lib/accessibility';
 import { roundEndingOnsets } from '@/lib/timeline/roundEnding';
+import { PODIUM_FROM } from '@/components/table/roundPodiumModel';
+import { RoundEnding } from '@/lib/theme';
 import type { GameState, Player } from '@/lib/game/gameEngine';
 import { aThreePlayed } from '../support/game';
 
@@ -36,7 +38,7 @@ const ENDED: GameState = {
 };
 const BEFORE = 7;
 const AFTER = 10;
-const { gains, settled, pileFade, deal } = roundEndingOnsets(4);
+const { gains, settled, deal } = roundEndingOnsets(4);
 
 const PLAYING: GameState = { ...ENDED, roundOver: false, finishingOrder: [] };
 const RESULT = {
@@ -100,19 +102,19 @@ describe('the score pill at the end of a round', () => {
     const target = 101;
     const view = await render(table(noop, PLAYING, { gains: at([0, 0, 0, 0]), scores: at([9, 10, 2, 1]), target }));
     await advance(16);
-    const chip = () => [shownTotal(), screen.getAllByText(/^(1st|2nd)$/, HIDDEN)[0].props.children];
-    expect(chip()).toEqual([9, '2nd']);
+    const chip = () => [shownTotal(), screen.getAllByText(/^(1st|2nd) place$/, HIDDEN)[0].props.children];
+    expect(chip()).toEqual([9, '2nd place']);
     await act(async () => view.rerender(table(noop, ENDED, { gains: at([3, 0, 2, 1]), scores: at([12, 10, 4, 2]), target })));
-    expect(chip()).toEqual([9, '2nd']);
+    expect(chip()).toEqual([9, '2nd place']);
     await advance(settled);
-    expect(chip()).toEqual([12, '1st']);
+    expect(chip()).toEqual([12, '1st place']);
     await view.unmount();
   });
 
   it('names nobody on move while the ending holds the table', async () => {
     const view = await render(table(noop));
-    expect(screen.queryAllByText('Round over', HIDDEN).length).toBeGreaterThan(0);
-    expect(screen.queryAllByText('Your turn', HIDDEN)).toHaveLength(0);
+    expect(screen.queryAllByLabelText('The round is over.', HIDDEN).length).toBeGreaterThan(0);
+    expect(screen.queryAllByLabelText(/It's your turn|'s turn/, HIDDEN)).toHaveLength(0);
     await view.unmount();
   });
 
@@ -123,12 +125,12 @@ describe('the score pill at the end of a round', () => {
     await view.unmount();
   });
 
-  it('fades the pile out over the last moments before the deal', async () => {
+  it('clears the pile as the players come to stand in its place', async () => {
     const view = await render(table(noop));
     const pile = () => Number(getAnimatedStyle(screen.getByTestId('pile-area', HIDDEN)).opacity);
-    await advance(pileFade - 16);
+    await advance(PODIUM_FROM - 16);
     expect(pile()).toBe(1);
-    await advance(deal - pileFade + 32);
+    await advance(RoundEnding.pileFadeFor + 48);
     expect(pile()).toBe(0);
     await act(async () => view.rerender(table(noop, PLAYING)));
     await advance(16);

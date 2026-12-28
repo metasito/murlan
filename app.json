@@ -4,13 +4,14 @@
     "slug": "murlan",
     "owner": "rotonmeta",
     "version": "1.0.0",
-    "orientation": "default",
+    "orientation": "landscape",
+    "assetBundlePatterns": ["assets/images/**", "assets/sounds/**", "assets/music/**", "assets/fonts/SpecialGothic_*.ttf", "assets/fonts/*.subset.ttf"],
     "icon": "./assets/images/icon.png",
     "scheme": "murlan",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.murlan.cardgame",
+      "bundleIdentifier": "com.metasito.murlan",
       "config": {
         "usesNonExemptEncryption": false
       },
@@ -40,14 +41,14 @@
       }
     },
     "android": {
-      "package": "com.murlan.cardgame",
+      "package": "com.metasito.murlan",
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#031008",
+        "backgroundColor": "#070B24",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -64,21 +65,41 @@
           "asyncRoutes": false
         }
       ],
-      "expo-font",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/SpecialGothic_Title.ttf",
+            "./assets/fonts/SpecialGothic_Name.ttf",
+            "./assets/fonts/SpecialGothic_Text.ttf",
+            "./assets/fonts/SpecialGothic_Small.ttf"
+          ]
+        }
+      ],
       [
         "expo-splash-screen",
         {
           "image": "./assets/images/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#031008"
+          "backgroundColor": "#070B24"
         }
       ],
       "expo-localization",
       [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "gifEnabled": false
+          }
+        }
+      ],
+      [
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",
-          "color": "#C9A84C"
+          "color": "#FFD21E"
         }
       ],
       [
@@ -92,7 +113,8 @@
         }
       ],
       "./modules/murlan-diagnostics/app.plugin.js",
-      "./plugins/withSwiftUIFilters.js"
+      "./plugins/withSwiftUIFilters.js",
+      "./plugins/withGameCategory.js"
     ],
     "experiments": {
       "typedRoutes": true,

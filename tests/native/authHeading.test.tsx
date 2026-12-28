@@ -1,4 +1,4 @@
-// The account screen is named, and introduced, for the tab it shows.
+// The account screen's title says what an account is for, once: its tab and its key already name what is done here.
 import { it, expect, jest } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
@@ -12,15 +12,13 @@ import AuthScreen from '@/app/auth';
 import { translate } from '@/shared/i18n';
 import { renderApp } from './harness/renderApp';
 
-it('names the tab in its title and its subtitle', async () => {
+it('says in its title what an account is for, once, on either tab', async () => {
   const view = await renderApp(<AuthScreen />, { me: { status: 401 }, cached: null });
-  for (const [tab, subtitle] of [['auth.tabLogin', 'auth.subtitle'], ['auth.tabRegister', 'auth.subtitleRegister']] as const) {
-    const name = translate('en', tab);
+  for (const tab of ['auth.tabLogin', 'auth.tabRegister'] as const) {
     await act(async () => {
-      fireEvent.press(screen.getByRole('tab', { name }));
+      fireEvent.press(screen.getByRole('tab', { name: translate('en', tab) }));
     });
-    expect(screen.getByRole('header', { name })).toBeTruthy();
-    expect(screen.getByText(translate('en', subtitle))).toBeTruthy();
+    expect(screen.getAllByRole('header').map((header) => header.props.children)).toEqual([translate('en', 'auth.keeps')]);
   }
   await view.unmount();
 });

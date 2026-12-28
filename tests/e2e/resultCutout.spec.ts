@@ -19,7 +19,7 @@ import { atRest } from "./helpers/settle";
 import { card } from "../support/game.ts";
 
 const VIEWPORT = { width: 844, height: 390 };
-const BOARD = '[data-testid="score-pill-layer"]';
+const BOARD = '[data-testid="match-board"]';
 
 /** Layout rounds; a sub-pixel overlap is not something anyone can see. */
 const TOLERANCE = 1;

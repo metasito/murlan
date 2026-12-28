@@ -1,8 +1,8 @@
 import React from "react";
 import { Platform } from "react-native";
-import { reloadAppAsync } from "expo";
 import { AppModal } from "@/components/AppModal";
 import { TerminalNotice } from "@/components/TerminalNotice";
+import { reloadFresh } from "@/lib/device/freshReload";
 import { useTranslation } from "@/lib/i18n";
 import { openStore, updateAction } from "@/lib/storeListing";
 import { useUpdateRequired } from "@/lib/updateRequired";
@@ -16,13 +16,13 @@ export function UpdateRequired() {
     action === "reload" ? "updateRequired.body" : Platform.OS === "ios" ? "updateRequired.bodyIos" : "updateRequired.bodyStore";
   const primary =
     action === "reload"
-      ? { label: t("updateRequired.reload"), onPress: () => void reloadAppAsync().catch(() => {}) }
+      ? { label: t("updateRequired.reload"), onPress: () => void reloadFresh().catch(() => {}) }
       : action === "store"
         ? { label: t("updateRequired.store"), onPress: () => void openStore().catch(() => {}) }
         : undefined;
   return (
     <AppModal onRequestClose={() => {}} accessibilityLabel={t("updateRequired.title")}>
-      <TerminalNotice icon="download-outline" title={t("updateRequired.title")} body={t(body)} primary={primary} />
+      <TerminalNotice mood="glad" title={t("updateRequired.title")} body={t(body)} primary={primary} />
     </AppModal>
   );
 }

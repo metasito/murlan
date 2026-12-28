@@ -80,6 +80,8 @@ export function arrivingCard(
 interface HandArrival {
   /** Drawn although the state has already moved it: the viewer's exchanged card, until its leg leaves the hand. */
   lent?: Card;
+  /** The lent card, if the viewer chose it: it stands lifted until its leg takes it from there. */
+  leavingId?: string;
   /** Kept out of the fan, because a flier is drawing them. */
   withheldIds: string[];
   /** The slot the row parts at: set only while the card flies in. */
@@ -119,8 +121,10 @@ export function readHandArrival(input: {
   if (incoming && inStage !== "landed" && holds(incoming)) withheldIds.push(incoming.id);
   if (outgoing && outStage !== "waiting" && holds(outgoing)) withheldIds.push(outgoing.id);
   const slot = incoming && inStage === "tuck" ? hand.findIndex((c) => c.id === incoming.id) : -1;
+  const lent = outgoing && outStage === "waiting" && !holds(outgoing) ? outgoing : undefined;
   return {
-    lent: outgoing && outStage === "waiting" && !holds(outgoing) ? outgoing : undefined,
+    lent,
+    leavingId: winner ? lent?.id : undefined,
     withheldIds,
     // A card the ceremony names but the hand does not hold parts nothing: a gap
     // with nothing ever descending into it would stay open all game.
@@ -176,7 +180,17 @@ export const JOKERS: Card[] = [
 ];
 const JOKER_SPREAD = 18;
 
-/** The exchange's legs, in the pile-relative points a throw flies in: from a fan or the card's own hand slot, through the pile. */
+/** The seat the lamps burn over while an exchange is told: who gives as the card leaves, who gets it from the pile on, and who chooses. */
+export function exchangeLamp(announced: ExchangeAnnounceData, stages: ExchangeStages): number | null {
+  const { winnerIdx, loserIdx, twoJokers } = announced;
+  if (twoJokers) return airborne(stages.receive) ? loserIdx : null;
+  if (stages.give === "flying") return winnerIdx;
+  if (stages.give !== "waiting") return loserIdx;
+  if (stages.receive === "waiting") return null;
+  return stages.receive === "flying" ? loserIdx : winnerIdx;
+}
+
+/** The exchange's legs, in the pile-relative points a throw flies in: out of the giver's hand, over the pile, and into the receiver's, each hand where it is held. */
 export function readExchangeLegs(
   announced: ExchangeAnnounceData,
   layout: TableLayout,
@@ -184,22 +198,23 @@ export function readExchangeLegs(
   handOrigins?: ReadonlyMap<string, CardFrom>,
   poses?: HandPoses
 ): { receive: LegPoints; give: LegPoints; jokers: LegPoints[] } {
-  const end = (seat: number, card?: Card, live?: HandPoses) => {
+  const end = (seat: number, card: Card | undefined, asideX: number) => {
     const dir = seatDirection(seat, seating.viewerSeat, seating.players.length);
     if (dir === "bottom") return { at: ownSlotFrom(layout.seatPoint(dir), card && handOrigins?.get(card.id)), face: true };
-    return { at: fanCard(dir, seat, layout, seating, live), face: false };
+    const at = fanCard(dir, seat, layout, seating, poses);
+    return { at: { ...at, x: at.x + asideX * at.scale }, face: false };
   };
   // The receiving hand draws no slot for the card until it lands, so it arrives at the row's centre and descends from there.
-  const leg = (giver: number, receiver: number, card: Card | undefined, rest = restPoint()): LegPoints => {
-    const from = end(giver, card, poses);
-    const to = end(receiver, receiver === giver ? card : undefined);
-    return { from: from.at, fromFace: from.face, rest, to: to.at, toFace: to.face };
+  const leg = (giver: number, receiver: number, card: Card | undefined, asideX = 0): LegPoints => {
+    const from = end(giver, card, asideX);
+    const to = end(receiver, receiver === giver ? card : undefined, asideX);
+    return { from: from.at, fromFace: from.face, rest: restPoint(asideX), to: to.at, toFace: to.face };
   };
   const loser = announced.loserIdx;
   return {
     receive: leg(loser, announced.winnerIdx, announced.cardReceived),
     give: leg(announced.winnerIdx, loser, announced.cardGiven),
-    jokers: JOKERS.map((card, i) => leg(loser, loser, card, restPoint(i === 0 ? -JOKER_SPREAD : JOKER_SPREAD))),
+    jokers: JOKERS.map((card, i) => leg(loser, loser, card, i === 0 ? -JOKER_SPREAD : JOKER_SPREAD)),
   };
 }
 
@@ -212,10 +227,33 @@ export function oneWayWords(t: TFn, winner: { name: string; isViewer: boolean })
   return { chip, note, spoken: `${chip}. ${note}` };
 }
 
+/** What the exchange says on the cloth: under the card that is read, or where a turn is called while somebody chooses, or cannot. */
+export interface ExchangeWord {
+  at: "pass" | "ask";
+  sentence: string;
+  sentenceID?: string;
+  note?: PillNote;
+  /** The choice is open. */
+  asks: boolean;
+  /** It is the viewer who chooses. */
+  mine: boolean;
+}
+
+export function exchangeWord(
+  shown: ExchangeAnnounceData | null,
+  stages: ExchangeStages,
+  { chip, pillNote, prompt }: Pick<ReturnType<typeof exchangeNotes>, "chip" | "pillNote" | "prompt">
+): ExchangeWord | null {
+  if (!shown) return null;
+  if (airborne(stages.receive) || airborne(stages.give)) return pillNote && { at: "pass", sentence: pillNote.text, sentenceID: pillNote.testID, asks: false, mine: false };
+  const said = prompt ?? chip;
+  return said === null ? null : { at: "ask", sentence: said, note: pillNote ?? undefined, asks: !shown.oneWay, mine: prompt !== null };
+}
+
 const NOTE_ID = "exchange-pill-note";
 
 /**
- * The turn pill's words, the last-played pill's note, and the give's ask above the hand. They answer "is this the viewer?" from
+ * The turn pill's words, the last-played pill's note, and the give's ask on the cloth. They answer "is this the viewer?" from
  * different sources on purpose: the chip from the live phase, the note from the shown exchange's
  * seats, which outlive the phase — one role for both makes the winner read their own give in the
  * third person.
@@ -228,9 +266,9 @@ export function exchangeNotes(input: {
   viewerSeat: number;
   spectating: boolean;
   t: TFn;
-}): { chip: string | null; pillNote: PillNote | null; prompt: string | null } {
+}): { chip: string | null; spoken: string | null; pillNote: PillNote | null; prompt: string | null } {
   const { shown, stages, live, players, viewerSeat, spectating, t } = input;
-  if (!shown) return { chip: null, pillNote: null, prompt: null };
+  if (!shown) return { chip: null, spoken: null, pillNote: null, prompt: null };
   const name = (seat: number) => players[seat]?.name ?? "";
   const note = (text: string): PillNote => ({ text, testID: NOTE_ID });
   const giveNote = (card: Card, from: number, to: number): PillNote => {
@@ -256,7 +294,7 @@ export function exchangeNotes(input: {
           ? giveNote(shown.cardGiven, shown.winnerIdx, shown.loserIdx)
           : null;
 
-  // The choice opens once the received card has landed and been read; until then the chip names the exchange.
+  // The choice opens once the received card has landed and been read; until then only a reader is told what is going on.
   const loserName = live.loser?.name ?? "";
   const winnerName = live.winner?.name ?? "";
   const choosing = !shown.oneWay && live.open && stages.ready;
@@ -264,9 +302,9 @@ export function exchangeNotes(input: {
   const chip = shown.oneWay && stages.ready
     ? oneWay.chip
     : !choosing || prompt !== null
-      ? t("exchange.chipTitle")
+      ? null
       : live.viewerIsLoser
         ? t("exchange.waitingForYou", { winner: winnerName })
         : t("exchange.watching", { winner: winnerName, loser: loserName });
-  return { chip, pillNote, prompt };
+  return { chip, spoken: chip ?? t("exchange.chipTitle"), pillNote, prompt };
 }

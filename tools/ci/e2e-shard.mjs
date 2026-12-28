@@ -30,16 +30,16 @@ export const UNMEASURED_SHARE = 0.1;
 
 /** A pull request's ci.yml wall clock, first job to last, device compiles aside: the owner's, docs/agents/RULES.md rule 46. */
 export const TARGET_RUN_SECONDS = 300;
-/** Run 37792764075, 17 shards: the scope job before them and the report after, 10 s and 29 s. */
-export const AROUND_SHARDS_SECONDS = 39;
-/** Same run: a shard's wall clock less its specs, median of 17 — install, browser, bundle export, boot, upload. */
-export const SHARD_OVERHEAD_SECONDS = 52;
-/** Same run: the slowest shard's specs against the mean shard's, 1.32. */
+/** Median of green runs 51464418736, 51550383373, 51695006762 and 51760341022: first job to first shard, last shard to the gate's end; 69 to 108 s. */
+export const AROUND_SHARDS_SECONDS = 86;
+/** Same runs, median of each one's median of 17: a shard's wall clock less its specs — install, browser, bundle, boot, upload; 53 to 103 s. */
+export const SHARD_OVERHEAD_SECONDS = 83;
+/** Run 37792764075: the slowest shard's specs against the mean shard's, 1.32. */
 export const SHARD_NOISE = 1.32;
 /** Not the documented 20: at 2026-11-11T13:48:34Z, 42 Linux jobs of every workflow ran at once with none queued over 5 s (#2070). */
 export const MAX_CONCURRENT_JOBS = 42;
-/** What that leaves beside every job ci.yml starts with the shards; `e2eShardSplit.test.ts` counts them. */
-export const MAX_SHARDS = 17;
+/** 26 shards beside the 10 other jobs ci.yml starts with them is 36, inside the proven 42; `e2eShardSplit.test.ts` counts the 10. */
+export const MAX_SHARDS = 26;
 
 /**
  * What Playwright runs from `dir` on a pull request: a recursive walk kept to `prSpec`, as paths
@@ -180,13 +180,30 @@ export function guessProblems(files, timings, fork = false) {
  * in a run cannot red a change that touched no spec; this run's measurement for one it added or
  * changed, or one main has never measured. A slowdown a pull request causes through a helper or app
  * code, under specs it left alone, is priced at main's numbers and shows only once main measures it.
+ *
+ * A changed spec's measurement is read against the run that took it, not raw: the specs left alone
+ * say how much slower this run ran than main's prices, in total, and that share of a changed spec's
+ * measurement is the run's, not the change's. Raw, a pull request into a branch main has not measured
+ * — the redesign, whose push runs ci.yml does not start — is charged the whole distance between that
+ * branch and main for every spec it touches, however little it changed them. A run faster than
+ * main's prices discounts nothing: a lucky runner is not evidence a heavier spec got lighter.
  * @param {Record<string, number>} stable main's prices: the committed file under main's medians
  * @param {Record<string, number>} measured this run's
  * @param {string[]} changed specs the pull request added or changed
  * @returns {Record<string, number>}
  */
 export function judgedPrices(stable, measured, changed) {
-  return resolveTimings(measured, stable, Object.fromEntries(changed.filter((f) => f in measured).map((f) => [f, measured[f]])));
+  const mine = new Set(changed);
+  const alone = Object.keys(stable).filter((f) => !mine.has(f) && f in measured && stable[f] > 0);
+  const runShare = Math.max(
+    1,
+    alone.reduce((sum, f) => sum + measured[f], 0) / Math.max(1, alone.reduce((sum, f) => sum + stable[f], 0))
+  );
+  return resolveTimings(
+    measured,
+    stable,
+    Object.fromEntries(changed.filter((f) => f in measured).map((f) => [f, Math.round((measured[f] / runShare) * 10) / 10]))
+  );
 }
 
 /**

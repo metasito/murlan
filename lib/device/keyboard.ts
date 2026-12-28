@@ -1,4 +1,6 @@
-import { Platform } from "react-native";
+import { useEffect, useState } from "react";
+import { Keyboard, Platform } from "react-native";
+import { useOrientedWindow, useZoom } from "@/lib/device/orientation";
 
 /**
  * What a `KeyboardAvoidingView` should do about the IME.
@@ -18,4 +20,57 @@ export function keyboardBehavior({
 }): "padding" | undefined {
   if (Platform.OS === "ios") return contentAdjustsInsets ? undefined : "padding";
   return "padding";
+}
+
+/** Whether the keyboard stands over the page. On web it never says so: there the window itself gets lower. */
+export function useKeyboardUp(): boolean {
+  const [up, setUp] = useState(() => Keyboard.isVisible());
+  useEffect(() => {
+    const heard = [Keyboard.addListener("keyboardDidShow", () => setUp(true)), Keyboard.addListener("keyboardDidHide", () => setUp(false))];
+    return () => heard.forEach((one) => one.remove());
+  }, []);
+  return up;
+}
+
+/** Less than this is a browser's own bar coming or going. */
+const KEYBOARD_LEAST = 100;
+const UNZOOMED = 1.05;
+
+/** What a browser's keyboard leaves of the page. Safari lays its own over it and pushes the page up; where the window itself gets lower there is nothing to tell. */
+function browserLeaves(): { from: number; to: number } | null {
+  const seen = window.visualViewport;
+  if (!seen || seen.scale > UNZOOMED || document.documentElement.clientHeight - seen.height < KEYBOARD_LEAST) return null;
+  return { from: seen.pageTop, to: seen.pageTop + seen.height };
+}
+
+/** The part of the window a keyboard leaves free, in the points of the page this is asked in; null while there is none. */
+export function useKeyboardLeaves(): { from: number; to: number } | null {
+  const [left, setLeft] = useState<{ from: number; to: number } | null>(null);
+  const [over, setOver] = useState(0);
+  const { height } = useOrientedWindow();
+  const zoom = useZoom();
+  useEffect(() => {
+    if (Platform.OS !== "web") {
+      const came = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+      const went = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+      const heard = [Keyboard.addListener(came, (e) => setOver(e.endCoordinates.height)), Keyboard.addListener(went, () => setOver(0))];
+      return () => heard.forEach((one) => one.remove());
+    }
+    const seen = window.visualViewport;
+    if (!seen) return;
+    const read = () =>
+      setLeft((was) => {
+        const now = browserLeaves();
+        return was && now && was.from === now.from && was.to === now.to ? was : now;
+      });
+    read();
+    seen.addEventListener("resize", read);
+    seen.addEventListener("scroll", read);
+    return () => {
+      seen.removeEventListener("resize", read);
+      seen.removeEventListener("scroll", read);
+    };
+  }, []);
+  if (Platform.OS !== "web") return over > 0 ? { from: 0, to: height - over } : null;
+  return left && { from: left.from / zoom, to: left.to / zoom };
 }

@@ -7,14 +7,15 @@ import React from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 const mockPush = jest.fn();
-const mockReplace = jest.fn();
+const mockLeaveFor = jest.fn();
 const mockBack = jest.fn();
 const mockCanGoBack = jest.fn<() => boolean>();
 const mockUseLocalSearchParams = jest.fn<() => Record<string, string>>(() => ({}));
 jest.mock('expo-router', () => ({
   router: {
     push: (...args: unknown[]) => mockPush(...args),
-    replace: (...args: unknown[]) => mockReplace(...args),
+    replace: (...args: unknown[]) => mockLeaveFor(...args),
+    dismissTo: (...args: unknown[]) => mockLeaveFor(...args),
     back: (...args: unknown[]) => mockBack(...args),
     canGoBack: () => mockCanGoBack(),
   },
@@ -24,9 +25,11 @@ jest.mock('expo-router', () => ({
 import VerifyEmailScreen from '@/app/verify-email';
 import RecoverScreen from '@/app/recover';
 import AuthScreen from '@/app/auth';
+import { lastPress } from '@/components/cardLift';
 import { useAuth, type AuthUser } from '@/context/AuthContext';
 import * as i18n from '@/lib/i18n';
 import { en as locale } from '@/locales/en';
+import { setWindow } from './harness/env';
 import { renderApp } from './harness/renderApp';
 import { httpRequests, route, unreachable } from './mocks/http';
 
@@ -159,7 +162,7 @@ describe('app/verify-email', () => {
     });
 
     expect(mockBack).not.toHaveBeenCalled();
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockLeaveFor).toHaveBeenCalledWith('/');
     await view.unmount();
   });
 
@@ -190,7 +193,7 @@ describe('app/verify-email', () => {
     await view.unmount();
   });
 
-  it('shows a fallback message when the server refuses the code', async () => {
+  it('says that the server does not answer, where it does not', async () => {
     serverAnswers(unreachable);
     const view = await mount();
 
@@ -204,7 +207,7 @@ describe('app/verify-email', () => {
       fireEvent.press(screen.getByRole('button', { name: locale['verifyEmail.submit'] }));
     });
 
-    await waitFor(() => expect(screen.getByText(locale['verifyEmail.failed'])).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(locale['auth.serverSilent'])).toBeTruthy());
     expect(mockBack).not.toHaveBeenCalled();
     await view.unmount();
   });
@@ -239,6 +242,25 @@ describe('app/verify-email', () => {
     expect(accountCalls()).toContainEqual(['POST', '/api/auth/resend-verification', { locale: 'it' }]);
     const resendSent = locale['verifyEmail.resendSent'].replace('{{email}}', 'signedin@example.test');
     await waitFor(() => expect(screen.getByText(resendSent)).toBeTruthy());
+    // In the place of what stood there, so that no key under it moves.
+    expect(screen.queryByText(locale['verifyEmail.body'])).toBeNull();
+    await view.unmount();
+  });
+
+  it('lying down says a refused code in its own field, once, and what the page is for stays', async () => {
+    await setWindow({ width: 844, height: 390, fontScale: 1 });
+    me = { body: { id: 'u1', username: 'signedin', tutorialSeenAt: null, email: 'signedin@example.test', emailVerified: false } };
+    serverAnswers({ status: 400, body: { code: 'VERIFICATION_CODE_INVALID', params: {} } });
+    const view = await mount();
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(locale['verifyEmail.codeA11yLabel']), '000000');
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: locale['verifyEmail.submit'] }));
+    });
+    await waitFor(() => expect(screen.getAllByRole('alert')).toEqual([screen.getByTestId('field-error')]));
+    expect(screen.getByText(locale['verifyEmail.body'])).toBeTruthy();
+    expect(screen.getByTestId('field-refused')).toBeTruthy();
     await view.unmount();
   });
 
@@ -312,7 +334,7 @@ describe('app/recover', () => {
       fireEvent.changeText(screen.getByLabelText(locale['recover.newPasswordLabel']), 'a-new-password');
     });
     await act(async () => {
-      fireEvent.press(screen.getByRole('button', { name: locale['recover.resetSubmit'] }));
+      fireEvent.press(screen.getByRole('button', { name: locale['common.save'] }));
     });
 
     expect(accountCalls()).toContainEqual(['POST', '/api/auth/reset-password', {
@@ -321,7 +343,7 @@ describe('app/recover', () => {
     }]);
     // reset-password mints no session — back to sign-in with a notice, never
     // straight into the app.
-    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/auth', params: { notice: 'passwordReset' } });
+    expect(mockLeaveFor).toHaveBeenCalledWith({ pathname: '/auth', params: { notice: 'passwordReset' } });
     await view.unmount();
   });
 
@@ -387,8 +409,11 @@ describe('app/auth reaches both new screens', () => {
 
     const forgot = await screen.findByRole('button', { name: locale['auth.forgotPassword'] });
     await act(async () => {
+      fireEvent(forgot, 'pressIn', { nativeEvent: { pageX: 610, pageY: 320 } });
       fireEvent.press(forgot);
     });
+    // Where the page it opens has its card come up from.
+    expect(lastPress()).toEqual({ x: 610, y: 320 });
 
     expect(mockPush).toHaveBeenCalledWith('/recover');
     await view.unmount();

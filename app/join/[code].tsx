@@ -4,9 +4,9 @@ import { useNavigationState } from "expo-router/react-navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useInvites } from "@/context/SocketContext";
 import { joinCode, joinRouteFor } from "@/lib/deepLink";
-import { leaveScreen } from "@/components/ScreenHeader";
+import { leaveScreen } from "@/lib/goHome";
 import { MenuLayout } from "@/components/MenuLayout";
-import { LoadingBlock } from "@/components/StateBlock";
+import { LoadingBlock } from "@/components/PageState";
 import { useTranslation } from "@/lib/i18n";
 
 /** The group's own routing takes the player to the room; a second group would hold a second table. */

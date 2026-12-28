@@ -20,7 +20,7 @@ Facts the listing may rely on:
   purchases or real-money play (`docs/BRIEF.md` §5, no payment or ad SDK in `package.json`).
   Card backs and table felts are free local preferences (`lib/cosmetics.ts`).
 - Languages: English, Italian, Albanian (`locales/`).
-- iPhone only (`ios.supportsTablet: false`), dark UI, bundle id / package `com.murlan.cardgame`.
+- iPhone only (`ios.supportsTablet: false`), dark UI, bundle id / package `com.metasito.murlan`.
 
 ---
 
@@ -515,7 +515,7 @@ Contact for review questions: [OWNER FILLS IN: name, phone, email].
 ```
 
 Check before sending: the push permission claim reflects that
-`registerForPush` is called from `app/(online)/friends.tsx` and `components/SettingsModal.tsx` only. If
+`registerForPush` is called from `components/screens/FriendsScreen.tsx` and `components/SettingsModal.tsx` only. If
 Apple asks about Guideline 1.2, the note under section 2.2 names where each safeguard lives.
 
 ---

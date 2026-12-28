@@ -5,9 +5,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { cmapCodepoints } from "../helpers/cmap.ts";
-import { analyzeIcons, analyzeSnippet, iconCharacters, vectorIconsVendorDir } from "../../scripts/iconSubsetChars.mjs";
+import { analyzeIcons, analyzeSnippet, iconCharacters, iconGlyphs, vectorIconsVendorDir } from "../../scripts/iconSubsetChars.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const glyphmapDir = vectorIconsVendorDir("glyphmaps");
@@ -48,6 +49,11 @@ test("the subsets exist and are much smaller than the originals", () => {
         `${MAX_SUBSET_RATIO * 100}% ceiling`
     );
   }
+});
+
+test("the shipped subset is the heavy one", () => {
+  const font = readFileSync(path.join(repoRoot, "assets", "fonts", "Ionicons.subset.ttf"));
+  assert.ok(font.includes(Buffer.from("Murlan heavy", "utf16le").swap16()), "thin icons — run python3 scripts/embolden-icons.py after the build");
 });
 
 // One resolver, not two. scripts/iconSubsetChars.mjs's `resolveValues` is what
@@ -131,6 +137,19 @@ test("the shipped subsets carry a glyph for every name the app renders", async (
         `run node scripts/build-icon-fonts.mjs`
     );
   }
+});
+
+test("the glyph map the web ships holds the names the app renders, and no more", () => {
+  const { resolver } = createRequire(import.meta.url)(path.join(repoRoot, "metro.config.js"));
+  const full = path.join(glyphmapDir, "Ionicons.json");
+  const at = (platform: string) =>
+    resolver.resolveRequest({ resolveRequest: () => ({ type: "sourceFile", filePath: full }) }, "x", platform).filePath;
+  assert.deepEqual(
+    JSON.parse(readFileSync(at("web"), "utf8")),
+    iconGlyphs(repoRoot).Ionicons,
+    "run node scripts/build-icon-fonts.mjs && python3 scripts/embolden-icons.py"
+  );
+  assert.equal(at("ios"), full);
 });
 
 test("no Feather font ships", () => {

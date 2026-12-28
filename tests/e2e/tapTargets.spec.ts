@@ -1,7 +1,7 @@
 // Every control a player can see must be a control they can actually press.
 //
 // This exists because of a bug screenshots could not settle: on the online
-// lobby in portrait, the "oppure" divider came to rest on top of the create-room
+// lobby, the "oppure" divider came to rest on top of the create-room
 // button and swallowed its taps. The button was visible, enabled, correctly
 // labelled and had pointer-events auto — it simply could not be pressed, so no
 // room could be created on a phone at all. Nothing in the unit, native or
@@ -19,14 +19,15 @@
 // `within` here would widen the wait to elements no assertion reads. That is
 // the opposite of the fix other specs in this directory needed, and the reason
 // it is written down: a sweep that scopes them all is making this one worse.
-import type { Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import { NO_SUCH_SCREEN, test, expect } from "./fixtures";
-import { openApp, registerNewAccount, startOfflineGame, uniqueUsername } from "./helpers/navigation";
-import { createRoom, goToOnlineLobby } from "./helpers/online";
+import { openApp, openWay, registerNewAccount, startOfflineGame, uniqueUsername } from "./helpers/navigation";
+import { createRoom, goToOnlineLobby, codeField } from "./helpers/online";
 import { driveGameToCompletion } from "./helpers/bot";
 import { oneCardFromFinishing, resumeSaved } from "./helpers/offlineSeed";
 import { card } from "../support/game.ts";
 import { settled } from "./helpers/settle";
+import { sideBySide } from "./helpers/sideBySide";
 import { TABLE, TABLE_DEALING } from "./helpers/selectors";
 import { sweepSizes } from "./helpers/tapTargets";
 import { Reading } from "../../lib/tokens";
@@ -162,10 +163,32 @@ async function expectNoBuriedControls(page: Page, where: string, minControls: nu
 }
 
 const SIZES = [
-  { name: "phone portrait", width: 390, height: 844 },
   { name: "phone landscape", width: 844, height: 390 },
   { name: "tablet landscape", width: 1280, height: 720 },
 ];
+
+function atEverySize(
+  title: string,
+  sizes: typeof SIZES,
+  timeout: number,
+  body: (at: { page: Page; browser: Browser; baseURL: string | undefined; size: (typeof SIZES)[number] }) => Promise<void>
+) {
+  test(title, async ({ browser, baseURL }) => {
+    test.setTimeout(timeout);
+    await sideBySide(
+      sizes.map((size) => async () => {
+        const context = await browser.newContext({ locale: "it-IT", reducedMotion: "reduce", viewport: { width: size.width, height: size.height } });
+        try {
+          await body({ page: await context.newPage(), browser, baseURL, size });
+        } catch (cause) {
+          throw new Error(`on ${size.name}`, { cause });
+        } finally {
+          await context.close();
+        }
+      })
+    );
+  });
+}
 
 /**
  * Armed before the app loads, resolves once the table has said it is dealing and then that it is
@@ -181,249 +204,221 @@ async function watchDeal(page: Page): Promise<() => Promise<unknown>> {
   return () => page.locator("html[data-deal-landed]").waitFor({ state: "attached", timeout: 15_000 });
 }
 
-for (const size of SIZES) {
-  test(`no control is buried on the menus — ${size.name}`, async ({ page, baseURL }) => {
-    test.setTimeout(90_000);
-    await page.setViewportSize({ width: size.width, height: size.height });
+atEverySize("no control is buried on the menus", SIZES, 90_000, async ({ page, baseURL }) => {
+  await openApp(page, baseURL!);
+  await settled(page, 2500);
+  await expectNoBuriedControls(page, "home", 6);
+  await sweepSizes(page, "home");
+
+  await page.getByRole("button", { name: "Impostazioni" }).first().click();
+  await expect(page.getByRole("button", { name: "Chiudi impostazioni" })).toBeVisible();
+  await settled(page, 1500);
+  await sweepSizes(page, "settings", [], [copy["settings.closeA11yLabel"]]);
+  for (const view of [copy["settings.viewAccount"], copy["settings.viewHelp"]]) {
+    await page.getByRole("tab", { name: view }).click();
+    await settled(page, 1500);
+    await sweepSizes(page, `settings, ${view}`, [], [copy["settings.closeA11yLabel"]]);
+  }
+  await page.getByRole("button", { name: "Chiudi impostazioni" }).click();
+  await settled(page, 1500);
+
+  await openWay(page, copy["lobby.titleVsBot"]);
+  await settled(page, 1500);
+  await expectNoBuriedControls(page, "offline lobby, 4 players", 12);
+
+  await page.getByRole("radio", { name: "2 giocatori", exact: true }).click();
+  await settled(page, 1200);
+  await expectNoBuriedControls(page, "offline lobby, 2 players", 10);
+
+  await sweepSizes(page, "offline lobby");
+  await page.getByRole("button", { name: copy["lobby.start"], exact: true }).scrollIntoViewIfNeeded();
+  await settled(page, 1200);
+  await sweepSizes(page, "offline lobby, start", [], [copy["lobby.start"]]);
+
+  await page.goto(`${baseURL!}/rules`);
+  await settled(page, 2500);
+  await sweepSizes(page, "rules");
+  await page.getByRole("tab", { name: copy["rules.viewCombos"], exact: true }).click();
+  await settled(page, 1200);
+  await sweepSizes(page, "rules, combinations");
+  await page.getByRole("tab", { name: copy["rules.viewQuestions"], exact: true }).click();
+  await settled(page, 1200);
+  await sweepSizes(page, "rules, questions", [], [copy["rules.faq.q1"]]);
+});
+
+atEverySize("no control is buried on the game table", SIZES, 2 * 60_000, async ({ page, baseURL }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const dealLanded = await watchDeal(page);
+  await openApp(page, baseURL!);
+  await startOfflineGame(page, { playerCount: 4, gameMode: "free_for_all", format: "match" });
+  // The table holds still through its entry beat before the deal, long enough to pass for settled.
+  await dealLanded();
+  await expect(page.locator(TABLE)).toHaveAttribute(TABLE_DEALING, "false");
+  await settled(page, 5000);
+
+  const pill = page.getByTestId("score-pill");
+  await expect(pill).toHaveAttribute("aria-expanded", "false");
+  await expectNoBuriedControls(page, "game table, 4 players", 10);
+  await sweepSizes(page, "game table");
+
+  await pill.click();
+  await expect(pill).toHaveAttribute("aria-expanded", "true");
+  await settled(page, 500);
+  await expectNoBuriedControls(page, "game table, the score pill open", 10);
+  await sweepSizes(page, "game table, the score pill open");
+});
+
+// The screen this check was written for.
+atEverySize("no control is buried on the online lobby", SIZES, 2 * 60_000, async ({ page, baseURL }) => {
+  await openApp(page, baseURL!);
+  await page.getByRole("button", { name: "Accedi", exact: true }).click();
+  await page.waitForURL(/\/auth/);
+  await settled(page, 1500);
+  await sweepSizes(page, "sign-in");
+
+  await openApp(page, baseURL!);
+  // The longest name an account may have: the lobby and the room show it, so they are swept at their widest.
+  await registerNewAccount(page, uniqueUsername("tap").padEnd(USERNAME_MAX, "W"));
+  await goToOnlineLobby(page);
+  await settled(page, 2500);
+  await expectNoBuriedControls(page, "online lobby", 6);
+  await sweepSizes(page, "online lobby");
+
+  await codeField(page).fill("ZZZZZZ");
+  await settled(page, 1500);
+  await sweepSizes(page, "online lobby, a code typed");
+  await page.getByRole("button", { name: "Guarda" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Stanza non trovata" })).toBeVisible();
+  await settled(page, 1500);
+  await sweepSizes(page, "online lobby, no such room", [], ["Guarda"]);
+
+  // The waiting room carries the most controls of any menu screen.
+  await createRoom(page, { playerCount: 4, gameMode: "free_for_all" });
+  await settled(page, 2500);
+  await expectNoBuriedControls(page, "room, waiting for players", 4);
+  await sweepSizes(page, "room, waiting for players", [], [copy["common.copy"], copy["room.share"]]);
+  await page.getByRole("button", { name: copy["room.invite"], exact: true }).first().click();
+  await settled(page, 1500);
+  await sweepSizes(page, "room, who may sit");
+});
+
+atEverySize("no control is buried on the profile and ladder", SIZES, 2 * 60_000, async ({ page, baseURL }) => {
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("tapp"));
+  await page.getByRole("button", { name: copy["profile.title"] }).click();
+  await settled(page, 3000);
+  await expectNoBuriedControls(page, "profile", 2);
+  await sweepSizes(page, "profile");
+
+  await page.getByRole("button", { name: /classifica/i }).first().click();
+  await settled(page, 2500);
+  // One: the header's back control, which is the screen's only way out.
+  await expectNoBuriedControls(page, "leaderboard", 1);
+  await sweepSizes(page, "leaderboard");
+});
+
+atEverySize("no control is undersized on friends or under a banner", SIZES, 4 * 60_000, async ({ page, browser, baseURL, size }) => {
+  const other = await browser.newContext({ locale: "it-IT" });
+  try {
+    const target = uniqueUsername("tapft");
+    const otherPage = await other.newPage();
+    await openApp(otherPage, baseURL!);
+    await registerNewAccount(otherPage, target);
 
     await openApp(page, baseURL!);
+    const sender = uniqueUsername("tapfs");
+    await registerNewAccount(page, sender);
+    await page.getByRole("button", { name: /^Amici/ }).first().click();
+    await page.waitForURL(/\/friends/);
     await settled(page, 2500);
-    await expectNoBuriedControls(page, "home", 6);
-    await sweepSizes(page, "home");
+    await sweepSizes(page, "friends");
 
-    await page.getByRole("button", { name: "Impostazioni" }).first().click();
-    await expect(page.getByRole("button", { name: "Chiudi impostazioni" })).toBeVisible();
+    await page.getByRole("textbox", { name: copy["friends.searchByUsername"] }).fill(target);
+    await page.getByRole("button", { name: copy["friends.searchButtonA11yLabel"] }).click();
+    await page
+      .getByRole("button", { name: copy["friends.sendRequestA11yLabel"].replace("{{username}}", target) })
+      .click();
+    await expect(page.locator(BANNER)).toContainText(copy["friends.requestSentTitle"], { timeout: 15_000 });
+    const cancel = copy["friends.cancelRequestA11yLabel"].replace("{{username}}", target);
+    await settled(page, Reading.notice / 4, BANNER);
+    await sweepSizes(page, "notification banner");
+    await page.getByRole("button", { name: cancel }).scrollIntoViewIfNeeded({ timeout: 15_000 });
     await settled(page, 1500);
-    await sweepSizes(page, "settings", [], [copy["settings.closeA11yLabel"]]);
-    await page.getByRole("button", { name: "Chiudi impostazioni" }).click();
-    await settled(page, 1500);
+    await sweepSizes(page, "friends, request sent", [], [cancel]);
 
-    await page.getByRole("button", { name: copy["lobby.titleVsBot"] }).click();
-    await settled(page, 1500);
-    await expectNoBuriedControls(page, "offline lobby, 2 players", 8);
+    await otherPage.setViewportSize({ width: size.width, height: size.height });
+    await otherPage.getByRole("button", { name: /^Amici/ }).first().click();
+    await otherPage.waitForURL(/\/friends/);
+    const accept = copy["friends.acceptRequestA11yLabel"].replace("{{username}}", sender);
+    const decline = copy["friends.declineRequestA11yLabel"].replace("{{username}}", sender);
+    await otherPage.getByRole("button", { name: accept }).scrollIntoViewIfNeeded({ timeout: 15_000 });
+    await settled(otherPage, 2500);
+    await sweepSizes(otherPage, "friends, incoming request", [], [accept, decline]);
 
-    await page.getByRole("radio", { name: "4 giocatori", exact: true }).click();
-    await settled(page, 1200);
-    await expectNoBuriedControls(page, "offline lobby, 4 players", 10);
-
-    await sweepSizes(page, "offline lobby");
-    await page.getByRole("button", { name: copy["lobby.start"], exact: true }).scrollIntoViewIfNeeded();
-    await settled(page, 1200);
-    await sweepSizes(page, "offline lobby, start", [], [copy["lobby.start"]]);
-
-    await page.goto(`${baseURL!}/rules`);
-    await settled(page, 2500);
-    await sweepSizes(page, "rules");
-    await page.getByRole("button", { name: copy["rules.faq.q1"] }).scrollIntoViewIfNeeded();
-    await settled(page, 1200);
-    await sweepSizes(page, "rules, questions", [], [copy["rules.faq.q1"]]);
-  });
-
-  // The table forces landscape (components/GameTable.tsx), so in portrait the
-  // only thing on screen is the rotate-your-device prompt. Declaring the test
-  // only for landscape says that, where a runtime skip would just look like
-  // coverage nobody reads.
-  if (size.height > size.width) continue;
-
-  test(`no control is buried on the game table — ${size.name}`, async ({ page, baseURL }) => {
-    test.setTimeout(2 * 60_000);
-    await page.setViewportSize({ width: size.width, height: size.height });
-
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    const dealLanded = await watchDeal(page);
-    await openApp(page, baseURL!);
-    await startOfflineGame(page, { playerCount: 4, gameMode: "free_for_all", format: "match" });
-    // The table holds still through its entry beat before the deal, long enough to pass for settled.
-    await dealLanded();
-    await expect(page.locator(TABLE)).toHaveAttribute(TABLE_DEALING, "false");
-    await settled(page, 5000);
-
-    const pill = page.getByTestId("score-pill");
-    await expect(pill).toHaveAttribute("aria-expanded", "false");
-    await expectNoBuriedControls(page, "game table, 4 players", 10);
-    await sweepSizes(page, "game table");
-
-    await pill.click();
-    await expect(pill).toHaveAttribute("aria-expanded", "true");
-    await settled(page, 500);
-    await expectNoBuriedControls(page, "game table, the score pill open", 10);
-    await sweepSizes(page, "game table, the score pill open");
-  });
-}
-
-// The screen this check was written for. Its two sections carry `flex: 1` for
-// the landscape row where they sit side by side; stacked in the portrait
-// ScrollView that made them overlap, and the "oppure" divider settled on top of
-// the create-room button and ate its taps.
-for (const size of SIZES) {
-  test(`no control is buried on the online lobby — ${size.name}`, async ({ page, baseURL }) => {
-    test.setTimeout(2 * 60_000);
-    await page.setViewportSize({ width: size.width, height: size.height });
+    await otherPage.getByRole("button", { name: accept }).click();
+    const friend = otherPage.getByTestId("friend-row");
+    await friend.scrollIntoViewIfNeeded({ timeout: 15_000 });
+    await settled(otherPage, 2500);
+    await sweepSizes(otherPage, "friends, a friend", [], [`${sender}, `]);
+    await friend.click();
+    await otherPage.getByRole("button", { name: copy["playerMenu.openA11yLabel"].replace("{{username}}", sender) }).waitFor();
+    await settled(otherPage, 1500);
+    await sweepSizes(otherPage, "friends, a friend's sheet", [], [copy["playerMenu.openA11yLabel"].replace("{{username}}", sender).slice(0, 50)]);
+    await otherPage.getByRole("dialog").getByRole("button", { name: copy["common.close"], exact: true }).click();
 
     await openApp(page, baseURL!);
-    await page.getByRole("button", { name: "Accedi", exact: true }).click();
-    await page.waitForURL(/\/auth/);
-    await settled(page, 1500);
-    await sweepSizes(page, "sign-in");
-
-    await openApp(page, baseURL!);
-    // The longest name an account may have: the lobby and the room show it, so they are swept at their widest.
-    await registerNewAccount(page, uniqueUsername("tap").padEnd(USERNAME_MAX, "W"));
     await goToOnlineLobby(page);
-    await settled(page, 2500);
-    await expectNoBuriedControls(page, "online lobby", 6);
-    await sweepSizes(page, "online lobby");
-
-    await page.getByRole("button", { name: "Inserisci codice stanza" }).click();
-    await expect(page.getByRole("button", { name: "Annulla" })).toBeVisible();
-    await settled(page, 1500);
-    await sweepSizes(page, "join-room modal");
-    await page.getByRole("button", { name: "Annulla" }).click();
-    await settled(page, 1500);
-
-    await page.getByRole("button", { name: "Inserisci codice stanza" }).click();
-    await page.getByRole("textbox", { name: "Codice stanza" }).fill("ZZZZZZ");
-    await page.getByRole("button", { name: "Guarda" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "Stanza non trovata" })).toBeVisible();
-    await settled(page, 1500);
-    await sweepSizes(page, "online lobby, error banner", [], [copy["common.close"]]);
-    await page.getByRole("button", { name: copy["common.close"] }).click();
-    await settled(page, 1500);
-
-    // The waiting room carries the most controls of any menu screen — format,
-    // bot fill, five personality pills, the code actions and the start button —
-    // and it lays them out differently in each orientation.
     await createRoom(page, { playerCount: 4, gameMode: "free_for_all" });
-    await settled(page, 2500);
-    await expectNoBuriedControls(page, "room, waiting for players", 4);
-    await sweepSizes(page, "room, waiting for players", [], [copy["common.copy"], copy["room.share"]]);
-  });
+    await page.getByRole("button", { name: copy["room.invite"], exact: true }).first().click();
+    await page
+      .getByRole("button", { name: copy["room.inviteA11yLabel"].replace("{{username}}", target) })
+      .click({ timeout: 15_000 });
+    const dismiss = copy["friends.dismissInviteA11yLabel"].replace("{{username}}", sender);
+    await otherPage.getByRole("button", { name: dismiss }).scrollIntoViewIfNeeded({ timeout: 15_000 });
+    await settled(otherPage, 2500);
+    await sweepSizes(otherPage, "friends, a game invite", [], [dismiss]);
 
-  test(`no control is buried on the profile and ladder — ${size.name}`, async ({ page, baseURL }) => {
-    test.setTimeout(2 * 60_000);
-    await page.setViewportSize({ width: size.width, height: size.height });
+    await otherPage.getByRole("button", { name: copy["common.back"] }).locator("visible=true").first().click();
+    const invite = otherPage.getByTestId("home-invite").locator("visible=true");
+    await expect(invite).toHaveAttribute("aria-label", copy["home.inviteWaiting"].replace("{{name}}", sender));
+    // A long name gives way; that it is an invitation never does.
+    const over = await invite.evaluate((el) => {
+      const said = el.firstElementChild!.firstElementChild!;
+      return Math.max(said.scrollWidth - said.clientWidth, el.scrollHeight - el.clientHeight);
+    });
+    expect(over, "home's invitation is cut short").toBeLessThanOrEqual(1);
+  } finally {
+    await other.close();
+  }
+});
 
-    await openApp(page, baseURL!);
-    await registerNewAccount(page, uniqueUsername("tapp"));
-    await page.getByRole("button", { name: copy["profile.title"] }).click();
-    await settled(page, 3000);
-    await expectNoBuriedControls(page, "profile", 2);
-    await sweepSizes(page, "profile");
+atEverySize("no control is undersized in the table settings sheet", SIZES, 2 * 60_000, async ({ page, baseURL }) => {
+  await resumeSaved(page, baseURL!, oneCardFromFinishing({ seats: 4, length: "single", last: card("5", "hearts") }));
+  await settled(page, 2500);
 
-    await page.getByRole("button", { name: /classifica/i }).first().click();
-    await settled(page, 2500);
-    // One: the header's back control, which is the screen's only way out.
-    await expectNoBuriedControls(page, "leaderboard", 1);
-    await sweepSizes(page, "leaderboard");
-  });
+  await page.getByRole("button", { name: "Impostazioni" }).click();
+  await expect(page.locator('[data-testid="settings-sheet"]')).toBeVisible();
+  await settled(page, 1500);
+  await sweepSizes(page, "table settings sheet");
+});
 
-  test(`no control is undersized on friends or under a banner — ${size.name}`, async ({
-    page,
-    browser,
-    baseURL,
-  }) => {
-    test.setTimeout(4 * 60_000);
-    const other = await browser.newContext({ locale: "it-IT" });
-    try {
-      const target = uniqueUsername("tapft");
-      const otherPage = await other.newPage();
-      await openApp(otherPage, baseURL!);
-      await registerNewAccount(otherPage, target);
-
-      await page.setViewportSize({ width: size.width, height: size.height });
-      await openApp(page, baseURL!);
-      const sender = uniqueUsername("tapfs");
-      await registerNewAccount(page, sender);
-      await page.getByRole("button", { name: /^Amici/ }).first().click();
-      await page.waitForURL(/\/friends/);
-      await settled(page, 2500);
-      await sweepSizes(page, "friends");
-
-      await page.getByRole("textbox", { name: copy["friends.searchByUsername"] }).fill(target);
-      await page.getByRole("button", { name: copy["friends.searchButtonA11yLabel"] }).click();
-      await page
-        .getByRole("button", { name: copy["friends.sendRequestA11yLabel"].replace("{{username}}", target) })
-        .click();
-      await expect(page.locator(BANNER)).toContainText(copy["friends.requestSentTitle"], { timeout: 15_000 });
-      const cancel = copy["friends.cancelRequestA11yLabel"].replace("{{username}}", target);
-      await settled(page, Reading.notice / 4, BANNER);
-      await sweepSizes(page, "notification banner");
-      await page.getByRole("button", { name: cancel }).scrollIntoViewIfNeeded({ timeout: 15_000 });
-      await settled(page, 1500);
-      await sweepSizes(page, "friends, request sent", [], [cancel]);
-
-      await otherPage.setViewportSize({ width: size.width, height: size.height });
-      await otherPage.getByRole("button", { name: /^Amici/ }).first().click();
-      await otherPage.waitForURL(/\/friends/);
-      const accept = copy["friends.acceptRequestA11yLabel"].replace("{{username}}", sender);
-      const decline = copy["friends.declineRequestA11yLabel"].replace("{{username}}", sender);
-      await otherPage.getByRole("button", { name: accept }).scrollIntoViewIfNeeded({ timeout: 15_000 });
-      await settled(otherPage, 2500);
-      await sweepSizes(otherPage, "friends, incoming request", [], [accept, decline]);
-
-      await otherPage.getByRole("button", { name: accept }).click();
-      const remove = copy["playerMenu.openA11yLabel"].replace("{{username}}", sender);
-      await otherPage.getByRole("button", { name: remove }).scrollIntoViewIfNeeded({ timeout: 15_000 });
-      await settled(otherPage, 2500);
-      await sweepSizes(otherPage, "friends, a friend", [], [remove.slice(0, 50), `${sender}, `]);
-
-      await openApp(page, baseURL!);
-      await goToOnlineLobby(page);
-      await createRoom(page, { playerCount: 4, gameMode: "free_for_all" });
-      await page
-        .getByRole("button", { name: copy["room.inviteA11yLabel"].replace("{{username}}", target) })
-        .click({ timeout: 15_000 });
-      const dismiss = copy["friends.dismissInviteA11yLabel"].replace("{{username}}", sender);
-      await otherPage.getByRole("button", { name: dismiss }).scrollIntoViewIfNeeded({ timeout: 15_000 });
-      await settled(otherPage, 2500);
-      await sweepSizes(otherPage, "friends, a game invite", [], [dismiss]);
-
-      await otherPage.getByRole("button", { name: copy["common.back"] }).locator("visible=true").first().click();
-      const invite = otherPage.getByText(copy["home.inviteWaiting"].replace("{{name}}", sender)).locator("visible=true");
-      await invite.waitFor();
-      const over = await invite.evaluate((el) => Math.max(el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight));
-      expect(over, "home's invitation is cut short").toBeLessThanOrEqual(1);
-    } finally {
-      await other.close();
-    }
-  });
-}
-
-for (const size of SIZES.filter((s) => s.width > s.height)) {
-  test(`no control is undersized in the table settings sheet — ${size.name}`, async ({ page, baseURL }) => {
-    test.setTimeout(2 * 60_000);
-    await page.setViewportSize({ width: size.width, height: size.height });
-
-    await resumeSaved(page, baseURL!, oneCardFromFinishing({ seats: 4, length: "single", last: card("5", "hearts") }));
-    await settled(page, 2500);
-
-    await page.getByRole("button", { name: "Impostazioni" }).click();
-    await expect(page.locator('[data-testid="settings-sheet"]')).toBeVisible();
-    await settled(page, 1500);
-    await sweepSizes(page, "table settings sheet");
-  });
-
-  test(`no control is undersized on the result board — ${size.name}`, async ({ page, baseURL }) => {
-    test.setTimeout(4 * 60_000);
-    await page.setViewportSize({ width: size.width, height: size.height });
-
-    await resumeSaved(page, baseURL!, oneCardFromFinishing({ seats: 4, length: "single", last: card("5", "hearts") }));
-    await driveGameToCompletion(page, { isFinished: (p) => p.getByTestId("btn-home").isVisible() });
-    await expect(page.getByTestId("btn-new-match")).toBeVisible({ timeout: 15_000 });
-    await settled(page, 2500);
-    // sweepSizes skips a disabled control, and the actions are disabled until they fade in.
-    for (const id of ["btn-home", "btn-new-match"]) {
-      await expect(page.getByTestId(id)).not.toHaveAttribute("aria-disabled", "true");
-    }
-    await sweepSizes(page, "result board");
-  });
-}
+atEverySize("no control is undersized on the result board", SIZES, 4 * 60_000, async ({ page, baseURL }) => {
+  await resumeSaved(page, baseURL!, oneCardFromFinishing({ seats: 4, length: "single", last: card("5", "hearts") }));
+  await driveGameToCompletion(page, { isFinished: (p) => p.getByTestId("btn-home").isVisible() });
+  await expect(page.getByTestId("btn-new-match")).toBeVisible({ timeout: 15_000 });
+  await settled(page, 2500);
+  // sweepSizes skips a disabled control, and the actions are disabled until they fade in.
+  for (const id of ["btn-home", "btn-new-match"]) {
+    await expect(page.getByTestId(id)).not.toHaveAttribute("aria-disabled", "true");
+  }
+  await sweepSizes(page, "result board");
+});
 
 // After an online round: tapTargetsOnlineRound.spec.ts.
 
 // UI-01: a plain View with no ScrollView/maxHeight overflowed the backdrop on
-// any viewport shorter than ~725pt — every phone in landscape, an iPhone SE
-// in portrait, a laptop browser window. 568pt is inside that range.
+// any viewport shorter than ~725pt — every phone in landscape, a laptop
+// browser window. 568pt is inside that range.
 // Signed out, so its last control is Terms; the account buttons show only to an account.
 test("settings scrolls to its last control at a short viewport", async ({ page, baseURL }) => {
   test.setTimeout(60_000);
@@ -431,21 +426,10 @@ test("settings scrolls to its last control at a short viewport", async ({ page, 
   await openApp(page, baseURL!);
   await page.getByRole("button", { name: "Impostazioni" }).click();
 
+  await page.getByRole("tab", { name: copy["settings.viewHelp"] }).click();
   const last = page.getByRole("button", { name: "Termini d'uso" });
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();
-});
-
-// The home's quiet row is pinned to the bottom edge (`marginTop: "auto"`),
-// so at a short viewport it is the row most likely to be pushed out of reach.
-test("the home menu scrolls to its last row", async ({ page, baseURL }) => {
-  test.setTimeout(60_000);
-  await page.setViewportSize({ width: 375, height: 667 });
-  await openApp(page, baseURL!);
-
-  const lastRow = page.getByRole("button", { name: "Come si gioca" });
-  await lastRow.scrollIntoViewIfNeeded();
-  await expect(lastRow).toBeInViewport();
 });
 
 // UI-06: MenuLayout capped its content at 800pt (components/MenuLayout.tsx
@@ -483,5 +467,8 @@ test("every menu screen stays capped at 1920 wide", async ({ page, baseURL }) =>
 
   await openApp(page, baseURL!);
   await goToOnlineLobby(page);
-  await assertCapped("online lobby");
+  const [first, last] = await Promise.all([page.getByRole("radiogroup").locator("visible=true").first(), page.getByTestId("code-hollow").locator("visible=true").last()].map(async (el) => ({ box: (await el.boundingBox())!, wide: await el.evaluate((node) => (node as HTMLElement).offsetWidth) })));
+  const width = (last.box.x + last.box.width - first.box.x) / (first.box.width / first.wide);
+  // A room is as wide as its table, which stops growing at 1052 (components/rooms/stageChrome.ts).
+  expect(width, `online lobby: ${width} points wide`).toBeLessThanOrEqual(1068);
 });

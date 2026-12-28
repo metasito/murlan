@@ -3,8 +3,6 @@
 // node scripts/diagnostics-verdict.mjs --flinger <start.txt> <end.txt> — the audio_flinger underrun gate (#1231).
 import { readFileSync } from "node:fs";
 import { isInvokedDirectly } from "./lib/entry.mjs";
-import { LAMP_FLOOR, LAMP_SIDES, LAMP_SWAY, LAMP_SYMMETRY, evenness } from "../lib/diagnostics/lampLegibility.ts";
-import { noticeBlink } from "../components/table/noticeModel.ts";
 
 function slopePerMinute(points) {
   const n = points.length;
@@ -323,21 +321,7 @@ function seatAnchors(rows) {
   };
 }
 
-function lampVariants(rows) {
-  const ratios = rows.filter((r) => r.k === "lampLegibility");
-  const invalid = ratios.filter((r) => !(Number.isFinite(r.ratio) && r.ratio > 0)).length;
-  const bySide = LAMP_SIDES.map((side) => ratios.filter((r) => r.side === side).map((r) => r.ratio));
-  const worst = bySide.map((own) => (own.length ? Math.min(...own) : NaN));
-  const measured = invalid === 0 && worst.every(Number.isFinite);
-  const even = measured ? evenness(worst) : NaN;
-  const samples = Math.min(...bySide.map((own) => own.length));
-  return {
-    pass: measured && samples >= LAMP_SWAY.samples && even >= LAMP_SYMMETRY && Math.min(...worst) >= LAMP_FLOOR,
-    metrics: Object.fromEntries([...LAMP_SIDES.map((side, i) => [side, worst[i]]), ["evenness", even], ["samples", samples], ["invalid", invalid]]),
-  };
-}
-
-// The window a throw is judged over: its landing, the bomb's aftermath and the lamp's swing to the next seat (scenarios/threadLoad.ts).
+// The window a throw is judged over: its landing, the bomb's aftermath and the light's way to the next seat (scenarios/threadLoad.ts).
 const THROW_WINDOW_MS = 1200;
 
 function throwStalls(rows) {
@@ -355,69 +339,15 @@ function throwStalls(rows) {
   };
 }
 
-function halves(rows) {
-  const marks = rows.filter((r) => r.k === "half").sort((a, b) => a.t - b.t);
-  return marks.map((h, i) => {
-    const own = rows.filter((r) => r.t >= h.t && r.t < (marks[i + 1]?.t ?? Infinity));
-    const p95 = own.filter((r) => r.k === "frame" && r.dt > 0).map((r) => r.dt).sort((a, b) => a - b);
-    return { name: h.name, pair: h.pair, hz: medianHz(own), rate: meanHz(own), hitches: hitches(own).perSecond, p95: p95.length ? p95[Math.ceil(p95.length * 0.95) - 1] : NaN, ...burstStalls(own) };
-  });
-}
-
-// A swaying lamp must hold 115 of a 120 Hz display (0.95 of the ceiling) with its slow tail inside 1.5 frames.
-const REST_FLOOR = 0.95;
-const REST_TAIL = 1.5;
-const LEGACY_CEILING = 120;
-
-function restCost(rows) {
-  const all = halves(rows);
-  const frozen = all.filter((h) => h.name === "frozen");
-  const swaying = all.filter((h) => h.name === "swaying");
-  const ceiling = systemSummary(rows)?.maxFps || LEGACY_CEILING;
-  const brief = (hs) => hs.map(({ hz, stalls }) => ({ hz, stalls }));
-  const held = (h) => h.frames > 0 && h.rate >= ceiling * REST_FLOOR && h.p95 <= (REST_TAIL * 1000) / ceiling && h.stalls === 0;
-  return {
-    pass: frozen.length === 4 && swaying.length === 4 && frozen.every((h) => h.frames > 0) && swaying.every(held),
-    metrics: {
-      medianHz: medianHz(rows), ceiling, frozen: brief(frozen), swaying: brief(swaying),
-      rate: { frozen: frozen.map((h) => h.rate), swaying: swaying.map((h) => h.rate) },
-      p95: { frozen: frozen.map((h) => h.p95), swaying: swaying.map((h) => h.p95) },
-      hitchesPerSecond: { frozen: frozen.map((h) => h.hitches), swaying: swaying.map((h) => h.hitches) },
-    },
-  };
-}
-
-// Two halves count as a pair only if the display held about one rate through both (a governor step between them is not the felt's doing), and a win needs a margin past rounding.
-const PAIR_RATE_TOLERANCE = 0.15;
-const WIN_MARGIN_MS = 0.5;
-
-function feltOpaque(rows) {
-  const all = halves(rows);
-  const pairs = [0, 1, 2, 3].map((p) => ["on", "off"].map((name) => all.find((h) => h.name === name && h.pair === p && h.frames > 0)));
-  const whole = pairs.filter(([on, off]) => on && off && Math.abs(on.rate - off.rate) <= PAIR_RATE_TOLERANCE * Math.max(on.rate, off.rate));
-  const recorded = whole.length;
-  const wins = whole.filter(([on, off]) => on.p95 + WIN_MARGIN_MS <= off.p95).length;
-  const noWorse = whole.every(([on, off]) => on.stalls <= off.stalls);
-  const outcome = recorded === 4 ? (noWorse && wins >= 3 ? "keep" : "drop") : null;
-  const brief = (i) => pairs.map((pair) => (pair[i] ? { hz: pair[i].hz, p95: pair[i].p95, stalls: pair[i].stalls } : null));
-  return { pass: outcome !== null, metrics: { outcome, wins, recorded, medianHz: medianHz(rows), on: brief(0), off: brief(1) } };
-}
-
-// D2: a pill or panel enters in 160 ms. Q1: a mark (chip) or float in 100, the net dot blinks every 900.
-const NOTICE_ENTER_MS = { pill: 160, panel: 160, chip: 100, float: 100 };
-const NET_BLINK_MS = 900;
-// A blink period is several legs, and each leg ends on its own first frame past its length.
-const BLINK_LEGS = NET_BLINK_MS / noticeBlink(false).half;
+// D2: a pill or panel enters in 160 ms. Q1: a mark (chip), the bar or a float in 100.
+const NOTICE_ENTER_MS = { pill: 160, panel: 160, chip: 100, bar: 100, float: 100 };
 const GALLERY_ROUNDS = 5;
 // An entrance ends on the first frame at or past its length, so it may overrun by that frame's own interval.
 const ENTER_SLACK_MS = 1;
-// The calm dot is sampled every 100 ms of its 2 s showing (TableNotice's DOT_SAMPLE_MS): half of those is a floor.
-const DOT_SAMPLES_MIN = 10;
 
 function noticeGallery(rows) {
   const plan = rows.find((r) => r.k === "gallery");
   const shows = rows.filter((r) => r.k === "shown").sort((a, b) => a.t - b.t);
-  const calmFrom = shows.find((s) => s.reduced)?.t ?? Infinity;
   const notices = rows.filter((r) => r.k === "notice");
   const unseen = shows.filter((s, i) =>
     !notices.some((n) => n.src === "gallery" && n.kind === s.kind && (n.phase === "enter" || n.phase === "still") && n.t >= s.t && n.t < (shows[i + 1]?.t ?? Infinity))
@@ -430,13 +360,6 @@ function noticeGallery(rows) {
       return [shape, { p90: p90(entrances.map((n) => n.ms)), off: p90(off) }];
     })
   );
-  const periods = rows.filter((r) => r.k === "blink" && r.t < calmFrom).map((r) => r.period);
-  const calmBlinks = rows.filter((r) => r.k === "blink" && r.t >= calmFrom).length;
-  const calmDots = rows.filter((r) => r.k === "dot" && r.t >= calmFrom).map((r) => r.opacity);
-  const dotRuns = shows
-    .map((s, i) => rows.filter((r) => r.k === "dot" && r.t >= s.t && r.t < (shows[i + 1]?.t ?? Infinity)).length)
-    .filter((n, i) => shows[i].reduced && n > 0);
-  const periodOff = Math.abs(median(periods) - NET_BLINK_MS);
   const b = burstStalls(rows);
   const moving = shows.filter((s) => !s.reduced).length;
   const calm = shows.length - moving;
@@ -444,11 +367,10 @@ function noticeGallery(rows) {
     plan !== undefined && plan.fixtures > 0 && moving === GALLERY_ROUNDS * plan.fixtures && calm === plan.fixtures &&
     new Set(shows.map((s) => s.kind)).size === plan.kinds && unseen === 0 &&
     Object.values(enter).every((e) => e.off <= ENTER_SLACK_MS) &&
-    periods.length >= GALLERY_ROUNDS && periodOff <= BLINK_LEGS * frameMs && calmBlinks === 0 && calmDots.length > 0 && calmDots.every((o) => o === 1) && dotRuns.every((n) => n >= DOT_SAMPLES_MIN) &&
     b.frames > 0 && b.jsTicks > 0 && b.stalls === 0;
   return {
     pass,
-    metrics: { shows: shows.length, moving, calm, unseen, frameMs, enter, periods: periods.length, periodMs: median(periods), calmBlinks, calmDots: calmDots.length, stalls: b.stalls, frames: b.frames, jsTicks: b.jsTicks },
+    metrics: { shows: shows.length, moving, calm, unseen, frameMs, enter, stalls: b.stalls, frames: b.frames, jsTicks: b.jsTicks },
   };
 }
 
@@ -525,8 +447,8 @@ function sustained(rows) {
 }
 
 export const GATES = {
-  pulseCost, idle, tapBurst, scheduledOnset, hapticOnset, captureProbe, musicSwitch, smoke, soak, landingSync, seatAnchors, lampVariants,
-  throwStalls, restCost, feltOpaque, noticeGallery, sustained, dealBurst,
+  pulseCost, idle, tapBurst, scheduledOnset, hapticOnset, captureProbe, musicSwitch, smoke, soak, landingSync, seatAnchors,
+  throwStalls, noticeGallery, sustained, dealBurst,
 };
 
 // The phone numbers each POST (`seq`) in the order it sent them; the PC file holds them in the order they arrived. A session's rows are put back in send order, rows of one batch keeping their own.

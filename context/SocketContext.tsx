@@ -36,6 +36,8 @@ import { SessionReplacedNotice } from "@/components/SessionReplacedNotice";
 import { t, type ServerPayload } from "@/lib/i18n";
 import { Reading } from "@/lib/theme";
 import { DRAINING_SPREAD_MS, reconnectWaitMs } from "@/lib/reconnectDelay";
+import { event, uiFeedback } from "@/lib/device/feedback";
+import { goHome } from "@/lib/goHome";
 import { sendInvite, undelivered } from "@/lib/sendIntent";
 import type { FriendRequestAccepted, FriendRequestIncoming, GameInviteDto } from "@/shared/http";
 
@@ -46,8 +48,8 @@ import type { FriendRequestAccepted, FriendRequestIncoming, GameInviteDto } from
  *
  * The invalidation each caller keeps behind this is the reconciler: the pushed
  * row is the fast path, the fetch is the truth. The row is optional at every
- * call site — a server that predates it, or a row created by a path that emits
- * nothing — and without one the fetch does all of the work, as it always did.
+ * call site — the far account may be gone when the announcement is built —
+ * and without one the fetch does all of the work.
  */
 function seatRow<P extends ListRead>(qc: QueryClient, key: ApiKey<P>, row: Row<P> | undefined) {
   if (!row) return;
@@ -82,8 +84,6 @@ interface ReplacedSession {
 }
 
 type InviteOpener = (roomCode: string) => void;
-const enterOnline: InviteOpener = () => router.push("/(online)");
-
 interface Invites {
   invites: PendingInvite[];
   /** The invite that just arrived, which the online hub prefills and asks about; never a move. */
@@ -108,6 +108,8 @@ interface Invites {
   clearAccepted: (roomCode: string) => void;
   /** What an invite's banner does when pressed, while the online screens are up; null hands it back. */
   openWith: (opener: InviteOpener | null) => void;
+  /** Whether the screen in front shows an invitation itself, so that no banner says it a second time. */
+  shownHere: (here: boolean) => void;
   /** `friend:invite` with its ack; false on a timeout or a refusal, and the player has been told either way. */
   send: (friendUserId: string, roomCode: string) => Promise<boolean>;
 }
@@ -119,8 +121,8 @@ const ONLINE_LIST_OVERDUE_MS = 5_000;
 
 /**
  * Away from the foreground longer than this, a socket that still says it is connected is asked to
- * prove it: iOS drops the connection of a suspended app without telling it, and the ping timeout
- * would take most of a minute to notice.
+ * prove it: iOS drops the connection of a suspended app without telling it, and the heartbeat
+ * would take up to 25 s to notice.
  */
 export const PROBE_AFTER_AWAY_MS = 5_000;
 /** A radio waking from the background can take seconds to carry the first packet of a live connection. */
@@ -293,6 +295,18 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
   );
 
   const inviteOpenerRef = useRef<InviteOpener | null>(null);
+  // Away from the online screens the join waits in the acceptance, and `useOnlineRouting` sends it once they are up.
+  const enterInvited = useCallback(
+    (roomCode: string) => {
+      acceptInvite(roomCode);
+      router.push("/(online)");
+    },
+    [acceptInvite]
+  );
+  const invitesShownRef = useRef(false);
+  const showInvitesHere = useCallback((here: boolean) => {
+    invitesShownRef.current = here;
+  }, []);
   const openInvitesWith = useCallback((opener: InviteOpener | null) => {
     inviteOpenerRef.current = opener;
   }, []);
@@ -316,7 +330,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
   const leaveReplaced = useCallback(() => {
     setSessionReplaced((cur) => cur && { ...cur, noticeOpen: false });
     if (leaveOnlineRef.current) leaveOnlineRef.current();
-    else router.replace("/");
+    else goHome();
   }, []);
   const replaced = sessionReplaced !== null;
   const replacedSession = useMemo(() => ({ replaced, leaveWith }), [replaced, leaveWith]);
@@ -441,7 +455,15 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
       if (socket.connected && away > PROBE_AFTER_AWAY_MS) probe();
       else retryNow();
     });
-    const stopNetInfo = NetInfo.addEventListener(retryNow);
+    // A phone that moves from Wi-Fi to mobile data leaves a socket that still says it is connected
+    // until the heartbeat gives up, most of a turn.
+    let network: string | null = null;
+    const stopNetInfo = NetInfo.addEventListener(({ type, isConnected }) => {
+      const moved = network !== null && type !== network;
+      network = type;
+      if (!socket.connected) retryNow();
+      else if (moved && isConnected !== false) probe();
+    });
 
     // The server pushes this on every connect. Anything that happened while the socket was down
     // was pushed to nobody, and no second attempt is ever made: the rows are the truth, so a
@@ -499,6 +521,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
         type: "friend_request",
         title: t("notifications.friendRequestTitle"),
         message: t("notifications.friendRequestBody", { name: from }),
+        brief: t("notifications.friendRequestBrief", { name: from }),
         onPress: () => router.push("/(online)/friends"),
       });
     };
@@ -511,20 +534,27 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
         type: "friend_accepted",
         title: t("notifications.friendAcceptedTitle"),
         message: t("notifications.friendAcceptedBody", { name: by }),
+        brief: t("notifications.friendAcceptedTitle"),
         onPress: () => router.push("/(online)/friends"),
       });
     };
 
     const onInvite = ({ from, roomCode }: { from: string; roomCode: string }) => {
+      event([{ kind: "invited" }]);
       setPendingInvite({ from, roomCode });
       unhideGameInvite(roomCode);
       markStale(qc, [queryKey("friends/invites")]);
+      if (invitesShownRef.current) {
+        uiFeedback("medium");
+        return;
+      }
       showNotification({
         type: "game_invite",
         title: t("notifications.gameInviteTitle", { name: from }),
+        brief: t("home.inviteWaiting", { name: from }),
         message: t("notifications.gameInviteBody", { code: roomCode }),
         duration: Reading.invite,
-        onPress: () => (inviteOpenerRef.current ?? enterOnline)(roomCode),
+        onPress: () => (inviteOpenerRef.current ?? enterInvited)(roomCode),
       });
     };
 
@@ -603,7 +633,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
       socket.off("friend:error", onFriendError);
       socket.off("socket:error", onSocketError);
     };
-  }, [userId, forgetSession, qc, showNotification, notifyServerError, unhideGameInvite]);
+  }, [userId, forgetSession, qc, showNotification, notifyServerError, unhideGameInvite, enterInvited]);
 
   const refresh = useCallback(() => {
     if (socket) askWhoIsOnline(socket);
@@ -633,6 +663,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
       clearPrompt: clearInvite,
       clearAccepted: clearAcceptedInvite,
       openWith: openInvitesWith,
+      shownHere: showInvitesHere,
       send,
     }),
     [
@@ -645,6 +676,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
       clearInvite,
       clearAcceptedInvite,
       openInvitesWith,
+      showInvitesHere,
       send,
     ]
   );

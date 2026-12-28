@@ -45,9 +45,17 @@ for (const { name, leg } of LEGS) {
     assert.equal(s.findLast((p) => p.visible)!.t, LEG.end - 1, "hidden from its landing on");
   });
 
-  test(`${name}: rests still, face up, at a played card's size on the pile centre for Hold.reveal`, () => {
-    const still = sample(leg).filter((p) => p.visible && p.face && p.flip === 1 && p.x === PILE.x && p.y === PILE.y && p.scale === 1);
-    assert.ok(still.length >= Hold.reveal, `rests for ${still.length} ms`);
+  test(`${name}: is read face up, at a played card's size, within a few points of the pile's centre for Hold.reveal`, () => {
+    const read = sample(leg).filter((p) => p.t >= LEG.rest && p.t < LEG.tuck);
+    assert.equal(read.length, Hold.reveal);
+    assert.ok(read.every((p) => p.face && p.flip === 1 && p.scale === 1 && Math.hypot(p.x - PILE.x, p.y - PILE.y) <= 4));
+  });
+
+  test(`${name}: never stands still over the pile, nor starts or stops there with a jerk`, () => {
+    const s = sample(leg).filter((p) => p.visible);
+    const step = (i: number) => Math.hypot(s[i].x - s[i - 1].x, s[i].y - s[i - 1].y);
+    for (let i = LEG.rest + 1; i < LEG.tuck; i++) assert.ok(step(i) > 0, `it stands at ${i} ms`);
+    for (const at of [LEG.rest, LEG.tuck]) for (let i = at - 5; i <= at + 5; i++) assert.ok(step(i) < 0.05, `${step(i)} pt a ms at ${i} ms`);
   });
 
   test(`${name}: turns face up at the lift's midpoint and to its back at the tuck's midpoint`, () => {
@@ -67,6 +75,16 @@ for (const { name, leg } of LEGS) {
   });
 }
 
+test("a card from the viewer's own hand is on its way from its first frame, and one turning over at a fan is hardly out of it", () => {
+  const gone = (leg: LegPoints) => Math.hypot(legPose(100, leg).x - leg.from.x, legPose(100, leg).y - leg.from.y);
+  assert.ok(gone({ ...LEGS[1].leg, from: { ...SLOT, x: 200 } }) > 20);
+  assert.ok(gone(LEGS[0].leg) < 10);
+});
+
+test("a choice made while it is open sends its card off at once", () => {
+  for (const reduced of [false, true]) assert.equal(legShows(choiceOpensAt(reduced) + 700, reduced)[1], choiceOpensAt(reduced) + 700);
+});
+
 test("a leg's stages follow its pose: flying, at rest, leaving, landed", () => {
   assert.deepEqual(
     [-1, 0, LEG.rest - 1, LEG.rest, LEG.tuck - 1, LEG.tuck, LEG.end - 1, LEG.end].map((t) => legStage(t, LEG)),
@@ -75,7 +93,7 @@ test("a leg's stages follow its pose: flying, at rest, leaving, landed", () => {
   assert.equal(legStage(0, REDUCED_LEG), "rest");
 });
 
-test("the ceremony holds the table for the give's wait, the give and a read", () => {
+test("the server holds the table for the give, a read, and the wait a client may be behind by", () => {
   const landed = sample(LEGS[1].leg).findLast((p) => p.visible)!.t + 1;
   assert.equal(exchangeAnnounceMs(false), X.giveWait + landed + X.read);
   assert.equal(exchangeAnnounceMs(true), X.beat + landed + X.read);
@@ -122,7 +140,7 @@ test("a choice made once it opens has its give landed and read by the server's r
       assert.equal(ceremonyEndsAt(shows, reduced, false), read);
     }
   }
-  assert.equal(landedAt(legShows(choiceOpensAt(false), false)[1]) + X.read, choiceOpensAt(false) + exchangeAnnounceMs(false));
+  assert.equal(landedAt(legShows(choiceOpensAt(false), false)[1]) + X.read + X.giveWait, choiceOpensAt(false) + exchangeAnnounceMs(false));
   assert.ok(landedAt(legShows(0, false)[1]) + X.read > exchangeAnnounceMs(false), "an early give is held back past the re-arm");
 });
 

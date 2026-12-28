@@ -11,33 +11,54 @@ other two are translations of it. The game itself is Albanian in origin. The sta
 - **Before changing or arguing about a game rule** — `docs/GAME-RULES.md`: the specification
   the engine implements.
 
+## Repository layout
+
+Runtime, tooling, tests, docs and agent files are kept apart, and only runtime ships
+(the Docker and EAS builds are allowlists; `tests/tooling/repoLayout.test.ts` holds
+the separation):
+
+| Folder | Holds |
+|---|---|
+| `app/`, `components/`, `context/`, `lib/`, `locales/` | The client runtime |
+| `shared/` | What client and server both parse: protocol, schemas, database tables |
+| `server/` | The Express + Socket.io server runtime |
+| `assets/`, `public/` | Shipped media only — no docs; the one named exception is the variable source font and its licence in `assets/fonts/`, bake inputs the bundle patterns exclude |
+| `modules/`, `plugins/`, `patches/` | Native module, Expo plugins, patch-package patches (build inputs) |
+| `tools/`, `scripts/` | Tooling and harness: CI, loop, audit, bake/build/dev/ops scripts. Never in the runtime bundle; only the named build inputs (postinstall, Metro helpers, server assembly) enter a build context |
+| `tests/` | Every suite. Never shipped |
+| `docs/` | Canonical docs: product, game, architecture, ADR, legal. Index: `docs/README.md` |
+| `.claude/`, `CLAUDE.md`, `AGENTS.md` | Agent entry points and harness config. Never shipped |
+| `deploy/` | The host contract the server reads at runtime |
+
 ## Running it locally
 
 ```sh
 npm run setup        # once per clone, and after a pull that changes tools; safe to run again
 npm run server:dev   # Express + Socket.io (Node's type stripping, no build step)
 EXPO_PUBLIC_DOMAIN=<host:port> npm run expo:dev   # Expo dev server, over a tunnel
+npm run play         # the whole stack locally: Docker Postgres+Valkey, web build, server on :5000
 ```
+
+`play` reuses the last web build while the tree is unchanged (`-- --fresh` re-exports).
+For a native dev client on the same Wi-Fi (Android or iOS), `npm run dev:api` serves only
+the API and sockets — no web export — and `npm run expo:dev:lan` serves its JS over the LAN,
+without the tunnel's startup cost.
 
 `setup` installs the packages, the test browser, the Claude Code skills `skills-lock.json` pins and the
 plugins `.claude/settings.json` turns on, skips those you already have, then says what the machine still
 lacks. The rules and review agents come with the clone. A Claude Code session names anything missing
-when it starts. Node is `.node-version`'s; browser
-and server tests need Docker; art (`npm run art -- link`) needs [uv](https://docs.astral.sh/uv/), which
-fetches Blender itself.
+when it starts. Node is `.node-version`'s; browser and server tests need Docker; rendering card art
+needs what `docs/CARD-ART.md` lists.
 
-Needs `DATABASE_URL`, `REDIS_URL` and `SESSION_SECRET` in the environment — the server fails fast on boot
-without them. `server/CLAUDE.md`'s Production section has the full env contract (what's needed
+Needs `DATABASE_URL`, `REDIS_URL` and the three per-purpose secrets (`SESSION_COOKIE_SECRET`,
+`SOCKET_TICKET_SECRET`, `RATE_LIMIT_SECRET`) in the environment — the server fails fast on boot
+without them. `node scripts/dev-stack.mjs env` prints a working local set. `server/CLAUDE.md`'s Production section has the full env contract (what's needed
 only in production, `PORT`'s default).
 
-**On the web, Metro's dev server (`:8081`) draws the fallback felt, never the Skia one.** CanvasKit's
-wasm is served by Express alone (`server/http/canvasKit.ts`, at `CANVASKIT_URL` in
-`lib/canvaskit.ts`), and Metro has no such route, so the load fails and the table quietly falls
-back. A table mounting retries a failed load once (`canvasKitLoadsAtMount`,
-`components/table/feltSkiaBoundary.tsx`); after that the page keeps the fallback until it is
-reloaded. To see the Skia felt in a browser, open the table through Express: `npm run play`
-(a production export on port 5000) or the e2e build. The server side does not stick: a failed
-compression of the wasm is dropped from its cache and tried again on the next request.
+**The web loads no CanvasKit.** The table's effects are ready-made pictures on iOS and Android
+(`components/table/particleLayer.tsx`) and by a plain 2D canvas on the web
+(`components/table/particleLayer.web.tsx`), so Metro's dev server (`:8081`) shows the same table as
+Express does. Nothing serves CanvasKit's wasm; no page asks for it.
 
 The diagnostics bench posts only to a dotted IPv4 address (the PC's LAN address, or
 `EXPO_PUBLIC_DOMAIN`'s host when it is one); a tunnel hostname is refused, with a notice on screen.

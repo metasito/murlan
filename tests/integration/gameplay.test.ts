@@ -494,8 +494,8 @@ describe("gameplay integrity", { skip: hasDatabase() ? false : skipMessage() }, 
       "game:match_state",
       8_000
     );
-    bob.socket.emit("game:rematch_vote");
-    carol.socket.emit("game:rematch_vote");
+    bob.socket.emit("game:rematch_vote", { wants: true });
+    carol.socket.emit("game:rematch_vote", { wants: true });
     await Promise.all(started);
     assert.ok((await matchState).target > 0);
   });
@@ -552,8 +552,8 @@ describe("gameplay integrity", { skip: hasDatabase() ? false : skipMessage() }, 
     const started = [erin, frank].map((c) =>
       waitFor(c.socket, "game:started", 8_000)
     );
-    erin.socket.emit("game:rematch_vote");
-    frank.socket.emit("game:rematch_vote");
+    erin.socket.emit("game:rematch_vote", { wants: true });
+    frank.socket.emit("game:rematch_vote", { wants: true });
     await Promise.all(started);
   });
 
@@ -616,8 +616,8 @@ describe("gameplay integrity", { skip: hasDatabase() ? false : skipMessage() }, 
     const { seatIndex } = await takeover;
 
     const over = await playRoundOut([sami, tea], () => {
-      sami.socket.emit("game:rematch_vote");
-      tea.socket.emit("game:rematch_vote");
+      sami.socket.emit("game:rematch_vote", { wants: true });
+      tea.socket.emit("game:rematch_vote", { wants: true });
     });
     const line = over.scores.find((s) => s.seatIndex === seatIndex)!;
 

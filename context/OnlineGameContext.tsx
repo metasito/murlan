@@ -15,7 +15,7 @@ import { useNotification, type NotificationData } from "@/context/NotificationCo
 import { awaySummaryNotice } from "@/context/awaySummary";
 import { t, translateServerPayload, useTranslation, type ServerPayload } from "@/lib/i18n";
 import { Reading } from "@/lib/theme";
-import { resendIntent } from "@/shared/rejoin";
+import { notAnAnswer, resendIntent } from "@/shared/rejoin";
 import { send, undelivered, type IntentEvent, type IntentOutcome, type SendArgs } from "@/lib/sendIntent";
 import { DEFAULT_MATCH_LENGTH, firstTargetFor } from "@/lib/game/gameEngine";
 import {
@@ -44,7 +44,8 @@ import { handlesFor } from "@/lib/tableHandles";
 import { useRejoin, type RejoinSpent } from "@/context/useRejoin";
 import { isPhrase, type Phrase, type Reaction } from "@/shared/reactions";
 import { orderOf, reaches, supersedes } from "@/shared/stateOrder";
-import type { MatchLength } from "@/lib/game/gameEngine";
+import type { LastMove, MatchLength } from "@/lib/game/gameEngine";
+import { moveSince } from "@/lib/game/moves";
 import type { MatchVerdict } from "@/lib/game/matchState";
 import {
   exchangeAnnouncementOf,
@@ -90,6 +91,21 @@ const INITIAL_MATCH: OnlineMatchState = {
   continues: false,
 };
 
+/** Whoever walked out, and from which seat. */
+export type SeatLeft = Parameters<ServerToClientEvents["game:player_left"]>[0];
+
+/** Why a match ended with nothing counted. */
+const ENDS_UNCOUNTED: ReadonlySet<string> = new Set(["PLAYER_LEFT_ABANDONED", "MATCH_ENDED_BY_AGREEMENT"]);
+
+/** The table as `game:round_over` leaves it: the server scores the round the last opponent walks out of without sending its last state. */
+const finishedTable = (dealt: WireGameState, finishingOrder: string[]): WireGameState => ({
+  ...dealt,
+  roundOver: true,
+  exchangePhase: undefined,
+  finishingOrder,
+  players: dealt.players.map((p) => ({ ...p, finishPosition: finishingOrder.indexOf(p.id) + 1 || undefined })),
+});
+
 /** Another seat dropping (`back: false`) or returning; worded where it is shown. */
 export type ReconnectNotice = { payload: ServerPayload; back: boolean };
 
@@ -123,7 +139,8 @@ interface OnlineGameContextValue {
   gameState: WireGameState | null;
   connected: boolean;
   error: ServerNotice | null;
-  playerLeft: boolean;
+  /** Who walked out of a table nobody is left at, until the viewer leaves it too. */
+  playerLeft: SeatLeft | null;
   rejoinFailed: boolean;
   reconnectNotice: ReconnectNotice | null;
   mySeatIndex: number;
@@ -154,6 +171,8 @@ interface OnlineGameContextValue {
   roundRecorded: boolean;
   /** Each rated seat's standing after the round just played, by user id; empty when it rated nobody. */
   ratingsAfter: Record<string, RatingAfter>;
+  /** The achievements the viewer has unlocked since the last deal. */
+  unlocked: readonly string[];
   matchState: OnlineMatchState;
   exchangeAnnouncing: boolean;
   exchangeAnnounceData: ExchangeAnnounceData | null;
@@ -166,7 +185,9 @@ interface OnlineGameContextValue {
   isSpectator: boolean;
   /** Whether a table's state has arrived: `gameState !== null`, without waking on every move. */
   hasGame: boolean;
-  leaveRoom: () => void;
+  leaveRoom: (to?: "menu") => void;
+  /** Whether the last table was left for the menu. */
+  toMenu: boolean;
   /** The seat standing in the way of the table last asked for, until one of the three below answers it. */
   seatElsewhere: SeatHeld | null;
   /** Goes back to the table the server named. */
@@ -191,7 +212,8 @@ interface OnlineGameContextValue {
    */
   voteToEndMatch: (wants: boolean) => void;
   playCards: (cardIds: string[]) => void;
-  pass: () => void;
+  /** Whether the server took it. `expected` is the move it answers: a table gone past it since is sent nothing. */
+  pass: (expected?: LastMove) => Promise<boolean>;
   giveExchangeCard: (cardId: string) => void;
   acknowledgeExchange: () => void;
   sendReaction: (emoji: Reaction) => void;
@@ -248,6 +270,7 @@ type RoomSlice = Pick<
   | "joinRoom"
   | "spectateRoom"
   | "leaveRoom"
+  | "toMenu"
   | "seatElsewhere"
   | "returnToSeat"
   | "leaveSeatElsewhere"
@@ -279,6 +302,7 @@ type MatchSlice = Pick<
   | "ratingDeltas"
   | "roundRecorded"
   | "ratingsAfter"
+  | "unlocked"
   | "rematchVoteState"
   | "endMatchVoteState"
   | "voteRematch"
@@ -337,8 +361,9 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
   const [gameState, setGameState] = useState<WireGameState | null>(null);
   const [error, setError] = useState<ServerNotice | null>(null);
   const errorSeqRef = useRef(0);
-  const [playerLeft, setPlayerLeft] = useState(false);
+  const [playerLeft, setPlayerLeft] = useState<SeatLeft | null>(null);
   const [entrySource, setEntrySource] = useState<EntrySource>(null);
+  const [toMenu, setToMenu] = useState(false);
   const [rematchVoteState, setRematchVoteState] = useState<RematchVoteState | null>(null);
   const [endMatchVoteState, setEndMatchVoteState] = useState<RematchVoteState | null>(null);
   /** Seats mid disconnect grace, by seat — the countdown for the whole 60 s window. */
@@ -353,6 +378,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
   const [ratingDeltas, setRatingDeltas] = useState<Record<string, number>>({});
   const [roundRecorded, setRoundRecorded] = useState(false);
   const [ratingsAfter, setRatingsAfter] = useState<Record<string, RatingAfter>>({});
+  const [unlocked, setUnlocked] = useState<readonly string[]>([]);
   const [matchState, setMatchState] = useState<OnlineMatchState>(INITIAL_MATCH);
   const [rejoinFailed, setRejoinFailed] = useState(false);
   const [leftTable, setLeftTableState] = useState<SeatLoss | null>(null);
@@ -383,6 +409,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
   const gameStateRef = useRef<WireGameState | null>(null);
   /** `matchState.over`, for the socket handlers. */
   const matchOverRef = useRef(false);
+  const roundsPlayedRef = useRef(0);
   /** The last order applied for each table seen lately, so a table returned to keeps its own. */
   const stateOrderRef = useRef(new Map<string, StateOrder>());
   /** Tables this client left, by room id, with the code where it was known: `isLeft`. */
@@ -406,6 +433,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     },
     [setLeftTable]
   );
+  const takeoverNoticeRef = useRef<NotificationData | null>(null);
   const rejoin = useRejoin(socket, userId, roomRef, gameStateRef, seatLossRef, onRejoinSpent);
 
   const reclaimSeat = useCallback(() => {
@@ -445,6 +473,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     if (left !== undefined) stateOrderRef.current.delete(left);
     gameStateRef.current = null;
     matchOverRef.current = false;
+    roundsPlayedRef.current = 0;
     setRoom(null);
     setGameState(null);
     setMySeatIndex(-1);
@@ -455,7 +484,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     seatRequestRef.current = null;
     watchRef.current = null;
     watchAskRef.current = null;
-    setPlayerLeft(false);
+    setPlayerLeft(null);
+    setToMenu(false);
     setRejoinFailed(false);
     setLeftTable(null);
     setError(null);
@@ -472,6 +502,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     setRatingDeltas({});
     setRoundRecorded(false);
     setRatingsAfter({});
+    setUnlocked([]);
   }, [rejoin, setLeftTable]);
 
   /** The table this client is at. Its room and its state come in either order. */
@@ -561,16 +592,20 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
         if (outcome.ok && !watchRef.current && isWatched(gameStateRef.current)) watchRef.current = ask;
         if (outcome.ok && watchRef.current === ask) watchAskRef.current = null;
         // Down, the next connect asks again, and that newer ask is then the one to judge.
-        if (!undelivered(outcome) || watchAskRef.current !== ask || !socket?.connected) return outcome;
+        const failed = undelivered(outcome) || notAnAnswer(outcome.code);
+        if (!failed || watchAskRef.current !== ask || !socket?.connected) return outcome;
         watchAskRef.current = null;
-        if (watchRef.current !== ask) return outcome;
-        watchRef.current = null;
-        if (isWatched(gameStateRef.current)) resetTable();
-        else setIsSpectator(false);
+        if (watchRef.current === ask) {
+          watchRef.current = null;
+          if (isWatched(gameStateRef.current)) resetTable();
+          else setIsSpectator(false);
+        }
+        // The table's own failure comes in the ack alone, and `deliver` has told only what never landed.
+        if (outcome.code && !undelivered(outcome)) refuse({ code: outcome.code, message: t("common.unknownError") });
         return outcome;
       });
     },
-    [deliver, resetTable, socket]
+    [deliver, refuse, resetTable, socket]
   );
 
   useEffect(() => {
@@ -686,6 +721,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       setGameState(state);
       if (!sameResults) setRematchVoteState(null);
       if (!state.roundOver) setPlacementPointsCurrent(false);
+      // A connection lost at one result can come back at the next, with no live state between.
+      if (prev?.roundOver && (!state.roundOver || state.dealtAt !== prev.dealtAt)) setUnlocked([]);
 
       // Held between rounds too: only `game:round_over` says the match ended, and it follows this
       // state, so results re-sent must not take back what it said.
@@ -701,6 +738,11 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     const onGameNotification = (
       payload: ServerPayload & { type: string }
     ) => {
+      // The page a match without a result ends on says why itself.
+      if (roundsPlayedRef.current === 0 && payload.code !== undefined && ENDS_UNCOUNTED.has(payload.code)) {
+        if (takeoverNoticeRef.current) withdrawNotification(takeoverNoticeRef.current);
+        return;
+      }
       const text = translateServerPayload(payload);
       const dealt = gameStateRef.current;
       const me = dealt?.players[dealt.viewerSeatIndex ?? -1]?.name;
@@ -710,10 +752,15 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       if (payload.code === "PLAYER_AFK_AUTO_PASS" && me !== undefined && payload.params?.username === me) {
         setAutoPassed((n) => n + 1);
       } else if (payload.type === "afk") {
+        const username = String(payload.params?.username);
+        const mine = me !== undefined && username === me;
+        const move = dealt?.lastMove;
+        // One code says that a seat's time ran out, whichever move was made for it; the state it follows says which.
+        const played = payload.code === "PLAYER_AFK_AUTO_PASS" && move?.kind === "play" && dealt?.players[move.seat]?.name === username;
         showNotification({
           type: "afk",
-          title: t("game.autoPassTitle"),
-          message: text,
+          title: t(payload.code === "PLAYER_AFK_AUTO_EXCHANGE" ? "exchange.chipTitle" : played ? "game.autoPlayTitle" : "game.autoPassTitle"),
+          message: played ? t("game.autoPlayed", { username }) : mine ? t("game.autoExchangedYou") : text,
           duration: Reading.notice,
         });
       } else {
@@ -744,6 +791,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
         setRoom(roomRef.current);
       }
       matchOverRef.current = false;
+      roundsPlayedRef.current = roundsPlayed ?? 0;
       setMatchState({ ...INITIAL_MATCH, target, length, roundsPlayed: roundsPlayed ?? 0 });
       setCumulativeScores(scores);
       // No round has been played on this match yet, so nothing has been
@@ -759,6 +807,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       const parsed = roundOverSchema.safeParse(raw);
       if (!parsed.success) return unreadable("game:round_over", parsed.error);
       const {
+        finishingOrder,
         scores,
         matchTarget,
         matchLength,
@@ -773,6 +822,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       } = parsed.data;
       if (matchOver) rejoin.hold({ roomId: null });
       matchOverRef.current = matchOver;
+      roundsPlayedRef.current = roundsPlayed;
       // Kept whole and keyed by user id: this context has no identity of its
       // own, and the overlay that shows the number already knows whose it is.
       setRatingDeltas(ratingDeltas);
@@ -781,6 +831,11 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       setPlacementPointsCurrent(true);
       setCumulativeScores(Object.fromEntries(scores.map((r) => [r.engineId, r.total])));
       setPlacementPoints(Object.fromEntries(scores.map((r) => [r.engineId, r.points])));
+      const dealt = gameStateRef.current;
+      if (dealt && !dealt.roundOver) {
+        gameStateRef.current = finishedTable(dealt, finishingOrder);
+        setGameState(gameStateRef.current);
+      }
       setMatchState({
         target: matchTarget,
         length: matchLength,
@@ -820,7 +875,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     };
 
     const onPlayerLeft = (payload: Parameters<ServerToClientEvents["game:player_left"]>[0]) => {
-      setPlayerLeft(true);
+      setPlayerLeft(payload);
       clearDisconnectedSeat(payload.seatIndex);
     };
 
@@ -836,12 +891,9 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
         // A cold start must not take back a seat only the player's own press may (docs/GAME-RULES.md § Decisions).
         rejoin.hold({ roomId: null });
       } else {
-        showNotification({
-          type: "game_info",
-          title: t("common.notice"),
-          message: translateServerPayload(payload),
-          duration: Reading.notice,
-        });
+        const notice: NotificationData = { type: "game_info", title: t("common.notice"), message: translateServerPayload(payload), duration: Reading.notice };
+        takeoverNoticeRef.current = notice;
+        showNotification(notice);
       }
       // The seat is vacated now, not merely disconnecting — the sanitized
       // state's own `vacated` flag carries the label from here on.
@@ -849,6 +901,10 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     };
 
     const onAwaySummary = (summary: AwaySummary) => showNotification(awaySummaryNotice(summary));
+
+    // A rejoin hears the same ones again, and an unlock is once for ever.
+    const onUnlocked = ({ achievementIds }: { achievementIds: string[] }) =>
+      setUnlocked((cur) => (achievementIds.every((id) => cur.includes(id)) ? cur : [...new Set([...cur, ...achievementIds])]));
 
     const onPlayerDisconnected = (
       payload: ServerPayload & { userId: string; seatIndex?: number | null }
@@ -943,6 +999,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     socket?.on("game:player_left", onPlayerLeft);
     socket?.on("game:seat_bot_takeover", onSeatBotTakeover);
     socket?.on("game:away_summary", onAwaySummary);
+    socket?.on("game:achievements_unlocked", onUnlocked);
     socket?.on("game:player_disconnected", onPlayerDisconnected);
     socket?.on("game:player_reconnected", onPlayerReconnected);
     socket?.on("game:rejoin_failed", onRejoinFailed);
@@ -966,6 +1023,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       socket?.off("game:player_left", onPlayerLeft);
       socket?.off("game:seat_bot_takeover", onSeatBotTakeover);
       socket?.off("game:away_summary", onAwaySummary);
+      socket?.off("game:achievements_unlocked", onUnlocked);
       socket?.off("game:player_disconnected", onPlayerDisconnected);
       socket?.off("game:player_reconnected", onPlayerReconnected);
       socket?.off("game:rejoin_failed", onRejoinFailed);
@@ -975,7 +1033,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       // pending removals both have to go with the table.
       clearReactions();
     };
-  }, [socket, userId, rejoin, resetTable, takeUp, tableHere, isLeft, abandonRejoin, showNotification, qc, announce, refuse, setLeftTable, askToWatch]);
+  }, [socket, userId, rejoin, resetTable, takeUp, tableHere, isLeft, abandonRejoin, showNotification, withdrawNotification, qc, announce, refuse, setLeftTable, askToWatch]);
 
   /** The seat this client would lose by going to another table. */
   const seatHere = useCallback((): SeatHeld | null => {
@@ -1047,7 +1105,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     [askToWatch, takeTable]
   );
 
-  const leaveRoom = useCallback(() => {
+  const leaveRoom = useCallback((to?: "menu") => {
     // A spectator never took a seat, so room:leave has nothing to release —
     // sending it anyway would run the seated teardown for a table this socket
     // does not occupy.
@@ -1056,6 +1114,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     // has mapped to no table.
     else deliver("room:leave", { roomId: tableHere() });
     leaveTable();
+    setToMenu(to === "menu");
   }, [deliver, isSpectator, leaveTable, tableHere]);
 
   const dismissSeatElsewhere = useCallback(() => setSeatElsewhere(null), []);
@@ -1136,9 +1195,12 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     if (state) void deliver("game:play", { cardIds, turn: state.turn }).then(catchUpIfStale);
   }, [deliver, catchUpIfStale]);
 
-  const pass = useCallback(() => {
+  const pass = useCallback(async (expected?: LastMove) => {
     const state = gameStateRef.current;
-    if (state) void deliver("game:pass", { turn: state.turn }).then(catchUpIfStale);
+    if (!state || (expected && moveSince(expected, state.lastMove))) return false;
+    const outcome = await deliver("game:pass", { turn: state.turn });
+    catchUpIfStale(outcome);
+    return outcome.ok;
   }, [deliver, catchUpIfStale]);
 
   const giveExchangeCard = useCallback((cardId: string) => {
@@ -1158,7 +1220,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     (seq: number) => setError((cur) => (cur?.seq === seq ? null : cur)),
     []
   );
-  const clearPlayerLeft = useCallback(() => setPlayerLeft(false), []);
+  const clearPlayerLeft = useCallback(() => setPlayerLeft(null), []);
   const clearRejoinFailed = useCallback(() => setRejoinFailed(false), []);
   const retryConnection = useCallback(() => {
     if (socket) reconnectSocket(socket);
@@ -1197,6 +1259,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       joinRoom,
       spectateRoom,
       leaveRoom,
+      toMenu,
       seatElsewhere,
       returnToSeat,
       leaveSeatElsewhere,
@@ -1205,7 +1268,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       setRoomVisibility,
       startGame,
     }),
-    [room, entrySource, isSpectator, hasGame, createRoom, joinRoom, spectateRoom, leaveRoom, seatElsewhere, returnToSeat, leaveSeatElsewhere, dismissSeatElsewhere, quickmatch, setRoomVisibility, startGame]
+    [room, entrySource, isSpectator, hasGame, createRoom, joinRoom, spectateRoom, leaveRoom, toMenu, seatElsewhere, returnToSeat, leaveSeatElsewhere, dismissSeatElsewhere, quickmatch, setRoomVisibility, startGame]
   );
 
   const tableValue = useMemo(
@@ -1230,12 +1293,13 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       ratingDeltas,
       roundRecorded,
       ratingsAfter,
+      unlocked,
       rematchVoteState,
       endMatchVoteState,
       voteRematch,
       voteToEndMatch,
     }),
-    [matchState, cumulativeScores, placementPoints, placementPointsCurrent, ratingDeltas, roundRecorded, ratingsAfter, rematchVoteState, endMatchVoteState, voteRematch, voteToEndMatch]
+    [matchState, cumulativeScores, placementPoints, placementPointsCurrent, ratingDeltas, roundRecorded, ratingsAfter, unlocked, rematchVoteState, endMatchVoteState, voteRematch, voteToEndMatch]
   );
 
   const exchangeValue = useMemo(

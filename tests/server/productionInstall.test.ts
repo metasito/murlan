@@ -10,8 +10,14 @@ import { closureOf, serverPackages, SHIPPED } from "../../scripts/assemble-serve
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 const read = (...parts: string[]) => readFileSync(path.join(repoRoot, ...parts), "utf8");
-const pkg = JSON.parse(read("package.json")) as { scripts: Record<string, string>; dependencies: Record<string, string> };
-const lock = JSON.parse(read("package-lock.json")) as { packages: Record<string, { dependencies?: Record<string, string> }> };
+const pkg = JSON.parse(read("package.json")) as {
+  scripts: Record<string, string>;
+  dependencies: Record<string, string>;
+  devDependencies: Record<string, string>;
+};
+const lock = JSON.parse(read("package-lock.json")) as {
+  packages: Record<string, { dependencies?: Record<string, string>; devDependencies?: Record<string, string> }>;
+};
 
 function inScratch<T>(body: (dir: string) => T): T {
   const dir = mkdtempSync(path.join(tmpdir(), "murlan-production-"));
@@ -25,15 +31,32 @@ function inScratch<T>(body: (dir: string) => T): T {
 test("every package the server imports or resolves is a declared production dependency", async () => {
   const packages = await serverPackages();
   assert.ok(packages.length >= 15, `the bundle names only ${packages.join(", ")}`);
-  assert.ok(packages.includes("@shopify/react-native-skia"), "canvasKit.ts resolves skia by name, and the scan no longer sees it");
+  assert.equal(packages.includes("@shopify/react-native-skia"), false, "the server draws nothing, and skia is back in its packages");
   assert.deepEqual(packages.filter((name) => !(name in pkg.dependencies)), [], "resolved only by hoisting, or a dev dependency");
   assert.deepEqual(packages.filter((name) => lock.packages[""].dependencies?.[name] !== pkg.dependencies[name]), [], "the lockfile's root disagrees, so npm ci refuses");
 });
 
+// Only a development build loads expo-dev-client (eas.json's development profile,
+// scripts/ios-device.mjs) and only a non-production terminal loads pino-pretty
+// (server/shared/logger.ts), so an install that omits dev dependencies — the
+// production one — must not be made to carry either.
+const DEV_ONLY = ["expo-dev-client", "pino-pretty"];
+
+test("the dev-only packages are dev dependencies, in the lockfile's root as in package.json", () => {
+  for (const name of DEV_ONLY) {
+    assert.ok(name in pkg.devDependencies, `${name} is not declared at all`);
+    assert.equal(name in pkg.dependencies, false, `${name} is a production dependency again`);
+    assert.equal(lock.packages[""].devDependencies?.[name], pkg.devDependencies[name], `the lockfile's root disagrees on ${name}, so npm ci refuses`);
+    assert.equal(name in (lock.packages[""].dependencies ?? {}), false, `the lockfile's root still calls ${name} production`);
+  }
+});
+
 test("the server's packages come with what they need, and without skia's native libraries", async () => {
   const names = closureOf(await serverPackages()).map((dir) => dir.split(`node_modules${path.sep}`).pop()!.split(path.sep).join("/"));
-  for (const name of ["express", "canvaskit-wasm", "pg-protocol", "socket.io-parser"]) assert.ok(names.includes(name), `${name} is missing`);
+  for (const name of ["express", "pg-protocol", "socket.io-parser"]) assert.ok(names.includes(name), `${name} is missing`);
+  assert.equal(names.includes("canvaskit-wasm"), false, "CanvasKit ships with the server again");
   assert.deepEqual(names.filter((name) => name.startsWith("react-native-") || name === "expo"), []);
+  assert.deepEqual(names.filter((name) => DEV_ONLY.includes(name)), [], "a dev-only package is assembled into the production image");
 });
 
 test("a needed package that is not installed stops the assembly, and an optional one does not", () => {
@@ -68,10 +91,10 @@ test("the image runs deploy/runtime.json's Node as an unprivileged user, and nod
   assert.equal(Number(major), JSON.parse(read("deploy", "runtime.json")).node);
 
   const runtime = dockerfile.slice(dockerfile.lastIndexOf("\nFROM "));
-  assert.match(runtime, /^ENV NODE_ENV=production$/m);
+  assert.match(runtime, /^ENV NODE_ENV=production( |$)/m);
   assert.match(runtime, /^USER node$/m);
   assert.match(runtime, /^CMD \["node", "server_dist\/index\.mjs"\]$/m, "under a shell or npm, SIGTERM never reaches the server");
-  assert.deepEqual(runtime.match(/^COPY .*$/gm), ["COPY --from=build /app ."], "the image holds something assemble-server.mjs did not put there");
+  assert.deepEqual(runtime.match(/^COPY .*$/gm), ["COPY --from=build /server_modules node_modules", "COPY --from=build /app ."], "the image holds something assemble-server.mjs did not put there");
   assert.doesNotMatch(runtime, /^RUN /m);
 });
 
@@ -84,6 +107,9 @@ test("the build context is an allowlist that holds what the image ships and what
   const sources = Object.keys(metafile.inputs);
   assert.ok(sources.length > 100, `only ${sources.length} server sources read`);
   assert.deepEqual(sources.filter((file) => !kept.some((entry) => file === entry || file.startsWith(`${entry}/`))), [], "the image cannot build the server without these");
+  const metro = readdirSync(path.join(repoRoot, "scripts", "metro")).map((file) => `scripts/metro/${file}`);
+  assert.ok(metro.length >= 5, `only ${metro.length} files of the web export read`);
+  assert.deepEqual(metro.filter((file) => !kept.includes(file)), [], "the image cannot export the web app without these");
   assert.ok(lines.indexOf("**/.env*") > lines.lastIndexOf(`!${kept.at(-1)}`), "a later exception would let an env file back in");
 });
 

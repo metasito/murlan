@@ -1,10 +1,12 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Platform, View, StyleSheet, useWindowDimensions, type LayoutChangeEvent, type ViewStyle } from "react-native";
 import * as ScreenOrientation from "expo-screen-orientation";
-import type { NativeStackNavigationProp } from "expo-router";
+import { useIsFocused, type NativeStackNavigationProp } from "expo-router";
 import { NavigationContext, type ParamListBase } from "expo-router/react-navigation";
 import nativeOrientation from "@/modules/murlan-orientation";
 import { useOrientationRows } from "@/lib/diagnostics";
+import { leaveHidden, rememberFocus } from "@/lib/focus";
+import { Colors } from "@/lib/theme";
 
 const RELOCK_MS = 1000;
 
@@ -24,6 +26,14 @@ export function landscapeHelp(): LandscapeHelp {
   if (Platform.OS !== "web") return "wait";
   if (!window.matchMedia("(pointer: coarse)").matches) return "widen";
   return document.fullscreenEnabled && "lock" in (window.screen.orientation ?? {}) ? "turn" : "unlock";
+}
+
+/** Safari itself and no browser or in-app page built on it, whose agents put a name of their own around this. */
+const IPHONE_SAFARI = /\(iPhone;.* Version\/\S+ Mobile\/\S+ Safari\/\S+$/;
+
+/** Whether a player loses the browser's bars only by adding the page to the Home Screen, and has not yet. */
+export function gainsFromHomeScreen(): boolean {
+  return Platform.OS === "web" && IPHONE_SAFARI.test(navigator.userAgent) && !(navigator as { standalone?: boolean }).standalone;
 }
 
 let tookFullscreen = false;
@@ -47,8 +57,15 @@ export async function turnToLandscape(): Promise<boolean> {
   }
 }
 
+/** The phone app is landscape on every screen. A browser is held only by the table, which is let to by a tap. */
+export function useLandscapeApp(): void {
+  useEffect(() => {
+    if (Platform.OS !== "web") lockLandscape();
+  }, []);
+}
+
 /**
- * Holds the screen in landscape while mounted, and lets go on unmount. Read from the navigator
+ * Keeps the table in landscape while mounted; in a browser it lets go on unmount. Read from the navigator
  * above it, if any; a rejected lock or release is swallowed, since fast game -> menu -> game
  * navigation makes them cancel each other and an unhandled rejection is fatal on device.
  */
@@ -58,8 +75,8 @@ export function useLandscapeLock(): void {
   useOrientationRows(width, height);
   useEffect(
     () => () => {
+      if (Platform.OS !== "web") return;
       ScreenOrientation.unlockAsync().catch(() => {});
-      nativeOrientation?.release().catch(() => {});
       leaveFullscreen();
     },
     []
@@ -165,11 +182,15 @@ const styles = StyleSheet.create({ fill: { flex: 1 }, zoomed: { flex: 1, pointer
 
 /** The window a menu is designed for at most: past it on both sides, a browser draws the menu larger rather than emptier. Web only: a tablet app is held as near as a phone. */
 const MENU_WINDOW: WindowSize = { width: 1152, height: 720 };
+/** The same for a page of one slab, whose words fill a phone: from here on it grows with the window, as a room does. Lying down, and turned for upright. */
+const PAGE_WINDOW: WindowSize = { width: 844, height: 560 };
 const MAX_ZOOM = 2;
 
-export function windowZoom({ width, height }: WindowSize): number {
+export function windowZoom({ width, height }: WindowSize, page = false): number {
   if (Platform.OS !== "web") return 1;
-  return Math.min(MAX_ZOOM, Math.max(1, Math.min(width / MENU_WINDOW.width, height / MENU_WINDOW.height)));
+  const { width: long, height: short } = PAGE_WINDOW;
+  const drawn = !page ? MENU_WINDOW : width > height ? PAGE_WINDOW : { width: short, height: long };
+  return Math.min(MAX_ZOOM, Math.max(1, Math.min(width / drawn.width, height / drawn.height)));
 }
 
 const ZoomContext = createContext(1);
@@ -180,11 +201,18 @@ export const zoomed = (zoom: number): ViewStyle | undefined => (zoom === 1 ? und
 /** How many of the window's points one point here is drawn over: what a drag measured in the window's is divided by. */
 export const useZoom = (): number => useContext(ZoomContext);
 
-/** Draws what it holds larger in a window past `MENU_WINDOW`, and tells it the window is that much smaller. */
-export function WindowZoom({ children }: { children: ReactNode }) {
+/** The window as a screen that is not drawn larger with it sees it, a table's: in a menu `useOrientedWindow` is the smaller one the menu is laid out in. */
+export function useWholeWindow(): WindowSize {
+  const { width, height } = useOrientedWindow();
+  const zoom = useZoom();
+  return { width: width * zoom, height: height * zoom };
+}
+
+/** Draws what it holds larger in a window past `MENU_WINDOW`, or `PAGE_WINDOW` for a `page`, and tells it the window is that much smaller. */
+export function WindowZoom({ page = false, children }: { page?: boolean; children: ReactNode }) {
   const window = useOrientedWindow();
   if (Platform.OS !== "web") return children;
-  const zoom = windowZoom(window);
+  const zoom = windowZoom(window, page);
   return (
     <ZoomContext.Provider value={zoom}>
       <OrientationContext.Provider value={{ width: window.width / zoom, height: window.height / zoom }}>
@@ -197,9 +225,29 @@ export function WindowZoom({ children }: { children: ReactNode }) {
 /** Screens that size themselves to the window, or hold a navigator whose screens do. */
 const OWN_SIZE = new Set(["(online)", "game", "replay", "capture", "bench"]);
 
+/** The screens of one slab (components/MenuLayout.tsx). */
+const PAGES = new Set(["auth", "recover", "verify-email", "profile", "rules", "settings", "tutorial", "+not-found", "friends", "history", "leaderboard"]);
+
+/** The navigator hides a page laid behind another from a screen reader, and leaves the key that led on focused in it: that is let go of, and focused again once the page is back. */
+function LaidBehind({ children }: { children: ReactNode }) {
+  const inFront = useIsFocused();
+  const comesBack = useRef<ReturnType<typeof rememberFocus>>(undefined);
+  useLayoutEffect(() => {
+    if (inFront) return comesBack.current?.();
+    comesBack.current = rememberFocus();
+    leaveHidden();
+  }, [inFront]);
+  return children;
+}
+
+/** Every stack's pages: one fades out to the night, and the next in from it. */
+export const SCREENS = { headerShown: false, animation: "fade", contentStyle: { backgroundColor: Colors.backdropFoot } } as const;
+/** The same under reduced motion: the next is simply there. */
+export const STILL_SCREENS = { ...SCREENS, animation: "none" } as const;
+
 /** A navigator's `screenLayout`: every menu through `WindowZoom`. */
 export function zoomedScreen({ route, children }: { route: { name: string }; children: ReactNode }) {
-  return OWN_SIZE.has(route.name) ? <>{children}</> : <WindowZoom>{children}</WindowZoom>;
+  return <LaidBehind>{OWN_SIZE.has(route.name) ? children : <WindowZoom page={PAGES.has(route.name)}>{children}</WindowZoom>}</LaidBehind>;
 }
 
 /**
@@ -217,6 +265,9 @@ export function useOrientedWindow(): WindowSize {
   const fallback = useWindowDimensions();
   return ctx ?? fallback;
 }
+
+/** How large the player has text set, 1 as drawn. React Native Web has it at 1 always: a browser enlarges its whole page. */
+export const useFontScale = (): number => useWindowDimensions().fontScale;
 
 /** Whether the window is wider than it is tall. */
 export function useIsLandscape(): boolean {

@@ -1,8 +1,8 @@
 // tests/e2e/webFonts.spec.ts — the web build's faces are the subsets, and the
 // subsets can draw what the app says.
 //
-// PERF-02 step 3 replaces 2.1 MB of TTF with 99 KB of WOFF2 built from an
-// explicit character set (scripts/build-fonts.mjs). Getting that set wrong
+// The web gets WOFF2 subsets built from an explicit character set
+// (scripts/build-fonts.mjs). Getting that set wrong
 // ships tofu — a missing glyph draws in the fallback face with no error
 // anywhere — and Albanian ë/ç and Italian à/è are exactly the characters a
 // Latin-basic subset would drop. tests/tooling/fontSubset.test.ts pins the set against
@@ -11,11 +11,10 @@ import { test, expect } from "./fixtures";
 import { openApp } from "./helpers/navigation";
 
 const FAMILIES = [
-  "Rajdhani_600SemiBold",
-  "Rajdhani_700Bold",
-  "Inter_400Regular",
-  "Inter_500Medium",
-  "Inter_600SemiBold",
+  "SpecialGothic_Title",
+  "SpecialGothic_Name",
+  "SpecialGothic_Text",
+  "SpecialGothic_Small",
 ];
 
 /**
@@ -23,8 +22,8 @@ const FAMILIES = [
  * a fallback here is the subsetting having lost something.
  *
  * The suit and arrow glyphs the app also renders — ♠ ♥ → ★ — are deliberately
- * not in this list: measured against the original TTF, Rajdhani never had them
- * either, so they have always come from a system fallback.
+ * not in this list: the
+ * source face has none of them, so they come from a system fallback.
  */
 const BEYOND_ASCII = ["ë", "ç", "à", "è", "ù", "ò", "•", "—", "…"];
 
@@ -87,10 +86,12 @@ test("no full TTF is fetched on a cold web load", async ({ page, baseURL }) => {
   await openApp(page, baseURL!);
   await page.evaluate(() => document.fonts.ready);
 
-  const textFaces = fontRequests.filter((r) => /Rajdhani|Inter/.test(r.url));
+  const textFaces = fontRequests.filter((r) => /\/fonts\/(?!Ionicons)/.test(r.url));
   expect(
     textFaces.filter((r) => r.url.endsWith(".ttf")),
-    "the 2.1 MB of TTF is what this replaced"
+    "the full faces are for the native apps"
   ).toEqual([]);
-  expect(textFaces.length, "the six subsets are what gets fetched").toBeGreaterThan(0);
+  expect([...new Set(textFaces.map((r) => r.url))].sort(), "one family, and nothing of another").toEqual(
+    FAMILIES.map((f) => `/fonts/${f}.woff2`).sort()
+  );
 });

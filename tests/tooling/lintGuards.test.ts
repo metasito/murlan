@@ -127,7 +127,7 @@ describe("the guard registry's floor", () => {
       assert.ok(tracked.includes(file), `${file} is gone: the test reads nothing`);
       assert.equal(await reports(guarded, off, file, ruleOf(guard)), 1, `${file} is not guarded`);
     }
-    assert.deepEqual(globsOf(guard).sort(), ["components/Avatar.tsx", "components/table/knobGlyph.tsx", "components/table/medal.tsx", "components/table/noticeIcon.tsx"]);
+    assert.deepEqual(globsOf(guard).sort(), ["components/table/knobGlyph.tsx", "components/table/noticeIcon.tsx"]);
   });
 
   // The directories each broad-glob guard is meant to read, committed here so narrowing a guard's
@@ -141,18 +141,21 @@ describe("the guard registry's floor", () => {
   const INTENT: Record<string, string[]> = {
     "no-focused-test": ["tests", "tools/loop/tests"],
     "no-cwd-root": ["tests"],
+    "old-safari-parses": CLIENT_ROOTS,
     "intents-through-send": CLIENT_ROOTS,
     "e2e-flag-owner": CLIENT_ROOTS,
     "socket-owner": CLIENT_ROOTS,
-    "skia-image-fit": ["app", "components"],
+    "skia-image-fit": ["app", "components", "lib/diagnostics/surface"],
     "image-resize-mode": ["app", "components"],
     "svg-aspect": ["app", "components"],
     "icon-size-scale": ["app", "components"],
     "press-feedback": ["app", "components"],
+    "press-on-the-move": ["app", "components", "lib"],
     "box-pointer-events-need-a-sheet": ["app", "components"],
     "modal-keeps-landscape": ["app", "components"],
     "web-drops-a11y-prop": ["app", "components"],
     "animate-compositor-props": ["app", "components"],
+    "scale-is-flat": ["app", "components", "lib"],
     "one-animation-owner": CLIENT_ROOTS,
     "seat-identity": ["app", "components"],
     "screens-unconditional": ["app"],

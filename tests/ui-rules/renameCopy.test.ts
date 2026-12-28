@@ -111,7 +111,7 @@ describe("a refused rename says which refusal it was", () => {
   // would collapse taken and rate-limited into one sentence with every other
   // test still green.
   test("the rename's catch renders what the server said", () => {
-    const source = readFileSync(new URL("../../app/profile.tsx", import.meta.url), "utf8");
+    const source = readFileSync(new URL("../../components/screens/ProfileScreen.tsx", import.meta.url), "utf8");
     assert.equal(renameCatchClauses(source).length, 1, "profile.tsx has no single try around rename(...)");
     assert.ok(catchRendersServer(source), "profile.tsx no longer routes a refused rename through serverErrorMessage");
   });

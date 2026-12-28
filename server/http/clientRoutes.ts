@@ -10,6 +10,7 @@ export const CLIENT_ROUTES = [
   "/profile",
   "/recover",
   "/rules",
+  "/settings",
   "/tutorial",
   "/verify-email",
   "/(online)",
@@ -23,7 +24,7 @@ export const CLIENT_ROUTES = [
 ] as const;
 
 /** A group's own segment may be left out of the URL, as expo-router reads it. */
-const PATTERNS = CLIENT_ROUTES.map((route) => {
+export const SCREEN_PATTERNS = CLIENT_ROUTES.map((route) => {
   const body = route
     .split("/")
     .filter(Boolean)
@@ -34,6 +35,12 @@ const PATTERNS = CLIENT_ROUTES.map((route) => {
 
 /** Whether the app has a screen at `pathname`; anything else it answers with its not-found screen. */
 export function isClientRoute(pathname: string): boolean {
-  const decoded = decodeURIComponent(pathname);
-  return PATTERNS.some((pattern) => pattern.test(decoded));
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    // A malformed %-escape names no screen; it is a 404, not a 500.
+    return false;
+  }
+  return SCREEN_PATTERNS.some((pattern) => pattern.test(decoded));
 }

@@ -91,8 +91,8 @@ const ENDINGS = [
 const HIDDEN_TOO = { includeHiddenElements: true };
 const STEP_MS = 100;
 const chipReads = (seatOnMove: number) =>
-  within(screen.getByTestId('game-hud-stack')).queryByText(
-    seatOnMove === 0 ? en['gameShared.yourTurn'] : en['gameShared.turnOf'].replace('{{name}}', NAMES[seatOnMove]),
+  within(screen.getByTestId('game-hud-stack')).queryByLabelText(
+    seatOnMove === 0 ? en['gameTable.a11yYourTurn'] : en['gameTable.a11yTurnOf'].replace('{{name}}', NAMES[seatOnMove]),
     HIDDEN_TOO
   ) !== null;
 

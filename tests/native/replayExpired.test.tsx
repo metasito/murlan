@@ -143,7 +143,7 @@ describe('a stored replay', () => {
   it('names a deleted player in the reader’s language', async () => {
     const view = await show({ body: REPLAY });
     await act(async () => {});
-    await fireEvent.press(view.getByLabelText(t('replay.movesToggleA11yLabel')));
+    await fireEvent.press(view.getByLabelText(new RegExp(t('replay.movesToggleA11yLabel'))));
 
     expect(view.getAllByLabelText(new RegExp(t('replay.deletedPlayer'))).length).toBeGreaterThan(0);
     await view.unmount();

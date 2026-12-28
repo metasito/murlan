@@ -3,7 +3,7 @@
 import { describe, it, expect, jest } from '@jest/globals';
 import { act } from '@testing-library/react-native';
 import { renderAppHook } from './harness/renderApp';
-import { room } from './harness/wire';
+import { nextSeq, room } from './harness/wire';
 import type { FakeSocket } from './mocks/socketIo';
 
 import type { WireGameState } from '@/shared/protocol';
@@ -38,6 +38,7 @@ const table = (roundOver: boolean): WireGameState => ({
   openingCard: null,
   playedRanks: aThreePlayed(),
   lastMove: { seq: 0, kind: 'deal' },
+  roomId: 'R1', epoch: 1, seq: nextSeq(),
   turn: '0',
   viewerSeatIndex: 0,
   turnRemainingMs: 30_000,

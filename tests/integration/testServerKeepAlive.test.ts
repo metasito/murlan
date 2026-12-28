@@ -5,6 +5,9 @@ import { KEEP_ALIVE_MS, hasDatabase, skipMessage, startTestServer } from "../hel
 /** What `fetch`'s own agent will keep an idle socket for. */
 const UNDICI_KEEP_ALIVE_MS = 4_000;
 
+/** The usual idle limit of a proxy: a server closing first answers a reused connection with a 502. */
+const PROXY_IDLE_MS = 60_000;
+
 test("the test server outlasts the client's idle connection", async (t) => {
   if (!hasDatabase()) {
     t.skip(skipMessage());
@@ -23,6 +26,10 @@ test("the test server outlasts the client's idle connection", async (t) => {
 
   const server = await startTestServer();
   try {
+    assert.ok(
+      server.deployedKeepAliveMs > PROXY_IDLE_MS,
+      `the deployed server closes an idle connection after ${server.deployedKeepAliveMs}ms, before the proxy in front of it does`
+    );
     assert.equal(
       server.httpServer.keepAliveTimeout,
       KEEP_ALIVE_MS,

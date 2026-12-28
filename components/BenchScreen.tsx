@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useKeepAwake } from "expo-keep-awake";
@@ -8,30 +8,23 @@ import type { NoticeKind } from "@/components/table/noticeModel";
 import { NoticeSource } from "@/components/table/TableNotice";
 import type { GameState } from "@/lib/game/gameEngine";
 import { Colors, FontSize, Layer, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
-import { feltOnly, legibilityRing, pixelsPerPt } from "@/components/table/legibilityRing";
-import { benchHandles, diag } from "@/lib/diagnostics";
-import { LAMP_SIDES, annulusLuminance, type LampSide } from "@/lib/diagnostics/lampLegibility";
+import { diag } from "@/lib/diagnostics";
 import { benchTargetHost } from "@/lib/diagnostics/benchLaunch";
 import { MAX_STARTS, freshProgress, loadProgress, saveProgress } from "@/lib/diagnostics/benchProgress";
 import { recorder } from "@/lib/diagnostics/recorder";
-import { benchScenarios, needsCapture, type BenchContext, type NoticeShot } from "@/lib/diagnostics/bench";
+import { benchScenarios, needsCapture, type BenchContext, type NoticeShot, type ProofShot } from "@/lib/diagnostics/bench";
 import { benchBuild } from "@/lib/diagnostics/build";
 import { FrameProbe, armFrames, recordFrames } from "@/lib/diagnostics/FrameProbe";
 import { startJsLag } from "@/lib/diagnostics/jsLag";
+import { Figures } from "@/lib/diagnostics/Figures";
+import { ProofStage, ScreenPace } from "@/lib/diagnostics/surface";
 import { probe } from "@/lib/diagnostics/probe";
 import "@/lib/diagnostics/scenarios";
 
-const COPY = { runAll: "Run all", refused: (host: string) => `Bench refused host "${host}": use the PC's dotted IPv4 address.` } as const;
+const TABLE_TEST = "effectsOnOff";
+const COPY = { runAll: "Run all (50 minutes)", table: "Effects on and off (6 minutes)", refused: (host: string) => `Bench refused host "${host}": use the PC's dotted IPv4 address.` } as const;
 
-async function feltSample(): Promise<Record<LampSide, number>> {
-  const table = benchHandles.tableAnchors?.();
-  const pixels = await benchHandles.feltSnapshot?.();
-  if (!table || !pixels) throw new Error(`no ${table ? "felt snapshot" : "table anchors"} to sample`);
-  const perPt = pixelsPerPt(pixels, table);
-  const felt = feltOnly(pixels, table);
-  const ring = legibilityRing(table);
-  return Object.fromEntries(LAMP_SIDES.map((side) => [side, annulusLuminance(felt, table.anchors[side], perPt, ring)])) as Record<LampSide, number>;
-}
+const BENCH_TARGET = 21;
 
 const GALLERY = Object.fromEntries(Object.entries(NOTICE_GALLERY).map(([kind, fixtures]) => [kind, fixtures.map((f) => f.name)]));
 
@@ -80,6 +73,11 @@ async function foreground(alive: { current: boolean }) {
 }
 
 
+/** The game's own keep their identity: made anew here, they would have the hand redraw on every move. */
+const nothing = () => {};
+const quit = () => router.replace("/bench");
+const BENCH_RESULT = { onContinue: nothing };
+
 const captureFailed = (phase: "start" | "stop") => (e: unknown) => {
   diag({ k: "capture", t: performance.now(), phase, error: String(e) });
   return false;
@@ -88,7 +86,8 @@ const captureFailed = (phase: "start" | "stop") => (e: unknown) => {
 export function BenchScreen() {
   useKeepAwake();
   const params = useLocalSearchParams<Record<string, string>>();
-  const [table, setTable] = useState<{ state: GameState | null }>({ state: null });
+  const [table, setTable] = useState<{ state: GameState | null; points?: Record<string, number>; proof?: ProofShot }>({ state: null });
+  const [pace, setPace] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, string>>({});
   const shown = useRef<() => void>(() => {});
@@ -172,13 +171,25 @@ export function BenchScreen() {
           if (!capturing) void started.then((late) => late && probe.stopCapture().catch(captureFailed("stop")));
         };
         diag({ k: "build", t: performance.now(), ...benchBuild() });
+        let said: string | null = null;
         const ctx: BenchContext = {
           params,
-          showTable: (state) =>
+          showTable: (state, points, dealt = false) =>
             new Promise((resolve) => {
               shown.current = resolve;
-              setTable({ state });
+              const show = () => setTable({ state, points });
+              if (dealt) startTransition(show);
+              else show();
             }),
+          showProof: (proof) =>
+            new Promise((resolve) => {
+              shown.current = resolve;
+              setTable({ state: null, proof: proof ?? undefined });
+            }),
+          showPace: setPace,
+          report: (text) => {
+            said = text;
+          },
           sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
           awaitForeground: async () => {
             if (!interrupted.current) return false;
@@ -192,7 +203,6 @@ export function BenchScreen() {
             stopJs.current = on ? startJsLag() : null;
           },
           armFrames,
-          feltSample,
           gallery: GALLERY,
           showNotice: (shot) => showNotice.current(shot),
         };
@@ -204,7 +214,8 @@ export function BenchScreen() {
         const cuts: Record<string, number> = {};
         const finish = (name: string, error: string | null) => {
           progress.done.push(name);
-          progress.results[name] = error ?? "done";
+          progress.results[name] = error ?? said ?? "done";
+          said = null;
           setResults({ ...progress.results });
           return saveProgress(progress);
         };
@@ -259,6 +270,9 @@ export function BenchScreen() {
     void run(params.scenario === "all" ? undefined : params.scenario.split(","));
   }, [params.scenario, run]);
 
+  // Beside other results it would stand over them.
+  const figures = Object.keys(results).length === 1 && results[TABLE_TEST]?.includes("|") ? results[TABLE_TEST] : null;
+  const playTable = () => void run([TABLE_TEST], true);
   return (
     <>
       <FrameProbe />
@@ -266,15 +280,21 @@ export function BenchScreen() {
         <GameTable
           gameState={table.state}
           viewerSeat={0}
-          onPlay={() => {}}
-          onPass={() => {}}
-          onExchangeGive={() => {}}
-          onQuit={() => router.replace("/bench")}
+          {...(table.points && { placementPoints: table.points, matchScore: { scores: table.points, target: BENCH_TARGET }, onRoundLanded: nothing, roundResult: BENCH_RESULT })}
+          onPlay={nothing}
+          onPass={nothing}
+          onExchangeGive={nothing}
+          onQuit={quit}
         />
+      ) : figures !== null ? (
+        <Figures text={figures} onAgain={playTable} onShare={probe.canShare() ? () => void probe.shareReport() : undefined} />
       ) : (
         <ScrollView contentContainerStyle={styles.page}>
           <Pressable accessibilityRole="button" onPress={() => void run(undefined, true)} style={pressDim(styles.button)}>
             <Text style={styles.text}>{COPY.runAll}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={playTable} style={pressDim(styles.button)}>
+            <Text style={styles.text}>{COPY.table}</Text>
           </Pressable>
           {refused !== null ? (
             <Text accessibilityRole="alert" style={styles.text}>
@@ -286,7 +306,9 @@ export function BenchScreen() {
           </Text>
         </ScrollView>
       )}
+      {table.proof && <ProofStage {...table.proof} />}
       <GalleryStage bind={bindStage} />
+      {pace && <ScreenPace />}
     </>
   );
 }

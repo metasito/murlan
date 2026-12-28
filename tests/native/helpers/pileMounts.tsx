@@ -64,7 +64,7 @@ const fliers = (view: RenderResult) => view.queryAllByTestId('flying-cards', { i
 export function fourTricks(name: string, preference: 'on' | 'off') {
   const { GameTable } = require('@/components/GameTable') as typeof import('@/components/GameTable');
   const { comboKey } = require('@/components/passes') as typeof import('@/components/passes');
-  const { TRICK_WINNER_MS } = require('@/components/table/pile') as typeof import('@/components/table/pile');
+  const { TRICK_BEAT_MS } = require('@/components/table/trick') as typeof import('@/components/table/trick');
   const { startRound } = require('@/lib/game/gameEngine') as typeof import('@/lib/game/gameEngine');
   const { offlineBotMove } = require('@/lib/game/autoMove') as typeof import('@/lib/game/autoMove');
   const { setMotionPreference } = require('@/lib/accessibility') as typeof import('@/lib/accessibility');
@@ -107,14 +107,15 @@ export function fourTricks(name: string, preference: 'on' | 'off') {
         if (!next) break;
         const lead = state.lastPlayedCombination === null && next.lastPlayedCombination !== null;
         if (lead && closedAt !== null) {
-          await settle(closed % 2 === 1 ? 300 : TRICK_WINNER_MS + 700);
-          const sweepAt = Math.min(performance.now(), closedAt + TRICK_WINNER_MS);
+          await settle(closed % 2 === 1 ? TRICK_BEAT_MS / 2 : TRICK_BEAT_MS + 700);
+          const sweepAt = Math.min(performance.now(), closedAt + TRICK_BEAT_MS);
           round.forEach((id) => sweptFrom.set(id, sweepAt));
           round = [];
           closedAt = null;
         }
         state = next;
         await act(async () => view.rerender(table(state)));
+        const movedAt = performance.now();
         for (let r = 0; r < 3; r++) {
           await settle(16);
           await act(async () => view.rerender(table({ ...state })));
@@ -125,7 +126,7 @@ export function fourTricks(name: string, preference: 'on' | 'off') {
         }
         if (state.lastMove.kind === 'pass' && state.lastMove.closedTrick && round.length > 0 && closedAt === null) {
           closed += 1;
-          closedAt = performance.now();
+          closedAt = movedAt;
           continue;
         }
         inAir = Math.max(inAir, fliers(view).length);

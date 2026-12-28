@@ -22,14 +22,13 @@ appId: "${MAESTRO_APP_ID}"
     arguments:
       AppleLanguages: "(it-IT)"
       AppleLocale: "it_IT"
-# Declared, not inherited. `offline-game.yaml` rotates the device to landscape
-# to be able to read its own screen (#685), and `clearState` above resets the
-# app rather than the device - so a flow that assumed portrait would be reading
-# the menus' landscape branch, where the mode tiles sit in a `ScrollView` and
-# `assertVisible` does not scroll to what is below the fold. Asked for here
-# rather than restored by the other flow, because a flow that fails never
-# reaches its own last step.
-- setOrientation: PORTRAIT
+# Declared, not inherited: the app lies down whichever way the device is held, and in an upright
+# simulator XCUITest returns half of its tree (#685). Android turns itself (#768).
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - setOrientation: LANDSCAPE_LEFT
 # Waited for and exited on the Skip button, which the header carries on every beat.
 # "GUIDA RAPIDA" is the card title of an `info` beat only — a `play` beat titles the card
 # after itself and `complete` has its own — so gating on it would skip the block on most of
@@ -59,15 +58,14 @@ appId: "${MAESTRO_APP_ID}"
       - extendedWaitUntil:
           notVisible: "Salta il tutorial"
           timeout: 30000
-# `homeMenu` promotes one way to play into the hero and filters it out of the
-# tiles, so with `clearState` - never a saved game, never an account - the hero
-# is `online` and renders nowhere as a tile.
+# With `clearState` - never a saved game, never an account - the game against
+# bots stands in front, and what needs an account says so on its card.
 #
-# The hero's whole label, not "Gioca online": Maestro matches the *entire*
-# element, and iOS exposes this node only as the label with its sublabel
+# The card's whole label, not "Gioca online": Maestro matches the *entire*
+# element, and iOS exposes this node only as the label with what it needs
 # appended, with no separate text node to match the shorter string against.
 - assertVisible: "Gioca contro i bot"
-- assertVisible: "Gioca online. Accedi per giocare"
+- assertVisible: "Gioca online. Richiede un account"
 - assertVisible: "Personalizza"
 # The settings modal is where #389 crashed: Fabric converts accessibilityValue
 # to int while mounting the host view, and the music slider's default volume is

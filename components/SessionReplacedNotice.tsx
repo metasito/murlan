@@ -28,7 +28,7 @@ export function SessionReplacedNotice({
     // a button, not a dismissal.
     <AppModal accessibilityLabel={t("sessionReplaced.title")} onRequestClose={() => {}}>
       <TerminalNotice
-        icon="swap-horizontal-outline"
+        mood="startled"
         title={t("sessionReplaced.title")}
         body={translateServerPayload(payload)}
         primary={{

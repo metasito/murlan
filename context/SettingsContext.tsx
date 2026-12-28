@@ -1,15 +1,16 @@
-import React, { createContext, useCallback, useContext, useEffect, useState, useMemo, useSyncExternalStore } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState, useMemo, useSyncExternalStore } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as feedback from "@/lib/device/feedback";
-import { SETTINGS_KEY as STORAGE_KEY } from "@/lib/storageKeys";
-import { isMotionPreference, setMotionPreference, type MotionPreference } from "@/lib/accessibility";
-import { readStoredSettings } from "@/lib/storedSettings";
+import { SETTINGS_BACKUP_KEY, SETTINGS_KEY as STORAGE_KEY } from "@/lib/storageKeys";
+import { isMotionPreference, setMotionPreference, setReduceFlashes, type MotionPreference } from "@/lib/accessibility";
+import { encodeStoredSettings, usableSettings } from "@/lib/settingsEnvelope";
+import { flushOnBackground, settingsSlot } from "@/lib/saveSlots";
 import { setScreenShakeEnabled } from "@/lib/screenShake";
-import { DEFAULT_MUSIC_VOLUME, migrateAudio, withVolume, type AudioLevel } from "@/lib/audioLevel";
+import { DEFAULT_MUSIC_VOLUME, migrateAudio } from "@/lib/audioLevel";
+import { clamp01 } from "@/lib/timeline/easing";
 import { isOfflineClock, type OfflineClock } from "@/lib/game/turnSchedule";
 import {
   DEFAULT_CARD_BACK,
-  DEFAULT_TABLE_FELT,
   isCardBackId,
   isTableFeltId,
   setCosmetics,
@@ -20,17 +21,16 @@ import {
 interface Settings {
   /** 0–1, multiplied into every effect's own level. 0 is muted. */
   soundVolume: number;
-  /** What unmuting the effects returns to. */
-  soundVolumeRestore: number;
   /** 0–1. Defaults below the effects so the bed never competes with them. */
   musicVolume: number;
-  /** What unmuting the music returns to. */
-  musicVolumeRestore: number;
   hapticsEnabled: boolean;
   screenShake: boolean;
+  /** Bright flashes held back, apart from how much the table moves. */
+  reduceFlashes: boolean;
   motion: MotionPreference;
   cardBack: CardBackId;
-  tableFelt: TableFeltId;
+  /** Null follows the mode. */
+  cloth: TableFeltId | null;
   /** PASSA and GIOCA swap sides, for a left thumb. */
   playOnLeft: boolean;
   focusMode: boolean;
@@ -50,23 +50,23 @@ interface SettingsContextValue extends Settings {
   setMusicVolume: (v: number) => void;
   setHapticsEnabled: (v: boolean) => void;
   setScreenShake: (v: boolean) => void;
+  setReduceFlashes: (v: boolean) => void;
   setMotion: (v: MotionPreference) => void;
   setCardBack: (v: CardBackId) => void;
-  setTableFelt: (v: TableFeltId) => void;
+  setCloth: (v: TableFeltId | null) => void;
 }
 
 const DEFAULT_SOUND_VOLUME = 1;
 
 const defaults: Settings = {
   soundVolume: DEFAULT_SOUND_VOLUME,
-  soundVolumeRestore: DEFAULT_SOUND_VOLUME,
   musicVolume: DEFAULT_MUSIC_VOLUME,
-  musicVolumeRestore: DEFAULT_MUSIC_VOLUME,
   hapticsEnabled: true,
   screenShake: true,
+  reduceFlashes: false,
   motion: "system",
   cardBack: DEFAULT_CARD_BACK,
-  tableFelt: DEFAULT_TABLE_FELT,
+  cloth: null,
   playOnLeft: false,
   focusMode: false,
   offlineClock: "standard",
@@ -75,24 +75,15 @@ const defaults: Settings = {
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
-const soundLevel = (s: Settings): AudioLevel => ({
-  volume: s.soundVolume,
-  restore: s.soundVolumeRestore,
-});
-const musicLevel = (s: Settings): AudioLevel => ({
-  volume: s.musicVolume,
-  restore: s.musicVolumeRestore,
-});
-const withSound = (s: Settings, l: AudioLevel): Settings => ({
-  ...s,
-  soundVolume: l.volume,
-  soundVolumeRestore: l.restore,
-});
-const withMusic = (s: Settings, l: AudioLevel): Settings => ({
-  ...s,
-  musicVolume: l.volume,
-  musicVolumeRestore: l.restore,
-});
+/**
+ * Older builds wrote `tableFelt` on every install, chosen or not: their default under that name is
+ * no sign of a choice, any other cloth is one.
+ */
+const UNCHOSEN_TABLE_FELT: TableFeltId = "verde";
+function storedCloth(v: Record<string, unknown>): TableFeltId | null {
+  if ("cloth" in v) return isTableFeltId(v.cloth) ? v.cloth : null;
+  return isTableFeltId(v.tableFelt) && v.tableFelt !== UNCHOSEN_TABLE_FELT ? v.tableFelt : null;
+}
 
 /**
  * A stored value written by an older build can be any shape at all, and a bad
@@ -103,9 +94,10 @@ function parseStored(v: Record<string, unknown>): Partial<Settings> {
   const out: Partial<Settings> = migrateAudio(v, DEFAULT_SOUND_VOLUME, DEFAULT_MUSIC_VOLUME);
   if (typeof v.hapticsEnabled === "boolean") out.hapticsEnabled = v.hapticsEnabled;
   if (typeof v.screenShake === "boolean") out.screenShake = v.screenShake;
+  if (typeof v.reduceFlashes === "boolean") out.reduceFlashes = v.reduceFlashes;
   if (isMotionPreference(v.motion)) out.motion = v.motion;
   if (isCardBackId(v.cardBack)) out.cardBack = v.cardBack;
-  if (isTableFeltId(v.tableFelt)) out.tableFelt = v.tableFelt;
+  out.cloth = storedCloth(v);
   if (typeof v.playOnLeft === "boolean") out.playOnLeft = v.playOnLeft;
   if (typeof v.focusMode === "boolean") out.focusMode = v.focusMode;
   if (isOfflineClock(v.offlineClock)) out.offlineClock = v.offlineClock;
@@ -113,15 +105,54 @@ function parseStored(v: Record<string, unknown>): Partial<Settings> {
   return out;
 }
 
+/**
+ * Every key this build owns in the stored record. A
+ * stored key outside this set belongs to a newer build and is carried
+ * through writes untouched; a legacy key inside it is dropped once read, so
+ * a migrated value cannot be re-migrated over the player's newer choice.
+ * The `Record` type is what keeps the list complete as fields are added.
+ */
+const OWNED_KEYS: Record<keyof Settings, true> = {
+  soundVolume: true,
+  musicVolume: true,
+  hapticsEnabled: true,
+  screenShake: true,
+  reduceFlashes: true,
+  motion: true,
+  cardBack: true,
+  cloth: true,
+  playOnLeft: true,
+  focusMode: true,
+  offlineClock: true,
+  fourColourSuits: true,
+};
+const LEGACY_KEYS = new Set(["tableFelt", "soundsEnabled", "musicEnabled", "soundVolumeRestore", "musicVolumeRestore"]);
+
+function unknownFields(stored: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(stored).filter(([key]) => !(key in OWNED_KEYS) && !LEGACY_KEYS.has(key))
+  );
+}
+
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<Settings>(defaults);
   const [readFinished, setReadFinished] = useState(false);
+  // Fields a newer build stored, preserved verbatim across this build's writes.
+  const unknownRef = useRef<Record<string, unknown>>({});
 
   useEffect(() => {
-    readStoredSettings()
-      .then((stored) => {
-        if (stored) setSettings({ ...defaults, ...parseStored(stored) });
-      })
+    Promise.all([AsyncStorage.getItem(STORAGE_KEY), AsyncStorage.getItem(SETTINGS_BACKUP_KEY)])
+      .then(([primary, backup]) => {
+        settingsSlot.prime(primary, backup);
+        const usable = usableSettings(primary, backup);
+        if (!usable) return;
+        unknownRef.current = unknownFields(usable);
+        setSettings({ ...defaults, ...parseStored(usable) });
+      },
+      // A failed read primes empty: settings still persist for the session,
+      // the floor the write gate below has always kept.
+      () => settingsSlot.prime(null, null)
+    )
       // Not in `then`: a throw there must release the write below too, or one
       // bad value stops settings persisting for the session.
       .finally(() => setReadFinished(true))
@@ -130,8 +161,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!readFinished) return;
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(settings)).catch(() => {});
+    settingsSlot.write(encodeStoredSettings({ ...unknownRef.current, ...settings }));
   }, [settings, readFinished]);
+
+  useEffect(() => flushOnBackground(settingsSlot), []);
 
   useEffect(() => {
     feedback.setSoundVolume(settings.soundVolume);
@@ -148,15 +181,16 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     if (!readFinished) return;
     feedback.setHapticsEnabled(settings.hapticsEnabled);
     setMotionPreference(settings.motion);
-  }, [settings.hapticsEnabled, settings.motion, readFinished]);
+    setReduceFlashes(settings.reduceFlashes);
+  }, [settings.hapticsEnabled, settings.motion, settings.reduceFlashes, readFinished]);
 
   useEffect(() => {
     setScreenShakeEnabled(settings.screenShake);
   }, [settings.screenShake]);
 
   useEffect(() => {
-    setCosmetics(settings.cardBack, settings.tableFelt);
-  }, [settings.cardBack, settings.tableFelt]);
+    setCosmetics(settings.cardBack, settings.cloth);
+  }, [settings.cardBack, settings.cloth]);
 
   useEffect(() => {
     setTableChoices({ playOnLeft: settings.playOnLeft, focusMode: settings.focusMode, offlineClock: settings.offlineClock, fourColourSuits: settings.fourColourSuits });
@@ -165,9 +199,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => () => setTableChoices(DEFAULT_TABLE_CHOICES), []);
 
   const setSoundVolume = useCallback((v: number) =>
-    setSettings((s) => withSound(s, withVolume(soundLevel(s), v))), []);
+    setSettings((s) => ({ ...s, soundVolume: clamp01(v) })), []);
   const setMusicVolume = useCallback((v: number) =>
-    setSettings((s) => withMusic(s, withVolume(musicLevel(s), v))), []);
+    setSettings((s) => ({ ...s, musicVolume: clamp01(v) })), []);
   // Turned on, the gate opens before the state settles, so the switch's own tap is the first one felt.
   const setHapticsEnabled = useCallback((v: boolean) => {
     if (v) feedback.setHapticsEnabled(true);
@@ -175,12 +209,14 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const setScreenShake = useCallback((v: boolean) =>
     setSettings((s) => ({ ...s, screenShake: v })), []);
+  const setReduceFlashesChoice = useCallback((v: boolean) =>
+    setSettings((s) => ({ ...s, reduceFlashes: v })), []);
   const setMotion = useCallback((v: MotionPreference) =>
     setSettings((s) => ({ ...s, motion: v })), []);
   const setCardBack = useCallback((v: CardBackId) =>
     setSettings((s) => ({ ...s, cardBack: v })), []);
-  const setTableFelt = useCallback((v: TableFeltId) =>
-    setSettings((s) => ({ ...s, tableFelt: v })), []);
+  const setCloth = useCallback((v: TableFeltId | null) =>
+    setSettings((s) => ({ ...s, cloth: v })), []);
   const setPlayOnLeft = useCallback((v: boolean) =>
     setSettings((s) => ({ ...s, playOnLeft: v })), []);
   const setFocusMode = useCallback((v: boolean) =>
@@ -201,9 +237,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       setMusicVolume,
       setHapticsEnabled,
       setScreenShake,
+      setReduceFlashes: setReduceFlashesChoice,
       setMotion,
       setCardBack,
-      setTableFelt,
+      setCloth,
     }),
     [
       settings,
@@ -215,9 +252,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       setMusicVolume,
       setHapticsEnabled,
       setScreenShake,
+      setReduceFlashesChoice,
       setMotion,
       setCardBack,
-      setTableFelt,
+      setCloth,
     ]
   );
 

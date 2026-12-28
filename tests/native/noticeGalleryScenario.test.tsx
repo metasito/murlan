@@ -28,18 +28,15 @@ it('noticeGallery shows every fixture five times and once more under reduced mot
     sleep: async () => {},
     frames: (on) => void log.push(`frames ${on}`),
     armFrames: async (on) => void log.push(`arm ${on}`),
-    feltSample: async () => {
-      throw new Error('unused');
-    },
-    gallery: { hudCombo: ['a', 'b'], passFloat: ['c'] },
+    gallery: { turn: ['a', 'b'], passFloat: ['c'] },
     showNotice: (shot: NoticeShot | null) =>
       void log.push(shot ? `show ${shot.kind} ${shot.fixture} ${motion.getMotionPreference()}` : 'hide'),
   });
-  const once = (pref: string) => [`show hudCombo 0 ${pref}`, `show hudCombo 1 ${pref}`, `show passFloat 0 ${pref}`];
+  const once = (pref: string) => [`show turn 0 ${pref}`, `show turn 1 ${pref}`, `show passFloat 0 ${pref}`];
   const shows = log.filter((l) => l.startsWith('show'));
   expect(shows).toEqual([...Array.from({ length: 5 }, () => once('off')).flat(), ...once('on')]);
   const own = log.filter((l) => /^(show|hide|frames)/.test(l)).slice(0, 4);
-  expect(own).toEqual(['frames true', 'show hudCombo 0 off', 'hide', 'frames false']);
+  expect(own).toEqual(['frames true', 'show turn 0 off', 'hide', 'frames false']);
   expect(mockRows.filter((r) => r.k === 'gallery')).toMatchObject([{ kinds: 2, fixtures: 3 }]);
   expect(mockRows.flatMap((r) => (r.k === 'shown' ? [r.reduced] : []))).toEqual([...Array(15).fill(false), true, true, true]);
   expect(motion.getMotionPreference()).toBe('off');

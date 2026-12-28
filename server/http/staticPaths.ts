@@ -3,7 +3,6 @@
 // uses it to say what kind of request went unmatched without writing the path,
 // which is the client's own text.
 import path from "node:path";
-import { CANVASKIT_URL } from "../../lib/canvaskit.ts";
 
 // Metro names its build output with a 32-hex content hash — `<name>.<hash>.<ext>`
 // for assets (optionally followed by an `@2x` density suffix) and
@@ -16,15 +15,35 @@ const SHELL_FILES = new Set([
   "favicon.ico",
   "metadata.json",
   "robots.txt",
+  "sw.js",
   "manifest.webmanifest",
   "apple-touch-icon.png",
   "app-icon-192.png",
   "app-icon-512.png",
+  "app-icon-maskable-512.png",
   "share-card.png",
 ]);
 
 /** The two prefixes under which the build and the repo emit files, and nothing else. */
 const STATIC_MOUNT = /^\/(assets|_expo)\//;
+
+/**
+ * Under `assets/`, what web never fetches: the FLAC loops are the native
+ * encode (web resolves the WebM twin, `lib/device/musicTracks.web.ts`), and
+ * the READMEs and licence text are for the repository. Decoded first, because
+ * `express.static` decodes too — `menu%2eflac` is the same file.
+ */
+const UNSERVED_ASSET = /^\/assets\/.*\.(?:flac|md|txt)$/i;
+
+export function isUnservedAsset(pathname: string): boolean {
+  let decoded = pathname;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    // A malformed escape names no file the mount could serve either.
+  }
+  return UNSERVED_ASSET.test(decoded);
+}
 
 /**
  * Marks a request the SPA catch-all answered. `express.static` sets no
@@ -52,7 +71,7 @@ export function unmatchedKind(
   // A URL path, so never the platform-flavoured `path.basename`: on Windows it
   // would cut `/xundle-<hash>.js` at the backslash and the deploy would not.
   const name = path.posix.basename(pathname);
-  if (STATIC_MOUNT.test(pathname) || pathname.startsWith(CANVASKIT_URL) || CONTENT_HASHED.test(name) || SHELL_FILES.has(name))
+  if (STATIC_MOUNT.test(pathname) || CONTENT_HASHED.test(name) || SHELL_FILES.has(name))
     return answeredByShell ? "shell" : "asset";
   return "other";
 }

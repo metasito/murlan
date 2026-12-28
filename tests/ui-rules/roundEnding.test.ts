@@ -5,7 +5,6 @@ import {
   ROUND_STEPS as S,
   roundEndingOnsets,
   roundGlow,
-  roundOpen,
   roundRerank,
   roundRowCount,
   roundRowPop,
@@ -26,16 +25,6 @@ for (const seats of [2, 3, 4]) {
     });
   });
 }
-
-test("the pill opens at its onset, holds open, and is closed once settled", () => {
-  const { open, close, settled } = roundEndingOnsets(4);
-  assert.equal(roundOpen(open - 1, S), 0);
-  assert.ok(roundOpen(open + 120, S) > 0.9, "a back-out is most of the way open halfway through");
-  assert.equal(roundOpen(close, S), 1);
-  assert.ok(roundOpen(close + 125, S) > 0 && roundOpen(close + 125, S) < 1);
-  assert.equal(roundOpen(settled, S), 0);
-  assert.equal(roundOpen(ROUND_IDLE, S), 0);
-});
 
 test("each row pops and counts in at its own onset, in finishing order", () => {
   const { gains, settled } = roundEndingOnsets(4);

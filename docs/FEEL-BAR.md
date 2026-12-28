@@ -16,13 +16,16 @@ Our own tokens, cited throughout for grounding: `Motion.duration` (`flash` 90ms,
 120ms, `notice` 160ms, `shift` 200ms, `travel` 260ms, `reveal` 600ms, `dwell` 1200ms),
 `Motion.spring.land` (damping 21, stiffness 260, ~7% overshoot
 once), `Motion.spring.pickup` (damping 37, stiffness 340, critically damped),
-`Motion.stagger.deal` 42ms, `Hold.land` 175ms, `Reading.notice` 4000ms, `Reading.invite`
+`Motion.stagger.deal` (the deal's mean beat), `Hold.land` 175ms, `Reading.notice` 4000ms, `Reading.invite`
 6000ms — all in `lib/tokens.ts`; a landing's consequences follow the flight's own contact
 frame (`contactMs` of `flightPose` in `components/flightPose.ts`, `landsAt` in
 `components/table/tableTimeline.ts`). The
 grammar C tier table from #101 (hold/shake/aftermath per tier) is assumed read.
 
 ---
+
+The table's own light, dust and shake went with ADR-0024: a frame check below that reads the lamp, its
+flare, a shake's axes or the beaten cards' tilt describes a reference, not this table.
 
 ## Deal
 
@@ -39,9 +42,9 @@ a run of arriving elements should sit inside.
   named duration band, so a design can pick "this card's arrival is a `short3`" instead of
   guessing a number per call site — the exact trap `Motion` in this repo already avoids,
   confirmed against a second system.
-- Frame check: no card in the deal moves before `t = 40ms`; at `t = 40ms + 42ms × n` the
-  n-th card (0-indexed) has just started its own travel, matching `Motion.stagger.deal`
-  (`lib/timeline/dealTimeline.ts`), and no two cards' travel windows are byte-identical in start time.
+- Frame check: no card in the deal moves before the pack is shuffled; the n-th card then sets
+  out at `dealLeaveMs` (`lib/timeline/dealTimeline.ts`), slow, faster and slow again, and no two
+  of the viewer's cards start at the same time.
 
 **2. Casino dealing pace, as a real-product ceiling on how long a deal may take**
 `https://wizardofodds.com/ask-the-wizard/136/` and
@@ -60,8 +63,8 @@ casino product, not an afterthought.
 - What it does that a flat translate-in doesn't: proves pace is a deliberate lever real
   money-facing products tune and advertise, which argues against treating `stagger.deal`
   as a fixed constant nobody revisits.
-- Frame check: the full 13-card deal (`t=0` to its end at `t = 40 + 13×42 + 320 = 906ms`,
-  `dealEndMs` in `lib/timeline/dealTimeline.ts`) completes in under 1 second — nowhere near the
+- Frame check: the full 13-card deal (`t=0` to `dealEndMs` in
+  `lib/timeline/dealTimeline.ts`) completes in under 3 seconds, and at once on a touch — nowhere near the
   ~42.9s/hand pace a real table tolerates, which is the point: our deal can afford to be
   unhurried relative to the casino floor, not raced against it.
 
@@ -173,7 +176,7 @@ repo's own comments already credit it for (`Hold.land`'s doc comment cites Nijma
 Ideas past anything cited above, each a checkable frame property rather than a claim of
 quality:
 
-- At `t = 90ms` (the bomb's hold), the pile's beaten cards (the trick's `beatenPlay`) show a
+- At `t = 90ms` (the bomb's hold), the pile's beaten cards (`roleOf`, components/table/trick.ts) show a
   6px horizontal displacement from rest, and by `t = 90ms + 170ms` that displacement has
   linearly interpolated back to 0px — a number already decided by #764, restated here as
   the frame check the critic should actually run against a capture, not re-decided.
@@ -228,6 +231,9 @@ a bomb can spend — this is the numeric floor for that finding, not a case stud
   sequence exceeds 100ms, and no frame shows a scale, shake, or particle change — a "state
   registering" motion signature, distinguishable in a capture from every other moment in
   this document by having no channel active except position.
+- A pass that stands until the trick ends keeps the key down and red with one line under its
+  word. Nothing on it moves while it stands, and the turns it answers are not called: no sound, no
+  words on the cloth or to a screen reader, no hand coming up.
 
 ## Turn hand-off
 
@@ -429,13 +435,9 @@ moments, each a checkable frame property rather than a claim of quality:
   `Motion.deal.breath` — a single symmetric "breath" (`dealBreath`) so the whole hand's
   arrival reads as one gesture starting before the first card moves.
 - **Card landing.** On the flight's contact frame (`contactMs` of `flightPose`, held to the
-  landing sound by `tests/e2e/landingContact.spec.ts`) the trace's `live`
-  count rises by `16 + 5n` dust and three puffs for `n` cards, and the landed cards' scale
-  departs from 1 by under 3.5% (`landWobble`) and is back at exactly 1 by `LAND_WOBBLE_MS` —
-  held to the contact frame by `tests/e2e/landingContact.spec.ts`. Their shadow
-  does not wobble: from contact it lies at the cards' rest, on the felt and on the cards beneath
-  alike, so the felt places none of their shadow sprites anew through the wobble
-  (`tests/e2e/landingShadowStill.spec.ts`, `tests/ui-rules/cardShadows.test.ts`, #1414).
+  landing sound by `tests/e2e/landingContact.spec.ts`) the landed cards' scale departs from 1 by
+  under 3.5% (`landWobble`) and is back at exactly 1 by `LAND_WOBBLE_MS`, while the table dips and
+  the played suit lights on the cloth (`components/table/useLandingReaction.ts`).
 - **Turn hand-off.** At the single frame nearest the midpoint of a hand-off, the outgoing
   seat's indicator and the incoming seat's indicator never both measure at full opacity —
   their combined opacity at that frame stays under a named ceiling (e.g. 140%) — so the

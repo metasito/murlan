@@ -46,7 +46,7 @@ const CHOOSING: GameState = state({
   ...STATE,
   players: [
     { id: 'player_0', name: 'Ana', hand: [{ id: '4_clubs', suit: 'clubs', rank: '4', isJoker: false }], type: 'human' },
-    { id: 'player_1', name: 'Luan', hand: [{ id: '6_clubs', suit: 'clubs', rank: '6', isJoker: false }], type: 'bot' },
+    { id: 'player_1', name: 'Luan', hand: [{ id: '6_clubs', suit: 'clubs', rank: '6', isJoker: false }, { id: '2_clubs', suit: 'clubs', rank: '2', isJoker: false }], type: 'bot' },
   ],
   exchangePhase: { kind: 'open', winnerIdx: 1, loserIdx: 0, cardFromLoser: { id: '2_clubs', suit: 'clubs', rank: '2', isJoker: false } },
 });

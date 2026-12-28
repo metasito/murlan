@@ -1,7 +1,7 @@
 const path = require("path");
 
 // Native release bundles keep Metro's default: no CI job runs one end to end.
-require("./scripts/metro/webExport").configureExport(process.argv, process.env, console.warn);
+const WEB_EXPORT = require("./scripts/metro/webExport").configureExport(process.argv, process.env, console.warn);
 
 const { getDefaultConfig } = require("expo/metro-config");
 
@@ -15,6 +15,9 @@ const config = getDefaultConfig(__dirname);
 const ICON_SUBSETS = {
   Ionicons: path.resolve(__dirname, "assets/fonts/Ionicons.subset.ttf"),
 };
+// On web, the names and code points of the same few dozen in place of the 30 KB map of all of them.
+const IONICONS_MAP = path.join("glyphmaps", "Ionicons.json");
+const IONICONS_MAP_SUBSET = path.resolve(__dirname, "scripts", "metro", "ionicons.glyphs.json");
 config.resolver.assetExts.push("flac");
 
 // zod re-exports every locale it has as `z.locales`, and Metro does not tree-shake, so all of them
@@ -50,6 +53,45 @@ const BOTTOM_TABS = path.join(ROUTER_BUILD, "react-navigation", "bottom-tabs", "
 const TAB_BAR_HEIGHT = path.join(ROUTER_BUILD, "react-navigation", "bottom-tabs", "utils", "BottomTabBarHeightContext.js");
 const RNW_DIST = path.join(path.dirname(require.resolve("react-native-web/package.json")), "dist") + path.sep;
 const RNW_COMMONJS = RNW_DIST + "cjs" + path.sep;
+// The router asks for react-native as CommonJS, so all of react-native-web shipped, about 40 KB gzipped of it
+// components nothing draws and a second animation library (tests/tooling/webBundleStubs.test.ts).
+const RNW_UNUSED = [
+  "Button", "CheckBox", "FlatList", "ImageBackground", "PanResponder", "Picker", "ProgressBar", "RefreshControl", "SectionList",
+  "Switch", "Touchable", "TouchableHighlight", "TouchableNativeFeedback", "TouchableOpacity", "TouchableWithoutFeedback", "VirtualizedList",
+];
+const RNW_STAND_INS = new Map([
+  [path.join(RNW_DIST, "exports", "Animated", "index.js"), path.resolve(__dirname, "scripts", "metro", "rnwStillAnimated.js")],
+  ...RNW_UNUSED.map((name) => [path.join(RNW_DIST, "exports", name, "index.js"), path.resolve(__dirname, "scripts", "metro", "rnwLeftOut.js")]),
+]);
+
+// The router wraps the app in a provider for `<Head>`, which the app draws none of (tests/tooling/webBundleStubs.test.ts).
+const ROUTER_HEAD = path.join(ROUTER_BUILD, "head", "index.js");
+const ROUTER_HEAD_PROVIDER = path.resolve(__dirname, "scripts", "metro", "routerHead.js");
+
+// Every language ships in the app and on the server; a web page downloads the one its player chose. Named here
+// because Node needs the import's `.ts`, and Metro looks for no `.web.ts` behind one.
+const CATALOGS = path.resolve(__dirname, "shared", "catalogs.ts");
+const CATALOGS_ON_DEMAND = path.resolve(__dirname, "shared", "catalogs.web.ts");
+
+// The same `.ts` trap: lib/i18n.ts names deviceLocale.ts for Node, and a web
+// page reads its languages from the navigator rather than shipping
+// expo-localization in the first load to be told them.
+const DEVICE_LOCALE = path.resolve(__dirname, "lib", "device", "deviceLocale.ts");
+const DEVICE_LOCALE_WEB = path.resolve(__dirname, "lib", "device", "deviceLocale.web.ts");
+
+if (WEB_EXPORT) {
+  // Metro's own parameter names are one letter's meaning in the modules it renames and another's in the rest: left
+  // to the minifier, all read alike, and gzip packs both loads some 4% smaller.
+  config.transformer.unstable_disableNormalizePseudoGlobals = true;
+  config.transformer.minifierPath = require.resolve("./scripts/metro/minify");
+  // Every browser the page serves reads ES2020, and the page says it is UTF-8; terser otherwise writes for ES5, and Metro has it escape every accent.
+  const { minifierConfig } = config.transformer;
+  config.transformer.minifierConfig = { ...minifierConfig, ecma: 2020, output: { ...minifierConfig.output, ascii_only: false }, compress: { ...minifierConfig.compress, passes: 3 } };
+}
+
+// Opened by a development or an e2e build alone (lib/captureRoute.ts), and in the table's file with all its states.
+const CAPTURE_HARNESS = path.resolve(__dirname, "components", "CaptureHarness.tsx");
+const E2E_BUILD = process.env.EXPO_PUBLIC_E2E_FAST === "1";
 
 const defaultResolve = config.resolver.resolveRequest;
 
@@ -59,11 +101,17 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   const resolved = (defaultResolve ?? context.resolveRequest)(context, moduleName, platform);
   if (resolved.type !== "sourceFile") return resolved;
   if (resolved.filePath.startsWith(ZOD_LOCALES) || ZOD_UNUSED.some((f) => resolved.filePath.startsWith(f))) return { type: "empty" };
+  if (platform === "web" && resolved.filePath === CATALOGS) return { type: "sourceFile", filePath: CATALOGS_ON_DEMAND };
+  if (platform === "web" && resolved.filePath === DEVICE_LOCALE) return { type: "sourceFile", filePath: DEVICE_LOCALE_WEB };
   if (platform === "web" && resolved.filePath === ROUTER_TABS) return { type: "empty" };
   if (platform === "web" && resolved.filePath === BOTTOM_TABS) return { type: "sourceFile", filePath: TAB_BAR_HEIGHT };
-  if (platform === "web" && resolved.filePath.startsWith(RNW_COMMONJS)) {
-    return { type: "sourceFile", filePath: RNW_DIST + resolved.filePath.slice(RNW_COMMONJS.length) };
+  if (platform === "web" && resolved.filePath === ROUTER_HEAD) return { type: "sourceFile", filePath: ROUTER_HEAD_PROVIDER };
+  if (platform === "web" && resolved.filePath.endsWith(path.sep + IONICONS_MAP)) return { type: "sourceFile", filePath: IONICONS_MAP_SUBSET };
+  if (platform === "web" && resolved.filePath.startsWith(RNW_DIST)) {
+    const module = resolved.filePath.startsWith(RNW_COMMONJS) ? RNW_DIST + resolved.filePath.slice(RNW_COMMONJS.length) : resolved.filePath;
+    return { type: "sourceFile", filePath: RNW_STAND_INS.get(module) ?? module };
   }
+  if (platform === "web" && !context.dev && !E2E_BUILD && resolved.filePath === CAPTURE_HARNESS) return { type: "empty" };
   if (!context.dev && resolved.filePath.endsWith(path.sep + WORKLETS_CHECK)) return { type: "sourceFile", filePath: WORKLETS_CHECK_PASSES };
   return { ...resolved, filePath: zodAsModule(resolved.filePath) };
 };

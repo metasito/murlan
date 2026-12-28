@@ -1,4 +1,4 @@
-// `sendMove` is the one test-side map from a `Move` to its socket intent: a driver that spells the
+// `moveIntent` is the one test-side map from a `Move` to its socket intent: a driver that spells the
 // events out itself drifts from it the first time a move's payload changes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,9 +8,9 @@ import { blankComments } from "../helpers/sourceScan.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 const MOVE_EVENT = /["'`]game:(?:play|pass|exchange_give_card)["'`]/g;
-const HOME = "tests/helpers/client.ts";
+const HOME = "tests/helpers/moveIntent.ts";
 
-function outsideSendMove(): string[] {
+function outsideMoveIntent(): string[] {
   const hits: string[] = [];
   for (const dir of ["tests/helpers", "tests/soak"]) {
     for (const f of readdirSync(path.join(repoRoot, dir), { recursive: true, encoding: "utf8" })) {
@@ -20,7 +20,7 @@ function outsideSendMove(): string[] {
       let start = -1;
       let end = -1;
       if (rel === HOME) {
-        start = code.indexOf("export function sendMove(");
+        start = code.indexOf("export function moveIntent(");
         end = code.indexOf("\n}\n", start);
       }
       for (const m of code.matchAll(MOVE_EVENT)) {
@@ -32,14 +32,14 @@ function outsideSendMove(): string[] {
   return hits;
 }
 
-test("sendMove is where a move becomes its event", () => {
+test("moveIntent is where a move becomes its event", () => {
   const home = readFileSync(path.join(repoRoot, HOME), "utf8");
-  const body = home.slice(home.indexOf("export function sendMove("));
+  const body = home.slice(home.indexOf("export function moveIntent("));
   for (const event of ["game:play", "game:pass", "game:exchange_give_card"]) {
-    assert.ok(body.slice(0, body.indexOf("\n}\n")).includes(`"${event}"`), `sendMove no longer sends ${event}`);
+    assert.ok(body.slice(0, body.indexOf("\n}\n")).includes(`"${event}"`), `moveIntent no longer sends ${event}`);
   }
 });
 
-test("no helper or soak driver spells a move event outside sendMove", () => {
-  assert.deepEqual(outsideSendMove(), [], "send the Move through sendMove instead");
+test("no helper or soak driver spells a move event outside moveIntent", () => {
+  assert.deepEqual(outsideMoveIntent(), [], "name the Move through moveIntent instead");
 });

@@ -126,6 +126,25 @@ describe('a refused spectate', () => {
     await unmount();
   });
 
+  it('says so when the table fails the ask in its answer alone, first asked or asked again', async () => {
+    const failed = { surface: 'lobby', payload: { code: 'SERVER_ERROR' } };
+    const answer = () => act(async () => live.acks.at(-1)!.answer({ ok: false, code: 'SERVER_ERROR' }));
+
+    const first = await mountProvider();
+    await act(async () => void first.result.current.spectateRoom('ABCDEF'));
+    expect(first.result.current.isSpectator).toBe(true);
+    await answer();
+    expect(first.result.current.error).toMatchObject(failed);
+    expect(first.result.current.isSpectator).toBe(false);
+    await first.unmount();
+
+    const again = await watching();
+    await reconnect();
+    await answer();
+    expect(again.result.current).toMatchObject({ hasGame: false, isSpectator: false, error: failed });
+    await again.unmount();
+  });
+
   it('is not asked for again once the table is left, or a seat is taken', async () => {
     for (const end of ['leaveRoom', 'joinRoom'] as const) {
       const { result, unmount } = await watching();

@@ -8,7 +8,6 @@ public final class MurlanOrientationModule: Module {
     Name("MurlanOrientation")
 
     AsyncFunction("holdLandscape") { LandscapeHold.shared.request() }.runOnQueue(.main)
-    AsyncFunction("release") { LandscapeHold.shared.release() }.runOnQueue(.main)
     AsyncFunction("snapshot") { () -> [String: Any] in LandscapeHold.shared.snapshot() }.runOnQueue(.main)
   }
 }
@@ -42,10 +41,6 @@ final class LandscapeHold {
         }
       }
     }
-  }
-
-  func release() {
-    held = false
   }
 
   // expo-screen-orientation's delegate answers with the key window's root mask, and with no

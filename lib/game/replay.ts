@@ -35,7 +35,7 @@ export interface ReplayDto {
   moves: ReplayMove[];
   /**
    * The record the first move followed: the deal, or the giveback after it, which the log does not
-   * hold. Null on a row written before it was stored, which reads as the deal.
+   * hold. Null where no opening was recorded, which reads as the deal.
    */
   opening: LastMove | null;
   /** Engine player ids in finishing order, as the round ended. */
@@ -68,6 +68,9 @@ export const REPLAY_RETENTION_DAYS = 14;
  * game rule: past it the log is dropped and no replay is written.
  */
 export const MAX_REPLAY_MOVES = 1000;
+
+/** A play lying on the table, and the seat it came from. */
+export interface Laid { combo: Combination; by: number }
 
 /** Table seats carry a count instead of a hand, the shape the server sanitises to. */
 type ReplayPlayer = Player & { handCount: number };
@@ -104,16 +107,17 @@ function openingCounts(replay: ReplayDto): number[] {
 /**
  * The table state after move `index`. `-1` is the opening position; anything
  * outside the log is clamped to one of the two ends rather than throwing,
- * because the scrubber driving it is a user input.
+ * because the scrubber driving it is a user input. `trick` is every play of the trick then on the
+ * table, the newest last: a table that jumped here has not seen them.
  */
-export function replayStateAt(replay: ReplayDto, index: number): GameState {
+export function replayStateAt(replay: ReplayDto, index: number): GameState & { trick: readonly Laid[] } {
   const last = replay.moves.length - 1;
   const at = Math.max(-1, Math.min(index, last));
   const counts = at < 0 ? openingCounts(replay) : replay.moves[at].handCounts;
 
   // The newest play at or before `at`, cleared once the trick closed under it
   // — otherwise the next lead is drawn on top of a dead play.
-  let pile: GameState["lastPlayedCombination"] = null;
+  let trick: Laid[] = [];
   let pileSeat = -1;
   let passes = 0;
   const opening: LastMove = replay.opening ?? { seq: 0, kind: "deal" };
@@ -123,7 +127,7 @@ export function replayStateAt(replay: ReplayDto, index: number): GameState {
     const move = replay.moves[i];
     if (move.combo) {
       for (const card of move.combo.cards) playedRanks[getRankStrength(card.rank)] += 1;
-      pile = move.combo;
+      trick.push({ combo: move.combo, by: move.seat });
       pileSeat = move.seat;
       passes = 0;
       lastMove = { seq: opening.seq + i + 1, kind: "play", seat: move.seat };
@@ -132,10 +136,10 @@ export function replayStateAt(replay: ReplayDto, index: number): GameState {
     passes += 1;
     const active = move.handCounts.filter((n) => n > 0).length;
     const lastPlayerStillActive = pileSeat >= 0 && (move.handCounts[pileSeat] ?? 0) > 0;
-    const closedTrick = !!pile && passes >= passesToCloseTrick(active, lastPlayerStillActive);
+    const closedTrick = trick.length > 0 && passes >= passesToCloseTrick(active, lastPlayerStillActive);
     if (closedTrick) {
       // As the engine does: the closing pass leaves `lastPlayedBy` naming the trick's winner.
-      pile = null;
+      trick = [];
       passes = 0;
     }
     lastMove = { seq: opening.seq + i + 1, kind: "pass", seat: move.seat, closedTrick };
@@ -151,10 +155,11 @@ export function replayStateAt(replay: ReplayDto, index: number): GameState {
   }));
 
   return {
+    trick,
     players,
     // Whoever moved next, so the table highlights the seat about to act.
     currentTurnIndex: replay.moves[at + 1]?.seat ?? replay.moves[at]?.seat ?? 0,
-    lastPlayedCombination: pile,
+    lastPlayedCombination: trick.at(-1)?.combo ?? null,
     lastPlayedBy: pileSeat,
     passCount: 0,
     gameMode: replay.gameMode,

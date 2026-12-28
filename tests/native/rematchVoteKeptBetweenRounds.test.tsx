@@ -2,6 +2,7 @@
 // reclaimed seat re-broadcasts the table and sends no tally), so the client keeps it too.
 import { describe, it, expect } from '@jest/globals';
 import { renderAppHook } from './harness/renderApp';
+import { nextSeq } from './harness/wire';
 
 import type { WireGameState } from '@/shared/protocol';
 import { useOnlineMatch } from '@/context/onlineGameHooks';
@@ -22,6 +23,7 @@ const table = (roundOver: boolean): WireGameState => ({
   openingCard: null,
   playedRanks: aThreePlayed(),
   lastMove: { seq: 0, kind: 'deal' },
+  roomId: 'R1', epoch: 1, seq: nextSeq(),
   turn: '0',
   viewerSeatIndex: 0,
   turnRemainingMs: 30_000,

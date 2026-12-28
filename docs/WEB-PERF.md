@@ -60,8 +60,6 @@ its own, so neither the census nor the trace runs inside `round-4x`.
 A production export carries no `murlanTrace`, so under `PERF_URL` the render counter's own check
 (the planted loop) skips.
 
-and under `PERF_SKIA=1` two more, `idle-dpr3` and `turn-dpr3` (§ The Skia felt at 3x).
-
 `deal` records for three seconds from the click that starts the game, which is
 the burst worth measuring: every card in the hand animates in at once. `idle`
 records a settled table as the control — the difference between the two is the
@@ -104,18 +102,14 @@ refuses to publish a number unless the hand's order actually changed.
 | `domNodes` | elements in the document |
 | `taskMsPerS`, `scriptMsPerS` | main-thread and script milliseconds a second, CDP's `Performance.getMetrics` `TaskDuration` and `ScriptDuration` |
 | `styleMsPerS`, `layoutMsPerS` | of `taskMsPerS`, style recalculation and layout, `RecalcStyleDuration` and `LayoutDuration`; what is left of the task time is paint, compositing, garbage collection and the rest, which these metrics do not split |
-| `feltFps`, `particlesFps` | `PERF_SKIA` only: frames a second the Skia felt's and the motes' canvas drew in (`tests/e2e/helpers/renderCounters.ts`) |
-| `cardStylesPerS` | `PERF_SKIA` only: style writes a second inside cards' own views |
-| `felts` | `PERF_SKIA` only: which felt the trace saw draw through the window |
-| `feltKs` | `PERF_SKIA` only: the k the Skia felt reported drawing at through the window (`feltK` in `lib/e2eTrace.ts`) |
 | `load` | the one-minute load average when the line was printed (rule 51) |
 
 `turn-4x` is the 2.5 s after the viewer's seeded lead on the `idle-4x` table: the throw, its
-landing, the lamp's glide to the next seat and the bots behind it.
+landing and the bots behind it.
 
-`PERF_SKIA=1 npm run perf:web` records the Skia felt instead of the fallback. This browser draws
-WebGL on SwiftShader, where the table keeps its fallback felt (`drawsOnGpu`,
-`components/table/drawsOnGpu.ts`), and only an e2e build lets a spec ask for Skia anyway, so this
+**The Skia felt is gone since ADR-0024, and `PERF_SKIA` and its cases with it**; what
+follows describes the figures recorded before it. `PERF_SKIA=1 npm run perf:web` recorded the Skia felt
+instead of the fallback. This browser draws WebGL on SwiftShader, where the table kept its fallback felt, and only an e2e build lets a spec ask for Skia anyway, so this
 mode runs against the e2e build, never `PERF_URL`, and fails a window whose trace saw any felt but
 Skia's. It records at device pixel ratio 1: at 3 SwiftShader draws the Skia table at about four
 frames a second, under every window's floor, and `drag` holds a floor of its own at 1
@@ -167,7 +161,7 @@ remaining 632 (64%) is paint, layerization and compositing, garbage collection a
 `Performance.getMetrics` does not split (a trace does: § What a round's time is spent on). `turn-4x` splits 406 script, 176 style, 9 layout and 402
 the rest; the settled `idle-4x` 136, 165, 2 and 517. So the round is not mostly script, and moving
 JavaScript off the interaction path would reach about a quarter of it; style and the unsplit
-paint and compositing share are the larger part. At rest the research case `bisect` says which
+paint and compositing share are the larger part. At rest the research case `bisect`, gone with the ambient groups, said which
 ambient group pays: in this run, switching the gloss's animations off alone (330 elements) took a
 settled 1x table's main thread from 141 to 2 ms a second.
 
@@ -225,7 +219,7 @@ These rounds predate #2192, whose held hands replaced the fans and their gloss w
 transforms. Its 162 transformed elements are not compositor layers. A census takes 58 to 75 ms of
 the page at 4x.
 
-**Which suspect owns how much.** `PERF_HIDE=<suspect>` hides one suspect with `display: none` in
+**Which suspect owns how much.** `PERF_HIDE=<suspect>` (`fans` or `control`; the gloss and the motes are gone) hides one suspect with `display: none` in
 every other 10 s window of `round-4x`, so both kinds of window share one round and one machine
 load, and prints `round-4x-ablation`. `PERF_HIDE=control` hides nothing and reads the design's own
 bias. The first window is always a hidden one and holds the deal. `display: none` takes away the
@@ -304,6 +298,13 @@ settled tables above sit at 1,020 to 1,363.
 - **First load:** 957.2 KB of gzipped JS in three files (Metro's runtime, a 1.5 KB common chunk, the
   entry; 951.1 KB when it was one file, before main's #2236), against `bundle-budget.mjs`'s 965 KB (7.8 KB
   headroom); deferred JS 159.9 KB in five files. § Zod in the client has what moved it.
+  With Italian and Albanian downloaded when chosen (`shared/catalogs.web.ts`), 916.9 KB against 951.4 KB
+  for the tree before it, and the ceiling 930 KB; whoever plays in one of the two downloads 19 KB more.
+  The accessibility/saves/fair-bots group then measured 932.0 KB, and the ceiling rose to 945 KB
+  with it (`scripts/bundle-budget.mjs` says why).
+  On `05ef2fff`, 946.6 KB. Then 917.0 KB, a step at a time: zod's functions named one by one 945.5, the icon
+  names the app draws 937.5, react-native-web's lists out 921.6, the router's `<Head>` out 917.0. What the web
+  leaves out is in `metro.config.js`, and `tests/tooling/webBundleStubs.test.ts` holds that nothing uses it.
 - **`asyncRoutes` (`app.json`):** an export of the same tree with it on loads 868.0 KB first, 99.6 KB
   (10%) less, and the switch is the whole app's, not one group's. Of the saving, the `(online)`
   group's own route chunks are 48 to 65 KB (37.5 KB for friends, history, leaderboard, quickmatch,
@@ -319,6 +320,26 @@ settled tables above sit at 1,020 to 1,363.
   server's projection, not bytes read off a socket; `game-state-bytes` reads the socket only on the
   settled online table. The one frame #2198 saw on a settled two-seat table,
   1,697 bytes, falls inside that range.
+- **What a press waits for** (`0e5d0d80` and after, 4x CPU, 874x402 at DPR 2, a real touch, fresh pages
+  alternated old and new, 8 to 12 a side, medians; no GPU, so builds are ranked and no phone is claimed):
+  - The bots room's own screen, laid over home's copy of it once the camera is in, was one task of 163 ms;
+    pushed in a transition it is made in slices and the longest is 67 ms, the screen there 49 ms later under
+    a picture that does not change.
+  - The table's one commit fell from 172 ms to 149 (162 to 139 and 159 to 135 in two series alone) once react-native-web's `Image` no
+    longer drew each picture three times (`patches/`), while the room still stands.
+  - Not kept, though Start's own press fell from 65 ms to 22: setting the match up in a transition. React may commit
+    the later push of `/game` first, and a table that finds no match goes home.
+  - Not kept, inside the spread: laying the table out while the room stands (137 to 135), fetching the wake lock at
+    idle time (139 to 138), starting the music a second later (131 to 134). Baking the particle sheet a second later
+    read 131 to 116 and is not done here.
+  - The table's Play press is about 120 ms with no single hog: two renders of the table (44 and 27 ms) and
+    their commits (18 and 15). About a fifth would go by working the throw out during the render (`usePileFlight`); not tried.
+  - A particle canvas a quarter of the table's size takes 25% off main-thread paint (732 to 547 ms over a
+    thrown card, 887 to 671 over a bomb) and nothing off the longest task or the late frames: left whole.
+- **Ten bot matches started and left, forced GC:** each left another home mounted, so elements in the page went
+  479 to 2,580, listeners 434 to 2,003 and the heap 14.7 to 38.9 MB. With the way out going back to the home
+  that is there, and one element kept a prefetched picture, they stand still from the first match on (480, 527),
+  and what the heap gains after it (21.0 to 25.3 MB, slowing) is compiled code.
 
 The table before this re-recording (`12aae41c`, 2026-11-03, a Linux container at load average 8 to
 12) read: deal 53.9fps, idle 49.8, drag 60.0, online-idle 47.0, idle-4x 50.9, round-4x 27.2fps
@@ -351,7 +372,7 @@ Two things worth carrying forward:
 ### The Skia felt
 
 `PERF_SKIA=1` against an e2e build where the felt redraws once its light has moved half a design point
-(`FELT_STEP`, `components/table/lampRig.ts`), 874x402, DPR 1, motion on, 2026-11-07, the median of three runs at
+(`FELT_STEP`, `lampRig.ts`), 874x402, DPR 1, motion on, 2026-11-07, the median of three runs at
 load average 1.2 to 4.2. SwiftShader draws the felt on the CPU, so read these against each other and
 against a run of another build on the same machine, never as a phone's. They are not comparable with
 the baseline above: a different build, felt and pixel ratio, and the counters and trace running.
@@ -372,8 +393,8 @@ every second.
 
 `records the Skia felt past its cap` runs under `PERF_SKIA=1` alone, at device pixel ratio 3 and
 874x402, unthrottled, on the seeded table of `idle-4x`. The case reads the k the Skia felt itself
-draws at (`dpr · min(sx, sy)` in `components/table/feltCanvas.tsx`, reported to the trace as
-`feltK`) and fails unless it passes `FELT_K_CAP` (2.5, `components/table/feltShader.ts`); it
+draws at (`dpr · min(sx, sy)` in the felt's canvas, reported to the trace as
+`feltK`) and fails unless it passes `FELT_K_CAP` (2.5); it
 confirms the lead left the hand before the turn window and checks the hand counts after. It prints
 `idle-dpr3`, the seeded table at rest, and `turn-dpr3`, the 2.5 s after the seeded lead. **SwiftShader rasterises on the CPU: these figures compare runs of
 this case with each other, never with a phone's GPU.** Three runs of `6f60f0fc` plus this case,
@@ -464,7 +485,7 @@ times against the zod-slimmed baseline:
 
 With `asyncRoutes` off, granular finds nothing to split (it cuts at async boundaries) and only moves
 Metro's 10 KB runtime out of the entry. With it on, the first load falls to 289 KB and the deferred JS
-rises to 886.6 KB in 94 files, 642 KB over `DEFERRED_BUDGET_BYTES`; `web.output: "single"` writes no
+rises to 886.6 KB in 94 files, 642 KB over the 250,000 bytes `DEFERRED_BUDGET_BYTES` then allowed; `web.output: "single"` writes no
 route manifest, so `index.html` preloads none of the chunks home needs. Runs ranged 1.4 to 3.3 s in
 every arm, FCP and LCP did not move (LCP is 2.98 to 3.02 s in all three), and the medians differ by less
 than a run's own spread. The audit's TBT 2.1-2.7 s to 1.14 s was not reproduced. Reverted; revisit only
@@ -477,11 +498,80 @@ Each was a suspected cost with no number. Production export of `867c7e84`, 4x CP
 | Candidate | Probe | Measured | Verdict |
 |---|---|---|---|
 | Reanimated `insertRule` | `PERF_URL=http://127.0.0.1:<port> npx playwright test --config tests/e2e/playwright.perf.config.ts -g insertRule --workers=1` against a production export (`node scripts/e2e-server.mjs --play`); counts only inserts into the `ReanimatedCSSStyleTag` sheet, and fails if no `@keyframes` reached it | 485 inserts, all `@keyframes`, each name once, 455 deletes, 14.7 ms/s of insertRule's own time (~9 ms each at 4x), 1.5% of the round's ~990 ms/s; an earlier run counting every sheet read 14.2 and 15.7 ms/s, so the time sits in Reanimated's sheet. A `replaceSync` or `textContent` write would not be seen | no change |
-| Audio decode | `ffprobe -v error -show_entries stream=channels,sample_rate:format=duration -of csv=p=0 <file>` over `assets/sounds/*.mp3` and `assets/music/native/*.flac`, then seconds x 48,000 x channels x 4 bytes (float32): an arithmetic bound, not a device reading | effects 18.6 s mono, 3.6 MB; each music loop 27.4 s stereo, 10.5 MB; `RESIDENT_TRACKS` = 2 (`lib/device/audioEngine.ts:14`) keeps two, 21.0 MB; 24.6 MB in all | follow-up #2253: over the 20 MB line on paper, unmeasured on a device |
-| Particle buffers | none yet: native only; the device probe is #2255 | `PARTICLE_BUDGET` = 200 (`components/table/particles.ts:34`) slots in each of the three buffers (`components/table/particleLayer.tsx:204`, `:211`, `:217`): 3 x 200 = 600 callbacks each time the buffers are filled; how often that is on a device is what #2255 measures | undecided: #2255 |
+| Audio decode | `ffprobe -v error -show_entries stream=channels,sample_rate:format=duration -of csv=p=0 <file>` over `assets/sounds/*.mp3` and `assets/music/native/*.flac`, then seconds x 48,000 x channels x 4 bytes (float32): an arithmetic bound, not a device reading | effects 26.0 s mono, 5.0 MB; the music loops 40 s and 60 s stereo, 15.4 and 23.0 MB; the engines keep only the one that plays, so 20.4 MB resting on the menu, 28.0 MB at the table and 43.4 MB while the two cross | follow-up #2253: over the 20 MB line on paper, unmeasured on a device |
+| Particle buffers | none needed | gone: the app draws no canvas, each piece being a view of its own (`components/table/particleLayer.tsx`, ADR-0024) | gone |
 | Online `safeParse` | `node --test tests/server/gameStateParseCost.test.ts` | p50 7 to 9 us, p95 12 to 18 us a `game:state` frame at full speed | no change |
-| Persisted envelope | `node --test tests/server/envelopeBytes.test.ts`, the envelope as `JSON.stringify`, not the stored jsonb row | p50 7.3 KB, p95 9.7 KB, largest 11.0 KB over 2,667 moves of three matches; the move log (at most 9.5 KB, 99 moves) restarts each deal, so the row does not grow with the match | no change |
+| Persisted envelope | `node --test tests/server/envelopeBytes.test.ts`, the envelope as `JSON.stringify`, not the stored jsonb row | p50 2.6 KB, p95 3.3 KB, largest 3.8 KB over 3,048 moves of three matches, and a round's writes together a mean of 201 KB (276 KB at the longest, 99 moves): every move rewrites the envelope, so the cumulative bytes are the write cost. With cards stored whole and replay moves as objects the same probe read p50 7.3 KB, largest 11.0 KB, a mean of 572 KB a round | compacted; the budget is asserted in the probe |
 | Orientation relock | `npx jest tests/native/orientationFirstRender.test.tsx` | no relock in landscape: 3 s of fake time, one lock | no change |
+
+## What a load with nothing cached waits for
+
+`9a43fe81`, then with the sound effects fetched one at a time (`lib/device/audioEngine.web.ts`), then with
+each sharp picture also waiting for the small ones (`lib/sharp.ts`). Signed out, Italian, the tutorial
+seen, 874 × 402 at DPR 3, 4x CPU, 1.6 Mbps, 150 ms latency, from a local server on a 4-core Linux VM;
+medians of three alternated loads. Seconds from navigation:
+
+| | `9a43fe81` | Effects in turn | Sharp pictures last |
+| --- | --- | --- | --- |
+| Home stands, HTTP/2 | 6.46, in English | 5.86, in Italian | 5.86, in Italian |
+| Home is in Italian, HTTP/2 | 7.84 | 5.86 | 5.86 |
+| Home's small pictures are in, HTTP/2 | 11.55 | 10.57 | 7.94 |
+| Its sharp ones are in, HTTP/2 | 12.81 | 11.84 | 12.40 |
+| The effects are in, HTTP/2 | 12.56 | 15.34 | 14.71 |
+| Home is in Italian, HTTP/1.1 | 9.12 | 5.85 | 5.89 |
+| Home's small pictures are in, HTTP/1.1 | 8.73 | 7.45 | 7.51 |
+
+All at once, the 32 effects held the catalog past the 800 ms `lib/i18n.ts` gives it. Largest contentful
+paint moves by 1.9 s between runs of one build over HTTP/1.1, so it decides nothing here. The page's load
+event, which waits for the entry bundle, is at 4.8 s. Gained nothing: `fetchPriority = "low"` on the sharp copies
+(over HTTP/1.1, the only one tried), and a near-lossless logo 60 KB smaller.
+
+`fetchpriority="high"` on the opening's word in `public/index.html` gained nothing and is not there (2026-12-28,
+seven alternated loads of each, the conditions above, medians). The word is painted at 1.28 s with it and
+1.33 without over HTTP/2, single loads running from 1.21 to 1.36, and at 1.28 and 1.26 over HTTP/1.1, from 1.12 to 1.37. The entry
+bundle is in at 3.82 s either way. The local server does not order its answers by priority; a host that does
+may differ.
+
+### The opening over the same line
+
+The film plays on every start and home's pictures load behind it (`components/OpeningFilm.tsx`). The
+finished logo stands until they are in, for `Hold.logo` at the most. The table is its own chunk
+(`components/tableChunk.ts`), and what nobody has opened yet is fetched once the opening is over
+(`lib/chunk.ts`). HTTP/2, the conditions above, three alternated loads, medians in seconds:
+
+| | Before the film always played | With it | And the table in its own chunk |
+| --- | --- | --- | --- |
+| The film starts | skipped | 6.47 | 5.72 |
+| Home is handed over | 6.98, its main card empty | 8.40 | 8.11 |
+
+On a fast line home is handed over at 2.2 s. The sharp cloth of a table is fetched for the room in front
+alone: what follows home's arrival went from 3,067 to 2,376 KB.
+
+The first load is 750 KB gzipped, from 917; the deferred scripts are 393 KB, from 226.
+
+Joined with the redesign's table and rooms, five alternated loads of each on one busy machine, medians in seconds:
+
+| | `6022b8acb` | Joined |
+| --- | --- | --- |
+| The page's load event | 4.38 | 4.16 |
+| The film starts | 6.08 | 5.83 |
+| Home is handed over | 8.43 | 8.10 |
+| The film is gone | 9.83 | 9.52 |
+
+The first load is 710 KB there and the deferred scripts are 407 KB: one naming order in every module
+(`scripts/metro/minify.js`) took 27 KB off the one and 19 KB off the other, and worklet hashes of four
+digits took 4 KB more off each.
+
+### What a repeat visit waits for
+
+The service worker (ADR-0030) against the same build without one: 874 × 402 at DPR 3, 4x CPU, 150 ms added to
+each request that reaches the server and no limit on its bytes, seven alternated visits each, medians in
+seconds, two runs on a machine other work was sharing: read the gap, not the times. Both make the same 5 requests, 2.3 KB.
+
+| | Without | With |
+| --- | --- | --- |
+| The page's load event | 1.93, 1.83 | 1.44, 1.65 |
+| The film starts | 5.53, 7.12 | 4.12, 4.83 |
 
 ## The gate: `skiaPerf.spec.ts`
 

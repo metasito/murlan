@@ -47,6 +47,9 @@ export function getBotPersonality(id: string | undefined): BotPersonality {
   return (id && BY_ID.get(id)) || BY_ID.get(DEFAULT_BOT_PERSONALITY)!;
 }
 
+/** Who comes to the empty places, and how they play. */
+export const botIntro = (id: BotPersonalityId, blurb: string): string => `${getBotPersonality(id).name}: ${blurb[0].toLowerCase()}${blurb.slice(1)}`;
+
 /** The one-line play-style description shown next to the name when picking. */
 export function botBlurbKey(id: BotPersonalityId): TranslationKey {
   return `bot.${id}Blurb` as TranslationKey;

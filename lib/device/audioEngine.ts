@@ -6,14 +6,14 @@ import { localFiles } from "./assetFiles";
 import { SOUNDS, SOUND_FILES, type SoundFile, type SoundId } from "./soundAssets";
 import { TRACKS, type TrackId } from "./musicTracks";
 import {
-  BUSES, LATE_MS, MUSIC_CROSSFADE_MS, TRIM_TAU_S, cueStart, effectOf, fadeOut, fadeIn, fadeToSilence, msFromHit, rampTo, voiced,
-  type AudioState, type Bus, type Effect, type EngineStats, type PlayOptions,
+  BUSES, EffectCache, MASTER_GAIN, SentVoices, LATE_MS, MUSIC_CROSSFADE_MS, TRACK_GAIN, TRIM_TAU_S, cueStart, effectOf, fadeOut, fadeIn, msFromHit, rampTo, takeOf, voiced,
+  type AudioState, type Bus, type EngineStats, type PlayOptions,
 } from "./audioShared";
 
 const SAMPLE_RATE = 48000;
-const RESIDENT_TRACKS = 2;
 const LEAD_TTL_MS = 1000;
 const NUDGE_MS = 2000;
+const RELEASE_MARGIN_MS = 20;
 const WATCHDOG_MS = 500;
 const WATCHDOG_MIN_ADVANCE_S = 0.25;
 const FILES = Object.keys(SOUND_FILES) as SoundFile[];
@@ -44,15 +44,18 @@ let listening = false;
 let lastNudge = -Infinity;
 let deck: Deck | null = null;
 let wanted: TrackId | null = null;
-let retired: Voice[] = [];
+let retired: Deck[] = [];
+let releasing: ReturnType<typeof setTimeout> | undefined;
 let voices: Voice[] = [];
 let lead = { ms: 0, lateMs: LATE_MS, at: -Infinity };
 const trims: Record<Bus, number> = { sfx: 1, sting: 1, music: 1 };
-const effects = new Map<SoundFile, Effect<AudioBuffer>>();
+const effects = new EffectCache<AudioBuffer>();
+const effectUris = new Map<SoundFile, string>();
+const reloading = new Set<SoundFile>();
 const trackUris = new Map<TrackId, string>();
 const tracks = new Map<TrackId, AudioBuffer>();
 const decoding = new Map<TrackId, Promise<void>>();
-const lastVoice = new Map<SoundId, AudioBufferSourceNode>();
+let sent = new SentVoices<Voice>();
 const stats = { plays: 0, dropped: 0, rebuilds: 0 };
 
 const running = (g: Graph | null): g is Graph => g !== null && g.ctx.state === "running";
@@ -65,9 +68,12 @@ function build(): Graph {
     const gain = ctx.createGain();
     trim.gain.value = trims[bus];
     gain.connect(trim);
-    trim.connect(ctx.destination);
     buses[bus] = { trim, gain };
   }
+  const master = ctx.createGain();
+  master.gain.value = MASTER_GAIN;
+  master.connect(ctx.destination);
+  for (const bus of BUSES) buses[bus].trim.connect(master);
   return { ctx, buses };
 }
 
@@ -92,28 +98,24 @@ function listen(): void {
   });
 }
 
-function evict(keep: TrackId, room: number): void {
-  for (const victim of tracks.keys()) {
-    if (tracks.size <= room) break;
-    if (victim !== keep && victim !== deck?.track && victim !== wanted) tracks.delete(victim);
-  }
+/** Lets go of every decoded loop nothing plays, fades or waits for, and comes back for the ones still fading. */
+function release(): void {
+  const g = graph;
+  if (!running(g)) return;
+  clearTimeout(releasing);
+  const now = g.ctx.currentTime;
+  sweep(now);
+  const used = new Set([wanted, deck?.track, ...retired.map((d) => d.track)]);
+  for (const track of tracks.keys()) if (!used.has(track)) tracks.delete(track);
+  if (retired.length === 0) return;
+  releasing = setTimeout(release, (Math.min(...retired.map((d) => d.endsAt)) - now) * 1000 + RELEASE_MARGIN_MS);
 }
 
 function load(track: TrackId): Promise<void> {
-  if (tracks.has(track)) {
-    const buffer = tracks.get(track)!;
-    tracks.delete(track);
-    tracks.set(track, buffer);
-    return Promise.resolve();
-  }
   let pending = decoding.get(track);
   if (!pending) {
-    evict(track, RESIDENT_TRACKS - 1);
     pending = decodeAudioData(trackUris.get(track)!, SAMPLE_RATE)
-      .then((buffer) => {
-        tracks.set(track, buffer);
-        evict(track, RESIDENT_TRACKS);
-      })
+      .then((buffer) => void tracks.set(track, buffer))
       .finally(() => decoding.delete(track));
     decoding.set(track, pending);
   }
@@ -133,9 +135,11 @@ async function start(): Promise<void> {
     // A module id reaches the decoder as base64 over the bridge in an Android release; a file:// path decodes natively.
     const uris = await localFiles([...FILES.map((f) => SOUND_FILES[f]()), ...TRACK_IDS.map((t) => TRACKS[t]())]);
     const decoded = await Promise.all(uris.slice(0, FILES.length).map((uri) => decodeAudioData(uri, SAMPLE_RATE)));
-    FILES.forEach((f, i) => effects.set(f, effectOf(decoded[i])));
+    FILES.forEach((f, i) => {
+      effectUris.set(f, uris[i]);
+      effects.set(f, effectOf(decoded[i]));
+    });
     TRACK_IDS.forEach((t, i) => trackUris.set(t, uris[FILES.length + i]));
-    await Promise.all(TRACK_IDS.slice(0, RESIDENT_TRACKS).map(load));
     ready = true;
     failed = false;
   } catch {
@@ -157,7 +161,7 @@ function rebuild(): Promise<void> {
     deck = null;
     retired = [];
     voices = [];
-    lastVoice.clear();
+    sent = new SentVoices();
     // Android opens the new output stream only once the old one is closed.
     await old?.ctx.close().catch(() => {});
     const g = build();
@@ -169,6 +173,7 @@ function rebuild(): Promise<void> {
     stats.rebuilds++;
     if (AppState.currentState === "background") return sleep();
     music(wanted);
+    release();
   })().finally(() => {
     rebuilding = null;
   });
@@ -190,6 +195,7 @@ async function wake(): Promise<void> {
     if (running(g) && g.ctx.currentTime - before >= WATCHDOG_MIN_ADVANCE_S) {
       for (const bus of BUSES) g.buses[bus].trim.gain.setValueAtTime(trims[bus], g.ctx.currentTime);
       music(wanted);
+      release();
     } else void rebuild();
   }, WATCHDOG_MS);
 }
@@ -206,10 +212,9 @@ function sleep(): void {
   if (!g) return;
   if (running(g)) {
     const now = g.ctx.currentTime;
-    const unstarted = [...voices, ...(deck ? [deck] : [])].filter((v) => v.startsAt > now);
+    const unstarted = voices.filter((v) => v.startsAt > now);
     for (const v of unstarted) discard(v, now);
     voices = voices.filter((v) => !unstarted.includes(v));
-    if (deck && unstarted.includes(deck)) deck = null;
     for (const bus of BUSES) {
       g.buses[bus].gain.gain.cancelScheduledValues(now);
       g.buses[bus].gain.gain.setValueAtTime(1, now);
@@ -258,10 +263,21 @@ function when(ctx: AudioContext, at: number | undefined): number {
 
 const isLate = (at: number | undefined) => at !== undefined && at < performance.now() - outputLead().lateMs;
 
+/** An evicted effect decodes again for its next play; the play that found it gone is the one that misses. */
+function reloadEffect(file: SoundFile): void {
+  const uri = effectUris.get(file);
+  if (!uri || reloading.has(file)) return;
+  reloading.add(file);
+  void decodeAudioData(uri, SAMPLE_RATE)
+    .then((buffer) => effects.set(file, effectOf(buffer)))
+    .catch(() => {})
+    .finally(() => reloading.delete(file));
+}
+
 export function play(id: SoundId, o: PlayOptions = {}): void {
   const g = graph;
   const spec = SOUNDS[id];
-  const effect = effects.get(spec.file);
+  const effect = takeOf(effects, spec.file);
   const dropped = !running(g) || !effect || isLate(o.at);
   if (DIAGNOSTICS) {
     const leadMs = o.at === undefined ? 0 : outputLead().ms;
@@ -269,12 +285,13 @@ export function play(id: SoundId, o: PlayOptions = {}): void {
   }
   if (dropped) {
     stats.dropped++;
+    if (!effect && ready) reloadEffect(spec.file);
     if (!running(g)) nudge();
     return;
   }
   const now = g.ctx.currentTime;
   sweep(now);
-  const { rate, level } = voiced(spec, o.gain);
+  const { rate, level } = voiced(spec, o.gain, o.rate);
   const { delay, offset } = cueStart(effect, rate, o.at === undefined ? null : contextTime(g.ctx, o.at) - now);
   const t = now + delay;
   const source = g.ctx.createBufferSource();
@@ -290,7 +307,7 @@ export function play(id: SoundId, o: PlayOptions = {}): void {
   const until = o.until === undefined ? Infinity : when(g.ctx, o.until);
   if (until < voice.endsAt) voice.endsAt = fadeOut(voice, Math.max(t, until));
   voices.push(voice);
-  lastVoice.set(id, source);
+  sent.add(id, voice, t, now);
   stats.plays++;
 }
 
@@ -300,40 +317,34 @@ export function ramp(bus: Bus, gain: number, o: { at?: number; ms: number }): vo
   rampTo(g.buses[bus].gain.gain, gain, when(g.ctx, o.at), o.ms);
 }
 
-export function music(track: TrackId | null, o: { crossfadeMs?: number; at?: number } = {}): void {
+export function music(track: TrackId | null, o: { crossfadeMs?: number } = {}): void {
   wanted = track;
   const g = graph;
   if (!running(g) || (deck?.track ?? null) === track) return;
   if (track !== null && !tracks.has(track)) {
-    void load(track).then(() => {
-      if (wanted === track) music(track, o);
-    }, () => {});
+    // The loop now playing plays on until this one is decoded, so the wait is never a silence.
+    void load(track).then(() => (wanted === track ? music(track, o) : release()), () => {});
     return;
   }
   const now = g.ctx.currentTime;
-  const t = when(g.ctx, o.at);
   const fade = (o.crossfadeMs ?? MUSIC_CROSSFADE_MS) / 1000;
   sweep(now);
-  // A deck yet to start has nothing to fade, and cancelling at its own start would take its silence with it.
-  if (deck && deck.startsAt >= t) discard(deck, now);
-  else if (deck) {
-    fadeToSilence(deck.gain.gain, t, fade);
-    deck.source.stop(t + fade);
-    retired.push({ ...deck, endsAt: t + fade });
-  }
+  // Cancelling at a deck's own start would take its silence with it.
+  if (deck && deck.startsAt >= now) discard(deck, now);
+  else if (deck) retired.push({ ...deck, endsAt: fadeOut(deck, now, fade) });
   deck = null;
-  if (track === null) return;
-  void load(track);
+  if (track === null) return release();
   const gain = g.ctx.createGain();
-  fadeIn(gain.gain, t, fade);
+  fadeIn(gain.gain, now, fade, TRACK_GAIN[track]);
   gain.connect(g.buses.music.gain);
   const source = g.ctx.createBufferSource();
   source.buffer = tracks.get(track)!;
   source.loop = true;
   source.connect(gain);
-  source.start(t);
-  deck = { track, gain, source, startsAt: t, endsAt: Infinity };
-  if (DIAGNOSTICS) diag({ k: "music", t: performance.now(), track, at: o.at ?? performance.now() });
+  source.start(now);
+  deck = { track, gain, source, startsAt: now, endsAt: Infinity };
+  release();
+  if (DIAGNOSTICS) diag({ k: "music", t: performance.now(), track, at: performance.now() });
 }
 
 export function setBusTrim(bus: Bus, gain: number): void {
@@ -342,13 +353,9 @@ export function setBusTrim(bus: Bus, gain: number): void {
   if (running(g)) g.buses[bus].trim.gain.setTargetAtTime(gain, g.ctx.currentTime, TRIM_TAU_S);
 }
 
-export function cut(id: SoundId): void {
+export function cut(id: SoundId, fadeMs = 0): void {
   const g = graph;
-  const source = lastVoice.get(id);
-  if (!running(g) || !source) return;
-  try {
-    source.stop(g.ctx.currentTime);
-  } catch {}
+  if (running(g)) sent.cut(id, g.ctx.currentTime, fadeMs / 1000);
 }
 
 export function durationMs(id: SoundId): number {
@@ -363,5 +370,5 @@ export function audioState(): AudioState {
 }
 
 export function engineStats(): EngineStats {
-  return { audioMs: graph ? graph.ctx.currentTime * 1000 : 0, ...stats, resident: tracks.size };
+  return { audioMs: graph ? graph.ctx.currentTime * 1000 : 0, ...stats, resident: tracks.size, effectBytes: effects.bytes };
 }

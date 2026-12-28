@@ -1,8 +1,12 @@
-import React, { useEffect, useState } from "react";
-import { View, Text, StyleSheet, Pressable } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Text, StyleSheet, View } from "react-native";
+import { Pressable } from "@/components/parts/Pressable";
 import { IconButton } from "@/components/IconButton";
-import { MENU_WIDE_MAX_W } from "@/components/MenuLayout";
-import { useOrientedWindow, windowZoom, zoomed } from "@/lib/device/orientation";
+import { Mark } from "@/components/parts/Note";
+import { Slab } from "@/components/parts/Slab";
+import { useBannerPlace, useTakesNamePlace, type BannerOver } from "@/components/bannerPlace";
+import { zoomed } from "@/lib/device/orientation";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -11,10 +15,7 @@ import Animated, {
   ReduceMotion,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { bannerTop } from "@/components/tableFrame";
-import { tableLayout } from "@/components/tableLayout";
-import { Colors, IconSize, Spacing, Radius, Type, Shadow, TOUCH_TARGET_MIN, Layer, withAlpha } from "@/lib/theme";
+import { Enamel, Font, FontSize, IconSize, Layer, Motion, Opacity, Spacing, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { noticeDuration, type NotificationType, type NotificationData } from "@/context/NotificationContext";
@@ -27,26 +28,14 @@ export type { NotificationType, NotificationData };
 interface Props {
   notification: NotificationData | null;
   onDismiss: () => void;
-  /**
-   * Reports the window y this banner reaches down to, so a screen underneath
-   * can make room for it. Passed only by the root copy — the one inside a
-   * Modal shows the same notification, and two reporters would fight over one
-   * number.
-   */
-  onMeasure?: (bottom: number) => void;
-  /** Whether the game table is under this banner, and so its chips to step below in landscape. */
-  onTable?: boolean;
+  over: BannerOver;
 }
 
-
-const COLOR_MAP: Record<NotificationType, string> = {
-  friend_request: Colors.accentText,
-  friend_accepted: Colors.success,
-  game_invite: Colors.info,
-  game_info: Colors.textSecondary,
-  game_error: Colors.danger,
-  afk: Colors.accentText,
-  connection: Colors.success,
+const MARK: Partial<Record<NotificationType, "done" | "failed">> = {
+  done: "done",
+  friend_accepted: "done",
+  connection: "done",
+  game_error: "failed",
 };
 
 // Pinned by an app invariant (see CLAUDE.md / ExchangeAnnouncement neighbours):
@@ -55,9 +44,6 @@ const COLOR_MAP: Record<NotificationType, string> = {
 // slide-in before it finishes). Not a lib/theme.ts Motion value because no
 // entry there matches 320ms and this exact number is the contract, not a
 // generic transition duration.
-// Exported because a screen making room for this banner has to move over the
-// same span: two numbers here would be a way for the two halves of one movement
-// to drift apart.
 export const SLIDE_DURATION = 320;
 
 /**
@@ -67,13 +53,32 @@ export const SLIDE_DURATION = 320;
  * and it must never be the thing that dismisses a banner that is behaving.
  */
 const FLOOR_GRACE_MS = 1000;
-// Clearance between whatever the banner sits under and the banner itself, and
-// again between the banner and whatever the screen puts below it.
-export const TOP_GAP = 8;
-/** Long enough that the longest notice (sq's away-summary body, on a 375 pt phone) wraps whole. */
-const MESSAGE_LINES_MAX = 4;
+/** How far over its place it waits, unseen, past the height it hangs at: off the window whatever stands above it. */
+const AWAY = 160;
+/** Long enough that the longest notice (sq's away-summary body, on the smallest phone) wraps whole. */
+const LINES_MAX = 6;
+/** And of the short one a narrow place shows: the end of a long name is cut, not dropped to a third line over the page. */
+const BRIEF_LINES = 2;
+/** How far up a finger goes before it is a swipe and no longer a press. */
+const DRAG_SLOP = 8;
+/** And how far any other way before it is no press either: a browser clicks what a drag began on, wherever it ends. */
+const STRAYED = TOUCH_TARGET_MIN / 2;
+/** What puts it away: let go this far up, or on its way up at this many points a second. */
+const CARRIED = 16;
+const FLICK = 400;
+const SLAB_EDGE = 1;
+/** In less room than this the words have all of it, and run on in one piece. */
+const NARROW = 230;
+const WIDEST = 520;
+const LINE_H = 19;
+/** Where the words have a narrow place to themselves, three lines of them end above what stands under the name. */
+const NARROW_LINE_H = 17;
+const SLAB_H = 48;
 
-export default function NotificationBanner({ notification, onDismiss, onMeasure, onTable = true }: Props) {
+/** A finger that rested on it to read has not pressed it: `Pressable` calls no `onPress` once it has called this. */
+const rested = () => {};
+
+export default function NotificationBanner({ notification, onDismiss, over }: Props) {
   const { t } = useTranslation();
   // Pressing the body runs the notification's own action before it dismisses,
   // and every caller that supplies one navigates away.
@@ -81,190 +86,236 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure,
     t(notification?.onPress ? "notificationBanner.openA11yHint" : "notificationBanner.dismissA11yHint")
   );
   const [pressed, setPressed] = useState(false);
-  const [measuredHeight, setMeasuredHeight] = useState(0);
-  const insets = useSafeAreaInsets();
-  const { width, height } = useOrientedWindow();
-  const isLandscape = width > height;
-  const translateY = useSharedValue(-120);
+  const { box, zoom, beside } = useBannerPlace(over);
+  const { top } = box;
+  const narrow = box.width / zoom < NARROW;
+  // A press on what waits or leads somewhere is no way to put it away.
+  const crossed = notification?.sticky === true || notification?.onPress !== undefined;
+  useTakesNamePlace(over === "name" && !beside && notification !== null);
+  const away = useSharedValue(1);
   const opacity = useSharedValue(0);
   const reduceMotion = usePrefersReducedMotion();
 
-  const topOffset = bannerTop(isLandscape && onTable ? tableLayout({ width, height, insets }) : null, insets.top);
   // Reduced motion: keep the exact same callback chain (still a single,
   // sequential path to onDismiss) but collapse every leg to ~0ms so nothing
   // visibly slides.
   const slideDur = reduceMotion ? 0 : SLIDE_DURATION;
 
-  // Must precede the effect that reads them — the React Compiler skips any component that mutates a value an effect captured.
+  /** The notice being put away by hand, until `onDismiss` has taken it. */
+  const [leaving, setLeaving] = useState<NotificationData | null>(null);
+  if (leaving && leaving !== notification) setLeaving(null);
+  const [fingerOn, setFingerOn] = useState(false);
+  if (fingerOn && !notification) setFingerOn(false);
+  const held = fingerOn && !leaving;
+  /** What a notice has left of its slide in, and then of its reading. */
+  const time = useRef<{ of: NotificationData; slide: number; hold: number } | null>(null);
+
+  // A swipe is no answer to the notice, and a browser ends it in a click, a finger's a few ms after it has gone.
+  const clicksUntil = useRef(-Infinity);
+  const swiping = () => {
+    clicksUntil.current = Infinity;
+  };
+  const swiped = () => {
+    clicksUntil.current = performance.now() + Motion.duration.tap;
+  };
+  const touched = () => {
+    clicksUntil.current = -Infinity;
+    setFingerOn(true);
+  };
+  const close = () => setLeaving(notification);
+
   function handlePress() {
-    translateY.value = withTiming(-120, { duration: slideDur });
-    opacity.value = withTiming(0, { duration: slideDur * 0.75 }, (finished) => {
-      if (finished) scheduleOnRN(onDismiss);
-    });
-    if (notification) notification.onPress?.();
+    if (performance.now() < clicksUntil.current) return;
+    close();
+    notification?.onPress?.();
   }
 
-  useEffect(() => {
-    if (notification) {
-      const visibleDuration = noticeDuration(notification);
-      const sticky = notification.sticky === true;
-      // The hold is reading time, not motion: under the system's reduced motion
-      // Reanimated skips a delay not marked `Never`, and the banner flashes.
-      translateY.value = withTiming(0, { duration: slideDur }, (finished) => {
-        if (!finished || sticky) return;
-        translateY.value = withDelay(
-          visibleDuration,
-          withTiming(-120, { duration: slideDur }, (finished) => {
-            if (finished) scheduleOnRN(onDismiss);
-          }),
-          ReduceMotion.Never
-        );
-      });
-      opacity.value = withTiming(1, { duration: slideDur }, (finished) => {
-        if (!finished || sticky) return;
-        opacity.value = withDelay(
-          visibleDuration + slideDur * 0.5,
-          withTiming(0, { duration: slideDur }),
-          ReduceMotion.Never
-        );
-      });
-      // The floor under that chain. Every leg hands on through a `finished`
-      // callback, and `finished` is false for any interruption — so a chain
-      // broken anywhere leaves the banner standing over the table for the rest
-      // of the session. Late enough that it never cuts a healthy one short.
-      if (sticky) return;
-      const floor = setTimeout(onDismiss, visibleDuration + slideDur * 4 + FLOOR_GRACE_MS);
-      return () => clearTimeout(floor);
-    } else {
-      // Instantly reset when dismissed programmatically
-      translateY.value = withTiming(-120, { duration: slideDur });
-      opacity.value = withTiming(0, { duration: slideDur });
-    }
-  }, [notification, opacity, slideDur, onDismiss, translateY]);
+  /** How far a finger has it up, of its own: the slides are the effect's alone. */
+  const lift = useSharedValue(0);
+  const swipe = usePanGesture({
+    testID: "notification-swipe",
+    enabled: notification !== null,
+    activeOffsetX: [-STRAYED, STRAYED],
+    activeOffsetY: [-DRAG_SLOP, STRAYED],
+    onBegin: () => scheduleOnRN(touched),
+    onActivate: () => scheduleOnRN(swiping),
+    onUpdate: (e) => {
+      if (!reduceMotion) lift.value = Math.min(0, e.translationY);
+    },
+    onDeactivate: (e) => {
+      scheduleOnRN(swiped);
+      const flicked = e.velocityY < -FLICK;
+      const carried = e.translationY < -CARRIED && e.velocityY <= 0;
+      if (!e.canceled && (flicked || carried)) scheduleOnRN(close);
+    },
+    onFinalize: () => {
+      lift.value = withTiming(0, { duration: slideDur });
+      scheduleOnRN(setFingerOn, false);
+    },
+  });
 
-  // The resting box, not the animated one — `translateY` never moves it, and
-  // that box is what a screen below has to make room for. Derived from
-  // `topOffset` rather than from the layout event so that a screen re-reserves
-  // when the offset alone changes; only the height needs measuring.
   useEffect(() => {
-    if (measuredHeight > 0) onMeasure?.(topOffset + TOP_GAP + measuredHeight);
-  }, [measuredHeight, onMeasure, topOffset]);
+    if (!notification) {
+      // Instantly reset when dismissed programmatically
+      away.value = withTiming(1, { duration: slideDur });
+      opacity.value = withTiming(0, { duration: slideDur });
+      return;
+    }
+    if (leaving) {
+      away.value = withTiming(1, { duration: slideDur });
+      opacity.value = withTiming(0, { duration: slideDur * 0.75 }, (finished) => {
+        if (finished) scheduleOnRN(onDismiss);
+      });
+      const floor = setTimeout(onDismiss, slideDur + FLOOR_GRACE_MS);
+      return () => clearTimeout(floor);
+    }
+    if (time.current?.of !== notification) time.current = { of: notification, slide: slideDur, hold: noticeDuration(notification) };
+    const left = time.current;
+    const { slide, hold } = left;
+    const stays = held || notification.sticky === true;
+    // A finger may have caught it on its way out.
+    const arrives = held ? slideDur : slide;
+    // The hold is reading time, not motion: under the system's reduced motion
+    // Reanimated skips a delay not marked `Never`, and the banner flashes.
+    away.value = withTiming(0, { duration: arrives }, (finished) => {
+      if (!finished || stays) return;
+      away.value = withDelay(
+        hold,
+        withTiming(1, { duration: slideDur }, (finished) => {
+          if (finished) scheduleOnRN(onDismiss);
+        }),
+        ReduceMotion.Never
+      );
+    });
+    opacity.value = withTiming(1, { duration: arrives }, (finished) => {
+      if (!finished || stays) return;
+      opacity.value = withDelay(
+        hold + slideDur * 0.5,
+        withTiming(0, { duration: slideDur }),
+        ReduceMotion.Never
+      );
+    });
+    if (stays) return;
+    // The floor under that chain. Every leg hands on through a `finished`
+    // callback, and `finished` is false for any interruption — so a chain
+    // broken anywhere leaves the banner standing over the table for the rest
+    // of the session. Late enough that it never cuts a healthy one short.
+    const floor = setTimeout(onDismiss, hold + slideDur * 4 + FLOOR_GRACE_MS);
+    const from = Date.now();
+    return () => {
+      clearTimeout(floor);
+      const spent = Date.now() - from;
+      left.slide = Math.max(0, slide - spent);
+      left.hold = Math.max(0, hold - Math.max(0, spent - slide));
+    };
+  }, [notification, leaving, held, opacity, slideDur, onDismiss, away]);
 
   const animStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: translateY.value }],
+    transform: [{ translateY: lift.value - away.value * (AWAY + top) }],
     opacity: opacity.value,
   }));
-
-  // Always render — animation controls visibility, never unmount
-  const color = notification ? COLOR_MAP[notification.type] : Colors.accentText;
 
   const a11yLabel = notification
     ? `${notification.title}. ${notification.message}`
     : undefined;
 
   return (
+    <GestureDetector gesture={swipe}>
     <Animated.View
       testID="notification-banner"
       pointerEvents={notification ? "box-none" : "none"}
-      style={[styles.container, { top: topOffset + TOP_GAP }, animStyle]}
-      // Height only. `onLayout` is a ResizeObserver on web, which reports a
-      // change of size and not one of position, so the `y` it carries is
-      // whatever `topOffset` was when the box was last resized — stale from
-      // the moment the offset moves under a box that kept its height.
-      onLayout={(e) => setMeasuredHeight(e.nativeEvent.layout.height)}
+      style={[styles.container, box, animStyle]}
       // The banner never unmounts, so with nothing to announce its close button
       // is an invisible control a screen reader still finds. `pointerEvents`
       // answers for the pointer alone.
       {...a11yVeiled(!notification)}
     >
-      <View style={[styles.banner, pressed && styles.bannerPressed, zoomed(windowZoom({ width, height }))]}>
+      <Slab style={[styles.banner, over === "table" && styles.overTable, beside && styles.beside, crossed && styles.crossed, narrow && styles.narrow, pressed && styles.bannerPressed, zoomed(zoom)]}>
         {/* The body's copy is a button's face and is hidden as one, so the
             region would have nothing left to announce. */}
         <A11yStatus label={a11yLabel ?? ""} veiled={!notification} role="alert" />
         <Pressable
           onPress={handlePress}
+          onLongPress={rested}
           onPressIn={() => setPressed(true)}
           onPressOut={() => setPressed(false)}
-          style={styles.body}
+          style={[styles.body, narrow && styles.low]}
           accessibilityRole="button"
           accessibilityLabel={a11yLabel}
           {...dismissHint.props}
         >
           {dismissHint.node}
-          <View style={[styles.iconCircle, { backgroundColor: withAlpha(color, 0.13) }]} {...a11yHidden()}>
-            <Ionicons name={notificationGlyph(notification?.type)} size={IconSize.m} color={color} {...a11yHidden()} />
-          </View>
-          <View style={styles.textGroup} {...a11yHidden()}>
-            <Text style={styles.title} numberOfLines={1}>{notification?.title ?? ""}</Text>
-            <Text style={styles.message} numberOfLines={MESSAGE_LINES_MAX}>{notification?.message ?? ""}</Text>
-          </View>
+          {!narrow && (
+            <Mark of={MARK[notification?.type ?? "game_info"] ?? "news"}>
+              <Ionicons name={notificationGlyph(notification?.type)} size={IconSize.s} color={Enamel.slab.ink} {...a11yHidden()} />
+            </Mark>
+          )}
+          {narrow ? (
+            <Text style={[styles.words, styles.close]} numberOfLines={notification?.brief && notification.brief !== notification.message ? BRIEF_LINES : LINES_MAX} {...a11yHidden()} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>
+              {!notification?.brief && <Text style={styles.title}>{notification?.title ?? ""}</Text>}
+              {!notification?.brief && "  "}
+              <Text>{notification?.brief ?? notification?.message ?? ""}</Text>
+            </Text>
+          ) : (
+            <View style={styles.said} {...a11yHidden()}>
+              <Text style={[styles.words, styles.title]}>{notification?.title ?? ""}</Text>
+              <Text style={styles.words} numberOfLines={LINES_MAX} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{notification?.message ?? ""}</Text>
+            </View>
+          )}
         </Pressable>
-        <IconButton
-          name="close-outline"
-          label={t("notificationBanner.closeA11yLabel")}
-          onPress={handlePress}
-          size="m"
-          color={Colors.textMuted}
-          style={styles.closeBtn}
-        />
-      </View>
+        {crossed && (
+          <IconButton
+            name="close-outline"
+            label={t("notificationBanner.closeA11yLabel")}
+            onPress={close}
+            size="m"
+            color={Enamel.slab.ink}
+            style={[styles.closeBtn, narrow && styles.near]}
+          />
+        )}
+      </Slab>
     </Animated.View>
+    </GestureDetector>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     position: "absolute",
-    left: Spacing.sm + 4,
-    right: Spacing.sm + 4,
     zIndex: Layer.banner,
+    justifyContent: "center",
   },
+  /** As wide as what it says. */
   banner: {
-    width: "100%",
-    maxWidth: MENU_WIDE_MAX_W,
-    alignSelf: "center",
+    maxWidth: "100%",
+    alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.bgSurface,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingVertical: Spacing.cosy,
-    paddingHorizontal: Spacing.wide,
-    gap: Spacing.cosy,
-    ...Shadow.overlay,
+    paddingHorizontal: Spacing.cosy,
+    gap: Spacing.xs,
   },
+  overTable: { alignSelf: "center" },
+  beside: { alignSelf: "flex-end" },
+  crossed: { paddingRight: 0 },
+  /** The cross's own air is enough of a gap. */
+  narrow: { gap: 0, paddingLeft: Spacing.sm },
+  /** A whole target, its slab's own edge with it. */
+  low: { minHeight: TOUCH_TARGET_MIN, marginVertical: -SLAB_EDGE, paddingVertical: Spacing.xxs },
   body: {
-    flex: 1,
+    flexShrink: 1,
+    maxWidth: WIDEST,
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.cosy,
-    minHeight: TOUCH_TARGET_MIN,
+    gap: Spacing.sm,
+    minHeight: SLAB_H,
+    paddingVertical: Spacing.xs,
   },
-  bannerPressed: { backgroundColor: Colors.bgElevated },
-  iconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: Radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  textGroup: {
-    flex: 1,
-    gap: Spacing.xxs,
-  },
-  title: {
-    ...Type.subheading,
-    color: Colors.text,
-  },
-  message: {
-    ...Type.caption,
-    lineHeight: 16,
-  },
-  closeBtn: {
-    marginVertical: -Spacing.cosy,
-    marginRight: -Spacing.sm,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  bannerPressed: { opacity: Opacity.pressed },
+  said: { flexShrink: 1 },
+  words: { flexShrink: 1, fontFamily: Font.text, fontSize: FontSize.sm, lineHeight: LINE_H, color: Enamel.slab.ink },
+  title: { fontFamily: Font.name },
+  close: { lineHeight: NARROW_LINE_H },
+  /** Its mark stands in the middle of a target wider than it, which may lie over the end of the words. */
+  near: { marginLeft: -Spacing.xs },
+  closeBtn: { alignItems: "center", justifyContent: "center" },
 });

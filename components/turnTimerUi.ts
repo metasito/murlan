@@ -22,10 +22,11 @@ export function passKeyOf(facts: TurnFacts): PassKey {
   return PASS_KEY[turnAction({ exchangeOpen: facts.exchangeOpen, leading: facts.isNewTrick })];
 }
 
-/** Which of the keys and the hand are on the table: a key that can do nothing fades out rather than standing dimmed. */
-export function keysShown(i: { roundOver: boolean; isFinished: boolean; exchangeOpen: boolean; isNewTrick: boolean; matchOnTable: boolean }): { passa: boolean; gioca: boolean; hand: boolean } {
-  const playing = !i.roundOver && !i.isFinished;
-  return { passa: playing && PASS_KEY[turnAction({ exchangeOpen: i.exchangeOpen, leading: i.isNewTrick })] !== "idle", gioca: playing, hand: !i.matchOnTable };
+/** Which of the keys and the hand answer: the keys only while the viewer is `asked` for a play or a card to give. `keysStand` keeps their place, dimmed, for as long as the viewer is in the round. */
+export function keysShown(i: { asked: boolean; roundOver: boolean; isFinished: boolean; exchangeOpen: boolean; isNewTrick: boolean; matchOnTable: boolean }): { passa: boolean; gioca: boolean; hand: boolean; keysStand: boolean } {
+  const keysStand = !i.roundOver && !i.isFinished;
+  const playing = i.asked && keysStand;
+  return { passa: playing && PASS_KEY[turnAction({ exchangeOpen: i.exchangeOpen, leading: i.isNewTrick })] !== "idle", gioca: playing, hand: !i.matchOnTable, keysStand };
 }
 
 /** Seconds left at which the clock-running-out sound starts. */
@@ -104,14 +105,6 @@ export function turnState(i: { roundOver: boolean; matchOver: boolean; dealing: 
   return i.viewerOnMove ? "yourTurn" : "turnOf";
 }
 
-export const CHIP_KEYS: Record<TurnState, TranslationKey> = {
-  matchOver: "gameShared.matchOver",
-  roundOver: "gameShared.roundOver",
-  dealing: "gameShared.dealing",
-  yourTurn: "gameShared.yourTurn",
-  turnOf: "gameShared.turnOf",
-};
-
 const SPOKEN_KEYS: Record<TurnState, TranslationKey> = {
   matchOver: "gameTable.a11yMatchOver",
   roundOver: "gameTable.a11yRoundOver",
@@ -122,17 +115,16 @@ const SPOKEN_KEYS: Record<TurnState, TranslationKey> = {
 
 export interface TurnClock {
   active: boolean;
-  /** Whether the count is drawn: the viewer's seat is on move, or a vote is counting. */
+  /** Whether the viewer is told of the count: their own seat is on move, or a vote is counting. */
   revealed: boolean;
   /** Whether its last seconds sound the alarm: the viewer still owes the move, or the vote. */
   warns: boolean;
 }
 
 export interface TurnPresentation {
-  chip: { text: string; spoken: string; lit: boolean };
+  /** What a reader hears of every turn; the seats, the light and the keys show it. */
+  chip: { spoken: string };
   clock: TurnClock;
-  /** Whether PASSA and GIOCA count down the viewer's own deadline in its urgent window. */
-  keyClock: boolean;
   /** Whether the seat on the clock draws its ring. */
   seatClock: boolean;
   /** The seat whose ring sweeps: the one the table shows on move, or the exchange winner while the exchange is open. */
@@ -141,17 +133,27 @@ export interface TurnPresentation {
   window: { seconds: number; resetKey: string; running: boolean; held: boolean; onExpire?: () => void };
 }
 
-/** Whether PASSA and GIOCA draw their clock, `msLeft` before a `seconds` deadline: in its urgent window only. */
-export function keyClockShows(msLeft: number, seconds: number): boolean {
-  return msLeft <= urgentThresholdSeconds(seconds) * 1000;
+type ClockFacts = Pick<Parameters<typeof turnPresentation>[0], "roundOver" | "exchange" | "timer" | "holdingForStart" | "isNewTrick" | "isMyTurn" | "isFinished">;
+
+/** Who the window runs for, and whether the viewer's own turn is under a deadline: of the true turn, whatever the table shows. */
+function turnRuns(i: ClockFacts) {
+  const { exchange, timer, roundOver } = i;
+  const announcementHolds = i.holdingForStart && timer?.table === "offline";
+  const giveHeld = !!timer && exchange.open && !TURN_POLICY[timer.table].give.timed;
+  const runs = (who: { isMyTurn: boolean; isFinished: boolean }) =>
+    !!timer &&
+    turnTimerActive({ ...who, roundOver, exchangeHolds: giveHeld, announcementHolds });
+  const action = turnAction({ exchangeOpen: exchange.open, leading: i.isNewTrick });
+  const timedHere = !!timer && underDeadline(timer.table, action, false);
+  return { active: timedHere && runs({ isMyTurn: i.isMyTurn, isFinished: i.isFinished }), seats: runs({ isMyTurn: true, isFinished: false }) };
 }
 
-/** Whether the turn chip draws its seconds: a revealed count, unless PASSA and GIOCA are drawing it already. */
-export function chipDrawsSeconds(turn: { revealed: boolean; keyClock: boolean }, secondsLeft: number, seconds: number): boolean {
-  return turn.revealed && !(turn.keyClock && keyClockShows(secondsLeft * 1000, seconds));
+/** `TurnPresentation.clock.active`, for who does not follow the shown turn. */
+export function clockIsActive(i: ClockFacts & { vote?: object | null }): boolean {
+  return !!i.vote || turnRuns(i).active;
 }
 
-/** The turn chip, its countdown and the seat ring's, from one reading of the turn. */
+/** The table's sentence, the viewer's clock and the seat ring's, from one reading of the turn. */
 export function turnPresentation(i: {
   roundOver: boolean;
   /** Read only with `roundOver`. */
@@ -161,7 +163,7 @@ export function turnPresentation(i: {
   shownTurnIsMine: boolean;
   onMoveName: string;
   /** `chip` outranks the state. */
-  exchange: { chip: string | null; choiceOpen: boolean; viewerIsWinner: boolean; open: boolean; winnerSeat: number | null };
+  exchange: { spoken: string | null; open: boolean; winnerSeat: number | null };
   timer?: TurnTimerConfig;
   /** The seat the table lights as on move, null while an exchange or the round's outcome holds the turn. */
   shownTurnSeat: number | null;
@@ -181,29 +183,19 @@ export function turnPresentation(i: {
   const clockShown = i.shownTurnIsMine && !i.isFinished && !roundOver;
   const state = turnState({ roundOver, matchOver: i.matchOver, dealing: i.dealing, viewerOnMove: i.shownTurnIsMine });
   const say = (key: TranslationKey) => (state === "turnOf" ? i.t(key, { name: i.onMoveName }) : i.t(key));
-  const announcementHolds = i.holdingForStart && timer?.table === "offline";
   // The ring only ever sits on a seat whose turn it is, and never on one that has gone out:
   // `getNextActivePlayer` (lib/game/gameEngine.ts) steps over an empty hand.
-  const giveHeld = !!timer && exchange.open && !TURN_POLICY[timer.table].give.timed;
-  const runs = (who: { isMyTurn: boolean; isFinished: boolean }) =>
-    !!timer &&
-    turnTimerActive({ ...who, roundOver, exchangeHolds: giveHeld, announcementHolds });
+  const { active, seats } = turnRuns(i);
   const turnResetKey = `${i.turnToken}|${timer?.resetKey ?? ""}`;
-  const action = turnAction({ exchangeOpen: exchange.open, leading: i.isNewTrick });
-  const timedHere = !!timer && underDeadline(timer.table, action, false);
-  const active = timedHere && runs({ isMyTurn: i.isMyTurn, isFinished: i.isFinished });
   // The seat runs whenever the chip does and on more: offline, a lead runs the window though the
   // chip has no deadline there, so only an active chip's turn expires.
   const onClock = exchange.open ? exchange.winnerSeat : i.shownTurnSeat;
-  const seatClock = !!timer && (onClock === null || !i.isBot(onClock)) && runs({ isMyTurn: true, isFinished: false });
+  const seatClock = !!timer && (onClock === null || !i.isBot(onClock)) && seats;
   return {
     chip: {
-      text: exchange.chip ?? say(CHIP_KEYS[state]),
-      spoken: exchange.chip ?? say(SPOKEN_KEYS[state]),
-      lit: exchange.chip === null ? state === "yourTurn" : exchange.choiceOpen && exchange.viewerIsWinner,
+      spoken: exchange.spoken ?? say(SPOKEN_KEYS[state]),
     },
     clock: vote ? { active: true, revealed: true, warns: !vote.voted } : { active, revealed: clockShown, warns: true },
-    keyClock: !vote && active && clockShown,
     seatClock,
     clockSeat: seatClock ? onClock : null,
     window: vote

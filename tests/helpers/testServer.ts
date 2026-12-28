@@ -83,9 +83,7 @@ process.env.MURLAN_BOT_MOVE_DELAY_MS ??= "20";
 
 /**
  * Long enough that the server is never the side that closes an idle
- * connection. Node's default expires one a second after `fetch`'s agent stops
- * reusing it, and a loaded runner fires the two timers out of that order.
- * Production keeps the default, which is what a TLS-terminating proxy expects.
+ * connection, however late a loaded runner fires the timers.
  */
 export const KEEP_ALIVE_MS = 120_000;
 const SETTLE_IN_FLIGHT_MS = 5_000;
@@ -118,6 +116,8 @@ export interface TestServer {
   io: SocketIOServer;
   rt: TableRuntime;
   httpServer: HttpServer;
+  /** The idle limit `createApp()` gave the server, before this helper lengthened it. */
+  deployedKeepAliveMs: number;
   /** The app's own database handle, on its own pool; unusable after `stop()`. */
   db: Database;
   /** Raw SQL on the app's pool, for fixtures and assertions; unusable after `stop()`. */
@@ -182,7 +182,9 @@ export async function startTestServer(
     const scopedUrl = scopedDatabaseUrl(baseUrl, schema);
     process.env.DATABASE_URL = scopedUrl;
     process.env.PORT = "0";
-    process.env.SESSION_SECRET ??= "test-secret-not-for-production";
+    process.env.SESSION_COOKIE_SECRET ??= "test-cookie-secret-not-for-production";
+    process.env.SOCKET_TICKET_SECRET ??= "test-ticket-secret-not-for-production";
+    process.env.RATE_LIMIT_SECRET ??= "test-rate-limit-secret-not-for-production";
 
     if (opts.failAfterSchemaCreate) {
       throw new Error("forced failure after CREATE SCHEMA");
@@ -193,6 +195,7 @@ export async function startTestServer(
     const { app, server, io, rt } = await createApp();
     const db = appDb();
     const pool = appPool();
+    const deployedKeepAliveMs = server.keepAliveTimeout;
     server.keepAliveTimeout = KEEP_ALIVE_MS;
     // Node refuses to read headers for longer than it will hold the socket.
     server.headersTimeout = HEADERS_TIMEOUT_MS;
@@ -209,6 +212,7 @@ export async function startTestServer(
       io,
       rt,
       httpServer: server,
+      deployedKeepAliveMs,
       db,
       async query<R>(sql: string, params?: unknown[]) {
         return (await pool.query(sql, params)).rows as R[];

@@ -9,7 +9,7 @@ import { sourcesUnder } from "../helpers/sourceScan.ts";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const HANDLER: Record<string, string> = {
   MenuButton: "onPress", IconButton: "onPress", RailKnob: "onPress", SettingsRow: "onPress",
-  Toggle: "onValueChange", SegmentedControl: "onSelect", ChoiceChips: "onChange",
+  Toggle: "onValueChange", Track: "onChange",
 };
 
 const nameOf = (n: ts.Node, source: ts.SourceFile) => n.getText(source);

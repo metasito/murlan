@@ -49,21 +49,13 @@ export function lendBack(sorted: readonly Card[], card: Card, order: readonly st
   return applyHandOrder(sortHand([...sorted, card]), order);
 }
 
-/** The order after `id` is dropped at slot `to`. */
-export function moveCard(ids: readonly string[], id: string, to: number): string[] {
-  const rest = ids.filter((x) => x !== id);
+/** The order after `moved`, one card or several, is dropped at slot `to` of the hand without it; several keep their own order. */
+export function moveCard(ids: readonly string[], moved: string | readonly string[], to: number): string[] {
+  const group = typeof moved === "string" ? [moved] : ids.filter((x) => moved.includes(x));
+  const rest = ids.filter((x) => !group.includes(x));
   const at = Math.max(0, Math.min(to, rest.length));
-  rest.splice(at, 0, id);
+  rest.splice(at, 0, ...group);
   return rest;
-}
-
-/** Which card's tap strip holds `x`, given each strip's left edge and width, or null for none. */
-export function stripAt(lefts: readonly number[], widths: readonly number[], x: number): number | null {
-  'worklet';
-  for (let i = lefts.length - 1; i >= 0; i--) {
-    if (x >= lefts[i] && x < lefts[i] + widths[i]) return i;
-  }
-  return null;
 }
 
 /**

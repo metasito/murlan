@@ -9,17 +9,26 @@ on:
         default: spike
         required: true
       platform:
-        description: Which platform to run
+        description: Which platform to run; real-web and real-ios play `realTable` on a Mac's GPU, `before` against this branch; debug-ios walks both through the app with React Native's assertions on
         type: choice
-        options: [both, android, ios]
+        options: [both, android, ios, real-web, real-ios, debug-ios]
         default: both
       timeout_seconds:
         description: Seconds to wait for the scenario to end
         default: "600"
         required: true
+      before:
+        description: real-web, real-ios and debug-ios only, the commit this branch is measured against; debug-ios fails unless that one crashes, and `none` leaves it out
+        default: 3a56b745e
+      cells:
+        description: real-web only, the browsers or cells to run (tools/ci/real-table/web.mjs)
+        default: chrome,webkit
+      arms:
+        description: real-web and real-ios only, this branch with one part of the table off in each, instead of `before` (tools/ci/real-table/arms.mjs)
+        default: ""
 
 concurrency:
-  group: render-spike-${{ github.ref }}
+  group: render-spike-${{ github.ref }}-${{ inputs.platform }}
   cancel-in-progress: true
 
 permissions:
@@ -32,7 +41,7 @@ env:
 
 jobs:
   android:
-    if: inputs.platform != 'ios'
+    if: inputs.platform == 'both' || inputs.platform == 'android'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -74,7 +83,7 @@ jobs:
           path: ${{ runner.temp }}/spike/
 
   ios:
-    if: inputs.platform != 'android'
+    if: inputs.platform == 'both' || inputs.platform == 'ios'
     runs-on: macos-latest
     timeout-minutes: 90
     steps:
@@ -114,3 +123,198 @@ jobs:
         with:
           name: render-spike-ios
           path: ${{ runner.temp }}/spike/
+
+  real-web:
+    if: inputs.platform == 'real-web'
+    runs-on: macos-latest
+    timeout-minutes: 75
+    env:
+      BEFORE: ${{ inputs.before }}
+      CELLS: ${{ inputs.cells }}
+      ARMS: ${{ inputs.arms }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/install
+      - name: Export each arm
+        if: inputs.arms != ''
+        run: |
+          for arm in ${ARMS//,/ }; do
+            node tools/ci/real-table/arms.mjs "$arm"
+            npx expo export --platform web --output-dir "$RUNNER_TEMP/exports/$arm"
+            git checkout --quiet -- components lib
+          done
+      - name: Export both builds with the bench in them, this commit's bench in each
+        if: inputs.arms == ''
+        run: |
+          npx expo export --platform web --output-dir "$RUNNER_TEMP/exports/now"
+          git checkout --quiet --detach "$BEFORE"
+          git checkout --quiet "$GITHUB_SHA" -- lib/diagnostics components/BenchScreen.tsx
+          npx expo export --platform web --output-dir "$RUNNER_TEMP/exports/before"
+          git checkout --quiet --force --detach "$GITHUB_SHA"
+      - name: Install WebKit
+        run: npx playwright install webkit
+      - name: Play the table in each browser
+        timeout-minutes: 60
+        run: node tools/ci/real-table/web.mjs "$RUNNER_TEMP/real" "$RUNNER_TEMP/exports" "$CELLS" "$ARMS"
+      - name: Report
+        if: always()
+        run: |
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          system_profiler SPDisplaysDataType
+          node tools/ci/real-table/report.mjs "$RUNNER_TEMP/real" | tee "$RUNNER_TEMP/real/report.txt"
+          rm -f "$RUNNER_TEMP/real/"*.trace.json
+      - name: Upload the records
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: real-web
+          path: ${{ runner.temp }}/real/
+
+  real-ios:
+    if: inputs.platform == 'real-ios'
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      BEFORE: ${{ inputs.before }}
+      ARMS: ${{ inputs.arms }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/install
+      - uses: ./.github/actions/ios-app
+        id: native
+        with:
+          flavour: diagnostics
+      - name: Put the other commit's JS, with this one's bench, into a copy of the app
+        env:
+          APP: ${{ steps.native.outputs.app }}
+        run: |
+          builds=${ARMS:-now,before}
+          for build in ${builds//,/ }; do
+            mkdir -p "$RUNNER_TEMP/apps/$build"
+            cp -cR "$APP" "$RUNNER_TEMP/apps/$build/"
+          done
+          name=$(basename "$APP")
+          if [ -n "$ARMS" ]; then
+            for arm in ${ARMS//,/ }; do
+              node tools/ci/real-table/arms.mjs "$arm"
+              tools/ci/rebundle-ios-app.sh "$RUNNER_TEMP/apps/$arm/$name"
+              git checkout --quiet -- components lib
+            done
+          else
+            git checkout --quiet --force --detach "$BEFORE"
+            git checkout --quiet "$GITHUB_SHA" -- lib/diagnostics components/BenchScreen.tsx tools/ci
+            tools/ci/rebundle-ios-app.sh "$RUNNER_TEMP/apps/before/$name"
+            git checkout --quiet --force --detach "$GITHUB_SHA"
+          fi
+          echo "APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" >> "$GITHUB_ENV"
+          echo "APP_EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")" >> "$GITHUB_ENV"
+      - name: Boot an iPhone simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | node tools/ci/pick-simulator.mjs)
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$udid" -b
+      - name: Play the table in each build
+        timeout-minutes: 50
+        run: bash tools/ci/real-table/ios.sh "$RUNNER_TEMP/real" "$RUNNER_TEMP/apps" "$ARMS"
+      - name: Report
+        if: always()
+        run: |
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          node tools/ci/real-table/report.mjs "$RUNNER_TEMP/real" | tee "$RUNNER_TEMP/real/report.txt"
+      - name: Upload the records
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: real-ios
+          path: ${{ runner.temp }}/real/
+
+  debug-ios:
+    if: inputs.platform == 'debug-ios'
+    runs-on: macos-latest
+    timeout-minutes: 120
+    env:
+      BEFORE: ${{ inputs.before }}
+      EXPO_PUBLIC_DIAGNOSTICS: ""
+      EXPO_PUBLIC_E2E_FAST: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/install
+      # Without the dev client a Debug app that finds no Metro runs the JS it carries, and no launcher or menu takes a tap.
+      - name: Leave the dev client out
+        run: npm pkg set --json 'expo.autolinking.ios.exclude=["expo-dev-client","expo-dev-launcher","expo-dev-menu","expo-dev-menu-interface"]'
+      - uses: ./.github/actions/ios-app
+        id: native
+        with:
+          configuration: Debug
+          flavour: e2e
+      - name: Put each commit's JS into a copy of the app
+        env:
+          APP: ${{ steps.native.outputs.app }}
+        run: |
+          name=$(basename "$APP")
+          put() {
+            mkdir -p "$RUNNER_TEMP/apps/$1"
+            cp -cR "$APP" "$RUNNER_TEMP/apps/$1/"
+            tools/ci/rebundle-ios-app.sh "$RUNNER_TEMP/apps/$1/$name"
+            node scripts/e2eBuildMark.mjs --present "$RUNNER_TEMP/apps/$1/$name"
+          }
+          put now
+          if [ "$BEFORE" != none ]; then
+            for dir in app assets components context lib locales shared; do
+              rm -rf "$dir"
+              git checkout --quiet "$BEFORE" -- "$dir"
+            done
+            put before
+          fi
+          echo "APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" >> "$GITHUB_ENV"
+          echo "APP_EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")" >> "$GITHUB_ENV"
+      - name: Install Maestro
+        run: |
+          bash tools/ci/install-maestro.sh
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Boot an iPhone simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | node tools/ci/pick-simulator.mjs)
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl shutdown all 2>/dev/null || true
+          xcrun simctl bootstatus "$udid" -b
+          # ios.yml says why: these alone fill the runner's memory, and the driver then never gets ready.
+          for label in $(sed -n '/SERVICES: >-/,/EXTENSIONS:/p' .github/workflows/ios.yml | grep -oE 'com[.]apple[.][A-Za-z.]+'); do
+            xcrun simctl spawn "$udid" launchctl disable "system/$label" || :
+            xcrun simctl spawn "$udid" launchctl bootout "system/$label" || :
+          done
+          pkill -f 'simruntime/.*[.]appex/' || :
+      - name: Walk each build through the app
+        timeout-minutes: 75
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000"
+        run: |
+          xcrun simctl install "$SIMULATOR_UDID" "$RUNNER_TEMP/apps/now/$APP_EXE.app"
+          mkdir -p "$RUNNER_TEMP/debug/warmup"
+          xcrun simctl spawn "$SIMULATOR_UDID" log stream --style compact --predicate "process == \"$APP_EXE\"" > "$RUNNER_TEMP/debug/warmup/app.log" 2>&1 &
+          for attempt in 1 2 3; do
+            maestro --device "$SIMULATOR_UDID" test -e MAESTRO_APP_ID="$APP_ID" .maestro/_warmup.yaml && break
+            xcrun simctl io "$SIMULATOR_UDID" screenshot "$RUNNER_TEMP/debug/warmup/$attempt.png" || :
+            cp "$HOME"/Library/Logs/DiagnosticReports/"$APP_EXE"*.ips "$RUNNER_TEMP/debug/warmup/" 2>/dev/null || :
+            cp -R "$HOME/.maestro/tests" "$RUNNER_TEMP/debug/warmup/maestro" 2>/dev/null || :
+            [ "$attempt" = 3 ] && { echo "::error::The warm-up failed three times."; exit 1; }
+            pkill -f "xcodebuild.*maestro-driver" || :
+            xcrun simctl shutdown "$SIMULATOR_UDID" || :
+            sleep 10
+            xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+          done
+          builds=(now)
+          [ "$BEFORE" = none ] || builds=(before now)
+          bash tools/ci/real-table/debug-ios.sh "$RUNNER_TEMP/debug" "$RUNNER_TEMP/apps" "${builds[@]}"
+      - name: Upload the record
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: debug-ios
+          path: ${{ runner.temp }}/debug/

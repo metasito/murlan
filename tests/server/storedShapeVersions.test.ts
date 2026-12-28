@@ -25,7 +25,9 @@ for (const name of Object.keys(DOCUMENTS) as Document[]) {
       assert.ok(Number(at) <= version, `${name} records version ${at}, above ${bump} (${version})`);
     }
     const base = atBase?.[name];
-    if (atBase) assert.deepEqual(rewritten(base ?? {}, recorded[name] ?? {}), [], `${SHAPES} only grows: \`npm run regen\` restores what origin/main records for ${name}`);
+    if (atBase) {
+      assert.deepEqual(rewritten(base ?? {}, recorded[name] ?? {}), [], `${SHAPES} only grows: \`npm run regen\` restores what origin/main records for ${name}`);
+    }
     current ??= shapeHashes();
     // assert.ok, not equal: equal's report prints the hash, and a hash pasted from a log skips the
     // generator's refusal to replace what origin/main records.

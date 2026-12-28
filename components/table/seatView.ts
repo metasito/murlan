@@ -17,6 +17,7 @@ export function seatView(seat: number, player: Parameters<typeof handCountOf>[0]
   return {
     seat,
     isActive: seat === table.onMoveSeat,
+    waits: table.onMoveSeat !== null && seat !== table.onMoveSeat,
     cardCount: handCountOf(player) + (table.exchangeShift.get(seat) ?? 0),
     passed: table.passed.includes(seat),
     vacated: vacatedOf(player),
