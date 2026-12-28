@@ -11,6 +11,7 @@ import { CAMERA_MS, PAGE_MS, type Bound, type Flight } from "@/components/parts/
 import { NEUTRAL_ROOM } from "@/components/roomMode";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { event } from "@/lib/device/feedback";
+import { SCREENS } from "@/lib/device/orientation";
 import { e2e } from "@/lib/e2eConfig";
 import { leaveScreen, leavesScreenWith } from "@/lib/goHome";
 import { useOwnedValue } from "@/lib/motion";
@@ -87,6 +88,8 @@ function run(flights: readonly Flight[], heading: 1 | -1, done: () => void): voi
 }
 
 const WEB = Platform.OS === "web";
+/** Without its own ground too, which every screen of `SCREENS` has. */
+const SEE_THROUGH = { presentation: "transparentModal", contentStyle: { backgroundColor: "transparent" } };
 
 /**
  * The web's navigator hides at once what a screen lies over, unless that screen is see-through. A phone's keeps both
@@ -95,7 +98,7 @@ const WEB = Platform.OS === "web";
 function showUnder(navigation: Navigation | undefined, shown: boolean): void {
   if (!WEB) return;
   for (let at = navigation; at; at = at.getParent()) {
-    at.setOptions({ presentation: shown ? "transparentModal" : "card" });
+    at.setOptions(shown ? SEE_THROUGH : { presentation: "card", contentStyle: SCREENS.contentStyle });
     // The first screen of a group lies over whatever the group does.
     if (at.getState().index > 0) return;
   }
@@ -158,8 +161,8 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
         flight.clock.set(0);
       }
       see(true);
+      // Still `leaving` then: a press in the frames before the page is taken away would fly home out of sight again.
       const home = () => {
-        leaving = false;
         rest(past, 0);
         if (over) then();
       };
