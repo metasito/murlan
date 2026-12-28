@@ -121,7 +121,9 @@ test("a beaten play goes out and the turn's light glides in their own times, and
   }
 });
 
-test("the hand grows into its turn over the mockup's .12s, and at once under reduced motion", () => {
+test("the hand comes nearer for its turn slowly enough to be seen, goes back over the mockup's .12s, and does both at once under reduced motion", () => {
+  assert.equal(motionMs("handRise", false), 750);
+  assert.equal(motionMs("handRise", true), 0);
   assert.equal(motionMs("handResize", false), 120);
   assert.equal(motionMs("refan", false), 320);
   assert.equal(motionMs("refan", true), 0);

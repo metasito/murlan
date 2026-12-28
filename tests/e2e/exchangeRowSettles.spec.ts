@@ -7,7 +7,8 @@ import { installVirtualClock, jumpFrames, paintedFrames, waitOnHeldClock, type E
 import { E2E_REAL_EXCHANGE_KEY } from "../../lib/storageKeys";
 import { HAND_SCALE, HAND_SCALE_ON_TURN } from "../../components/cardFaceModel";
 
-const AFTER_MS = 500;
+/** Long enough for the winner's lamp to come, which their hand comes nearer with. */
+const AFTER_MS = 1_500;
 /** Past the longest ceremony: both cards given, each read, and the deal before them. */
 const CEREMONY_FRAMES = 30_000 / 16;
 const TURN_RATIO = HAND_SCALE_ON_TURN / HAND_SCALE;
@@ -98,7 +99,7 @@ for (const { role, save, resizesAfter } of ROLES) {
       await tap(page, page.getByTestId("btn-gioca"));
     }
     const settled = await jumpFrames<boolean>(page, CEREMONY_FRAMES, "window.__settled === true", "out.at(-1)");
-    expect(settled.at(-1), "the ceremony and the half second after it ran").toBe(true);
+    expect(settled.at(-1), "the ceremony and the time after it ran").toBe(true);
     const rows = await page.evaluate(() => (window as unknown as { __rows: Sample[] }).__rows);
 
     const trace = rows

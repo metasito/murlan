@@ -724,11 +724,11 @@ export const Motion = {
   landing: { sign: { before: 200, calm: 320, stays: 1500, back: 640 }, word: { in: 60, stamp: 200, out: 170, end: 1070 } },
   /** The turn's light on its way to the next seat, with the ring and the bar; at once under reduced motion. */
   turnLight: 280,
-  /** The viewer's lamp passing once over the hand's lacquer: how long after it comes up, and its way over one card, `card` more for each further one, never past `most`. */
-  handGlint: { after: 150, one: 580, card: 62, most: 1400 },
   /** The seat's light spreading as its player comes down to one card, once. */
   lastCard: 600,
-  /** The hand growing into its turn: the mockup's `.12s`. Off the ladder, a tap's length that travels; at once under reduced motion. */
+  /** The hand coming nearer for its turn, under the lamp whose light rises over it with that; at once under reduced motion. */
+  handRise: 750,
+  /** The hand going back from it, or cut short by a touch. Off the ladder, a tap's length that travels; at once under reduced motion. */
   handResize: 120,
   /** The hand closing the gap a played card leaves. Off the ladder, a beat longer than travel so the eye follows it; at once under reduced motion. */
   refan: 320,
@@ -815,11 +815,11 @@ export const MatchEnding = {
  * its duration — so the step's own length stands. Every other ladder step takes
  * the answer `Motion.reduced` already wrote down, which is the point: a call site
  * that decides for itself is how "reduced" came to mean a 200ms fade in one
- * screen and an instant jump in the next. `beaten`, `turnLight`, `handResize` and `refan`, the steps off the ladder,
+ * screen and an instant jump in the next. `beaten`, `turnLight`, `handRise`, `handResize` and `refan`, the steps off the ladder,
  * have their reduced form (0) written here; `Motion.reduced` holds the ladder steps and `mark`.
  */
-export function motionMs(step: keyof typeof Motion.duration | "beaten" | "turnLight" | "handResize" | "refan", reduceMotion: boolean): number {
-  if (step === "beaten" || step === "turnLight" || step === "handResize" || step === "refan") return reduceMotion ? 0 : Motion[step];
+export function motionMs(step: keyof typeof Motion.duration | "beaten" | "turnLight" | "handRise" | "handResize" | "refan", reduceMotion: boolean): number {
+  if (step === "beaten" || step === "turnLight" || step === "handRise" || step === "handResize" || step === "refan") return reduceMotion ? 0 : Motion[step];
   if (!reduceMotion) return Motion.duration[step];
   return Motion.reduced[step] ?? Motion.duration[step];
 }

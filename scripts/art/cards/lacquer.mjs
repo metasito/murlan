@@ -1,8 +1,4 @@
-// The marks of a card's face as one sheet of cells, each at the size a face 64 units wide gives it. Run by itself it draws
-// the sheet flat, for lacquer.py to raise and light:
-//
-//   node scripts/art/cards/lacquer.mjs <marks.png>
-import { writeFileSync } from "node:fs";
+// The marks of a card's face as one sheet of cells, each at the size a face 64 units wide gives it.
 import { createRequire } from "node:module";
 import { CARD_H, CARD_W, faceMarks, jokerIndex, jokerPath, jokerStarPath, rankMark, rankPath, suitMarksPath } from "../../../components/cardFaceModel.ts";
 
@@ -76,5 +72,3 @@ export function drawSheet() {
   }
   return surface.makeImageSnapshot();
 }
-
-if (process.argv[1]?.endsWith("lacquer.mjs")) writeFileSync(process.argv[2], drawSheet().encodeToBytes(CK.ImageFormat.PNG, 100));

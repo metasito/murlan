@@ -10,8 +10,8 @@ import { act, screen, render, fireEvent, within } from '@testing-library/react-n
 import { makeMutable, ReduceMotion, ReducedMotionConfig } from 'react-native-reanimated';
 import { getAnimatedStyle } from './harness/animatedStyle';
 import { setMotion } from './harness/env';
+import { touch } from './harness/touch';
 import { HandRow } from '@/components/table/handRow';
-import type { Pass } from '@/components/table/lamps';
 import type { TableFacts } from '@/lib/table/stagedPlay';
 import type { ExchangeStages } from '@/components/table/exchangeModel';
 import type { ExchangeAnnounceData } from '@/lib/game/sharedGameFlow';
@@ -47,14 +47,14 @@ const stages = (receive: ExchangeStages['receive'], give: ExchangeStages['give']
   ready: false,
 });
 
-function view(exchange: { shown: ExchangeAnnounceData | null; stages: ExchangeStages }, moveTo = jest.fn(), moves = { seq: 0, ownPlay: false }, { hand = HAND, onTurn = false } = {}) {
+function view(exchange: { shown: ExchangeAnnounceData | null; stages: ExchangeStages }, moveTo = jest.fn(), moves = { seq: 0, ownPlay: false }, { hand = HAND, onTurn = false, lamp = makeMutable(1) } = {}) {
   return (
     <HandRow
       facts={{ ...facts, hand }}
       turnShown={false} handOnTurn={onTurn} lit
       moves={moves}
       rejectX={makeMutable(0)}
-      glint={{ at: makeMutable(1), cards: makeMutable(3), pass: makeMutable<Pass | null>(null), out: () => {} }}
+      lamp={{ at: lamp, burns: true }}
       viewerSeat={0}
       arrangement={{ arranged: hand, moveTo, order: hand.map((c) => c.id) }}
       exchange={{ ...exchange, giveableIds: undefined, lifted: makeMutable<string[]>([]) }}
@@ -151,9 +151,79 @@ describe('a hand growing into its turn', () => {
     await rerender(shown(cards.slice(1), true));
     await pass(16);
     expect(scaleOf()).not.toEqual(still);
-    await pass(Motion.handResize + 16);
+    await pass(Motion.handRise + 16);
     expect(scaleOf()).toEqual(still);
     await unmount();
     jest.useRealTimers();
+  });
+
+  const light = () => screen.queryByTestId('hand-lamplight', { includeHiddenElements: true });
+  const width = () => (StyleSheet.flatten(screen.getByTestId('hand-card-3_spades').props.style) as { width: number }).width;
+  const pass = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
+  const turnComes = async (motion: 'on' | 'off' = 'off') => {
+    jest.useFakeTimers();
+    await setMotion(motion);
+    const lamp = makeMutable(0);
+    const none = { shown: null, stages: stages('waiting') };
+    const [moveTo, moves] = [jest.fn(), { seq: 0, ownPlay: false }];
+    const shown = (onTurn: boolean) => view(none, moveTo, moves, { hand: [card('3'), card('4'), card('5')], onTurn, lamp });
+    const { rerender, unmount } = await render(shown(false));
+    const small = width();
+    expect(light()).toBeNull();
+    await rerender(shown(true));
+    const end = async () => {
+      await unmount();
+      jest.useRealTimers();
+    };
+    return { lamp, small, end, goes: () => rerender(shown(false)) };
+  };
+
+  it('comes nearer with its lamp, whose light is there until the hand has come, and no longer', async () => {
+    const { lamp, small, end } = await turnComes();
+    await pass(600);
+    expect(width()).toBe(small);
+    expect(light()).not.toBeNull();
+    await act(async () => lamp.set(0.1));
+    await pass(32);
+    expect(width()).toBeGreaterThan(small);
+    await pass(Motion.handRise - 100);
+    expect(light()).not.toBeNull();
+    await pass(200);
+    expect(light()).toBeNull();
+    await end();
+  });
+
+  it.each([
+    ['before the lamp', false],
+    ['on its way', true],
+  ])('has no more light from a touch on, %s, and is soon there', async (_, risen) => {
+    const { lamp, small, end } = await turnComes();
+    if (risen) await act(async () => lamp.set(0.1));
+    await pass(100);
+    expect(light()).not.toBeNull();
+    await touch(screen.getByTestId('hand-row'));
+    expect(light()).toBeNull();
+    await act(async () => lamp.set(1));
+    await pass(32);
+    await pass(risen ? Motion.handResize + 32 : Motion.handRise + 32);
+    expect(light()).toBeNull();
+    expect(width()).toBeGreaterThan(small);
+    const { transform } = getAnimatedStyle(screen.getByTestId('hand-card-4_spades')) as { transform: Record<string, number>[] };
+    expect(transform.flatMap((t) => [t.scale, t.scaleX]).filter((v) => v !== undefined).every((v) => v === 1)).toBe(true);
+    await end();
+  });
+
+  it('has none once it goes back, and none under reduced motion, where it is large at once', async () => {
+    const first = await turnComes();
+    await act(async () => first.lamp.set(1));
+    await pass(200);
+    await first.goes();
+    expect(light()).toBeNull();
+    await first.end();
+
+    const still = await turnComes('on');
+    expect(light()).toBeNull();
+    expect(width()).toBeGreaterThan(still.small);
+    await still.end();
   });
 });

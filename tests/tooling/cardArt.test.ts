@@ -10,8 +10,7 @@ import path from "node:path";
 
 import { CardBacks } from "../../lib/tokens.ts";
 import { contrastRatio, type Rgb } from "../../lib/contrast.ts";
-import { BAKED, INDEX_W } from "../../components/cardFaceModel.ts";
-import { cornerCell, GLINT_AT, GLINT_CARDS, GLINT_SHEET } from "../../components/table/glintSheet.ts";
+import { INDEX_W } from "../../components/cardFaceModel.ts";
 import { CK } from "../../scripts/art/cards/lacquer.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -24,7 +23,7 @@ test("every committed card WebP is byte-identical to a fresh bake, and none is m
     execFileSync(process.execPath, [path.join(repoRoot, "scripts", "bake-card-art.mjs"), out], { stdio: "pipe" });
     const backs = Object.keys(CardBacks).map((id) => `back_${id}`);
     const baked = webps(out);
-    assert.deepEqual(baked, [...backs.flatMap((name) => ["", "@2x", "@3x"].map((s) => `${name}${s}.webp`)), "glint_corners.webp", "glint_edge.webp"].sort());
+    assert.deepEqual(baked, backs.flatMap((name) => ["", "@2x", "@3x"].map((s) => `${name}${s}.webp`)).sort());
     const large = webps(path.join(out, "large"));
     assert.deepEqual(large, backs.map((name) => `${name}.webp`).sort());
     const faces = webps(path.join(out, "faces"));
@@ -35,38 +34,6 @@ test("every committed card WebP is byte-identical to a fresh bake, and none is m
     }
   } finally {
     rmSync(out, { recursive: true, force: true });
-  }
-});
-
-const pixelsOf = (file: string) => {
-  const image = CK.MakeImageFromEncoded(readFileSync(file))!;
-  const [w, h] = [image.width(), image.height()];
-  return { w, h, px: image.readPixels(0, 0, { width: w, height: h, colorType: CK.ColorType.RGBA_8888, alphaType: CK.AlphaType.Unpremul, colorSpace: CK.ColorSpace.SRGB })! };
-};
-
-test("a light on a face is an edge along its ink: most of the index keeps its own colour, and the paper under it all of its white", () => {
-  const sheet = pixelsOf(path.join(committedDir, "glint_corners.webp"));
-  assert.deepEqual([sheet.w, sheet.h, GLINT_CARDS.length], [GLINT_SHEET.corner.w, GLINT_SHEET.corner.h, 52]);
-  const named: Record<string, string> = { J: "jack", Q: "queen", K: "king", A: "ace" };
-  const { corner } = GLINT_AT;
-  for (const card of GLINT_CARDS) {
-    const [rank, suit] = card.split("_");
-    const face = pixelsOf(path.join(committedDir, "faces", `${named[rank] ?? rank}_of_${suit}.webp`));
-    for (const side of ["left", "right"] as const) {
-      const cell = cornerCell(card, side)!;
-      let [ink, lit, stained] = [0, 0, 0];
-      for (let y = 0; y < corner.h; y++)
-        for (let x = 2; x < corner.w; x++) {
-          const k = face.w / BAKED.glint;
-          const green = face.px[4 * (Math.round((y + corner.y) * k) * face.w + Math.round(x * k)) + 1];
-          const light = sheet.px[4 * ((cell.y + y) * sheet.w + cell.x + x) + 3] / 255;
-          if (green < 110) ink++;
-          if (green < 110 && light > 0.35) lit++;
-          if (green > 235 && light > 0.35) stained++;
-        }
-      assert.ok(ink > 200 && lit / ink > 0.01 && lit / ink < 0.3, `${card} ${side}: ${((100 * lit) / ink).toFixed(1)} % of its ink is lit`);
-      assert.ok(stained < 0.03 * ink, `${card} ${side}: ${stained} pixels of its paper are lit`);
-    }
   }
 });
 
