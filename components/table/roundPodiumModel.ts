@@ -2,7 +2,9 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import { FRAME_TALL } from "../parts/frameModel.ts";
+import { fitSize } from "../nameFit.ts";
 import { CLEAR } from "../seatLayout.ts";
+import { tableFontSize } from "../cardFaceModel.ts";
 import type { Rect, TableLayout } from "../tableLayout.ts";
 import { clamp01, eased } from "../../lib/timeline/easing.ts";
 import { ROUND_STEPS } from "../../lib/timeline/roundEnding.ts";
@@ -15,9 +17,9 @@ export const PODIUM = {
   lead: 1.3,
   apart: 20,
   teamsApart: 44,
-  /** Shares of the frame's width: what of the hat stands over it, and the medal with what of it hangs under the frame. */
   /** How much higher the winner stands, on a plate that much taller at its top and at its foot. */
   raise: 6,
+  /** Shares of the frame's width: what of the hat stands over it, and the medal with what of it hangs under the frame. */
   hat: 0.03,
   medal: 0.44,
   hangs: 0.5,
@@ -55,15 +57,55 @@ export interface RowGroup { frames: readonly number[]; leads: boolean }
 
 const rowApart = (row: readonly RowGroup[]) => (row.some(({ frames }) => frames.length > 1) ? PODIUM.teamsApart : PODIUM.apart);
 const widest = (row: readonly RowGroup[]) => Math.max(...row.flatMap(({ frames }) => frames));
-const PLATE_H = 2 * PODIUM.plate.padY + PODIUM.plate.name + PODIUM.plate.points;
+const plateTall = (names: number) => 2 * PODIUM.plate.padY + names + PODIUM.plate.points;
 const under = (row: readonly RowGroup[]) => widest(row) * PODIUM.medal * PODIUM.hangs + PODIUM.plate.over;
 
 export const rowWide = (row: readonly RowGroup[]): number =>
   row.reduce((sum, { frames }) => sum + frames.reduce((a, b) => a + b, 0) + (frames.length - 1) * PODIUM.apart, 0) + (row.length - 1) * rowApart(row);
-export const rowTall = (row: readonly RowGroup[]): number => widest(row) * (PODIUM.hat + FRAME_TALL) + 2 * PODIUM.raise + under(row) + PLATE_H;
+/** `names`: how tall the names stand on the plates. */
+export const rowTall = (row: readonly RowGroup[], names: number = PODIUM.plate.name): number => widest(row) * (PODIUM.hat + FRAME_TALL) + 2 * PODIUM.raise + under(row) + plateTall(names);
+
+export interface NameSet {
+  size: number;
+  lines: readonly string[];
+  /** How tall the lines stand. */
+  tall: number;
+}
+
+export const NAME = { lead: 1.2, apart: 7, dot: 9 } as const;
+/** What a name is not set under: on one line, before it takes a second, and then before a third. */
+const NAME_LEAST = [12, 10];
+/** A name's width in shares of its size: a letter's, and what a capital or a figure adds, and an M or a W. */
+const INK = { letter: 0.56, tall: 0.1, wide: 0.25 };
+const inked = (name: string) => name.length * INK.letter + name.replace(/[^A-Z\d]/g, "").length * INK.tall + name.replace(/[^MW]/gi, "").length * INK.wide;
+/** How far from where it would part evenly a name is parted after a `_` instead. */
+const NEAR = [0, -1, 1, -2, 2];
+
+function parted(name: string, parts: number): string[] {
+  if (parts === 1) return [name];
+  const even = Math.ceil(name.length / parts);
+  const at = even + (NEAR.find((by) => name[even + by - 1] === "_") ?? 0);
+  return [name.slice(0, at), ...parted(name.slice(at), parts - 1)];
+}
+
+/** `names` whole on a plate `w` wide: partners together or a line each, smaller first, and in up to `most` parts before too small to read. */
+export function nameSet(names: readonly string[], w: number, u: number, team: boolean, most = 3): NameSet {
+  const room = w - ((PODIUM.plate.wide * 2) / 3 + (team ? NAME.apart + NAME.dot : 0)) * u;
+  const full = tableFontSize(PODIUM.name, u);
+  const fits = (line: string) => fitSize(1, room, { letter: inked(line), least: 0, full });
+  const set = (all: readonly string[], parts: number): NameSet => {
+    const size = Math.min(...all.map((name) => Math.min(...parted(name, parts).map(fits))));
+    const lines = all.flatMap((name) => (fits(name) >= size ? [name] : parted(name, parts)));
+    return { size, lines, tall: Math.max(PODIUM.plate.name * u, lines.length * size * NAME.lead) };
+  };
+  const together = set([names.join(" · ")], 1);
+  if (most === 1 || together.size >= Math.min(full, NAME_LEAST[0])) return together;
+  const tries = Array.from({ length: most }, (_, i) => set(names, i + 1));
+  return tries.find(({ size }, i) => size >= Math.min(full, NAME_LEAST[i] ?? 0)) ?? together;
+}
 
 /** The players of a round's end and of a match's, on one line from `left`, their hats under `top`, each group over its plate. */
-export function layRow(row: readonly RowGroup[], unit: number, left: number, top: number): Pick<PodiumPlace, "stands" | "plates"> {
+export function layRow(row: readonly RowGroup[], unit: number, left: number, top: number, names: number = PODIUM.plate.name): Pick<PodiumPlace, "stands" | "plates"> {
   const P = PODIUM;
   const foot = top + (widest(row) * (P.hat + FRAME_TALL) + P.raise) * unit;
   const plateY = foot + under(row) * unit;
@@ -82,7 +124,7 @@ export function layRow(row: readonly RowGroup[], unit: number, left: number, top
     });
     const w = x - P.apart * unit - start;
     const more = P.plate.wide * unit;
-    plates.push({ x: start - more / 2, y: plateY - up, w: w + more, h: PLATE_H * unit + 2 * up });
+    plates.push({ x: start - more / 2, y: plateY - up, w: w + more, h: plateTall(names) * unit + 2 * up });
     x += (rowApart(row) - P.apart) * unit;
     return group;
   });

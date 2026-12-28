@@ -18,6 +18,7 @@ import { LOCALE_KEY } from "../../lib/storageKeys.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
 
 const PRIMARY = "btn-new-match";
+const NAMED = "Massimiliano_Alessandro_Ferr87";
 const BOARD = '[data-testid="match-board"]';
 /** Layout rounds; a sub-pixel overlap is not something anyone can see. */
 const TOLERANCE = 1;
@@ -93,24 +94,29 @@ test("the board's actions read as a pair inside it, beside the row, at every lan
   await expect(page).toHaveURL(/\/game/);
 });
 
-test("the winner's plate keeps the longest name on one line, over its points", async ({ page, baseURL }) => {
+test("every plate shows the longest name whole, over its points", async ({ page, baseURL }) => {
   test.setTimeout(3 * 60_000);
-  await page.setViewportSize({ width: 667, height: 375 });
+  await page.setViewportSize({ width: 568, height: 320 });
   const longest = "Wm".repeat(USERNAME_MAX).slice(0, USERNAME_MAX);
   for (const [locale, L] of Object.entries({ en, it, sq })) {
     await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale]);
-    const save = offlineSave({ seats: 2, length: "single", turn: 1, names: ["Ana", longest], holding: [["4_clubs", "6_spades"], ["9_hearts"]] });
+    const save = offlineSave({ seats: 4, length: "single", turn: 3, names: ["Ana", longest, NAMED, NAMED], holding: [["4_clubs", "6_spades"], ["2_hearts"], ["A_hearts"], ["K_clubs"]] });
     await seedSave(page, save);
     await openApp(page, baseURL!);
     await page.getByRole("button", { name: L["home.resumeGame"] }).click();
     await page.getByTestId("btn-home").waitFor();
     await atRest(page, BOARD);
-    const row = await page.getByTestId("match-winner-name").evaluate((el) => {
-      const [name, sum] = [el.getBoundingClientRect(), document.querySelector('[data-testid="match-first-total"]')!.getBoundingClientRect()];
-      return { height: name.height, line: parseFloat(getComputedStyle(el).fontSize), foot: name.bottom, sum: sum.top, words: el.textContent };
-    });
-    expect(row.words, locale).toBe(longest);
-    expect(row.height, `${locale}: the name stands on one line`).toBeLessThan(row.line * 1.6);
-    expect(row.sum, `${locale}: the name ends over its points`).toBeGreaterThanOrEqual(row.foot - TOLERANCE);
+    const plates = await page.getByTestId("match-row").evaluateAll((rows) =>
+      rows.map((row) => {
+        const total = row.querySelector('[data-testid="match-first-total"], [data-testid="match-total"]')!;
+        const lines = [...row.querySelectorAll<HTMLElement>('[data-testid="match-winner-name"], [data-testid="stand-name-line"]')];
+        return { said: lines.map((line) => line.textContent).join(""), cut: Math.max(...lines.map((line) => line.scrollWidth - line.clientWidth)), foot: Math.max(...lines.map((line) => line.getBoundingClientRect().bottom)), sum: total.getBoundingClientRect().top };
+      })
+    );
+    expect(plates.filter(({ said }) => said === longest || said === NAMED), locale).toHaveLength(3);
+    for (const { said, cut, foot, sum } of plates) {
+      expect(cut, `${locale}: ${said} is cut`).toBeLessThanOrEqual(TOLERANCE);
+      expect(sum, `${locale}: ${said} ends over its points`).toBeGreaterThanOrEqual(foot - TOLERANCE);
+    }
   }
 });

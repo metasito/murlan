@@ -932,8 +932,9 @@ export function GameTable({
   const wonMatch = matchOnTable && matchOutcome === "won";
   const rainPieces = () => {
     if (!matchBoard || !pillStandings) return;
-    const { frame } = matchStands(layout.matchBoard, matchGroups(pillStandings.rows, rowFigures, matchBoard.winnerKeys)).stands[0][0];
-    effects.current?.emit(matchPieces({ x: frame.x + frame.w / 2, y: frame.y + frame.h / 2 }, layout.window.width, scale, tableRng()));
+    const [won] = matchStands(layout.matchBoard, matchGroups(pillStandings.rows, rowFigures, matchBoard.winnerKeys)).stands;
+    const [{ frame }, last] = [won[0], won[won.length - 1].frame];
+    effects.current?.emit(matchPieces({ x: (frame.x + last.x + last.w) / 2, y: frame.y + frame.h / 2 }, layout.window.width, scale, tableRng()));
   };
   useAnimatedReaction(
     () => matchEnding.clock.value >= FRAME_LANDED,

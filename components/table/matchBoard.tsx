@@ -17,7 +17,7 @@ import { Slab } from "@/components/parts/Slab";
 import { TableText } from "./TableText";
 import type { Rect } from "@/components/tableLayout";
 import { medalPictures } from "./medal";
-import { PODIUM, type PodiumStand } from "./roundPodiumModel";
+import { PODIUM, type NameSet, type PodiumStand } from "./roundPodiumModel";
 import { Stand, StandPlate, StandPoints } from "./standing";
 import { Colors, Enamel, Font, IconSize, Layer, LastCard, TableLook, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
 import { withAlpha } from "@/lib/tokens";
@@ -33,7 +33,7 @@ import { tableFontSize } from "@/components/cardFaceModel";
 import { stampedWord } from "@/components/impact";
 import { useVoteTallyCues } from "./useVoteTallyCues";
 import { VOTED_INK, VoteCheck } from "./voteLook";
-import { BOARD, matchStands, titleSet, type MatchBoardPlace } from "./matchBoardModel";
+import { BOARD, matchStands, titleSet, type MatchBoardPlace, type MatchGroup } from "./matchBoardModel";
 import { boxStyle } from "@/components/boxStyle";
 import { SEATS_MAX } from "@/shared/seats";
 import { evenly } from "@/lib/evenly";
@@ -299,7 +299,7 @@ function OtherStand({ who, at, place, of, feeling, turn, unit: u, ending }: { wh
   return <Stand testID="match-player" medalID="match-other-medal" name={who.name} look={who.look} difficulty={who.difficulty} at={at} place={place} of={of} takes={feeling ? { feeling, clock: ending, from: matchTakes(turn) } : undefined} comes={comes} stamped={stamped} />;
 }
 
-function MatchPlate({ row, at, names, team, order, turn, gains, only, unit: u, ending }: { row: PillRow; at: Rect; names: string; team?: Team; order: number; /** When it is dealt; null for a winner's, which comes with the title. */ turn: number | null; gains: boolean; /** The match is this row's alone. */ only: boolean; unit: number; ending: SharedValue<number> }) {
+function MatchPlate({ row, at, names, team, order, turn, gains, only, unit: u, ending }: { row: PillRow; at: Rect; names: NameSet; team?: Team; order: number; /** When it is dealt; null for a winner's, which comes with the title. */ turn: number | null; gains: boolean; /** The match is this row's alone. */ only: boolean; unit: number; ending: SharedValue<number> }) {
   const shown = useAnimatedStyle(() => ({ opacity: turn === null ? matchTitle(ending.value) : Math.min(1, matchRow(ending.value, turn) * 2) }));
   const pop = useAnimatedStyle(() => {
     const k = matchGain(ending.value, order);
@@ -322,8 +322,8 @@ export function matchTitleText(winner: MatchWinner, t: ReturnType<typeof useTran
 }
 
 /** Each row of `rows` with who it is, for `matchStands`. */
-export function matchGroups(rows: readonly PillRow[], figures: RowFigures, winnerKeys: readonly string[]): { players: number; won: boolean }[] {
-  return rows.map(({ key }) => ({ players: Math.max(1, figures[key]?.length ?? 0), won: winnerKeys.includes(key) }));
+export function matchGroups(rows: readonly PillRow[], figures: RowFigures, winnerKeys: readonly string[], namesOf?: (row: PillRow) => readonly string[]): MatchGroup[] {
+  return rows.map((row) => ({ players: Math.max(1, figures[row.key]?.length ?? 0), won: winnerKeys.includes(row.key), names: namesOf?.(row) }));
 }
 
 /**
@@ -367,28 +367,31 @@ export function MatchBoard({
     const k = matchTitle(ending.value);
     return { opacity: k, transform: [...evenly(TITLE_FROM + (1 - TITLE_FROM) * k)] };
   });
-  const said = useAnimatedStyle(() => ({ opacity: matchTitle(ending.value) }));
+  const shown = useAnimatedStyle(() => ({ opacity: matchTitle(ending.value) }));
   const keyed = useAnimatedStyle(() => {
     const k = matchActions(ending.value);
     return { opacity: k, transform: [{ translateY: (1 - k) * KEYS_FROM * place.unit }] };
   });
   const { box, unit: u } = place;
   const { rows } = standings;
-  const groups = matchGroups(rows, figures, winnerKeys);
-  const { stands, plates, side, unit: k } = matchStands(place, groups);
+  const groups = matchGroups(rows, figures, winnerKeys, (row) => (standings.teams ? (figures[row.key] ?? []).map((who) => (who.mine ? t("gameShared.you") : who.name)) : [nameOf(row)]));
+  const { stands, plates, names, side, unit: k } = matchStands(place, groups);
   const places = rows.map((row) => row.place);
   const decided = groups.some(({ won }) => won);
   const winners = groups.filter(({ won }) => won).length;
   const gains = rows.some((row) => row.before > 0);
-  const heading = matchTitleText(winner, t);
-  const set = titleSet(heading, u);
+  const said = matchTitleText(winner, t);
+  const fitted = titleSet(said, u);
+  // Who won stands whole on their plate.
+  const heading = fitted ? said : t("result.matchOverTitle");
+  const set = fitted ?? titleSet(heading, u);
   const rating = counted(winner.rating);
   const note = ratingNote(winner.rating, t);
   const { title, sub, note: small } = BOARD;
   const inBoard = (at: Rect) => ({ ...at, x: at.x - box.x, y: at.y - box.y });
   const plainTitle = (
     <Animated.View style={titled}>
-      <TableText testID="match-title" numberOfLines={set.lines} style={[styles.title, { height: title.h * u, lineHeight: (title.h * u) / set.lines, fontSize: set.size }]}>{heading}</TableText>
+      <TableText testID="match-title" numberOfLines={set?.lines} style={[styles.title, { height: title.h * u, lineHeight: (title.h * u) / (set?.lines ?? 1), fontSize: set?.size }]}>{heading}</TableText>
     </Animated.View>
   );
   return (
@@ -410,7 +413,7 @@ export function MatchBoard({
           };
           return (
             <Fragment key={row.key}>
-              <MatchPlate row={row} at={inBoard(plates[at])} names={standings.teams ? seated.map((who) => (who.mine ? t("gameShared.you") : who.name)).join(" · ") : nameOf(row)} team={standings.teams ? (row.key as Team) : undefined} order={at} turn={won ? null : turn} gains={gains} only={won && winners === 1} unit={k} ending={ending} />
+              <MatchPlate row={row} at={inBoard(plates[at])} names={names[at]} team={standings.teams ? (row.key as Team) : undefined} order={at} turn={won ? null : turn} gains={gains} only={won && winners === 1} unit={k} ending={ending} />
               {seated.map(place)}
             </Fragment>
           );
@@ -419,7 +422,7 @@ export function MatchBoard({
       <View pointerEvents="box-none" style={[styles.side, boxStyle(inBoard(side))]}>
         <View {...a11yHidden()} pointerEvents="none" style={[styles.said, { gap: BOARD.side.between * u }]}>
           {winner.mine ? <WonWord unit={u} ending={ending} instead={plainTitle} /> : plainTitle}
-          <Animated.View style={[styles.said, { gap: BOARD.side.between * u, paddingBottom: BOARD.keys.between * u }, said]}>
+          <Animated.View style={[styles.said, { gap: BOARD.side.between * u, paddingBottom: BOARD.keys.between * u }, shown]}>
             {rating && <RatingChange rating={rating} unit={u} ending={ending} />}
             {note !== "" ? (
               <Slab k={u} corner={small.radius} style={{ alignItems: "center", paddingVertical: small.padY * u, paddingHorizontal: small.padX * u }}>
