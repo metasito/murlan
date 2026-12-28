@@ -185,7 +185,7 @@ describe("runtime, tooling, tests, docs and agent files stay separated", () => {
     "scripts/postinstall.mjs", "scripts/assertNotE2EFast.js", "scripts/moveSourceMaps.mjs",
     "scripts/precompressDist.mjs", "scripts/assemble-server.mjs", "scripts/lib/entry.mjs",
     "scripts/metro/webExport.js", "scripts/metro/workletsVersionOk.js",
-    "scripts/metro/ionicons.glyphs.json",
+    "scripts/metro/ionicons.glyphs.json", "scripts/metro/noList.js",
   ];
   const SCRIPT_CONTAINERS = ["scripts", "scripts/lib", "scripts/metro"];
   const allowlistLeaks = (lines: string[]) =>

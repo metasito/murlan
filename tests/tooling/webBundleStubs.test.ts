@@ -1,5 +1,5 @@
-// metro.config.js leaves expo-router's bottom tabs and react-native-web's CommonJS copy out of the web
-// bundle. That holds only while the app draws no tabs and the files it answers with say the same.
+// metro.config.js leaves expo-router's bottom tabs and react-native-web's lists and CommonJS copy,
+// out of the web bundle. That holds only while the app draws none of them and the files it answers with say the same.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -17,6 +17,8 @@ const ROUTER = path.join(path.dirname(require.resolve("expo-router/package.json"
 const RNW = path.join(path.dirname(require.resolve("react-native-web/package.json")), "dist");
 const TABS = path.join(ROUTER, "layouts", "Tabs.js");
 const TABS_INDEX = path.join(ROUTER, "react-navigation", "bottom-tabs", "index.js");
+
+const LISTS = ["FlatList", "SectionList", "VirtualizedList"].map((name) => path.join(RNW, "exports", name, "index.js"));
 
 const filesUnder = (dir: string) =>
   readdirSync(dir, { recursive: true, encoding: "utf8" })
@@ -50,6 +52,22 @@ test("on web the tabs are empty, and their index is the one context the rest of 
   assert.deepEqual([...read].filter((name) => !offered.includes(`exports, "${name}"`)), []);
 });
 
+test("the app draws no list", () => {
+  const LEFT_OUT = /\b(?:FlatList|SectionList|VirtualizedList)\b/g;
+  assert.equal(scanSources(LEFT_OUT, [["x.tsx", '<Animated.FlatList />;']]).length, 1);
+  assert.deepEqual(scanSources(LEFT_OUT, sourcesUnder(repoRoot, ["app", "components", "context", "lib"])), []);
+});
+
+test("on web a list is a component that says why it cannot be drawn", () => {
+  for (const file of LISTS) {
+    assert.ok(existsSync(file), `react-native-web moved ${file}`);
+    const NoList = require(at(file).filePath);
+    assert.throws(() => NoList(), /metro\.config\.js/);
+    // The gesture handler asks this of every view it is handed.
+    assert.equal({} instanceof NoList, false);
+  }
+});
+
 test("on web every react-native-web CommonJS file is its ES module twin, with the same names", () => {
   const webUtils = path.join(
     path.dirname(require.resolve("react-native-reanimated/package.json")),
@@ -69,7 +87,7 @@ test("on web every react-native-web CommonJS file is its ES module twin, with th
 });
 
 test("native keeps the packages as they ship", () => {
-  for (const file of [TABS, TABS_INDEX, path.join(RNW, "cjs", "index.js")]) {
+  for (const file of [TABS, TABS_INDEX, ...LISTS, path.join(RNW, "cjs", "index.js")]) {
     for (const platform of ["ios", "android"]) assert.equal(at(file, platform).filePath, file);
   }
 });

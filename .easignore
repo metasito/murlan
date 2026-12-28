@@ -30,6 +30,7 @@ scripts/metro/*
 !scripts/metro/webExport.js
 !scripts/metro/workletsVersionOk.js
 !scripts/metro/ionicons.glyphs.json
+!scripts/metro/noList.js
 **/CLAUDE.md
 **/node_modules
 **/.DS_Store
