@@ -338,12 +338,18 @@ async function rotateAnisette(plumesign, tried) {
   for (const name of ["anisette", "state.plist"]) rmSync(path.join(dir, name), { recursive: true, force: true });
 }
 
-async function loginWithFallback(plumesign, tried = []) {
-  for (let attempt = 0; ; attempt++) {
+const SIGN_INS_MAX = 2;
+let signIns = 0;
+
+async function loginWithFallback(plumesign) {
+  const failed = () => fail("Apple ID sign-in failed (log above). Wait 10 min between attempts; repeated logins can lock the Apple ID.");
+  const tried = [];
+  for (;;) {
+    if (signIns++ >= SIGN_INS_MAX) failed();
     await rotateAnisette(plumesign, tried);
     const r = await login(plumesign);
     if (r.ok) return;
-    if (!isAnisetteError(r.error) || attempt >= 1) fail("Apple ID sign-in failed (log above). Wait 10 min between attempts; repeated logins can lock the Apple ID.");
+    if (!isAnisetteError(r.error)) failed();
     await new Promise((res) => setTimeout(res, 5000));
   }
 }
@@ -380,6 +386,7 @@ async function install(home, plumesign, build, forceLogin) {
     await new Promise((res) => setTimeout(res, 30_000));
     result = await sign(plumesign, build.ipa);
   }
+  if (!result.ok && isServerDown(result.error)) fail("The signing server is still slow. Your sign-in is kept: run the same command later, or add --login to sign in again through another server.");
   const tried = [];
   while (!result.ok && isAnisetteError(result.error) && tried.length < ANISETTE_SERVERS.length) {
     await rotateAnisette(plumesign, tried);
