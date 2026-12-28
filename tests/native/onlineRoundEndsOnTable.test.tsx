@@ -163,9 +163,9 @@ describe('a round ending online', () => {
 
     // One batch, as a rejoin's answers can land.
     await act(async () => {
-      await sends(view, { ...ENDED, dealtAt: 2 });
-      await scores(view, ENDED, POINTS);
-      await view.socket().deliver('game:achievements_unlocked', { achievementIds: ['bombardier'] });
+      view.socket().serverEmit('game:state', wire({ ...ENDED, dealtAt: 2 }, 0), () => {});
+      view.socket().serverEmit('game:round_over', roundOver(ENDED, POINTS, { totals: TOTALS }));
+      view.socket().serverEmit('game:achievements_unlocked', { achievementIds: ['bombardier'] });
     });
     await advance(close + settled);
     await advance(1);

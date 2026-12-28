@@ -78,7 +78,7 @@ import { matchPieces, tableRng, type ParticleEmitter } from "@/components/table/
 import { useRoomMode } from "@/components/roomMode";
 import { LeavingRoom, useArrival, useStanding, useTableRise, useTableSinking, type Leaving } from "@/components/table/arrival";
 import { MatchBoard, MatchRoom, warmMatchBoard, type MatchBoardActions, type MatchRating, type RowFigures, type Seated } from "@/components/table/matchBoard";
-import { MedalsWon } from "@/components/table/medalsWon";
+import { MedalsWon } from "@/components/table/medalsSlot";
 import { RoundPodium, seatOutOf, standsOf, useMakesWay, usePodium, warmPodium, type Stands } from "@/components/table/roundPodium";
 import { PODIUM_FROM } from "@/components/table/roundPodiumModel";
 import { matchEndingOnsets } from "@/lib/timeline/matchEnding";
@@ -1313,7 +1313,6 @@ export function GameTable({
 
         {unlocked && unlocked.length > 0 && (podiumNow || matchOnTable) && (
           <MedalsWon
-            key={unlocked[0]}
             ids={unlocked}
             podium={podiumNow?.note}
             layout={layout}
