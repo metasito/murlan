@@ -543,6 +543,18 @@ alone: what follows home's arrival went from 3,067 to 2,376 KB.
 
 The first load is 750 KB gzipped, from 917; the deferred scripts are 393 KB, from 226.
 
+Joined with the redesign's table and rooms, five alternated loads of each on one busy machine, medians in seconds:
+
+| | `6022b8acb` | Joined |
+| --- | --- | --- |
+| The page's load event | 4.38 | 4.16 |
+| The film starts | 6.08 | 5.83 |
+| Home is handed over | 8.43 | 8.10 |
+| The film is gone | 9.83 | 9.52 |
+
+The first load is 715 KB there and the deferred scripts are 408 KB: one naming order in every module
+(`scripts/metro/minify.js`) took 27 KB off the one and 19 KB off the other.
+
 ## The gate: `skiaPerf.spec.ts`
 
 What blocks a pull request is `tests/e2e/skiaPerf.spec.ts`. It runs in the browser shards, so

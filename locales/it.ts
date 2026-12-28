@@ -454,6 +454,7 @@ export const it: Record<keyof typeof en, string> = {
 
   // -------------------------------------------------------------- gameTable.*
   "gameTable.seatReconnecting": "{{username}} sta rientrando",
+  "gameTable.loadFailedTitle": "Il tavolo non si è caricato",
   "gameTable.rotateTitle": "Gira il dispositivo di lato",
   "gameTable.rotateBody": "Il tavolo ha bisogno del lato lungo.",
   "gameTable.rotateUnlockBody": "Se resta dritto, disattiva il blocco rotazione del telefono.",

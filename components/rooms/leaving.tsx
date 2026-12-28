@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState,
 import { StyleSheet, View } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useDerivedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { absoluteBox } from "@/components/boxStyle";
+import { onceTableIn } from "@/components/gameTableSlot";
 import type { Box } from "@/components/homeCardField";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { PAGE_MS } from "@/components/parts/camera";
@@ -79,7 +80,7 @@ export function LeavingProvider({ mode, stands, children }: { mode: HomeMode; st
         setGoing(true);
         gone.set(withTiming(1, { duration: Motion.duration.tap }));
         // Not after it: a table is made in slices for longer than this takes, and nothing would move meanwhile.
-        then();
+        onceTableIn(then);
       },
     });
   }, [brings, gone, mode, things]);

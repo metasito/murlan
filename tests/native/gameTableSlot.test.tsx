@@ -3,10 +3,11 @@ import { expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { Text } from 'react-native';
 import { act } from '@testing-library/react-native';
+import { Hold } from '@/lib/theme';
 import { translate, DEFAULT_LOCALE } from '@/shared/i18n';
 import { renderApp } from './harness/renderApp';
 
-jest.mock('expo-router', () => ({ router: { back: jest.fn(), canGoBack: () => true, push: jest.fn(), replace: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { back: jest.fn(), canGoBack: () => true, push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn() } }));
 
 let mockSettle: { arrives: () => void; fails: () => void };
 jest.mock('@/components/tableChunk', () => ({
@@ -16,14 +17,49 @@ jest.mock('@/components/tableChunk', () => ({
     }),
 }));
 
-import { atTable } from '@/components/gameTableSlot.web';
+const mockBack: { onBack: (() => void) | null } = { onBack: null };
+jest.mock('@/lib/browserBack', () => ({
+  useBrowserBackGuard: (active: boolean, onBack: () => void) => {
+    if (active) mockBack.onBack = onBack;
+  },
+}));
+
+import { router } from 'expo-router';
+import { atTable, onceTableIn } from '@/components/gameTableSlot.web';
 
 const ran = jest.fn();
-let mockRoom: 'offline' | null = 'offline';
+let mockRoom: 'offline' | 'online' | 'friends' | null = 'offline';
 const Game = atTable(() => {
   ran();
   return <Text>the game</Text>;
 }, () => mockRoom);
+
+// These two first: once the file is in, it stays.
+it('opens a table out of its room once the file is in, and after a moment without it', async () => {
+  jest.useFakeTimers();
+  const open = jest.fn();
+  onceTableIn(open);
+  await act(async () => void jest.advanceTimersByTime(Hold.room - 1));
+  expect(open).not.toHaveBeenCalled();
+  await act(async () => void jest.advanceTimersByTime(1));
+  expect(open).toHaveBeenCalledTimes(1);
+  jest.useRealTimers();
+  await act(async () => mockSettle.fails());
+});
+
+it('waits in the room of its own table, known only once the page is loaded again, and the browser leads home from there as the key does', async () => {
+  mockRoom = 'online';
+  const view = await renderApp(<Game />);
+  expect(view.getByTestId('room-online', { includeHiddenElements: true })).toBeTruthy();
+  mockRoom = 'friends';
+  await view.rerender(<Game />);
+  expect(view.getByText(translate(DEFAULT_LOCALE, 'onlineLobby.title'))).toBeTruthy();
+  expect(view.getByTestId('room-friends', { includeHiddenElements: true })).toBeTruthy();
+  expect(view.queryByTestId('room-online', { includeHiddenElements: true })).toBeNull();
+  mockBack.onBack!();
+  expect(router.dismissTo).toHaveBeenCalledWith('/');
+  await view.unmount();
+});
 
 it('runs a screen with no match at once, offers the way back and another try where the table cannot be had, and runs the game only once it is in', async () => {
   mockRoom = null;
@@ -37,6 +73,7 @@ it('runs a screen with no match at once, offers the way back and another try whe
   expect(failed.getByLabelText(translate(DEFAULT_LOCALE, 'common.loading'))).toBeTruthy();
   expect(ran).not.toHaveBeenCalled();
   await act(async () => mockSettle.fails());
+  expect(failed.getByLabelText(new RegExp(translate(DEFAULT_LOCALE, 'gameTable.loadFailedTitle')))).toBeTruthy();
   expect(failed.getByText(translate(DEFAULT_LOCALE, 'lobby.titleVsBot'))).toBeTruthy();
   expect(failed.getByLabelText(translate(DEFAULT_LOCALE, 'common.retry'))).toBeTruthy();
   expect(ran).not.toHaveBeenCalled();

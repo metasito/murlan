@@ -865,6 +865,8 @@ export const Hold = {
   logo: 1200,
   /** From a touch on the viewer's hand to its going on growing: longer than a second tap takes to follow the first. */
   secondTap: 300,
+  /** The most a room stands for the table that takes its place, before that table's own page waits instead. */
+  room: 1200,
   /** Before a portrait turns over: whoever was there is seen, or the last letter of a name is typed. */
   glance: 420,
 } as const;

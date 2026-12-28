@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { landingOf, toTable } from "@/components/rooms/flightPlan";
@@ -22,10 +22,13 @@ export function LobbyScreen() {
 
   // The match it deals is a saved one from that moment, while this room still stands and can be pressed.
   const opening = useRef(false);
+  // The table may open a moment later, and by then the player may have gone back.
+  useEffect(() => () => void (opening.current = false), []);
   const startGame = () => {
     if (opening.current) return;
     opening.current = true;
     toTable(() => {
+      if (!opening.current) return;
       setupGame(setup.players, setup.gameMode, setup.matchLength);
       router.replace("/game", { inTransition: true });
     });

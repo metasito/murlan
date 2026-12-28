@@ -461,6 +461,7 @@ export const sq: Record<keyof typeof en, string> = {
 
   // -------------------------------------------------------------- gameTable.*
   "gameTable.seatReconnecting": "{{username}} po kthehet",
+  "gameTable.loadFailedTitle": "Tavolina nuk u ngarkua",
   "gameTable.rotateTitle": "Ktheje pajisjen anash",
   "gameTable.rotateBody": "Tavolina ka nevojë për anën e gjatë.",
   "gameTable.rotateUnlockBody": "Nëse mbetet drejt, çaktivizo bllokimin e rrotullimit në telefon.",
