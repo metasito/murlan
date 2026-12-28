@@ -2,7 +2,7 @@ import React, { useEffect, useState, type ComponentProps, type ReactNode } from 
 import { StyleSheet, View } from "react-native";
 import { CardForm } from "@/components/CardForm";
 import { CardHeading, saidTall, Says, type Said } from "@/components/CardTold";
-import { cardPlace, EMPTY_NEEDS, FORM, FORM_NEEDS, formFits, type CardPlace } from "@/components/cardPlace";
+import { cardPlace, EMPTY_NEEDS, FOOT_NEEDS, FORM, FORM_NEEDS, formFits, type CardPlace } from "@/components/cardPlace";
 import { OneCard } from "@/components/OneCard";
 import { HEADER_TABS_H, usePage } from "@/components/pageFrame";
 import type { Mood } from "@/components/parts/Eyes";
@@ -14,13 +14,13 @@ import { Hold, Spacing } from "@/lib/theme";
 /** Narrower than this a leaf cuts a long word of what its figure says. */
 const SAYS_ON_LEAF = 150;
 
-/** Where a page's one card lies: `rows` for one that is typed in, which moves over the keyboard; `headed` where the page keeps its title row, `tabbed` with a track of views in it. */
-export function useCardPlace({ rows = 0, headed = false, tabbed = false }: { rows?: number; headed?: boolean; tabbed?: boolean } = {}): CardPlace {
+/** Where a page's one card lies: `rows` for one that is typed in, which moves over the keyboard; `headed` where the page keeps its title row, `tabbed` with a track of views in it; `foot` where a view of it has words under its key, and whether this is the one. */
+export function useCardPlace({ rows = 0, headed = false, tabbed = false, foot }: { rows?: number; headed?: boolean; tabbed?: boolean; foot?: "here" | "elsewhere" } = {}): CardPlace {
   const page = usePage();
   const text = useTextRoom();
   const left = useKeyboardLeaves();
   const under = tabbed && !page.lying ? HEADER_TABS_H : 0;
-  return cardPlace({ ...page, top: page.top + under, h: page.h - under }, { needs: rows ? FORM_NEEDS : EMPTY_NEEDS, rows, headed, text, left: rows ? left : null });
+  return cardPlace({ ...page, top: page.top + under, h: page.h - under }, { needs: rows ? FORM_NEEDS : EMPTY_NEEDS, rows, headed, text, left: rows ? left : null, foot: foot && { h: FOOT_NEEDS, stands: foot === "here" } });
 }
 
 /** A name once it is no longer being typed: whose it is then turns up on the card. */

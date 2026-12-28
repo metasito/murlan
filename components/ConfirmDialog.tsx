@@ -10,6 +10,8 @@ export interface ConfirmRequest {
   title: string;
   body: string;
   confirmLabel: string;
+  /** Said for it, where the words on it lean on the title. */
+  confirmA11yLabel?: string;
   /** Omitted for a notice the player can only acknowledge. */
   cancelLabel?: string;
   /** Something is lost by it. */
@@ -54,6 +56,7 @@ export function ConfirmDialog({
       testID="confirm-accept"
       style={styles.fill}
       label={request.confirmLabel}
+      accessibilityLabel={request.confirmA11yLabel}
       variant={request.destructive ? "danger" : request.plain ? "ivory" : "primary"}
       size="sm"
       k={k}

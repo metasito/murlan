@@ -115,8 +115,9 @@ const styles = StyleSheet.create({
   faced: { flexDirection: "row", alignItems: "center", gap: Spacing.roomy, maxWidth: CARD_MAX_W + FACE_W },
   says: { flexShrink: 1, minHeight: 0, gap: Spacing.cosy },
   beside: { flex: 1, alignSelf: "stretch", justifyContent: "center" },
-  body: { flexShrink: 1, minHeight: 0 },
-  bodyWithin: { gap: Spacing.cosy },
+  /** The ring of a field in focus reaches past it, and a scroller cuts what does. */
+  body: { flexShrink: 1, minHeight: 0, margin: -Spacing.xs },
+  bodyWithin: { gap: Spacing.cosy, padding: Spacing.xs },
   titleRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   titleRowClosable: { minHeight: TOUCH_TARGET_MIN, marginTop: -Spacing.sm, marginRight: -Spacing.sm },
   title: { ...Type.heading, flex: 1 },

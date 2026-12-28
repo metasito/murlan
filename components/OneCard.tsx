@@ -1,4 +1,4 @@
-import React, { type ReactNode } from "react";
+import React, { useState, type ReactNode } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, useDerivedValue, type SharedValue } from "react-native-reanimated";
 import { useNamePlace } from "@/components/bannerPlace";
@@ -81,6 +81,9 @@ export function OneCard({ place, name = "", mood, says: told, children }: { plac
   const inside = sideways ? { left: 0, top: PAST } : { left: PAST, top: 0 };
   const round = { borderRadius: of * CORNER };
   const figureW = leaf ? Math.min(leaf.w, leaf.h / FRAME_TALL) : 0;
+  /** How tall what it says stands: a leaf taller than its figure lifts that over it. */
+  const [saidH, setSaidH] = useState(0);
+  const lift = leaf && told ? Math.min(leaf.h - figureW * FRAME_TALL, saidH) : 0;
   return (
     <Animated.View testID="one-card" pointerEvents="box-none" style={[{ width: w, height: h, transformOrigin: [lying.w / 2, lying.h / 2, 0] }, lifted]}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.fromCorner, shaded]}>
@@ -98,7 +101,7 @@ export function OneCard({ place, name = "", mood, says: told, children }: { plac
         <View pointerEvents="none" style={[styles.leaf, across(0, seam)]}>
           <View style={[styles.leafInside, round, sideways ? styles.leftEnd : styles.topEnd]}>
             <Gradient colors={CardInside[mode]} angle={140} style={styles.behind} />
-            <Animated.View style={[{ position: "absolute", left: (leaf.w - figureW) / 2, top: leaf.h - figureW * FRAME_TALL }, givesWay]}>
+            <Animated.View style={[{ position: "absolute", left: (leaf.w - figureW) / 2, top: leaf.h - figureW * FRAME_TALL - lift }, givesWay]}>
               <Portrait
                 name={name}
                 look={name ? undefined : NOBODY}
@@ -106,14 +109,14 @@ export function OneCard({ place, name = "", mood, says: told, children }: { plac
                 mood={mood}
                 figureStyle={{ transform: [{ translateY: STANDS.y * figureW }, ...evenly(STANDS.scale)] }}
                 stand={(medal) => (
-                  <View style={{ position: "absolute", left: (figureW - leaf.w) / 2, top: figureW * FRAME_TALL - leaf.h, width: leaf.w, height: leaf.h }}>
+                  <View style={{ position: "absolute", left: (figureW - leaf.w) / 2, top: figureW * FRAME_TALL + lift - leaf.h, width: leaf.w, height: leaf.h }}>
                     <Gradient colors={medal} style={StyleSheet.absoluteFill} />
                     <Depth w={leaf.w} h={leaf.h} />
                   </View>
                 )}
               />
             </Animated.View>
-            {(told || cut) && <View style={[styles.spoken, { left: of * FRAME_WINDOW.inset + Spacing.slim, right: (sideways ? 0 : of * FRAME_WINDOW.inset) + Spacing.slim, bottom: (sideways ? of * FRAME_WINDOW.inset : 0) + Spacing.slim }]}>{cut}{told}</View>}
+            {(told || cut) && <View onLayout={(e) => setSaidH(e.nativeEvent.layout.height)} style={[styles.spoken, { left: of * FRAME_WINDOW.inset + Spacing.slim, right: (sideways ? 0 : of * FRAME_WINDOW.inset) + Spacing.slim, bottom: (sideways ? of * FRAME_WINDOW.inset : 0) + Spacing.slim }]}>{cut}{told}</View>}
           </View>
           <Rim w={sideways ? seam : wide} h={sideways ? wide : seam} of={of} open={sideways ? "right" : "bottom"} part={[0, alongRim(seam, long, of)]} />
         </View>

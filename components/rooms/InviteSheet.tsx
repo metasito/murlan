@@ -16,7 +16,7 @@ import type { FriendInfo } from "@/shared/http";
 
 const SHEET_W = 560;
 /** Of the window's height, for the title and the switch: the friends have the rest. */
-const BESIDE_FRIENDS = 164;
+const BESIDE_FRIENDS = 200;
 const FIGURE_W = 104;
 
 function OnlineFriends({

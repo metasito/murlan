@@ -172,7 +172,7 @@ test("friends screen — an empty page keeps its words together on a tall window
   expect(lastCard.y + lastCard.height).toBeLessThan(1100);
 });
 
-/** The figures lying down: every one that is in the window is there whole, and its words with it. */
+/** The figures lying down: every one that is in the window is there whole, and its words with it, which may reach into the room between two figures and never to the next one's. */
 const cutFigures = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll('[data-testid="friend-figure"]')].flatMap((el) => {
@@ -184,8 +184,13 @@ const cutFigures = (page: Page) =>
       if (boxes.some((b) => r.right <= b.left + 1 || r.left >= b.right - 1)) return [];
       const cut = boxes.some((b) => r.left < b.left - 1 || r.right > b.right + 1);
       const words = [...el.querySelectorAll("div")].filter((d) => d.childElementCount === 0 && d.textContent && (d.scrollWidth > d.clientWidth + 1 || d.scrollHeight > d.clientHeight + 1));
-      const wide = [...el.querySelectorAll("div")].filter((d) => d.childElementCount === 0 && d.textContent && d.getBoundingClientRect().width > r.width + 1);
-      return [...(cut ? [`${name}: cut by the edge`] : []), ...[...words, ...wide].map((d) => `${name}: "${d.textContent}" is wider than its card`)];
+      const lines = (of: Element) => [...of.querySelectorAll("div")].filter((d) => d.childElementCount === 0 && d.textContent);
+      const others = [...document.querySelectorAll('[data-testid="friend-figure"]')].filter((other) => other !== el).flatMap(lines).map((d) => d.getBoundingClientRect());
+      const wide = lines(el).filter((d) => {
+        const w = d.getBoundingClientRect();
+        return boxes.some((b) => w.left < b.left - 1 || w.right > b.right + 1) || others.some((o) => w.left < o.right + 1 && w.right > o.left - 1 && w.top < o.bottom && w.bottom > o.top);
+      });
+      return [...(cut ? [`${name}: cut by the edge`] : []), ...[...words, ...wide].map((d) => `${name}: "${d.textContent}" has no room beside the next`)];
     })
   );
 

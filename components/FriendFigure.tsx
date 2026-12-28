@@ -25,11 +25,16 @@ const YES_NO = 10;
 const AWAY = 0.45;
 export const FIGURE_APART = 14;
 /** How wide the words under a frame may be: into the room between two figures, and never up to the next. */
-const under = (w: number) => w + FIGURE_APART - Spacing.xs;
+const under = (w: number, between: number) => w + between - Spacing.xs;
+/** What a yes in one word and the no beside it stand in, under a figure that is narrower: a pair keeps as far from the next as two figures do. */
+const ASKED_W = 116;
+const asked = (w: number, between: number) => Math.max(w, Math.min(ASKED_W, w + between - FIGURE_APART));
 /** A letter's share of its size, in a line, there as a capital or a figure, one of the wide ones or of the narrow, and on a key, and what a key keeps free at its ends. */
 const LETTER = { line: 0.5, capital: 0.62, wide: 0.8, narrow: 0.29, key: 0.57 };
 const KEY_ENDS = 6;
-const lineW = (words: string) => [...words].reduce((sum, letter) => sum + (/[mw]/.test(letter) ? LETTER.wide : /[fijlrt ]/.test(letter) ? LETTER.narrow : /[\p{Lu}\d]/u.test(letter) ? LETTER.capital : LETTER.line), 0) * UNDER_FRAME.line;
+/** What a line keeps free, for letters wider than they are reckoned. */
+const SPARE = 1.03;
+const lineW = (words: string) => [...words].reduce((sum, letter) => sum + (/[mw]/.test(letter) ? LETTER.wide : /[fijlrt ]/.test(letter) ? LETTER.narrow : /[\p{Lu}\d]/u.test(letter) ? LETTER.capital : LETTER.line), 0) * UNDER_FRAME.line * SPARE;
 
 /** How wide a friend's figure is where it has this height for all of it, with or without a line under the name. */
 export const figureWidth = (h: number, line = true) => (h - UNDER_FRAME.gap - (line ? WORDS_H : NAME_H) - TOUCH_TARGET_MIN) / (FRAME_TALL + HAT);
@@ -39,20 +44,19 @@ export const figureTall = (w: number) => w * (FRAME_TALL + HAT) + UNDER_FRAME.ga
 
 /** A line a little too long for its place is set smaller, down to this, before it takes a second: in a row that would lift the whole row off its lines. */
 const LINE_LEAST = 12;
-const lineSize = (w: number, words: string) => {
-  // Under its frame where it can be: the last of a row has the page's side there, not the room between two.
-  const fits = [w, under(w)].map((room) => Math.floor((UNDER_FRAME.line * room) / lineW(words))).find((size) => size >= LINE_LEAST);
-  return Math.min(UNDER_FRAME.line, fits ?? UNDER_FRAME.line);
+const lineSize = (room: number, words: string) => {
+  const fits = Math.floor((UNDER_FRAME.line * room) / lineW(words));
+  return fits < LINE_LEAST ? UNDER_FRAME.line : Math.min(UNDER_FRAME.line, fits);
 };
 
-/** The whole line where a figure this wide has room for it under its name, or the short one. */
-export const lineOf = (w: number, whole: string, short: string): string => (lineW(whole) <= under(w) ? whole : short);
+/** The whole line where a figure this wide has room for it under its name, smaller if need be, or the short one. */
+export const lineOf = (w: number, between: number, whole: string, short: string): string => (lineW(whole) * (LINE_LEAST / UNDER_FRAME.line) <= under(w, between) ? whole : short);
 
 /** The one thing to do with a friend, at the foot of their figure. */
-export function FrameKey({ label, words, done = false, tone = "ivory", within, disabled = false, onPress }: { label: string; words: string; /** Done a moment ago: a tick for its words. */ done?: boolean; /** Gold for the one thing there is to do here, dark for taking something back. */ tone?: "gold" | "ivory" | "dark"; /** The figure's width, where a key that says no stands beside this: a yes too long for what is left is a tick. */ within?: number; disabled?: boolean; onPress: () => void }) {
+export function FrameKey({ label, words, done = false, tone = "ivory", within, disabled = false, onPress }: { label: string; words: string; /** Done a moment ago: a tick for its words. */ done?: boolean; /** Gold for the one thing there is to do here, dark for taking something back. */ tone?: "gold" | "ivory" | "dark"; /** The figure's width and what is between it and the next, where a key that says no stands beside this: a yes too long for what is left is a tick. */ within?: { w: number; between: number }; disabled?: boolean; onPress: () => void }) {
   const of = done ? "dark" : tone;
   const ink = of === "dark" ? Enamel.slab.ink : Enamel[of].ink;
-  const ticks = done || (within !== undefined && words.length * LETTER.key * FontSize.sm + KEY_ENDS > within + 2 * NO_AIR - YES_NO - TOUCH_TARGET_MIN);
+  const ticks = done || (within !== undefined && words.length * LETTER.key * FontSize.sm + KEY_ENDS > asked(within.w, within.between) + 2 * NO_AIR - YES_NO - TOUCH_TARGET_MIN);
   return (
     <SlabKey label={label} onPress={onPress} disabled={disabled || done} gold={of === "gold"} ivory={of === "ivory"} face={KEY_FACE} style={styles.key}>
       {ticks ? <Ionicons name="checkmark" size={IconSize.m} color={ink} {...a11yHidden()} /> : <SlabText size={FontSize.sm} color={ink}>{words}</SlabText>}
@@ -75,6 +79,7 @@ export const FigurePlace = ({ w, stands, children }: { w: number; stands?: React
 export function FriendFigure({
   name,
   w,
+  between = FIGURE_APART,
   away = false,
   words,
   mark,
@@ -84,6 +89,8 @@ export function FriendFigure({
 }: {
   name: string;
   w: number;
+  /** From this one to the next. */
+  between?: number;
   away?: boolean;
   /** The line under the name. */
   words?: string;
@@ -95,16 +102,18 @@ export function FriendFigure({
   refuse?: { label: string; onPress: () => void };
   children?: ReactNode;
 }) {
+  const room = under(w, between);
+  const pair = asked(w, between);
   const figure = (
     <>
       {away && <View testID="frame-dark" style={[styles.dark, { width: w, height: w * FRAME_TALL, borderRadius: w * FRAME_CORNER, top: w * HAT }]} />}
       <Portrait name={name} look={figureOf(name)} w={w} frameStyle={away ? styles.away : undefined} />
-      <View style={[styles.words, { width: under(w), minHeight: words === undefined ? NAME_H : WORDS_H }]}>
-        <View {...(open && a11yHidden())}><PortraitName name={name} room={under(w)} /></View>
+      <View style={[styles.words, { width: room, minHeight: words === undefined ? NAME_H : WORDS_H }]}>
+        <View {...(open && a11yHidden())}><PortraitName name={name} room={room} /></View>
         {words !== undefined && (
           <View style={styles.line}>
             {mark}
-            <Text style={[styles.state, { fontSize: lineSize(w, words) }]} numberOfLines={2} {...(open && a11yHidden())} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{words}</Text>
+            <Text style={[styles.state, { fontSize: lineSize(room, words) }]} numberOfLines={2} {...(open && a11yHidden())} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{words}</Text>
           </View>
         )}
       </View>
@@ -121,7 +130,7 @@ export function FriendFigure({
         <View style={box}>{figure}</View>
       )}
       {children && (
-        <View style={[styles.foot, refuse && [styles.asked, { gap: Math.max(0, Math.min(YES_NO - NO_AIR, under(w) - 2 * TOUCH_TARGET_MIN)) }]]}>
+        <View style={[styles.foot, refuse && { marginLeft: (w - pair) / 2, marginRight: (w - pair) / 2 - NO_AIR, gap: Math.max(0, Math.min(YES_NO - NO_AIR, room - 2 * TOUCH_TARGET_MIN)) }]}>
           {children}
           {refuse && (
             <SlabKey label={refuse.label} onPress={refuse.onPress} plate={NO}>
@@ -142,6 +151,5 @@ const styles = StyleSheet.create({
   line: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, maxWidth: "100%" },
   state: { flexShrink: 1, textAlign: "center", fontFamily: Font.text, lineHeight: UNDER_FRAME.line * UNDER_FRAME.leading, color: Menu.line },
   foot: { marginTop: "auto", minHeight: TOUCH_TARGET_MIN, flexDirection: "row", justifyContent: "center" },
-  asked: { marginRight: -NO_AIR },
   key: { flexGrow: 1, flexBasis: 0 },
 });

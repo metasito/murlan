@@ -56,9 +56,11 @@ const EDGE = Spacing.sm;
 /** How tall the words of a page with nothing on it stand under the figure, and the fields of a form with their key. */
 export const EMPTY_NEEDS = 260;
 export const FORM_NEEDS = 350;
+/** And two lines of words under that key, with what they lack of a finger's height for what is pressed in them. */
+export const FOOT_NEEDS = 57;
 
-/** `needs` is how tall the words stand where they are under the figure, `headed` for a page that keeps its title row, `rows` for one that is typed in, with as many of them. */
-export function cardPlace(page: Page, { needs, headed = false, rows = 0, text = 1, left = null }: { needs: number; headed?: boolean; rows?: number; text?: number; left?: Left | null }): CardPlace {
+/** `needs` is how tall the words stand where they are under the figure, `headed` for a page that keeps its title row, `rows` for one that is typed in, with as many of them, `foot` for what one of its views has under the key: the figure leaves room for it in all of them, and the card is as much shorter where it is not `stands`. */
+export function cardPlace(page: Page, { needs, headed = false, rows = 0, text = 1, left = null, foot }: { needs: number; headed?: boolean; rows?: number; text?: number; left?: Left | null; foot?: { h: number; stands: boolean } }): CardPlace {
   const { lying, head, across } = page;
   const window = page.top + page.h + page.foot;
   const to = left ? left.to - EDGE : window - page.foot;
@@ -71,10 +73,10 @@ export function cardPlace(page: Page, { needs, headed = false, rows = 0, text = 
   const at = (w: number, h: number) => ({ beside, head: from + head.y, ground: { x: page.left + aside, top, foot: window - to }, x: page.left + aside + (room - w) / 2, y: Math.round(top + (most - h) / 2), w, h, notice: null });
 
   if (!lying) {
-    const said = needs * text;
+    const said = (needs + (foot?.h ?? 0)) * text;
     const face = Math.min(across * LEAF.upright, most - said);
     const leaf = face >= LEAF.least ? { w: across, h: face } : null;
-    const h = Math.min(most, (leaf?.h ?? 0) + said);
+    const h = Math.min(most, (leaf?.h ?? 0) + (foot?.stands === false ? needs * text : said));
     const under = leaf?.h ?? 0;
     return { ...at(across, h), y: top, leaf, along: "y", strip: false, column: { x: PAD.end, y: under + PAD.y, w: across - 2 * PAD.end, h: h - under - 2 * PAD.y } };
   }
