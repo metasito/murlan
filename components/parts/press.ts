@@ -1,4 +1,6 @@
+import type { GestureResponderEvent } from "react-native";
 import { ReduceMotion, useAnimatedStyle, withSpring, withTiming } from "react-native-reanimated";
+import { notePress } from "@/components/cardLift";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { Motion } from "@/lib/theme";
@@ -14,7 +16,10 @@ export function useSink(travel: number, shrink = 0) {
   return {
     sunk,
     sink: {
-      onPressIn: () => press.set(reduceMotion ? 1 : withTiming(1, { duration: SINK_MS, reduceMotion: ReduceMotion.Never })),
+      onPressIn: ({ nativeEvent: { pageX, pageY } }: GestureResponderEvent) => {
+        notePress({ pageX, pageY });
+        press.set(reduceMotion ? 1 : withTiming(1, { duration: SINK_MS, reduceMotion: ReduceMotion.Never }));
+      },
       onPressOut: () => press.set(reduceMotion ? 0 : withSpring(0, Motion.spring.release)),
     },
   };

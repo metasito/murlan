@@ -2,6 +2,7 @@
 // with room for a finger in every row; and shut it is a menu card.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { forgetPress, lastPress, liftPose, notePress } from "../../components/cardLift.ts";
 import { cardPlace, EMPTY_NEEDS, FORM, FORM_NEEDS, formRows, LEAF_TALL, shutCard, type Left } from "../../components/cardPlace.ts";
 import type { Page } from "../../components/pageFrame.ts";
 import { stageChrome } from "../../components/rooms/stageChrome.ts";
@@ -59,4 +60,30 @@ test("shut, the card on a phone lying down is a menu card's shape at the card's 
   const shut = shutCard(place)!;
   assert.ok(Math.abs(shut.h / shut.w - LEAF_TALL) < 0.01, `${shut.w}x${shut.h}`);
   assert.deepEqual([shut.x, shut.y, shut.h], [place.x, place.y, place.h]);
+});
+
+test("a card comes up from the pressed place, small and nearly on its edge, only ever grows on its way, and lands flat in its own", () => {
+  const spot = { x: 228, y: 360 };
+  for (const { where, page } of cases) {
+    const shut = shutCard(cardPlace(page, { needs: FORM_NEEDS, rows: FORM_ROWS }));
+    if (!shut) continue;
+    const card = { middle: { x: shut.x + shut.w / 2, y: shut.y + shut.h / 2 }, w: shut.w };
+    const ways = Array.from({ length: 21 }, (_, i) => liftPose(i / 20, spot, card));
+    const [first, last] = [ways[0], ways[20]];
+    assert.ok(first && last);
+    assert.deepEqual([card.middle.x + first.x, card.middle.y + first.y].map(Math.round), [spot.x, spot.y], where);
+    assert.ok(first.opacity === 0 && first.scale * card.w < 30 && Math.abs(first.edge) > 60, where);
+    assert.deepEqual([last.opacity, last.scale, ...[last.x, last.y, last.edge, last.lean].map(Math.abs)], [1, 1, 0, 0, 0, 0], where);
+    ways.reduce((was, now) => (assert.ok(now.scale > was.scale, where), now));
+  }
+});
+
+test("a key pressed from a keyboard says no place, and forgets the one before it", () => {
+  notePress({ pageX: 3, pageY: 4 });
+  assert.deepEqual(lastPress(), { x: 3, y: 4 });
+  notePress({});
+  assert.equal(lastPress(), null);
+  notePress({ pageX: 3, pageY: 4 });
+  forgetPress();
+  assert.equal(lastPress(), null);
 });

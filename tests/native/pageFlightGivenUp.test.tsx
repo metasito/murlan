@@ -1,4 +1,4 @@
-// tests/native/pageFlightGivenUp.test.tsx — a page's waiting that goes before the camera has reached it. What takes its
+// tests/native/pageFlightGivenUp.test.tsx — a way in turned round, and a page's waiting that goes before the camera has reached it. What takes its
 // place either flies on from there or, as the tutorial's table, is no page at all: then the screen under it must be
 // found at rest, or home is empty once the player is back on it.
 import { afterEach, beforeEach, expect, it, jest } from "@jest/globals";
@@ -70,4 +70,21 @@ it("leaves once however often Back is pressed on the way out", async () => {
   expect(home.clock.get()).toBe(back);
   await pass(CAMERA_MS.out * 2);
   expect(gone).toHaveBeenCalledTimes(1);
+});
+
+it("turns round on the way in from the frame it has got to, and leaves once however often Back is pressed", async () => {
+  const gone = jest.fn();
+  const at = await underWay();
+  const got = home.clock.get();
+  await act(async () => flownOut(gone));
+  await act(async () => flownOut(gone));
+  expect(home.clock.get()).toBe(got);
+  await pass(PAGE_MS.out / 2);
+  await pass(PAGE_MS.out / 4);
+  expect(home.heading.get()).toBe(1);
+  expect(home.clock.get()).toBeLessThan(got);
+  await pass(CAMERA_MS.out);
+  expect(gone).toHaveBeenCalledTimes(1);
+  expect(home.clock.get()).toBe(0);
+  await at.unmount();
 });
