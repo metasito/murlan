@@ -1,10 +1,11 @@
 import { useEffect, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
+import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { boxStyle } from "@/components/boxStyle";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { Portrait } from "@/components/parts/Portrait";
 import { Slab } from "@/components/parts/Slab";
+import { useRefusal } from "@/components/parts/useRefusal";
 import { Leaves, useLanding } from "@/components/sheetMotion";
 import type { Rect } from "@/components/tableLayout";
 import { a11yGroup, a11yHidden, a11yVeiled } from "@/lib/a11y";
@@ -17,24 +18,6 @@ import type { ExchangeSays } from "./exchangeModel";
 import { MedalFace } from "./medal";
 import type { Seated } from "./matchBoard";
 import { TableText } from "./TableText";
-import { evenly } from "@/lib/evenly";
-
-const PULSE = { scale: 1.06, dim: 0.45 };
-
-/** Beats twice at every refused card, `pulse` counting them. */
-function useRefusal(pulse: number) {
-  const reduceMotion = usePrefersReducedMotion();
-  const beat = useSharedValue(1);
-  const dim = useSharedValue(1);
-  useEffect(() => {
-    if (pulse === 0) return;
-    const [value, to] = reduceMotion ? [dim, PULSE.dim] : [beat, PULSE.scale];
-    const leg = { duration: Motion.duration.tap, reduceMotion: ReduceMotion.Never };
-    value.set(withSequence(ReduceMotion.Never, withTiming(to, leg), withTiming(1, leg), withTiming(to, leg), withTiming(1, leg)));
-    return () => cancelAnimation(value);
-  }, [pulse, reduceMotion, beat, dim]);
-  return useAnimatedStyle(() => ({ opacity: dim.value, transform: [...evenly(beat.value)] }));
-}
 
 /** Somebody the exchange is about, with the medal of the round that brought it. */
 function Trader({ who, place, seats, scale: u, named = false }: { who: Seated; place: number; seats: number; scale: number; named?: boolean }) {

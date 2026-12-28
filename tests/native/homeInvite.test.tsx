@@ -15,6 +15,7 @@ import { keepWay } from '@/components/rooms/way';
 import HomeScreen from '@/app/index';
 import { useBanner } from '@/context/NotificationContext';
 import { useInvites } from '@/context/SocketContext';
+import * as feedback from '@/lib/device/feedback';
 import { t } from '@/lib/i18n';
 import { setMotion } from './harness/env';
 import { renderApp, renderAppHook } from './harness/renderApp';
@@ -98,6 +99,35 @@ describe('a server that does not answer', () => {
     expect(hero()).toBe(t('lobby.titleVsBot'));
     expect(screen.queryByText(t('auth.tabLogin'), HIDDEN)).toBeNull();
     expect(screen.queryByText(t('home.playOnlineSignedOut'), HIDDEN)).toBeNull();
+    await view.unmount();
+  });
+
+  it('answers a press on a card that needs it, which stays where it is and is still told as unavailable', async () => {
+    const event = jest.spyOn(feedback, 'event');
+    const view = await renderApp(<HomeScreen />, { me: unreachable });
+    const online = await screen.findByLabelText(`${t('quickmatch.title')}. ${t('home.serverSilent')}`);
+
+    event.mockClear();
+    mockPush.mockClear();
+    expect(online).toBeDisabled();
+    await act(async () => fireEvent(online, 'responderRelease'));
+    expect(event.mock.calls).toEqual([[[{ kind: 'reject' }]]]);
+    expect(hero()).toBe(t('lobby.titleVsBot'));
+    expect(mockPush).not.toHaveBeenCalled();
+    event.mockRestore();
+    await view.unmount();
+  });
+
+  it('is still what the outgoing card says until its words have faded', async () => {
+    await setMotion('off');
+    const view = await renderApp(<HomeScreen />, { me: unreachable });
+    await screen.findByTestId('home-offline-banner');
+    const plain = () => screen.queryByText(t('home.modeBotsLine'), HIDDEN);
+
+    await act(async () => fireEvent.press(screen.getByLabelText(t('lobby.titlePassPlay'))));
+    expect(hero()).toBe(t('lobby.titlePassPlay'));
+    expect(plain()).toBeNull();
+    await waitFor(() => expect(plain()).toBeTruthy());
     await view.unmount();
   });
 });
