@@ -8,7 +8,7 @@ import { KEY_RING, KEY_RING_REACH, SEAT_SECONDS } from "@/components/seatLayout"
 import type { WordPlace } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
-import { Colors, Enamel, Font, TableLook } from "@/lib/theme";
+import { Colors, Enamel, Font, Scrim, TableLook } from "@/lib/theme";
 import { useSecondsLeft, type CountdownClock } from "./countdown";
 import { TableText } from "./TableText";
 
@@ -31,7 +31,8 @@ export function ClockBead({ seconds, scale, testID }: { seconds: number; scale: 
   );
 }
 
-const LAST_FS = 34;
+/** The viewer's own bead: as tall as the word it stands for, on the cloth. */
+const LAST = { fs: 27, edge: 2.5, drop: 3, blur: 9 };
 
 /** Tells the light how a turn's last seconds go, and draws nothing. */
 export function Hurry({ clock, tell }: { clock: CountdownClock; tell: (secondsLeft: number) => void }) {
@@ -45,7 +46,7 @@ export function Hurry({ clock, tell }: { clock: CountdownClock; tell: (secondsLe
   return null;
 }
 
-/** The viewer's last seconds, large on the cloth where their turn was called, each one felt. */
+/** The viewer's last seconds, on a large bead on the cloth where their turn was called, each one felt. */
 export function LastSeconds({ clock, at, scale }: { clock: CountdownClock; at: WordPlace; scale: number }) {
   const left = useSecondsLeft(clock, clock.counting, CLOCK_RUNNING_OUT_SECONDS + 1);
   const last = left > 0 && left <= CLOCK_RUNNING_OUT_SECONDS ? left : null;
@@ -55,7 +56,9 @@ export function LastSeconds({ clock, at, scale }: { clock: CountdownClock; at: W
   if (last === null) return null;
   return (
     <View testID="last-seconds" pointerEvents="none" {...a11yHidden()} style={[styles.lastAt, { top: at.y, height: at.h }]}>
-      <TableText testID="key-clock-count" style={[styles.count, { fontSize: tableFontSize(LAST_FS, scale), lineHeight: at.h }]}>{last}</TableText>
+      <View style={[styles.bead, { width: at.h, height: at.h, borderRadius: at.h / 2, borderWidth: LAST.edge * scale, boxShadow: `0px ${LAST.drop * scale}px ${LAST.blur * scale}px ${Scrim.medium}` }]}>
+        <TableText testID="key-clock-count" style={[styles.count, { fontSize: tableFontSize(LAST.fs, scale) }]}>{last}</TableText>
+      </View>
     </View>
   );
 }

@@ -1,6 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { alpha, createParticles, landingSpawns, LATE, matchPieces, P, pace, PARTICLE_BUDGET, rgb, rimSpawns, spawn, step, STRIDE, type Landed, type Particles } from "../../components/table/particles.ts";
+import { alpha, createParticles, landingSpawns, LATE, matchPieces, P, pace, PARTICLE_BUDGET, rgb, spawn, step, STRIDE, type Landed, type Particles } from "../../components/table/particles.ts";
+import { bandOver, KNOT_TURNS, KNOTS, landedLights, layBands, rimBands, type RimBand } from "../../components/table/rimBand.ts";
 import { RimLight, SuitPieces } from "../../lib/tokens.ts";
 import type { ImpactTier } from "../../components/impact.ts";
 import { mulberry32 } from "../support/game.ts";
@@ -122,15 +123,15 @@ describe("what a landing throws", () => {
 
   test("a straight's light walks along the rim with its cards and not again when the last is down", () => {
     const run = { ...landed("straight", 5), rim: { x: 134, y: 74, w: 584, h: 400 } };
-    assert.equal(rimSpawns(run, false).length, 0);
-    const walked = rimSpawns(run, false, 240);
-    assert.ok(walked.length > 10 && Math.max(...walked.map((p) => p.delay!)) > 0.4);
-    assert.equal(rimSpawns({ ...run, tier: "bomb" }, false, 240).length, 0);
-    assert.ok(rimSpawns({ ...run, tier: "bomb" }, false).length > 10);
+    assert.equal(rimBands(run).length, 0);
+    const walked = rimBands(run, 240);
+    assert.ok(walked.length === 1 && walked[0].run.fromMs + walked[0].run.runMs > 400);
+    assert.equal(rimBands({ ...run, tier: "bomb" }, 240).length, 0);
+    assert.ok(rimBands({ ...run, tier: "bomb" }).length > 0);
   });
 
   test("only a Joker throws pieces of all the single cards, a few of them and all red or gold", () => {
-    const pieces = (height: 0 | 1 | 2 | 3) => landingSpawns({ ...landed("single", 1), grade: { height, run: 0, cards: 1, suit: null } }, DUST, 1, mulberry32(4)).filter((p) => p.shape !== "soft" && p.shape !== "glint");
+    const pieces = (height: 0 | 1 | 2 | 3) => landingSpawns({ ...landed("single", 1), grade: { height, run: 0, cards: 1, suit: null } }, DUST, 1, mulberry32(4)).filter((p) => p.shape !== "soft");
     for (const height of [0, 1, 2] as const) assert.equal(pieces(height).length, 0);
     assert.ok(pieces(3).length >= 4 && pieces(3).length <= 8);
     assert.ok(pieces(3).every((p) => p.shape === "hearts" || p.shape === "diamonds"));
@@ -141,16 +142,32 @@ describe("what a landing throws", () => {
   });
 });
 
-test("a high play's light runs along the rim from its thrower, half as many lengths of it on a phone that runs late, and none for whom it troubles", () => {
-  const of = (l: Landed, few = false) => landingSpawns(l, DUST, 1, mulberry32(1), few).filter((p) => p.shape === "glint");
-  const joker: Landed = { ...landed("single", 1), grade: { height: 3, run: 0, cards: 1, suit: null } };
-  const all = of(joker);
-  assert.ok(all.length > 25 && of(joker, true).length <= all.length / 2 + 1);
-  assert.ok(all.every((p) => p.x >= 138 && p.x <= 714 && p.y >= 60));
-  const first = all.reduce((a, b) => (b.delay! < a.delay! ? b : a));
-  assert.ok(first.x < 160, "it sets out beside the player on the left");
-  assert.equal(of({ ...joker, rim: null }).length, 0);
-  assert.equal(of(landed("single", 1)).length, 0);
+const knotsAt = (bands: readonly RimBand[], ms: number) => {
+  const out = new Float32Array(4 * KNOTS);
+  layBands(bands.map((band) => ({ ...band, ms })), out);
+  return Array.from({ length: KNOTS }, (_, i) => ({ col: [...out.slice(4 * i, 4 * i + 3)], light: out[4 * i + 3] }));
+};
+const JOKER: Landed = { ...landed("single", 1), grade: { height: 3, run: 0, cards: 1, suit: null } };
+
+test("a high play's light runs along the rim from its thrower, and none for whom it troubles or for a low card", () => {
+  const bands = rimBands(landedLights(JOKER));
+  const first = knotsAt(bands, 60).map((k) => k.light);
+  assert.ok(first.indexOf(Math.max(...first)) < KNOTS / 3, "it sets out beside the player on the left");
+  assert.ok(knotsAt(bands, 240)[Math.floor(KNOTS * 0.8)].light > 0.3, "and goes all the way round");
+  assert.ok(knotsAt(bands, 200).every((k) => k.col.every((c, i) => Math.abs(c - rgb(RimLight.steel)[i]) < 1e-3)), "a dark knot has another colour");
+  assert.ok(bands.every((band) => bandOver({ ...band, ms: 1000 }) && !bandOver({ ...band, ms: 200 })));
+  assert.equal(rimBands(landedLights({ ...JOKER, rim: null })).length, 0);
+  assert.equal(rimBands(landedLights(landed("single", 1))).length, 0);
+});
+
+test("the rim's knots go once round half a turn, in order", () => {
+  assert.ok(Math.abs(KNOT_TURNS[0]) < 1e-6 && Math.abs(KNOT_TURNS[KNOTS - 1] - 0.5) < 1e-6);
+  KNOT_TURNS.forEach((turn, i) => assert.ok(i === 0 || turn > KNOT_TURNS[i - 1]));
+});
+
+test("the fullest plays throw fewer than a hundred pieces", () => {
+  const royal = (cards: number): Landed => ({ ...landed("royal_straight", cards), grade: { height: 3, run: 3, cards, suit: "hearts" } });
+  for (const l of [landed("bomb_on_bomb", 4), royal(5), royal(13)]) assert.ok(landingSpawns(l, DUST, 1, mulberry32(2)).length < 100);
 });
 
 test("a won match throws its pieces from the winner's frame, then rains the rest from over the window, across all of it", () => {
@@ -176,10 +193,10 @@ test("a royal straight throws pieces of its own suit and gold, more and larger o
 });
 
 test("a round that ends sends its gold along the rim from whoever has won it, but a bomb that ends it keeps its own light", () => {
-  const rim = (l: Partial<Landed>) => landingSpawns({ ...landed("single"), ...l }, "#fff", 1, () => 0.5).filter((s) => s.shape === "glint");
-  const first = (l: Partial<Landed>) => rim(l).reduce((a, b) => ((b.delay ?? 0) < (a.delay ?? 0) ? b : a));
+  const rim = (l: Partial<Landed>) => rimBands(landedLights({ ...landed("single"), ...l }));
+  const first = (l: Partial<Landed>) => { const lights = knotsAt(rim(l), 160).map((k) => k.light); return lights.indexOf(Math.max(...lights)); };
   assert.equal(rim({ tier: "single" }).length, 0);
-  assert.ok(rim({ tier: "single", crowned: "right" }).every((s) => s.col === RimLight.gold));
-  assert.ok(first({ tier: "single", crowned: "right" }).x > first({ tier: "single", crowned: "left" }).x);
+  assert.ok(rim({ tier: "single", crowned: "right" }).every((band) => band.run.metal === "gold"));
+  assert.ok(first({ tier: "single", crowned: "right" }) > KNOTS / 2 && first({ tier: "single", crowned: "left" }) < KNOTS / 2);
   assert.deepEqual(rim({ tier: "bomb", crowned: "right" }), rim({ tier: "bomb" }));
 });

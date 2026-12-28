@@ -71,6 +71,8 @@ const FOOT = 330;
 const SIDE = 100;
 const UP = FOOT - corner;
 const WHOLE = 2 * (UP + ARC) + ACROSS;
+/** How long the whole run along the rim is, from its left foot to its right one. */
+export const RIM_RUN = WHOLE;
 const AT = { left: FOOT - SIDE, top: WHOLE / 2, right: WHOLE - FOOT + SIDE };
 
 /** The way along the rim from one seat to the next, from its left foot up and round to its right one: in the order of play, and down the near side to the hand of a player beside it. */
@@ -101,6 +103,15 @@ export function rimAt(s: number): { x: number; y: number; turn: number } {
   }
   return mirrored ? { x: WIDE - x, y, turn: -turn } : { x, y, turn };
 }
+
+/** Where on the rim the light that is held for a seat stands: by it, or to both sides of the viewer's hand. */
+export function heldAt(side: FlyDirection): { x: number; y: number }[] {
+  return (side === "bottom" ? [HELD_LOW, WHOLE - HELD_LOW] : [AT[side]]).map((s) => {
+    const { x, y } = rimAt(s);
+    return { x, y };
+  });
+}
+const HELD_LOW = 150;
 
 /** The glint `t` of its way, 0 to 1: it lifts off one light and sinks into the next. */
 export function glintLight(t: number): number {

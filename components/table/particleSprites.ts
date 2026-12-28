@@ -9,7 +9,7 @@ const CELL = 96;
 
 export interface Cell {
   shape: ParticleShape;
-  /** The sprite's own radius on the sheet; a glint's is half its length. */
+  /** The sprite's own radius on the sheet. */
   r: number;
   /** Its top-left on the sheet, its size, and its centre within it. */
   x: number;
@@ -23,12 +23,11 @@ export interface Cell {
 }
 
 /** The row under the pieces: what takes a colour of its own. */
-export const TINTED = { x: 0, y: SUITS.length * CELL, w: 3 * CELL, h: CELL };
+export const TINTED = { x: 0, y: SUITS.length * CELL, w: CELL, h: CELL };
 
 /** Indexed as `SHAPES`. */
 export const CELLS: readonly Cell[] = SHAPES.map((shape, i) => {
   if (shape === "soft") return { shape, r: 46, x: 0, y: TINTED.y, w: CELL, h: CELL, cx: CELL / 2, cy: CELL / 2, across: 1 };
-  if (shape === "glint") return { shape, r: CELL, x: CELL, y: TINTED.y, w: 2 * CELL, h: CELL, cx: CELL, cy: CELL / 2, across: 1 };
   return { shape, r: 42, x: 0, y: (i - FIRST_SUIT) * CELL, w: CELL, h: CELL, cx: CELL / 2, cy: CELL / 2, across: 2 * FACES };
 });
 

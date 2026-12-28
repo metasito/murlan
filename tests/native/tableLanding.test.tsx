@@ -40,11 +40,11 @@ async function reactionTo(combo: Combination, { catchUp = false, reduced = false
     await act(async () => void jest.advanceTimersByTime(16));
     most.dip = Math.max(most.dip, Math.abs(dipOf(r)));
     most.turn = Math.max(most.turn, Math.abs(turnOf(r)));
-    most.light = Math.max(most.light, seen(r, 'suit-light'));
+    most.light = Math.max(most.light, seen(r, 'pile-light'));
     most.word = Math.max(most.word, seen(r, 'bomb-word'));
   }
   await act(async () => void jest.advanceTimersByTime(2000));
-  const rest = { dip: Math.abs(dipOf(r)), turn: Math.abs(turnOf(r)), light: seen(r, 'suit-light'), word: seen(r, 'bomb-word') };
+  const rest = { dip: Math.abs(dipOf(r)), turn: Math.abs(turnOf(r)), light: seen(r, 'pile-light'), word: seen(r, 'bomb-word') };
   await r.unmount();
   return { most, rest };
 }

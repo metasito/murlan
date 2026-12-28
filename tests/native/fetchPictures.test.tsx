@@ -19,7 +19,7 @@ it.each(['web', 'native'])('fetches a cloth, its light, the lamps, the pieces an
   const fetched = jest.spyOn(Image, 'prefetch').mockResolvedValue(true);
   if (on === 'web') Platform.OS = 'web';
   fetchPictures(tablePictures(['rosso'], 'it'));
-  expect(fetched).toHaveBeenCalledTimes(on === 'web' ? 12 : 0);
+  expect(fetched).toHaveBeenCalledTimes(on === 'web' ? 11 : 0);
 });
 
 it('fetches the cloth a table of this window is drawn from, not one of the smaller one home is laid out in', async () => {

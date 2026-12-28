@@ -60,16 +60,6 @@ export const TABLE_COPIES: Record<TableFeltId, Record<ClothCopy, () => number>> 
 /** What the effects throw and lay: every sprite of theirs, on one sheet (particleSprites.ts). */
 export const PIECES_ART = () => require("../../assets/images/table/pieces.webp") as number;
 
-/** The light of the carved suit, in each cloth's own. */
-export const SUIT_LIGHT_ART: Record<TableFeltId, () => number> = {
-  verde: () => require("../../assets/images/table/light_suit_verde.webp") as number,
-  blu: () => require("../../assets/images/table/light_suit_blu.webp") as number,
-  bordeaux: () => require("../../assets/images/table/light_suit_bordeaux.webp") as number,
-  rosso: () => require("../../assets/images/table/light_suit_rosso.webp") as number,
-  notte: () => require("../../assets/images/table/light_suit_notte.webp") as number,
-  petrolio: () => require("../../assets/images/table/light_suit_petrolio.webp") as number,
-};
-
 /** A picture of a lamp's, and the piece of the table's it covers in that one's units; `over`: turned over, for the other side of the table. */
 export interface LampPiece extends Rect { art: () => number; over: boolean }
 
@@ -137,7 +127,7 @@ export const playPictures = (locale: Locale): number[] =>
 
 /** What a table on one of these cloths is drawn from, to be fetched before it opens. */
 export const tablePictures = (cloths: readonly TableFeltId[], locale: Locale): number[] => [
-  ...cloths.flatMap((id) => [TABLE_COPIES[id].whole(), SUIT_LIGHT_ART[id]()]),
+  ...cloths.map((id) => TABLE_COPIES[id].whole()),
   ...lampPictures(),
   PIECES_ART(),
   BOMB_ART[locale].art(),
