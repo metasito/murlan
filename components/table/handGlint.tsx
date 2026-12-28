@@ -122,4 +122,4 @@ export function CardGlint({ card, order, w, glint, over }: { card: Card; order: 
   );
 }
 
-const styles = StyleSheet.create({ at: { position: "absolute" }, whole: { ...StyleSheet.absoluteFill, pointerEvents: "none" }, clip: { overflow: "hidden" } });
+const styles = StyleSheet.create({ at: { position: "absolute" }, whole: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%", pointerEvents: "none" }, clip: { overflow: "hidden" } });

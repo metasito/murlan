@@ -100,9 +100,6 @@ function paintScene(c: CanvasRenderingContext2D, cv: HTMLCanvasElement, scene: B
   c.globalAlpha = 1;
 }
 
-/** A frame's time where a callback's first run is told of none. */
-const FRAME_MS = 1000 / 60;
-
 export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }: EffectsProps) {
   const [scene] = useState(createBurstScene);
   const [rng] = useState(tableRng);
@@ -129,7 +126,7 @@ export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }:
   useEffect(() => {
     lies.current = rim;
   }, [rim]);
-  const [frame] = useState(() => (info: FrameInfo): boolean => paintAfter(info.timeSincePreviousFrame ?? FRAME_MS));
+  const [frame] = useState(() => (info: FrameInfo): boolean => paintAfter(info.timeSincePreviousFrame ?? 0));
   const wake = useDuring(frame, false);
   // Its sheet is made once the opening table leaves a moment for it, or by a burst before that. A table whose picture does not come plays on without its pieces.
   useEffect(() => {
