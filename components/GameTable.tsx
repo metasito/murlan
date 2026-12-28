@@ -1178,9 +1178,11 @@ export function GameTable({
   const watched = spectating ? watchedSeat(layout) : null;
   const voteCalls = useEndMatchCall(endMatchVote, link !== null);
   // Between two rounds they wait as somebody who went out does: the players say when it goes on.
-  const watchingText = t(gameState.roundOver ? "gameTable.waitingOthers" : "gameTable.watching");
+  // Without the round's points it is not known yet whether there is another.
+  const watchingText = t(gameState.roundOver && placementPoints !== NO_POINTS ? "gameTable.waitingOthers" : "gameTable.watching");
   const watching = spectating && !link && !matchOver ? sentencePlace(layout, watchingText) : null;
-  const heard = voteCalls ? layout.voteCall : (watching ?? (link !== null && !linkIsDown(link) ? layout.sentence : null));
+  const votePlace = endMatchVote?.voted ? layout.sentence : layout.voteCall;
+  const heard = voteCalls ? votePlace : (watching ?? (link !== null && !linkIsDown(link) ? layout.sentence : null));
   const seatWords = { top: seatLines(layout, "top", heard), left: seatLines(layout, "left"), right: seatLines(layout, "right") };
   const lasts = OPPONENT_SIDES.filter((side) => opponents[side] && handCountOf(opponents[side].player) === 1).join(" ");
   const lamps = useLamps(lightOn, lasts);
@@ -1371,7 +1373,7 @@ export function GameTable({
         {(endMatchVote || spectating) && (
           <View {...behindVeil} pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: BANNER_BAND_Z }]}>
             <A11yVeil veil={behindVeil}>
-              {endMatchVote && <EndMatchCall {...endMatchVote} at={layout.voteCall} scale={furniture} stands={voteCalls && !settingsOpen} />}
+              {endMatchVote && <EndMatchCall {...endMatchVote} at={votePlace} scale={furniture} stands={voteCalls && !settingsOpen} />}
               {watching && !settingsOpen && <LineSlab testID="watching" at={watching} scale={furniture} icon="eye-outline" text={watchingText} />}
             </A11yVeil>
           </View>

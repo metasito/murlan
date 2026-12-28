@@ -445,15 +445,17 @@ describe("the table's refusals and lines", () => {
   });
 
   it('whoever only watches is told between two rounds that the players are waited for, and nothing once the match is over', async () => {
-    const watching = (over: Partial<GameState>, matchOver = false) => {
+    const watching = (over: Partial<GameState>, scored: { matchOver?: boolean; placementPoints?: Record<string, number> } = {}) => {
       const table = at({ ...STATE, ...over });
-      return React.cloneElement(table, {}, React.cloneElement(table.props.children, { spectating: true, matchOver }));
+      return React.cloneElement(table, {}, React.cloneElement(table.props.children, { spectating: true, ...scored }));
     };
     const r = await render(watching({}));
     expect(within(screen.getByTestId('watching', hidden)).getByText(t('gameTable.watching'), hidden)).toBeTruthy();
     await r.rerender(watching({ roundOver: true }));
+    expect(within(screen.getByTestId('watching', hidden)).getByText(t('gameTable.watching'), hidden)).toBeTruthy();
+    await r.rerender(watching({ roundOver: true }, { placementPoints: { player_0: 3 } }));
     expect(within(screen.getByTestId('watching', hidden)).getByText(t('gameTable.waitingOthers'), hidden)).toBeTruthy();
-    await r.rerender(watching({ roundOver: true }, true));
+    await r.rerender(watching({ roundOver: true }, { matchOver: true, placementPoints: { player_0: 3 } }));
     expect(screen.queryByTestId('watching', hidden)).toBeNull();
     await r.unmount();
   });
