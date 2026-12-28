@@ -28,17 +28,20 @@ import { guardsRoomBack } from "@/context/onlineRouting";
 import { useSeatBackGuard } from "@/context/useSeatBackGuard";
 import { A11yStatus, a11yGroup, a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useBrowserBackGuard } from "@/lib/browserBack";
 import { joinUrl } from "@/lib/deepLink";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { botBlurbKey, botIntro, DEFAULT_BOT_PERSONALITY, type BotPersonalityId } from "@/lib/game/botPersonalities";
 import { isContestedTable } from "@/lib/game/contestedTable";
 import { DEFAULT_MATCH_LENGTH, modeFits, type MatchLength } from "@/lib/game/gameEngine";
+import { goHome } from "@/lib/goHome";
 import { useTranslation } from "@/lib/i18n";
 import { MATCH_LENGTH_START, matchLengthOptions } from "@/lib/matchLengthLabel";
 import { modeLabel } from "@/lib/modeLabel";
 import { queryKey, useApi } from "@/lib/queries";
 import { getApiUrl } from "@/lib/query-client";
+import { useInFront } from "@/lib/useInFront";
 import { Enamel, Font, Highlight, IconSize, Menu, Motion, Spacing, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { absoluteBox } from "@/components/boxStyle";
 
@@ -161,8 +164,11 @@ export function WaitingRoomScreen() {
     });
   }, [t, leaveRoom, underway]);
 
+  const inFront = useInFront();
   const guardsBack = guardsRoomBack({ roomId: room?.roomId ?? null, hasGame, isSpectator, rejoinFailed });
   useSeatBackGuard(guardsBack, handleLeave);
+  // Dealt, the room may stand a moment longer for its table, and home alone leads back to a seat. The browser's back only: the router has to get past.
+  useBrowserBackGuard(hasGame && inFront, goHome);
 
   if (!room) return null;
 
