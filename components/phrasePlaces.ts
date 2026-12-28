@@ -12,6 +12,7 @@ import { figureReach, keyScale, pastPhone, SEAT_LINE, type FlyDirection } from "
 import { BOARD_OVER } from "./table/matchBoardModel.ts";
 import { PODIUM } from "./table/roundPodiumModel.ts";
 import { clothOf } from "./table/clothRect.ts";
+import { PILE_TURN_OUT } from "./tableFrame.ts";
 import { pileScale, type Rect, type TableLayout, type TableStage } from "./tableLayout.ts";
 import { Spacing } from "../lib/tokens.ts";
 
@@ -119,7 +120,7 @@ export interface ReactionPlace {
 }
 
 /** Where there is less room: the share it takes of the frame it pops off, and of the cloth between a side seat and the top one's hand, but `REACTION_LEAST` at the table. */
-const REACTION = { size: 48, name: 18, ofStand: 0.52, ofCloth: 0.31 };
+const REACTION = { size: 48, name: 18, ofStand: 0.52, ofCloth: 0.32 };
 /** A reaction's middle in from the right end of its sender's frame on the podium and down from its top: off the shoulder, clear of the face. */
 const OFF_SHOULDER = { x: 6, y: 12 };
 const FROM = { bottom: { x: 0, y: 0.3 }, top: { x: 0.3, y: -0.1 }, left: { x: -0.3, y: 0 }, right: { x: 0.3, y: 0 } } as const satisfies Record<FlyDirection, object>;
@@ -131,7 +132,7 @@ export function reactionPlace(layout: TableLayout, dir: FlyDirection, stage: Tab
   const reach = wideHalf(scale) + Spacing.xxs;
   const most = Math.max(REACTION_LEAST, Math.min(REACTION.size * pastPhone(scale), REACTION.ofCloth * (anchors.top.x - topHalf(layout) - leftX)));
   // Level with the face, or over the widest pile where that comes this far, and there no taller than keeps it beside the medal and leaves a line of the top seat's its place: whichever leaves it larger.
-  const between = anchors.pile.x - layout.frame.fieldRoomW / 2 - PILE_TILT_OUT * scale - leftX;
+  const between = anchors.pile.x - layout.frame.fieldRoomW / 2 - PILE_TURN_OUT - leftX;
   const top = phrasePlace(layout, "top", "play", false).room;
   const { lineHeight, padY } = phraseSet(scale);
   const over = Math.min(most, 2 * (anchors.pile.y - wideHalf(scale) - anchors.left.y) + layout.seats.left.h, anchors.pile.y - reach - top.y - lineHeight - 2 * padY - Spacing.xxs);
@@ -156,10 +157,12 @@ export function reactionPlace(layout: TableLayout, dir: FlyDirection, stage: Tab
   // The right seat's stands under the table's sentence, and is smaller where that leaves it less over the pile.
   const said = layout.sentence.y + layout.sentence.h + 1;
   const rightSize = beside ? size : Math.max(REACTION_LEAST, Math.min(size, anchors.pile.y - reach - said));
+  // The top seat's ends over what a side seat says.
+  const topSize = Math.max(REACTION_LEAST, Math.min(size, phrasePlace(layout, "left", stage, watching).room.y - topRow.y - topRow.h));
   const at = {
-    top: { x: anchors.top.x - topHalf(layout) - size, y: topRow.y + topRow.h },
+    top: { x: anchors.top.x - topHalf(layout) - topSize, y: topRow.y + topRow.h },
     left: { x: leftX, y: level },
     right: { x: anchors.right.x - sideIn(layout) - rightSize, y: Math.max(level, said) },
   }[dir];
-  return { ...at, size: dir === "right" ? rightSize : size, named: null, from: FROM[dir] };
+  return { ...at, size: { top: topSize, left: size, right: rightSize }[dir], named: null, from: FROM[dir] };
 }

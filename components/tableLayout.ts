@@ -21,9 +21,6 @@ import { computeTableFrame, rimOf, sideColumnW, topBandHeight, topSeatEdge, topS
 /** The pile's least height: `pile.tsx` draws its area at least this tall, and `pile` is placed at it. */
 export const PILE_MIN_H = 80;
 
-/** The share of its rise a chosen card keeps where the pile would else stand close under the top seat's hand. */
-export const LIFT_KEEPS = 5 / 6;
-
 /** The least air between the pile's foot and a lifted hand card, at scale 1. */
 export const PILE_HAND_GAP = 6;
 /** What the table's sentence leaves the top seat of the head row: its name and count, and what became of it too where the row ends at the margin. */
@@ -38,12 +35,14 @@ export function pileScale(n: number): number {
 }
 /** The air between the float and the highest card of the hand, at scale 1. */
 const FLOAT_OVER_HAND = 3;
-/** The turn's light, in points of the furniture: its size, and how far its middle stands off the seat's, or over the foot of the hand. */
-const SEAT_LIGHT = { w: 460, h: 360, toCloth: 42, toHand: 36, up: 6 };
+/** The turn's light, in points of the furniture: its size, and how far its middle stands off the side seat's, under the rim before the top one, or over the foot of the hand. */
+const SEAT_LIGHT = { w: 460, h: 360, toCloth: 42, underRim: 9, up: 6 };
 const HAND_LIGHT = { w: 680, h: 236, up: 54 };
 const CLOTH_WORD_H = 39;
 /** A grand play's word, in points of the furniture: as tall as its name's length lets it be. */
 export const PLAY_WORD = { h: 50, w: 236 };
+/** The least air under the top hand, in `CLEAR.apart`: a beaten play knocked aside turns into it. */
+const UNDER_HAND = 1.45;
 /** How low a side seat stands in its free height: 0 under the corner key, 1 on PASSA. */
 const SIDE_SEAT_LOW = 0.64;
 /** The top row's foot under the table's top line, in points of the furniture. */
@@ -206,14 +205,12 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const handReach = highestReach((cards) => layoutHandRow({ ids: Array.from({ length: cards }, (_, i) => String(i)), size: lifted, roomW: frame.handRoomW, availW: handWindow.w, ceiling: Infinity }), lifted);
   const pileHalfH = CARD_H(scale * pileScale(1)) / 2;
   const handGap = PILE_HAND_GAP * scale;
-  const wholeLift = chosenLift(lifted.h, Infinity);
-  const chosenTop = handFloor - handReach - wholeLift;
+  const chosenTop = handFloor - handReach - chosenLift(lifted.h, Infinity);
   const liftClear = chosenTop - handGap - pileHalfH;
-  const lowest = liftClear + (1 - LIFT_KEEPS) * wholeLift;
   const passedHalfH = CARD_H(scale * FIELD_SCALE) / 2;
   const passedFoot = handFloor - handReach - CLEAR.apart;
-  // As large as the side seats, but no larger than leaves its hand clear of the lowest pile, and of a card passed on its slab.
-  const underHand = Math.min(lowest - pileHalfH - CLEAR.apart, passedFoot - EXCHANGE_SLAB.foot * u - 2 * passedHalfH) - topSeatEdge(frame);
+  // As large as the side seats, but no larger than leaves its hand clear of the pile, and of a card passed on its slab.
+  const underHand = Math.min(liftClear - pileHalfH - UNDER_HAND * CLEAR.apart, passedFoot - EXCHANGE_SLAB.foot * u - 2 * passedHalfH) - topSeatEdge(frame);
   const top = scaleFor(u * Math.max(TOP_SEAT_LEAST, Math.min(1, underHand / (figureReach(scale, "top").over + drawnFanBounds(scale).topReach))));
   const topH = topBandHeight(frame, top);
   const midTop = frame.tableTop + topH;
@@ -223,8 +220,8 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const rim = rimOf(frame, width, height, scale, top);
   const halfway = (midTop + handTop) / 2;
   const highest = midTop + Math.max(PILE_MIN_H, 2 * pileHalfH) / 2;
-  // Even air over the pile and under it, as far as a chosen card gives way for it.
-  const even = Math.min((midTop + handFloor - handReach) / 2, lowest);
+  // Even air over the pile and under it, as far as a chosen card's whole rise leaves it.
+  const even = Math.min((midTop + handFloor - handReach) / 2, liftClear);
   const pileY = Math.max(highest, Math.min(halfway, liftClear), even);
   const btn = actionBtnSize(scale);
   const btnY = tableFloor - keyFoot(frame.bottomPad, scale) - btn;
@@ -329,7 +326,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     turnLight: {
       left: lit(anchors.left, SEAT_LIGHT.toCloth, -SEAT_LIGHT.up, SEAT_LIGHT),
       right: lit(anchors.right, -SEAT_LIGHT.toCloth, -SEAT_LIGHT.up, SEAT_LIGHT),
-      top: lit(anchors.top, 0, SEAT_LIGHT.toHand, SEAT_LIGHT),
+      top: lit({ x, y: rim.y }, 0, SEAT_LIGHT.underRim, SEAT_LIGHT),
       bottom: lit({ x, y: handFloor }, 0, -HAND_LIGHT.up, HAND_LIGHT),
     },
     playWord,

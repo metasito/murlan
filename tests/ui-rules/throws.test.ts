@@ -78,7 +78,7 @@ describe("readThrownPlay", () => {
   });
 
   const ringFromPile = (thrown: ReturnType<typeof read>, count: number) => {
-    const fan = fanPoint({ dx: 0, dy: 0 }, thrown.dir as "top" | "left" | "right", 1, count, undefined, thrown.cards.length);
+    const fan = fanPoint({ dx: 0, dy: 0 }, thrown.dir as "top" | "left" | "right", layout.stands[thrown.dir as "top" | "left" | "right"], count, undefined, thrown.cards.length);
     return { x: thrown.from[0]!.x - fan.x, y: thrown.from[0]!.y - fan.y };
   };
   const samePlace = (a: { x: number; y: number }, b: { x: number; y: number }, what: string) =>

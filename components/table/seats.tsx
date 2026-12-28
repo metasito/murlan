@@ -580,8 +580,8 @@ export const OpponentSeat = memo(function OpponentSeat({
   vacated = false,
   reconnecting,
   scale = 1,
-  stands = scale,
-  rises = place === "top" ? 0 : seatRise(scale),
+  stands: standsAt,
+  rises: risesBy,
   countdown,
   focusMode = false,
   dealArrivals,
@@ -655,6 +655,8 @@ export const OpponentSeat = memo(function OpponentSeat({
   const lit = seatLit(isActive, mark);
   const hand = finishPos === undefined ? cards : 0;
   const u = keyScale(scale);
+  const stands = standsAt ?? scale;
+  const rises = risesBy ?? (place === "top" ? 0 : seatRise(scale));
 
   // Priced from the hand it is dealt, not the cards landed so far: the name keeps one place through the deal.
   const counts = finishPos === undefined ? held > 0 : placementMetal(finishPos, seats) === null;
