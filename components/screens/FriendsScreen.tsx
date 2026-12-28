@@ -8,7 +8,7 @@ import { DialogCard, DialogRow, dialogBackdrop } from "@/components/DialogCard";
 import { PagedRow } from "@/components/PagedRow";
 import { FRAME_TALL } from "@/components/parts/Frame";
 import { FIGURE_APART, FigurePlace, figureTall, figureWidth, lineOf, FrameKey, FriendFigure, HAT } from "@/components/FriendFigure";
-import { AddPlace, FriendCard, FriendSearch } from "@/components/FriendSearch";
+import { AddPlace, FriendCard } from "@/components/FriendSearch";
 import { IconButton } from "@/components/IconButton";
 import { MenuLayout } from "@/components/MenuLayout";
 import { ModalBanner } from "@/components/ModalBanner";
@@ -46,8 +46,8 @@ const PLACES = 4;
 const W = { least: 100, most: 150, wide: 600 };
 /** In one row a figure is as wide as the longest words on a key need, and gives up this much for one more beside it; where a window is too low for the least there are columns. */
 const ROW = { w: 114, gives: 0.94, least: 64 };
-/** On a floor with the height for two rows: the least a figure in either has, how much larger than in a phone's row a few of them stand, and what is between the rows. */
-const TWO = { least: 72, larger: 1.4, apart: Spacing.lg };
+/** On a floor with the height for two rows: the least a figure in either has, how much larger than in a phone's row a few of them stand, what is between the rows, and the least from one figure to the next, for the words under who asks. */
+const TWO = { least: 72, larger: 1.4, apart: Spacing.lg, step: 122 };
 /** Upright, how many are drawn at first and added near the end. */
 const DRAWN = 24;
 const ONLINE_DOT = 8;
@@ -64,7 +64,7 @@ function figureSize({ lying, h, across, head }: ReturnType<typeof usePage>, text
     const wide = (abreast: number) => (across + FIGURE_APART) / abreast - FIGURE_APART;
     const one = Math.min(ROW.w * TWO.larger, figureWidth(h - line), wide(Math.max(PLACES, count)));
     const rows = one >= inTwo ? 1 : 2;
-    const abreast = Math.floor((across + FIGURE_APART) / ((rows === 1 ? one : inTwo) + FIGURE_APART) + 0.001);
+    const abreast = rows === 1 ? Math.floor((across + FIGURE_APART) / (one + FIGURE_APART) + 0.001) : Math.floor((across - inTwo) / Math.max(TWO.step, inTwo + FIGURE_APART)) + 1;
     const w = rows === 1 ? one : Math.min(inTwo, wide(abreast));
     return { row: true, rows, abreast, w, between: (across - abreast * w) / (abreast - 1), places: rows * abreast };
   }
@@ -73,7 +73,7 @@ function figureSize({ lying, h, across, head }: ReturnType<typeof usePage>, text
   const least = row ? most * ROW.gives : across > W.wide ? W.most : W.least;
   const abreast = Math.max(row ? PLACES : 2, Math.floor((across + FIGURE_APART) / (least + FIGURE_APART)));
   const w = Math.min(row ? figureWidth(h - line) : most, (across - FIGURE_APART * (abreast - 1)) / abreast);
-  return { row, rows: 1, abreast, between: FIGURE_APART, w: Math.max(TOUCH_TARGET_MIN, w), places: row ? abreast : Math.ceil(Math.max(PLACES, count) / abreast) * abreast };
+  return { row, rows: 1, abreast, between: row ? (across - abreast * w) / (abreast - 1) : FIGURE_APART, w: Math.max(TOUCH_TARGET_MIN, w), places: row ? abreast : Math.ceil(Math.max(PLACES, count) / abreast) * abreast };
 }
 
 export function FriendsScreen() {
@@ -343,6 +343,8 @@ export function FriendsScreen() {
   const { row, rows, w, between, places, abreast } = figureSize(page, text, count + 1, lineH);
   const nobody = !loading && count === 0;
   const alone = nobody && failed.length === 0;
+  const asks = alone || adding;
+  const laid = [styles.places, row ? { columnGap: between } : styles.columns, rows === 2 && styles.two];
 
   const error = failed.length > 0 && !loading && (
     <ErrorBlock
@@ -359,7 +361,7 @@ export function FriendsScreen() {
   );
 
   // One line in a row, where every key stands in line; columns have the height for two.
-  const said = (whole: string, short: string) => (row ? lineOf(w, whole, short) : whole);
+  const said = (whole: string, short: string) => (row ? lineOf(w, between, whole, short) : whole);
   const statusOf = (friend: (typeof friends)[number]) => (onlineIds.has(friend.id) ? t("friends.online") : t("friends.seenAgo", { time: relativeTime(friend.lastSeen, t, tn) }));
   const recordOf = (friend: (typeof friends)[number]) => ({ label: t("friendRecord.openA11yLabel", { username: friend.username, status: statusOf(friend) }), testID: "friend-row", onPress: () => show(friend, "record") });
 
@@ -369,15 +371,15 @@ export function FriendsScreen() {
       {gameInvites.map((invite, i) => {
         const friend = friendNamed.get(invite.from);
         return (
-          <FriendFigure key={invite.roomCode} name={invite.from} w={w} words={said(t("friends.roomLabel", { code: invite.roomCode }), invite.roomCode)} open={friend && recordOf(friend)} refuse={{ label: t("friends.dismissInviteA11yLabel", { username: invite.from }), onPress: () => dismissGameInvite(invite.roomCode) }}>
-            <FrameKey within={w} tone={i === 0 ? "gold" : "ivory"} label={t("friends.joinInviteA11yLabel", { username: invite.from })} words={t("friends.join")} onPress={() => acceptInvite(invite.roomCode)} />
+          <FriendFigure key={invite.roomCode} name={invite.from} w={w} between={between} words={said(t("friends.roomLabel", { code: invite.roomCode }), invite.roomCode)} open={friend && recordOf(friend)} refuse={{ label: t("friends.dismissInviteA11yLabel", { username: invite.from }), onPress: () => dismissGameInvite(invite.roomCode) }}>
+            <FrameKey within={{ w, between }} tone={i === 0 ? "gold" : "ivory"} label={t("friends.joinInviteA11yLabel", { username: invite.from })} words={t("friends.join")} onPress={() => acceptInvite(invite.roomCode)} />
           </FriendFigure>
         );
       })}
       {requests.map((r) => (
         <View key={r.id} testID="incoming-request" style={styles.asking}>
-          <FriendFigure name={r.username} w={w} words={said(t("friends.requestAge", { time: relativeTime(r.createdAt, t, tn) }), relativeTimeLine(r.createdAt, t, tn))} refuse={{ label: t("friends.declineRequestA11yLabel", { username: r.username }), onPress: () => handleDecline(r) }}>
-            <FrameKey within={w} label={t("friends.acceptRequestA11yLabel", { username: r.username })} words={t("friends.accept")} onPress={() => handleAccept(r.id)} />
+          <FriendFigure name={r.username} w={w} between={between} words={said(t("friends.requestAge", { time: relativeTime(r.createdAt, t, tn) }), relativeTimeLine(r.createdAt, t, tn))} refuse={{ label: t("friends.declineRequestA11yLabel", { username: r.username }), onPress: () => handleDecline(r) }}>
+            <FrameKey within={{ w, between }} label={t("friends.acceptRequestA11yLabel", { username: r.username })} words={t("friends.accept")} onPress={() => handleAccept(r.id)} />
           </FriendFigure>
         </View>
       ))}
@@ -388,6 +390,7 @@ export function FriendsScreen() {
             key={friend.id}
             name={friend.username}
             w={w}
+            between={between}
             away={!here}
             words={here ? t("friends.online") : relativeTimeLine(friend.lastSeen, t, tn)}
             mark={here && <PresenceDot testID="friend-online-mark" size={ONLINE_DOT} online />}
@@ -398,7 +401,7 @@ export function FriendsScreen() {
         );
       })}
       {sentRequests.map((r) => (
-        <FriendFigure key={r.id} name={r.username} w={w} away words={said(t("friends.awaitingSince", { time: relativeTime(r.createdAt, t, tn) }), relativeTimeLine(r.createdAt, t, tn))}>
+        <FriendFigure key={r.id} name={r.username} w={w} between={between} away words={said(t("friends.awaitingSince", { time: relativeTime(r.createdAt, t, tn) }), relativeTimeLine(r.createdAt, t, tn))}>
           <FrameKey tone="dark" label={t("friends.cancelRequestA11yLabel", { username: r.username })} words={t("common.cancel")} onPress={() => cancelMutation.mutate(r.id)} />
         </FriendFigure>
       ))}
@@ -416,49 +419,30 @@ export function FriendsScreen() {
     clearSearch();
     setSearchQuery(query);
   };
-  const search = (
-    <FriendSearch
-      w={w}
-      query={searchQuery}
-      onQuery={typed}
-      field={searchField}
-      refused={refused}
-      busy={searchLoading}
-      focus={adding}
-      onSearch={handleSearchUsername}
-      onClose={() => openField(false)}
-      found={searchResult && (
-        <FriendFigure name={searchResult.username} w={w} open={{ label: t("playerMenu.openA11yLabel", { username: searchResult.username }), testID: "player-menu", onPress: () => show(searchResult, "menu") }}>
-          <FrameKey
-            label={t("friends.sendRequestA11yLabel", { username: searchResult.username })}
-            words={t("friends.add")}
-            tone="gold"
-            disabled={addLoading}
-            onPress={handleSendRequestToFound}
-          />
-        </FriendFigure>)}
-    />
-  );
 
   const joining = acceptedInvite !== null && <Note of="waiting" lines={1}>{t("onlineLobby.joiningInvite")}</Note>;
 
   return (
-    <MenuLayout room="friends" open card={alone ? card : undefined} scrollable={!row || adding} onNear={() => setDrawn((n) => (n < count + 1 ? n + DRAWN : n))} header={<ScreenHeader title={t("friends.title")} right={joining || blockedKey} />}>
+    <MenuLayout room="friends" open card={asks ? card : undefined} scrollable={!row} onNear={() => setDrawn((n) => (n < count + 1 ? n + DRAWN : n))} header={<ScreenHeader title={t("friends.title")} onBack={asks && !alone ? () => openField(false) : undefined} right={joining || blockedKey} />}>
       <A11yStatus
         nonce={searchNonce}
-        label={!searchDone || (alone && !searchResult) ? "" : searchResult ? t("friends.foundA11yLabel", { username: searchResult.username }) : (searchError ?? "")}
+        label={searchResult ? t("friends.foundA11yLabel", { username: searchResult.username }) : ""}
       />
-      {!alone && <View style={[styles.line, { minHeight: lineH }]}>{count > 0 && error}</View>}
+      {!asks && <View style={[styles.line, { minHeight: lineH }]}>{count > 0 && error}</View>}
       {loading && count === 0 ? (
-        <LoadingBlock label={t("common.loading")}>
-          <View style={styles.places}>{Array.from({ length: PLACES }, (_, seat) => <SunkPlace key={seat} w={w} />)}</View>
-        </LoadingBlock>
-      ) : nobody && error ? (
-        <View style={styles.middle}>{error}</View>
-      ) : alone ? (
+        <View style={row && styles.middle}>
+          <View style={row && { height: figureTall(w), paddingTop: w * HAT }}>
+            <LoadingBlock label={t("common.loading")}>
+              <View style={laid}>{Array.from({ length: places }, (_, seat) => (row ? <SunkPlace key={seat} w={w} /> : <FigurePlace key={seat} w={w}><SunkPlace w={w} /></FigurePlace>))}</View>
+            </LoadingBlock>
+          </View>
+        </View>
+      ) : asks ? (
         <FriendCard
           place={card}
           self={user?.username}
+          focus={adding}
+          first={alone}
           query={searchQuery}
           onQuery={typed}
           field={searchField}
@@ -467,14 +451,14 @@ export function FriendsScreen() {
           onSearch={handleSearchUsername}
           found={searchResult && { username: searchResult.username, adding: addLoading, onAdd: handleSendRequestToFound, onMore: () => show(searchResult, "menu") }}
         />
-      ) : adding ? (
-        <View style={styles.middle}>{search}</View>
+      ) : nobody && error ? (
+        <View style={styles.middle}>{error}</View>
       ) : row ? (
         <View style={styles.middle}>
-          {count + 1 > places ? <PagedRow w={w} h={figureTall(w)} abreast={abreast} between={between} rows={rows} apart={TWO.apart} middle={w * (HAT + FRAME_TALL / 2)}>{figures}</PagedRow> : <View style={[styles.places, { columnGap: between }, rows === 2 && styles.two]}>{figures}</View>}
+          {count + 1 > places ? <PagedRow w={w} h={figureTall(w)} abreast={abreast} between={between} rows={rows} apart={TWO.apart} middle={w * (HAT + FRAME_TALL / 2)}>{figures}</PagedRow> : <View style={laid}>{figures}</View>}
         </View>
       ) : (
-        <View style={[styles.places, styles.columns]}>{React.Children.toArray(figures.props.children).slice(0, count + 1 > drawn ? drawn : undefined)}</View>
+        <View style={laid}>{React.Children.toArray(figures.props.children).slice(0, count + 1 > drawn ? drawn : undefined)}</View>
       )}
       {about && (
         <PlayerSheet
