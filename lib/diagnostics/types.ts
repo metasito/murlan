@@ -31,6 +31,9 @@ export interface DiagRows {
   seatState: { id: string; of: number; hold: number };
   throw: Record<never, never>;
   notice: { kind: string; shape: string; phase: "enter" | "exit" | "still" | "unmounted"; ms: number; dt: number; src?: "gallery" };
+  /** One stretch of `realTable`; `wall` is the epoch ms a host-side sampler reads the same clock in. */
+  moment: { name: string; round: number; phase: "start" | "end"; wall: number };
+  screen: { density: number };
   gallery: { kinds: number; fixtures: number };
   shown: { kind: string; fixture: number; reduced: boolean };
   orientation: { rn: { w: number; h: number }; native: Record<string, unknown> | null; error?: string };
