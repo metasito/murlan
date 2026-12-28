@@ -82,7 +82,7 @@ const line = (canvas, ink, ww, hh) => canvas.drawRRect(roundedIn(BACK.line, ww, 
 
 function drawBack(spec, hat = HAT) {
   return (canvas, ww, hh) => {
-    canvas.drawRect(CK.XYWHRect(0, 0, ww, hh), paint("fill", color(rgb(Colors.cardPaper))));
+    canvas.drawRect(CK.XYWHRect(0, 0, ww, hh), paint("fill", color(rgb(Colors.cardPaperEdge))));
     const field = new CK.Paint();
     field.setAntiAlias(true);
     field.setShader(CK.Shader.MakeRadialGradient([ww / 2, hh * BACK.light], ww * 0.8, spec.field.map((c) => color(litColor(c))), [0, 1], CK.TileMode.Clamp));

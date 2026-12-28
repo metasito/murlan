@@ -35,7 +35,7 @@ function placed(back: HeldBack): ViewStyle {
     top: -back.h / 2,
     width: back.w,
     height: back.h,
-    backgroundColor: Colors.cardPaper,
+    backgroundColor: Colors.cardPaperEdge,
     borderRadius: cardRadius(back.w),
     ...cardEdge(back.casts.map(({ x, y, blur, alpha }) => `${x}px ${y}px ${blur}px rgba(0,0,0,${alpha})`).join(", ")),
   } as ViewStyle;

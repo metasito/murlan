@@ -24,7 +24,7 @@ const SEED = 1255;
 const SETTLE = 120;
 const NO_TEXT = "* { color: transparent !important; text-shadow: none !important; }";
 /** A card's face is one picture, its numeral and pips in it. */
-const FACES = '[data-testid="card-box"] img';
+const FACES = '[data-testid="card-box"] *';
 const NO_MARKS = `${NO_TEXT} ${FACES} { visibility: hidden !important; }`;
 
 /**

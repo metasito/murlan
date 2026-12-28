@@ -208,7 +208,9 @@ function FacePicture({ card, w, h }: { card: Card; w: number; h: number }) {
   // The compiler keeps what `arrived` answered until something this reads changes: the state has to say which came.
   const here = came === picture || arrived.has(picture);
   const land = () => {
-    arrived.add(picture);
+    // The web's next `Image` of it draws at once only if its loader was asked for it, whatever this one has shown.
+    if (Platform.OS === "web") void fetchInTurn([[picture]], () => true, (known) => arrived.add(known));
+    else arrived.add(picture);
     setCame(picture);
     onLoad?.();
   };
