@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reani
 import { Asset } from "expo-asset";
 import { useBackArt } from "@/components/CardView";
 import { ART_FILL, cardRadius } from "@/components/cardFaceModel";
-import { between, flattened, onPage, reachOf, type HeldBack } from "@/components/fanGeometry";
+import { between, flattened, onPage, pageBox, reachOf, type BackBox, type HeldBack } from "@/components/fanGeometry";
 import { a11yHidden } from "@/lib/a11y";
 import { inPixels } from "@/lib/motion";
 import { cardEdge, Colors } from "@/lib/theme";
@@ -29,10 +29,10 @@ function layers({ light: { head, foot, dark } }: HeldBack, down: boolean): strin
 }
 
 /** Where a back stands: its middle on the hand's grip, turned there by its whole baked chain. */
-function placed(back: HeldBack, { w, h }: Box): ViewStyle {
+function placed(back: HeldBack, { x, w, h }: BackBox): ViewStyle {
   return {
     position: "absolute",
-    left: -w / 2,
+    left: x,
     top: -h / 2,
     width: w,
     height: h,
@@ -42,18 +42,10 @@ function placed(back: HeldBack, { w, h }: Box): ViewStyle {
   } as ViewStyle;
 }
 
-type Box = Pick<HeldBack, "w" | "h">;
-
-/** A page's box stands on whole points and its matrix does the rest: a browser moves a box's sides to whole pixels before it turns it, and further on a coarser screen. */
-const boxOf = ({ w, h }: HeldBack): Box => (WEB ? { w: 2 * Math.round(w / 2), h: 2 * Math.round(h / 2) } : { w, h });
-
-/** A page's six numbers. An upright back is drawn as wide as its box: a side that stands straight between two points is moved to a pixel too. */
-function onWholePoints(six: number[]): number[] {
-  return Math.abs(six[1]!) < 1e-6 ? [1, ...six.slice(1)] : six;
-}
+const boxOf = (back: HeldBack): BackBox => (WEB ? pageBox(back) : { x: -back.w / 2, w: back.w, h: back.h });
 
 /** The numbers its `matrix` is written with: a page's six, or a view's sixteen. */
-const drawnBy = ({ matrix, corners }: Pick<HeldBack, "matrix" | "corners">, { w, h }: Box) => (WEB ? onWholePoints(onPage({ w, h, corners })) : ANDROID ? matrix : flattened(matrix));
+const drawnBy = ({ matrix, corners }: Pick<HeldBack, "matrix" | "corners">, box: BackBox) => (WEB ? onPage(box, corners) : ANDROID ? matrix : flattened(matrix));
 
 /** One back in a seat's hand; `zIndex` is its place in the hand's own paint order. Web stacks its art and its light in one element's backgrounds; React Native's gradients take no image layer, so there the art lies under one overlay carrying the light. */
 export const SeatBack = memo(function SeatBack({ id, back, left, closed, nearer, backId, zIndex, down }: {

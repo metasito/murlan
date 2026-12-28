@@ -4,7 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CARD_BACK_H, CARD_BACK_W } from "../../components/cardFaceModel.ts";
 import { keyScale, seatDisc } from "../../components/seatLayout.ts";
-import { drawnFanBounds, fanCorners, fanSpread, flattened, heldFan, onPage, REST, stoodIn } from "../../components/fanGeometry.ts";
+import { fanBacks } from "../../components/table/cardRects.ts";
+import { drawnFanBounds, fanCorners, fanSpread, flattened, handShift, heldFan, onPage, pageBox, REST, stoodIn } from "../../components/fanGeometry.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
 import { INSETS, WINDOWS } from "../helpers/tableMatrix.ts";
 
@@ -137,17 +138,37 @@ test("a flattened back is drawn exactly where it was, on the one plane every oth
     }
 });
 
-test("a back on a page lies flat, no corner of it further than a third of a point from where its perspective puts it", () => {
+test("a back on a page lies flat, no corner of it further than a third of a point from where its perspective puts it, and half a point more where it stands on whole ones", () => {
   for (const side of ["top", "left", "right"] as const)
     for (const count of [1, 2, 13, 18])
       for (const back of heldFan(side, count, 1).backs) {
-        const [a, b, c, d, x, y] = onPage(back) as [number, number, number, number, number, number];
+        const box = pageBox(back);
+        const [a, b, c, d, x, y] = onPage(box, back.corners) as [number, number, number, number, number, number];
+        const upright = Math.abs(b) < 1e-6;
         [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([i, k], n) => {
-          const [px, py] = [(i! * back.w) / 2, (k! * back.h) / 2];
-          const off = Math.hypot(a * px + c * py + x - back.corners[n]![0], b * px + d * py + y - back.corners[n]![1]);
-          assert.ok(off < 1 / 3, `${side}, ${count} held: corner ${n} is ${off.toFixed(3)} off`);
+          const [px, py] = [(i! * box.w) / 2, (k! * box.h) / 2];
+          const off = Math.hypot(box.x + box.w / 2 + a * px + c * py + x - back.corners[n]![0], b * px + d * py + y - back.corners[n]![1]);
+          assert.ok(off < (upright ? 5 / 6 : 1 / 3), `${side}, ${count} held: corner ${n} is ${off.toFixed(3)} off`);
         });
       }
+});
+
+test("an upright back on a page has its sides on whole points, and is as wide as it is held to within half of one", () => {
+  let upright = 0;
+  for (let scale = 0.8; scale < 2; scale += 0.013)
+    for (const count of [3, 9, 13])
+      for (const back of heldFan("top", count, scale).backs) {
+        const box = pageBox(back);
+        const [along, tilt, , , x] = onPage(box, back.corners) as [number, number, number, number, number];
+        const [drawn] = fanBacks({ x: 0, y: 0 }, [back], handShift(REST, 1));
+        const wide = drawn!.w;
+        assert.ok(Number.isInteger(box.x) && Number.isInteger(box.w), `${count} at ${scale}: a box off the points`);
+        if (Math.abs(tilt) > 1e-6) continue;
+        upright++;
+        assert.ok(Math.abs(along * box.w - wide) <= 0.5, `${count} at ${scale}: ${along * box.w} wide, held ${wide}`);
+        assert.ok(Number.isInteger(box.x + x), `${count} at ${scale}: its side stands at ${box.x + x}`);
+      }
+  assert.ok(upright > 200, `only ${upright} upright`);
 });
 
 test("a hand cards left starts closing up from where it stood: between the same two ends, no back changing size", () => {
