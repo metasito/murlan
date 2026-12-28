@@ -63,7 +63,7 @@ describe('the match board keys under a finger', () => {
 
   it('go down while held, and come back on release', async () => {
     await render(<MatchBoardButtons actions={{ onHome: () => {}, again: { onPress: () => {}, testID: 'btn-new-match' } }} unit={1} live />);
-    await fireEvent(screen.getByTestId('btn-home', HIDDEN), 'pressIn');
+    await fireEvent(screen.getByTestId('btn-home', HIDDEN), 'pressIn', { nativeEvent: { pageX: 40, pageY: 300 } });
     await settle();
     expect(sunk(0)).toBeGreaterThan(0);
     await fireEvent(screen.getByTestId('btn-home', HIDDEN), 'pressOut');
@@ -73,7 +73,7 @@ describe('the match board keys under a finger', () => {
 
   it('do not move while the board is not live', async () => {
     await render(<BoardButton label="Menu" testID="btn-home" onPress={() => {}} unit={1} live={false} />);
-    await fireEvent(screen.getByTestId('btn-home', HIDDEN), 'pressIn');
+    await fireEvent(screen.getByTestId('btn-home', HIDDEN), 'pressIn', { nativeEvent: { pageX: 40, pageY: 300 } });
     await settle();
     expect(sunk(0)).toBe(0);
   });

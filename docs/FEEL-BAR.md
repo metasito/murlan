@@ -231,6 +231,9 @@ a bomb can spend — this is the numeric floor for that finding, not a case stud
   sequence exceeds 100ms, and no frame shows a scale, shake, or particle change — a "state
   registering" motion signature, distinguishable in a capture from every other moment in
   this document by having no channel active except position.
+- A pass that stands until the trick ends keeps the key down and red with one line under its
+  word. Nothing on it moves while it stands, and the turns it answers are not called: no sound, no
+  words on the cloth or to a screen reader, no hand coming up.
 
 ## Turn hand-off
 

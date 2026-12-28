@@ -3,7 +3,11 @@
 
 import type { Page } from "@playwright/test";
 import { it } from "../../../locales/it.ts";
+import { MATCH_LENGTH_START } from "../../../lib/matchLengthLabel.ts";
 import { openWay } from "./navigation.ts";
+
+/** The host's key, whatever length the room was set to: which word goes with which is `tests/native/matchLengthChoice.test.tsx`'s. */
+const STARTS = new RegExp(`^(${[...new Set(Object.values(MATCH_LENGTH_START))].map((key) => it[key]).join("|")})$`);
 
 /**
  * From an already-authenticated home screen, opens the online room lobby.
@@ -68,11 +72,11 @@ export async function fillWithBotsAndStart(page: Page): Promise<void> {
   // react-native-web's Switch renders both a wrapping div and an inner
   // checkbox input under the same role/label.
   await page.getByRole("switch", { name: it["room.fillWithBotsA11yLabel"] }).first().click();
-  await page.getByRole("button", { name: it["room.startGame"] }).click();
+  await page.getByRole("button", { name: STARTS }).click();
   await page.waitForURL(/\/game/);
 }
 
 export async function startRoom(page: Page): Promise<void> {
-  await page.getByRole("button", { name: it["room.startGame"] }).click();
+  await page.getByRole("button", { name: STARTS }).click();
   await page.waitForURL(/\/game/);
 }

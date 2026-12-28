@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from '@jest/globals';
 import React from 'react';
+import { act } from '@testing-library/react-native';
 import { bannerLog } from './harness/bannerLog';
 import { renderAppHook } from './harness/renderApp';
 import { nextSeq } from './harness/wire';
@@ -68,6 +69,17 @@ describe('the server auto-passing', () => {
     await view.socket().deliver('game:notification', afk('Ana'));
     expect(view.result.current.autoPassed).toBe((before ?? 0) + 1);
     expect(shown).toEqual([]);
+    await view.unmount();
+  });
+
+  it.each([
+    ['taken', { ok: true }, true],
+    ['refused', { ok: false, code: 'RATE_LIMITED' }, false],
+  ])('a pass says whether it was %s', async (_, reply, taken) => {
+    const view = await mount();
+    const answer = view.result.current.pass();
+    await act(async () => view.socket().acks.at(-1)!.answer(reply));
+    expect(await answer).toBe(taken);
     await view.unmount();
   });
 

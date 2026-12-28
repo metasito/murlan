@@ -13,6 +13,7 @@ import { fanPoint, heldCardH } from "@/components/fanGeometry";
 import { REFAN_EASING } from "@/components/table/hand";
 import { PassaButton } from "@/components/table/actions";
 import { useCountdown } from "@/components/table/countdown";
+import { installInputStyles } from "@/components/table/inputStyles";
 import { KeyClock } from "@/components/table/keyClock";
 import { WindowTurnChip } from "@/components/table/notices/hud";
 import { OpponentSeat } from "@/components/table/seats";
@@ -100,7 +101,7 @@ function Taken({ from, style, children }: { from: { dx: number; dy: number; scal
 }
 
 /** A card where the hand holds it, which it goes to as the hand closes up. */
-function Holding({ at, children }: { at: Held; children: ReactNode }) {
+function Holding({ testID, at, children }: { testID: string; at: Held; children: ReactNode }) {
   const reduceMotion = usePrefersReducedMotion();
   const x = useOwnedValue(at.x);
   const y = useOwnedValue(at.y);
@@ -112,7 +113,7 @@ function Holding({ at, children }: { at: Held; children: ReactNode }) {
     rot.set(withTiming(at.rot, goes));
   }, [x, y, rot, at.x, at.y, at.rot, reduceMotion]);
   const held = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }, { translateY: y.get() }, { rotate: `${rot.get()}deg` }] }));
-  return <Animated.View pointerEvents="box-none" style={[styles.at, styles.corner, held]}>{children}</Animated.View>;
+  return <Animated.View testID={testID} pointerEvents="box-none" style={[styles.at, styles.corner, held]}>{children}</Animated.View>;
 }
 
 /** The lesson's one sentence: what to do, or how it went. */
@@ -171,7 +172,7 @@ function PassKey({ box, k, action }: { box: Rect; k: number; action: StageKey })
   const alive = !action.disabled;
   return (
     <View style={[styles.at, boxStyle(box)]}>
-      <PassaButton canPass={alive} onlyMove={alive} turn={alive} rejectX={still} flashStyle={UNLIT} onPress={action.onPress} a11yLabel={action.label} size={box.h} width={box.w} scale={k} />
+      <PassaButton canPass={alive} onlyMove={alive} answers={alive} rejectX={still} flashStyle={UNLIT} onPress={action.onPress} a11yLabel={action.label} size={box.h} width={box.w} scale={k} />
     </View>
   );
 }
@@ -221,6 +222,7 @@ export function TutorialStage({
   const lightOn = played.length > 0 ? null : "bottom";
   const lamps = useLamps(lightOn);
   useWarmCardArt();
+  useEffect(installInputStyles, []);
   const layout = stageLayout(useOrientedWindow(), useSafeAreaInsets());
   const { k, lying, table, felt, seat, keys, header: head } = layout;
   const gone = new Set([...played, ...(given ? [given] : [])].map(({ id }) => id));
@@ -262,7 +264,7 @@ export function TutorialStage({
         {rest.map((card, i) => {
           const received = card.id === hand.receivedId;
           return (
-            <Holding key={card.id} at={closed[i]}>
+            <Holding key={card.id} testID={`hand-card-${card.id}`} at={closed[i]}>
               <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(Motion.duration.travel).delay(i * DEALT_APART)} pointerEvents="box-none">
                 <TutorialCard
                   testID={`tutorial-card-${card.id}`}

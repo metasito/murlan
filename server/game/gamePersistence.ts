@@ -1,5 +1,5 @@
 import { logger } from "../shared/logger.ts";
-import { commitRoundResults } from "./roundResults.ts";
+import { commitRoundResults, unlockedBy, type UnlockedAchievements } from "./roundResults.ts";
 import { sweepRetention } from "./retention.ts";
 import { activeGames, audienceOf, isShuttingDown, seatedVoters } from "./gameRoom.ts";
 import { matchStillPlayed } from "./matchLedger.ts";
@@ -165,7 +165,7 @@ async function applyPending(store: TableStore, roomId: string, game: OnlineGameS
   try {
     for (let entry = game.pendingResults[0]; entry; entry = game.pendingResults[0]) {
       const current = entry;
-      const out: { ratings: AppliedResults["applied"][number]["ratings"] } = { ratings: null };
+      const out: { ratings: AppliedResults["applied"][number]["ratings"]; unlocked: UnlockedAchievements } = { ratings: null, unlocked: {} };
       const owned = await writeAsOwner(roomId, async (epoch) => {
         if (!game.landedResults.has(current.round)) {
           if (!(await store.games.write(roomId, toEnvelope(game), epoch, current))) return false;
@@ -175,16 +175,19 @@ async function applyPending(store: TableStore, roomId: string, game: OnlineGameS
         const commit = await commitRoundResults(store.games, roomId, epoch, current, { markFinished });
         if (commit.kind === "committed") {
           out.ratings = commit.ratings;
+          out.unlocked = commit.unlocked;
           return true;
         }
         // No delete takes a row that still holds a round, so a missing row lost it to the commit, as ours does.
         const found = await store.games.epochOf(roomId);
-        return found === epoch || found === undefined;
+        const landed = found === epoch || found === undefined;
+        if (landed) out.unlocked = await unlockedBy(current);
+        return landed;
       });
       if (!owned) return { applied, held: false };
       game.pendingResults.splice(game.pendingResults.indexOf(current), 1);
       game.landedResults.delete(current.round);
-      applied.push({ entry: current, ratings: out.ratings });
+      applied.push({ entry: current, ...out });
     }
     return { applied, held: true };
   } catch (failure) {

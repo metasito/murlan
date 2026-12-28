@@ -1,6 +1,7 @@
 // tests/ui-rules/focusLeft.test.ts — a page laid behind another keeps no focus; a layer hears focus leave it
 // for another control or for no page at all, and hears nothing when focus moves within it, when the window
 // loses it, or when a pointer pressed the layer or the knob that opened it, whose own click decides.
+// A screen come back to gives focus to what led away from it, and a new one takes it, for the keys alone.
 import { after, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -15,7 +16,8 @@ const { window } = new JSDOM(
 const { document } = window;
 const real = Object.getOwnPropertyDescriptor(globalThis, "document");
 Object.defineProperty(globalThis, "document", { value: document, configurable: true });
-const { byTestId, leaveHidden, onFocusLeft } = await import("../../lib/focus.ts");
+Object.defineProperty(globalThis, "CSS", { value: { escape: (s: string) => s }, configurable: true });
+const { byTestId, focusScreen, leaveHidden, onFocusLeft, rememberFocus } = await import("../../lib/focus.ts");
 
 after(() => {
   if (real) Object.defineProperty(globalThis, "document", real);
@@ -86,4 +88,64 @@ test("a control keeps its focus until what holds it is hidden from a screen read
   at("one").parentElement!.setAttribute("aria-hidden", "true");
   leaveHidden();
   assert.equal(document.activeElement, document.body);
+});
+
+describe("one screen over another", () => {
+  const settled = () => new Promise((done) => setTimeout(done, 5));
+  let screen: HTMLElement;
+  beforeEach(() => {
+    stop();
+    screen?.remove();
+    screen = document.createElement("div");
+    screen.setAttribute("role", "main");
+    screen.innerHTML = '<button aria-label="Rules" id="rules"></button><button aria-label="Bots" id="bots"></button>';
+    document.body.append(screen);
+  });
+  const enter = (id: string) => at(id).dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+
+  test("focus returns to the control that led away, by its name, whatever has that now", async () => {
+    enter("bots");
+    const back = rememberFocus();
+    at("one").blur();
+    back();
+    await settled();
+    assert.equal(document.activeElement, at("bots"));
+
+    const again = rememberFocus();
+    (at("bots") as HTMLElement).blur();
+    at("bots").setAttribute("aria-label", "Friends");
+    at("rules").setAttribute("aria-label", "Bots");
+    again();
+    await settled();
+    assert.equal(document.activeElement, at("rules"));
+  });
+
+  test("a focus the player has since moved is left where it is", async () => {
+    enter("bots");
+    const back = rememberFocus();
+    at("rules").focus();
+    back();
+    await settled();
+    assert.equal(document.activeElement, at("rules"));
+  });
+
+  test("a screen opened by key takes focus on its first control, and by a pointer takes none", async () => {
+    at("one").blur();
+    focusScreen();
+    await settled();
+    assert.equal(document.activeElement, at("rules"));
+    at("rules").blur();
+    screen.innerHTML = "";
+    focusScreen();
+    await settled();
+    screen.innerHTML = '<button id="late"></button>';
+    await new Promise((done) => setTimeout(done, 40));
+    assert.equal(document.activeElement, at("late"), "a control that cannot take it at once is asked again");
+    at("late").blur();
+    press("card");
+    focusScreen();
+    rememberFocus()();
+    await settled();
+    assert.equal(document.activeElement, document.body);
+  });
 });

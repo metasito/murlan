@@ -1,6 +1,6 @@
 /**
- * Rebuilds assets/fonts/Ionicons.subset.ttf and the manifest recording
- * what they were built from.
+ * Rebuilds assets/fonts/Ionicons.subset.ttf, the glyph map that goes with it and the manifest
+ * recording what they were built from.
  *
  *   node scripts/build-icon-fonts.mjs && python3 scripts/embolden-icons.py
  *
@@ -17,7 +17,7 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import subsetFont from "subset-font";
-import { iconCharacters, vectorIconsVendorDir } from "./iconSubsetChars.mjs";
+import { iconCharacters, iconGlyphs, vectorIconsVendorDir } from "./iconSubsetChars.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const VENDOR = vectorIconsVendorDir("Fonts");
@@ -46,4 +46,8 @@ for (const family of ["Ionicons"]) {
 writeFileSync(
   path.join(ROOT, "scripts", "icon-subset.json"),
   JSON.stringify(manifest, null, 2) + "\n"
+);
+writeFileSync(
+  path.join(ROOT, "scripts", "metro", "ionicons.glyphs.json"),
+  JSON.stringify(iconGlyphs(ROOT).Ionicons, null, 2) + "\n"
 );

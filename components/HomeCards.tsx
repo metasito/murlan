@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import { Gradient } from "@/components/parts/Gradient";
@@ -18,7 +18,7 @@ import { uiFeedback } from "@/lib/device/feedback";
 import { useOrientedWindow, useZoom, useFontScale } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
 import { onePlane } from "@/lib/onePlane";
-import { Colors, Font, Layer, Menu, Motion, RoomGround, withAlpha } from "@/lib/theme";
+import { Colors, Font, Layer, Menu, Motion, motionMs, RoomGround, withAlpha } from "@/lib/theme";
 import { inTwo } from "@/lib/sharp";
 import { absoluteBox } from "@/components/boxStyle";
 import { evenly } from "@/lib/evenly";
@@ -197,7 +197,10 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
   });
   const visiting = useAnimatedStyle(() => ({ opacity: 1 - clamp(pose.get().waiting * 3, 0, 1) }));
   const short = useAnimatedStyle(() => ({ opacity: pose.get().waiting > SHORT_FROM ? 1 : 0 }));
-  const dim = useAnimatedStyle(() => ({ opacity: pose.get().dim + (blocked ? UNREACHABLE_DIM * pose.get().waiting : 0) }));
+  const reduceMotion = usePrefersReducedMotion();
+  const lost = useOwnedValue(blocked ? 1 : 0);
+  useEffect(() => lost.set(withTiming(blocked ? 1 : 0, { duration: motionMs("reveal", reduceMotion), reduceMotion: ReduceMotion.Never })), [blocked, lost, reduceMotion]);
+  const dim = useAnimatedStyle(() => ({ opacity: pose.get().dim + UNREACHABLE_DIM * lost.get() * pose.get().waiting }));
   const named = useAnimatedStyle(() => ({ opacity: pose.get().name }));
   const level = useAnimatedStyle(() => ({ transform: [...evenly(places[1].scale / Math.min(places[1].scale, pose.get().scale))] }));
 
@@ -291,6 +294,7 @@ export function HomeCards({
   field,
   onChoose,
   onTake,
+  onRefuse,
   onPlay,
 }: {
   cards: readonly HomeCardChoice[];
@@ -313,6 +317,8 @@ export function HomeCards({
   onChoose: (mode: HomeMode) => void;
   /** It was pressed where it waits. */
   onTake: (mode: HomeMode) => void;
+  /** It was pressed and cannot be reached. */
+  onRefuse: () => void;
   onPlay: () => void;
 }) {
   const reduceMotion = usePrefersReducedMotion();
@@ -350,6 +356,10 @@ export function HomeCards({
   };
   const setDragged = (value: boolean) => {
     dragged.current = value;
+  };
+  const pressIn = (index: number) => {
+    setDragged(false);
+    hold(index);
   };
 
   const pan = usePanGesture({
@@ -396,24 +406,33 @@ export function HomeCards({
             <View testID="home-front-card" style={[absoluteBox(field.front), styles.frontTap]} />
           </GestureDetector>
           {waiting.map((index, slot) => (
-            <Pressable
+            // A disabled Pressable lets the touch through to this box, which answers it with why.
+            <View
               key={slot}
-              testID="home-mode-tile"
-              onPressIn={() => {
-                setDragged(false);
-                hold(index);
+              onStartShouldSetResponder={() => blocked[index]}
+              onResponderGrant={() => pressIn(index)}
+              onResponderTerminate={release}
+              onResponderRelease={() => {
+                release();
+                if (!dragged.current) onRefuse();
               }}
-              onPressOut={release}
-              onPress={() => {
-                if (dragged.current) return;
-                uiFeedback("light");
-                onTake(WAYS_TO_PLAY[index]);
-              }}
-              disabled={blocked[index]}
-              accessibilityLabel={cards[index].label}
-              {...a11yState({ role: "button", disabled: blocked[index] })}
               style={absoluteBox(field.strips[slot])}
-            />
+            >
+              <Pressable
+                testID="home-mode-tile"
+                onPressIn={() => pressIn(index)}
+                onPressOut={release}
+                onPress={() => {
+                  if (dragged.current) return;
+                  uiFeedback("light");
+                  onTake(WAYS_TO_PLAY[index]);
+                }}
+                disabled={blocked[index]}
+                accessibilityLabel={cards[index].label}
+                {...a11yState({ role: "button", disabled: blocked[index] })}
+                style={{ width: field.strips[slot].w, height: field.strips[slot].h }}
+              />
+            </View>
           ))}
         </View>
       </GestureDetector>

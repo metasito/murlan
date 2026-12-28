@@ -90,7 +90,7 @@ export function armTurn(rt: TableRuntime, roomId: string, announce = true) {
 
   if (slot.bot) {
     game.turnDeadlineMs = undefined;
-    const thinkMs = slot.thinkMs > 0 ? botMoveDelayMs() : 0;
+    const thinkMs = slot.thinkMs > 0 ? botMoveDelayMs(slot.thinkMs) : 0;
     arm("bot", roomId, gatedMs + thinkMs, () => safeTimer(rt, "botTurn", roomId, () => runBotTurn(rt, roomId)));
     told();
     return;

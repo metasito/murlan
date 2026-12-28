@@ -3,6 +3,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { Page } from "./pageFrame.ts";
+import { FRAME_TALL, FRAME_WINDOW } from "./parts/frameModel.ts";
 import { Spacing } from "../lib/tokens.ts";
 
 /** What a keyboard leaves of the window: from here to there. */
@@ -33,9 +34,6 @@ export interface CardPlace {
   column: { x: number; y: number; w: number; h: number };
 }
 
-/** A menu card's shape, and how much of its width its metal takes (parts/Frame.tsx). */
-export const LEAF_TALL = 1.4;
-const METAL = 0.045;
 /** The tallest it lies on a large window, and the widest it lies for its height. */
 const MOST = { h: 372, across: 3 };
 /** A page this tall under its title row has the card there. */
@@ -85,7 +83,7 @@ export function cardPlace(page: Page, { needs, headed = false, rows = 0, text = 
   const h = Math.min(most, MOST.h);
   const w = strip ? room : Math.min(room, h * MOST.across);
   const words = (strip ? COLUMN.stripW : COLUMN.w) * text;
-  const wished = Math.min(h / LEAF_TALL, Math.max(LEAF.least, w - words));
+  const wished = Math.min(h / FRAME_TALL, Math.max(LEAF.least, w - words));
   const leafW = strip ? (w - h >= COLUMN.stripW ? h : 0) : w - wished >= Math.min(words, w - LEAF.least) ? wished : 0;
   const leaf = leafW > 0 ? { w: leafW, h } : null;
   const x = leafW > 0 ? leafW + PAD.beside : PAD.end;
@@ -98,16 +96,13 @@ export function cardPlace(page: Page, { needs, headed = false, rows = 0, text = 
 const NOTICE = { w: 150, half: 32 };
 
 function noticeIn({ left, head }: Page, card: { head: number; x: number; y: number }, leaf: { w: number }) {
-  const metal = METAL * leaf.w;
+  const metal = FRAME_WINDOW.inset * leaf.w;
   const [from, to] = [card.x + metal + Spacing.xs, card.x + leaf.w - metal - Spacing.xs];
   return to - from >= NOTICE.w ? { left: from, width: to - from, middle: card.y + metal + Spacing.xs + NOTICE.half } : { left, width: to - left, middle: card.head + head.back + Spacing.xs + NOTICE.half };
 }
 
-/** The shut card, which is a menu card's own size where the window has the height: what a card flown to this page has to become. */
-export const shutCard = ({ x, y, leaf }: CardPlace) => (leaf ? { x, y, ...leaf, corner: leaf.w * 0.092, tilt: 0 } : null);
-
 /** How far the leaf's window reaches before the metal that goes with the other half. */
-export const leafWindow = (leaf: { w: number; h: number }, along: "x" | "y") => (along === "x" ? leaf.w - METAL * leaf.w : leaf.h - METAL * Math.min(leaf.w, leaf.h / LEAF_TALL));
+export const leafWindow = (leaf: { w: number; h: number }, along: "x" | "y") => (along === "x" ? leaf.w - FRAME_WINDOW.inset * leaf.w : leaf.h - FRAME_WINDOW.inset * Math.min(leaf.w, leaf.h / FRAME_TALL));
 
 /** How tall, in whole points, `rows` of a form are and what is between them, where `head` and `foot` stand over and under them. */
 export function formRows(rows: number, h: number, head: number, foot: number): { row: number; gap: number } {

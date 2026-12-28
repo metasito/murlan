@@ -119,6 +119,8 @@ export function describeTableForA11y(input: TableA11yInput, strings: TableA11ySt
 
 /** A table state as the announcer compares it with the one before. */
 export interface TableNews extends TableA11yInput {
+  /** The viewer's turn, which a standing pass will answer: it is not called. */
+  turnAnswered?: boolean;
   move: LastMove;
   viewerSeat: number;
   /** Who made `move`; unread for a deal. */
@@ -141,7 +143,9 @@ export interface TableSaid {
  * The viewer's own pass is the float's to say.
  */
 export function announceTable(prev: TableNews | null, next: TableNews, strings: TableA11yStrings, since: readonly string[] = []): TableSaid {
-  const turn = turnSentence(next, strings);
+  const turnOf = (news: TableNews) => (news.turnAnswered ? "" : turnSentence(news, strings));
+  const turn = turnOf(next);
+  const called = next.isMyTurn && !next.turnAnswered;
   const steps = prev ? next.move.seq - prev.move.seq : -1;
   if (!prev || prev.viewerSeat !== next.viewerSeat || steps < 0 || steps > 1) {
     return { text: [turn, next.lastPlay && playSentence(next.lastPlay, strings)].filter(Boolean).join(" "), since: [] };
@@ -157,9 +161,9 @@ export function announceTable(prev: TableNews | null, next: TableNews, strings: 
     if (!next.lastPlay && !next.roundOver) parts.push(strings.emptyTable);
   }
   const heard = steps === 1 && next.mover.isViewer ? [] : [...since, ...parts];
-  const said = next.isMyTurn && steps === 1 ? heard : parts;
+  const said = called && steps === 1 ? heard : parts;
   return {
-    text: (turn === turnSentence(prev, strings) ? said : [...said, turn]).join(" "),
-    since: next.isMyTurn || next.roundOver ? [] : heard,
+    text: (turn === "" || turn === turnOf(prev) ? said : [...said, turn]).join(" "),
+    since: called || next.roundOver ? [] : heard,
   };
 }

@@ -520,6 +520,8 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/scorePill.tsx:styles.badgeText": { gradient: [TableLook.ivory, TableLook.ivory] },
   "components/table/scorePill.tsx:styles.mineInk": IVORY,
   "components/table/scorePill.tsx:styles.mineGain": IVORY,
+  "components/table/medalsWon.tsx:styles.title": SCORE_PILL,
+  "components/table/medalsWon.tsx:styles.name": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.gain": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.nothing": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.quiet": SCORE_PILL,

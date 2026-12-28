@@ -115,10 +115,14 @@ function ScrubBar({ index, total, moments, k, onScrub, t }: { index: number; tot
   const progress = total > 0 ? clampRatio((index + 1) / total) : 0;
   const next = nextMoment(moments, index);
 
-  const scrubTo = (event: GestureResponderEvent) => {
+  const dragged = useRef(index);
+  const scrubTo = (event: GestureResponderEvent, from: number | null) => {
     const travel = width - knob;
     if (travel <= 0 || total <= 0) return;
-    onScrub(Math.round(clampRatio((event.nativeEvent.locationX - knob / 2) / travel) * total) - 1);
+    const to = Math.round(clampRatio((event.nativeEvent.locationX - knob / 2) / travel) * total) - 1;
+    dragged.current = to;
+    if (from !== null && moments.some(({ index: at, kind }) => kind !== "end" && (from < at ? at <= to : to <= at && at < from))) uiFeedback("light");
+    onScrub(to);
   };
 
   return (
@@ -129,8 +133,8 @@ function ScrubBar({ index, total, moments, k, onScrub, t }: { index: number; tot
       onStartShouldSetResponder={() => true}
       onMoveShouldSetResponder={() => true}
       onResponderTerminationRequest={() => false}
-      onResponderGrant={scrubTo}
-      onResponderMove={scrubTo}
+      onResponderGrant={(event) => scrubTo(event, null)}
+      onResponderMove={(event) => scrubTo(event, dragged.current)}
       // Adjustable rather than a bare view: a scrubber that answers only to a
       // drag is unusable for anyone who cannot perform one.
       accessibilityRole="adjustable"

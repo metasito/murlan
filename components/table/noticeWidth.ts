@@ -83,10 +83,27 @@ export function faceWordsWidth(face: keyof typeof TEXT_METRICS.faces, set: { siz
   return wordsWidth({ upem: f.upem, widest: f.widestGlyph, ...set, advances }, locale, words, pricing);
 }
 
+const KEY_LABEL_FS = 19;
+/** The least air at each side of a key's label. */
+const KEY_LABEL_AIR = 7;
+/** The size of a key's one-line label: full, or smaller where the word would come nearer the key's sides than its air ("Vazhdo"). */
+export function keyLabelSize(words: string, keyW: number, scale: number): number {
+  const full = tableFontSize(KEY_LABEL_FS, scale);
+  const wide = faceWordsWidth("title", { size: full, tracking: 0, upper: false }, "en", words, "linear");
+  return Math.min(full, (full * (keyW - 2 * KEY_LABEL_AIR * scale)) / wide);
+}
+
+/** What stands under a key's label is read in a moment, on the smallest phone too. */
+const KEY_SUB_FS_MIN = 12;
+export const keySubSize = (scale: number): number => Math.max(KEY_SUB_FS_MIN, tableFontSize(KEY_SUB_FS, scale));
+
+/** Close enough that a label and two such lines stand clear of the smallest key's edges. */
+export const keySubLine = (scale: number): number => keySubSize(scale) * 1.1;
+
 /** GIOCA's sub-label as the key sets it: the words in at most two lines of the key's width, or null where they would be clipped. */
 export function keySub(words: string, scale: number, locale: NoticeLocale, keyW = actionBtnSize(scale) * KEY_ASPECT): string | null {
   const room = keyW - 2 * KEY_BORDER;
-  const width = (s: string) => faceWordsWidth("regular", { size: tableFontSize(KEY_SUB_FS, scale), tracking: 0, upper: false }, locale, s);
+  const width = (s: string) => faceWordsWidth("regular", { size: keySubSize(scale), tracking: 0, upper: false }, locale, s);
   let lines = 1;
   let line = "";
   for (const word of words.split(" ")) {

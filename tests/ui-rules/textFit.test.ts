@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { KEY_LETTER, keyLabelSize, keyStep, longestWord, twoLineStep } from "../../components/nameFit.ts";
+import { KEY_LETTER, keyStep, longestWord, twoLineStep } from "../../components/nameFit.ts";
+import { faceWordsWidth, keyLabelSize } from "../../components/table/noticeWidth.ts";
+import { tableLayout } from "../../components/tableLayout.ts";
 import { FontSize, TEXT_FIT_MIN_SCALE } from "../../lib/tokens.ts";
 import { en } from "../../locales/en.ts";
 import { it as itLocale } from "../../locales/it.ts";
@@ -81,19 +83,18 @@ describe("a key's words fit whole at every width", () => {
   const KEYS = ["gameTable.playLabel", "gameTable.passLabel", "exchange.confirm", "result.nextRound"] as const;
   const labels = [en, itLocale, sq].flatMap((catalogue) => KEYS.map((key) => catalogue[key]));
 
-  test("every locale's table-key label fits its key whole, or rests at the floor", () => {
-    for (const label of labels) {
-      for (const room of [40, 52, 64, 80, 110]) {
-        const size = keyLabelSize(label, room, 19);
-        assert.ok(
-          [...label].length * KEY_LETTER * size <= room + 1e-9 || size === 19 * TEXT_FIT_MIN_SCALE,
-          `${label} at ${size} in ${room} would split or cut`
-        );
+  test("every table-key label stands clear of its key's sides, and only the one too wide for that is set smaller", () => {
+    for (const [width, height] of [[568, 320], [667, 375], [874, 402]] as const) {
+      const { scale, buttons } = tableLayout({ width, height, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
+      const { w } = buttons.gioca;
+      const full = keyLabelSize("O", w, scale);
+      for (const label of labels) {
+        const size = keyLabelSize(label, w, scale);
+        const air = (w - faceWordsWidth("title", { size, tracking: 0, upper: false }, "en", label, "linear")) / 2;
+        assert.ok(air >= 5.5, `${label} stands ${air.toFixed(1)} from the sides of a ${w} key`);
+        assert.equal(size < full, label === sq["result.nextRound"], `${label} at ${size} of ${full}`);
       }
     }
-    // The reported case: "Vazhdo" in a key too narrow for it at full size.
-    assert.ok(keyLabelSize(sq["result.nextRound"], 56, 19) < 19);
-    assert.ok([...sq["result.nextRound"]].length * KEY_LETTER * keyLabelSize(sq["result.nextRound"], 56, 19) <= 56);
   });
 
   test("the longest words the catalogues carry fit a menu key whole, or rest at the floor", () => {

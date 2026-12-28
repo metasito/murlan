@@ -52,6 +52,8 @@ export interface DurableSlot {
   discard(): void;
   /** Resolves when nothing is in flight or queued. */
   flush(): Promise<void>;
+  /** Hears the first write of a run storage refused, and nothing more until a change lands; a refused discard is not told. Returns the unsubscribe. */
+  onFailure(listener: () => void): () => void;
 }
 
 type Job = { kind: "write"; value: string } | { kind: "discard" };
@@ -68,6 +70,8 @@ export function createDurableSlot(
   let running = false;
   let pending: Job | null = null;
   let waiters: (() => void)[] = [];
+  let failing = false;
+  const listeners = new Set<() => void>();
 
   function prime(primary: string | null, backup: string | null): void {
     known = true;
@@ -143,6 +147,16 @@ export function createDurableSlot(
     pending = null;
     running = true;
     perform(job)
+      .then(
+        () => {
+          failing = false;
+        },
+        () => {
+          if (failing || job.kind === "discard") return;
+          failing = true;
+          listeners.forEach((tell) => tell());
+        }
+      )
       .catch(() => {})
       .finally(() => {
         running = false;
@@ -176,5 +190,9 @@ export function createDurableSlot(
         waiters.push(resolve);
         drain();
       }),
+    onFailure(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
   };
 }

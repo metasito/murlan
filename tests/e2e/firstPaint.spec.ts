@@ -125,20 +125,55 @@ test("the opening leaves the logo where home draws it, a tap ends it at once, an
   await expect(opening).toHaveCount(0);
 });
 
-test("a press on home while the logo is still on its way takes the logo off the next screen", async ({ page, baseURL }) => {
+for (const [pressed, next] of [["home-rules", /\/rules/], ["home-hero", /\/lobby/], ["home-account-settings", /\/$/]] as const) {
+  test(`a press on ${pressed} while the logo is still on its way takes the logo off what comes next`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.addInitScript((key) => window.localStorage.setItem(key, "1"), E2E_OPENING_KEY);
+    await withPicturesIn(page, baseURL!);
+    await openApp(page, baseURL!, { flies: true });
+    const opening = page.getByTestId("opening");
+    // Home may be pressed as soon as the opening lets presses through, with the logo still flying.
+    await page.waitForFunction(() => {
+      const over = document.querySelector('[data-testid="opening"]');
+      return over && getComputedStyle(over).pointerEvents === "none";
+    }, undefined, { polling: "raf" });
+    await page.getByTestId(pressed).evaluate((el: HTMLElement) => {
+      const from = performance.now();
+      const seen = ((window as unknown as { seen: number[] }).seen = [] as number[]);
+      const look = () => {
+        const logo = [...document.querySelectorAll('[data-testid="opening-film"] [role=img]')].at(-1);
+        let shown = logo ? 1 : 0;
+        for (let up: Element | null | undefined = logo; up; up = up.parentElement) shown *= Number(getComputedStyle(up).opacity);
+        seen.push(shown > 0.01 ? logo!.getBoundingClientRect().width : 0);
+        if (seen.at(-1)) (window as unknown as { lasted: number }).lasted = performance.now() - from;
+        if (document.querySelector('[data-testid="opening"]')) requestAnimationFrame(look);
+      };
+      look();
+      el.click();
+    });
+    await expect(page).toHaveURL(next);
+    await expect(opening).toHaveCount(0, { timeout: 1_500 });
+    const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen);
+    expect(seen[0], "the logo was not on its way when home was pressed").toBeGreaterThan(0);
+    expect(Math.max(...seen.slice(1).map((width, i) => width - seen[i])), "how much the logo comes back by").toBeLessThan(20);
+    // Left alone it is on its way for over a second.
+    expect(await page.evaluate(() => (window as unknown as { lasted: number }).lasted), "how long the logo is still seen").toBeLessThan(700);
+  });
+}
+
+test("home is still seen as the camera goes past it to a page, and nothing of it can be scrolled out of its place", async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 844, height: 390 });
-  await page.addInitScript((key) => window.localStorage.setItem(key, "1"), E2E_OPENING_KEY);
-  await withPicturesIn(page, baseURL!);
-  await openApp(page, baseURL!);
-  const opening = page.getByTestId("opening");
-  // Home may be pressed as soon as the opening lets presses through, with the logo still flying.
-  await page.waitForFunction(() => {
-    const over = document.querySelector('[data-testid="opening"]');
-    return over && getComputedStyle(over).pointerEvents === "none";
-  }, undefined, { polling: "raf" });
-  await page.getByTestId("home-rules").evaluate((el: HTMLElement) => el.click());
-  await expect(page).toHaveURL(/\/rules/);
-  await expect(opening).toHaveCount(0, { timeout: 1_500 });
+  await openApp(page, baseURL!, { flies: true });
+  expect(await page.locator("main").evaluate((home) => { home.scrollTop = 100; return home.scrollTop; }), "home scrolls").toBe(0);
+  const covered = await page.getByTestId("home-rules").evaluate(async (el: HTMLElement) => {
+    el.click();
+    const home = document.querySelector("main")!;
+    while (document.querySelectorAll("main").length < 2) await new Promise(requestAnimationFrame);
+    let ground = document.querySelectorAll("main")[1].parentElement;
+    while (ground && !ground.contains(home) && getComputedStyle(ground).backgroundColor === "rgba(0, 0, 0, 0)") ground = ground.parentElement;
+    return !ground!.contains(home);
+  });
+  expect(covered, "the page's own ground lies over home while it comes").toBe(false);
 });
 
 test("the finished logo is asked for only once the opening has its own pictures", async ({ page, baseURL }) => {

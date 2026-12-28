@@ -31,7 +31,7 @@ async function mockChunk(name: string) {
   if (!mockArrives) throw new Error('Loading chunk failed');
   const { Text } = require('react-native') as typeof import('react-native');
   const Arrived = () => <Text>{name}</Text>;
-  return Object.assign(Arrived, { tableSettings: { GameSettingsSheet: Arrived } });
+  return Object.assign(Arrived, { tableSettings: { GameSettingsSheet: Arrived }, tableMedals: { MedalsWon: Arrived } });
 }
 jest.mock('@/components/menuChunks', () => ({
   innerChunk: () => mockChunk('the rooms'),
@@ -50,6 +50,7 @@ idleHost.requestIdleCallback = () => 0;
 idleHost.cancelIdleCallback = () => {};
 const { RulesSlot, SettingsSlot } = require('@/components/menuSlots.web') as typeof import('@/components/menuSlots.web');
 const { GameSettingsSheet } = require('@/components/table/settingsSheetSlot.web') as typeof import('@/components/table/settingsSheetSlot.web');
+const { MedalsWon } = require('@/components/table/medalsSlot.web') as typeof import('@/components/table/medalsSlot.web');
 if (realIdle) idleHost.requestIdleCallback = realIdle;
 else delete idleHost.requestIdleCallback;
 if (realCancelIdle) idleHost.cancelIdleCallback = realCancelIdle;
@@ -85,6 +86,20 @@ it('the table\'s settings give the table back when they cannot be had, and stand
   expect(open.getByText('the rooms')).toBeTruthy();
   expect(onClose).toHaveBeenCalledTimes(1);
   await open.unmount();
+  mockArrives = undefined;
+});
+
+it('a result shows no medals while they cannot be had, and shows them once they can', async () => {
+  const medals = <MedalsWon {...({ ids: ['first_win'] } as unknown as React.ComponentProps<typeof MedalsWon>)} />;
+  const without = await renderApp(medals);
+  await act(async () => {});
+  expect(without.queryByText('the rooms')).toBeNull();
+  await without.unmount();
+  mockArrives = true;
+  const late = await renderApp(medals);
+  await act(async () => {});
+  expect(late.getByText('the rooms')).toBeTruthy();
+  await late.unmount();
   mockArrives = undefined;
 });
 

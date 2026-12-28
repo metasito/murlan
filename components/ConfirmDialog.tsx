@@ -17,6 +17,8 @@ export interface ConfirmRequest {
   /** It neither loses anything nor leads into anything: gold is for what brings the player in. */
   plain?: boolean;
   onConfirm: () => void;
+  /** Once it is gone, however it was answered: where focus goes back to depends on what asked. */
+  onDismiss?: () => void;
   /** Whom it is about, standing in the slab beside its words. */
   face?: ReactNode;
   /** A second way out, beside cancel, with the confirm on a row of its own. It closes nothing itself, so it may ask a question of its own. */
@@ -34,11 +36,9 @@ export interface ConfirmRequest {
 export function ConfirmDialog({
   request: asked,
   onClose,
-  onDismiss,
 }: {
   request: ConfirmRequest | null;
   onClose: () => void;
-  onDismiss?: () => void;
 }) {
   // Still said while its card goes.
   const [last, setLast] = useState(asked);
@@ -72,7 +72,7 @@ export function ConfirmDialog({
       visible={asked !== null}
       accessibilityLabel={request?.title ?? ""}
       onRequestClose={dismissable ? onClose : () => {}}
-      onDismiss={onDismiss}
+      onDismiss={request?.onDismiss}
       onBackdropPress={dismissable ? onClose : undefined}
     >
       {request && (

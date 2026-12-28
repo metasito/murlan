@@ -1,5 +1,5 @@
-// metro.config.js leaves expo-router's bottom tabs, react-native-web's CommonJS copy and its components nothing
-// draws out of the web bundle. That holds only while the app draws none and the files it answers with say the same.
+// metro.config.js leaves expo-router's bottom tabs and head, react-native-web's CommonJS copy and its components
+// nothing draws out of the web bundle. That holds only while the app draws none and the files it answers with say the same.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -17,6 +17,9 @@ const ROUTER = path.join(path.dirname(require.resolve("expo-router/package.json"
 const RNW = path.join(path.dirname(require.resolve("react-native-web/package.json")), "dist");
 const TABS = path.join(ROUTER, "layouts", "Tabs.js");
 const TABS_INDEX = path.join(ROUTER, "react-navigation", "bottom-tabs", "index.js");
+
+const HEAD = path.join(ROUTER, "head", "index.js");
+const LISTS = ["FlatList", "SectionList", "VirtualizedList"].map((name) => path.join(RNW, "exports", name, "index.js"));
 
 const filesUnder = (dir: string) =>
   readdirSync(dir, { recursive: true, encoding: "utf8" })
@@ -50,6 +53,35 @@ test("on web the tabs are empty, and their index is the one context the rest of 
   assert.deepEqual([...read].filter((name) => !offered.includes(`exports, "${name}"`)), []);
 });
 
+test("the app draws no list and no head", () => {
+  const LEFT_OUT = /\b(?:FlatList|SectionList|VirtualizedList)\b|from "expo-router\/head"/g;
+  assert.equal(scanSources(LEFT_OUT, [["x.tsx", '<Animated.FlatList />; import Head from "expo-router/head";']]).length, 2);
+  assert.deepEqual(scanSources(LEFT_OUT, sourcesUnder(repoRoot, ["app", "components", "context", "lib"])), []);
+});
+
+test("on web a list is a component that says why it cannot be drawn", () => {
+  for (const file of LISTS) {
+    assert.ok(existsSync(file), `react-native-web moved ${file}`);
+    const { default: NoList } = require(at(file).filePath);
+    assert.throws(() => NoList(), /metro\.config\.js/);
+    // The gesture handler asks this of every view it is handed.
+    assert.equal({} instanceof NoList, false);
+  }
+});
+
+test("on web the router's head is the provider around the app, which is all the router reads of it", () => {
+  assert.ok(existsSync(HEAD), "expo-router moved the file metro.config.js names");
+  const read = filesUnder(ROUTER)
+    .filter((file) => !file.startsWith(path.dirname(HEAD) + path.sep))
+    .map((file) => readFileSync(file, "utf8"))
+    .flatMap((source) => [...source.matchAll(/\b_head\.([\w.]+)/g)].map(([, name]) => name));
+  assert.deepEqual([...new Set(read)], ["Head.Provider"]);
+  const { Head, default: imported } = require(at(HEAD).filePath);
+  assert.equal(imported, Head);
+  assert.equal(Head.Provider({ children: "app" }), "app");
+  assert.throws(() => Head(), /metro\.config\.js/);
+});
+
 test("on web every react-native-web CommonJS file is its ES module twin, with the same names", () => {
   const webUtils = path.join(
     path.dirname(require.resolve("react-native-reanimated/package.json")),
@@ -80,7 +112,7 @@ test("the app draws none of the react-native components left out of the web bund
   const USED = new RegExp(`import\\s[^;]*\\b(?:${names})\\b[^;]*from "react-native"|<(?:Ionicons|Icon)\\.Button\\b`, "g");
   assert.equal(scanSources(USED, [["x.tsx", 'import { FlatList, View } from "react-native";']]).length, 1);
   const sources = sourcesUnder(repoRoot, ["app", "components", "context", "lib"]);
-  assert.ok(scanSources(/from "react-native"/g, sources).length >= 50, "the scan found no react-native import at all");
+  assert.ok(scanSources(/from "react-native"/g, sources).length >= 50, "the scan found nothing taken from react-native");
   assert.deepEqual(scanSources(USED, sources), []);
 });
 
@@ -92,6 +124,7 @@ test("the stand-in for Animated has every piece the libraries on the page read f
     path.join(ROUTER, "react-navigation/native-stack/views/NativeStackView.js"),
     path.join(ROUTER, "react-navigation/elements/Background.js"),
     path.join(ROUTER, "react-navigation/elements/PlatformPressable.js"),
+    path.join(ROUTER, "views/Toast.js"),
     require.resolve("react-native-screens/lib/module/components/Screen.web.js"),
     require.resolve("react-native-gesture-handler/lib/module/v3/detectors/common.js"),
   ]) {
@@ -99,14 +132,11 @@ test("the stand-in for Animated has every piece the libraries on the page read f
     assert.ok(names.length > 0, `${file} no longer reads Animated: take it off this list`);
     for (const name of names) read.add(name);
   }
-  // A header's press fades its button; no screen here has a header.
-  read.delete("timing");
-  assert.match(readFileSync(path.join(repoRoot, "lib/device/orientation.tsx"), "utf8"), /SCREENS = \{ headerShown: false/);
   assert.deepEqual([...read].filter((name) => !new RegExp(`\\b${name}\\b`).test(offered.split("export default")[1] ?? "")), []);
 });
 
 test("native keeps the packages as they ship", () => {
-  for (const file of [TABS, TABS_INDEX, ANIMATED, path.join(RNW, "exports", "FlatList", "index.js"), path.join(RNW, "cjs", "index.js")]) {
+  for (const file of [TABS, TABS_INDEX, HEAD, ANIMATED, ...LISTS, path.join(RNW, "cjs", "index.js")]) {
     for (const platform of ["ios", "android"]) assert.equal(at(file, platform).filePath, file);
   }
 });
