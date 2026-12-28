@@ -52,7 +52,7 @@ export interface DurableSlot {
   discard(): void;
   /** Resolves when nothing is in flight or queued. */
   flush(): Promise<void>;
-  /** Hears the first change of a run storage refused, and nothing more until one lands; returns the unsubscribe. */
+  /** Hears the first write of a run storage refused, and nothing more until a change lands; a refused discard is not told. Returns the unsubscribe. */
   onFailure(listener: () => void): () => void;
 }
 
@@ -152,7 +152,7 @@ export function createDurableSlot(
           failing = false;
         },
         () => {
-          if (failing) return;
+          if (failing || job.kind === "discard") return;
           failing = true;
           listeners.forEach((tell) => tell());
         }
