@@ -1,5 +1,5 @@
-// tests/native/particleLayerTrace.test.tsx — the native effects layer: its counts in the trace, as the web layer's, and no
-// frame stepped while nothing flies (rule 51).
+// tests/native/particleLayerTrace.test.tsx — the native effects layer: its counts in the trace, as the web layer's, no
+// frame stepped while nothing flies (rule 51), and its views there before a contact and gone after it.
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import React from 'react';
 import { act, render } from '@testing-library/react-native';
@@ -12,15 +12,6 @@ jest.mock('@/lib/e2eTrace', () => ({
 }));
 const mockOnsets: string[] = [];
 
-jest.mock('@shopify/react-native-skia', () => {
-  const React = require('react') as typeof import('react');
-  const call: object = new Proxy(function () {}, { get: (_, key) => (key === 'then' ? undefined : call), apply: () => call });
-  const element = ({ children }: { children?: React.ReactNode }) => React.createElement(React.Fragment, null, children);
-  return new Proxy({ Skia: call, TileMode: {} } as Record<string | symbol, unknown>, {
-    get: (known, key) => (key === '__esModule' ? true : key in known ? known[key] : element),
-  });
-});
-
 let mockLaid = 0;
 jest.mock('@/components/table/particleSprites', () => {
   const actual = jest.requireActual<typeof import('@/components/table/particleSprites')>('@/components/table/particleSprites');
@@ -29,10 +20,11 @@ jest.mock('@/components/table/particleSprites', () => {
 
 import { makeMutable } from 'react-native-reanimated';
 import { ParticleLayer } from '@/components/table/particleLayer';
+import type { Flight, PileStore } from '@/components/table/pile';
 import { PARTICLE_BUDGET } from '@/components/table/particles';
 import type { Falling } from '@/components/table/showClock';
 import { NO_LANDING } from '@/components/table/useFlightClock';
-import { fireLanding } from './helpers/landing';
+import { card, fireLanding, flightOf } from './helpers/landing';
 import { setMotion } from './harness/env';
 
 const PLACE = { falling: makeMutable<Falling | null>(null), room: { width: 844, height: 390 }, rim: { x: 140, y: 80, w: 560, h: 310 }, scale: 1, dust: '#C4E8CE' };
@@ -75,6 +67,32 @@ describe('the native effects layer', () => {
     await frames(120);
     expect(live()).toBe(0);
     expect(await frames(60)).toBe(0);
+    await view.unmount();
+  });
+
+  it('has a view ready for each piece before the contact, and none once the last is spent', async () => {
+    let flights: readonly Flight[] = [];
+    let told = () => {};
+    const pile: PileStore = { get: () => ({ trick: { plays: [], swept: null }, flights }), subscribe: (l) => ((told = l), () => {}) };
+    const landing = makeMutable(NO_LANDING);
+    const view = await render(<ParticleLayer {...PLACE} pile={pile} landing={landing} />);
+    const views = () => view.queryByTestId('particles', { includeHiddenElements: true })?.children.length ?? 0;
+    const fly = (next: readonly Flight[]) => act(async () => {
+      flights = next;
+      told();
+    });
+    expect(views()).toBe(0);
+    const hand = ['3', '4', '5', '6'].map((rank) => card(rank, rank as '3', 'spades'));
+    const bomb = flightOf('b', hand, hand.map(() => ({ x: 0, y: 0, rot: 0, scale: 1 })));
+    await fly([{ ...bomb, landing: { ...bomb.landing, tier: 'bomb', heavy: true } }]);
+    await frames(5);
+    const ready = views();
+    await act(async () => fireLanding(landing, { key: 'b', cards: 4, heavy: true }));
+    expect(live()).toBeGreaterThan(30);
+    expect(ready).toBeGreaterThanOrEqual(live());
+    await fly([]);
+    await frames(150);
+    expect(views()).toBe(0);
     await view.unmount();
   });
 

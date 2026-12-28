@@ -194,6 +194,25 @@ def pieces(src, out):
     sheet.save(f"{out}/pieces.webp", quality=88, alpha_quality=90, method=6)
 
 
+#: `RIM_STROKES` in components/table/rimBand.ts, `RIM_LIGHT` in rimSteps.ts.
+STROKES = [(22, .14), (11, .3), (4.5, .95)]
+RIM_LIGHT = dict(px=3, thick=26, levels=256, spare=8)
+#: How far the middle of a corner is from the rim's crown (`RIM_ART` in components/table/clothRect.ts).
+ROUND = 95
+
+
+def rim_light(out):
+    """The light along the rim in white: across it the rim's three strokes laid over one another, and along it from none to all of it, with some to spare at either end. `rim_turn` is it for a piece round a corner, which the app draws narrower towards the corner's middle and with that nearer to it there."""
+    px, thick, levels, spare = (RIM_LIGHT[k] for k in ("px", "thick", "levels", "spare"))
+    at = np.arange(thick * px) - (thick * px - 1) / 2
+    light = np.clip((np.arange(-spare, levels + spare) + .5) / levels, 0, 1)[None]
+    for name, lies in ("rim_light", at), ("rim_turn", at / (1 + at / (ROUND * px))):
+        dark = np.prod([1 - share * light * np.clip(wide * px / 2 - np.abs(lies)[:, None] + .5, 0, 1) for wide, share in STROKES], axis=0)
+        im = np.full((*dark.shape, 4), 255, "u1")
+        im[..., 3] = np.round((1 - dark) * 255)
+        Image.fromarray(im, "RGBA").save(f"{out}/{name}.webp", lossless=True, exact=True, method=6)
+
+
 #: Where the carved sign lies in the picture (`SIGN_BOX` in components/table/tableArt.ts).
 SIGN = (376, 148, 624, 380)
 CARVED = {"spade": "spades", "heart": "hearts", "club": "clubs", "diamond": "diamonds"}
@@ -240,6 +259,9 @@ if __name__ == "__main__":
         sys.exit()
     if sys.argv[1] == "pieces":
         pieces(*sys.argv[2:4])
+        sys.exit()
+    if sys.argv[1] == "rim_light":
+        rim_light(sys.argv[2])
         sys.exit()
     SRC, out = sys.argv[1:3]
     full = lambda i: float(np.median(read("light", "ground").mean(-1)[read("light", "mask")[..., i] > .99]))

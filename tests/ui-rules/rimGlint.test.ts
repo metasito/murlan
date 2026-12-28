@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { RIM_ART } from "../../components/table/clothRect.ts";
 import { glintRun, LAMP_SIDES, rimAt } from "../../components/table/lampLight.ts";
+import { RIM_STEPS, rimLies } from "../../components/table/rimSteps.ts";
 
 const { rimW, corner, rim } = RIM_ART;
 
@@ -25,4 +26,25 @@ test("the light runs on the rim's own line, without a jump, from one seat's side
         last = at;
       }
     }
+});
+
+test("the pieces of the running light meet end to end, on whole pixels where they are straight", () => {
+  const density = 3;
+  const rim = { x: 138.3, y: 50.7, w: 561, h: 380 };
+  for (const steps of [RIM_STEPS.plain, RIM_STEPS.mixed]) {
+    const lies = rimLies(steps, rim, density);
+    const ends = lies.map(({ x, y, turn, long }) => {
+      const [dx, dy] = [(Math.cos((turn * Math.PI) / 180) * long) / 2, (Math.sin((turn * Math.PI) / 180) * long) / 2];
+      return [[x - dx, y - dy], [x + dx, y + dy]];
+    });
+    for (let i = 1; i < ends.length; i++) {
+      const [was, next] = [ends[i - 1][1], ends[i][0]];
+      assert.ok(density * Math.hypot(was[0] - next[0], was[1] - next[1]) < 0.75, `piece ${i} stands off the one before it`);
+    }
+    steps.forEach(({ bends }, i) => {
+      if (bends) return;
+      const along = density * ends[i][0][lies[i].turn === 0 ? 0 : 1];
+      assert.ok(Math.abs(along - Math.round(along)) < 1e-6, `piece ${i} starts within a pixel`);
+    });
+  }
 });

@@ -270,7 +270,10 @@ export const BombFx = {
 } as const;
 
 /** A Joker's pieces: a bomb's in little. */
-export const JokerFx = { pieceCount: 7, sizes: [8, 12], lifeSec: [0.6, 0.85] } as const;
+/** What comes off a straight's edges in the lamps' own light, from its first card to its last. */
+export const RunFx = { perCard: 2, overSec: 0.2, sizes: [2.2, 3.8], lifeSec: [0.4, 0.8], colour: '#FFE9BE' } as const;
+export const TripleFx = { pieceCount: 5, sizes: [7.5, 10.5], lifeSec: [0.6, 0.8], speed: [230, 330], from: 0.52 } as const;
+export const JokerFx = { pieceCount: 7, sizes: [8, 12], lifeSec: [0.6, 0.85], speed: [210, 340], from: 0.4 } as const;
 
 /** A royal straight's own suit: `deep` in the cloth, `piece` as it flies. */
 const ROYAL_SUITS = {
