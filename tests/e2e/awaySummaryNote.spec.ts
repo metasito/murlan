@@ -90,32 +90,39 @@ for (const [locale, words] of [["it-IT", italian], ["sq-AL", sq]] as const) {
 
 /** The bots run their last cards out one over the other, so the round ends with the summary still up. */
 const ENDS_AT_ONCE = [["4_diamonds", "8_diamonds", "10_hearts", "Q_diamonds"], ["2_hearts"], ["A_hearts"], ["K_clubs"]];
-const RESULT_SIZES = [[568, 320], [667, 375], [844, 390], [932, 430], [1024, 768], [1440, 900]] as const;
+const RESULT_SIZES = [
+  [[568, 320], [667, 375], [844, 390]],
+  [[932, 430], [1024, 768], [1440, 900]],
+] as const;
 const SEED = 2283;
 const RELAID = 20;
 
-for (const [width, height] of RESULT_SIZES) {
-  const where = `${width}x${height}`;
-  // Each on a page of its own: the note is up for three seconds, less than a walk through them all.
-  test(`a note at the round's result covers neither the result, nor its button, nor a player — ${where}`, async ({ page, baseURL }) => {
-    test.setTimeout(60_000);
-    await page.setViewportSize({ width, height });
+for (const sizes of RESULT_SIZES) {
+  // Three to a page: the note is up for three seconds, less than a walk through them all.
+  test(`a note at the round's result covers neither the result, nor its button, nor a player — ${sizes.map((s) => s.join("x")).join(", ")}`, async ({ page, baseURL }) => {
+    test.setTimeout(2 * 60_000);
+    await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
     await installVirtualClock(page, SEED);
     await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [E2E_AWAY_SUMMARY_KEY, JSON.stringify(SUMMARY)] as const);
     await resumeOnVirtualClock(page, baseURL!, offlineSave({ seats: 4, length: "match", turn: 3, holding: ENDS_AT_ONCE }), undefined, {});
     const result = page.getByTestId("round-onward");
     await stepUntil(page, () => result.isVisible(), "the round's result", { chunkMs: STEP_MS });
-    await stepFrames(page, RELAID);
-    await atRest(page, '[data-testid="game-table"]');
-    const [plate] = await boxes(page, NOTE);
-    expect(plate, `${where}: the note is no longer up`).toBeTruthy();
-    await expect(page.locator(NOTE), `${where}: the note is seen`).toHaveCSS("opacity", "1");
     const found: string[] = [];
-    if (plate!.x < 0 || plate!.x + plate!.w > width) found.push(`${where}: the note leaves the window`);
-    for (const [name, selector] of [["the result", '[data-testid="round-onward"]'], ["a player", '[data-testid="podium-portrait"], [data-testid="podium-plate"], [data-testid="podium-mine"]'], ["the standings", '[data-testid="score-pill-plate"]']] as const) {
-      const others = await boxes(page, selector);
-      expect(others.length, `${where}: ${name} is not on the table`).toBeGreaterThan(0);
-      for (const other of others) if (overlaps(plate!, other)) found.push(`${where}: the note ${JSON.stringify(plate)} covers ${name} ${JSON.stringify(other)}`);
+    for (const [width, height] of sizes) {
+      const where = `${width}x${height}`;
+      await page.setViewportSize({ width, height });
+      await atRest(page, '[data-testid="game-table"]');
+      await stepFrames(page, RELAID);
+      await atRest(page, '[data-testid="game-table"]');
+      const [plate] = await boxes(page, NOTE);
+      expect(plate, `${where}: the note is no longer up`).toBeTruthy();
+      expect(await page.locator(NOTE).evaluate((el) => getComputedStyle(el).opacity), `${where}: the note is seen`).toBe("1");
+      if (plate!.x < 0 || plate!.x + plate!.w > width) found.push(`${where}: the note leaves the window`);
+      for (const [name, selector] of [["the result", '[data-testid="round-onward"]'], ["a player", '[data-testid="podium-portrait"], [data-testid="podium-plate"], [data-testid="podium-mine"]'], ["the standings", '[data-testid="score-pill-plate"]']] as const) {
+        const others = await boxes(page, selector);
+        expect(others.length, `${where}: ${name} is not on the table`).toBeGreaterThan(0);
+        for (const other of others) if (overlaps(plate!, other)) found.push(`${where}: the note ${JSON.stringify(plate)} covers ${name} ${JSON.stringify(other)}`);
+      }
     }
     expect(found).toEqual([]);
   });
