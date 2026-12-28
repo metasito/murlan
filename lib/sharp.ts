@@ -34,17 +34,18 @@ const SMALL_FIRST_MS = 3000;
 const standing = new Set<Promise<void>>();
 
 /** Once this small copy is in, and every other one drawn with it: on a slow line a larger one beside them holds them all back. */
-function smallOnesIn(small: PictureSource): Promise<unknown> {
+export function smallOnesIn(small: PictureSource): Promise<void> {
   const came = Promise.race([fetchPicture(small), new Promise<void>((late) => setTimeout(late, SMALL_FIRST_MS))]);
   standing.add(came);
   void came.then(() => standing.delete(came));
   return smallPicturesIn();
 }
 
-/** Once every small picture asked for so far is in. */
-export function smallPicturesIn(): Promise<unknown> {
+/** Once every small picture asked for is in, those asked for meanwhile too. */
+export async function smallPicturesIn(): Promise<void> {
   // A turn later, when all that mounts in this pass has asked.
-  return Promise.resolve().then(() => Promise.all(standing));
+  await Promise.resolve();
+  while (standing.size > 0) await Promise.all(standing);
 }
 
 /** Fetches a picture and decodes it, so that drawing it waits for nothing. A phone's app holds its own. */
@@ -84,6 +85,7 @@ export function useBrought<T extends { picture: () => PictureSource }>(sharp: T,
   // The compiler keeps what `held` answered for a picture until something this reads changes: the state has to say which came.
   const here = Platform.OS !== "web" || sharp.picture === until.picture || came === picture || held.has(picture);
   useEffect(() => {
+    if (Platform.OS === "web" && picture === small && !isFetched(small)) void smallOnesIn(small);
     if (here) return;
     let wanted = true;
     let again: ReturnType<typeof setTimeout> | undefined;

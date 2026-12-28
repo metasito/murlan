@@ -1,0 +1,35 @@
+// The table stays out of the web first load: it is fetched once the opening is over, or when a game opens.
+import { createElement, type ComponentProps, type ComponentType } from "react";
+import type { GameTable as Table } from "@/components/GameTable";
+import type { HomeMode } from "@/components/homeMenuModel";
+import { PageFailed } from "@/components/PageFailed";
+import { PageShell } from "@/components/PageShell";
+import { LoadingBlock } from "@/components/PageState";
+import { tableChunk } from "@/components/tableChunk";
+import { chunk, useChunk } from "@/lib/chunk";
+import { useTranslation, type TranslationKey } from "@/lib/i18n";
+
+const table = chunk(tableChunk);
+
+const TITLES: Record<HomeMode, TranslationKey> = { online: "quickmatch.title", friends: "onlineLobby.title", offline: "lobby.titleVsBot", passAndPlay: "lobby.titlePassPlay" };
+
+/** Under `atTable` alone, which has it at hand. */
+export function GameTable(props: ComponentProps<typeof Table>) {
+  const { loaded } = useChunk(table);
+  return <>{loaded && createElement(loaded.GameTable, props)}</>;
+}
+
+/** A game screen, once the table it draws is at hand. The whole screen waits: one that ran without its table would play the deal and the first turns unseen. */
+export function atTable(Screen: ComponentType, useRoom: () => HomeMode): ComponentType {
+  return function AtTable() {
+    const { t } = useTranslation();
+    const room = useRoom();
+    const { loaded, failed } = useChunk(table);
+    if (loaded) return <Screen />;
+    return (
+      <PageShell title={t(TITLES[room])} room={room}>
+        {failed ? <PageFailed /> : <LoadingBlock label={t("common.loading")} />}
+      </PageShell>
+    );
+  };
+}

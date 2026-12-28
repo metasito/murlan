@@ -4,7 +4,7 @@ import React from 'react';
 import { Image, PixelRatio, Platform } from 'react-native';
 import { render } from '@testing-library/react-native';
 import { Portrait, portraitPictures } from '@/components/parts/Portrait';
-import { tableOfRooms } from '@/components/rooms/rooms';
+import { sharpTableOf } from '@/components/rooms/rooms';
 import { TABLE_COPIES, tablePictures } from '@/components/table/tableArt';
 import { useOrientedWindow, useWholeWindow, WindowZoom } from '@/lib/device/orientation';
 import { setWindow } from './harness/env';
@@ -37,8 +37,9 @@ it('fetches the cloth a table of this window is drawn from, not one of the small
   };
   await render(<WindowZoom><Menu /></WindowZoom>);
   expect(seen.menu!.width).toBeLessThan(1920);
-  expect(tableOfRooms('rosso', 'it', seen.whole!).at(-1)).toBe(TABLE_COPIES.rosso.table());
-  expect(tableOfRooms('rosso', 'it', seen.menu!).at(-1)).not.toBe(TABLE_COPIES.rosso.table());
+  expect(sharpTableOf('online', 'rosso', seen.whole!)).toBe(TABLE_COPIES.rosso.table());
+  expect(sharpTableOf('online', 'rosso', seen.menu!)).not.toBe(TABLE_COPIES.rosso.table());
+  expect(sharpTableOf('passAndPlay', null, seen.whole!)).toBe(TABLE_COPIES.petrolio.table());
 });
 
 it.each([[60, 'small'], [400, 'large']] as const)('fetches for a portrait %s wide what drawing one asks for: its %s pictures', async (w, size) => {

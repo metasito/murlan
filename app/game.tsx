@@ -15,7 +15,7 @@ import {
 import { useOfflineDriver } from "@/context/offlineDriver";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { useDialogScale } from "@/components/DialogCard";
-import { GameTable } from "@/components/GameTable";
+import { atTable, GameTable } from "@/components/gameTableSlot";
 import { returnFocusToHand, returnFocusToMenu } from "@/components/table/useTableKeys";
 import { useRooms } from "@/components/rooms/roomsSlot";
 import { riseInto } from "@/components/rooms/flightPlan";
@@ -34,7 +34,10 @@ export const ErrorBoundary = routeErrorBoundary("offline");
 
 const HAND_OFF_W = 104;
 
-export default function GameScreen() {
+/** The way the match on this device is played. */
+const useRoom = () => (useLocalTable().gameState?.players.some((p) => p.type === "bot") === false ? "passAndPlay" : "offline");
+
+function GameScreen() {
   const { t } = useTranslation();
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
   const { gameState, restored, playCards, passTurn } = useLocalTable();
@@ -43,6 +46,7 @@ export default function GameScreen() {
   const { match, startNewMatch } = useLocalMatch();
   const driver = useOfflineDriver(confirming !== null);
   useLiveMatchAwake(!!gameState && !gameState.roundOver && !match.over);
+  const mode = useRoom();
   const rooms = useRooms();
   const dialogScale = useDialogScale();
 
@@ -75,7 +79,6 @@ export default function GameScreen() {
   const rounds = match.rounds ?? [];
   const lastPlacementPoints = rounds[rounds.length - 1]?.pointsAwarded ?? {};
 
-  const mode = gameState.players.some((p) => p.type === "bot") ? "offline" : "passAndPlay";
   const goHome = () => {
     going.current = true;
     resetGame();
@@ -147,3 +150,5 @@ export default function GameScreen() {
     </RoomModeProvider>
   );
 }
+
+export default atTable(GameScreen, useRoom);

@@ -14,12 +14,10 @@ import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
 import { smallPicturesIn } from "@/lib/sharp";
-import { Menu } from "@/lib/theme";
+import { Hold, Menu } from "@/lib/theme";
 import { evenly } from "@/lib/evenly";
 
 const GLOW = 1024;
-/** The most the finished logo stands still for home's pictures, before it hands home over without them. */
-const HOLD_MS = 1200;
 
 /** Angle, reach and size of each suit that flies out: a fixed handful, all above the logo's own line. */
 const FLYING: readonly Flying[] = [
@@ -40,7 +38,7 @@ const FLYING: readonly Flying[] = [
 ].map(([angle, reach, size]) => ({ angle, reach, size }));
 
 /** One piece of the sheet, filling its parent. */
-function Cutting({ cut: [x, y, w, h], width, height, onLoad }: { cut: Quad; width: number; height: number; onLoad?: () => void }) {
+function Cutting({ cut: [x, y, w, h], width, height, onLoad, onError }: { cut: Quad; width: number; height: number; onLoad?: () => void; onError?: () => void }) {
   const sx = width / w;
   const sy = height / h;
   return (
@@ -50,6 +48,7 @@ function Cutting({ cut: [x, y, w, h], width, height, onLoad }: { cut: Quad; widt
         resizeMode="stretch"
         fadeDuration={0}
         onLoad={onLoad}
+        onError={onError}
         style={{ position: "absolute", left: -x * sx, top: -y * sy, width: SHEET.w * sx, height: SHEET.h * sy }}
       />
     </View>
@@ -200,7 +199,7 @@ export function OpeningFilm({
   }, []);
   const run = (to: number, from: number) => withTiming(to, { duration: (to - from) * 1000, easing: Easing.linear, reduceMotion: ReduceMotion.Never });
   const hold = () => {
-    void Promise.race([smallPicturesIn(), new Promise((late) => setTimeout(late, HOLD_MS))]).then(() => {
+    void Promise.race([smallPicturesIn(), new Promise((late) => setTimeout(late, Hold.logo))]).then(() => {
       if (live.current) t.set(run(cut.end, still));
     });
   };
@@ -271,7 +270,7 @@ export function OpeningFilm({
         </Animated.View>
         <Animated.View style={[styles.whole, styles.night, dark]} />
         <Animated.View style={[{ position: "absolute", left: seat.x - (GLOW * k) / 2, top: seat.y - (GLOW * k) / 2 }, flash]}>
-          <Cutting cut={GLOW_CUT} width={GLOW * k} height={GLOW * k} onLoad={begin} />
+          <Cutting cut={GLOW_CUT} width={GLOW * k} height={GLOW * k} onLoad={begin} onError={begun ? undefined : onEnd} />
         </Animated.View>
         {FLYING.map((flying, i) => (
           <Suit key={i} flying={flying} i={i} t={t} k={k} x={seat.x} y={seat.y} />

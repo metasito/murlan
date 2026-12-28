@@ -144,6 +144,15 @@ describe('the opening', () => {
     await r.unmount();
   });
 
+  it('keeps no player who asked for less motion waiting for a film they will not see', async () => {
+    await setStoredMotion('on');
+    load.mockReturnValue(new Promise(() => {}));
+    const r = await open();
+    await wait(100);
+    expect(stage()).toBe('done');
+    await r.unmount();
+  });
+
   it('gives home up when the film never has its pictures', async () => {
     const r = await open();
     await wait(5100);

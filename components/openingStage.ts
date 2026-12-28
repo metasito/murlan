@@ -34,6 +34,15 @@ export const useOpening = (): Opening => useSyncExternalStore(subscribe, read, r
 export const setOpeningStage = (stage: OpeningStage): void => {
   if (now.stage !== stage) set({ stage });
 };
+/** Settles when no opening stands over home any more. */
+export const openingOver = (): Promise<void> =>
+  new Promise((over) => {
+    const leave = subscribe(() => {
+      if (now.stage !== "done") return;
+      leave();
+      over();
+    });
+  });
 export const setOpeningRoom = (room: HomeMode): void => {
   if (now.room !== room) set({ room });
 };

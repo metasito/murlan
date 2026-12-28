@@ -522,10 +522,26 @@ medians of three alternated loads. Seconds from navigation:
 | Home's small pictures are in, HTTP/1.1 | 8.73 | 7.45 | 7.51 |
 
 All at once, the 32 effects held the catalog past the 800 ms `lib/i18n.ts` gives it. Largest contentful
-paint moves by 1.9 s between runs of one build over HTTP/1.1, so it decides nothing here. The opening
-film's chunk comes at 6.6 s or later, at the edge of its own 800 ms or past it. The page's load event,
-which waits for the entry bundle, is at 4.8 s. Gained nothing: `fetchPriority = "low"` on the sharp copies
+paint moves by 1.9 s between runs of one build over HTTP/1.1, so it decides nothing here. The page's load
+event, which waits for the entry bundle, is at 4.8 s. Gained nothing: `fetchPriority = "low"` on the sharp copies
 (over HTTP/1.1, the only one tried), and a near-lossless logo 60 KB smaller.
+
+### The opening over the same line
+
+The film plays on every start and home's pictures load behind it (`components/OpeningFilm.tsx`). The
+finished logo stands until they are in, for `Hold.logo` at the most. The table is its own chunk
+(`components/tableChunk.ts`), and what nobody has opened yet is fetched once the opening is over
+(`lib/chunk.ts`). HTTP/2, the conditions above, three alternated loads, medians in seconds:
+
+| | Before the film always played | With it | And the table in its own chunk |
+| --- | --- | --- | --- |
+| The film starts | skipped | 6.47 | 5.72 |
+| Home is handed over | 6.98, its main card empty | 8.40 | 8.11 |
+
+On a fast line home is handed over at 2.2 s. The sharp cloth of a table is fetched for the room in front
+alone: what follows home's arrival went from 3,067 to 2,376 KB.
+
+The first load is 750 KB gzipped, from 917; the deferred scripts are 393 KB, from 226.
 
 ## The gate: `skiaPerf.spec.ts`
 

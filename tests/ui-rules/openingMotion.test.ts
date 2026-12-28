@@ -22,7 +22,7 @@ test("every piece is cut from inside the sheet", () => {
   }
 });
 
-test("home is handed over within 2.75 s the first time and 1.75 s after that", () => {
+test("the film alone takes 2.75 s to hand home over the first time and 1.75 s after that", () => {
   assert.ok(WHOLE.reveal - WHOLE.from <= 2.75);
   assert.ok(SHORT.reveal - SHORT.from <= 1.75);
 });
