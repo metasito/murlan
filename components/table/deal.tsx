@@ -134,6 +134,10 @@ export function useDeal({
   const heard = useMemo(() => dealHeard(rounds, last?.offsetMs ?? 0), [rounds, last?.offsetMs]);
   const pace = deal?.pace ?? idlePace;
   const hurry = useCallback(() => pace.set(HURRIED), [pace]);
+  const overtaken = deal !== null && !fresh;
+  useEffect(() => {
+    if (overtaken) pace.set(OVERTAKEN);
+  }, [overtaken, pace]);
   const cards = deal && arrivals ? deal.legs : [];
   return {
     cards,
@@ -206,11 +210,16 @@ function HalfPack({ side, scale, clock, startMs, lastLeavesMs }: { side: -1 | 1;
 /** The clock makes up what a late frame lost by running this much faster. */
 const CATCH_UP = 1.35;
 const HURRIED = 5;
+/** The round is played already: what is left of the deal goes down unheard, under the play's own sound. */
+const OVERTAKEN = 8;
 
-function dealStepper({ clock, pace, heard, startMs, endMs, after }: Pick<DealRun, "clock" | "pace" | "heard" | "startMs" | "endMs" | "after">, { origin, sent }: { origin: SharedValue<number>; sent: SharedValue<number> }, started: (at: number) => void, sounds: (i: number, at: number) => void, landed: () => void) {
+function dealStepper({ clock, pace, heard, startMs, endMs, after }: Pick<DealRun, "clock" | "pace" | "heard" | "startMs" | "endMs" | "after">, { born, origin, sent }: { born: SharedValue<number>; origin: SharedValue<number>; sent: SharedValue<number> }, started: (at: number) => void, sounds: (i: number, at: number) => void, landed: () => void) {
   return (frame: FrameInfo) => {
     "worklet";
-    if (after && after.value === 0) return true;
+    if (after && after.value === 0) {
+      born.value = frame.timestamp;
+      return true;
+    }
     if (clock.value >= endMs) {
       if (origin.value < 0) {
         origin.value = frame.timestamp;
@@ -219,15 +228,19 @@ function dealStepper({ clock, pace, heard, startMs, endMs, after }: Pick<DealRun
       return false;
     }
     if (origin.value < 0) {
-      origin.value = frame.timestamp;
-      scheduleOnRN(started, frame.timestamp + startMs);
+      // `born` is when the deal was handed over, which with no frames drawn can be long ago; what the first frame took is not made up, only counted in the lag.
+      if (born.value < 0) born.value = frame.timestamp;
+      origin.value = Math.min(frame.timestamp, born.value + Motion.deal.lag);
+      if (origin.value + startMs >= frame.timestamp - Motion.deal.lag) scheduleOnRN(started, origin.value + startMs);
     }
     const behind = frame.timestamp - origin.value - clock.value;
     const span = Math.min(frame.timeSincePreviousFrame ?? 0, Motion.deal.step);
-    clock.value = pace.value > 1 ? clock.value + span * pace.value : clock.value < 0 ? 0 : clock.value + Math.min(behind, span * CATCH_UP);
+    const stepped = pace.value > 1 ? clock.value + span * pace.value : clock.value < 0 ? 0 : clock.value + Math.min(behind, span * CATCH_UP);
+    clock.value = Math.max(stepped, frame.timestamp - born.value - Motion.deal.lag);
     while (sent.value < heard.length && heard[sent.value].at <= clock.value + Motion.deal.ahead) {
       const sound = heard[sent.value];
-      if (sound.fans || pace.value === 1) scheduleOnRN(sounds, sent.value, frame.timestamp + Math.max(0, sound.at - clock.value));
+      // What a stall ran past is not heard late, or it would all sound at once.
+      if (sound.at >= clock.value && (pace.value === 1 || (sound.fans && pace.value < OVERTAKEN))) scheduleOnRN(sounds, sent.value, frame.timestamp + sound.at - clock.value);
       sent.value += 1;
     }
     if (clock.value >= endMs) {
@@ -263,8 +276,10 @@ interface DealRun {
 export function DealFlights({ cards, scale, onStarted, onHeard, onLanded, ...run }: DealRun) {
   const { clock, startMs } = run;
   const origin = useSharedValue(-1);
+  const born = useSharedValue(-1);
   const sent = useSharedValue(0);
-  const [step] = useState(() => dealStepper(run, { origin, sent }, onStarted, (i, at) => onHeard(run.heard[i], at), onLanded));
+  useEffect(() => born.set(performance.now()), [born]);
+  const [step] = useState(() => dealStepper(run, { born, origin, sent }, onStarted, (i, at) => onHeard(run.heard[i], at), onLanded));
   useDuring(step, true);
   useEffect(() => () => withdraw("deal"), []);
   const slots = useMemo(() => dealSlots(cards), [cards]);
