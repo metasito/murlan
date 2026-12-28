@@ -174,16 +174,23 @@ export function tableShake(elapsedMs: number, tier: ImpactTier, height: PlayHeig
   return { x, y, rot, scale: 1 + near };
 }
 
-const { royal: ROYAL_FOR, word: WORD } = Motion.landing;
+const { sign: SIGN, word: WORD } = Motion.landing;
 
-/** The played suit pressed into the cloth by a royal straight, a longer one's larger, `elapsedMs` after it lands. */
-const ROYAL = { size: 1.3, more: 0.05, held: 0.45, from: 0.25, ms: 120 };
-export function royalPress(elapsedMs: number, cards: number): { opacity: number; scale: number } {
+const soft = (share: number): number => {
   "worklet";
-  const at = Math.min(1, elapsedMs / ROYAL_FOR);
-  if (at === 1) return { opacity: 0, scale: 1 };
-  const over = ROYAL.from * Math.pow(1 - Math.min(1, elapsedMs / ROYAL.ms), 2);
-  return { opacity: Math.min(1, (1 - at) / (1 - ROYAL.held)), scale: (ROYAL.size + ROYAL.more * Math.max(0, cards - 5)) * (1 + over) };
+  const k = Math.min(1, Math.max(0, share));
+  return k * k * (3 - 2 * k);
+};
+/** How far the table's carved sign has turned into a royal straight's own suit `ms` before its contact, under 0: all the way, while the lamps are down. */
+export function signTurns(ms: number): number {
+  "worklet";
+  return soft(1 + ms / SIGN.before);
+}
+/** How long the sign's way back is, and how much of the suit is left `ms` after its straight has left the pile. */
+export const SIGN_BACK_MS = SIGN.stays + SIGN.back;
+export function signLeft(ms: number): number {
+  "worklet";
+  return soft((SIGN_BACK_MS - ms) / SIGN.back);
 }
 
 /** How strongly a landing raises the cloth's dust, 1 the most. */

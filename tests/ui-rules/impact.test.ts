@@ -8,7 +8,9 @@ import {
   landWobble,
   LAND_WOBBLE_MS,
   playWordPose,
-  royalPress,
+  SIGN_BACK_MS,
+  signLeft,
+  signTurns,
   dustOf,
   knockOf,
   landingTier,
@@ -295,13 +297,9 @@ describe("what a landing earns", () => {
   });
 });
 
-describe("a royal straight's suit in the cloth", () => {
-test("a royal straight presses its suit in as large as it is long, stands past the middle of its time, and is over with its word", () => {
-  assert.ok(royalPress(200, 8).scale > royalPress(200, 5).scale);
-  assert.ok(royalPress(0.62 * Motion.landing.royal, 5).opacity > 0);
-  assert.equal(royalPress(Motion.landing.royal, 13).opacity, 0);
-  assert.ok(Motion.landing.royal <= Motion.landing.word.end);
-});
+test("the table's sign turns into a royal straight's suit before it lands, all of it by its contact, and back a while after the straight has gone", () => {
+  assert.deepEqual([-400, -200, -100, 0].map(signTurns), [0, 0, 0.5, 1]);
+  assert.deepEqual([0, Motion.landing.sign.stays, SIGN_BACK_MS].map(signLeft), [1, 1, 0]);
 });
 
 describe("a grand play's word", () => {
