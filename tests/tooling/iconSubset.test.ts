@@ -139,18 +139,17 @@ test("the shipped subsets carry a glyph for every name the app renders", async (
   }
 });
 
-test("the glyph map that ships holds the names the app renders, and no more", () => {
+test("the glyph map the web ships holds the names the app renders, and no more", () => {
   const { resolver } = createRequire(import.meta.url)(path.join(repoRoot, "metro.config.js"));
   const full = path.join(glyphmapDir, "Ionicons.json");
-  for (const platform of ["web", "ios"]) {
-    const { filePath } = resolver.resolveRequest({ resolveRequest: () => ({ type: "sourceFile", filePath: full }) }, "x", platform);
-    assert.notEqual(filePath, full);
-    assert.deepEqual(
-      JSON.parse(readFileSync(filePath, "utf8")),
-      iconGlyphs(repoRoot).Ionicons,
-      "run node scripts/build-icon-fonts.mjs && python3 scripts/embolden-icons.py"
-    );
-  }
+  const at = (platform: string) =>
+    resolver.resolveRequest({ resolveRequest: () => ({ type: "sourceFile", filePath: full }) }, "x", platform).filePath;
+  assert.deepEqual(
+    JSON.parse(readFileSync(at("web"), "utf8")),
+    iconGlyphs(repoRoot).Ionicons,
+    "run node scripts/build-icon-fonts.mjs && python3 scripts/embolden-icons.py"
+  );
+  assert.equal(at("ios"), full);
 });
 
 test("no Feather font ships", () => {

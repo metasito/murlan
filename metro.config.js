@@ -15,7 +15,7 @@ const config = getDefaultConfig(__dirname);
 const ICON_SUBSETS = {
   Ionicons: path.resolve(__dirname, "assets/fonts/Ionicons.subset.ttf"),
 };
-// The names and code points of the same few dozen, in place of the 30 KB map of all of them.
+// On web, the names and code points of the same few dozen in place of the 30 KB map of all of them.
 const IONICONS_MAP = path.join("glyphmaps", "Ionicons.json");
 const IONICONS_MAP_SUBSET = path.resolve(__dirname, "scripts", "metro", "ionicons.glyphs.json");
 config.resolver.assetExts.push("flac");
@@ -87,7 +87,7 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (platform === "web" && resolved.filePath === BOTTOM_TABS) return { type: "sourceFile", filePath: TAB_BAR_HEIGHT };
   if (platform === "web" && LISTS.includes(resolved.filePath)) return { type: "sourceFile", filePath: NO_LIST };
   if (platform === "web" && resolved.filePath === ROUTER_HEAD) return { type: "sourceFile", filePath: ROUTER_HEAD_PROVIDER };
-  if (resolved.filePath.endsWith(path.sep + IONICONS_MAP)) return { type: "sourceFile", filePath: IONICONS_MAP_SUBSET };
+  if (platform === "web" && resolved.filePath.endsWith(path.sep + IONICONS_MAP)) return { type: "sourceFile", filePath: IONICONS_MAP_SUBSET };
   if (platform === "web" && resolved.filePath.startsWith(RNW_COMMONJS)) {
     return { type: "sourceFile", filePath: RNW_DIST + resolved.filePath.slice(RNW_COMMONJS.length) };
   }
