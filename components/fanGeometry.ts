@@ -61,13 +61,24 @@ function project(m: M4, x: number, y: number): [number, number] {
 
 /**
  * `matrix` with every point of the back at one depth, drawn exactly where it was: the page never uses a flat view's output
- * depth but to sort. Safari and iOS split overlapping views where their depths cross, so tilted backs cut through each other;
+ * depth but to sort. iOS splits overlapping views where their depths cross, so tilted backs cut through each other;
  * on one plane they are painted in order. Not for Android, which draws in order and reads that row back as the view's tilt.
  */
 export function flattened(matrix: readonly number[]): M4 {
   const flat = [...matrix];
   [flat[2], flat[6], flat[10], flat[14]] = [0, 0, 1, 0];
   return flat;
+}
+
+/**
+ * The flat transform nearest a back's own, as CSS `matrix(…)` takes it. A browser keeps each view in perspective as a picture of its
+ * own and splits the table under and over it into full-screen ones; a card this small leaves its corners by a third of a point.
+ */
+export function onPage({ w, h, corners: [a, b, c, d] }: Pick<HeldBack, "w" | "h" | "corners">): number[] {
+  const along = (k: 0 | 1) => (b[k] - a[k] + c[k] - d[k]) / (2 * w);
+  const down = (k: 0 | 1) => (d[k] - a[k] + c[k] - b[k]) / (2 * h);
+  const middle = (k: 0 | 1) => (a[k] + b[k] + c[k] + d[k]) / 4;
+  return [along(0), along(1), down(0), down(1), middle(0), middle(1)];
 }
 
 // ─── The hand ─────────────────────────────────────────────────────────────────
