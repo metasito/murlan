@@ -165,23 +165,16 @@ export const ROYAL_ART: Record<Locale, WordArt> = {
   sq: { art: () => require("../../assets/images/table/royal_sq.webp") as number, aspect: 981 / 156 },
 };
 
-/** A long run's name with its length. */
-export const LONG_RUN_ART: Record<Locale, Record<number, WordArt>> = {
-  it: { 10: { art: () => require("../../assets/images/table/run_it10.webp") as number, aspect: 682 / 156 }, 11: { art: () => require("../../assets/images/table/run_it11.webp") as number, aspect: 642 / 156 }, 12: { art: () => require("../../assets/images/table/run_it12.webp") as number, aspect: 670 / 156 }, 13: { art: () => require("../../assets/images/table/run_it13.webp") as number, aspect: 673 / 156 } },
-  en: { 10: { art: () => require("../../assets/images/table/run_en10.webp") as number, aspect: 949 / 156 }, 11: { art: () => require("../../assets/images/table/run_en11.webp") as number, aspect: 910 / 156 }, 12: { art: () => require("../../assets/images/table/run_en12.webp") as number, aspect: 936 / 156 }, 13: { art: () => require("../../assets/images/table/run_en13.webp") as number, aspect: 939 / 156 } },
-  sq: { 10: { art: () => require("../../assets/images/table/run_sq10.webp") as number, aspect: 748 / 156 }, 11: { art: () => require("../../assets/images/table/run_sq11.webp") as number, aspect: 713 / 156 }, 12: { art: () => require("../../assets/images/table/run_sq12.webp") as number, aspect: 737 / 156 }, 13: { art: () => require("../../assets/images/table/run_sq13.webp") as number, aspect: 739 / 156 } },
-};
-
-/** The lengths of the runs that are counted and not named. */
-export const RUN_COUNT_ART: Record<number, WordArt> = {
-  7: { art: () => require("../../assets/images/table/run_7.webp") as number, aspect: 130 / 156 },
-  8: { art: () => require("../../assets/images/table/run_8.webp") as number, aspect: 145 / 156 },
-  9: { art: () => require("../../assets/images/table/run_9.webp") as number, aspect: 146 / 156 },
+/** A run's name with its length. */
+export const RUN_ART: Record<Locale, Record<number, WordArt>> = {
+  it: { 7: { art: () => require("../../assets/images/table/run_it7.webp") as number, aspect: 604 / 156 }, 8: { art: () => require("../../assets/images/table/run_it8.webp") as number, aspect: 622 / 156 }, 9: { art: () => require("../../assets/images/table/run_it9.webp") as number, aspect: 620 / 156 }, 10: { art: () => require("../../assets/images/table/run_it10.webp") as number, aspect: 682 / 156 }, 11: { art: () => require("../../assets/images/table/run_it11.webp") as number, aspect: 642 / 156 }, 12: { art: () => require("../../assets/images/table/run_it12.webp") as number, aspect: 670 / 156 }, 13: { art: () => require("../../assets/images/table/run_it13.webp") as number, aspect: 673 / 156 } },
+  en: { 7: { art: () => require("../../assets/images/table/run_en7.webp") as number, aspect: 872 / 156 }, 8: { art: () => require("../../assets/images/table/run_en8.webp") as number, aspect: 890 / 156 }, 9: { art: () => require("../../assets/images/table/run_en9.webp") as number, aspect: 890 / 156 }, 10: { art: () => require("../../assets/images/table/run_en10.webp") as number, aspect: 949 / 156 }, 11: { art: () => require("../../assets/images/table/run_en11.webp") as number, aspect: 910 / 156 }, 12: { art: () => require("../../assets/images/table/run_en12.webp") as number, aspect: 936 / 156 }, 13: { art: () => require("../../assets/images/table/run_en13.webp") as number, aspect: 939 / 156 } },
+  sq: { 7: { art: () => require("../../assets/images/table/run_sq7.webp") as number, aspect: 680 / 156 }, 8: { art: () => require("../../assets/images/table/run_sq8.webp") as number, aspect: 696 / 156 }, 9: { art: () => require("../../assets/images/table/run_sq9.webp") as number, aspect: 694 / 156 }, 10: { art: () => require("../../assets/images/table/run_sq10.webp") as number, aspect: 748 / 156 }, 11: { art: () => require("../../assets/images/table/run_sq11.webp") as number, aspect: 713 / 156 }, 12: { art: () => require("../../assets/images/table/run_sq12.webp") as number, aspect: 737 / 156 }, 13: { art: () => require("../../assets/images/table/run_sq13.webp") as number, aspect: 739 / 156 } },
 };
 
 /** What the rarer plays are drawn from, to be fetched once the table is up. */
 export const playPictures = (locale: Locale, cloth: TableFeltId): number[] => [
-  ...[...Object.values(RUN_COUNT_ART), ...Object.values(LONG_RUN_ART[locale])].map(({ art }) => art()),
+  ...Object.values(RUN_ART[locale]).map(({ art }) => art()),
   ...Object.values(SIGN_ART).flatMap((of) => Object.values(of).map((art) => art())),
   SIGN_CLOTH_ART[cloth](),
 ];

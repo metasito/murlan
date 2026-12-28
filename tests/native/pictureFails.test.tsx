@@ -84,7 +84,7 @@ it('a word that is fading keeps its own name when the next play is thrown over i
   expect([seen('run-word'), seen('bomb-word')]).toEqual([0, 1]);
 });
 
-it.each([['bomb', 'bomb-word', 'Bomb'], ['royal_straight', 'royal-word', 'Royal straight'], [12, 'run-word', 'Straight 12'], [8, 'run-word', '8']] as const)('a %s is named in plain letters without its moulded word', async (play, picture, name) => {
+it.each([['bomb', 'bomb-word', 'Bomb'], ['royal_straight', 'royal-word', 'Royal straight'], [12, 'run-word', 'Straight 12'], [8, 'run-word', 'Straight 8']] as const)('a %s is named in plain letters without its moulded word', async (play, picture, name) => {
   const landing = makeMutable(NO_LANDING);
   await render(<PlayWord play={play} at={{ centreX: 400, y: 200, h: 66 }} landing={landing} />);
   await fail(picture);
