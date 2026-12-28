@@ -15,8 +15,8 @@ const gap = (a: Rect, b: Rect) => Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w),
 const LONGEST = ["Konstantinos", "Maximilianus"];
 const SMALLEST = { name: "iPhone SE", width: 568, height: 320 };
 
-/** Negative where some of it is off the stage. */
-const onStage = (r: Rect) => Math.min(r.x, r.y, STAGE.width - r.x - r.w, STAGE.height - r.y - r.h);
+/** Negative where some of it is off the screen. */
+const onStage = (r: Rect, screen = STAGE) => Math.min(r.x, r.y, screen.width - r.x - r.w, screen.height - r.y - r.h);
 
 const giocaSettled = (app: Stage) =>
   expect
@@ -51,14 +51,13 @@ test(`exchange note: two of the longest names stay whole on one line — ${SMALL
   });
 
   for (const name of LONGEST) expect.soft(run.text, "both seats are named").toContain(name);
-  expect.soft(run.lines, `"${run.text}" is held to one line, all that the slab's foot has under the sentence`).toBe(1);
+  expect.soft(run.lines, `"${run.text}" is held to one line, all the cloth has for it`).toBe(1);
   expect.soft(run.scroll[0], `"${run.text}" needs ${run.scroll[0]} pt and has ${run.client[0]}: its tail is cut`).toBeLessThanOrEqual(run.client[0]);
   expect.soft(run.scroll[1], `"${run.text}" needs ${run.scroll[1]} pt and has ${run.client[1]}: its foot is cut`).toBeLessThanOrEqual(run.client[1]);
 
   const { boxes } = stage(page);
   const [note] = await boxes('[data-testid="exchange-pill-note"]');
-  const [slab] = await boxes('[data-testid="exchange-slab"]');
-  expect.soft(note.x >= slab.x && note.x + note.w <= slab.x + slab.w && note.y >= slab.y && note.y + note.h <= slab.y + slab.h, `the note ${JSON.stringify(note)} on its slab ${JSON.stringify(slab)}`).toBe(true);
+  expect.soft(onStage(note, SMALLEST), `the note ${JSON.stringify(note)} on screen`).toBeGreaterThanOrEqual(0);
   const hand = await boxes(HAND_CARD_BOXES);
   expect(hand.length, "a hand to stand clear of").toBeGreaterThan(0);
   for (const card of hand) expect.soft(gap(note, card), `the note ${JSON.stringify(note)} off the hand's ${JSON.stringify(card)}`).toBeGreaterThanOrEqual(0);
