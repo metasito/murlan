@@ -96,7 +96,7 @@ test("with full hands, long names and a play on it, everything drawn is clear of
     const table = `${seats} at the table${playOnLeft ? ", played on the left" : ""}`;
     try {
       const page = await context.newPage();
-      await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [SETTINGS_KEY, JSON.stringify({ playOnLeft })] as const);
+      await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [SETTINGS_KEY, JSON.stringify({ playOnLeft, offlineClock: "relaxed" })] as const);
       const free = createDeck().map((c) => c.id).filter((id) => !FIVE.includes(id));
       const holding = Array.from({ length: seats }, (_, i) => free.slice(12 * i, 12 * (i + 1)));
       const save = offlineSave({ seats, holding, names: LONG_NAMES, scores: { player_0: 100 }, target: 101, pile: { cards: FIVE, by: 1 }, state: { passCount: seats - 2 } });

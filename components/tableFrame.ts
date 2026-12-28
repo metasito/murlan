@@ -3,7 +3,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import { drawnShortEdge } from "./cardFaceModel.ts";
-import { FIELD_WIDTH_SHARE, HAND_WIDTH_SHARE, HAND_ZONE_GAP, KEY_ASPECT, CLEAR, KEY_RING_REACH, SIDE_SEAT_IN, actionBtnSize, figureReach, keyScale, topRowApart, topRowH, topRowTouch } from "./seatLayout.ts";
+import { FIELD_TABLE_SHARE, FIELD_WIDTH_SHARE, HAND_WIDTH_SHARE, HAND_ZONE_GAP, KEY_ASPECT, CLEAR, KEY_RING_REACH, SIDE_SEAT_IN, actionBtnSize, figureReach, keyScale, topRowApart, topRowH, topRowTouch } from "./seatLayout.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import type { TableLayout } from "./tableLayout.ts";
 
@@ -22,7 +22,7 @@ const NOTCH = 44;
 const MARGIN = { full: NOTCH + CLEAR.edge, least: 14, narrowest: 748 };
 
 /** How far a turned card at the end of the widest pile reaches past the pile's own width. */
-const PILE_TURN_OUT = 1;
+export const PILE_TURN_OUT = 1;
 /** The same of the hand past the window it is drawn in, in points of the furniture. */
 const HAND_TURN_OUT = 6.5;
 
@@ -155,7 +155,7 @@ export function computeTableFrame(opts: {
     keyW,
     handAvailW,
     handRoomW: Math.min(handAvailW, opts.width * HAND_WIDTH_SHARE),
-    fieldRoomW: Math.min(tableW - (sideColumnW(opts.scale) + CLEAR.apart + PILE_TURN_OUT) * 2, opts.width * FIELD_WIDTH_SHARE),
+    fieldRoomW: Math.min(tableW - (sideColumnW(opts.scale) + CLEAR.apart + PILE_TURN_OUT) * 2, opts.width * FIELD_WIDTH_SHARE, tableW * FIELD_TABLE_SHARE),
   };
 }
 

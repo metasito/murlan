@@ -174,6 +174,8 @@ export const HAND_WIDTH_SHARE = 0.56;
  * `tb.width * .55`; #193's "45%" is a misquote of that line, not a target.
  */
 export const FIELD_WIDTH_SHARE = 0.55;
+/** And of the table the device leaves: a side seat's reaction stands between it and the widest play. */
+export const FIELD_TABLE_SHARE = 0.6;
 
 // ─── Seating ──────────────────────────────────────────────────────────────────
 
