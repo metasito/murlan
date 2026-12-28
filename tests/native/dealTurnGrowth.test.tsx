@@ -54,7 +54,8 @@ describe('the landed cards grow into the turn size', () => {
     expect(head(landed).x).toBeCloseTo(head(last[id]).x, 0);
     expect(head(landed).y).toBeCloseTo(head(last[id]).y, 0);
     expect(landed.w).toBeCloseTo(last[id].w, 0);
-    await advance(Motion.handResize + 32);
+    await advance(Motion.turnLight);
+    await advance(Motion.handRise + 32);
     expect(registry()[id].w / last[id].w).toBeCloseTo(HAND_SCALE_ON_TURN / HAND_SCALE, 2);
     await view.unmount();
     delete process.env.EXPO_PUBLIC_E2E_FAST;

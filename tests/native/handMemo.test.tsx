@@ -192,7 +192,6 @@ describe('cardItemPropsEqual compares every prop it is given', () => {
     nudge: [0, 1],
     hidden: [{ value: [] }, { value: [] }],
     rejectX: [{ value: 0 }, { value: 0 }],
-    glint: [{ at: { value: 1 } }, { at: { value: 1 } }],
     rects: [{ place: { x: 0 } }, { place: { x: 0 } }],
     lift: [16, 12],
     tail: [0, 12],

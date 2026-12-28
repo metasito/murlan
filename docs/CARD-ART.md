@@ -26,21 +26,7 @@ With Python 3.13 and `pip install bpy==5.3.1 pillow shapely numpy`, from `script
     python crowned.py /tmp/faces [NAME ...]        # one render each, 2 to 3 minutes on two cores
     python finish.py /tmp/faces figures
 
-and for the light over the hand, about ten minutes:
-
-    node lacquer.mjs /tmp/marks.png && python lacquer.py /tmp/marks.png glint.webp
-
-Either way `node scripts/bake-card-art.mjs` then makes the pictures. The marks need no render of their own.
-
-## The light over the hand
-
-As the viewer's lamp comes up it runs once over their hand, and only the enamel's edges mirror it
-(`components/table/handGlint.tsx`). `lacquer.py` renders the marks, raised as drops, under a lamp passing on
-either side, into `glint.webp`; the bake keeps the crest of each edge, in gold. They are two small sheets in
-`assets/images/cards/` (`components/table/glintSheet.ts`): `glint_corners.webp`, every card's rank and suit twice, lit
-from its left and from its right, and `glint_edge.webp`, one gilt edge for every card with its bloom on the cloth, which
-is what the eye catches on a phone. Pips, figures and jokers have only that edge. Paper stays paper, and no ink is made
-paler.
+`node scripts/bake-card-art.mjs` then makes the pictures. The marks need no render of their own.
 
 ## Backs
 

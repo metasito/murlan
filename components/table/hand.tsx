@@ -19,7 +19,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { CardView, PRESS_RISE, PRESS_TILT } from "@/components/CardView";
 import { Colors, FeltGradients, Layer, Motion, motionMs, Shadow, Spacing, TableLook, withAlpha } from "@/lib/theme";
-import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { inPixels, useOwnedValue } from "@/lib/motion";
 import { useTranslation } from "@/lib/i18n";
@@ -48,7 +48,8 @@ import { designRect, handCard, panShown, type Felt, type HandPlace, type TableMo
 import { useCardRect, useCardTable, type CardTable } from "./useCardRects";
 import { carriedPose, carriedShadow, homeOf, NO_OFFSET, playLine, type CardPose } from "./handCarry";
 import { useCarries, useHandDrag, type Carry, type HandPlay, type Held } from "./useHandDrag";
-import { CardGlint, type HandGlint } from "./handGlint";
+import { HandLight } from "./handLight";
+import { litFan } from "./handLightModel";
 import { clamp01 } from "@/lib/timeline/easing";
 import { evenly } from "@/lib/evenly";
 
@@ -87,6 +88,7 @@ export function useHandArrival(input: {
 const DESCEND_EASING = Easing.bezier(0.2, 0.85, 0.3, 1);
 export const REFAN_EASING = Easing.bezier(0.22, 1, 0.36, 1);
 const RESIZE_EASING = Easing.inOut(Easing.quad);
+const RISE_EASING = Easing.out(Easing.quad);
 // The exchange's two states. Colour cannot be the only channel that carries
 // them, and it is not: the ungiveable card recedes under a veil, which is
 // luminance and survives a monochrome screen, while the giveable one glows,
@@ -211,7 +213,6 @@ interface CardItemProps {
   /** Ids drawn by an exchange flier instead, set on the UI thread on the frame it shows. */
   hidden?: SharedValue<string[]>;
   rejectX?: SharedValue<number>;
-  glint?: HandGlint;
   rects?: HandRects;
   /** How far it rises when chosen: the row's `lift`. */
   lift: number;
@@ -289,7 +290,6 @@ function CardItemBase({
   nudge = 0,
   hidden,
   rejectX,
-  glint,
   rects,
   lift,
   tail,
@@ -454,7 +454,8 @@ function CardItemBase({
     resizing.set(1);
     // The hand shrinks as its turn goes with the card: that closes the gap, and is no resizing by itself.
     const resized = was.w !== cardW && wait === null;
-    const moves = withTiming(0, { duration: motionMs(resized ? "handResize" : "refan", reduceMotion), easing: resized ? RESIZE_EASING : REFAN_EASING, reduceMotion: ReduceMotion.Never });
+    const [step, easing] = !resized ? (["refan", REFAN_EASING] as const) : cardW > was.w ? (["handRise", RISE_EASING] as const) : (["handResize", RESIZE_EASING] as const);
+    const moves = withTiming(0, { duration: motionMs(step, reduceMotion), easing, reduceMotion: ReduceMotion.Never });
     resizing.set(reduceMotion || !wait ? moves : withDelay(wait, moves, ReduceMotion.Never));
   }, [restX, restY, cardW, isHeld, land, reduceMotion, waitMs, gapNth, resizeFrom, resizing]);
   // Handed the values rather than reading them: a worklet follows only the shared values it reads itself, never those a helper it calls reads.
@@ -477,7 +478,8 @@ function CardItemBase({
   };
   const resized = (p: ReturnType<typeof poseOf>, from: { dx: number; dy: number; s: number }, share: number) => {
     "worklet";
-    const k = inPixels(share, Math.max(Math.abs(from.dx), Math.abs(from.dy), (Math.abs(from.s - 1) * cardH) / 2));
+    // The hand comes nearer so slowly that by pixels it would be seen to stop between two.
+    const k = from.s < 1 ? share : inPixels(share, Math.max(Math.abs(from.dx), Math.abs(from.dy), (Math.abs(from.s - 1) * cardH) / 2));
     return { ...p, tx: p.tx + from.dx * k, ty: p.ty + from.dy * k, scale: p.scale * (1 + (from.s - 1) * k) };
   };
   const aStyle = useAnimatedStyle(() => {
@@ -588,7 +590,6 @@ function CardItemBase({
         decorative={held?.out}
         style={handStyles.cardLayer}
       />
-      {glint && !faceDown && <CardGlint card={card} order={zIndex} w={cardW} glint={glint} over={VEIL_Z} />}
       {turns && <TurningBack card={card} clock={turns} order={zIndex} scale={size.scale} tail={tail} />}
       {marked && (
         <View
@@ -689,7 +690,7 @@ function liveFrom(drawn: () => CardPose & { x: number; y: number }, scale: numbe
 const LAID_BY_MS = 100;
 
 /** What a move changes of the row, and all of its cards with it. */
-type LaidHand = Pick<React.ComponentProps<typeof StraightHand>, "cards" | "store" | "onActivate" | "isMyTurn" | "large" | "lit" | "onReorder" | "play">;
+type LaidHand = Pick<React.ComponentProps<typeof StraightHand>, "cards" | "store" | "onActivate" | "isMyTurn" | "large" | "nears" | "lit" | "onReorder" | "play">;
 
 /**
  * The row as it is laid out. After a move the hand closes up and turns to the size it waits at, which draws
@@ -729,6 +730,7 @@ export const StraightHand = React.memo(function StraightHand({
   roomW,
   isMyTurn: askedTurn,
   large: askedLarge,
+  nears: askedNears = false,
   lit: askedLit = true,
   faceDown = false,
   scale = 1,
@@ -745,7 +747,6 @@ export const StraightHand = React.memo(function StraightHand({
   markedId = null,
   lifted,
   rejectX,
-  glint,
   startCardId,
   ceiling,
   raise = 0,
@@ -769,6 +770,8 @@ export const StraightHand = React.memo(function StraightHand({
   isMyTurn?: boolean;
   /** As large as on the turn, where that is not when the turn is played. */
   large?: boolean;
+  /** It is to grow for the turn, as soon as its lamp comes. */
+  nears?: boolean;
   lit?: boolean;
   /** Draw backs instead of faces — the hand belongs to someone else. */
   faceDown?: boolean;
@@ -816,7 +819,6 @@ export const StraightHand = React.memo(function StraightHand({
   lifted?: SharedValue<string[]>;
   /** The refused key's shake, which the chosen cards share. */
   rejectX?: SharedValue<number>;
-  glint?: HandGlint;
   /**
    * The card the opening play must include, when this seat has to open. Only
    * that one card is named, and only while it is still owed: a device flow
@@ -841,10 +843,10 @@ export const StraightHand = React.memo(function StraightHand({
   // above that section.
   const [held, setHeld] = useState<Held | null>(null);
   const asked = useMemo(
-    () => ({ cards: askedCards, store: askedStore, onActivate: askedActivate, isMyTurn: askedTurn, large: askedLarge, lit: askedLit, onReorder: askedReorder, play: askedPlay }),
-    [askedCards, askedStore, askedActivate, askedTurn, askedLarge, askedLit, askedReorder, askedPlay]
+    () => ({ cards: askedCards, store: askedStore, onActivate: askedActivate, isMyTurn: askedTurn, large: askedLarge, nears: askedNears, lit: askedLit, onReorder: askedReorder, play: askedPlay }),
+    [askedCards, askedStore, askedActivate, askedTurn, askedLarge, askedNears, askedLit, askedReorder, askedPlay]
   );
-  const { cards, store, onActivate, isMyTurn, large: asLarge, lit, onReorder, play, gone } = useLaidHand(
+  const { cards, store, onActivate, isMyTurn, large: asLarge, nears, lit, onReorder, play, gone } = useLaidHand(
     asked,
     held !== null || disabled || faceDown || deal !== undefined || giveableIds !== undefined || arrivingIndex !== undefined || descendingId !== undefined
   );
@@ -1082,6 +1084,17 @@ export const StraightHand = React.memo(function StraightHand({
     onRefused: refuse,
   });
 
+  const still = useReduceFlashes() || reduceMotion;
+  const lightOut = useRef<(() => void) | null>(null);
+  const fan = useMemo(() => litFan(row, raise), [row, raise]);
+  // The light is the hand's coming nearer: a touch ends the two together.
+  const cutShort = () => {
+    if (lightOut.current === null) return false;
+    lightOut.current();
+    for (const id of ids) carries[id].refan.k.set(withTiming(0, { duration: motionMs("handResize", reduceMotion), easing: RESIZE_EASING, reduceMotion: ReduceMotion.Never }));
+    return false;
+  };
+
   if (n === 0) {
     return (
       <View style={[handStyles.handCenter, { width: availW, height: visibleH }]}>
@@ -1143,7 +1156,6 @@ export const StraightHand = React.memo(function StraightHand({
           nudge={nudge?.id === card.id ? nudge.n : 0}
           hidden={lifted}
           rejectX={rejectX}
-          glint={glint}
           rects={handRow}
           lift={row.lift}
           tail={deal || descending || order !== -1 ? 0 : row.tail}
@@ -1164,6 +1176,7 @@ export const StraightHand = React.memo(function StraightHand({
         />
         );
       })}
+      <HandLight fan={fan} left={carries[ids[n >> 1]]?.refan.k} waits={nears === true && !still && !faceDown} near={large} outRef={lightOut} />
     </View>
   );
   const rowView = (
@@ -1179,7 +1192,7 @@ export const StraightHand = React.memo(function StraightHand({
   );
 
   return (
-    <View style={[handStyles.handFrame, { height: visibleH + arcRise }]}>
+    <View onStartShouldSetResponderCapture={cutShort} style={[handStyles.handFrame, { height: visibleH + arcRise }]}>
       {/*
         The hand compresses inside its room, so the window clips only when
         even the index floor cannot fit the row in availW — eighteen cards on
