@@ -181,10 +181,13 @@ describe('a pass that stands until the trick ends', () => {
     await pressPassa();
     await r.rerender(tableOf(MINE, onPass));
     await wait(STANDING_PASS_MS / 2);
+    const said = () => screen.getByTestId('table-status', hidden).props.accessibilityLabel;
+    expect(said()).not.toContain(t('gameTable.a11yYourTurn'));
 
     await lift();
     await r.rerender(tableOf(MINE, onPass, over));
     await r.rerender(tableOf(MINE, onPass));
+    expect(said()).toContain(t('gameTable.a11yYourTurn'));
     await wait(3 * STANDING_PASS_MS);
     expect(pressed()).toBeFalsy();
     expect(onPass).not.toHaveBeenCalled();

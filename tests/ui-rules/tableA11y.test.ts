@@ -266,6 +266,13 @@ describe("announceTable", () => {
     assert.deepEqual(announceTable(second, mine, a11yStrings, two.since).since, []);
   });
 
+  test("a turn a standing pass will answer is not called, nor given to anyone else, until the pass is lifted", () => {
+    const answered = at({ isMyTurn: true, turnAnswered: true, currentTurnName: "Me" });
+    const quiet = announceTable(before, answered, a11yStrings);
+    assert.equal(quiet.text, "PLAYED(Ana,8s)");
+    assert.equal(announceTable(answered, { ...answered, turnAnswered: false }, a11yStrings, quiet.since).text, "YOUR_TURN");
+  });
+
   test("says where the table stands on arrival", () => {
     assert.equal(announceTable(null, at({}), a11yStrings).text, "TURN_OF(Besi) PLAYED(Ana,8s)");
     assert.equal(announceTable(null, at({ lastPlay: null, isMyTurn: true }), a11yStrings).text, "YOUR_TURN");

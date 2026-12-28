@@ -740,6 +740,7 @@ export function GameTable({
     const mover = players[moverSeat];
     return {
       isMyTurn: turnShown,
+      turnAnswered: turnShown && !turnCalls,
       currentTurnName: players[gameState.currentTurnIndex]?.name ?? "",
       myCardCount: sortedHand.length,
       lastPlay,
@@ -763,6 +764,7 @@ export function GameTable({
     viewerSeat,
     sortedHand.length,
     turnShown,
+    turnCalls,
     deal.dealing,
     spectating,
     exchange,
