@@ -20,6 +20,21 @@ function fit(points) {
   return (x) => my + slope * (x - mx);
 }
 
+/** How often `n` jumps scattered at random put at least `late` of them in the second half. */
+function chanceOf(late, n) {
+  let ways = 1;
+  let atLeast = 0;
+  for (let k = 0; k <= n; k++) {
+    if (k >= late) atLeast += ways;
+    ways = (ways * (n - k)) / (k + 1);
+  }
+  return atLeast / 2 ** n;
+}
+
+// A shared runner's simulator loses 20 to 200 ms of audio clock 5 to 20 times a half-hour, at random: which half holds
+// more of them is a coin toss, so only a split chance would seldom make says the engine is wearing down.
+const SOAK_CHANCE = 0.01;
+
 /** The soak's pauses (`soakPause`: the app left the screen at `t`, came back at `resumedAt`) cost no minutes, and each stretch between two is fitted on its own: a suspended audio clock steps across a pause. */
 function soak(rows) {
   const t0 = rows[0].t;
@@ -43,12 +58,13 @@ function soak(rows) {
   const mid = active(t1) / 2;
   const firstHalf = jumps.filter((t) => t < mid).length;
   const secondHalf = jumps.length - firstHalf;
+  const chance = chanceOf(secondHalf, jumps.length);
   const notRunning = engine.filter((r) => r.state !== "running").length;
   const plays = rows.filter((r) => r.k === "play" && !r.dropped).length;
   const mbPerMin = memory.length >= 10 ? slopePerMinute(memory) : NaN;
   const pass =
-    minutes >= 29 && mbPerMin < 1 && secondHalf <= firstHalf && notRunning === 0 && engine.length >= minutes * 5 && plays >= minutes * 45;
-  return { pass, metrics: { minutes, pauses: pauses.length, mbPerMin, driftMsPerMin: slopePerMinute(lag), firstHalf, secondHalf, notRunning, plays, samples: engine.length } };
+    minutes >= 29 && mbPerMin < 1 && chance >= SOAK_CHANCE && notRunning === 0 && engine.length >= minutes * 5 && plays >= minutes * 45;
+  return { pass, metrics: { minutes, pauses: pauses.length, mbPerMin, driftMsPerMin: slopePerMinute(lag), firstHalf, secondHalf, chance, notRunning, plays, samples: engine.length } };
 }
 
 function smoke(rows) {

@@ -448,6 +448,12 @@ test("the initial run takes several files at a time, and loses no result, covera
   }
 });
 
+test("a report cut short is named as one: it fails the initial run with no failed test to name", () => {
+  const runner = new ParallelTapRunner({ concurrency: 1, tap: {} } as never, {} as never, "__stryker__") as any;
+  const cut = { result: { ok: false, count: 7, failures: [{ tapError: "no plan" }] }, failedTests: [] };
+  assert.match(runner.tapResultToTestResult("a.test.ts", cut, 1).failureMessage, /no test failed.*no plan.*after 7 tests/);
+});
+
 test("Stryker runs that runner, and gives a mutant no less time than the overhead it no longer reports", () => {
   assert.equal(config.testRunner, "murlan-tap");
   assert.ok(config.plugins.includes(path.join(repoRoot, "tools", "ci", "strykerTapRunner.mjs")));

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { OPEN_W, PILL_BORDER, PILL_FACE, PILL_ROW, PILL_ROW_SET, REST_W, pillAround, pillFit, pillOpen, pricedWords, rowNameNeed, rowNameRoom, rowNameSize, scorePillBox, scorePillFades, scorePillHitBox, scorePillRow } from "../../components/table/scorePillModel.ts";
+import { OPEN_W, PILL_BORDER, PILL_FACE, PILL_ROW, PILL_ROW_SET, REST_W, pillAround, pillFit, pillOpen, pricedWords, rowNameNeed, rowNameRoom, rowNameSet, rowNameSize, scorePillBox, scorePillFades, scorePillHitBox, scorePillRow } from "../../components/table/scorePillModel.ts";
 import { faceWordsWidth } from "../../components/table/noticeWidth.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
 import { TABLE_FONT_SCALE_MAX } from "../../lib/tokens.ts";
@@ -154,5 +154,22 @@ test("a name of twenty letters stands whole in the open standings of a phone 844
       const { x, w } = scorePillBox(1.1, pill);
       assert.ok(x + w <= right, `${name}: the panel ends at ${x + w}, past ${right}`);
     }
+  }
+});
+
+test("a name too long for a small phone's open standings stands whole in two lines, no taller than its row", () => {
+  for (const [width, height] of [[568, 320], [667, 375], [1024, 768]]) {
+    const { pill, standings: { right, foot } } = tableLayout({ width, height, insets: { top: 0, bottom: 0, left: 0, right: 0 }, reactions: true });
+    const name = "Konstantinos_Maximil";
+    const { openW } = pillOpen({ ...pill, fit: pillFit(pill, right, foot, 4) }, right, { name: rowNameNeed(name, "it"), figures: 1, gains: true });
+    const room = rowNameRoom(1, true, openW);
+    for (const text of [1, 1.3]) {
+      const { lines, fontSize, lineHeight } = rowNameSet(name, room, pill.unit, "it", text);
+      assert.equal(lines.join(""), name);
+      assert.equal(lines.length, 2, `${width}`);
+      for (const line of lines) assert.ok((rowNameNeed(line, "it", text) * fontSize) / PILL_ROW_SET.text <= room * pill.unit + 0.5, `${width}: ${line} is cut`);
+      assert.ok(2 * lineHeight! * text <= PILL_ROW.h * pill.unit + 1e-6);
+    }
+    assert.deepEqual(rowNameSet("Ana", room, pill.unit, "it").lines, ["Ana"]);
   }
 });

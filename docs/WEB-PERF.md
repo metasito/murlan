@@ -48,8 +48,8 @@ It prints these lines, among the research cases' own:
 [web-perf] throttled-load {...}
 ```
 
-`card-nodes` counts, on the settled `idle` table, the elements one face card (`card-box`) and one back
-(`card-box-back`) bring: the subtree of the outermost ancestor that holds no other card, so its
+`card-nodes` counts, on the settled `idle` table, the elements one face card (`card-box`) and one back in an
+opponent's hand (`seat-back`) bring: the subtree of the outermost ancestor that holds no other, so its
 shadow and wrappers count; the median over every card of the kind, with the smallest and largest.
 `bot-move-4x` times `autoMoveForSeat` (`lib/game/autoMove.ts`, the call both tables make) around
 every move of twenty seeded four-bot rounds, bundled by esbuild into a blank page at 4x CPU.

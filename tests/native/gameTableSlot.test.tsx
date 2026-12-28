@@ -27,6 +27,12 @@ jest.mock('@/lib/browserBack', () => ({
 import { router } from 'expo-router';
 import { atTable, onceTableIn } from '@/components/gameTableSlot.web';
 
+const mockOnline = new Set<() => void>();
+Object.assign(globalThis, {
+  addEventListener: (type: string, run: () => void) => void (type === 'online' && mockOnline.add(run)),
+  removeEventListener: (_: string, run: () => void) => void mockOnline.delete(run),
+});
+
 const ran = jest.fn();
 let mockRoom: 'offline' | 'online' | 'friends' | null = 'offline';
 const Game = atTable(() => {
@@ -61,7 +67,7 @@ it('waits in the room of its own table, known only once the page is loaded again
   await view.unmount();
 });
 
-it('runs a screen with no match at once, offers the way back and another try where the table cannot be had, and runs the game only once it is in', async () => {
+it('runs a screen with no match at once, offers the way back and another try where the table cannot be had, asks again as the line comes back, and runs the game only once it is in', async () => {
   mockRoom = null;
   const sentOn = await renderApp(<Game />);
   expect(sentOn.getByText('the game')).toBeTruthy();
@@ -77,9 +83,22 @@ it('runs a screen with no match at once, offers the way back and another try whe
   expect(failed.getByText(translate(DEFAULT_LOCALE, 'lobby.titleVsBot'))).toBeTruthy();
   expect(failed.getByLabelText(translate(DEFAULT_LOCALE, 'common.retry'))).toBeTruthy();
   expect(ran).not.toHaveBeenCalled();
-  await failed.unmount();
 
-  const view = await renderApp(<Game />);
+  const tried = mockSettle;
+  await act(async () => void mockOnline.forEach((again) => again()));
+  expect(failed.getByLabelText(translate(DEFAULT_LOCALE, 'common.loading'))).toBeTruthy();
+  expect(mockSettle).not.toBe(tried);
+
+  // The line drops and is back while this one is on its way: its failure is asked again, once.
+  const second = mockSettle;
+  await act(async () => void mockOnline.forEach((again) => again()));
+  await act(async () => second.fails());
+  expect(mockSettle).not.toBe(second);
+  const third = mockSettle;
+  await act(async () => third.fails());
+  expect(mockSettle).toBe(third);
+  expect(failed.getByLabelText(translate(DEFAULT_LOCALE, 'common.retry'))).toBeTruthy();
+  await act(async () => void mockOnline.forEach((again) => again()));
   await act(async () => mockSettle.arrives());
-  expect(view.getByText('the game')).toBeTruthy();
+  expect(failed.getByText('the game')).toBeTruthy();
 });

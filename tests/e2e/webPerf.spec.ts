@@ -160,12 +160,12 @@ async function startRecording(page: Page): Promise<{ stop(): Promise<FrameReport
 }
 
 /**
- * Elements one face card and one card back bring to the document: the subtree of the outermost
- * ancestor of its `card-box` that holds no other card, so the card's shadow and wrappers count.
+ * Elements one face card and one back in an opponent's hand bring to the document: the subtree of
+ * the outermost ancestor of its `card-box` or `seat-back` that holds no other, so the card's shadow and wrappers count.
  */
 async function cardNodes(page: Page) {
   return page.evaluate(() => {
-    const CARD = '[data-testid="card-box"], [data-testid="card-box-back"]';
+    const CARD = '[data-testid="card-box"], [data-testid="seat-back"]';
     const own = (box: Element) => {
       let root = box;
       while (root.parentElement && root.parentElement.querySelectorAll(CARD).length === 1) root = root.parentElement;
@@ -176,7 +176,7 @@ async function cardNodes(page: Page) {
       const sizes = [...document.querySelectorAll(`[data-testid="${testId}"]`)].map(own).sort((a, b) => a - b);
       return { count: sizes.length, nodes: sizes[Math.floor(sizes.length / 2)] ?? 0, smallest: sizes[0] ?? 0, largest: sizes.at(-1) ?? 0 };
     };
-    return { face: of("card-box"), back: of("card-box-back"), domNodes: document.querySelectorAll("*").length };
+    return { face: of("card-box"), back: of("seat-back"), domNodes: document.querySelectorAll("*").length };
   });
 }
 
@@ -190,7 +190,7 @@ interface TypeCount {
 }
 
 /** Types a played four-seat table always draws: a census that finds none of one has gone blind. */
-const ROUND_TYPES = ["card-box", "card-box-back", "seat-back"] as const;
+const ROUND_TYPES = ["card-box", "seat-back"] as const;
 
 /** One count of the document by type, run in the page. */
 const CENSUS = (): { ms: number; types: Record<string, TypeCount> } => {
@@ -563,7 +563,7 @@ test.describe("web frame performance", () => {
     perfLine("idle", idle);
     perfLine("card-nodes", nodes);
     expect(nodes.face.count, "no face card was found to count").toBeGreaterThan(0);
-    expect(nodes.back.count, "no card back was found to count").toBeGreaterThan(0);
+    expect(nodes.back.count, "no back in an opponent's hand was found to count").toBeGreaterThan(0);
 
     // The only assertions are anti-vacuity ones. A threshold here would be the
     // flaky gate this was explicitly not to become — the numbers above are the
@@ -1045,10 +1045,11 @@ test.describe("rest attribution", () => {
     });
   }
 
-  test("the ambient animations are all on the compositor", async ({ page, baseURL }) => {
+  // Nothing moves at rest: what starts is the table opening, a handful.
+  test("the table's animations are all on the compositor", async ({ page, baseURL }) => {
     const seen = await compositeFailures(page, () => openRestingTable(page, baseURL!));
     perfLine("composite", seen);
-    expect(Object.values(seen.started).reduce((a, b) => a + b, 0), "the trace saw no animation start").toBeGreaterThan(10);
+    expect(Object.values(seen.started).reduce((a, b) => a + b, 0), "the trace saw no animation start").toBeGreaterThan(0);
   });
 
   test.describe("with reduced motion", () => {

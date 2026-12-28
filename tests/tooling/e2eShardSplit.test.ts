@@ -22,7 +22,7 @@ import {
   UNMEASURED_SECONDS,
 } from "../../tools/ci/e2e-shard.mjs";
 import { NIGHTLY, PERF } from "../e2e/tiers.mjs";
-import { gateProblems, timingsCommitters, WEEKLY_REPORT } from "../helpers/timingsCommit.ts";
+import { gateProblems, timingsMeasurers, WEEKLY_REPORT } from "../helpers/timingsCommit.ts";
 import { loadWorkflow, needsOf, type Job } from "../helpers/workflow.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -80,14 +80,16 @@ describe("every browser spec reaches exactly one shard", () => {
     assert.match(ciYml, /if: \$\{\{ needs\.browser\.result == 'success' \}\}\n(?:\s+(?:id|continue-on-error|uses):.*\n)+\s+with:\n\s+name: e2e-timings\n/);
   });
 
-  test("the weekly timings commit passes this file before it lands, as its bot push runs no CI", () => {
-    for (const { file, step } of timingsCommitters()) {
-      assert.match(step.run ?? "", /node tools\/ci\/e2e-shard\.mjs judge tests\/e2e\/timings\.json \|\| ! node --test tests\/tooling\/e2eShardSplit\.test\.ts; then\n\s+echo[^\n]*\n\s+exit 1\n[\s\S]*git commit /, file);
+  test("the weekly timings pass this file before they are offered", () => {
+    for (const { file, job, step } of timingsMeasurers()) {
+      assert.match(step.run ?? "", /node tools\/ci\/e2e-shard\.mjs judge tests\/e2e\/timings\.json \|\| ! node --test tests\/tooling\/e2eShardSplit\.test\.ts; then\n\s+echo[^\n]*\n\s+exit 1\nfi\n/, file);
+      const after = job.steps!.slice(job.steps!.indexOf(step) + 1).find((s) => s.with?.name === "main-timings");
+      assert.equal(after?.with?.path, "tests/e2e/timings.json", file);
     }
   });
 
-  test("the weekly timings commit runs on a green weekly run's measurements only, with the packages this file imports", () => {
-    assert.deepEqual(timingsCommitters().flatMap(gateProblems), []);
+  test("the weekly timings are taken from a green weekly run's measurements only, judged with the packages this file imports", () => {
+    assert.deepEqual(timingsMeasurers().flatMap(gateProblems), []);
   });
 
   test("a spec in a subdirectory is placed, as Playwright would run it", () => {

@@ -18,6 +18,8 @@ import { Hold, Menu } from "@/lib/theme";
 import { evenly } from "@/lib/evenly";
 
 const GLOW = 1024;
+/** How far the room beyond reaches under the one that slides in. */
+const UNDER = 2;
 
 /** Angle, reach and size of each suit that flies out: a fixed handful, all above the logo's own line. */
 const FLYING: readonly Flying[] = [
@@ -260,11 +262,11 @@ export function OpeningFilm({
     <View testID="opening-film" style={[styles.whole, { opacity: begun ? 1 : 0 }]}>
       <Animated.View style={[styles.whole, appear]}>
         <Animated.View style={[styles.whole, slide]}>
-          <View style={[styles.whole, styles.framed]}>
+          {/* The room's own mirror image stands past its edge until it has slid in, and a little way under it: two edges that only meet part between pixels as they slide. */}
+          <View style={[styles.whole, styles.framed, styles.beyond]}>
             <HomeBackdrop mode={room} />
           </View>
-          {/* The room's own mirror image stands past its edge until it has slid in. */}
-          <View style={[styles.whole, styles.framed, styles.beyond]}>
+          <View style={[styles.whole, styles.framed]}>
             <HomeBackdrop mode={room} />
           </View>
         </Animated.View>
@@ -295,6 +297,6 @@ export function OpeningFilm({
 const styles = StyleSheet.create({
   whole: StyleSheet.absoluteFill,
   framed: { overflow: "hidden" },
-  beyond: { left: "100%", right: "-100%", transform: [{ scaleX: -1 }] },
+  beyond: { left: "100%", right: "-100%", marginLeft: -UNDER, transform: [{ scaleX: -1 }] },
   night: { backgroundColor: Menu.night },
 });
