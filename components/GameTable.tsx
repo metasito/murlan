@@ -146,7 +146,9 @@ import { YourTurn } from "@/components/table/yourTurn";
 import { useCloth } from "@/components/table/cloth";
 import { ParticleLayer } from "@/components/table/particleLayer";
 import { clothOf } from "@/components/table/clothRect";
-import { ClothDark, ClothLight, TablePicture, TurnLight } from "@/components/table/tablePicture";
+import { useLamps } from "@/components/table/lamps";
+import { TableLamps } from "@/components/table/tableLamps";
+import { ClothDark, ClothLight, TablePicture } from "@/components/table/tablePicture";
 import { refuses } from "@/components/table/floatModel";
 import { OpponentSeat, usePassedSeats } from "@/components/table/seats";
 import { botDifficultyOf, figuresAt, type AtTable } from "@/components/parts/figureModel";
@@ -1130,6 +1132,7 @@ export function GameTable({
   const heard = voteCalls || watchingSaid || (link !== null && !linkIsDown(link));
   const seatWords = { top: seatLines(layout, "top", heard), left: seatLines(layout, "left"), right: seatLines(layout, "right") };
   const lasts = OPPONENT_SIDES.filter((side) => opponents[side] && handCountOf(opponents[side].player) === 1).join(" ");
+  const lamps = useLamps(lightOn, lasts);
   const clockAt = (seat: number) => (turn.clockSeat === seat ? countdown : undefined);
   const opponentSeat = (place: OpponentSide) => {
     const opponent = opponents[place];
@@ -1156,6 +1159,7 @@ export function GameTable({
           flash={ringFlash}
           landing={landingSignal}
           taken={taken}
+          lamps={lamps}
         />
       )
     );
@@ -1184,7 +1188,7 @@ export function GameTable({
       <Animated.View testID="table-felt" style={[StyleSheet.absoluteFill, { bottom: dockH, right: side }, FELT_Z, edgeGreyStyle]} pointerEvents="none" {...a11yHidden()}>
         <Animated.View style={[StyleSheet.absoluteFill, shakeStyle]}>
           <TablePicture rim={layout.rim} rise={arrival && !roomUp ? rise : clothSinking}>
-            <TurnLight places={layout.turnLight} on={lightOn} lasts={lasts} />
+            <TableLamps rim={layout.rim} places={layout.turnLight} lamps={lamps} on={lightOn} />
           </TablePicture>
           <ClothDark dark={clothDark} />
           <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} deal={deal} royal={grade?.suit ?? null} />

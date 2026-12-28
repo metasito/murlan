@@ -22,6 +22,7 @@ Small first: `things.py bots /tmp/renders 200 6` takes seconds and shows whether
 | Scene, in `menus/` | Names | Rendered at | Shipped as, in `assets/images/` | `finish.py` |
 | --- | --- | --- | --- | --- |
 | `players.py` | `<bot\|person>_<crown\|horns\|nightcap\|cone\|topper>` | 1040x1360 | `room/large/<name>` 800x1080; `table/large/<name>` and `bust_*` 600x696, `table/` the same 300x348 | `players` |
+| | `<name>_lit`, the same under a seat's lamp | 520x680 | `table/large/lit_<name>`, `table/lit_<name>`; `table/lit_medal`, drawn by `finish.py` | `lit` |
 | `things.py` | `<mode>`, `<mode>_inside`, `frame` | 1560x2040 | `home/large/front_*`, `wait_*` 1210x1658; `object_*`; `room/large/frame` 840x1152 | `panes`, then `node homecard.cjs <renders>`, then `cards` |
 | | `bots_inside` | | `room/large/depth` 600x840 | `depth` |
 | none | | | `home/large/shadow` 1080x1410 | `shadow` |
@@ -47,7 +48,7 @@ can change. The icon's own layers were set by hand from `mark`, `hat.webp` and a
 
 | Script | Makes | Command |
 | --- | --- | --- |
-| `table/cloth.py`, `table/finish.py` | `table/sharp/*`, `table/sample_*` | in the head of `table/cloth.py` |
+| `table/cloth.py`, `table/finish.py` | `table/cloth_*`, `table/sharp/*`, `table/lamp_*`, `table/sample_*` | in the head of `table/cloth.py` |
 | `cards/crowned.py`, `cards/finish.py` | `cards/faces/*`, `cards/large/stock*` | in the head of `cards/crowned.py` |
 | `back_hat*.webp` | the hat on the cards' backs | inputs, drawn by hand |
 

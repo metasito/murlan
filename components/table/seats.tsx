@@ -33,6 +33,8 @@ import { NO_LANDING, type LandingSignal } from "./useFlightClock";
 import { useLandingReaction } from "./useLandingReaction";
 import { useClockFade } from "./useClockFade";
 import { useSeatComing, useStanding, type SeatComing } from "./arrival";
+import { burning, shines } from "./lampLight";
+import type { Lamps } from "./lamps";
 import { useCountdown, useSecondsLeft, type CountdownClock } from "./countdown";
 import { ClockBead } from "./keyClock";
 import type { RingFlash } from "./ExchangeLegs";
@@ -43,7 +45,7 @@ import type { Figure as FigureOf } from "@/components/parts/figureModel";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
-import { Enamel, Font, IconSize, LastCard, Motion, motionMs, TableLook, withAlpha } from "@/lib/theme";
+import { Enamel, Font, IconSize, LastCard, Motion, motionMs, TableLook } from "@/lib/theme";
 import { placementMetal, positionLabel } from "@/lib/placement";
 import { SEATS_MAX } from "@/shared/seats";
 import { SEAT_MEDAL, SeatMedal } from "@/components/table/medal";
@@ -286,8 +288,7 @@ function OpenRing({ box, stroke, colour, from = RING_FROM, to = RING_HALF }: { b
   );
 }
 
-/** The light behind the figure on move; how far it stands up, in points of the furniture, and how much nearer. */
-const GLOW = { blur: 20, spread: 5, light: withAlpha(TableLook.lamp, 0.5) };
+/** How far the figure on move stands up, in points of the furniture, and how much nearer. */
 const RISE = 3;
 const NEARER = 0.08;
 
@@ -310,8 +311,10 @@ function SeatRing({
   away,
   partner,
   holdsOne,
+  lamps,
 }: {
   holdsOne: boolean;
+  lamps?: Lamps;
   /** Plays on the viewer's side: an ivory rim, where the others' is black. */
   partner: boolean;
   /** The grace its player is away on. */
@@ -375,7 +378,7 @@ function SeatRing({
     transform: [...evenly(pingScale.value)],
   }));
 
-  const risen = useRise(lit, keyScale(scale));
+  const { risen, light } = useRise(lit, keyScale(scale), side, lamps);
 
   const { t } = useTranslation();
   const u = keyScale(scale);
@@ -409,8 +412,7 @@ function SeatRing({
       <Animated.View testID="seat-ring-ping" pointerEvents="none" style={[seatStyles.goldRing, ringAt, pingStyle]} />
       <Animated.View testID="seat-figure" style={[StyleSheet.absoluteFill, risen]}>
       <Animated.View style={[StyleSheet.absoluteFill, acting]}>
-        {lit && <View testID="seat-glow" pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: size / 2, boxShadow: `0px 0px ${GLOW.blur * u}px ${GLOW.spread * u}px ${GLOW.light}` }]} />}
-        <Figure name={name} look={look} size={size} stature={SEAT_STATURE[side]} unit={u} mood={mood} out={passed} waits={waits} testID="seat-disc">
+        <Figure name={name} look={look} size={size} stature={SEAT_STATURE[side]} unit={u} mood={mood} out={passed} waits={waits || lit} lit={light} testID="seat-disc">
           {partner && <View testID="seat-partner-rim" pointerEvents="none" style={[seatStyles.partnerRim, { inset: -PARTNER_RIM * u, borderRadius: size / 2 + PARTNER_RIM * u, borderWidth: PARTNER_RIM * u }]} />}
           {/* Shown and hidden, never built: an SVG made anew on every bot's turn is what the move would wait for. */}
           <View testID="seat-turn-ring" pointerEvents="none" style={[seatStyles.ring, { top: -SEAT_RING * u, left: -SEAT_RING * u, opacity: lit && !clock.shown ? 1 : 0 }]}>
@@ -435,14 +437,16 @@ function SeatRing({
   );
 }
 
-/** The figure on move stands a little higher and nearer than the rest. */
-function useRise(up: boolean, u: number) {
+/** The figure on move stands a little higher and nearer than the rest, in the light of the lamp over it. */
+function useRise(up: boolean, u: number, side: OpponentSide, lamps?: Lamps) {
   const reduceMotion = usePrefersReducedMotion();
   const at = useOwnedValue(up ? 1 : 0);
   useEffect(() => {
-    at.set(withTiming(up ? 1 : 0, { duration: motionMs("notice", reduceMotion), easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never }));
+    at.set(withTiming(up ? 1 : 0, { duration: motionMs("turnLight", reduceMotion), easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never }));
   }, [up, reduceMotion, at]);
-  return useAnimatedStyle(() => ({ transform: [{ translateY: -RISE * u * at.value }, ...evenly(1 + NEARER * at.value)] }));
+  const risen = useAnimatedStyle(() => ({ transform: [{ translateY: -RISE * u * at.value }, ...evenly(1 + NEARER * at.value)] }));
+  const light = useDerivedValue(() => (lamps ? shines(burning(at.value, lamps.dip.value, lamps.own[side].value), lamps.swell.value) : at.value));
+  return { risen, light };
 }
 
 /** The last seconds of a seat's turn, on the medal's side away from the table: what stands before the figure is its hand. */
@@ -577,8 +581,11 @@ export const OpponentSeat = memo(function OpponentSeat({
   nameless = false,
   out,
   watched = false,
+  lamps,
   ...marking
 }: SlotMark & {
+  /** The table's, whose swell and dip its figure answers. */
+  lamps?: Lamps;
   /** The hand lies on the table beside it, before a viewer who only watches. */
   watched?: boolean;
   /** The round's ending clock, which a finished seat's medal shines on. */
@@ -666,6 +673,7 @@ export const OpponentSeat = memo(function OpponentSeat({
       away={reconnecting}
       partner={partner}
       holdsOne={held === 1}
+      lamps={lamps}
     />
   );
   return (
