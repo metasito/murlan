@@ -1,0 +1,123 @@
+# Home, each page and room, two matches at a table and home again, twice over:
+# every way a view is given back to be used again. offline-game.yaml says why the taps at the table are as they are, and
+# tools/ci/real-table/debug-ios.sh what counts as a crash.
+appId: "${MAESTRO_APP_ID}"
+---
+- launchApp:
+    clearState: true
+    arguments:
+      AppleLanguages: "(it-IT)"
+      AppleLocale: "it_IT"
+      MurlanE2EOpener: "1"
+- runFlow: _launch.yaml
+- repeat:
+    times: 2
+    commands:
+      - tapOn: "Impostazioni"
+      - extendedWaitUntil:
+          visible: "Chiudi impostazioni"
+          timeout: 30000
+      - tapOn: "Chiudi impostazioni"
+      - tapOn: "Personalizza"
+      - extendedWaitUntil:
+          visible: "Indietro"
+          timeout: 30000
+      - tapOn: "Indietro"
+      - tapOn: "Come si gioca"
+      - extendedWaitUntil:
+          visible: "Indietro"
+          timeout: 30000
+      - tapOn: "Indietro"
+      - runFlow:
+          file: _room.yaml
+          env:
+            CARD: "Gioca online.*"
+      - runFlow:
+          file: _room.yaml
+          env:
+            CARD: "Gioca con amici.*"
+      - runFlow:
+          file: _room.yaml
+          env:
+            CARD: "Passa e gioca"
+      - runFlow:
+          file: _room.yaml
+          env:
+            CARD: "Gioca contro i bot"
+      - runFlow:
+          file: _lobby.yaml
+          env:
+            FORMAT: "Smazzata singola.*"
+      - extendedWaitUntil:
+          visible:
+            id: "btn-passa"
+          timeout: 90000
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - extendedWaitUntil:
+                visible: "Inizi tu.*"
+                timeout: 30000
+      - repeat:
+          times: 60
+          while:
+            notVisible:
+              id: "btn-new-match"
+          commands:
+            - runFlow:
+                when:
+                  visible: "Inizi tu.*"
+                commands:
+                  - tapOn:
+                      id: "card-start"
+                      waitToSettleTimeoutMs: 500
+                  - tapOn:
+                      id: "btn-gioca"
+                      waitToSettleTimeoutMs: 500
+            - tapOn:
+                id: "btn-passa"
+                optional: true
+                waitToSettleTimeoutMs: 500
+      - extendedWaitUntil:
+          visible:
+            id: "btn-new-match"
+          timeout: 30000
+      - tapOn:
+          id: "btn-new-match"
+          waitToSettleTimeoutMs: 500
+      - extendedWaitUntil:
+          notVisible:
+            id: "btn-new-match"
+          timeout: 60000
+      - repeat:
+          times: 60
+          while:
+            notVisible:
+              id: "btn-home"
+          commands:
+            - runFlow:
+                when:
+                  visible: "Inizi tu.*"
+                commands:
+                  - tapOn:
+                      id: "card-start"
+                      waitToSettleTimeoutMs: 500
+                  - tapOn:
+                      id: "btn-gioca"
+                      waitToSettleTimeoutMs: 500
+            - tapOn:
+                id: "btn-passa"
+                optional: true
+                waitToSettleTimeoutMs: 500
+      - extendedWaitUntil:
+          visible:
+            id: "btn-home"
+          timeout: 30000
+      - tapOn:
+          id: "btn-home"
+          waitToSettleTimeoutMs: 500
+      - extendedWaitUntil:
+          visible:
+            id: "home-hero"
+          timeout: 60000
