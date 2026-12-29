@@ -168,9 +168,10 @@ pill names the format alone.
   marker (`SeatBadges` in `components/table/seats.tsx`) for the rest of the match, not just
   the four-second `game:notification` banner — a player who looks away has to be able to
   tell, on return, that the seat is no longer human.
-- The end-match tally goes to the room with every published state (`serveState`,
-  `server/game/gamePersistence.ts`) and when an instance takes the table over, so whatever clears it
-  (a departure, a return, a deal, the match's end) needs no announcement of its own. A departure
+- The end-match tally goes to the room ahead of every published state that has a vacated seat
+  (`serveState`, `server/game/gamePersistence.ts`) and when an instance takes the table over, so
+  whatever clears it (a departure, a return, a deal, the match's end) needs no announcement of its
+  own. With no seat vacated no client offers the vote, and none is sent. A departure
   between rounds publishes no state: the next deal carries its tally, and no client offers the vote
   before it.
 - `game:rejoin` failures reply `game:rejoin_failed`. The client leaves the room and returns

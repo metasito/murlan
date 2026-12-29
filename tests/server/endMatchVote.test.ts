@@ -125,6 +125,21 @@ describe("the end-match vote, offered only after a vacancy, decided by unanimity
     assert.deepEqual([told?.to, told?.payload], [{ room: ROOM }, { votes: [], total: 2 }]);
   });
 
+  test("a tally cleared by the seat's return is corrected ahead of the next state that offers the vote", async (t) => {
+    useMemoryTableStores(t);
+    const { rt, sent } = recordingRuntime();
+    vacatedTable();
+    await vote(rt, "alice");
+    assert.deepEqual(await applyOrForward(rt, { kind: "rejoin", roomId: ROOM, userId: "drita", seated: false }), { ok: true });
+
+    sent.length = 0;
+    await vacateSeat(rt, ROOM, "dee");
+    const events = sent.map((e) => e.event);
+    const tally = events.indexOf("game:end_match_vote_state");
+    assert.ok(tally !== -1 && tally < events.indexOf("game:state"), `sent ${events}`);
+    assert.deepEqual([sent[tally]?.to, sent[tally]?.payload], [{ room: ROOM }, { votes: [], total: 3 }]);
+  });
+
   test("a repeat vote from the same seat does not double-count toward unanimity", async () => {
     const { rt, sent } = recordingRuntime();
     const game = vacatedTable();
