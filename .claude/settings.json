@@ -12,6 +12,9 @@
   "extraKnownMarketplaces": {
     "ponytail": { "source": { "source": "github", "repo": "DietrichGebert/ponytail" } }
   },
+  "permissions": {
+    "deny": ["Read(.env)", "Read(.env.*)", "Read(*.key)", "Read(*.p8)", "Read(*.p12)", "Read(*.jks)"]
+  },
   "hooks": {
     "PreToolUse": [
       {

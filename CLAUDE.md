@@ -56,18 +56,13 @@ the copies drift (rules 47–50).
 
 ## Comments
 
-**Default is no comment, and the default is what almost every line gets.** Four things earn one: an
-invisible constraint (an ordering that prevents a race, a platform quirk); a *why* where the obvious
-approach is wrong and someone will "fix" it back; a contract the types can't carry; a pointer to the
-authority. Name which of the four before you write it; if you cannot, it does not go in.
-
-Never: restating the line below, or the history of a fix (rule 20).
+**Default is no comment.** Four things earn one: an invisible constraint (an ordering that prevents a
+race, a platform quirk); a *why* where the obvious approach is wrong and someone will "fix" it back;
+a contract the types can't carry; a pointer to the authority.
 
 ## Working agreement
 
-- **Every change follows rules 54–57** (`docs/agents/RULES.md`): code is reviewed by an agent that did
-  not write it, anything a player sees also by `ui-review`, a large job is planned whole and split
-  across sub-agents, and tokens go to deciding, not finding.
+- **Every change follows rules 54–57**: independent review, and large jobs split across sub-agents.
 - **A plugin's skill works inside these rules** (superpowers, ponytail, mattpocock-skills): where they
   disagree the rules win, and a skill never stops unattended work to ask.
 - **Design first** for anything touching storage, the socket protocol, or many files.
@@ -78,8 +73,6 @@ Never: restating the line below, or the history of a fix (rule 20).
 ## Known pitfalls
 
 - `REPLACE navigation action not handled` — the `index` route must exist before navigating.
-- **React Compiler can miscompile `useEffect` references.** It comes from `babel-preset-expo`'s own
-  dependency; never add a second copy (`tests/ui-rules/reactCompiler.test.ts`).
 - **Take only the size from `onLayout`.** It reports a change of size, never of position: on web a
   `ResizeObserver` backs it, so a box whose `top` moves at the same height never fires again and a
   `y` read from it is silently stale.
@@ -89,10 +82,9 @@ Never: restating the line below, or the history of a fix (rule 20).
 `.claude/commands/queue.md` is the only loop protocol, and the only place its procedure is
 written down; nothing here restates it (`tests/tooling/rulesAreSingleSourced.test.ts`).
 
-**In a loop process (`$LOOP_TURNS` is set)**, if this session opened with a live run described to
-you, read `.claude/commands/queue.md` and resume at the phase it names — do not restart the
-ticket, and do not ask whether to continue. Any other session gets one informational line about
-the run, which is the loop's, and carries on with what it was asked.
+**In a loop process (`$LOOP_TURNS` is set)** whose session opened with a live run described, resume
+at the phase `queue.md` names: do not restart the ticket or ask whether to continue. Any other session
+treats that run as the loop's and carries on with what it was asked.
 
 No file is off limits to the loop, and no file count is: what decides whether a change lands is
 the review that read it. The invariants here, in `components/CLAUDE.md` and in `server/CLAUDE.md`

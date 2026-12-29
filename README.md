@@ -88,7 +88,7 @@ documented in `docs/DEPLOY-RUNBOOK.md`, not here.
 Before running or picking a check — `docs/agents/checks.md`: which one catches what, what it
 costs, and an index of the traps that pass every check and still ship broken (written up in
 `docs/agents/traps.md`; each suite's recipe is in `docs/agents/suites.md`). The commands themselves are
-`package.json`'s scripts; `npm run verify` is the local sweep.
+`package.json`'s scripts; before a push, `npm run agent:check` (rules 1–3).
 
 ## Database
 

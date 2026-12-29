@@ -71,8 +71,6 @@ Verify against source before changing any.
   (`tests/ui-rules/noticePaintLint.test.ts`).
 - **Menu screens use `MenuLayout` / `Panel` / `MenuButton`**, with `components/screens/ProfileScreen.tsx` as the
   reference. The game tables and `app/index.tsx` are exempt.
-- **Strings are keyed in `en`, `it` and `sq`, per rule 19.** English (`locales/en.ts`) is the
-  source of truth; `it.ts` and `sq.ts` are `Record<keyof typeof en, string>`, so a missing key is a
-  compile error.
+- **Strings follow rule 19**; `it.ts` and `sq.ts` are `Record<keyof typeof en, string>`.
 - `Shadow.*` is platform-aware. The app is landscape only; browser menus do both via
   `useIsLandscape()`. Game and layout components use `useSafeAreaInsets()`.

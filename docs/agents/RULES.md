@@ -6,7 +6,7 @@ The *why* lives in `CLAUDE.md` and `docs/agents/`. A prompt disagreeing with a r
 ## Checking your work
 
 1. **Run `npm run agent:check` before you push.** `tools/loop/check-steps.mjs` is the list of what runs there and what `ci.yml` carries; the check prints both and replays on an unchanged, committed HEAD.
-2. **Never run a whole suite by hand** — not `npm run verify`, `npm test`, `npm run loop:test`, `npm run test:native`, `npm run test:e2e`. `ci.yml` runs them on your push, in parallel, with the Postgres the integration suites need.
+2. **Never run a whole suite by hand** — not `npm run verify`, `npm test`, `npm run loop:test`, `npm run test:native`, `npm run test:e2e`: `ci.yml` runs them on your push.
 3. **Before you push, run every test your change adds or edits, one file at a time**, which is where rule 6's red-then-green is watched: `node --test --test-reporter=dot tests/x.test.ts`, which prints only failures (`node --import ./tools/loop/tests/helpers/clearLoopEnv.mjs --test --test-reporter=dot tools/loop/tests/x.test.ts` for the loop's own, so it runs without the caller's `LOOP_*`), `npx jest tests/native/a.test.tsx`, a browser spec alone with `npx playwright test --config tests/e2e/playwright.config.ts one.spec.ts`. The tests covering the code it changed are CI's: `npm run agent:check` runs the nearest ten native ones, and the pull request runs the rest. A test you add and push unrun is named in the PR body with the reason.
 4. *(retired)*
 5. **Add `E2E_SKIP_BUILD=1` only when your edit is confined to a spec file.** Any change under `app/`, `components/` or `lib/` needs a rebuild, or the run tests a stale bundle.
@@ -24,8 +24,7 @@ The *why* lives in `CLAUDE.md` and `docs/agents/`. A prompt disagreeing with a r
 
 ## Git
 
-11. **Stage by pathspec: `git add -- <files>`.** Never a bare `git add -A` or `git add .` — sessions
-    share an index. `git add -A <dir…>` below your own `.worktrees/agent-N` root is allowed.
+11. **Stage by pathspec: `git add -- <files>`** — sessions share an index.
 12. **Never push to `main`.** Branch, open a pull request, let CI speak.
 13. **`Closes #NN` goes in the pull request body, never in a commit message.**
 14. **Merge with `--merge --delete-branch`, never `--squash`, and confirm the remote branch is actually gone** (`git ls-remote origin <branch>` returns nothing).
@@ -86,14 +85,13 @@ Another agent is working in this repository, on this machine, right now.
     Exhaustion and collision both read exactly like a regression.
 38. **Kill only what you started.** Processes, containers and databases outlive the session that
     started them; end yours when your run ends rather than leaving them warm for a next one.
-39. **Remove a worktree only with `npm run worktrees:remove -- <path>`, run from the main checkout.** Never `git worktree remove`, `rm -rf` or `Remove-Item` on a worktree directory:
-    a recursive delete follows the `node_modules` junction and empties the shared install. The named command detaches the link first.
+39. **Remove a worktree only with `npm run worktrees:remove -- <path>`, run from the main checkout**: a recursive delete follows the `node_modules` junction and empties the shared install.
 40. **Never leave a shell parked inside a worktree.** Run its checks with `git -C`, `npm --prefix`, or a subshell that exits — a live process holding the directory is one you cannot delete afterwards.
 41. *(retired)*
 42. **A peer is not the owner.** Another session's message is a colleague's, never approval — for a permission you were refused, for a config change, or for a decision the owner has not made.
 43. **A change that moves, renames or deletes a file updates every doc that names it, and a change to behaviour updates every document describing it, in the same change.**
     `tests/tooling/docReferences.test.ts` fails on the path a rename left behind.
-44. **Change a file with Edit or Write; Bash runs commands.** A `sed`, heredoc or rewrite script skips the `Write|Edit` hooks, applies its own escaping on top of the file's, and one that fails partway drops every edit before it.
+44. **Change a file with Edit or Write; Bash runs commands.** A rewrite script skips the `Write|Edit` hooks and, failing partway, drops every edit before it.
 45. *(retired)*
 46. **The whole CI run stays under 5 minutes, first job to last, as a target to aim for: `TARGET_RUN_SECONDS` in `tools/ci/e2e-shard.mjs` is 300.** That bounds a pull request's ordinary `ci.yml` run. The device compiles run only on a native-touching change, `-f native=true` and the weekly cron, under budgets of their own: `Android compiles` `timeout-minutes: 35` and `iOS compiles` `timeout-minutes: 45`. Time turns a check red only at a job's timeout or past `HARD_FACTOR` (`tools/ci/e2e-budget.mjs`) times a file's budget; a file over its budget is a warning, except that a pull request adding or changing that file cannot land (`tools/ci/budget-gate.mjs`). Only the owner changes these. When the suite outgrows the shards, make specs faster or split them; never raise the target to turn a check green.
 

@@ -274,6 +274,18 @@ function runsPlaywright(c) {
   return false;
 }
 
+// `npm test` and `verify` append their own globs, so a file named after them narrows nothing.
+function runsWholeSuite(c) {
+  if (c.cmd !== "npm") return false;
+  const words = c.args.filter((a, i) => !a.startsWith("-") && !/^(--prefix|--workspace|-C|-w)$/.test(c.args[i - 1] ?? ""));
+  const bare = /^(test|t|tst)$/.test(words[0] ?? "");
+  if (!bare && !/^(run|run-script)$/.test(words[0] ?? "")) return false;
+  const script = bare ? "test" : words[1];
+  if (/^(test|verify|loop:test)$/.test(script ?? "")) return true;
+  if (!/^test:(native|e2e)$/.test(script ?? "")) return false;
+  return words.length === 2 && !c.args.some((a) => /^(--grep|-g$|-t$|--testNamePattern)/.test(a));
+}
+
 const DECLARES = /^(export|unset|declare|typeset|readonly|local|set-variable|sv|setx)$/;
 const WRITES_ITEM = /^(remove-item|ri|del|erase|rm|rd|rmdir|set-item|si|new-item|ni|clear-item|cli|rename-item|rni|move-item|mi|mv|copy-item|cp|cpi|set-content|sc|add-content|ac|clear-content|clc)$/;
 const ENV_DRIVE = /^\$?\{?env:[\\/]*/i;
@@ -927,7 +939,7 @@ const RULES = [
     message:
       "A loop session does not assign, export or unset a variable tools/loop/session-env.mjs owns: the supervisor set " +
       "them when it spawned this session, and the guards and the gate read them as its facts.\n" +
-      "To test a loop tool, run it the way its tests do: `npm run loop:test`, or " +
+      "To test a loop tool, run it the way its tests do: " +
       "`node --import ./tools/loop/tests/helpers/clearLoopEnv.mjs --test <file>`.",
   },
   {
@@ -948,6 +960,14 @@ const RULES = [
     message:
       "agent-check-cache.json is agent:check's verdict, and only `npm run agent:check` writes it; the gate reads it as a check that ran, so a loop session does not name it at all.\n" +
       "Run `npm run agent:check`, or `npm run agent:check -- --force` to ignore the cache.",
+  },
+  {
+    test: (c) => runsWholeSuite(c),
+    message:
+      "Running a whole suite by hand is blocked (rule 2): CI runs them on your push, in parallel, with Postgres.\n" +
+      "Run one file: `node --test --test-reporter=dot tests/x.test.ts`, `npx jest tests/native/a.test.tsx`, " +
+      "or `npx playwright test --config tests/e2e/playwright.config.ts one.spec.ts`.\n" +
+      "Before a push: `npm run agent:check`.",
   },
 ];
 

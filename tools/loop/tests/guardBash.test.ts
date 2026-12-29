@@ -79,7 +79,12 @@ const FORCE_DELETE = /before 2\.54\.0[\s\S]*worktrees:remove/;
 const MERGE = /not yours to merge/;
 const PIPED = /Piping a Playwright run/;
 
+const SUITE = /whole suite by hand is blocked/;
+
 const BLOCKED: [string, RegExp][] = [
+  ...["npm test", "npm t", "npm test -- tests/x.test.ts", "npm run verify", "npm --prefix d run -s loop:test", "npm run test:native", "npm run test:e2e", "git status && npm run test", "npm tst", "npm run --prefix d test"].map(
+    (cmd): [string, RegExp] => [cmd, SUITE],
+  ),
   ["git add -A", ADD],
   ["git add .", ADD],
   ["git add --all", ADD],
@@ -318,7 +323,7 @@ describe("a merge spelled through an escape, eval or a variable is still a merge
     "node --test $F && gh pr view $N --json mergeable",
     'npx jest $(git diff --name-only origin/main) && gh pr comment $N --body "tests pass, ready to merge"',
     'for f in $(git diff --name-only HEAD~1); do node --test "$f"; done; gh pr view 1 --json mergeStateStatus',
-    "npm test -- $FILES && git merge origin/main && gh pr view 1",
+    "npm run lint -- $FILES && git merge origin/main && gh pr view 1",
     "npx jest $(git diff --name-only) # check the merge path through",
     "git -c core.pager=cat log",
     "gh api repos/o/r/pulls/5/reviews",
@@ -379,7 +384,13 @@ describe("the bash guard allows correct usage", () => {
     "git commit -q -m 'x'",
     "find components -iname '*rail*'",
     "find . -maxdepth 2 -name package.json",
-    "npm test",
+    "npm run lint",
+    "npm run test:tooling",
+    "npm install test",
+    "npm view test",
+    "npm --prefix test run lint",
+    "npm run test:e2e -- --grep=foo",
+    "npm run test:native -- tests/native/a.test.tsx",
     "gh pr create --title x",
     "git checkout HEAD -- components/MenuLayout.tsx",
     "git restore --source=HEAD~1 a.ts",
@@ -421,9 +432,9 @@ describe("the bash guard allows correct usage", () => {
     "git add -- a.ts 2>&1 | tail -3",
     "npx playwright test --config tests/e2e/playwright.config.ts a.spec.ts --reporter=line",
     "npx playwright test a.spec.ts > e2e.log 2>&1; tail -5 e2e.log",
-    "npm run test:e2e || echo red",
+    "npm run test:e2e -- a.spec.ts || echo red",
     "npx playwright show-report | cat",
-    "npm run test:native | tail",
+    "npm run test:native -- a.test.tsx | tail",
     "git commit -m 'npx playwright test | grep x'",
     "gh workflow run ios.yml --ref agent/1199-device-ci",
     "gh workflow run maestro.yml --ref=agent/1206-device-ci -f force-upload-debug=true",
@@ -531,8 +542,8 @@ describe("a file that names a merge is not a script that runs one", () => {
     "bun run edit.mjs merges.md",
     "deno run edit.mjs merges.md",
     "node -pe 1 merges.md",
-    "export ENV=test; npm run test",
-    "ENV=test npm run test",
+    "export ENV=test; npm run lint",
+    "ENV=test npm run lint",
     "bash -c 'ENV=out.txt; echo hi > out.txt'",
     "bash -c 'BASH_ENV=notes.txt; cat notes.txt'",
     "BASH_ENV=out.txt; bash -c true",
@@ -1054,7 +1065,7 @@ describe("gitAt.unmerged, against a real conflict", () => {
 describe("a loop session leaves the variables session-env.mjs owns alone", () => {
   const OWNED = /session-env\.mjs owns/;
   loopOnly(OWNED, [
-    "LOOP_TURNS= npm run loop:test",
+    "LOOP_TURNS= npm run lint",
     "env LOOP_TEST_BASE=HEAD~1 node tools/loop/loop-gate.mjs --build",
     "LOOP_TEST_WORKTREE=.worktrees/agent-9; node tools/loop/loop-gate.mjs --build",
     "LOOP_TURNS=$(echo) node x.mjs",
