@@ -48,12 +48,13 @@ jobs:
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          # The checked-out commit, not the workflow_run's own ref, is what the labels name.
-          context: git
           images: ${{ env.IMAGE }}
           tags: |
             type=raw,value=${{ github.event.workflow_run.head_sha }}
-          labels: ${{ steps.versions.outputs.labels }}
+          # release.yml reads the revision; the action's default is the workflow run's own commit, not this one.
+          labels: |
+            org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha }}
+            ${{ steps.versions.outputs.labels }}
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
