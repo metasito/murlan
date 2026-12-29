@@ -1,5 +1,6 @@
 import { appendFile } from "node:fs/promises";
 import { logger } from "../shared/logger.ts";
+import { trackStep } from "../shared/usage.ts";
 import { testOnlyEnv } from "./testOnlyEnv.ts";
 import { OUTBOUND_TIMEOUT_MS } from "./outbound.ts";
 
@@ -31,8 +32,8 @@ export function mailHealth(): MailHealth {
  *
  * A `warn`/`error` log line alone is not an observer — #875 found the mail
  * secrets unset in the deployment and nobody had noticed. Every failure is
- * also counted for `/admin` (`mailHealth`); see `checkMailConfigOnBoot` below
- * for the once-at-startup half.
+ * also counted for `/admin`, by day and reason (`trackStep`) and since boot
+ * (`mailHealth`); see `checkMailConfigOnBoot` below for the once-at-startup half.
  *
  * No failure line names `to`: an address in the log stream outlives the account
  * that owned it, because nothing sweeps or deletes a log. `userId` is what a
@@ -67,6 +68,7 @@ export async function sendMail(
   const from = process.env.MAIL_FROM_ADDRESS;
   if (!apiKey || !from) {
     logger.warn({ userId }, "sendMail: RESEND_API_KEY/MAIL_FROM_ADDRESS not set, skipping send");
+    trackStep("mail.sendFailed.unconfigured", userId);
     counts.failed += 1;
     return false;
   }
@@ -82,6 +84,7 @@ export async function sendMail(
     });
     if (!res.ok) {
       logger.error({ status: res.status, userId }, "sendMail: provider rejected the send");
+      trackStep("mail.sendFailed.rejected", userId);
       counts.failed += 1;
       return false;
     }
@@ -89,6 +92,7 @@ export async function sendMail(
     return true;
   } catch (err) {
     logger.error({ err, userId }, "sendMail: send failed");
+    trackStep("mail.sendFailed.network_error", userId);
     counts.failed += 1;
     return false;
   }

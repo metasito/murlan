@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
 import { sweepRetention, deleteInBatches } from "../../server/game/retention.ts";
 import { CLIENT_ERROR_RETENTION_DAYS } from "../../server/http/clientErrors.ts";
+import { USAGE_RETENTION_DAYS } from "../../server/shared/usage.ts";
 import { BUG_REPORT_RETENTION_DAYS } from "../../server/http/bugReports.ts";
 import { PLAYER_REPORT_RETENTION_DAYS } from "../../server/store/playerReports.ts";
 import { db } from "../../server/store/db.ts";
@@ -70,7 +71,7 @@ describe("retention sweep batches", { skip: hasDatabase() ? false : skipMessage(
     assert.equal(await count("retention.capped"), 0);
   });
 
-  test("aged client errors, bug reports and player reports are pruned by the sweep, and fresh ones stay", async () => {
+  test("aged client errors, usage counts, bug reports and player reports are pruned by the sweep, and fresh ones stay", async () => {
     const [{ id: reporter }] = await server.query<{ id: string }>(
       `INSERT INTO users (username, password, friend_code) VALUES ('retention_reporter', 'x', 'RETBUG') RETURNING id`
     );
@@ -87,11 +88,16 @@ describe("retention sweep batches", { skip: hasDatabase() ? false : skipMessage(
       [reporter]
     );
 
+    await server.query(
+      `INSERT INTO usage_daily VALUES (${aged(USAGE_RETENTION_DAYS)}, 'retention-aged', 1, 1), (now(), 'retention-fresh', 1, 1)`
+    );
+
     await sweepRetention();
 
     const left = async (table: string, column: string) =>
       (await server.query<{ v: string }>(`SELECT ${column} AS v FROM ${table} WHERE ${column} LIKE 'retention-%'`)).map((r) => r.v);
     assert.deepEqual(await left("client_errors", "message"), ["retention-fresh"]);
+    assert.deepEqual(await left("usage_daily", "name"), ["retention-fresh"]);
     assert.deepEqual(await left("bug_reports", "description"), ["retention-fresh"]);
     assert.deepEqual(await left("player_reports", "reported_username"), ["retention-fresh"]);
   });
@@ -107,8 +113,8 @@ describe("retention sweep batches", { skip: hasDatabase() ? false : skipMessage(
     assert.deepEqual(
       error.mock.calls.map((c) => (c.arguments[0] as unknown as { table: string }).table).sort(),
       [
-        "active_games", "auth_tokens", "bug_reports", "client_errors",
-        "player_reports", "rooms", "round_replays", "session", "socket_ticket_nonces",
+        "active_games", "auth_tokens", "bug_reports", "client_errors", "error_groups",
+        "player_reports", "rooms", "round_replays", "session", "socket_ticket_nonces", "usage_daily",
       ]
     );
   });

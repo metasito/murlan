@@ -277,6 +277,11 @@ along as a reset key only. The next-round vote is told the same way (`voteDeadli
   by hand (id and name both out of `seats`) and drops replays nobody
   is left to open. The blank name is deliberate: the row carries no wording, and the
   client renders its own localized label.
+- **`usage_daily`** (`server/shared/usage.ts`) and **`error_groups`** (`server/http/serverErrors.ts`)
+  feed `/admin` alone and name no account: totals per step and UTC day, and one row per cause of a
+  server error. Both are added up in memory and upserted every 10 s (`telemetryTally`), a failed
+  write being kept for the next. Neither turns `synchronous_commit` off: at one commit per 10 s an
+  instance there is nothing to gain.
 - **`user_ratings`**: one row per player per season, primary key `(user_id, season)`.
   The season is `YYYY-MM` **derived from the clock**, never written by a scheduled job:
   a reset that has to run on a host that sleeps is a reset that eventually does not.

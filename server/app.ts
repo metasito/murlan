@@ -13,6 +13,7 @@ import { markBooted, mountHealth } from "./http/health.ts";
 import { setupSocket } from "./socket/socket.ts";
 import { ownershipConnected } from "./game/gameOwnership.ts";
 import { errorHandler } from "./http/errorHandler.ts";
+import { installServerErrorRecorder } from "./http/serverErrors.ts";
 import { mountApi } from "./http/routes/index.ts";
 import { connectRateLimits } from "./http/rateLimit.ts";
 import { ensureSchema } from "./store/schemaDdl.ts";
@@ -234,6 +235,7 @@ export interface CreatedApp {
 export async function createApp(): Promise<CreatedApp> {
   openDatabase();
   connectRateLimits();
+  installServerErrorRecorder();
   const app = express();
 
   // The hop count is the host's (deploy/runtime.json). Without this the secure

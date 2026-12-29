@@ -37,6 +37,7 @@ test("server/game reaches socket/ and http/ only through these edges", () => {
     "retention.ts -> http/bugReports.ts",
     "retention.ts -> http/clientErrors.ts",
     "retention.ts -> http/clock.ts",
+    "retention.ts -> http/serverErrors.ts",
     "retention.ts -> socket/ticket.ts",
     "roundOver.ts -> http/clock.ts",
     "roundResults.ts -> http/clock.ts",

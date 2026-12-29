@@ -14,6 +14,7 @@ import type { Session, SessionData } from "express-session";
 import { userStore } from "../store/userStore.ts";
 import { logger } from "../shared/logger.ts";
 import { track } from "../shared/inFlight.ts";
+import { trackStep } from "../shared/usage.ts";
 import { redeemSocketTicket, verifySocketTicket } from "./ticket.ts";
 import { isAllowedOrigin } from "../http/cors.ts";
 import { admitSocket, socketAuthenticated } from "./connectionCaps.ts";
@@ -223,6 +224,7 @@ export function setupSocket(httpServer: HttpServer, sessionMiddleware: RequestHa
     // Before the first `await`, like every listener below: a send addressed to
     // this account between here and the end of the handler must find it.
     void socket.join(userRoom(userId));
+    trackStep("lobby.entered", userId);
     if (replacedSocketId && replacedSocketId !== socket.id) {
       evictReplacedSession(io, rt, userId, replacedSocketId, socket);
     }

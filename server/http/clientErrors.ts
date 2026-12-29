@@ -53,7 +53,7 @@ export function topFrame(stack: string | undefined): string {
  * line:col both change on every deploy, so they're collapsed to one
  * placeholder rather than left to fingerprint every redeploy as a new crash.
  */
-function normalizeForFingerprint(text: string): string {
+export function normalizeForFingerprint(text: string): string {
   return text.replace(/[a-f0-9]{6,}/gi, "#").replace(/\d+/g, "#");
 }
 

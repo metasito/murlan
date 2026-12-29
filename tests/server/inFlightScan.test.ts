@@ -44,6 +44,7 @@ const DETACHED: Record<string, { n: number; why: string }> = {
   "server/index.ts: void shutdown(\"SIGINT\", { io, server, tables: rt": { n: 1, why: "the process entry: boot, and the signal handlers that start shutdown" },
   "server/index.ts: void shutdown(\"SIGTERM\", { io, server, tables: r": { n: 1, why: "the process entry: boot, and the signal handlers that start shutdown" },
   "server/shared/telemetryBatch.ts: flushing = run": { n: 1, why: "flushTelemetry() awaits the batch in flight, and stop() and shutdown call it" },
+  "server/shared/telemetryBatch.ts: void flush()": { n: 1, why: "flushTelemetry() awaits every flush of a tally before it, and stop() and shutdown call it" },
   "server/shared/telemetryBatch.ts: void flush(false)": { n: 1, why: "flushTelemetry() awaits the batch in flight, and stop() and shutdown call it" },
   "server/shared/telemetryBatch.ts: void flush(true)": { n: 1, why: "flushTelemetry() awaits the batch in flight, and stop() and shutdown call it" },
   "server/shared/telemetryBatch.ts: void run.finally(() => { if (flushing === run) f": { n: 1, why: "flushTelemetry() awaits the batch in flight, and stop() and shutdown call it" },

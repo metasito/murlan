@@ -14,6 +14,7 @@ import { userStore, UsernameTakenError } from "../../store/userStore.ts";
 import { savePushToken } from "../../socket/push.ts";
 import { evictUser } from "../../socket/socketRegistry.ts";
 import { friendships } from "../../socket/friendships.ts";
+import { trackStep } from "../../shared/usage.ts";
 import { payload } from "../../shared/payload.ts";
 import { track } from "../../shared/inFlight.ts";
 
@@ -116,7 +117,8 @@ export function mountAccount(app: Express): void {
   });
 
   onSignedIn(app, "POST /api/users/me/tutorial-seen", async (_req, res, userId) => {
-    await userStore.markTutorialSeen(userId);
+    // The endpoint is also a second device's catch-up write, which is no second start.
+    if (await userStore.markTutorialSeen(userId)) trackStep("tutorial.started", userId);
     res.json({ ok: true });
   });
 

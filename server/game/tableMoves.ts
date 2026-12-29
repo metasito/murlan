@@ -1,6 +1,7 @@
 import type { TableRuntime } from "./tableRuntime.ts";
 import { OK, refuse, type Outcome, type Refusal } from "../shared/refusal.ts";
 import { logger } from "../shared/logger.ts";
+import { trackStep } from "../shared/usage.ts";
 import type { OnlineGameState } from "./gameRoom.ts";
 import { publishState, serveState } from "./gamePersistence.ts";
 import { handleRoundOver } from "./roundOver.ts";
@@ -84,6 +85,9 @@ export function commitMove(rt: TableRuntime, game: OnlineGameState, applied: Aut
   }
   if (move.kind === "play" || move.kind === "pass") {
     appendReplayMove(game, move.seat, move.kind === "play" ? move.combo : null, prev, next);
+  }
+  if (prev.openingCard !== null && next.openingCard === null) {
+    for (const userId of Object.values(game.playerMap)) trackStep("game.firstMoveMade", userId);
   }
   game.gameState = next;
   if (next.roundOver) {

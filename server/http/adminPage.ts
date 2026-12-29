@@ -9,6 +9,9 @@ import { WINDOW_DAYS } from "./admin.ts";
 import { CLIENT_ERROR_RETENTION_DAYS, ERROR_GROUP_WINDOW_DAYS } from "./clientErrors.ts";
 import { BUG_REPORT_RETENTION_DAYS } from "./bugReports.ts";
 import { PLAYER_REPORT_RETENTION_DAYS } from "../store/playerReports.ts";
+import { ERROR_GROUP_RETENTION_DAYS } from "./serverErrors.ts";
+import { USAGE_RETENTION_DAYS } from "../shared/usage.ts";
+import type { UsageName } from "../../shared/usage.ts";
 import { escapeHtml } from "./escapeHtml.ts";
 
 function table(headers: string[], rows: (string | number)[][]): string {
@@ -20,8 +23,114 @@ function table(headers: string[], rows: (string | number)[][]): string {
   return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
-function panel(number: number, question: string, content: string): string {
-  return `<section><h2>${number}. ${escapeHtml(question)}</h2>${content}</section>`;
+function panel(question: string, content: string): string {
+  return `<section><h2>${escapeHtml(question)}</h2>${content}</section>`;
+}
+
+function ago(from: string, to: string): string {
+  const minutes = Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 60_000));
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 48 * 60) return `${Math.round(minutes / 60)} h ago`;
+  return `${Math.round(minutes / 1_440)} days ago`;
+}
+
+function serverErrorsPanel({ serverErrors, generatedAt }: AdminSnapshot): string {
+  return panel(
+    "Server errors",
+    `<div class="worded">` + table(
+      ["Problem", "Cause", "Where", "On its latest day", "In all", "Last seen", "First seen"],
+      serverErrors.map((g) => [g.message, g.cause, g.location, g.dayCount, g.count, ago(g.lastSeen, generatedAt), ago(g.firstSeen, generatedAt)])
+    ) + `</div>` +
+      serverErrors
+        .map((g) => `<details><summary>${escapeHtml(g.message)}</summary><pre>${escapeHtml(g.sample)}</pre></details>`)
+        .join("") +
+      `<p class="meta">One row per cause. What happened within the last hour comes first, then the ` +
+      `latest day's most frequent. Open a line above for its latest example. A crash that stopped the ` +
+      `server at once is only in the server log. Kept ${ERROR_GROUP_RETENTION_DAYS} days after an ` +
+      `error was last seen.</p>`
+  );
+}
+
+/** The steps every session passes in this order, so a fall between two is people lost. */
+const FUNNEL = [
+  ["lobby.entered", "Opened the lobby"],
+  ["room.joined", "Took a seat"],
+  ["game.firstMoveMade", "Match began"],
+] as const satisfies [UsageName, string][];
+
+const MAIL_FAILURES = [
+  ["mail.sendFailed.unconfigured", "Not configured"],
+  ["mail.sendFailed.rejected", "Rejected by provider"],
+  ["mail.sendFailed.network_error", "Could not connect"],
+] as const satisfies [UsageName, string][];
+
+const share = (part: number, whole: number) => (whole === 0 ? "—" : `${Math.round((100 * part) / whole)}%`);
+const lost = (from: number, to: number) => share(Math.max(0, from - to), from);
+
+type Totals = (name: UsageName) => { count: number; players: number };
+
+/** What `rows` add up to, per step. */
+function totalsOf(rows: AdminSnapshot["usage"]): Totals {
+  return (name) =>
+    rows
+      .filter((row) => row.name === name)
+      .reduce((sum, row) => ({ count: sum.count + row.count, players: sum.players + row.players }), { count: 0, players: 0 });
+}
+
+/** One entry per day that has rows, newest first. */
+function usageDays(usage: AdminSnapshot["usage"]): [string, Totals][] {
+  return [...Map.groupBy(usage, (row) => row.day)].map(([day, rows]) => [day, totalsOf(rows)]);
+}
+
+function funnelPanel({ usage }: AdminSnapshot): string {
+  const all = totalsOf(usage);
+  const played = (of: Totals) => of("game.firstMoveMade").players;
+  const losses = (of: Totals) => FUNNEL.slice(1).map(([name], i) => lost(of(FUNNEL[i]![0]).players, of(name).players));
+  const lossesOverall = ["", ...losses(all)];
+  return panel(
+    "Where people drop out",
+    table(
+      [`Step, last ${WINDOW_DAYS} days`, "Players", "Times", "Lost since the step above"],
+      FUNNEL.map(([name, label], i) => [label, all(name).players, all(name).count, lossesOverall[i]!])
+    ) +
+      `<p>${all("game.abandoned").players} left a round they were still playing ` +
+      `(${share(all("game.abandoned").players, played(all))} of those whose match began). ` +
+      `${all("tutorial.started").players} started the tutorial for the first time.</p>` +
+      table(
+        ["Day", "Tutorial", "Lobby", "Seat", "Lost", "Match began", "Lost", "Left mid-round", "Share"],
+        usageDays(usage).map(([day, of]) => {
+          const [noSeat, noMatch] = losses(of);
+          return [
+            day, of("tutorial.started").players, of("lobby.entered").players,
+            of("room.joined").players, noSeat!, played(of), noMatch!,
+            of("game.abandoned").players, share(of("game.abandoned").players, played(of)),
+          ];
+        })
+      ) +
+      `<p class="meta">Players are counted once a day per step (UTC), so the ${WINDOW_DAYS}-day figures add up ` +
+      `days: someone here on ten days counts ten times. A server restart, or moving to another server, ` +
+      `counts a player again that day. Kept ${USAGE_RETENTION_DAYS} days.</p>`
+  );
+}
+
+function mailPanel({ mail, usage }: AdminSnapshot): string {
+  const counts = (of: Totals) => MAIL_FAILURES.map(([name]) => of(name).count);
+  return panel(
+    "Mail health",
+    table(
+      ["Configured", "Attempted", "Succeeded", "Failed"],
+      [[mail.configured ? "yes" : "no", mail.attempted, mail.succeeded, mail.failed]]
+    ) +
+      `<p class="meta">Since this process last started. "no" means verification and ` +
+      `password-reset mail is silently a no-op.</p>` +
+      table(
+        ["Failed sends", ...MAIL_FAILURES.map(([, label]) => label)],
+        [
+          [`Last ${WINDOW_DAYS} days`, ...counts(totalsOf(usage))],
+          ...usageDays(usage).map(([day, of]) => [day, ...counts(of)]).filter(([, ...n]) => n.some((c) => c !== 0)),
+        ]
+      )
+  );
 }
 
 /** Dense and legible, and nothing more — no fonts, no colours, no framework. */
@@ -32,19 +141,20 @@ const CSS = `
   table { border-collapse: collapse; }
   th, td { border: 1px solid #999; padding: .15rem .5rem; text-align: right; }
   th:first-child, td:first-child { text-align: left; }
+  .worded :is(th, td):nth-child(-n+3) { text-align: left; }
   .empty { color: #666; }
   .meta { color: #666; }
 `;
 
 export function renderAdminPage(snapshot: AdminSnapshot): string {
   const panels = [
+    serverErrorsPanel(snapshot),
+    funnelPanel(snapshot),
     panel(
-      1,
       "Signups over time",
       table(["Day", "Signups"], snapshot.signups.map((s) => [s.day, s.n]))
     ),
     panel(
-      2,
       "Played today / this week",
       table(
         ["Window", "Distinct players"],
@@ -56,7 +166,6 @@ export function renderAdminPage(snapshot: AdminSnapshot): string {
       )
     ),
     panel(
-      3,
       "Retention cohorts",
       table(
         ["Week joined", "Joined", "Ever played"],
@@ -64,18 +173,15 @@ export function renderAdminPage(snapshot: AdminSnapshot): string {
       )
     ),
     panel(
-      4,
       "Around but not playing",
       `<p>${snapshot.aroundNotPlaying} seen in the last 7 days with no finished match in that time.</p>`
     ),
     panel(
-      5,
       "Ladder health",
       table(["Rating", "Players"], snapshot.ratings.map((r) => [r.bucket, r.n])) +
         `<p class="meta">${snapshot.provisionalPlayers} still provisional.</p>`
     ),
     panel(
-      6,
       "Match balance",
       table(
         ["Players", "Matches", "Avg points"],
@@ -84,13 +190,11 @@ export function renderAdminPage(snapshot: AdminSnapshot): string {
         table(["Placement", "Times"], snapshot.placements.map((p) => [p.placement, p.n]))
     ),
     panel(
-      7,
       "Started but never finished",
       table(["Room status", "Rooms"], snapshot.unfinished.map((u) => [u.status, u.n])) +
         `<p>${snapshot.staleGames} game(s) saved but untouched for over a day.</p>`
     ),
     panel(
-      8,
       "Client crashes",
       `<p>${snapshot.crashesThisWeek} reported in the last 7 days.</p>` +
         table(
@@ -101,23 +205,8 @@ export function renderAdminPage(snapshot: AdminSnapshot): string {
         `over the last ${ERROR_GROUP_WINDOW_DAYS} days; reports are kept ` +
         `${CLIENT_ERROR_RETENTION_DAYS} days.</p>`
     ),
+    mailPanel(snapshot),
     panel(
-      9,
-      "Mail health",
-      table(
-        ["Configured", "Attempted", "Succeeded", "Failed"],
-        [[
-          snapshot.mail.configured ? "yes" : "no",
-          snapshot.mail.attempted,
-          snapshot.mail.succeeded,
-          snapshot.mail.failed,
-        ]]
-      ) +
-        `<p class="meta">Since this process last started. "no" means verification and ` +
-        `password-reset mail is silently a no-op.</p>`
-    ),
-    panel(
-      10,
       "Bug reports",
       table(
         ["When", "Who", "What they said", "Where", "Build"],
@@ -127,7 +216,6 @@ export function renderAdminPage(snapshot: AdminSnapshot): string {
         `${BUG_REPORT_RETENTION_DAYS} days. No game state is collected.</p>`
     ),
     panel(
-      11,
       "Player reports",
       table(
         ["When", "Reporter", "Reported", "Reason", "Their words"],

@@ -1,10 +1,11 @@
 import { sql } from "drizzle-orm";
-import { pgTable, pgSequence, text, uuid, varchar, timestamp, integer, bigint, boolean, pgEnum, jsonb, index, uniqueIndex, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, pgSequence, text, uuid, varchar, timestamp, date, integer, bigint, boolean, pgEnum, jsonb, index, uniqueIndex, primaryKey } from "drizzle-orm/pg-core";
 import { ROOM_CODE_LENGTH } from "./roomCode.ts";
 import type { LastMove } from "../lib/game/gameEngine.ts";
 import type { PersistedEnvelope, StoredMoveLog } from "./persistedEnvelope.ts";
 import type { ReplaySeat } from "../lib/game/replay.ts";
 import type { PlayerReportReason } from "./httpSchemas.ts";
+import type { UsageName } from "./usage.ts";
 
 /** Time-ordered, so the id discloses when its row was made: never on `users`, `rooms` or `friends`. */
 const uuidv7 = sql`uuidv7()`;
@@ -254,6 +255,32 @@ export const clientErrors = pgTable("client_errors", {
   index("client_errors_occurred_idx").on(t.occurredAt),
   index("client_errors_user_id_idx").on(t.userId),
 ]);
+
+/**
+ * How many times a step was taken each UTC day, and by how many different players
+ * (`server/shared/usage.ts`). Counts only: nothing here names or could name an account.
+ */
+export const usageDaily = pgTable("usage_daily", {
+  day: date("day").notNull(),
+  name: text("name").$type<UsageName>().notNull(),
+  count: integer("count").notNull(),
+  players: integer("players").notNull(),
+}, (t) => [primaryKey({ columns: [t.day, t.name] })]);
+
+/** Server log lines at `error` or above, one row per cause (`server/http/serverErrors.ts`). Names no account. */
+export const errorGroups = pgTable("error_groups", {
+  fingerprint: text("fingerprint").primaryKey(),
+  message: text("message").notNull(),
+  cause: text("cause").notNull(),
+  location: text("location").notNull(),
+  count: integer("count").notNull(),
+  /** Of `count`, those on the UTC day of `last_seen`. */
+  dayCount: integer("day_count").notNull(),
+  firstSeen: timestamp("first_seen").notNull(),
+  lastSeen: timestamp("last_seen").notNull(),
+  /** The latest line of the group, redacted. */
+  sample: text("sample").notNull(),
+});
 
 /**
  * What a player says is wrong, in their own words, plus the context they would

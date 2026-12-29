@@ -67,9 +67,18 @@ in, so these reports are linked to your account. The in-app "report a bug" form 
 you type plus the screen you were on, your app version, platform, and language — no error message
 and no stack trace. Both are kept for 90 days, then deleted automatically.
 
-**No usage tracking.** The server keeps no record of how you use the app beyond what this page
-lists. We use no third-party analytics or tracking — no Google Analytics, no Sentry, no
+**Usage counts.** The server counts how many times each of a few steps happens in a day, and how
+many different players took it: starting the tutorial, reaching the lobby, taking a seat, a match
+beginning, leaving a round part-way, an email failing to send. Only the totals are stored, never
+who was in them, so nothing in them can be traced to you. To count a player once a day, the server
+holds in its memory which accounts it has counted, and discards that when it counts the first step
+of the next day or restarts. The totals are deleted after 90 days. We use no third-party analytics or tracking — no Google Analytics, no Sentry, no
 advertising SDKs of any kind.
+
+**Server error records.** When something fails on our server, we store what failed, where in our
+code, how often, and one example. Account numbers, email addresses, network addresses and text
+quoted from a request are removed automatically before it is stored, and it is not linked to your
+account. A record is deleted 30 days after the error last happened.
 
 **Session cookie.** Signing in sets a session cookie so the server knows it's still you between
 requests. It is cleared when you sign out, when you delete your account, and in any case 30 days
@@ -147,6 +156,9 @@ name are erased from the replay — other players see an unnamed seat — and th
 until the replay expires 14 days after the round. A replay with no remaining players is deleted
 outright.
 
+Usage counts and server error records are not removed by deleting your account, because neither
+says whose account was involved.
+
 You can download a copy of your data at any time, while signed in, from Settings → "Download my
 data": a file holding your account details (never your password), friends and invites, any room
 you host and your seats, stats, ratings, achievements, match history, the replays you played in,
@@ -169,7 +181,7 @@ Area, the United Kingdom and places with similar law, the legal grounds are:
   achievements.
 - **Your consent:** push notifications. Withdraw it at any time in your device's settings.
 - **Our legitimate interest in a service that works and is not abused:** crash and bug reports,
-  server logs, rate limiting, blocks, player reports and backups.
+  usage counts, server error records, server logs, rate limiting, blocks, player reports and backups.
 
 You may ask to see, correct, delete or receive a copy of your data, to restrict or object to how it
 is used, and to withdraw consent. Deleting your account and downloading your data are in Settings;
@@ -206,6 +218,8 @@ it.
 | Game messages passed between our servers | Only while the service runs on more than one server: about the newest 24,000 per server are kept, older ones dropped as new ones arrive; all are deleted within 2 minutes of that server stopping |
 | Replays | 14 days after the round |
 | Crash reports, bug reports | 90 days, or until you delete your account |
+| Usage counts | 90 days. Totals only, not linked to an account |
+| Server error records | 30 days after the error last happened. Not linked to an account |
 | Blocks | Until the block is lifted, or either account is deleted |
 | Player reports | 90 days, or until the account that made the report is deleted; a report about an account deleted since stays its 90 days |
 | Rate-limit counts | Each is kept twice, against your IP address, email address, username, account or a pair of these: in the store our servers share, until its window ends, 24 hours at most, under a keyed hash of that value and never the value itself; and in that server's own memory, for up to twice its window, 48 hours at most, under the value itself |

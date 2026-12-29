@@ -1,6 +1,7 @@
 import type { TableRuntime } from "./tableRuntime.ts";
 import { emitVoteState } from "./tableBroadcasts.ts";
 import { logger } from "../shared/logger.ts";
+import { trackStep } from "../shared/usage.ts";
 import { activeGames, seatName } from "./gameRoom.ts";
 import { seatOfUser } from "./onlineGameLogic.ts";
 import { vacate } from "./seatLedger.ts";
@@ -227,7 +228,7 @@ export async function vacateSeat(rt: TableRuntime, roomId: string, userId: strin
   if (seat === null) return;
   const username = seatName(game, seat);
 
-  vacate(game, seat, { midHand: !game.gameState.roundOver });
+  if (vacate(game, seat, { midHand: !game.gameState.roundOver }).abandoned) trackStep("game.abandoned", userId);
   clearAfkTimer(roomId, userId);
 
   const remaining = Object.keys(game.playerMap).length;

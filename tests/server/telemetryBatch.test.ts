@@ -4,6 +4,7 @@ import { test, beforeEach, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { openDatabase, pool } from "../../server/store/db.ts";
 import { recordClientError } from "../../server/http/clientErrors.ts";
+import { trackStep } from "../../server/shared/usage.ts";
 import { flushTelemetry, telemetryRowsDropped } from "../../server/shared/telemetryBatch.ts";
 import { logger } from "../../server/shared/logger.ts";
 import { register } from "@prometheus-io/client";
@@ -230,5 +231,43 @@ test("rows the join drops, for an account deleted since they were queued, are co
   report(null);
   await flushTelemetry();
 
+  assert.equal(telemetryRowsDropped() - before, 1);
+});
+
+test("a tally that could not be written is added to and written later, none of it lost", async (t) => {
+  t.mock.method(logger, "error", () => undefined);
+  let down = true;
+  const calls = captured(t, async () => {
+    if (down) throw new Error("connection terminated");
+    return { rows: [] };
+  });
+  const before = telemetryRowsDropped();
+
+  trackStep("lobby.entered", "tally-a");
+  trackStep("lobby.entered", "tally-a");
+  await assert.doesNotReject(flushTelemetry());
+  down = false;
+  trackStep("lobby.entered", "tally-b");
+  trackStep("room.joined", "tally-b");
+  await flushTelemetry();
+
+  const [, names, counts, players] = calls.at(-1)!.values;
+  assert.deepEqual([names, counts, players], [["lobby.entered", "room.joined"], [3, 1], [2, 1]]);
+  assert.equal(telemetryRowsDropped() - before, 0);
+  const wrote = calls.length;
+  await flushTelemetry();
+  assert.equal(calls.length, wrote, "a written tally was written again");
+});
+
+test("a tally Postgres refuses for its data is dropped and counted, not kept to fail every later one", async (t) => {
+  t.mock.method(logger, "error", () => undefined);
+  const calls = captured(t, async () => {
+    throw Object.assign(new Error("integer out of range"), { code: "22003" });
+  });
+  const before = telemetryRowsDropped();
+  trackStep("game.abandoned", "tally-c");
+  await flushTelemetry();
+  await flushTelemetry();
+  assert.equal(calls.length, 1);
   assert.equal(telemetryRowsDropped() - before, 1);
 });

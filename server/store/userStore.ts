@@ -202,11 +202,15 @@ export const userStore = {
     return recordLastSeen(userId, at, since);
   },
 
-  /** First time only: the answer is "has it ever been offered", so the first date is the true one. */
-  async markTutorialSeen(userId: string): Promise<void> {
-    await db()
+  /**
+   * First time only: the answer is "has it ever been offered", so the first date is the true one.
+   * True when this was that time.
+   */
+  async markTutorialSeen(userId: string): Promise<boolean> {
+    const { rowCount } = await db()
       .update(users)
       .set({ tutorialSeenAt: new Date(now()) })
       .where(and(eq(users.id, userId), isNull(users.tutorialSeenAt)));
+    return rowCount === 1;
   },
 };
