@@ -346,7 +346,7 @@ The server refuses to boot without these (`server/http/bootEnv.ts`):
 refuses outside). Resize the store before raising it (§ Key-value store memory).
 
 `MURLAN_ARGON2_MAX_WAITING` moves how many password derivations may wait (two run at
-once; default 16, range 0–1,024, boot refuses else). Past the bound, auth sheds at once
+once, one on a single core; default 16, range 0–1,024, boot refuses else). Past the bound, auth sheds at once
 with 429 + `Retry-After`, spending no rate-limit budget. Raising it is the rollback if
 real logins shed (`argon2_shed_total`); each waiter holds its request open.
 

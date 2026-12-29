@@ -573,6 +573,17 @@ describe("the sweep for tables nobody holds", () => {
     assert.equal(await stranded(["besi"], [], refuse("TABLE_UNREACHABLE")), true, "the resume was refused");
   });
 
+  test("a table whose dead owner is still being waited out does not hold up the next", { timeout: 5_000 }, async (t) => {
+    const { rt, routed } = useCluster(t, [["r1", duelRow()], ["r2", duelRow()]], ["besi"]);
+    const secondAsked = Promise.withResolvers<void>();
+    routed.mock.mockImplementation(async (action) => {
+      if (action.roomId === "r2") secondAsked.resolve();
+      await secondAsked.promise;
+      return { ok: true };
+    });
+    assert.equal(await resumeOrphanedTables(rt), true);
+  });
+
   test("goes through every table, not only the first", async (t) => {
     const routed = await sweep(
       useCluster(
