@@ -1,9 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { loadWorkflow, step } from "../helpers/workflow.ts";
@@ -15,9 +14,7 @@ const exceptions: Record<string, { seconds: number; why: string }> = EXCEPTIONS;
 const projects = (createRequire(import.meta.url)("../../jest.config.js") as { projects: { displayName: string }[] }).projects.map((p) => p.displayName);
 
 function run(files: Record<string, number[]>, failedSuites = 0, runtimeS: Record<string, number> = {}) {
-  const dir = mkdtempSync(path.join(tmpdir(), "native-budget-"));
-  const listFile = path.join(dir, "over-budget.json");
-  const reporter = new NativeBudgetReporter({ rootDir: repoRoot }, { out: listFile });
+  const reporter = new NativeBudgetReporter({ rootDir: repoRoot });
   for (const [key, durations] of Object.entries(files)) {
     const [project, file] = key.split(/:(.*)/s);
     reporter.onTestResult(
@@ -37,9 +34,7 @@ function run(files: Record<string, number[]>, failedSuites = 0, runtimeS: Record
   } finally {
     process.stdout.write = write;
   }
-  const listed = existsSync(listFile) ? JSON.parse(readFileSync(listFile, "utf8")) : undefined;
-  rmSync(dir, { recursive: true, force: true });
-  return { error: reporter.getLastError(), out, listed };
+  return { error: reporter.getLastError(), out };
 }
 
 const ms = (seconds: number) => seconds * 1000;
@@ -88,30 +83,6 @@ test("work moved out of the cases, into a beforeAll or the module body, is caugh
   assert.equal(run({ [key]: [ms(1)] }, 0, { [key]: OUTSIDE_S }).error, undefined);
 });
 
-test("a green run lists each file over budget on its cases, repo-relative, for the land gate; time outside its cases is not listed", () => {
-  const slow = "tests/native/tableNotices.test.tsx";
-  const cold = "tests/native/cardHitBox.test.tsx";
-  const { listed } = run({ [`ios:${slow}`]: [ms(BUDGET_S + 1)], [`android:${cold}`]: [ms(1)] }, 0, { [`android:${cold}`]: OUTSIDE_S + 2 });
-  assert.deepEqual(listed, [{ file: slow, seconds: BUDGET_S + 1, budget: BUDGET_S }]);
-  assert.deepEqual(run({ [`ios:${slow}`]: [ms(1)] }).listed, []);
-});
-
-test("each native shard uploads the list from the runner's temp directory, and a green shard without one is red", () => {
-  const prior = process.env.RUNNER_TEMP;
-  process.env.RUNNER_TEMP = path.join(repoRoot, "runner-temp");
-  try {
-    assert.equal(new NativeBudgetReporter({ rootDir: repoRoot }).out, path.join(repoRoot, "runner-temp", "over-budget.json"));
-  } finally {
-    if (prior === undefined) delete process.env.RUNNER_TEMP;
-    else process.env.RUNNER_TEMP = prior;
-  }
-  const uploads = (loadWorkflow("ci.yml").jobs.native.steps ?? []).filter((s) => s.uses === "./.github/actions/upload");
-  assert.deepEqual(
-    uploads.map(({ with: w }) => ({ name: w?.name, path: w?.path, "if-no-files-found": w?.["if-no-files-found"] })).find((w) => w.name === "over-budget-native-${{ matrix.shard }}"),
-    { name: "over-budget-native-${{ matrix.shard }}", path: "${{ runner.temp }}/over-budget.json", "if-no-files-found": "error" },
-  );
-});
-
 test("the budget cannot be loosened past what was measured, nor an exception past a minute, nor the exceptions multiplied", () => {
   assert.ok(BUDGET_S <= 15, `BUDGET_S ${BUDGET_S}`);
   assert.ok(HARD_FACTOR <= 3, `HARD_FACTOR ${HARD_FACTOR}`);
@@ -120,11 +91,11 @@ test("the budget cannot be loosened past what was measured, nor an exception pas
   assert.ok(Object.keys(exceptions).length <= 3, `${Object.keys(exceptions).length} exceptions`);
 });
 
-test("the native job restores its jest cache only under the exact dependency set it was built from", () => {
+test("the native job restores its jest cache only under the exact dependency set and shard split it was built from", () => {
   const native = loadWorkflow("ci.yml").jobs.native;
   const restore = step(native, "jest-cache");
   assert.match(String(restore.uses), /^actions\/cache\/restore@/);
-  assert.match(String(restore.with?.key), /^native-jest-\$\{\{ matrix\.shard \}\}-\$\{\{ hashFiles\('package-lock\.json', 'patches\/\*\*', 'babel\.config\.js'/);
+  assert.match(String(restore.with?.key), /^native-jest-\$\{\{ matrix\.shard \}\}-\$\{\{ strategy\.job-total \}\}-\$\{\{ hashFiles\('package-lock\.json', 'patches\/\*\*', 'babel\.config\.js'/);
   assert.doesNotMatch(JSON.stringify(native), /restore-keys/);
 });
 

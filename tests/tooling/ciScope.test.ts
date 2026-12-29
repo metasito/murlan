@@ -221,7 +221,7 @@ describe("every job the scope gates reads its own key of JOBS", () => {
     ["verify gated on the app alone", (w) => w.replace("fromJSON(needs.scope.outputs.jobs)['verify']", "needs.scope.outputs.app == 'true'"), /^verify: if: is "needs\.scope\.outputs\.app == 'true'"/],
     ["browser reading lint's key", (w) => w.replace("fromJSON(needs.scope.outputs.jobs)['browser']", "fromJSON(needs.scope.outputs.jobs)['lint']"), /^browser: if: is/],
     ["build always running", (w) => w.replace("fromJSON(needs.scope.outputs.jobs)['build']", "always()"), /^build: if: is "always\(\)"/],
-    ["a job JOBS does not hold", (w) => w.replace("needs: [native, browser]\n    if: ${{ !cancelled() && github.event_name == 'pull_request' }}", "needs: [native, browser]\n    if: fromJSON(needs.scope.outputs.jobs)['timing-budget']"), /timing-budget reads the scope's jobs, but JOBS has no timing-budget/],
+    ["a job JOBS does not hold", (w) => w.replace("\n    if: always()\n", "\n    if: fromJSON(needs.scope.outputs.jobs)['ci-gate']\n"), /ci-gate reads the scope's jobs, but JOBS has no ci-gate/],
   ];
   for (const [name, mutate, want] of plants) {
     test(`planted: ${name} is caught`, () => {

@@ -11,7 +11,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
 import { prSpec } from "../../tests/e2e/tiers.mjs";
-import { RETRY_WAITS_S } from "./budget-gate.mjs";
 import { matcher } from "./codeowners.mjs";
 import { JOBS, scopeOf } from "./scopeOf.mjs";
 
@@ -21,9 +20,11 @@ export const ARTIFACT_PREFIX = "test-results-";
 export const QUARANTINE_CAP = 5;
 export const QUARANTINE_DAYS = 14;
 const DAY = 86_400_000;
+/** Storage answers a burst of downloads with `503 Egress is over the account limit` (run 37784854605). */
+const RETRY_WAITS_S = [5, 10, 20];
 
 /** The jobs CI gate needs that run no test suite; any other need is a test job, judged or red. */
-export const NON_TEST_JOBS = ["scope", "secrets", "lint", "android-build", "ios-build", "browser-report", "build", "timing-budget"];
+export const NON_TEST_JOBS = ["scope", "secrets", "lint", "android-build", "ios-build", "browser-report", "build"];
 
 /**
  * Every suite a pull request's run executes, the jobs that run it and the files it must have heard

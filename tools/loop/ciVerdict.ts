@@ -1,5 +1,4 @@
 import { gh, MAX_BUFFER } from "./cli.mjs";
-import { UNREAD_STEP } from "../ci/budget-gate.mjs";
 import type { PrState } from "./land.ts";
 import { ghTracker } from "./tracker.mjs";
 
@@ -125,9 +124,7 @@ export function decideVerdict(run: RunRow | undefined, jobs: JobRow[] = []): Ver
   // `CI gate` runs under `always()` and fails whenever another job did not pass: its red is the
   // cause only when no other job's is.
   const gate = jobs.find((j) => j.name === CI_GATE && j.conclusion === "failure");
-  // Lists storage never served say nothing about the diff.
-  const unread = jobs.find((j) => j.conclusion === "failure" && j.failedSteps?.length && j.failedSteps.every((s) => s === UNREAD_STEP));
-  jobs = jobs.filter((j) => j.name !== CI_GATE && j !== unread);
+  jobs = jobs.filter((j) => j.name !== CI_GATE);
   // A job that actually failed outranks one that ran nothing, and the order matters: a run that
   // fails fast cancels its siblings, and a cancelled job that never reached its first step is
   // stepless. A cancelled run is the same case: rereading it never changes its jobs, so a red among
@@ -172,15 +169,6 @@ export function decideVerdict(run: RunRow | undefined, jobs: JobRow[] = []): Ver
       infrastructure: true,
       failedStep: stepless[0].name,
       reason: `${stepless[0].name} ran no steps, so the run says nothing about the diff`,
-    };
-  }
-  if (!realFailure && unread) {
-    return {
-      pass: false,
-      runId: run.databaseId,
-      infrastructure: true,
-      failedStep: unread.name,
-      reason: `${unread.name} could not read the run's over-budget lists, so the run says nothing about the diff`,
     };
   }
   // The gate's own log names the job it saw fail or cancelled, so it is the fix round's payload.

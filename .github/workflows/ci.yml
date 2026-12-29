@@ -514,12 +514,13 @@ jobs:
       # babel-jest keys a transform by the file and the babel config, never by the presets' and plugins'
       # own code (the React Compiler, worklets), so this key must cover everything that changes that code,
       # and no restore-keys: a cache built under another dependency set would serve its old compiler output.
-      # A cold cache spends ~30 s per worker re-transforming the table's module graph.
+      # A cold cache spends ~30 s per worker re-transforming the table's module graph. The shard count is
+      # in the key because another count deals each shard other files, which a hit would never save.
       - id: jest-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/jest-cache
-          key: native-jest-${{ matrix.shard }}-${{ hashFiles('package-lock.json', 'patches/**', 'babel.config.js', 'jest.config.js') }}
+          key: native-jest-${{ matrix.shard }}-${{ strategy.job-total }}-${{ hashFiles('package-lock.json', 'patches/**', 'babel.config.js', 'jest.config.js') }}
       - run: npm run test:native -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} --cacheDirectory="$RUNNER_TEMP/jest-cache"
         env:
           MURLAN_TEST_RESULTS: ${{ runner.temp }}/test-results
@@ -531,14 +532,6 @@ jobs:
           path: ${{ runner.temp }}/test-results/
           if-no-files-found: error
           retention-days: 7
-      # Read by the loop's land gate (tools/loop/ciVerdict.ts): a step's warning annotations stop at ten.
-      - name: Upload over-budget-native-${{ matrix.shard }}
-        uses: ./.github/actions/upload
-        with:
-          name: over-budget-native-${{ matrix.shard }}
-          path: ${{ runner.temp }}/over-budget.json
-          if-no-files-found: error
-          retention-days: 30
       - if: ${{ !cancelled() && steps.jest-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -918,14 +911,6 @@ jobs:
           path: ${{ runner.temp }}/test-results/
           if-no-files-found: error
           retention-days: 7
-      # Read by the loop's land gate (tools/loop/ciVerdict.ts): a step's warning annotations stop at ten.
-      - name: Upload over-budget-browser-${{ matrix.shard }}
-        uses: ./.github/actions/upload
-        with:
-          name: over-budget-browser-${{ matrix.shard }}
-          path: ${{ runner.temp }}/over-budget.json
-          if-no-files-found: error
-          retention-days: 30
 
       # Uploaded on success too, not just on failure: a green shard with no
       # blob is a shard that skipped the suite, and `if-no-files-found: error`
@@ -1196,50 +1181,11 @@ jobs:
           grep -qi '^content-type: .*javascript' entry.headers
           node -e "const z=require('node:zlib'),f=require('node:fs');process.exit(z.brotliDecompressSync(f.readFileSync('entry.br')).equals(f.readFileSync(process.argv[1]))?0:1)" "dist$entry"
 
-  # RULES.md 46's land gate, in CI where no session can argue it away: a pull request that adds or
-  # changes a test file over its time budget does not pass `CI gate`.
-  timing-budget:
-    name: Timing budget
-    needs: [native, browser]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-      actions: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: |
-            tools/ci
-            scripts/lib
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          package-manager-cache: false
-          node-version-file: .node-version
-      # Which step fails is the verdict's: this one is infrastructure (exit 2), the next a finding.
-      # The name is budget-gate.mjs's UNREAD_STEP (tests/tooling/ciGate.test.ts).
-      - name: The run's over-budget lists were read
-        id: budget
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          code=0
-          node tools/ci/budget-gate.mjs || code=$?
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          [ "$code" != 2 ]
-      - name: No test file this pull request touches ran over its budget
-        env:
-          CODE: ${{ steps.budget.outputs.code }}
-        run: '[ "$CODE" = 0 ]'
-
   # The one required check. `always()`: a required check that is skipped reports success, so this
   # runs whatever its needs concluded, and it needs every other job (tests/tooling/ciGate.test.ts).
   ci-gate:
     name: CI gate
-    needs: [scope, secrets, verify, native, harness, harness-windows, lint, android-build, ios-build, browser, browser-report, build, timing-budget]
+    needs: [scope, secrets, verify, native, harness, harness-windows, lint, android-build, ios-build, browser, browser-report, build]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

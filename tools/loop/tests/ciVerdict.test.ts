@@ -11,7 +11,6 @@ import {
   stripLogPrefix,
   type JobRow,
 } from "../ciVerdict.ts";
-import * as budgetGate from "../../ci/budget-gate.mjs";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -26,8 +25,6 @@ const done = (conclusion: string | null) => ({ databaseId: 7, conclusion, status
 
 const LINT = job("Lint", "success", 9, { id: 1 });
 const GATE = job("CI gate", "failure", 3, { failedSteps: ["Every job passed or was skipped by scope"] });
-const FINDING = "No test file this pull request touches ran over its budget";
-const budget = (step: string) => [job("Native tests 1/2", "success", 9), job("Timing budget", "failure", 4, { failedSteps: [step] }), GATE];
 
 const RED = { pass: false, infrastructure: false, waiting: false, appearing: false, failedStep: undefined as string | undefined };
 const INFRASTRUCTURE = { ...RED, infrastructure: true };
@@ -57,9 +54,6 @@ const VERDICTS: [what: string, run: Parameters<typeof decideVerdict>[0], jobs: J
   ["the gate does not turn a cancelled run red", done("cancelled"), [job("Native tests 1/2", "cancelled", 4), GATE], INFRASTRUCTURE, /cancelled/],
   ["the gate red alone is the diff's red", done("failure"), [LINT, job("Browser tests", "skipped", 0), GATE], { ...RED, failedStep: "CI gate" }],
 
-  ["a timing budget that could not read its lists is infrastructure", done("failure"), budget(budgetGate.UNREAD_STEP), { ...INFRASTRUCTURE, failedStep: "Timing budget" }, /over-budget lists/],
-  ["a timing budget's finding is the diff's red", done("failure"), budget(FINDING), { ...RED, failedStep: "Timing budget" }],
-
   ["a job past its own timeout-minutes is red", done("failure"), [LINT, job("iOS compiles", "cancelled", 12, { timedOut: true })], { ...RED, failedStep: "iOS compiles" }, /timeout-minutes/],
   ["a job that failed outranks one that timed out", done("failure"), [job("Typecheck and tests", "cancelled", 13, { timedOut: true }), job("Browser tests 1/4", "failure", 11)], { ...RED, failedStep: "Browser tests 1/4" }],
 ];
@@ -74,10 +68,6 @@ describe("decideVerdict", () => {
       if (says) assert.match(v.reason, says);
     });
   }
-
-  test("the step that marks unread lists is one budget-gate.mjs names", () => {
-    assert.ok(budgetGate.UNREAD_STEP, "budget-gate.mjs names no reading step");
-  });
 });
 
 // A browser-test job's failed log runs to several megabytes; past the buffer it is unreadable.

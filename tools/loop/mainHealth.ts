@@ -51,13 +51,12 @@ export const WINDOW = 10;
 /** How many of main's newest runs are searched for one that says something: a day of merges, each skipping its suite. */
 export const RUNS_BACK = 40;
 
-/** ci.yml's jobs that a run may skip while its suite ran: the device compiles are weekly, the budget a pull request's. */
+/** ci.yml's jobs that a run may skip while its suite ran: the device compiles are weekly. */
 export const DEVICE_JOBS = ["Android compiles", "iOS compiles"];
-export const OWN_TRIGGER_JOBS = [...DEVICE_JOBS, "Timing budget"];
 
 /** A merge whose pull request already passed that tree skips its suite and still concludes success: evidence of nothing. */
 const ranTheSuite = (jobs: JobRow[]) =>
-  jobs.some((j) => j.conclusion !== "skipped") && !jobs.some((j) => j.conclusion === "skipped" && !OWN_TRIGGER_JOBS.includes(j.name));
+  jobs.some((j) => j.conclusion !== "skipped") && !jobs.some((j) => j.conclusion === "skipped" && !DEVICE_JOBS.includes(j.name));
 
 /** Whether a completed run answers for main at all, green or red. */
 function speaks(run: MainRun, jobs: JobRow[]): boolean {

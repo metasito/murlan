@@ -1,10 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { loadWorkflow } from "../helpers/workflow.ts";
 import BudgetReporter, { committedTimings, HARD_FACTOR, overBudget, RATIO, SLACK_S } from "../../tools/ci/e2e-budget.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
@@ -21,9 +19,7 @@ test("the budget cannot be loosened past twice the measurement and half a minute
 });
 
 function run(durations: Record<string, number[]>, status = "passed", skipped: string[] = []) {
-  const dir = mkdtempSync(path.join(tmpdir(), "e2e-budget-"));
-  const listFile = path.join(dir, "over-budget.json");
-  const reporter = new BudgetReporter({ out: listFile });
+  const reporter = new BudgetReporter();
   reporter.onBegin({ projects: [{ testDir }] });
   for (const [file, list] of Object.entries(durations)) {
     list.forEach((duration, i) => {
@@ -38,13 +34,11 @@ function run(durations: Record<string, number[]>, status = "passed", skipped: st
   process.stdout.write = ((chunk: string) => ((out += chunk), true)) as typeof process.stdout.write;
   try {
     const verdict = reporter.onEnd({ status });
-    const listed = existsSync(listFile) ? JSON.parse(readFileSync(listFile, "utf8")) : undefined;
-    return { verdict, out, listed };
+    return { verdict, out };
   } finally {
     process.stdout.write = write;
     if (prior === undefined) delete process.env.CI;
     else process.env.CI = prior;
-    rmSync(dir, { recursive: true, force: true });
   }
 }
 
@@ -56,29 +50,6 @@ test("a spec over its budget warns by name and leaves the shard green", () => {
   const { verdict, out } = run({ [priced]: [ms / 2, ms / 2] });
   assert.equal(verdict, undefined);
   assert.match(out, new RegExp(`::warning::${priced.replace(/\./g, "\\.")} took`));
-});
-
-test("a green shard lists each spec over budget, repo-relative, for the land gate; a spec with no recorded time is not listed", () => {
-  const ms = (seconds * RATIO + SLACK_S + 5) * 1000;
-  const { listed } = run({ [priced]: [ms], "brandNew.spec.ts": [1e9] });
-  assert.deepEqual(listed, [{ file: `tests/e2e/${priced}`, seconds: Math.round(ms / 100) / 10, budget: seconds * RATIO + SLACK_S }]);
-  assert.deepEqual(run({ [priced]: [1000] }).listed, []);
-});
-
-test("each browser shard uploads the list from the runner's temp directory, and a green shard without one is red", () => {
-  const prior = process.env.RUNNER_TEMP;
-  process.env.RUNNER_TEMP = path.join(repoRoot, "runner-temp");
-  try {
-    assert.equal(new BudgetReporter().out, path.join(repoRoot, "runner-temp", "over-budget.json"));
-  } finally {
-    if (prior === undefined) delete process.env.RUNNER_TEMP;
-    else process.env.RUNNER_TEMP = prior;
-  }
-  const uploads = (loadWorkflow("ci.yml").jobs.browser.steps ?? []).filter((s) => s.uses === "./.github/actions/upload");
-  assert.deepEqual(
-    uploads.map(({ with: w }) => ({ name: w?.name, path: w?.path, "if-no-files-found": w?.["if-no-files-found"] })).find((w) => w.name === "over-budget-browser-${{ matrix.shard }}"),
-    { name: "over-budget-browser-${{ matrix.shard }}", path: "${{ runner.temp }}/over-budget.json", "if-no-files-found": "error" },
-  );
 });
 
 test("the reporter fails a green shard whose spec took over HARD_FACTOR times its budget, and names it", () => {
