@@ -161,10 +161,9 @@ dispatch or a schedule; the judge reds when `BASE` is `HEAD` on anything but a p
 without the judge is red, and so is a base that deleted or renamed it: a head never judges itself.
 
 The records are the head's: every test job runs the head's reporters through the head's configs.
-So the base's judge names a change to that wiring on every run, in a `Runners' wiring changed` error
-annotation and the gate's summary line, and reds it beside any file the base's `.github/CODEOWNERS`
-gives no reviewer (the last matching line decides, and a line naming no owner un-owns, as on
-GitHub). The wiring is derived, at the base and at the head, by `wiringOf` in
+So the base's judge names a change to that wiring on every run, in a `Runners' wiring changed`
+notice and the gate's summary line, for whoever reviews the change; it reds nothing, since no review
+is required that a red could enforce. The wiring is derived, at the base and at the head, by `wiringOf` in
 `tools/ci/test-verdict.mjs`: `jest.config.js` and `tests/e2e/playwright*.config.ts`, every file they
 name as a `reporter`, `reporters`, `globalSetup`, `globalTeardown`, `testEnvironment`, `setupFiles`,
 `setupFilesAfterEnv`, `moduleNameMapper`, `resolver`, `runner`, `testRunner`, `testSequencer`,
@@ -174,8 +173,7 @@ import, transitively; plus `package.json` when a script that runs a suite or nam
 So a budget reporter that rewrites a result to "passed" before the results reporter reads it is
 wiring, and so is a reporter a config newly names, and so is a native test environment that empties
 a failed test's errors at `test_done`. `tests/tooling/testVerdict.test.ts` holds every
-derived file owned in `.github/CODEOWNERS`. A reporter change still lands, beside owner-reviewed
-files only. Which jobs a change runs is `JOBS` in `tools/ci/scopeOf.mjs`: `scope.mjs` prints it as the
+derived file owned in `.github/CODEOWNERS`. Which jobs a change runs is `JOBS` in `tools/ci/scopeOf.mjs`: `scope.mjs` prints it as the
 scope job's `jobs` output, every job's `if:` reads its own key, and the verdict reds a job the base's
 scope runs that was skipped. On a push to main the scope is not bound, since the scope job skips a
 tree its pull request already passed. The verdict, the ledger, the reporters, `gate.mjs`,
@@ -198,15 +196,14 @@ accidental drift, a dropped reporter, upload or gate step, and not against delib
 commit CI tested, as `ci.yml` recorded it (red unless its tree is the head merged onto a commit the
 base branch has held, so a base that moved during the run changes nothing), rebuilds the gate's needs
 from the run's latest jobs by main's names (a need CI never ran is red), and posts the
-`Test verdict` check on the pull request's head; a cancelled run is skipped only when a newer run
-or head replaced it. It binds once the ruleset requires that check. A head's `ci.yml` that writes
+`Test verdict` check on the pull request's head, unless no open pull request has that head any more
+(it closed or moved on) or the run was cancelled and a newer one replaced it. It binds once the ruleset requires that check. A head's `ci.yml` that writes
 passing records, or posts a check of any name through the API, still gets through, as does a
 record of a clean merge onto an older commit the base held, which hides a newer base change: that
 stays open (#1988 item 36) until the repository has the workflows rule, by the move to an organization,
-or is private. `ci.yml` counts as wiring, so a change to it beside a file CODEOWNERS gives no
-reviewer is red. The base's judge reads records the head's wiring wrote. A wiring change beside
-owner-reviewed files only is green on the owner's review alone, and that review is all that stands
-between a forged "passed" and a merge. The derivation reads only the hook keys above and static relative imports:
+or is private. `ci.yml` counts as wiring, so a change to it is named in the notice. The base's judge
+reads records the head's wiring wrote, so whoever reads that notice is all that stands between a
+forged "passed" and a merge. The derivation reads only the hook keys above and static relative imports:
 the head's own test files and the helpers they import, a module loaded by a computed path or a
 package name, and the runner packages and their versions can all make a test report a pass, and
 none of them is wiring. The `workflow_run` check above does not close it

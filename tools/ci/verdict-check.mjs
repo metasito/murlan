@@ -21,7 +21,8 @@ export const CI = "ci.yml";
 
 /**
  * CI gate's needs by job id, each with its `name:` in ci.yml: the API reports a job by name only.
- * tests/tooling/verdictCheck.test.ts holds this equal to main's ci.yml.
+ * tests/tooling/verdictCheck.test.ts holds this equal to main's ci.yml, less a job about to leave
+ * it: this copy is main's, so the pull request that deletes a job it names could never pass.
  */
 export const JOB_NAMES = Object.freeze({
   scope: "Does this change need the suite?",
@@ -36,7 +37,6 @@ export const JOB_NAMES = Object.freeze({
   browser: "Browser tests ${{ matrix.shard }}/${{ strategy.job-total }}",
   "browser-report": "Browser test report",
   build: "Build and boot",
-  "timing-budget": "Timing budget",
 });
 
 /** A skipped matrix job may be reported before its expressions are expanded, or without them. */
@@ -149,47 +149,44 @@ function testedAt(dir, origin, tested, head, baseRef) {
 }
 
 /**
- * The pull request CI ran for, and its base branch. The event lists a pull request of this
- * repository; one from a fork it leaves out, so that one is looked up by its head.
+ * The open pull request CI ran for, and its base branch; null when none has this head any more,
+ * because it closed or moved on. Asked live, since the event may still list one that has.
  * @param {any} wr
  * @param {string} repo
  * @param {Exec} hub
- * @returns {{ number: number, baseRef: string }}
+ * @returns {{ number: number, baseRef: string } | null}
  */
 function pullOf(wr, repo, hub) {
-  const listed = (wr.pull_requests ?? []).filter((/** @type {any} */ p) => p?.head?.sha === wr.head_sha);
-  const label = encodeURIComponent(`${wr.head_repository?.owner?.login}:${wr.head_branch}`);
-  const found = listed.length
-    ? listed
-    : hub(["api", `repos/${repo}/pulls?state=open&per_page=100&head=${label}`, "--jq", ".[] | {number, head: {sha: .head.sha}, base: {ref: .base.ref}}"])
-        .split("\n")
-        .filter(Boolean)
-        .map((l) => JSON.parse(l))
-        .filter((p) => p.head.sha === wr.head_sha);
-  if (found.length !== 1) throw new Error(`${found.length} open pull requests have head ${wr.head_sha}, so there is no one base to judge it on`);
+  const owner = wr.head_repository?.owner?.login;
+  if (!owner || !wr.head_branch) throw new Error("the event names no head branch to find the pull request by");
+  const found = hub(["api", `repos/${repo}/pulls?state=open&per_page=100&head=${encodeURIComponent(`${owner}:${wr.head_branch}`)}`, "--jq", ".[] | {number, head: {sha: .head.sha}, base: {ref: .base.ref}}"])
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => JSON.parse(l))
+    .filter((p) => p.head.sha === wr.head_sha);
+  if (!found.length) return null;
+  if (found.length > 1) throw new Error(`${found.length} open pull requests have head ${wr.head_sha}, so there is no one base to judge it on`);
   const pr = found[0];
   if (!Number.isInteger(pr.number) || !/^[\w.][\w./-]*$/.test(String(pr.base?.ref))) throw new Error("the pull request names no number and base branch");
   return { number: pr.number, baseRef: pr.base.ref };
 }
 
 /**
- * A cancelled run that a newer one replaced: its pull request moved to another head, or CI ran
- * this head again. Its red would stand only until the newer run's verdict lands over it.
+ * A cancelled run of a head CI ran again. Its red would stand only until the newer run's verdict
+ * lands over it.
  * @param {any} wr
  * @param {string} repo
- * @param {number} pr
  * @param {Exec} hub
  */
-function superseded(wr, repo, pr, hub) {
-  if (hub(["api", `repos/${repo}/pulls/${pr}`, "--jq", ".head.sha"]).trim() !== wr.head_sha) return true;
+function superseded(wr, repo, hub) {
   const runs = hub(["api", `repos/${repo}/actions/workflows/${CI}/runs?head_sha=${wr.head_sha}&per_page=100`, "--jq", ".workflow_runs[].id"]);
   return runs.split("\n").some((id) => Number(id) > wr.id);
 }
 
 /**
  * `GITHUB_EVENT_PATH` holds the `workflow_run` event of a completed CI run. Posts the check on the
- * run's head commit unless the run is not main's CI or is a cancelled one a newer run replaced;
- * any other failure posts red. A red verdict exits 0: this job's own check lands on main's tip,
+ * run's head commit unless the run is not main's CI, no open pull request has that head any more,
+ * or it is a cancelled run a newer one replaced; any other failure posts red. A red verdict exits 0: this job's own check lands on main's tip,
  * which a pull request's red is not.
  * @param {Record<string, string | undefined>} env `ORIGIN` overrides the repository's clone URL
  * @param {{ gh?: Exec, log?: (line: string) => void }} [io]
@@ -230,7 +227,11 @@ export function run(env, { gh: hub = gh, log = console.log } = {}) {
       return 1;
     }
     const pr = pullOf(wr, repo, hub);
-    if (wr.conclusion === "cancelled" && superseded(wr, repo, pr.number, hub)) {
+    if (!pr) {
+      log(`no open pull request has head ${sha} any more, so there is nothing to post a verdict for.`);
+      return 0;
+    }
+    if (wr.conclusion === "cancelled" && superseded(wr, repo, hub)) {
       log(`run ${wr.id} was cancelled for a newer run of #${pr.number}, whose verdict is the one that counts.`);
       return 0;
     }
@@ -256,7 +257,7 @@ export function run(env, { gh: hub = gh, log = console.log } = {}) {
   } finally {
     if (scratch) fs.rmSync(scratch, { recursive: true, force: true });
   }
-  const lines = said.map((l) => l.replace(/^::error(?: title=[^:]*)?::/, "- ").replace(/%0A/g, " ").replace(/%0D/g, " ").replace(/%25/g, "%"));
+  const lines = said.map((l) => l.replace(/^::(?:error|notice)(?: title=[^:]*)?::/, "- ").replace(/%0A/g, " ").replace(/%0D/g, " ").replace(/%25/g, "%"));
   const body = {
     name: CHECK,
     head_sha: sha,
