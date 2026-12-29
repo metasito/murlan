@@ -205,17 +205,19 @@ Collected data types (all "linked to the user's identity" except Product Interac
 |---|---|---|---|---|---|
 | Contact Info: Email Address | Yes | Yes | No | App Functionality | Registration email, used only to confirm the address and reset a forgotten password (Resend sends it). Not used for marketing |
 | Identifiers: User ID | Yes | Yes | No | App Functionality | Username (the screen name other players see) and the internal account id; session cookie |
-| Identifiers: Device ID | Yes | Yes | No | App Functionality | The Expo push token, stored with platform and app language so friend-invite notifications can be sent. See the reasoning below |
+| Identifiers: Device ID | Yes | Yes | No | App Functionality | The Expo push token, stored with platform and app language. Also the random installation id `expo-updates` sends Expo at each start (`EAS-Client-ID`), with or without an account |
+| Contacts | Yes | Yes | No | App Functionality | The friends list and blocks. Nothing is read from the phone's address book, but Apple's definition names the "social graph" |
 | User Content: Gameplay Content | Yes | Yes | No | App Functionality | Rooms and seats, the round in progress (cards), match history, replays kept 14 days, ratings, stats, achievements, streaks |
-| User Content: Other User Content | Yes | Yes | No | App Functionality | Friends list and invites; the players a user has blocked; a player report (the reason chosen, the words added, the reported username); the text of an in-app bug report, unless it is declared under Customer Support below |
-| User Content: Customer Support | Yes | Yes | No | App Functionality | The in-app "report a bug" form (what the user types, plus screen, app version, platform, language). Select this if you want the report text labelled as support rather than Other User Content; either, not both |
-| Diagnostics: Crash Data | Yes | Yes | No | App Functionality, Analytics | Error message, stack trace, app version, platform, screen. Linked because reporting needs a signed-in session. Kept 90 days. Never cards or game state |
+| User Content: Other User Content | Yes | Yes | No | App Functionality | The words a player adds when reporting another |
+| User Content: Customer Support | Yes | Yes | No | App Functionality | The in-app "report a bug" form. Apple's optional-disclosure exception does not cover it: the form does not show the account name (`components/BugForm.tsx`) |
+| Diagnostics: Crash Data | Yes | Yes | No | App Functionality | Error message, stack trace, app version, platform, screen. Linked because reporting needs a signed-in session. Kept 90 days. Never cards or game state. Not Analytics: Apple puts "minimize app crashes" under App Functionality |
+| Diagnostics: Other Diagnostic Data | Yes | Yes | No | App Functionality | The same reports for errors that are not crashes, such as a message the app could not read (`context/OnlineGameContext.tsx`), and the failed-start text `expo-updates` sends |
+| Usage Data: Other Usage Data | Yes | Yes | No | App Functionality | When the account was last online (`users.last_seen`), shown to friends |
 | Usage Data: Product Interaction | Yes | **No** | No | Analytics | Daily totals of a few steps (starting the tutorial, opening the app signed in, taking a seat, a match beginning, leaving a round part-way). No account id is stored with them. Kept 90 days |
 
-Not collected: Health & Fitness, Financial Info, Location (precise or coarse), Sensitive Info,
-Contacts (the app never reads the address book), Browsing History, Search History, Purchases,
+Not collected: Health & Fitness, Financial Info, Location (precise or coarse), Sensitive Info, Browsing History, Search History, Purchases,
 Advertising Data, Other Data Types, Name (the username is a handle, listed under User ID), Photos
-or Videos, Audio Data, Performance Data, Other Diagnostic Data, Phone Number, Physical Address.
+or Videos, Audio Data, Performance Data, Phone Number, Physical Address.
 
 Reasoning for the contentious items:
 
@@ -240,8 +242,8 @@ Reasoning for the contentious items:
 - **Crash data is linked.** `PRIVACY.md` says reports are tied to the signed-in account, so the
   "linked to identity" box is ticked even though it is a diagnostic.
 - **Optional data.** Everything above exists only if the user creates an account (the push token
-  only if they also enable notifications). A player who has no account sends nothing; a signed-in one still sends crash reports while playing offline.
-- Third parties (Resend for email, Expo for push, which hands each notification to Apple's push
+  only if they also enable notifications), apart from the update check. A player who has no account sends only the update check; a signed-in one still sends crash reports while playing offline.
+- Third parties (Resend for email, Expo for app updates and for push, which hands each notification to Apple's push
   service or Google's Firebase Cloud Messaging, and the hosting provider) process data on our
   behalf; none uses it for its own purposes. Apple does not require a separate "shared with third
   party" declaration for processors, but the privacy policy must name them (it does).
@@ -303,7 +305,7 @@ for online play. Purposes use Google's wording.
 | App activity | Other user-generated content (bug-report text; a player report's reason and words) | Yes | No | No | Optional | App functionality |
 | App activity | Other actions (friends list, invites, blocks, rooms, round in progress) | Yes | No | Partly (an in-progress round is deleted within 24 hours) | Required for online play | App functionality |
 | App info and performance | Crash logs | Yes | No | No | Required once signed in | App functionality, Analytics |
-| Device or other IDs | Push token (Expo) | Yes | No | No | Optional (only if notifications are enabled) | App functionality |
+| Device or other IDs | Push token (Expo); the random installation id sent with each update check | Yes | No | No | Required: the update check runs without an account. The push token alone is optional | App functionality |
 
 Not collected: Location, Financial info, Health and fitness, Messages (no chat; emoji reactions
 and ready-made phrases are transient table events), Photos and videos, Audio, Files and docs, Calendar, Contacts, Web
@@ -322,6 +324,8 @@ minimum:
   invite push, and hands it to Apple's push service or, on Android, Google's Firebase Cloud
   Messaging. No email, password or game data. All are processors. Android push works only once the
   build carries FCM credentials (section 6).
+- Expo's update service receives, at each start, the platform, the installed version, a random
+  installation id and, after a failed start, the error text.
 - Resend receives the email address and the verification or reset message so it can deliver it.
   Nothing else. It is a processor.
 - The hosting provider holds the database and logs as a processor.

@@ -1,4 +1,4 @@
-<!-- translates docs/PRIVACY.md at c612424d9e96 -->
+<!-- translates docs/PRIVACY.md at fb0f6a989a39 -->
 
 # Murlan — Informativa sulla privacy
 
@@ -28,6 +28,8 @@ Quando il servizio gira su più di un server e tu sei collegato a un server dive
 
 **Segnalazioni di errori e problemi.** Quando l'app va in errore, o perde la connessione in un modo che solo il tuo dispositivo può vedere, ci manda un rapporto con il messaggio di errore, la traccia dello stack (compresi i componenti che erano sullo schermo), la versione dell'app, la piattaforma e la schermata in cui eri: mai le tue carte o lo stato della partita. L'invio avviene solo se hai effettuato l'accesso, quindi questi rapporti sono collegati al tuo account. Il modulo dell'app per segnalare un problema manda solo quello che scrivi, più la schermata in cui eri, la versione dell'app, la piattaforma e la lingua: nessun messaggio di errore e nessuna traccia. Entrambi sono conservati per 90 giorni, poi cancellati automaticamente.
 
+**Aggiornamenti dell'app.** A ogni avvio con una connessione, l'app per iPhone e Android chiede a Expo, il cui servizio consegna i nostri aggiornamenti, se c'è una versione più recente del codice del gioco. Lo fa anche se non hai un account. La richiesta porta la piattaforma, la versione che hai e un numero casuale che l'app ha creato per questa installazione; dopo un avvio fallito, anche fino a 1024 caratteri del messaggio di errore. Expo vede il tuo indirizzo IP, come ogni server a cui ti colleghi. Non colleghiamo quel numero al tuo account. Eliminando l'app lo cancelli dal dispositivo, e una nuova installazione ne crea uno nuovo. La versione web non lo fa.
+
 **Conteggi d'uso.** Il server conta quante volte al giorno avviene ciascuno di pochi passaggi e quanti giocatori diversi lo hanno fatto: iniziare il tutorial, aprire l'app con l'accesso effettuato, prendere posto, l'inizio di una partita, lasciare una smazzata a metà, un'email non partita. Si conservano solo i totali, mai chi c'era dentro, quindi nulla di questo può ricondurre a te. Per contare un giocatore una volta al giorno, il server tiene in memoria quali account ha già contato e lo dimentica quando conta il primo passaggio del giorno dopo o si riavvia. I totali sono cancellati dopo 90 giorni. Non usiamo analisi o tracciamento di terzi: né Google Analytics, né Sentry, né SDK pubblicitari di alcun tipo.
 
 **Registro degli errori del server.** Quando qualcosa non funziona sul nostro server, conserviamo che cosa è fallito, in quale punto del codice, quante volte e un esempio. Numeri di account, indirizzi email, indirizzi di rete e testi citati da una richiesta sono tolti automaticamente prima della registrazione, che non è collegata al tuo account. Un record è cancellato 30 giorni dopo l'ultima volta che l'errore si è verificato.
@@ -39,12 +41,12 @@ Il tuo indirizzo IP arriva comunque al server, perché senza non si può stabili
 
 Altre righe dello stesso log nominano invece un account: ogni messaggio di gioco che il server rifiuta e le azioni sul tuo account come l'accesso o il cambio della password. Riportano il numero del tuo account, e il nome utente quando l'azione lo riguardava, mai l'indirizzo email e mai il contenuto di un rapporto di errore, che resta solo nel database, dove lo raggiungono sia il termine di 90 giorni sia l'eliminazione dell'account; un'email non partita è registrata come motivo del fallimento, senza l'indirizzo. Le righe che nominano un account sono conservate dal nostro fornitore di hosting secondo i suoi termini, non rientrano nei tempi di cancellazione indicati sopra e l'eliminazione dell'account non le rimuove. Se per te è importante, scrivici all'indirizzo qui sotto.
 
-**Sul tuo dispositivo.** L'app conserva alcune cose in locale, che non ci arrivano mai: i dati dell'account con cui hai effettuato l'accesso, un'eventuale partita offline in corso, l'ultima stanza online in cui eri, la lingua scelta, se hai visto il tutorial e fino a che punto, e le tue impostazioni: volume di suoni e musica, vibrazione, movimento ridotto, dorso delle carte e panno del tavolo scelti. Eliminando l'app si cancella tutto. Sul web il browser conserva anche i file del gioco, così si apre senza connessione; cancellare i dati del sito li rimuove.
+**Sul tuo dispositivo.** L'app conserva alcune cose in locale, che non ci manda: i dati dell'account con cui hai effettuato l'accesso, un'eventuale partita offline in corso, l'ultima stanza online in cui eri, la lingua scelta, se hai visto il tutorial e fino a che punto, e le tue impostazioni: volume di suoni e musica, vibrazione, movimento ridotto, dorso delle carte e panno del tavolo scelti. Lì sta anche il numero di installazione descritto in Aggiornamenti dell'app. Eliminando l'app si cancella tutto. Sul web il browser conserva anche i file del gioco, così si apre senza connessione; cancellare i dati del sito li rimuove.
 
 ## Terze parti
 
 - **Resend** consegna le nostre email di verifica e di reimpostazione della password. Il tuo indirizzo e il contenuto di quel messaggio passano da Resend per poter essere inviati. Resend non riceve altro su di te.
-- **Expo** consegna le notifiche push. Il tuo token push e il testo della notifica passano dal servizio push di Expo, che li affida al servizio push di Apple su iPhone o a Firebase Cloud Messaging di Google su Android per raggiungere il tuo dispositivo. Nessuno di loro riceve indirizzo email, password o dati di gioco.
+- **Expo** consegna le notifiche push. Il tuo token push e il testo della notifica passano dal servizio push di Expo, che li affida al servizio push di Apple su iPhone o a Firebase Cloud Messaging di Google su Android per raggiungere il tuo dispositivo. Nessuno di loro riceve indirizzo email, password o dati di gioco. Expo consegna anche gli aggiornamenti dell'app e riceve quanto elencato sopra in Aggiornamenti dell'app, secondo la propria [informativa sulla privacy](https://expo.dev/privacy).
 - **Il nostro fornitore di hosting** fa funzionare il server e conserva il database e i log descritti sopra.
 
 Non mostriamo pubblicità e non offriamo gioco con denaro reale, quindi nulla di ciò che è descritto qui è raccolto per l'una o per l'altro: nell'app non esistono.
@@ -65,7 +67,7 @@ Questa informativa segue la legge federale svizzera sulla protezione dei dati. P
 
 - **Fornire il gioco che hai chiesto** (esecuzione di un contratto): account, conferma dell'email e reimpostazione della password, partite in corso, amici, storico, punteggi e obiettivi.
 - **Il tuo consenso:** le notifiche push. Puoi revocarlo in qualsiasi momento nelle impostazioni del dispositivo.
-- **Il nostro legittimo interesse a un servizio che funzioni e non sia abusato:** rapporti di errore e di problemi, conteggi d'uso, registro degli errori del server, log del server, limiti di frequenza, blocchi, segnalazioni di giocatori e copie di sicurezza.
+- **Il nostro legittimo interesse a un servizio che funzioni e non sia abusato:** rapporti di errore e di problemi, aggiornamenti dell'app, conteggi d'uso, registro degli errori del server, log del server, limiti di frequenza, blocchi, segnalazioni di giocatori e copie di sicurezza.
 
 Puoi chiedere di vedere, correggere, cancellare o ricevere una copia dei tuoi dati, limitarne l'uso o opporti, e revocare il consenso. Eliminare l'account e scaricare i dati si fa dalle Impostazioni; per tutto il resto scrivi all'indirizzo qui sotto. Puoi anche presentare un reclamo all'autorità per la protezione dei dati del luogo in cui vivi o, in Svizzera, all'Incaricato federale della protezione dei dati e della trasparenza.
 
@@ -91,6 +93,7 @@ Se questa informativa cambia, il nuovo testo viene pubblicato in questa pagina e
 | Messaggi di gioco passati tra i nostri server | Solo mentre il servizio gira su più di un server: se ne tengono circa i 24.000 più recenti per server, i più vecchi cadono quando ne arrivano di nuovi; tutti sono cancellati entro 2 minuti dallo spegnimento di quel server |
 | Replay | 14 giorni dopo la smazzata |
 | Rapporti di errore e di problemi | 90 giorni, o finché elimini il tuo account |
+| Numero di installazione per gli aggiornamenti | Sul tuo dispositivo, finché elimini l'app; Expo conserva ciò che riceve secondo la propria informativa |
 | Conteggi d'uso | 90 giorni. Solo totali, non collegati a un account |
 | Registro degli errori del server | 30 giorni dopo l'ultima volta che l'errore si è verificato. Non collegato a un account |
 | Blocchi | Finché il blocco è tolto o uno dei due account è eliminato |

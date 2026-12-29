@@ -67,6 +67,14 @@ in, so these reports are linked to your account. The in-app "report a bug" form 
 you type plus the screen you were on, your app version, platform, and language — no error message
 and no stack trace. Both are kept for 90 days, then deleted automatically.
 
+**App updates.** Each time it starts with a connection, the iPhone and Android app asks Expo, whose
+service delivers our updates, whether a newer version of the game's own code is waiting. It does so
+whether or not you have an account. The request carries your platform, which version you have, and a
+random number the app made for this installation; after a start that failed, also up to 1,024
+characters of the error message. Expo sees your IP address, as any server you connect to does. We do
+not link that number to your account. Deleting the app deletes it from your device, and installing
+the app again makes a new one. The web version does not do this.
+
 **Usage counts.** The server counts how many times each of a few steps happens in a day, and how
 many different players took it: starting the tutorial, opening the app signed in, taking a seat, a match
 beginning, leaving a round part-way, an email failing to send. Only the totals are stored, never
@@ -115,11 +123,11 @@ held by our hosting provider under its own retention, are not covered by the del
 above, and deleting your account does not remove them. Contact us at the address below if this
 matters to you.
 
-**On your own device.** The app stores some things locally, which never reach us: your signed-in
+**On your own device.** The app stores some things locally, which it does not send us: your signed-in
 account details, any offline single-player game in progress, the last online room you were in,
 your chosen language, whether you've seen the tutorial and how far through it you got, and your
 settings — sound and music volumes, haptics, reduced motion, and your chosen card back and table
-felt. Deleting the app removes all of it. On the web, your browser also keeps the game's own files, so that
+felt. The installation number described under App updates is kept there too. Deleting the app removes all of it. On the web, your browser also keeps the game's own files, so that
 it opens without a connection; clearing the site's data removes them.
 
 ## Third parties
@@ -130,6 +138,8 @@ it opens without a connection; clearing the site's data removes them.
   Expo's push service, which hands them to Apple's push service on an iPhone or to Google's
   Firebase Cloud Messaging on Android to reach your device. None of them receives an email address,
   password, or game data.
+  Expo also delivers app updates, and receives what App updates above lists, under its own
+  [privacy policy](https://expo.dev/privacy).
 - **Our hosting provider** runs the server and holds the database and the server logs described
   above.
 
@@ -181,7 +191,7 @@ Area, the United Kingdom and places with similar law, the legal grounds are:
   achievements.
 - **Your consent:** push notifications. Withdraw it at any time in your device's settings.
 - **Our legitimate interest in a service that works and is not abused:** crash and bug reports,
-  usage counts, server error records, server logs, rate limiting, blocks, player reports and backups.
+  app updates, usage counts, server error records, server logs, rate limiting, blocks, player reports and backups.
 
 You may ask to see, correct, delete or receive a copy of your data, to restrict or object to how it
 is used, and to withdraw consent. Deleting your account and downloading your data are in Settings;
@@ -218,6 +228,7 @@ it.
 | Game messages passed between our servers | Only while the service runs on more than one server: about the newest 24,000 per server are kept, older ones dropped as new ones arrive; all are deleted within 2 minutes of that server stopping |
 | Replays | 14 days after the round |
 | Crash reports, bug reports | 90 days, or until you delete your account |
+| Installation number for app updates | On your device, until you delete the app; Expo keeps what it receives under its own policy |
 | Usage counts | 90 days. Totals only, not linked to an account |
 | Server error records | 30 days after the error last happened. Not linked to an account |
 | Blocks | Until the block is lifted, or either account is deleted |

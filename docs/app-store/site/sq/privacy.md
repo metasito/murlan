@@ -1,4 +1,4 @@
-<!-- translates docs/PRIVACY.md at c612424d9e96 -->
+<!-- translates docs/PRIVACY.md at fb0f6a989a39 -->
 
 # Murlan — Politika e privatësisë
 
@@ -28,6 +28,8 @@ Kur shërbimi punon në më shumë se një server dhe ti je lidhur me një tjet�
 
 **Raportet e gabimeve dhe të problemeve.** Kur aplikacioni ka një gabim, ose humb lidhjen në një mënyrë që e sheh vetëm pajisja jote, na dërgon një raport me mesazhin e gabimit, gjurmën e stack-ut (bashkë me përbërësit që ishin në ekran), versionin e aplikacionit, platformën dhe ekranin ku ishe: kurrë letrat e tua ose gjendjen e lojës. Raportet dërgohen vetëm kur ke hyrë në llogari, prandaj lidhen me llogarinë tënde. Formulari në aplikacion për të raportuar një problem dërgon vetëm atë që shkruan, plus ekranin ku ishe, versionin e aplikacionit, platformën dhe gjuhën: asnjë mesazh gabimi dhe asnjë gjurmë. Të dyja ruhen për 90 ditë dhe pastaj fshihen automatikisht.
 
+**Përditësimet e aplikacionit.** Sa herë që niset me lidhje, aplikacioni për iPhone dhe Android pyet Expo-n, shërbimi i së cilës dorëzon përditësimet tona, nëse ka një version më të ri të kodit të lojës. E bën këtë edhe nëse nuk ke llogari. Kërkesa mban platformën, versionin që ke dhe një numër të rastësishëm që aplikacioni e krijoi për këtë instalim; pas një nisjeje të dështuar, edhe deri në 1024 shkronja të mesazhit të gabimit. Expo e sheh adresën tënde IP, si çdo server me të cilin lidhesh. Ne nuk e lidhim atë numër me llogarinë tënde. Fshirja e aplikacionit e heq nga pajisja, dhe një instalim i ri krijon një tjetër. Versioni në web nuk e bën këtë.
+
 **Numërimet e përdorimit.** Serveri numëron sa herë në ditë ndodh secili nga disa hapa dhe sa lojtarë të ndryshëm e bënë: nisja e udhëzuesit, hapja e aplikacionit me llogari, zënia e një vendi, fillimi i një ndeshjeje, largimi nga një dorë në mes, një email që nuk u dërgua. Ruhen vetëm totalet, kurrë kush ishte në to, prandaj asgjë në to nuk mund të lidhet me ty. Për ta numëruar një lojtar një herë në ditë, serveri mban në kujtesë cilat llogari ka numëruar, dhe i harron kur numëron hapin e parë të ditës tjetër ose kur riniset. Totalet fshihen pas 90 ditësh. Nuk përdorim analiza ose gjurmim nga të tretë: as Google Analytics, as Sentry, as SDK reklamash të asnjë lloji.
 
 **Regjistri i gabimeve të serverit.** Kur diçka dështon në serverin tonë, ruajmë çfarë dështoi, ku në kodin tonë, sa shpesh, dhe një shembull. Numrat e llogarive, adresat e emailit, adresat e rrjetit dhe teksti i cituar nga një kërkesë hiqen automatikisht para se të ruhet, dhe nuk lidhet me llogarinë tënde. Një shënim fshihet 30 ditë pasi gabimi ndodhi për herë të fundit.
@@ -39,12 +41,12 @@ Adresa jote IP megjithatë arrin te serveri, sepse pa të nuk bëhet dot një li
 
 Rreshta të tjerë të të njëjtit regjistër e përmendin një llogari: çdo mesazh loje që serveri e refuzon, dhe veprimet në llogarinë tënde si hyrja ose ndryshimi i fjalëkalimit. Ata mbajnë numrin e llogarisë tënde, dhe emrin e përdoruesit kur veprimi kishte të bënte me të, kurrë adresën e emailit dhe kurrë përmbajtjen e një raporti gabimi, që ruhet vetëm në bazën e të dhënave, ku e arrijnë si afati 90-ditor ashtu edhe fshirja e llogarisë; një email që nuk u dërgua shënohet si arsyeja pse dështoi, pa adresën. Rreshtat që përmendin një llogari i mban ofruesi ynë i hostimit sipas afateve të veta, nuk mbulohen nga afatet e fshirjes më sipër, dhe fshirja e llogarisë nuk i heq. Nëse kjo ka rëndësi për ty, na shkruaj te adresa më poshtë.
 
-**Në pajisjen tënde.** Aplikacioni ruan disa gjëra vetëm te ti, dhe ato nuk na arrijnë kurrë: të dhënat e llogarisë me të cilën ke hyrë, një lojë offline në vazhdim, dhomën e fundit online ku ishe, gjuhën e zgjedhur, nëse e ke parë udhëzuesin dhe deri ku, dhe cilësimet e tua: volumin e tingujve dhe të muzikës, dridhjen, lëvizjen e pakësuar, kurrizin e letrave dhe cohën e tavolinës që ke zgjedhur. Fshirja e aplikacionit i heq të gjitha. Në web, shfletuesi yt mban edhe skedarët e vetë lojës, që ajo të hapet pa lidhje; pastrimi i të dhënave të faqes i heq.
+**Në pajisjen tënde.** Aplikacioni ruan disa gjëra te ti, dhe nuk na i dërgon: të dhënat e llogarisë me të cilën ke hyrë, një lojë offline në vazhdim, dhomën e fundit online ku ishe, gjuhën e zgjedhur, nëse e ke parë udhëzuesin dhe deri ku, dhe cilësimet e tua: volumin e tingujve dhe të muzikës, dridhjen, lëvizjen e pakësuar, kurrizin e letrave dhe cohën e tavolinës që ke zgjedhur. Aty ruhet edhe numri i instalimit i përshkruar te Përditësimet e aplikacionit. Fshirja e aplikacionit i heq të gjitha. Në web, shfletuesi yt mban edhe skedarët e vetë lojës, që ajo të hapet pa lidhje; pastrimi i të dhënave të faqes i heq.
 
 ## Palët e treta
 
 - **Resend** dorëzon emailet tona të verifikimit dhe të rivendosjes së fjalëkalimit. Adresa jote dhe përmbajtja e atij mesazhi kalojnë përmes Resend-it që të dërgohen. Resend nuk merr asgjë tjetër për ty.
-- **Expo** dorëzon njoftimet push. Token-i yt push dhe teksti i njoftimit kalojnë përmes shërbimit push të Expo-s, që ia jep shërbimit push të Apple-it në iPhone ose Firebase Cloud Messaging të Google-it në Android, që të arrijnë te pajisja jote. Asnjëri prej tyre nuk merr adresë emaili, fjalëkalim ose të dhëna loje.
+- **Expo** dorëzon njoftimet push. Token-i yt push dhe teksti i njoftimit kalojnë përmes shërbimit push të Expo-s, që ia jep shërbimit push të Apple-it në iPhone ose Firebase Cloud Messaging të Google-it në Android, që të arrijnë te pajisja jote. Asnjëri prej tyre nuk merr adresë emaili, fjalëkalim ose të dhëna loje. Expo dorëzon edhe përditësimet e aplikacionit dhe merr atë që renditet më lart te Përditësimet e aplikacionit, sipas [politikës së vet të privatësisë](https://expo.dev/privacy).
 - **Ofruesi ynë i hostimit** e mban në punë serverin dhe ruan bazën e të dhënave dhe regjistrat e përshkruar më sipër.
 
 Nuk shfaqim reklama dhe nuk ofrojmë lojë me para të vërteta, prandaj asgjë këtu nuk mblidhet për to: në aplikacion nuk ekzistojnë.
@@ -65,7 +67,7 @@ Kjo politikë ndjek ligjin federal zviceran për mbrojtjen e të dhënave. Për 
 
 - **Për të të dhënë lojën që kërkove** (zbatimi i një kontrate): llogaria, konfirmimi i emailit dhe rivendosja e fjalëkalimit, lojërat në vazhdim, shokët, historiku i ndeshjeve, vlerësimet dhe arritjet.
 - **Pëlqimi yt:** njoftimet push. Mund ta tërheqësh në çdo kohë te cilësimet e pajisjes.
-- **Interesi ynë i ligjshëm për një shërbim që punon dhe me të cilin nuk abuzohet:** raportet e gabimeve dhe të problemeve, numërimet e përdorimit, regjistri i gabimeve të serverit, regjistrat e serverit, kufizimi i kërkesave, bllokimet, raportimet e lojtarëve dhe kopjet e bazës së të dhënave.
+- **Interesi ynë i ligjshëm për një shërbim që punon dhe me të cilin nuk abuzohet:** raportet e gabimeve dhe të problemeve, përditësimet e aplikacionit, numërimet e përdorimit, regjistri i gabimeve të serverit, regjistrat e serverit, kufizimi i kërkesave, bllokimet, raportimet e lojtarëve dhe kopjet e bazës së të dhënave.
 
 Mund të kërkosh t'i shohësh, t'i ndreqësh, t'i fshish ose të marrësh një kopje të të dhënave të tua, ta kufizosh përdorimin e tyre ose ta kundërshtosh, dhe ta tërheqësh pëlqimin. Fshirja e llogarisë dhe shkarkimi i të dhënave janë te Cilësimet; për çdo gjë tjetër shkruaj te adresa më poshtë. Mund të ankohesh edhe te autoriteti për mbrojtjen e të dhënave atje ku jeton, ose në Zvicër te Komisioneri Federal për Mbrojtjen e të Dhënave dhe Informimin.
 
@@ -91,6 +93,7 @@ Nëse kjo politikë ndryshon, teksti i ri publikohet në këtë faqe dhe bashkë
 | Mesazhet e lojës që kalojnë mes serverëve tanë | Vetëm kur shërbimi punon në më shumë se një server: ruhen rreth 24.000 më të rejat për server, të vjetrat bien kur vijnë të reja; të gjitha fshihen brenda 2 minutash pasi ndalon ai server |
 | Përsëritjet | 14 ditë pas dorës |
 | Raportet e gabimeve dhe të problemeve | 90 ditë, ose derisa të fshish llogarinë |
+| Numri i instalimit për përditësimet | Në pajisjen tënde, derisa të fshish aplikacionin; Expo e ruan atë që merr sipas politikës së vet |
 | Numërimet e përdorimit | 90 ditë. Vetëm totale, të palidhura me një llogari |
 | Regjistri i gabimeve të serverit | 30 ditë pasi gabimi ndodhi për herë të fundit. I palidhur me një llogari |
 | Bllokimet | Derisa të hiqet bllokimi, ose të fshihet njëra nga llogaritë |
