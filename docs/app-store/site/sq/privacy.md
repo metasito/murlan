@@ -1,4 +1,4 @@
-<!-- translates docs/PRIVACY.md at 58308a10b93a -->
+<!-- translates docs/PRIVACY.md at c612424d9e96 -->
 
 # Murlan — Politika e privatësisë
 
@@ -106,4 +106,4 @@ Nëse kjo politikë ndryshon, teksti i ri publikohet në këtë faqe dhe bashkë
 ## Kontakti
 
 Pyetje për këtë politikë, ose kërkesë për një kopje të të dhënave të tua:
-**[info@metasito.ch](mailto:info@metasito.ch)**
+**[info@ylbermeta.ch](mailto:info@ylbermeta.ch)**

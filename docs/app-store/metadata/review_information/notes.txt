@@ -20,7 +20,7 @@ Settings, then "Delete account", then confirm. The account and its data are dele
 
 USER-GENERATED CONTENT
 The only thing a player writes that others see is a username. It is checked against a filter at sign-up and at every rename. There is no free-text chat: players send one of eight fixed pictures or eight ready-made phrases.
-Report and Block: tap the "..." beside a player in Friends or in Ranking, or a player in a room before the match starts. A blocked player cannot find you, invite you or be seated with you by quick match, and at a shared table you do not see their pictures or phrases. Reports are read by the developer. Contact: info@metasito.ch.
+Report and Block: tap the "..." beside a player in Friends or in Ranking, or a player in a room before the match starts. A blocked player cannot find you, invite you or be seated with you by quick match, and at a shared table you do not see their pictures or phrases. Reports are read by the developer. Contact: info@ylbermeta.ch.
 
 NOTIFICATIONS
 Optional. Permission is asked only from Friends or Settings, and the only notification is a friend's invitation to a game.

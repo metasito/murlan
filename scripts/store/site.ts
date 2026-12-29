@@ -25,7 +25,7 @@ import { webpOf } from "./webp.ts";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const KIT = path.join(ROOT, "docs/app-store");
 const BRAND = "Murlan Royale";
-const EMAIL = "info@metasito.ch";
+const EMAIL = "info@ylbermeta.ch";
 const ICON_W = 180;
 
 const LANGS: Record<Locale, { named: string; at: string; texts: string; shots: string; region: string }> = {

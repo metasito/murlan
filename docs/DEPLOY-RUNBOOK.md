@@ -431,7 +431,8 @@ holds a checkout: `/api/admin/version`'s `commit` is the build argument `COMMIT_
 
 ## Store listings
 
-- **Privacy-policy URL**, for both App Store Connect and Google Play: `https://$PUBLIC_HOST/privacy`.
+- **Privacy-policy URL**: for Google Play, `https://$PUBLIC_HOST/privacy`; for App Store Connect, the public site's, in
+  `docs/app-store/metadata/`.
   The terms of use are at `https://$PUBLIC_HOST/terms`.
 - **Account-deletion URL** (Google Play's Data safety form): `https://$PUBLIC_HOST`, the web build
   of the app. A player signs in there and deletes the account from Settings → "Delete account".

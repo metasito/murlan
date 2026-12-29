@@ -26,8 +26,8 @@ npm run store:site -- <folder>   writes the public site into its own repository
 
 | # | Step | Who | Where | Issue | State |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Publish the site at <https://metasito.github.io/murlan-royale/>, the address in `metadata/*/`. After step 2, generate and push it again: its terms show the draft notice | Agent | § The public site | #2400 | Done |
-| 2 | Read the terms with a lawyer, or accept them, and remove the draft notice | Owner | `docs/TERMS.md` | #44 | Open |
+| 1 | Publish the site at <https://metasito.github.io/murlan-royale/>, the address in `metadata/*/`. It is online with the texts and pictures from before #2402: generate and push it again once #2404 is merged | Owner's OK, then agent | § The public site | #2404 | Online, out of date |
+| 2 | Read the terms with a lawyer, or accept them, and remove the draft notice from them and both translations. Then generate and push the site again: `store:check` does not see that the published terms still show it | Owner, then agent | `docs/TERMS.md`, `site/*/terms.md` | #44 | Open |
 | 3 | Read-through by native speakers | Owner | § Sentences to read again | #44 | Open |
 | 4 | Choose the host, put the server on a domain of yours, HTTPS only | Owner | `docs/DEPLOY-RUNBOOK.md` | #1107 | Open |
 | 5 | Turn on mail | Owner | `docs/DEPLOY-RUNBOOK.md` | #875 | Open |
