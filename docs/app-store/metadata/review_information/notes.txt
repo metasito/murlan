@@ -1,0 +1,26 @@
+Murlan Royale is a traditional Albanian card game of the shedding family, for 2 to 4 players. The first to empty their hand wins. There is no real-money play, no betting, no virtual currency, no ads and no in-app purchases. The app is iPhone only and landscape only.
+
+WITHOUT AN ACCOUNT AND WITHOUT A NETWORK
+1. The first launch opens an interactive tutorial. Play it, or tap "Skip".
+2. On the home screen the "Bots" card is in front. Tap the yellow button.
+3. Choose 2, 3, 4 or 2v2 players, then tap "Start match".
+4. When it is your turn, tap one or more cards to raise them, then "Play", or tap "Pass".
+5. "Pass and play" on the home screen is for several people on one phone, also with no network.
+"Rules" at the foot of the home screen holds the rules, the FAQ and the tutorial again.
+
+WITH THE DEMO ACCOUNT (online play)
+The username and password are in the sign-in fields of this page.
+1. Home screen: tap "Sign in" and enter them.
+2. "Online" card: choose a format and tap "Find a table". If no one else is playing, an open room can be filled with bots.
+3. "With friends" card: opens a room with a code that a friend enters to join. "Fill with bots" takes the empty seats, so one person can test an online match alone.
+4. "Ranking" and "Friends" are at the foot of the home screen.
+
+ACCOUNT DELETION
+Settings, then "Delete account", then confirm. The account and its data are deleted at once, with no recovery period. "Download my data" is in Settings too, with the privacy policy and the terms of use.
+
+USER-GENERATED CONTENT
+The only thing a player writes that others see is a username. It is checked against a filter at sign-up and at every rename. There is no free-text chat: players send one of eight fixed pictures or eight ready-made phrases.
+Report and Block: tap the "..." beside a player in Friends or in Ranking, or a player in a room before the match starts. A blocked player cannot find you, invite you or be seated with you by quick match, and at a shared table you do not see their pictures or phrases. Reports are read by the developer. Contact: info@metasito.ch.
+
+NOTIFICATIONS
+Optional. Permission is asked only from Friends or Settings, and the only notification is a friend's invitation to a game.

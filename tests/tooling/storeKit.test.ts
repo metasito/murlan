@@ -1,0 +1,84 @@
+import { after, before, beforeEach, describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { kitProblems, pictureOf } from "../../scripts/store/kit.ts";
+
+const REPO_KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../docs/app-store");
+
+/** A header-only JPEG: an APP0 segment, then the frame that carries the size. */
+function jpeg(w: number, h: number): Buffer {
+  const app0 = Buffer.from([0xff, 0xe0, 0x00, 0x04, 0x00, 0x00]);
+  const frame = Buffer.from([0xff, 0xc0, 0x00, 0x0b, 0x08, 0, 0, 0, 0, 0x01, 0x01, 0x11, 0x00]);
+  frame.writeUInt16BE(h, 5);
+  frame.writeUInt16BE(w, 7);
+  return Buffer.concat([Buffer.from([0xff, 0xd8]), app0, frame, Buffer.alloc(8)]);
+}
+
+function png(w: number, h: number, colourType: number): Buffer {
+  const file = Buffer.alloc(40);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(file);
+  file.writeUInt32BE(w, 16);
+  file.writeUInt32BE(h, 20);
+  file[25] = colourType;
+  return file;
+}
+
+describe("the App Store kit's check", () => {
+  let dir: string;
+  let kit: string;
+  before(() => (dir = mkdtempSync(path.join(tmpdir(), "store-kit-"))));
+  after(() => rmSync(dir, { recursive: true, force: true }));
+  beforeEach(() => {
+    kit = mkdtempSync(path.join(dir, "kit-"));
+    cpSync(path.join(REPO_KIT, "metadata"), path.join(kit, "metadata"), { recursive: true });
+    for (const lang of ["en-US", "en-GB", "it"]) {
+      for (const field of ["support_url", "marketing_url", "privacy_url"]) put(`metadata/${lang}/${field}.txt`, "https://murlan.test/");
+    }
+    put("screenshots/captions.json", JSON.stringify({ "1-table": { "en-US": "One", it: "Uno", sq: "Një" } }));
+    for (const lang of ["en-US", "it", "sq"]) put(`screenshots/${lang}/iphone/large-1-table.jpg`, jpeg(2868, 1320));
+    for (const lang of ["en-US", "it"]) put(`screenshots/${lang}/iphone/medium-1-table.jpg`, jpeg(2622, 1206));
+  });
+  const put = (file: string, what: string | Buffer) => {
+    mkdirSync(path.dirname(path.join(kit, file)), { recursive: true });
+    writeFileSync(path.join(kit, file), what);
+  };
+
+  test("the repository's own texts pass once the site has an address", () => {
+    assert.deepEqual(kitProblems(kit), []);
+  });
+
+  const DEFECTS: [name: string, file: string, what: string | Buffer | null, says: RegExp][] = [
+    ["a missing file", "metadata/it/description.txt", null, /it\/description\.txt is missing/],
+    ["a long subtitle", "metadata/it/subtitle.txt", "x".repeat(31), /it\/subtitle\.txt is 31 characters/],
+    ["keywords counted in bytes", "metadata/en-GB/keywords.txt", `${"ë".repeat(49)},abc`, /is 102 bytes/],
+    ["a keyword of the name", "metadata/en-US/keywords.txt", "murlan,joker", /repeats a word of the name or subtitle: murlan/],
+    ["a word in two keywords", "metadata/en-US/keywords.txt", "big two,big fun", /has a word twice: big/],
+    ["a space after a comma", "metadata/en-US/keywords.txt", "joker, friends", /a space beside a comma/],
+    ["an address that is not https", "metadata/it/support_url.txt", "http://murlan.test/", /not an https address/],
+    ["a placeholder", "metadata/it/privacy_url.txt", "REPLACE_WITH_SITE_URL/it/privacy/", /placeholder: REPLACE_WITH/],
+    ["another platform's name", "metadata/it/description.txt", "Anche su Android", /names another platform: Android/],
+    ["release notes for a first version", "metadata/it/release_notes.txt", "Ciao", /takes no "What's New"/],
+    ["a demo password in a public repository", "metadata/review_information/demo_password.txt", "x", /demo_password\.txt is private/],
+    ["a missing picture", "screenshots/it/iphone/medium-1-table.jpg", null, /medium-1-table\.jpg is missing/],
+    ["a picture of the wrong size", "screenshots/it/iphone/large-1-table.jpg", jpeg(1320, 2868), /is 1320 x 2868, not 2868 x 1320/],
+    ["a picture that is not one", "screenshots/it/iphone/large-1-table.jpg", "text", /neither a JPEG nor a PNG/],
+    ["a picture with alpha", "screenshots/it/iphone/large-1-table.jpg", png(2868, 1320, 6), /has an alpha channel/],
+    ["a picture nobody titled", "screenshots/it/iphone/large-7-old.jpg", jpeg(2868, 1320), /large-7-old\.jpg has no title/],
+  ];
+  for (const [name, file, what, says] of DEFECTS) {
+    test(`refuses ${name}, and nothing else`, () => {
+      if (what === null) rmSync(path.join(kit, file));
+      else put(file, what);
+      const problems = kitProblems(kit);
+      assert.equal(problems.length, 1, problems.join("\n"));
+      assert.match(problems[0], says);
+    });
+  }
+
+  test("a PNG without alpha is read as one", () => {
+    assert.deepEqual(pictureOf(png(2868, 1320, 2)), { w: 2868, h: 1320, alpha: false });
+  });
+});

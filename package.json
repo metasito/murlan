@@ -53,7 +53,10 @@
     "load:sockets": "node tests/soak/load-sockets.ts",
     "db:backup:encrypted": "node scripts/backup-encrypted.mjs",
     "db:restore:verify": "node scripts/restore-verify.mjs",
-    "bench:deflate": "node scripts/bench-deflate.mjs"
+    "bench:deflate": "node scripts/bench-deflate.mjs",
+    "store:shots": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/shots.ts",
+    "store:site": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/site.ts",
+    "store:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/check.ts"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

@@ -1,0 +1,32 @@
+{
+  "1-table": {
+    "en-US": "Be the first to empty your hand",
+    "it": "Vince chi resta per primo senza carte",
+    "sq": "Fiton kush mbetet i pari pa letra"
+  },
+  "2-bots": {
+    "en-US": "Offline against bots, no account needed",
+    "it": "Offline contro i bot, senza account",
+    "sq": "Offline kundër bot-ëve, pa llogari"
+  },
+  "3-friends": {
+    "en-US": "Online at a table with your friends",
+    "it": "Online al tavolo con i tuoi amici",
+    "sq": "Online në tavolinë me shokët"
+  },
+  "4-formats": {
+    "en-US": "1 vs 1, three, four or 2 vs 2",
+    "it": "1 contro 1, in tre, in quattro o 2 contro 2",
+    "sq": "1 kundër 1, tre, katër ose 2 kundër 2"
+  },
+  "5-tutorial": {
+    "en-US": "New to Murlan? Learn it by playing",
+    "it": "Non conosci il Murlan? Impara giocando",
+    "sq": "Nuk e njeh Murlanin? Mësoje duke luajtur"
+  },
+  "6-ranking": {
+    "en-US": "Climb the ranking, season by season",
+    "it": "Scala la classifica, stagione dopo stagione",
+    "sq": "Ngjitu në renditje, sezon pas sezoni"
+  }
+}
