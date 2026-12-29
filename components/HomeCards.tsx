@@ -34,8 +34,6 @@ interface HomeCardArt {
   front: () => number;
   waiting: () => number;
   object: HomeObject;
-  /** The same thing cut short, for a waiting card that has no room for all of it. */
-  short?: HomeObject;
   /** The object's size on the front card, and the share of its own panel it fills on a waiting one. */
   size: number;
   fits: number;
@@ -60,7 +58,6 @@ const ART: Record<HomeMode, HomeCardArt> = {
     front: inTwo(605, () => require("../assets/images/home/front_bots.webp") as number, () => require("../assets/images/home/large/front_bots.webp") as number),
     waiting: inTwo(605, () => require("../assets/images/home/wait_bots.webp") as number, () => require("../assets/images/home/large/wait_bots.webp") as number),
     object: { picture: MODE_OBJECT.offline, box: OBJECT_ON_CARD.offline.box },
-    short: { picture: inTwo(331, () => require("../assets/images/home/object_bots_head.webp") as number, () => require("../assets/images/home/large/object_bots_head.webp") as number), box: [-0.0843, -0.1071, 1.1829, 1.3171] },
     size: OBJECT_ON_CARD.offline.size,
     fits: 1.06,
   },
@@ -82,9 +79,8 @@ const NAME_SHADE_TOP = "38%";
 const NAME_SHADE_FOOT = "70%";
 const NAME_LEADING = 1.06;
 const UNREACHABLE_DIM = 0.3;
-/** The bright panel comes in once a card is this far back, and the short object takes over there. */
+/** The bright panel comes in once a card is this far back. */
 const PANEL_FROM = 0.45;
-const SHORT_FROM = 0.5;
 
 /** The front card draws back this much before the camera goes into it, and ends this far past the window. */
 const PULL = 0.035;
@@ -129,7 +125,8 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
   const { w, places, arc, name } = field;
   const art = ART[face.mode];
   const panel = Menu.panel[face.mode];
-  const bust = art.short !== undefined;
+  // The bots' thing is tall: its waiting card sets it lower than the others.
+  const tall = face.mode === "offline";
   const blocked = !!face.unreachable;
   // Upright only a waiting card's head shows, which its name fills: the thing on it would be cut in two.
   const upright = name.top !== undefined;
@@ -188,16 +185,15 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
     const { ry, side, waiting: back } = pose.get();
     const size = art.size + (objectRoom(side) / art.fits - art.size) * back;
     const lean = Math.tan((clamp(ry, -62, 62) * Math.PI) / 180);
-    const drop = bust ? (1 - size) * 0.52 * (1 - back) + back * 0.02 : -back * 0.05;
+    const drop = tall ? (1 - size) * 0.52 * (1 - back) + back * 0.02 : -back * 0.05;
     return { transform: [{ translateX: (side - lean * 0.06 - back * 0.006) * w }, { translateY: drop * w }, ...evenly(size)] };
   });
   const whole = useAnimatedStyle(() => {
     const flown = heroFlies && nearestFront(placesBehind(index, turn.get())) && away(flight.clock.get(), flight.heading.get());
     if (upright) return { opacity: flown ? 0 : 1 - clamp(pose.get().waiting * 3, 0, 1) };
-    return { opacity: flown || (bust && pose.get().waiting > SHORT_FROM) ? 0 : 1 };
+    return { opacity: flown ? 0 : 1 };
   });
   const visiting = useAnimatedStyle(() => ({ opacity: 1 - clamp(pose.get().waiting * 3, 0, 1) }));
-  const short = useAnimatedStyle(() => ({ opacity: pose.get().waiting > SHORT_FROM ? 1 : 0 }));
   const reduceMotion = usePrefersReducedMotion();
   const lost = useOwnedValue(blocked ? 1 : 0);
   useEffect(() => lost.set(withTiming(blocked ? 1 : 0, { duration: motionMs("reveal", reduceMotion), reduceMotion: ReduceMotion.Never })), [blocked, lost, reduceMotion]);
@@ -241,11 +237,6 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
               <Animated.View style={[styles.bleed, whole]}>
                 <CardObject object={art.object} w={w} />
               </Animated.View>
-              {art.short && !upright ? (
-                <Animated.View style={[styles.bleed, short]}>
-                  <CardObject object={art.short} w={w} />
-                </Animated.View>
-              ) : null}
             </Animated.View>
           </View>
         </View>
