@@ -38,11 +38,14 @@ pg_tagged=${pg_image%@*}
 postgres=$(find_uuid /databases murlan-postgres)
 [ -n "$postgres" ] || postgres=$(api POST /databases/postgresql "$(jq --arg i "$pg_tagged" \
   '. + {name:"murlan-postgres", image:$i, postgres_db:"murlan", instant_deploy:false}' <<<"$base")" | jq -r .uuid)
+db=$(api GET "/databases/$postgres")
 # Still on the bare tag: new, or a run that stopped here.
-if [ "$(api GET "/databases/$postgres" | jq -r .image)" = "$pg_tagged" ]; then
+if [ "$(jq -r .image <<<"$db")" = "$pg_tagged" ]; then
   api PATCH "/databases/$postgres" "$(jq -n --arg i "${pg_tagged%:*}@${pg_image#*@}" '{image:$i}')" >/dev/null
-  api POST "/databases/$postgres/start" >/dev/null
 fi
+# Asked separately, so a run that stopped between the pin and the start still starts it. Coolify
+# refuses to start a running database.
+[[ $(jq -r .status <<<"$db") == running* ]] || api POST "/databases/$postgres/start" >/dev/null
 
 valkey=$(find_uuid /databases murlan-valkey)
 [ -n "$valkey" ] || valkey=$(api POST /databases/redis "$(jq --arg i "$kv_image" --arg c "maxmemory-policy $kv_policy" \
