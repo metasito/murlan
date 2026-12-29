@@ -5,6 +5,21 @@ import { __testables } from "../../server/app.ts";
 import { HTTP } from "../../shared/http.ts";
 import { served } from "../helpers/served.ts";
 
+test("only the API varies by origin, so a shared cache keeps one copy of a static file", async (t) => {
+  const app = express();
+  __testables.setupCors(app);
+  app.use((_req, res) => void res.send("ok"));
+  const { request, close } = await served(app);
+  t.after(close);
+  const headers = { origin: "http://localhost:8081" };
+  const file = await request("/word.webp", { headers });
+  assert.equal(file.headers.vary, undefined);
+  assert.equal(file.headers["access-control-allow-origin"], undefined);
+  const api = await request("/api/auth/me", { headers });
+  assert.equal(api.headers.vary, "Origin");
+  assert.equal(api.headers["access-control-allow-origin"], headers.origin);
+});
+
 test("a browser's preflight is allowed every method the player API mounts", async (t) => {
   const app = express();
   __testables.setupCors(app);

@@ -212,6 +212,26 @@ test("full storage costs a player nothing but the offline game", async () => {
   assert.equal(await w.ask({ path: "/", mode: "navigate" }), SHELL);
 });
 
+test("a font the page names by its content is kept like a script, and its fixed name is not fetched beside it", async (t) => {
+  const font = `/fonts/Face_Text.${hash("f")}.woff2`;
+  const page = `${SHELL}<style>src: url("${font}")</style>`;
+  const built = await servedWebBuild({
+    "dist/index.html": page,
+    "dist/sw.js": SOURCE,
+    [`dist${font}`]: "font",
+    "dist/fonts/Face_Text.woff2": "font",
+    [`dist${ENTRY}`]: ENTRY,
+  });
+  t.after(() => built.close());
+  assert.equal((await built.request(font)).headers["cache-control"], "public, max-age=31536000, immutable");
+  const w = worker({ code: (await built.request("/sw.js")).body.toString() });
+  w.net.answer = (at) => new Response(at === "/" ? page : at);
+  await w.happens("install");
+  const kept = [...[...w.stores.values()][0]!.keys()];
+  assert.ok(kept.includes(font), kept.join());
+  assert.ok(!kept.includes("/fonts/Face_Text.woff2"), kept.join());
+});
+
 test("WEB_SERVICE_WORKER=off empties an installed worker's storage and removes it", async () => {
   process.env.WEB_SERVICE_WORKER = "off";
   const off = await servedWebBuild({ "dist/index.html": SHELL, "dist/sw.js": SOURCE });

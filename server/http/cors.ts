@@ -1,4 +1,5 @@
 import runtime from "../../deploy/runtime.json" with { type: "json" };
+import type { IncomingMessage } from "node:http";
 import { HTTP } from "../../shared/http.ts";
 
 /** The methods the player API mounts, read from its contract, plus the preflight's own. */
@@ -45,4 +46,11 @@ export function isAllowedOrigin(origin: string | undefined | null): boolean {
  */
 export function trustProxySetting(): number | false {
   return process.env.NODE_ENV === "production" ? runtime.proxyHops : false;
+}
+
+/** `req.ip` for a websocket upgrade, which Express never sees: the same hop count over the same header. */
+export function clientAddress(req: IncomingMessage): string {
+  const forwarded = String(req.headers["x-forwarded-for"] ?? "").split(",").map((hop) => hop.trim()).filter(Boolean);
+  const hops = [req.socket.remoteAddress ?? "", ...forwarded.reverse()];
+  return hops[Math.min(Number(trustProxySetting()), hops.length - 1)]!;
 }

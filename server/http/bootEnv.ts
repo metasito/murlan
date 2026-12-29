@@ -1,5 +1,6 @@
 import { logger } from "../shared/logger.ts";
 import { checkArgon2Env } from "./passwordHash.ts";
+import { socketCaps } from "../socket/connectionCaps.ts";
 
 /**
  * Every secret the server reads, resolved in one place: one required secret
@@ -117,6 +118,7 @@ export function checkBootEnv(
   // The hashing queue's bound, in every environment: a value that is no
   // bound is a boot failure, not a 500 waiting for the first login.
   checkArgon2Env(env);
+  socketCaps(env);
   // Resolved in every environment, so a missing secret fails at boot rather
   // than on the first login, ticket or limited request.
   for (const purpose of Object.keys(PURPOSES) as Purpose[]) resolve(purpose, env);

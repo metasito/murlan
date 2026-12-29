@@ -2,7 +2,12 @@
 // Writes `<file>.br` (quality 11) and `<file>.gz` beside every content-hashed,
 // compressible file under dist/, for server/http/precompressed.ts to serve.
 //
+// First it copies each font index.html names to a content-hashed name and names that one instead,
+// so a font is kept for a year and asked for again only by a build that changed it. The fixed name
+// stays for the legal pages (server/http/legalPages.ts).
+//
 // Run with: node scripts/precompressDist.mjs [dist-dir] (after `expo export`)
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,6 +43,16 @@ function walk(dir) {
   }
 }
 if (!fs.existsSync(dist)) throw new Error(`No ${dist} to precompress — was expo export run?`);
+const page = path.join(dist, "index.html");
+const html = fs.readFileSync(page, "utf8");
+const named = html.replace(/\/fonts\/([\w-]+)\.woff2/g, (font, name) => {
+  const bytes = fs.readFileSync(path.join(dist, font));
+  const hashed = `/fonts/${name}.${createHash("sha256").update(bytes).digest("hex").slice(0, 32)}.woff2`;
+  fs.writeFileSync(path.join(dist, hashed), bytes);
+  return hashed;
+});
+if (named === html) throw new Error(`${page} names no font under /fonts/: nothing was hashed.`);
+fs.writeFileSync(page, named);
 walk(dist);
 if (files === 0) throw new Error(`No content-hashed files under ${dist}: nothing was precompressed.`);
 console.log(`Precompressed ${files} file(s) under ${dist}: ${plain} B plain, ${Object.entries(encoded).map(([n, b]) => `${b} B ${n}`).join(", ")}.`);
