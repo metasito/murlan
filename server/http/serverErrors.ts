@@ -67,7 +67,7 @@ const PERSONAL: [RegExp, string][] = [
   [/(?:[0-9a-f]{0,4}:){3,7}[0-9a-f]{0,4}/gi, "<ip>"],
   // V8's JSON errors and Postgres' data errors quote the text they were given.
   [/(?:\.\.\.)?"[\s\S]*?"(?:\.\.\.)? is not valid JSON/g, "<text> is not valid JSON"],
-  [/: "[^\n]*"/g, ": <text>"],
+  [/(: |value )"[\s\S]*?"(?=\n|$| is )/g, "$1<text>"],
 ];
 
 function redacted(text: string): string {

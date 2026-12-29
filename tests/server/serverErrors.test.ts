@@ -91,3 +91,11 @@ test("a parameter with a line break in it is stored nowhere, even where a line r
   assert.doesNotMatch(JSON.stringify(row), /Hoxha|froze|069123|flat/);
   assert.match(String(row!.location), /serverErrors\.test\.ts/);
 });
+
+test("a value Postgres quotes back is cut, across lines and in its range errors", async (t) => {
+  const rows = await groupsFrom(t, () => {
+    log.error({ err: new Error('invalid input syntax for type integer: "Ana\nat Hoxha"') }, "a");
+    log.error({ err: new Error('value "0691234567" is out of range for type integer') }, "b");
+  });
+  assert.doesNotMatch(JSON.stringify(rows), /Ana|Hoxha|069123/);
+});
