@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQuery, type QueryClient, type UseQueryOptions, type UseQueryResult } from "@tanstack/react-query";
 import type { ParamsOf, QueryOf, ResOf } from "@/shared/http";
-import { api, apiPath, type Call, type RouteOf as RouteOfCall } from "./query-client";
+import { api, apiPath, REQUEST_TIMEOUT_MS, type Call, type RouteOf as RouteOfCall } from "./query-client";
 
 /** A cacheable read: a GET in the contract, named by its path under /api, that takes no query string. */
 export type Read = Call extends infer C
@@ -76,6 +76,19 @@ export const stale = {
   /** A block ends the friendship, its pending requests and its invites. */
   afterBlock: [...friendLists, queryKey("friends/invites"), queryKey("blocks"), ladderBoards.friends],
 } as const satisfies Record<string, readonly ApiKey[]>;
+
+/**
+ * Those of `keys` whose answer may be from before a change made `ageMs` ago. An answer is stamped when it lands and may
+ * have been read a whole request earlier; one still on its way counts from now.
+ */
+export function readBefore(qc: QueryClient, keys: readonly ApiKey[], ageMs: number): readonly ApiKey[] {
+  return keys.filter((queryKey) => {
+    const state = qc.getQueryState(queryKey);
+    if (!state) return false;
+    const heldMs = state.dataUpdatedAt ? Date.now() - state.dataUpdatedAt : 0;
+    return state.status === "error" || heldMs < 0 || ageMs <= heldMs + REQUEST_TIMEOUT_MS;
+  });
+}
 
 export function markStale(qc: QueryClient, keys: readonly ApiKey[]): void {
   for (const queryKey of keys) void qc.invalidateQueries({ queryKey });

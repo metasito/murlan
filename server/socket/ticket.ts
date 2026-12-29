@@ -91,16 +91,18 @@ export function verifySocketTicket(raw: unknown): SocketTicket | null {
  * session, and a ticket minted before it must not open a socket after it.
  */
 export async function redeemSocketTicket(ticket: SocketTicket): Promise<boolean> {
-  const burned = await db()
-    .insert(socketTicketNonces)
-    .values({ nonce: ticket.nonce, expiresAt: new Date(ticket.expiresAt) })
-    .onConflictDoNothing()
-    .returning({ nonce: socketTicketNonces.nonce });
-  if (burned.length === 0) return false;
-
-  const live = await db().execute(
-    sql`SELECT 1 FROM session WHERE sid = ${ticket.sid} AND expire > now()
-        AND sess->>'userId' = ${ticket.userId}`
+  const burned = db().$with("burned").as(
+    db()
+      .insert(socketTicketNonces)
+      .values({ nonce: ticket.nonce, expiresAt: new Date(ticket.expiresAt) })
+      .onConflictDoNothing()
+      .returning({ nonce: socketTicketNonces.nonce })
   );
-  return live.rows.length > 0;
+  const live = await db()
+    .with(burned)
+    .select({ nonce: burned.nonce })
+    .from(burned)
+    .where(sql`EXISTS (SELECT 1 FROM session WHERE sid = ${ticket.sid} AND expire > now()
+        AND sess->>'userId' = ${ticket.userId})`);
+  return live.length > 0;
 }

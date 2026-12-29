@@ -613,6 +613,9 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     // A bump refreshes the expiry, not just sets it once: a counter a minute
     // from expiring is pushed back out to the full TTL by its next change, so
     // an active account's version never restarts under a held comparison.
+    await probe.pExpire(c.key("social:gil"), SOCIAL_TTL_MS - 60_000);
+    const aged = await x.socialAgeMs("gil");
+    assert.ok(aged !== null && aged >= 60_000 && aged < 90_000, `a change a minute old reads as ${aged} ms old`);
     await probe.pExpire(c.key("social:gil"), 60_000);
     assert.ok((await probe.pTTL(c.key("social:gil"))) <= 60_000);
     x.bumpSocial(["gil"]);
@@ -620,11 +623,13 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
       async () => (await probe.pTTL(c.key("social:gil"))) > SOCIAL_TTL_MS - 60_000,
       "the bump to refresh the social counter's expiry"
     );
+    assert.ok((await x.socialAgeMs("gil"))! < 60_000, "a change just made reads as an old one");
     // Expiry restarts the count under the same epoch, and the next change still moves the version.
     await probe.pExpire(c.key("social:fay"), 1);
     await eventually(async () => (await probe.exists(c.key("social:fay"))) === 0, "the counter to expire");
     const expired = await x.social("fay");
     assert.ok(expired && expired !== second, "an expired counter read as the version before it");
+    assert.equal(await x.socialAgeMs("fay"), null, "a mark no longer held was given an age");
     x.bumpSocial(["fay"]);
     await eventually(async () => (await x.social("fay")) !== expired, "the version to move after expiry");
     await probe.del(c.key("social-epoch"));

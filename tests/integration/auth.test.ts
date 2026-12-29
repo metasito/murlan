@@ -62,6 +62,14 @@ describe("socket authentication", { skip: hasDatabase() ? false : skipMessage() 
     assert.equal(second.err, NOT_AUTHENTICATED);
   });
 
+  test("a ticket whose session ended since is refused", async () => {
+    const { cookie } = await register(server, "holder_out");
+    const res = await fetch(`${server.url}/api/auth/socket-ticket`, { method: "POST", headers: { cookie } });
+    const { ticket } = await res.json();
+    await fetch(`${server.url}/api/auth/logout`, { method: "POST", headers: { cookie } });
+    assert.deepEqual(await connect({ ticket }), { ok: false, err: NOT_AUTHENTICATED });
+  });
+
   test("a bundle below the protocol floor is refused as CLIENT_OUTDATED, and keeps its ticket", async () => {
     const { cookie } = await register(server, "holder_old");
     const res = await fetch(`${server.url}/api/auth/socket-ticket`, { method: "POST", headers: { cookie } });

@@ -122,6 +122,8 @@ export interface OnlineList {
   lastSeen?: Record<string, string>;
   /** Changes whenever the account's friend or invite lists may have; absent when the server cannot tell. */
   social?: string;
+  /** How long ago that last changed; absent when it is not known to have. A length, never a time: device clocks drift. */
+  socialAgeMs?: number;
 }
 
 export interface ServerToClientEvents {

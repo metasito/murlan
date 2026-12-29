@@ -39,7 +39,7 @@ export function mountProfile(app: Express): void {
   });
 
   onSignedIn(app, "GET /api/ratings/leaderboard/friends", readLimiter, async (_req, res, viewerId) => {
-    const friends = await friendStore.getFriends(viewerId);
-    res.json(await getCircleLeaderboard([viewerId, ...friends.map((f) => f.friendUserId)], new Date(now())));
+    const friends = await friendStore.friendIds([viewerId]);
+    res.json(await getCircleLeaderboard([viewerId, ...friends.get(viewerId)!], new Date(now())));
   });
 }

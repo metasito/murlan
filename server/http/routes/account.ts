@@ -121,9 +121,7 @@ export function mountAccount(app: Express): void {
     // catch-up write app/index.tsx makes when the device knows and the account
     // does not, and counting that would report one player opening the tutorial
     // once per phone they own.
-    const before = await userStore.getUser(userId);
-    await userStore.markTutorialSeen(userId);
-    if (before && !before.tutorialSeenAt) trackEvent("tutorial.started", userId);
+    if (await userStore.markTutorialSeen(userId)) trackEvent("tutorial.started", userId);
     res.json({ ok: true });
   });
 

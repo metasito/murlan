@@ -70,7 +70,15 @@ export async function getReplayForUser(
   userId: string
 ): Promise<ReplayDto | null> {
   const [row] = await db()
-    .select()
+    .select({
+      id: roundReplays.id,
+      finishedAt: roundReplays.finishedAt,
+      gameMode: roundReplays.gameMode,
+      seats: roundReplays.seats,
+      moves: roundReplays.moves,
+      opening: roundReplays.opening,
+      finishingOrder: roundReplays.finishingOrder,
+    })
     .from(roundReplays)
     .where(and(eq(roundReplays.id, id), ownedBy(userId)))
     .limit(1);

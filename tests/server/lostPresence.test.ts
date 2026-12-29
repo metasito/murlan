@@ -11,6 +11,7 @@ import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 function harness({ shown = false, stored = null as Date | null, answer = { ok: false, code: "NO_LIVE_GAME" } as Outcome } = {}) {
   const told: [string, string[], unknown][] = [];
   const checks: string[][] = [];
+  const reads: string[][] = [];
   const writes: string[] = [];
   const routed: unknown[] = [];
   const { rt } = recordingRuntime();
@@ -27,14 +28,19 @@ function harness({ shown = false, stored = null as Date | null, answer = { ok: f
         return stored ?? at;
       },
     },
-    friendStore: { getFriends: async () => [{ friend: { id: "bob" } }] as never },
+    friendStore: {
+      friendIds: async (ids) => {
+        reads.push([...ids]);
+        return new Map(ids.map((id) => [id, ["bob"]]));
+      },
+    },
     tellStatus: (userId, friendIds, status) => void told.push([userId, [...friendIds], status]),
     shownOnlineAmong: async (ids) => {
       checks.push([...ids]);
       return new Set(shown ? ids : []);
     },
   });
-  return { handle, told, writes, checks, routed };
+  return { handle, told, writes, checks, reads, routed };
 }
 
 test("a departure with its leave time writes that time and tells the friends it", async () => {
@@ -64,11 +70,12 @@ test("an account that reconnected elsewhere by the time its friends are read is 
   assert.deepEqual(told, []);
 });
 
-test("a sweep's batch is checked against presence once, not once per account", async () => {
-  const { handle, told, checks } = harness();
+test("a sweep's batch reads presence and friends once, not once per account", async () => {
+  const { handle, told, checks, reads } = harness();
   handle(["alice", "carol"], new Date(), new Map(), new Map());
   await settleInFlight(5_000);
   assert.deepEqual(checks, [["alice", "carol"]]);
+  assert.deepEqual(reads, [["alice", "carol"]]);
   assert.equal(told.length, 2);
 });
 

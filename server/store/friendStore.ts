@@ -1,5 +1,5 @@
 import { now } from "../http/clock.ts";
-import { eq, and, or, sql, desc, inArray, getTableColumns } from "drizzle-orm";
+import { eq, and, or, sql, desc, inArray } from "drizzle-orm";
 import { db, transaction, type Database } from "./db.ts";
 import { uniqueViolation } from "./userStore.ts";
 import { users, rooms, roomPlayers, friends, gameInvites, userBlocks } from "../../shared/schema.ts";
@@ -14,7 +14,12 @@ export type AddFriendRefusal = "already_friends" | "already_sent" | "incoming_pe
 /** The far side of a friend row: everything any caller reads of that account. */
 export type FriendUser = Pick<User, "id" | "username" | "lastSeen">;
 
-const friendUser = { id: users.id, username: users.username, lastSeen: users.lastSeen };
+type RequestUser = Pick<User, "id" | "username">;
+type RequestRow = Pick<Friend, "id" | "createdAt">;
+
+const requestUser = { id: users.id, username: users.username };
+const friendUser = { ...requestUser, lastSeen: users.lastSeen };
+const requestRow = { id: friends.id, createdAt: friends.createdAt };
 
 /** Whether `userId` and any of `others` has blocked the other, either way. */
 async function blockedAmong(userId: string, others: readonly string[], executor: Executor = db()): Promise<boolean> {
@@ -43,17 +48,28 @@ export type AddFriendResult =
  * is sealed against exactly that.
  */
 export const friendStore = {
-  async getFriends(userId: string): Promise<(Friend & { friend: FriendUser })[]> {
+  async getFriends(userId: string): Promise<{ friend: FriendUser }[]> {
     return db()
-      .select({ ...getTableColumns(friends), friend: friendUser })
+      .select({ friend: friendUser })
       .from(friends)
       .innerJoin(users, eq(friends.friendUserId, users.id))
       .where(and(eq(friends.userId, userId), eq(friends.status, "accepted")));
   },
 
-  async getPendingFriendRequests(userId: string): Promise<(Friend & { requester: FriendUser })[]> {
+  /** Each account's friends by id alone: whom to tell of it, with no `users` row read. */
+  async friendIds(userIds: readonly string[]): Promise<Map<string, string[]>> {
+    const rows = await db()
+      .select({ userId: friends.userId, friendId: friends.friendUserId })
+      .from(friends)
+      .where(and(inArray(friends.userId, [...userIds]), eq(friends.status, "accepted")));
+    const byUser = new Map(userIds.map((id): [string, string[]] => [id, []]));
+    for (const { userId, friendId } of rows) byUser.get(userId)!.push(friendId);
+    return byUser;
+  },
+
+  async getPendingFriendRequests(userId: string): Promise<(RequestRow & { requester: RequestUser })[]> {
     return db()
-      .select({ ...getTableColumns(friends), requester: friendUser })
+      .select({ ...requestRow, requester: requestUser })
       .from(friends)
       .innerJoin(users, eq(friends.userId, users.id))
       .where(and(eq(friends.friendUserId, userId), eq(friends.status, "pending")));
@@ -402,9 +418,9 @@ export const friendStore = {
     return deleted[0]?.senderId ?? null;
   },
 
-  async getSentFriendRequests(userId: string): Promise<(Friend & { recipient: FriendUser })[]> {
+  async getSentFriendRequests(userId: string): Promise<(RequestRow & { recipient: RequestUser })[]> {
     return db()
-      .select({ ...getTableColumns(friends), recipient: friendUser })
+      .select({ ...requestRow, recipient: requestUser })
       .from(friends)
       .innerJoin(users, eq(friends.friendUserId, users.id))
       .where(and(eq(friends.userId, userId), eq(friends.status, "pending")));

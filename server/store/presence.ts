@@ -101,6 +101,8 @@ export interface PresenceStore {
   bumpSocial(userIds: readonly string[]): void;
   /** What the account's lists were last marked with; null when that cannot be known. Rejects while Redis is unreachable. */
   social(userId: string): Promise<string | null>;
+  /** How long ago the account's lists were last marked; null when no mark is held. Rejects while Redis is unreachable. */
+  socialAgeMs(userId: string): Promise<number | null>;
   /**
    * Stops reading as alive at once, for a graceful stop: peers stop waiting on it. A socket that
    * goes once the mark has landed keeps its entry, shown online to friends, and a peer's sweep
@@ -649,6 +651,10 @@ export function openPresenceStore({
       const [epoch, count] = await client.mGet([key.socialEpoch, key.social(userId)]);
       return epoch ? `${epoch}.${count ?? 0}` : null;
     },
+    async socialAgeMs(userId) {
+      const left = await client.pTTL(key.social(userId));
+      return left > 0 ? SOCIAL_TTL_MS - left : null;
+    },
     async livePeers() {
       return (await liveInstances()).length;
     },
@@ -797,4 +803,8 @@ export function bumpSocial(userIds: readonly string[]): void {
 
 export function socialVersion(userId: string): Promise<string | null> {
   return opened().social(userId);
+}
+
+export function socialAgeMs(userId: string): Promise<number | null> {
+  return opened().socialAgeMs(userId);
 }

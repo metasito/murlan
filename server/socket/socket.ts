@@ -202,11 +202,11 @@ export function setupSocket(httpServer: HttpServer, sessionMiddleware: RequestHa
         return next(new Error("Too many connections"));
       }
 
-      if (ticket && !(await redeemSocketTicket(ticket))) {
-        return next(new Error(NOT_AUTHENTICATED));
-      }
-      const user = await userStore.getUser(claimedUserId);
-      if (!user) return next(new Error(NOT_AUTHENTICATED));
+      const [redeemed, user] = await Promise.all([
+        ticket ? redeemSocketTicket(ticket) : true,
+        userStore.getUser(claimedUserId),
+      ]);
+      if (!redeemed || !user) return next(new Error(NOT_AUTHENTICATED));
       return next();
     } catch (err) {
       logger.error({ err }, "Socket handshake failed");
