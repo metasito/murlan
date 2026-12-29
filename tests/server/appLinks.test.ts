@@ -2,6 +2,7 @@ import { test, before, after, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { servedWebBuild } from "../helpers/served.ts";
 import appJson from "../../app.json" with { type: "json" };
+import { GAME_URL } from "../../scripts/store/siteHome.ts";
 
 const SHELL = "<!doctype html><title>the SPA shell</title>";
 const AASA = "/.well-known/apple-app-site-association";
@@ -26,6 +27,12 @@ async function get(site: "web" | "bare", target: string) {
   const { status, headers, body } = await sites[site].request(target);
   return { status, type: headers["content-type"] ?? "", body: String(body) };
 }
+
+test("both phones open join links of the host the game is played on", () => {
+  const { host } = new URL(GAME_URL);
+  assert.deepEqual(appJson.expo.ios.associatedDomains, [`applinks:${host}`]);
+  assert.deepEqual(appJson.expo.android.intentFilters.map((f) => [f.autoVerify, f.data[0]!.host, f.data[0]!.pathPrefix]), [[true, host, "/join/"]]);
+});
 
 test("the fixture's SPA shell answers an unknown path, so a fall-through would show", async () => {
   const res = await get("web", "/join/ABCDEF");

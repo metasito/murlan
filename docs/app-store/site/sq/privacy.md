@@ -1,4 +1,4 @@
-<!-- translates docs/PRIVACY.md at 99d78b46524c -->
+<!-- translates docs/PRIVACY.md at 579d8de8dccd -->
 
 # Murlan — Politika e privatësisë
 
@@ -111,4 +111,4 @@ Nëse kjo politikë ndryshon, teksti i ri publikohet në këtë faqe dhe bashkë
 ## Kontakti
 
 Pyetje për këtë politikë, ose kërkesë për një kopje të të dhënave të tua:
-**[info@ylbermeta.ch](mailto:info@ylbermeta.ch)**
+**[support@murlanroyale.com](mailto:support@murlanroyale.com)**

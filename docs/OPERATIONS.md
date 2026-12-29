@@ -3,9 +3,9 @@
 Setting the server up, keeping it healthy, and what to do when it is not. The design and the
 reasons are `HOSTING.md`; releasing is there too.
 
-**Not yet run on a real server.** The scripts were checked with ShellCheck, the backup and restore
-against a local Postgres and S3, and the Coolify calls against its published API description only.
-Treat the first setup as the rehearsal and fix this file where it is wrong.
+**Rehearsed up to step 11** (2026-12-29, Hetzner, Debian 13, Coolify 4.7). Steps 12 to 15 have not run:
+the backup and restore were checked against a local Postgres and S3 only. The addresses are in
+`HOSTING.md` § Addresses.
 
 ## First-time setup
 
@@ -45,7 +45,7 @@ Keep every password and key in a password manager.
        has only `read:packages`.
 6. [ ] On the VM, with `TAG` a tag the image workflow has published:
 
-       COOLIFY_URL=http://localhost:8000 COOLIFY_TOKEN=... DOMAIN=play.example.com \
+       COOLIFY_URL=http://localhost:8000 COOLIFY_TOKEN=... DOMAIN=game.murlanroyale.com \
        IMAGE=ghcr.io/metasito/murlan TAG=... bash murlan/infra/coolify-resources.sh
 
    It creates Postgres, Valkey (`noeviction`) and the app, and generates the app's secrets.
@@ -62,8 +62,11 @@ Keep every password and key in a password manager.
    only while no port is open to the internet.
 10. [ ] **Tunnel.** In Cloudflare create a tunnel and copy its token. In Coolify add the
         "Cloudflared" service, paste the token, deploy. In the tunnel, add a published application
-        route: your domain → `http://localhost:80`. In Cloudflare set Browser Cache TTL to "Respect
-        Existing Headers" (ADR-0030).
+        route: `game.murlanroyale.com` → `http://localhost:80`. In Cloudflare set Browser Cache TTL to
+        "Respect Existing Headers" (ADR-0030) and turn on "Always Use HTTPS".
+        `<domain>` below is that host. The bare domain is the website's: GitHub's four `A` and four `AAAA`
+        records and `www` → `metasito.github.io`, all "DNS only"
+        ([GitHub's addresses](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)).
 11. [ ] Deploy the app from Coolify. Then check:
     - `curl https://<domain>/health/ready` shows `db` and `redis` `connected`.
     - `curl -sSI https://<domain>/` answers over HTTP/2.

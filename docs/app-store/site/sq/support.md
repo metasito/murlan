@@ -1,6 +1,6 @@
 # Ndihmë
 
-Diçka nuk shkon? Shkruaj te **[info@ylbermeta.ch](mailto:info@ylbermeta.ch)**. Na trego çfarë telefoni ke dhe çfarë po bëje kur ndodhi. Nëse ka të bëjë me llogarinë tënde, shkruaj emrin e përdoruesit, dhe mos na e dërgo kurrë fjalëkalimin.
+Diçka nuk shkon? Shkruaj te **[support@murlanroyale.com](mailto:support@murlanroyale.com)**. Na trego çfarë telefoni ke dhe çfarë po bëje kur ndodhi. Nëse ka të bëjë me llogarinë tënde, shkruaj emrin e përdoruesit, dhe mos na e dërgo kurrë fjalëkalimin.
 
 Kur ke hyrë në llogari, mund të përdorësh edhe Cilësimet → "Raporto një problem" në aplikacion.
 

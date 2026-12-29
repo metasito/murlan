@@ -109,4 +109,4 @@ parties.
 ## Contact
 
 Murlan Royale is provided by Ylber Meta, Switzerland. Questions about these terms:
-[info@ylbermeta.ch](mailto:info@ylbermeta.ch).
+[support@murlanroyale.com](mailto:support@murlanroyale.com).

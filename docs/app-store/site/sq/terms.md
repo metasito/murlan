@@ -1,4 +1,4 @@
-<!-- translates docs/TERMS.md at a83c9d12e905 -->
+<!-- translates docs/TERMS.md at 558049c77454 -->
 
 # Murlan — Kushtet e përdorimit
 
@@ -69,4 +69,4 @@ Këto kushte janë mes teje dhe zhvilluesit të Murlan Royale, jo me Apple ose G
 
 ## Kontakti
 
-Murlan Royale ofrohet nga Ylber Meta, Zvicër. Pyetje për këto kushte: [info@ylbermeta.ch](mailto:info@ylbermeta.ch).
+Murlan Royale ofrohet nga Ylber Meta, Zvicër. Pyetje për këto kushte: [support@murlanroyale.com](mailto:support@murlanroyale.com).

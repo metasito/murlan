@@ -1,7 +1,32 @@
 # Hosting and releases
 
-The production design (ADR-0032). **Nothing here is running yet**: § Build order says what is left,
-`OPERATIONS.md` how to set it up. What holds on any host (secrets, health paths, the container) is `DEPLOY-RUNBOOK.md`.
+The production design (ADR-0032). `OPERATIONS.md` says how to set it up; what holds on any host (secrets,
+health paths, the container) is `DEPLOY-RUNBOOK.md`.
+
+## Addresses
+
+| What | Where | Run by |
+| --- | --- | --- |
+| Website | `https://murlanroyale.com` (`www` too) | GitHub Pages, repository `metasito/murlan-royale`, written by `npm run store:site` |
+| Game: web, API, live matches, join links; the phone apps' server | `https://game.murlanroyale.com` | the VM below, through the Cloudflare tunnel `murlan` |
+| Mail: `support@murlanroyale.com` | the mailbox | Infomaniak (kSuite) |
+| Domain registration | `murlanroyale.com` | Infomaniak, organisation "Kenzi Meta" |
+| DNS | nameservers `colin` and `virginia.ns.cloudflare.com` | Cloudflare |
+| Server | Coolify, on the tailnet only | the VM; today a rehearsal Hetzner machine |
+| Images | `ghcr.io/metasito/murlan` | GitHub |
+
+Set up so far (2026-12-29): the server, both addresses and the website. Not yet: game mail, backups,
+monitoring, and the GitHub settings the Release button needs.
+
+## Day to day
+
+| To | Do |
+| --- | --- |
+| Release the game, web included | GitHub → Actions → **Release** → Run workflow (§ Releasing) |
+| Change the website or a legal text | edit here, then `npm run store:site -- <site repository>` and push it |
+| See whether the game is up | `https://game.murlanroyale.com/health/ready` |
+| See errors | `https://game.murlanroyale.com/admin`, then the app's logs in Coolify |
+| Something is broken | `OPERATIONS.md` § Incidents |
 
 ## Before launch
 
