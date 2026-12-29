@@ -443,14 +443,16 @@ export function fullBleedNodes(source: string, accessors: string[] = []): string
  * and one that is neither a touchable nor carries a press handler intercepts nothing — a
  * background fill, in other words. Read off the node, never the file: a file with one
  * decoration and one real blocker was exempted whole before, and that is the same blind spot
- * the curated list already had.
+ * the curated list already had. `box-none` takes no touch itself either, and a full-bleed child
+ * that does is a node of its own to this scan.
  */
 export function coversNothing(tag: string): boolean {
   if (/pointerEvents(?:=|:)\s*(?:\{\s*)?["']none["']/.test(tag)) return true;
   const childless = tag.trimEnd().endsWith("/>");
+  const passesThrough = /pointerEvents(?:=|:)\s*(?:\{\s*)?["']box-none["']/.test(tag);
   const interactive =
     /^<(?:Pressable|Touchable\w*)\b/.test(tag) || /\bon(?:Press|LongPress|Click)\s*=/.test(tag);
-  return childless && !interactive;
+  return (childless || passesThrough) && !interactive;
 }
 
 /**

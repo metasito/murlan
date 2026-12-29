@@ -110,8 +110,7 @@ describe("overBudget: which run lists, against which changed files", () => {
   });
 
   test("a new spec with no recorded time has no budget yet, and is named as such", () => {
-    // Joined so repoLayout's dangling-path scan does not read a spec that exists only in this fixture.
-    const fresh = ["tests", "e2e", "brandNew.spec.ts"].join("/");
+    const fresh = "tests/e2e/brandNew.spec.ts";
     const found = read(listsGh(both, [{ filename: fresh, status: "added" }]));
     assert.deepEqual(found.files, []);
     assert.deepEqual(found.exempt, [fresh]);

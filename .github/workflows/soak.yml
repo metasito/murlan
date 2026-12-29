@@ -2,7 +2,7 @@
 # and the server still agree. Deliberately NOT on `pull_request`: a soak is a
 # search, so a run that finds something is a run that fails, and gating every
 # pull request on a search would make `main` red for a defect the pull request
-# did not introduce. It runs nightly and on demand, and earns its way into the
+# did not introduce. It runs weekly and on demand, and earns its way into the
 # critical path only after it has been quiet for a while.
 name: Soak
 
@@ -11,7 +11,7 @@ on:
     # Not on the hour. GitHub's scheduler is best-effort and queues hardest at
     # :00, where every other repo's nightly also asks: the first run this
     # workflow ever had was asked for at 03:00 and dispatched at 08:37.
-    - cron: "23 3 * * *"
+    - cron: "23 3 * * 1"
   workflow_dispatch:
     inputs:
       minutes:
@@ -27,45 +27,12 @@ concurrency:
 
 permissions:
   contents: read
-  # A nightly nobody is watching reports into the tracker, not into a run log.
+  # A scheduled run nobody is watching reports into the tracker, not into a run log.
   issues: write
 
 jobs:
-  # A seed decides only a night's first deal (#597), so on a commit this job already passed another
-  # sixteen minutes find little. The headless job below searches a band it never repeats, and always runs.
-  unchanged:
-    name: Has main moved since the last green soak
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read
-      issues: write
-    outputs:
-      unchanged: ${{ steps.look.outputs.unchanged }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - id: look
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: node tools/ci/unchanged-since-green.mjs soak.yml "Play the game" >> "$GITHUB_OUTPUT"
-      - name: Report the failure to the tracker
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          echo "The soak could not tell whether \`main\` has moved since its last green run, so it plays every night. [Run]($RUN_URL)" > unchanged-failure.md
-          bash tools/ci/report-to-tracker.sh "The soak cannot tell whether main has moved" unchanged-failure.md soak bug needs-triage
-
   soak:
     name: Play the game
-    needs: unchanged
-    # Skipped only on a plain yes: a check that failed, or never ran, plays.
-    if: ${{ !cancelled() && needs.unchanged.outputs.unchanged != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
 

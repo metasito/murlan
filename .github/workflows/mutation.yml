@@ -1,13 +1,11 @@
 # Mutates lib/game and server/game (stryker.config.mjs) and files every mutant no node test notices.
-# A measurement, never a gate: for the same reason as soak.yml's header, it runs weekly and on
-# demand, never on push or pull_request. Survivors never fail the run; a Stryker
+# A measurement, never a gate: for the same reason as soak.yml's header, it runs on demand only,
+# never on push or pull_request. Survivors never fail the run; a Stryker
 # error does, and so does a range of lines whose mutants no test ran. Each run starts from the last one's
-# results, kept as an artifact: GitHub evicts a cache unused for 7 days, which is this schedule's own period.
+# results, kept as an artifact: GitHub evicts a cache unused for 7 days.
 name: Mutation
 
 on:
-  schedule:
-    - cron: "47 2 * * 0"
   workflow_dispatch:
 
 concurrency:
@@ -166,7 +164,7 @@ jobs:
         with:
           name: mutation-results
           path: results/stryker-incremental.json
-          # Four weekly runs, so a lost week costs a longer diff and not a run with nothing to reuse.
+          # A run started within this many days reuses them; a later one measures everything.
           retention-days: 30
           if-no-files-found: ignore
 

@@ -48,6 +48,6 @@ which reads as a breach of `docs/agents/RULES.md` 48, "One decision has one copy
   one pass early, a giveback offering the card just received, a giveback falling back to the lowest
   card, and the last place owing their second-highest card.
 - The properties follow `tests/engine/engineInvariants.property.test.ts`: a fixed `FC_SEED` in CI,
-  `FC_RUNS`, and the nightly `offline-match-soak` step moving the seed.
+  `FC_RUNS`, and the weekly `offline-match-soak` step moving the seed.
 - `getAllValidPlays` returns one play per type, length and strength, so legal plays are compared as
   card-id sets one way (every engine play is a model play) and as classes both ways.

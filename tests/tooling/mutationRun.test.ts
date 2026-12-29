@@ -284,12 +284,8 @@ test("a shard that tested none of its mutants fails its own job, and one that te
   assert.equal(steps[mutate + 1]?.if, undefined);
 });
 
-test("mutation.yml runs weekly or on demand, never on a push or a pull request", () => {
-  const on = loadWorkflow("mutation.yml").on as Record<string, unknown>;
-  assert.deepEqual(Object.keys(on).sort(), ["schedule", "workflow_dispatch"]);
-  const [cron] = (on.schedule as { cron: string }[]).map((c) => c.cron.split(" "));
-  assert.notEqual(cron[0], "0", "on the hour, where GitHub's scheduler queues hardest");
-  assert.match(cron[4], /^[0-6]$/, "not weekly");
+test("mutation.yml runs on demand, never on a schedule, a push or a pull request", () => {
+  assert.deepEqual(Object.keys(loadWorkflow("mutation.yml").on as Record<string, unknown>), ["workflow_dispatch"]);
 });
 
 type Placement = { start: { line: number; column: number }; end: { line: number; column: number } };

@@ -369,16 +369,23 @@ test("every key a table notice translates is measured, or named as words it does
     assert.ok(seen.has(key), `the scan no longer reads ${key}`);
 });
 
+let treeProblems: Set<string> | undefined;
+/** What the plant alone adds, so a key the tree itself leaves unmeasured fails the test above and no plant. */
+const plantedProblems = (sources: Record<string, string>) => {
+  const known = (treeProblems ??= new Set(unmeasured(noticeSources())));
+  return unmeasured(sources).filter((problem) => !known.has(problem));
+};
+
 test("a key a notice starts translating that nobody measured fails the scan", () => {
   const sources = noticeSources();
   sources["components/table/notices/tableLines.tsx"] += '\nexport const planted = (t: (k: string) => string) => t("game.newlyAdded");\n';
-  assert.deepEqual(unmeasured(sources), ['components/table/notices/tableLines.tsx: t("game.newlyAdded") is not measured']);
+  assert.deepEqual(plantedProblems(sources), ['components/table/notices/tableLines.tsx: t("game.newlyAdded") is not measured']);
 });
 
 test("a key named for accessibility is not exempt by its name", () => {
   const sources = noticeSources();
   sources["components/table/notices/tableLines.tsx"] += '\nexport const planted = (t: (k: string) => string) => t("game.newA11yLabel");\n';
-  assert.deepEqual(unmeasured(sources), ['components/table/notices/tableLines.tsx: t("game.newA11yLabel") is not measured']);
+  assert.deepEqual(plantedProblems(sources), ['components/table/notices/tableLines.tsx: t("game.newA11yLabel") is not measured']);
 });
 
 test("a model a notice starts importing is scanned for the keys it translates", () => {
@@ -389,14 +396,14 @@ test("a model a notice starts importing is scanned for the keys it translates", 
     [entry]: `${read(entry)}\nimport { pileWords } from "../pileModel";\nexport const planted = pileWords;\n`,
   });
   assert.ok(model in sources, "the scan did not follow the notice's import to the new model");
-  assert.deepEqual(unmeasured(sources), [`${model}: t("game.pileX") is not measured`]);
+  assert.deepEqual(plantedProblems(sources), [`${model}: t("game.pileX") is not measured`]);
 });
 
 test("words a table model computes and passes down to a notice are scanned too", () => {
   const labels = "components/table/spokenLabels.ts";
   assert.ok(labels in noticeSources(), "the scan does not reach the table's models");
   const planted = noticeSources({ [labels]: `${read(labels)}\nexport const comboNote = (t: (k: string) => string) => t("gameShared.comboNote");\n` });
-  assert.deepEqual(unmeasured(planted), [`${labels}: t("gameShared.comboNote") is not measured`]);
+  assert.deepEqual(plantedProblems(planted), [`${labels}: t("gameShared.comboNote") is not measured`]);
 });
 
 test("a file that hands a notice its words as a prop is scanned, .tsx included", () => {
@@ -406,7 +413,7 @@ test("a file that hands a notice its words as a prop is scanned, .tsx included",
   const mark = "<PassedMark scale={u} />";
   assert.ok(read(seats).includes(mark), "the plant found no PassedMark");
   const planted = noticeSources({ [seats]: read(seats).replace(mark, '<PassedMark label={t("game.passedShort")} scale={u} />') });
-  assert.deepEqual(unmeasured(planted), [`${seats}: t("game.passedShort") is not measured`]);
+  assert.deepEqual(plantedProblems(planted), [`${seats}: t("game.passedShort") is not measured`]);
 });
 
 test("a caller that reaches a notice through a re-export barrel is scanned", () => {
@@ -417,7 +424,7 @@ test("a caller that reaches a notice through a re-export barrel is scanned", () 
     [caller]: 'import { TableLines } from "./noticeBarrel";\nexport const planted = (t: (k: string) => string) => t("game.viaBarrel");\n',
   });
   assert.ok(caller in planted, "the scan stopped at the barrel");
-  assert.deepEqual(unmeasured(planted), [`${caller}: t("game.viaBarrel") is not measured`]);
+  assert.deepEqual(plantedProblems(planted), [`${caller}: t("game.viaBarrel") is not measured`]);
 });
 
 test("a file that renders TableNotice directly, outside notices/, is scanned", () => {
@@ -426,24 +433,25 @@ test("a file that renders TableNotice directly, outside notices/, is scanned", (
   const planted = noticeSources({
     [caller]: 'import { TableNotice } from "./TableNotice";\nexport const planted = (t: (k: string) => string) => t("game.viaDirect");\n',
   });
-  assert.deepEqual(unmeasured(planted), [`${caller}: t("game.viaDirect") is not measured`]);
+  assert.deepEqual(plantedProblems(planted), [`${caller}: t("game.viaDirect") is not measured`]);
 });
 
 test("a runtime-keyed call is pinned by its expression, so a swap fails", () => {
   const chips = "components/turnTimerUi.ts";
   const sameName = noticeSources({ "lib/cardNames.ts": read("lib/cardNames.ts").replace("return key ? t(key) : rank;", "return key ? t(key) : rank;\n}\nfunction elsewhere(t: (k: string) => string, key: string) {\n  return t(key);") });
-  assert.deepEqual(unmeasured(sameName), ["lib/cardNames.ts: elsewhere: t(key) passes a key this scan cannot read"]);
+  assert.deepEqual(plantedProblems(sameName), ["lib/cardNames.ts: elsewhere: t(key) passes a key this scan cannot read"]);
   const swapped = noticeSources({ [chips]: read(chips).replace("i.t(key, { name: i.onMoveName })", "i.t(otherKey, { name: i.onMoveName })") });
-  assert.deepEqual(unmeasured(swapped).sort(), [`${chips} is allowed say: i.t(key, { name: i.onMoveName }) and no longer makes it`, `${chips}: say: i.t(otherKey, { name: i.onMoveName }) passes a key this scan cannot read`].sort());
+  assert.deepEqual(plantedProblems(swapped).sort(), [`${chips} is allowed say: i.t(key, { name: i.onMoveName }) and no longer makes it`, `${chips}: say: i.t(otherKey, { name: i.onMoveName }) passes a key this scan cannot read`].sort());
 });
 
 test("an excused file is excused for its listed keys only", () => {
   const board = "components/table/matchBoard.tsx";
   const planted = noticeSources({ [board]: `${read(board)}\nexport const voteLine = (t: (k: string) => string) => t("matchBoard.voteLine");\n` });
-  assert.equal(unmeasured(planted).length, 1);
-  assert.match(unmeasured(planted)[0]!, /t\("matchBoard.voteLine"\) is not measured, and components\/table\/matchBoard.tsx is excused only for/);
+  const problems = plantedProblems(planted);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0]!,/t\("matchBoard.voteLine"\) is not measured, and components\/table\/matchBoard.tsx is excused only for/);
   const gone = noticeSources({ [board]: read(board).replace('t("matchBoard.winsName"', 't("matchBoard.winsNow"') });
-  assert.deepEqual(unmeasured(gone).sort(), [
+  assert.deepEqual(plantedProblems(gone).sort(), [
     `${board} is excused for matchBoard.winsName and no longer translates it`,
     `${board}: t("matchBoard.winsNow") is not measured, and ${board} is excused only for the match board's own words; its BoardButton is imported by the vote notices`,
   ].sort());
