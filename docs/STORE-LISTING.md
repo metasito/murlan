@@ -246,7 +246,8 @@ Reasoning for the contentious items:
   behalf; none uses it for its own purposes. Apple does not require a separate "shared with third
   party" declaration for processors, but the privacy policy must name them (it does).
 
-Privacy policy URL, for both stores: `https://$PUBLIC_HOST/privacy`. The server serves
+Privacy policy URL: for the App Store, the public site's, in `docs/app-store/metadata/*/privacy_url.txt`; for Google Play,
+`https://$PUBLIC_HOST/privacy`. The server serves
 `docs/PRIVACY.md` there (`server/http/legalPages.ts`), and the terms at `/terms`; the app links
 both from Settings and the sign-up form. The contact address in it is info@ylbermeta.ch.
 
@@ -345,7 +346,7 @@ Apple asks about Guideline 1.2, the note under section 2.2 names where each safe
 
 ## 6. Owner fills in
 
-- Support, marketing and privacy URLs: the public site's, once it is published (`docs/app-store/README.md`).
+- Support, marketing and privacy URLs: in `docs/app-store/metadata/`; the site is online.
 - The production host (#1107).
 - `docs/TERMS.md`: a legal read of the draft.
 - Play's target-audience answer: 13-15, 16-17 and 18+, nothing under 13 (accounts start at 13, and
