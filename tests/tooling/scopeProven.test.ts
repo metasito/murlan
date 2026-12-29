@@ -8,7 +8,7 @@ import { compilesProven, outputs } from "../../tools/ci/scope.mjs";
 import { COMPILES } from "../../tools/ci/scopeProven.mjs";
 import { loadWorkflow } from "../helpers/workflow.ts";
 
-type Run = { head: string; android?: string; ios?: string; pr?: number };
+type Run = { head: string; android?: string; ios?: string; pr?: number; at?: string };
 type Tree = Record<string, string | null>;
 
 const dirs: string[] = [];
@@ -46,11 +46,11 @@ function pullRequest() {
     at(["switch", "-q", "--detach", "main"]);
     at([...as, "merge", "-q", "--no-ff", "-m", "m", "pr"]);
     const event = path.join(dir, ".git", "event.json");
-    fs.writeFileSync(event, JSON.stringify({ repository: { full_name: "o/r" }, pull_request: { number: 7, head: { sha: eventHead || sha, ref: "pr" } } }));
+    fs.writeFileSync(event, JSON.stringify({ repository: { full_name: "o/r" }, pull_request: { number: 7, created_at: "2026-01-02T00:00:00Z", head: { sha: eventHead || sha, ref: "pr" } } }));
     const api = (args: string[]) => {
       if (args[1] === "graphql") return JSON.stringify({ data: { repository: { pullRequest: { timelineItems: { nodes: baseMoved ? [{}] : [] } } } } });
       const id = /runs\/(\d+)\/jobs/.exec(args[1]!)?.[1];
-      if (!id) return JSON.stringify({ workflow_runs: runs.map((r, i) => ({ id: i, head_sha: r.head, pull_requests: [{ number: r.pr ?? 7 }] })) });
+      if (!id) return JSON.stringify({ workflow_runs: runs.map((r, i) => ({ id: i, head_sha: r.head, created_at: r.at ?? "2026-01-03T00:00:00Z", pull_requests: [{ number: r.pr ?? 7 }] })) });
       const { android = "success", ios = "success" } = runs[Number(id)]!;
       return JSON.stringify({ jobs: [{ name: "Android compiles", conclusion: android }, { name: "iOS compiles", conclusion: ios }] });
     };
@@ -87,7 +87,7 @@ test("a native input that changed since, on either side, compiles", () => {
 test("no record of both passing on this pull request compiles", () => {
   const { proven, commit, ask } = pullRequest();
   commit({ "app.ts": "1" });
-  for (const runs of [[], [{ head: proven, ios: "failure" }], [{ head: proven, android: "cancelled" }], [{ head: proven, pr: 8 }]]) assert.equal(ask(runs), false, JSON.stringify(runs));
+  for (const runs of [[], [{ head: proven, ios: "failure" }], [{ head: proven, android: "cancelled" }], [{ head: proven, pr: 8 }], [{ head: proven, at: "2026-01-01T00:00:00Z" }]]) assert.equal(ask(runs), false, JSON.stringify(runs));
 });
 
 test("a rebase, a changed base branch, a stale checkout, a failed lookup or another event compiles", () => {

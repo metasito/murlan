@@ -8,14 +8,14 @@ import { needsNative } from "./nativeScope.mjs";
 /** ci.yml's names for the two compiles (tests/tooling/scopeProven.test.ts). */
 export const COMPILES = Object.freeze(["Android compiles", "iOS compiles"]);
 
-/** What a compile also depends on that alone asks for none: the lockfile's versions, and the jobs' own steps. */
-const REPEATS = /^(package-lock\.json|\.npmrc|\.node-version|\.github\/workflows\/ci\.yml|\.github\/actions\/install\/.+|tools\/ci\/pin-ndk\.sh|scripts\/e2eBuildMark\.mjs)$/;
+/** What a compile also depends on that alone asks for none: the lockfile's versions, the jobs' own steps, and what prebuild and the bundler read. */
+const REPEATS = /^(package-lock\.json|\.npmrc|\.node-version|\.github\/workflows\/ci\.yml|\.github\/actions\/install\/.+|tools\/ci\/pin-ndk\.sh|scripts\/(e2eBuildMark|postinstall)\.mjs|scripts\/metro\/.+|(metro|babel)\.config\.js|assets\/images\/.+)$/;
 
 const MOVED = "query($owner:String!,$name:String!,$pr:Int!){repository(owner:$owner,name:$name){pullRequest(number:$pr){timelineItems(first:1,itemTypes:[BASE_REF_CHANGED_EVENT,AUTOMATIC_BASE_CHANGE_SUCCEEDED_EVENT,BASE_REF_FORCE_PUSHED_EVENT]){nodes{__typename}}}}}";
 
 /**
  * The last head of the pull request both compiles passed on, when nothing native differs since; else null.
- * @param {{ number: number, head: { sha: string, ref: string } }} pr the event's pull request; HEAD is its merge commit
+ * @param {{ number: number, created_at: string, head: { sha: string, ref: string } }} pr the event's pull request; HEAD is its merge commit
  * @param {string} repo `owner/name`
  * @param {ReturnType<typeof import("../loop/cli.mjs").git>} at
  * @param {(args: string[]) => string} hub `gh`
@@ -32,7 +32,8 @@ export function provenHead(pr, repo, at, hub) {
   if (at.text(["rev-parse", "HEAD^2"]) !== pr.head.sha) return null;
   const { workflow_runs: runs } = api(`workflows/ci.yml/runs?event=pull_request&branch=${encodeURIComponent(pr.head.ref)}&per_page=30`);
   const proven = runs
-    .filter((/** @type {any} */ run) => run.pull_requests.length === 1 && run.pull_requests[0].number === pr.number)
+    // `pull_requests` is live, not historical: an earlier PR's runs on a reused branch list this one, so age decides.
+    .filter((/** @type {any} */ run) => run.pull_requests.length === 1 && run.pull_requests[0].number === pr.number && Date.parse(run.created_at) >= Date.parse(pr.created_at))
     .find((/** @type {any} */ run) => {
       const { jobs } = api(`runs/${run.id}/jobs?per_page=100`);
       return COMPILES.every((name) => jobs.some((/** @type {any} */ j) => j.name === name && j.conclusion === "success"));
