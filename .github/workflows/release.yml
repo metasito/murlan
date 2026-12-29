@@ -1,6 +1,7 @@
 # Releases one published image to production, or rolls back to an older one: the same run with an
 # older commit as the version (docs/HOSTING.md § Releasing).
 name: Release
+run-name: Release ${{ inputs.version }}
 
 on:
   workflow_dispatch:
@@ -11,7 +12,7 @@ on:
         default: latest
 
 permissions:
-  contents: write
+  contents: read
   packages: write
 
 concurrency:
@@ -110,9 +111,9 @@ jobs:
       - name: The live release and the candidate run side by side
         if: steps.images.outputs.live-image != ''
         env:
-          LIVE_IMAGE: ${{ steps.images.outputs.live-image }}
-          CANDIDATE_IMAGE: ${{ env.IMAGE }}@${{ steps.images.outputs.digest }}
-        run: node tools/release/two-version.ts
+          LIVE: ${{ steps.images.outputs.live-image }}
+          DIGEST: ${{ steps.images.outputs.digest }}
+        run: LIVE_IMAGE="$LIVE" CANDIDATE_IMAGE="$IMAGE@$DIGEST" node tools/release/two-version.ts
 
       - name: Deploy through Coolify and wait
         env:
@@ -163,12 +164,8 @@ jobs:
       - name: Smoke match
         run: node tools/release/match.ts "$PUBLIC_URL"
 
-      - name: Keep the release history
+      # The history: this workflow's runs, each naming what it released.
+      - name: Say what was released
         env:
-          GH_TOKEN: ${{ github.token }}
           REVISION: ${{ steps.images.outputs.revision }}
-          DIGEST: ${{ steps.images.outputs.digest }}
-        run: |
-          gh release create "release-$(date -u +%Y%m%d)-$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
-            --target "$REVISION" --generate-notes \
-            --notes "Version to release or roll back to: \`$REVISION\` (image digest \`$DIGEST\`)"
+        run: echo "Released \`$REVISION\`. Run Release with this as the version to return to it." >> "$GITHUB_STEP_SUMMARY"

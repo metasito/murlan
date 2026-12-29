@@ -45,7 +45,7 @@ SHA. The run (`.github/workflows/release.yml`):
 2. Joins Tailscale, sets the app to the image digest, calls Coolify's deploy API and waits.
 3. Checks `/health/ready` and the commit in `/metrics` (`murlan_build_info`), then plays a smoke
    match with two throwaway accounts, which it deletes.
-4. Tags the image `:live` and records a GitHub Release.
+4. Tags the image `:live` and names the released commit in the run's summary.
 
 The server applies database migrations when it boots; take no separate step. A run that fails after
 the deploy started leaves Coolify on the candidate: roll back.
@@ -54,7 +54,7 @@ Coolify starts the new container, waits for it to be healthy, then stops the old
 its tables over through Valkey. **Matches survive; connections still drop once** and reconnect
 within about 10 s.
 
-**To roll back:** the same button with the previous release's commit (on the Releases page), under
+**To roll back:** the same button with the previous release's commit (in the summary of an earlier Release run), under
 the same guards and the exceptions in `DEPLOY-RUNBOOK.md` § Rolling back.
 
 The web app ships inside the server image, so a release updates it. Native apps do not.

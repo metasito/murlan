@@ -80,6 +80,5 @@ jobs:
       - name: The live release and this build run side by side
         if: steps.live.outputs.exists == 'true'
         env:
-          LIVE_IMAGE: ${{ env.IMAGE }}:live
-          CANDIDATE_IMAGE: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
-        run: node tools/release/two-version.ts
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: LIVE_IMAGE="$IMAGE:live" CANDIDATE_IMAGE="$IMAGE@$DIGEST" node tools/release/two-version.ts
