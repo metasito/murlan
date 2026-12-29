@@ -38,7 +38,7 @@ test("a raw job log names its failing tests through timestamps, colour and Playw
     "  1) [chromium] › tests/e2e/look.spec.ts:3:1 › match-won ─────",
     "  1) [chromium] › tests/e2e/look.spec.ts:3:1 › match-won ───────",
   );
-  assert.deepEqual(failuresIn(cleanLog(log)).sort(), ["tests/tooling/ciCommand.test.ts › breaks", "tests/e2e/look.spec.ts › match-won"]);
+  assert.deepEqual(failuresIn(cleanLog(log)).sort(), ["tests/e2e/look.spec.ts › match-won", "tests/tooling/ciCommand.test.ts › breaks"]);
 });
 
 test("a log naming no test gives its error lines, else the line before it exited", () => {
