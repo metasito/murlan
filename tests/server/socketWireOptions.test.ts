@@ -3,7 +3,7 @@
 // sized to the largest legitimate intent, not Socket.IO's 100 KB default.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { REQUEST_TIMEOUT_MS } from "../../lib/requestTimeout.ts";
 import { SOCKET_WIRE_OPTIONS } from "../../server/socket/socket.ts";
 import { afkTimeoutMs } from "../../server/game/gameTimers.ts";
 
@@ -18,10 +18,7 @@ test("a link that dies as a turn begins is noticed before the turn is played for
 });
 
 test("a native client's wait for its ticket fits inside the time a silent websocket is given", () => {
-  const timeout = /REQUEST_TIMEOUT_MS = ([\d_]+)/.exec(readFileSync("lib/query-client.ts", "utf8"));
-  const ticketWait = Number(timeout?.[1]?.replaceAll("_", ""));
-  assert.ok(ticketWait > 0, "lib/query-client.ts no longer names its request timeout");
-  assert.ok(SOCKET_WIRE_OPTIONS.connectTimeout >= ticketWait + 5_000);
+  assert.ok(SOCKET_WIRE_OPTIONS.connectTimeout >= REQUEST_TIMEOUT_MS + 5_000);
   assert.ok(SOCKET_WIRE_OPTIONS.connectTimeout < 45_000, "no shorter than Socket.IO's own");
 });
 

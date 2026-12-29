@@ -4,6 +4,7 @@ import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { Platform } from "react-native";
 import type { BodyOf, ParamsOf, QueryOf, ResOf, Route } from "@/shared/http";
 import { ApiError, parseServerPayload } from "./apiError";
+import { REQUEST_TIMEOUT_MS } from "./requestTimeout";
 import type { Answer, ApiKey, Read } from "./queries";
 
 /** Native has a `window` without a `location`, so only the web build can fall back to its own origin. */
@@ -22,7 +23,7 @@ export function getApiUrl(): string {
   return new URL(host.includes("://") ? host : `https://${host}`).href;
 }
 
-export const REQUEST_TIMEOUT_MS = 10_000;
+export { REQUEST_TIMEOUT_MS };
 
 /**
  * Runs one request, its body read included, with a signal that aborts it after REQUEST_TIMEOUT_MS:

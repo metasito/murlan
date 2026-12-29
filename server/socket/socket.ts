@@ -68,7 +68,7 @@ const HANDSHAKE_WINDOW_MS = 60_000;
  * intent is a play of 14 card ids (shared/socketSchemas.ts), two orders
  * under the cap; Socket.IO's 100 KB default only sizes what a hostile
  * socket may make each queued intent hold (socketSafety.ts). A native client asks for its ticket
- * after the websocket opens and may wait `REQUEST_TIMEOUT_MS` (lib/query-client.ts) for it, so the
+ * after the websocket opens and may wait `REQUEST_TIMEOUT_MS` (lib/requestTimeout.ts) for it, so the
  * connect timeout covers that and the queries behind the handshake.
  */
 export const SOCKET_WIRE_OPTIONS = {
