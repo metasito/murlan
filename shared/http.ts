@@ -20,7 +20,6 @@ export interface UserStatsDto {
   bestStreak: number;
   dailyStreak: number;
   bombsPlayed: number;
-  updatedAt: string;
 }
 
 export interface RatingDto {

@@ -168,9 +168,10 @@ pill names the format alone.
   marker (`SeatBadges` in `components/table/seats.tsx`) for the rest of the match, not just
   the four-second `game:notification` banner — a player who looks away has to be able to
   tell, on return, that the seat is no longer human.
-- The end-match tally goes to the room with every published state (`serveState`,
-  `server/game/gamePersistence.ts`) and when an instance takes the table over, so whatever clears it
-  (a departure, a return, a deal, the match's end) needs no announcement of its own. A departure
+- The end-match tally goes to the room ahead of every published state that has a vacated seat
+  (`serveState`, `server/game/gamePersistence.ts`) and when an instance takes the table over, so
+  whatever clears it (a departure, a return, a deal, the match's end) needs no announcement of its
+  own. With no seat vacated no client offers the vote, and none is sent. A departure
   between rounds publishes no state: the next deal carries its tally, and no client offers the vote
   before it.
 - `game:rejoin` failures reply `game:rejoin_failed`. The client leaves the room and returns
@@ -212,6 +213,11 @@ settles it in its own transaction, under the account's row lock (`lockForOnlySea
 (`afkTimeoutMs()`) auto-pass/auto-play timer, re-armed on every turn transition: every move,
 human or automated, lands through `tableMoves.ts` `commitMove`, which ends in `armTurn`, so it
 can't be armed once and then silently stop covering later turns.
+
+**A card crosses as its id.** `packCards` (`shared/packedCards.ts`) packs a `game:state` as it is
+rendered for its viewer, so the instance inbox carries the packed form too, and `gameStateSchema`
+makes the cards whole where the client parses it, refusing an id no deck card has. Move intents
+already name cards by id.
 
 **The turn clock a table is told** is the time left, never the deadline: `game:state` and
 `game:turn_deadline` carry `turnRemainingMs` (`turnDeadlineOf`, `server/game/gameTimers.ts`), and
@@ -258,18 +264,24 @@ along as a reset key only. The next-round vote is told the same way (`voteDeadli
   the same DDL the library ships (server/CLAUDE.md's session-table rule covers its config and
   lifecycle). Never dropped or recreated by app code — see `docs/DEPLOY-RUNBOOK.md`.
 - **`round_replays`**: one row per finished round — `seats`, `moves` and `finishingOrder` as
-  jsonb, plus `playerIds` for the containment filter both reads go through, so a player
-  can only ever fetch a round they sat at. **No round is stored**: a move carries what was
-  played and the counts that followed, never what anyone held. The live log
+  jsonb. Both reads filter on `seats` containing the caller's id, so a player
+  can only ever fetch a round they sat at. **No round is stored**: `moves` is the opening hand
+  sizes, then the seat and card ids of each move (`StoredMoveLog`), never what anyone held; the
+  counts after each move are re-derived. The live log
   (`OnlineGameState.moveLog`) rides the `active_games` envelope, so a round a restart
   interrupts keeps its replay. Written with the round's other results (below). Pruned by age
   (`REPLAY_RETENTION_DAYS`) by the periodic sweep (`server/game/retention.ts`) — a row belongs
   to up to four players, so a per-player cap could not delete one alone.
   It is also the one user-naming table with **no** cascading foreign key — a replay
   belongs to up to four players, so `deleteUser` erases the departing player from it
-  by hand (id out of `player_ids`, name blanked in `seats`) and drops replays nobody
+  by hand (id and name both out of `seats`) and drops replays nobody
   is left to open. The blank name is deliberate: the row carries no wording, and the
   client renders its own localized label.
+- **`usage_daily`** (`server/shared/usage.ts`) and **`error_groups`** (`server/http/serverErrors.ts`)
+  feed `/admin` alone and name no account: totals per step and UTC day, and one row per cause of a
+  server error. Both are added up in memory and upserted every 10 s (`telemetryTally`), a failed
+  write being kept for the next. Neither turns `synchronous_commit` off: at one commit per 10 s an
+  instance there is nothing to gain.
 - **`user_ratings`**: one row per player per season, primary key `(user_id, season)`.
   The season is `YYYY-MM` **derived from the clock**, never written by a scheduled job:
   a reset that has to run on a host that sleeps is a reset that eventually does not.

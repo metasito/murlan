@@ -73,6 +73,9 @@ export function createRequestLogger(target: pino.Logger = logger) {
       ...line,
       req,
     }),
+    // Nothing but a static file or a preflight succeeds without a route: one page load is dozens of them.
+    customLogLevel: (req: LoggedRequest, res: ServerResponse, err?: Error) =>
+      err || res.statusCode >= 500 ? "error" : res.statusCode < 400 && !req.route ? "silent" : "info",
     autoLogging: {
       ignore: (req: IncomingMessage) => PROBE_PATHS.includes((req.url ?? "").split("?")[0]?.replace(/(.)\/+$/, "$1") ?? ""),
     },

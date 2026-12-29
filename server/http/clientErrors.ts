@@ -8,10 +8,12 @@ import { sql } from "drizzle-orm";
 import type { Database } from "../store/db.ts";
 import { telemetryBatch, telemetryJson, telemetryText } from "../shared/telemetryBatch.ts";
 import { now } from "./clock.ts";
-import { ERROR_GROUP_WINDOW_DAYS } from "./serverErrors.ts";
 
 /** Matched to bug reports, and to nothing else here keeping personal data. */
 export const CLIENT_ERROR_RETENTION_DAYS = 90;
+
+/** How far back /admin's crash groups look; the rows themselves are kept longer. */
+export const ERROR_GROUP_WINDOW_DAYS = 7;
 
 /** No page of this table is unbounded; the table grows with every crash. */
 const CLIENT_ERROR_PAGE = 50;
@@ -51,7 +53,7 @@ export function topFrame(stack: string | undefined): string {
  * line:col both change on every deploy, so they're collapsed to one
  * placeholder rather than left to fingerprint every redeploy as a new crash.
  */
-function normalizeForFingerprint(text: string): string {
+export function normalizeForFingerprint(text: string): string {
   return text.replace(/[a-f0-9]{6,}/gi, "#").replace(/\d+/g, "#");
 }
 

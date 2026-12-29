@@ -1,6 +1,6 @@
 // A round played over the wire by two accounts, for the release smoke match and the two-version test.
 // `node tools/release/match.ts <url>` plays one against a running server.
-import type { WireGameState, WireRoomState } from "../../shared/protocol.ts";
+import type { PackedGameState, WireRoomState } from "../../shared/protocol.ts";
 import { connect, emitAck, legalMove, register, ticket, waitFor, type AnySocket } from "../../tests/soak/blackBox.ts";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
 
@@ -9,7 +9,7 @@ const TIMEOUT_MS = 15_000;
 export interface Seat {
   cookie: string;
   socket: AnySocket;
-  state: WireGameState | null;
+  state: PackedGameState | null;
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -21,7 +21,7 @@ function need<T>(value: T | null | undefined, what: string): T {
 
 export async function connectSeat(seat: Seat, base: string, headers: Record<string, string>): Promise<void> {
   const socket = need(await connect(base, await ticket(base, seat.cookie, TIMEOUT_MS, headers), TIMEOUT_MS), `no socket to ${base}`);
-  socket.on("game:state", ((state: WireGameState) => { seat.state = state; }) as never);
+  socket.on("game:state", ((state: PackedGameState) => { seat.state = state; }) as never);
   seat.socket = socket;
 }
 

@@ -1,6 +1,7 @@
 import { jest } from '@jest/globals';
 import { act } from '@testing-library/react-native';
-import type { ClientToServerEvents, IntentReply, ServerToClientEvents } from '@/shared/protocol';
+import { packCards } from '@/shared/packedCards';
+import type { ClientToServerEvents, IntentReply, ServerToClientEvents, WireGameState } from '@/shared/protocol';
 
 type Listener = (...args: never[]) => void;
 
@@ -10,7 +11,9 @@ interface ReservedEvents {
   disconnect: (reason: string) => void;
   connect_error: (err: Error) => void;
 }
-type Incoming = ServerToClientEvents & ReservedEvents;
+/** A test hands over a `game:state` with its cards whole; `serverEmit` packs it as the server does. */
+export type Incoming = Omit<ServerToClientEvents, 'game:state'> &
+  ReservedEvents & { 'game:state': (state: WireGameState, ack: () => void) => void };
 type Outgoing = ClientToServerEvents;
 
 /** One `socket.timeout(ms).emit(...)`: answered by the test, or failed by its own timer as socket.io's is. */
@@ -226,7 +229,9 @@ export class FakeSocket {
 
   /** The server sending `event`, or socket.io raising one of its own. */
   serverEmit<E extends keyof Incoming>(event: E, ...args: Parameters<Incoming[E]>): void {
-    [...(this.listeners.get(event) ?? [])].forEach((l) => (l as (...a: unknown[]) => void)(...args));
+    const [first, ...rest] = args as unknown[];
+    const sent = event === 'game:state' && (first as Partial<WireGameState>).players ? [packCards(first as WireGameState), ...rest] : args;
+    [...(this.listeners.get(event) ?? [])].forEach((l) => (l as (...a: unknown[]) => void)(...sent));
   }
 
   /** `serverEmit` as one act: what a mounted screen shows once the server has said it. */

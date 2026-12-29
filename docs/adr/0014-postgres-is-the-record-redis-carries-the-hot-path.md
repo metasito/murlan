@@ -156,8 +156,8 @@ Rejected, each judged worse than the alternative rather than postponed:
   status, a privacy defect.
 - **Dropping the handshake `getUser` read**: it is the check that refuses a ticket minted before its
   account was deleted, one indexed read per connect.
-- **A daily funnel rollup table**: its cost scales with the 30-day window, not the table, and on a
-  separate admin pool with a statement timeout it cannot slow the game.
+- **A daily funnel rollup table**, built from a row per event. Superseded 2026-12-29: the per-event
+  table is gone, and `usage_daily` is written as totals, so no player is named in it.
 - **A slower client reconnect**: it would slow every network blip to fix a deploy herd that
   decision 11 spreads at its source.
 

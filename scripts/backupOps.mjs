@@ -342,16 +342,15 @@ export function planTombstoneReplay(entries, dumpTakenAt) {
  * The replay statements for one account, FK order mirroring
  * server/http/deleteAccount.ts (the authority — if it learns a table, this
  * list must too, and a missed FK fails the replay loudly rather than
- * resurrecting quietly). That includes the two jsonb/log tables a plain
+ * resurrecting quietly). That includes the jsonb table a plain
  * table list misses: round_replays (sole-owned replays deleted, the seat
- * erased from shared ones, vacatedBy included, exactly as deleteUser does)
- * and server_errors (free-form context, so the id is matched in its text).
+ * erased from shared ones, vacatedBy included, exactly as deleteUser does).
  * The uuid is validated before it is ever interpolated.
  */
 export function tombstoneSql(userId) {
   if (!UUID.test(userId)) throw new Error(`refusing to build replay SQL for non-uuid ${userId}`);
   const id = `'${userId.toLowerCase()}'`;
-  const replayNamed = `(player_ids @> jsonb_build_array(${id}::text) OR seats @> jsonb_build_array(jsonb_build_object('vacatedBy', ${id}::text)))`;
+  const replayNamed = `(seats @> jsonb_build_array(jsonb_build_object('userId', ${id}::text)) OR seats @> jsonb_build_array(jsonb_build_object('vacatedBy', ${id}::text)))`;
   return [
     `DELETE FROM friends WHERE user_id = ${id} OR friend_user_id = ${id}`,
     `DELETE FROM room_players WHERE user_id = ${id}`,
@@ -359,9 +358,8 @@ export function tombstoneSql(userId) {
     `DELETE FROM room_players WHERE room_id IN (SELECT id FROM rooms WHERE host_user_id = ${id})`,
     `DELETE FROM rooms WHERE host_user_id = ${id}`,
     `UPDATE round_history SET opponents = (SELECT jsonb_agg(CASE WHEN opponent = to_jsonb(${id}::text) THEN '""'::jsonb ELSE opponent END ORDER BY position) FROM jsonb_array_elements(opponents) WITH ORDINALITY AS o(opponent, position)) WHERE opponents @> jsonb_build_array(${id}::text)`,
-    `DELETE FROM round_replays WHERE ${replayNamed} AND player_ids <@ jsonb_build_array(${id}::text)`,
-    `UPDATE round_replays SET player_ids = player_ids - ${id}::text, seats = (SELECT coalesce(jsonb_agg(CASE WHEN seat->>'userId' = ${id} OR seat->>'vacatedBy' = ${id} THEN seat || '{"userId": null, "vacatedBy": null, "name": ""}'::jsonb ELSE seat END ORDER BY position), '[]'::jsonb) FROM jsonb_array_elements(seats) WITH ORDINALITY AS s(seat, position)) WHERE ${replayNamed}`,
-    `DELETE FROM server_errors WHERE context::text LIKE '%' || ${id} || '%'`,
+    `DELETE FROM round_replays WHERE ${replayNamed} AND NOT EXISTS (SELECT FROM jsonb_array_elements(seats) AS s(seat) WHERE seat->>'userId' <> ${id})`,
+    `UPDATE round_replays SET seats = (SELECT coalesce(jsonb_agg(CASE WHEN seat->>'userId' = ${id} OR seat->>'vacatedBy' = ${id} THEN seat || '{"userId": null, "vacatedBy": null, "name": ""}'::jsonb ELSE seat END ORDER BY position), '[]'::jsonb) FROM jsonb_array_elements(seats) WITH ORDINALITY AS s(seat, position)) WHERE ${replayNamed}`,
     `DELETE FROM session WHERE sess->>'userId' = ${id}`,
     `DELETE FROM users WHERE id = ${id}`,
   ];

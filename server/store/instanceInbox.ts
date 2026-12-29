@@ -3,6 +3,7 @@ import { clusterMessages, noteStreamRead } from "../shared/metrics.ts";
 import {
   BLOCK_MS,
   CLUSTER_GAP_SECONDS,
+  ClientOfflineError,
   instanceId as thisInstance,
   openRedis,
   redisKey,
@@ -168,8 +169,17 @@ export function openInbox({
 
   void read(reader);
 
-  const tryOnce = async (to: string, payload: string) =>
-    (await writer.xAddNoMkStream(inboxKey(to), "*", { m: payload }, { TRIM: inboxTrim() })) !== null;
+  // One transaction, so an inbox made while it is written cannot take the later payloads without the first.
+  async function tryOnce(to: string, payloads: readonly string[]): Promise<boolean> {
+    const [first = "", ...rest] = payloads;
+    const options = { TRIM: inboxTrim() };
+    if (rest.length === 0) return (await writer.xAddNoMkStream(inboxKey(to), "*", { m: first }, options)) !== null;
+    // Unlike a lone command, a transaction is queued for a link that is reconnecting.
+    if (!writer.isReady) throw new ClientOfflineError();
+    const tx = writer.multi();
+    for (const m of payloads) tx.xAddNoMkStream(inboxKey(to), "*", { m }, options);
+    return (await tx.exec())[0] !== null;
+  }
   const gone = (to: string) => new Error(`instance ${to} has no inbox: it is gone`);
 
   const judged = judgedGone(GONE_FOR_MS);
@@ -179,12 +189,12 @@ export function openInbox({
    * making it again, so a missing one is tried again for a while; within `GONE_FOR_MS` of an
    * instance being judged gone, each send tries once.
    */
-  async function deliverTo(to: string, payload: string): Promise<boolean> {
-    if (await tryOnce(to, payload)) return true;
+  async function deliverTo(to: string, payloads: readonly string[]): Promise<boolean> {
+    if (await tryOnce(to, payloads)) return true;
     if (judged.isGone(to)) return false;
     for (const delay of RESEND_DELAYS_MS) {
       await new Promise((resolve) => setTimeout(resolve, delay));
-      if (await tryOnce(to, payload)) {
+      if (await tryOnce(to, payloads)) {
         judged.forget(to);
         return true;
       }
@@ -208,16 +218,34 @@ export function openInbox({
     return mine;
   }
 
+  /** Per instance, the last write in its turn while it has not begun: later sends leave with it. */
+  const boarding = new Map<string, { payloads: string[]; landed: Promise<boolean> }>();
+
+  function board(to: string, payload: string): Promise<boolean> {
+    const waiting = boarding.get(to);
+    if (waiting) {
+      waiting.payloads.push(payload);
+      return waiting.landed;
+    }
+    const payloads = [payload];
+    const landed = inTurn(to, () => {
+      if (boarding.get(to)?.payloads === payloads) boarding.delete(to);
+      return deliverTo(to, payloads);
+    });
+    boarding.set(to, { payloads, landed });
+    return landed;
+  }
+
   return {
     async send(to, message) {
       clusterMessages.inc({ channel: "inbox" });
-      const payload = JSON.stringify(message);
-      if (!(await inTurn(to, () => deliverTo(to, payload)))) throw gone(to);
+      if (!(await board(to, JSON.stringify(message)))) throw gone(to);
     },
     async offer(to, message) {
       clusterMessages.inc({ channel: "inbox" });
       const payload = JSON.stringify(message);
-      return inTurn(to, () => tryOnce(to, payload));
+      boarding.delete(to);
+      return inTurn(to, () => tryOnce(to, [payload]));
     },
     on(kind, handler) {
       handlers.set(kind, handler);

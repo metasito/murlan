@@ -33,11 +33,12 @@ export function workerScript(distPath: string, page: string): string | null {
     .sort();
   const files = all.filter((file) => CONTENT_HASHED.test(file));
   const first = files.filter((file) => page.includes(file));
+  const hashedFonts = first.some((file) => file.endsWith(".woff2"));
   const build = {
     version: createHash("sha256").update(worker).update(page).update(all.join()).digest("hex").slice(0, 16),
     first,
     play: files.filter((file) => !first.includes(file) && (file.endsWith(".js") || CARDS.test(file))),
-    fixed: all.filter((file) => !CONTENT_HASHED.test(file) && OPENING.test(file)),
+    fixed: all.filter((file) => !CONTENT_HASHED.test(file) && OPENING.test(file) && !(hashedFonts && file.endsWith(".woff2"))),
     files,
   };
   return `const BUILD = ${JSON.stringify(build)};\nconst SCREENS = [${SCREEN_PATTERNS.join(", ")}];\n${worker}`;

@@ -39,7 +39,7 @@ describe("the exchange ceremony runs on the server clock", () => {
 
     void publishState(rt, game);
     const during = events("game:state")[BYSTANDER] as { exchangePhase?: { cardToLoser?: unknown } };
-    assert.deepEqual(during.exchangePhase?.cardToLoser, RETURNED, "inside the window the table is shown the card");
+    assert.equal(during.exchangePhase?.cardToLoser, RETURNED.id, "inside the window the table is shown the card");
 
     clock.advance(exchangeAnnounceMs(false) + 1);
     const view = (seat: number) =>

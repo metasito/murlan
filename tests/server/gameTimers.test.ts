@@ -219,6 +219,24 @@ describe("clearing a room's timers", () => {
     assert.equal(pending("afk", seatKey("timers-room-a1", "u1")), true, "a room sharing the id's prefix was stopped");
   });
 
+  test("clearing a room's turn costs the same however many other tables are playing", () => {
+    restoreClock = installClock({ now: () => 0, setTimeout: () => ({}), clearTimeout: noop });
+    const fastest = () =>
+      Math.min(...Array.from({ length: 20 }, () => {
+        const from = performance.now();
+        for (let i = 0; i < 50; i++) clearTurnTimers(A);
+        return performance.now() - from;
+      }));
+    fastest();
+    const alone = fastest();
+    const others = Array.from({ length: 20_000 }, (_, i) => seatKey(`timers-other-${i}`, "u1"));
+    for (const key of others) arm("afk", key, 5_000, noop);
+    const crowded = fastest();
+    for (const key of others) clear("afk", key);
+    // Loose: a scan of every table measures over a thousand times the empty room's cost.
+    assert.ok(crowded < alone * 50 + 1, `${alone} ms alone, ${crowded} ms among 20,000 tables`);
+  });
+
   test("clearAfkTimer stops that seat's AFK timer alone", () => {
     restoreClock = installClock(fakeClock());
     let fired = 0;

@@ -119,7 +119,7 @@ async function seedEvery(client: pg.Client, tables: string[]): Promise<void> {
     );
     const values = rows.map(({ type, label }) => {
       if (label) return label;
-      if (type.startsWith("time")) return "2026-01-01";
+      if (type.startsWith("time") || type === "date") return "2026-01-01";
       if (type.startsWith("json")) return "{}";
       if (type === "uuid") return "00000000-0000-0000-0000-000000000000";
       return type === "boolean" ? "true" : "1";

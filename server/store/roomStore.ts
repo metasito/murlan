@@ -267,7 +267,7 @@ export const roomStore = {
       if (!opts.admits(roster)) return { ok: false, reason: "refused", roster };
 
       for (const [p, position] of opts.renumber ? renumbering(roster) : []) {
-        await tx.update(roomPlayers).set({ seatIndex: position }).where(eq(roomPlayers.id, p.id));
+        await tx.update(roomPlayers).set({ seatIndex: position }).where(and(eq(roomPlayers.roomId, roomId), eq(roomPlayers.userId, p.userId)));
         p.seatIndex = position;
       }
       const [closed] = await tx

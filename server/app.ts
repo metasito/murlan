@@ -88,7 +88,8 @@ const cspDirectives = () => ({
 });
 
 function setupCors(app: express.Application) {
-  app.use(function corsHeaders(req, res, next) {
+  // Only the API is asked for across origins: on a static file `Vary: Origin` splits a shared cache's one copy.
+  app.use("/api", function corsHeaders(req, res, next) {
     const origin = req.header("origin");
     res.header("Vary", "Origin");
     if (origin && isAllowedOrigin(origin)) {
@@ -118,7 +119,7 @@ function setupBodyParsing(app: express.Application) {
   app.use(express.urlencoded({ extended: false, limit: BODY_LIMIT_BYTES }));
 }
 
-/** The opening pictures `public/index.html` names by a fixed address. Not its fonts: a new build's words may need a letter the old subset lacks. */
+/** The opening pictures `public/index.html` names by a fixed address. Not a font by its fixed name: a new build's words may need a letter the old subset lacks. */
 const OPENING_ART = /\.webp$/;
 
 /**
@@ -242,15 +243,16 @@ export async function createApp(): Promise<CreatedApp> {
   // every user under the proxy's IP — one attacker locks out every login.
   app.set("trust proxy", trustProxySetting());
 
-  app.use(
-    helmet({
-      contentSecurityPolicy: {
-        useDefaults: false,
-        directives: cspDirectives(),
-      },
-      crossOriginEmbedderPolicy: false,
-    })
-  );
+  const applySecurityHeaders = helmet({
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: cspDirectives(),
+    },
+    crossOriginEmbedderPolicy: false,
+  });
+  app.use(function securityHeaders(req, res, next) {
+    applySecurityHeaders(req, res, next);
+  });
 
   app.use(createRequestLogger());
 

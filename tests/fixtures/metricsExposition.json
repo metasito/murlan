@@ -297,6 +297,22 @@
       "telemetry_rows_dropped_total": []
     }
   },
+  "socket_cap_refusals_total": {
+    "type": "counter",
+    "help": "Websocket upgrades refused at a cap: `instance` for this instance's sockets, `address` for one address's unauthenticated ones",
+    "samples": {
+      "socket_cap_refusals_total": [
+        "cap"
+      ]
+    }
+  },
+  "websockets_open": {
+    "type": "gauge",
+    "help": "Websockets open on this instance, signed in or not",
+    "samples": {
+      "websockets_open": []
+    }
+  },
   "limiter_fallbacks_total": {
     "type": "counter",
     "help": "Requests a rate limiter counted only in this instance's memory because Redis did not answer",

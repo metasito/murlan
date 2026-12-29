@@ -26,7 +26,7 @@ try {
   const { host, guest, roomId } = await deal(url("live"), candidate, headers);
   await play([host, guest], 6);
 
-  const hand = () => host.state!.players[host.state!.viewerSeatIndex!]!.hand!.map((c) => c.id);
+  const hand = () => [...host.state!.players[host.state!.viewerSeatIndex!]!.hand!];
   const before = hand();
   const gone = waitFor(host.socket, "disconnect", runtime.sigtermGraceMs * 2);
   compose("stop", "-t", String(Math.ceil(runtime.sigtermGraceMs / 1000)), "live");

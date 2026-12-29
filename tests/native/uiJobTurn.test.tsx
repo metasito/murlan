@@ -1,4 +1,4 @@
-// A UI job runs on the next timer turn, as on a device: patches/react-native-worklets+0.13.0.patch.
+// A UI job runs on the next timer turn, as on a device: patches/react-native-worklets+0.13.3.patch.
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import { runOnUIAsync, scheduleOnUI } from 'react-native-worklets';
 import { FRAME_MS } from './helpers/frames';

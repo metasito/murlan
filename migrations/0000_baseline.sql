@@ -46,12 +46,16 @@ CREATE TABLE "client_errors" (
 	"fingerprint" text NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "events" (
-	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
-	"user_id" uuid,
-	"occurred_at" timestamp DEFAULT now() NOT NULL,
-	"name" text NOT NULL,
-	"context" jsonb DEFAULT '{}'::jsonb NOT NULL
+CREATE TABLE "error_groups" (
+	"fingerprint" text PRIMARY KEY NOT NULL,
+	"message" text NOT NULL,
+	"cause" text NOT NULL,
+	"location" text NOT NULL,
+	"count" integer NOT NULL,
+	"day_count" integer NOT NULL,
+	"first_seen" timestamp NOT NULL,
+	"last_seen" timestamp NOT NULL,
+	"sample" text NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "friends" (
@@ -89,10 +93,10 @@ CREATE TABLE "push_tokens" (
 );
 --> statement-breakpoint
 CREATE TABLE "room_players" (
-	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"room_id" uuid NOT NULL,
 	"user_id" uuid NOT NULL,
-	"seat_index" integer NOT NULL
+	"seat_index" integer NOT NULL,
+	CONSTRAINT "room_players_room_id_user_id_pk" PRIMARY KEY("room_id","user_id")
 );
 --> statement-breakpoint
 CREATE TABLE "rooms" (
@@ -124,27 +128,25 @@ CREATE TABLE "round_history" (
 --> statement-breakpoint
 CREATE TABLE "round_replays" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
-	"room_id" uuid NOT NULL,
 	"finished_at" timestamp DEFAULT now() NOT NULL,
 	"game_mode" text NOT NULL,
-	"player_ids" jsonb DEFAULT '[]'::jsonb NOT NULL,
-	"seats" jsonb DEFAULT '[]'::jsonb NOT NULL,
-	"moves" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"seats" jsonb NOT NULL,
+	"moves" jsonb NOT NULL,
 	"opening" jsonb,
 	"finishing_order" jsonb DEFAULT '[]'::jsonb NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE "server_errors" (
-	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
-	"occurred_at" timestamp DEFAULT now() NOT NULL,
-	"level" integer NOT NULL,
-	"message" text NOT NULL,
-	"context" jsonb DEFAULT '{}'::jsonb NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "socket_ticket_nonces" (
 	"nonce" text PRIMARY KEY NOT NULL,
 	"expires_at" timestamp NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "usage_daily" (
+	"day" date NOT NULL,
+	"name" text NOT NULL,
+	"count" integer NOT NULL,
+	"players" integer NOT NULL,
+	CONSTRAINT "usage_daily_day_name_pk" PRIMARY KEY("day","name")
 );
 --> statement-breakpoint
 CREATE TABLE "user_achievements" (
@@ -177,8 +179,7 @@ CREATE TABLE "user_stats" (
 	"matches_won" integer DEFAULT 0 NOT NULL,
 	"current_streak" integer DEFAULT 0 NOT NULL,
 	"best_streak" integer DEFAULT 0 NOT NULL,
-	"bombs_played" integer DEFAULT 0 NOT NULL,
-	"updated_at" timestamp DEFAULT now() NOT NULL
+	"bombs_played" integer DEFAULT 0 NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "users" (
@@ -199,7 +200,6 @@ CREATE TABLE "users" (
 ALTER TABLE "auth_tokens" ADD CONSTRAINT "auth_tokens_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "bug_reports" ADD CONSTRAINT "bug_reports_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "client_errors" ADD CONSTRAINT "client_errors_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "events" ADD CONSTRAINT "events_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "friends" ADD CONSTRAINT "friends_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "friends" ADD CONSTRAINT "friends_friend_user_id_users_id_fk" FOREIGN KEY ("friend_user_id") REFERENCES "users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "game_invites" ADD CONSTRAINT "game_invites_room_id_rooms_id_fk" FOREIGN KEY ("room_id") REFERENCES "rooms"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -223,35 +223,27 @@ CREATE INDEX "auth_tokens_expires_idx" ON "auth_tokens" USING btree ("expires_at
 CREATE INDEX "bug_reports_created_idx" ON "bug_reports" USING btree ("created_at");--> statement-breakpoint
 CREATE INDEX "bug_reports_user_id_idx" ON "bug_reports" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "client_errors_occurred_idx" ON "client_errors" USING btree ("occurred_at");--> statement-breakpoint
-CREATE INDEX "client_errors_fingerprint_idx" ON "client_errors" USING btree ("fingerprint");--> statement-breakpoint
 CREATE INDEX "client_errors_user_id_idx" ON "client_errors" USING btree ("user_id");--> statement-breakpoint
-CREATE INDEX "events_name_occurred_idx" ON "events" USING btree ("name","occurred_at");--> statement-breakpoint
-CREATE INDEX "events_user_id_idx" ON "events" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "friends_user_id_idx" ON "friends" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "friends_friend_user_id_idx" ON "friends" USING btree ("friend_user_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "friends_accepted_uq" ON "friends" USING btree ("user_id","friend_user_id") WHERE "friends"."status" = 'accepted';--> statement-breakpoint
 CREATE UNIQUE INDEX "friends_pending_pair_uq" ON "friends" USING btree (least("user_id", "friend_user_id"),greatest("user_id", "friend_user_id")) WHERE "friends"."status" = 'pending';--> statement-breakpoint
 CREATE INDEX "game_invites_invitee_id_idx" ON "game_invites" USING btree ("invitee_id");--> statement-breakpoint
-CREATE INDEX "game_invites_room_id_idx" ON "game_invites" USING btree ("room_id");--> statement-breakpoint
 CREATE INDEX "game_invites_inviter_id_idx" ON "game_invites" USING btree ("inviter_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "game_invites_room_invitee_uq" ON "game_invites" USING btree ("room_id","invitee_id");--> statement-breakpoint
 CREATE INDEX "player_reports_created_idx" ON "player_reports" USING btree ("created_at");--> statement-breakpoint
 CREATE INDEX "player_reports_reporter_id_idx" ON "player_reports" USING btree ("reporter_id");--> statement-breakpoint
 CREATE INDEX "player_reports_reported_id_idx" ON "player_reports" USING btree ("reported_id");--> statement-breakpoint
 CREATE INDEX "push_tokens_user_id_idx" ON "push_tokens" USING btree ("user_id");--> statement-breakpoint
-CREATE INDEX "room_players_room_id_idx" ON "room_players" USING btree ("room_id");--> statement-breakpoint
 CREATE INDEX "room_players_user_id_idx" ON "room_players" USING btree ("user_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "room_players_room_user_uq" ON "room_players" USING btree ("room_id","user_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "room_players_room_seat_uq" ON "room_players" USING btree ("room_id","seat_index");--> statement-breakpoint
 CREATE INDEX "rooms_host_user_id_idx" ON "rooms" USING btree ("host_user_id");--> statement-breakpoint
 CREATE INDEX "rooms_open_idx" ON "rooms" USING btree ("visibility","status","game_mode","max_players");--> statement-breakpoint
 CREATE INDEX "round_history_user_idx" ON "round_history" USING btree ("user_id","finished_at");--> statement-breakpoint
 CREATE INDEX "round_history_finished_idx" ON "round_history" USING brin ("finished_at");--> statement-breakpoint
-CREATE INDEX "round_history_opponents_idx" ON "round_history" USING gin ("opponents");--> statement-breakpoint
+CREATE INDEX "round_history_opponents_idx" ON "round_history" USING gin ("opponents" jsonb_path_ops);--> statement-breakpoint
 CREATE INDEX "round_replays_finished_idx" ON "round_replays" USING btree ("finished_at");--> statement-breakpoint
-CREATE INDEX "round_replays_player_ids_idx" ON "round_replays" USING gin ("player_ids");--> statement-breakpoint
-CREATE INDEX "round_replays_seats_idx" ON "round_replays" USING gin ("seats");--> statement-breakpoint
-CREATE INDEX "server_errors_occurred_idx" ON "server_errors" USING btree ("occurred_at");--> statement-breakpoint
+CREATE INDEX "round_replays_seats_idx" ON "round_replays" USING gin ("seats" jsonb_path_ops);--> statement-breakpoint
 CREATE INDEX "socket_ticket_nonces_expires_idx" ON "socket_ticket_nonces" USING btree ("expires_at");--> statement-breakpoint
 CREATE INDEX "user_blocks_blocked_id_idx" ON "user_blocks" USING btree ("blocked_id");--> statement-breakpoint
 CREATE INDEX "user_ratings_season_idx" ON "user_ratings" USING btree ("season","rating");--> statement-breakpoint

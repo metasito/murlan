@@ -30,10 +30,16 @@ export const VERDICTS: Record<string, unknown> = {
         "name": "a",
         "hand": [
           {
-            "id": "c0"
+            "id": "3_spades",
+            "suit": "spades",
+            "rank": "3",
+            "isJoker": false
           },
           {
-            "id": "c1"
+            "id": "joker_bw",
+            "suit": null,
+            "rank": "joker_bw",
+            "isJoker": true
           }
         ],
         "handCount": 2,
@@ -48,6 +54,7 @@ export const VERDICTS: Record<string, unknown> = {
       1
     ],
     "openingCard": null,
+    "lastPlayedCombination": null,
     "turn": "t",
     "turnRemainingMs": 1,
     "newerField": {
@@ -60,7 +67,8 @@ export const VERDICTS: Record<string, unknown> = {
     "invalid_type @roundOver: Invalid input: expected boolean, received undefined",
     "invalid_type @finishingOrder: Invalid input: expected array, received undefined",
     "invalid_type @playedRanks: Invalid input: expected array, received undefined",
-    "invalid_type @openingCard: Invalid input: expected object, received undefined",
+    "invalid_type @openingCard: Invalid input: expected string, received undefined",
+    "invalid_type @lastPlayedCombination: Invalid input: expected object, received undefined",
     "invalid_type @turn: Invalid input: expected string, received undefined",
     "invalid_type @turnRemainingMs: Invalid input: expected number, received undefined"
   ],
@@ -70,11 +78,11 @@ export const VERDICTS: Record<string, unknown> = {
   "wire state: no players": [
     "too_small @players: Too small: expected array to have >=1 items"
   ],
-  "wire state: hand card without id": [
-    "invalid_type @players.0.hand.0.id: Invalid input: expected string, received undefined"
+  "wire state: hand card the deck does not hold": [
+    "custom @players.0.hand.0: a card the deck does not hold"
   ],
   "wire state: opening card absent": [
-    "invalid_type @openingCard: Invalid input: expected object, received undefined"
+    "invalid_type @openingCard: Invalid input: expected string, received undefined"
   ],
   "wire state: turn a number": [
     "invalid_type @turn: Invalid input: expected string, received number"

@@ -2,7 +2,7 @@
 // once by `setupSocket`. The game layer names no Socket.IO type but `transport`
 // here (`tests/server/tableRuntimeScan.test.ts`).
 import type { SocketServer } from "../socket/socketTypes.ts";
-import type { ServerToClientEvents, OrderedGameState } from "../../shared/protocol.ts";
+import type { ServerToClientEvents, PackedGameState } from "../../shared/protocol.ts";
 import type { friendStore } from "../store/friendStore.ts";
 import type { activeGameStore, TableRoomPort } from "../store/activeGameStore.ts";
 import type { Outcome } from "../shared/refusal.ts";
@@ -34,7 +34,7 @@ export interface TableOutbox {
    * for the same table replaces one still waiting to go. `asked`: the client asked for the table,
    * so the state leaves at once, over an unacknowledged one too.
    */
-  state(userId: string, render: (retrying: boolean) => OrderedGameState | null, asking?: { asked: boolean }): void;
+  state(userId: string, render: (retrying: boolean) => PackedGameState | null, asking?: { asked: boolean }): void;
 }
 
 /**

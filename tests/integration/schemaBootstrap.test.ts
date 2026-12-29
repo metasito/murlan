@@ -121,9 +121,9 @@ test("a fresh database is usable on the first boot", async (t) => {
       );
 
       // The one index that is useless in the wrong access method: the replay
-      // list filters `player_ids @> '[...]'`, which btree cannot answer.
-      const ownership = byName.get("round_replays_player_ids_idx");
-      assert.ok(ownership, "no index on round_replays.player_ids");
+      // list filters `seats @> '[{"userId": ...}]'`, which btree cannot answer.
+      const ownership = byName.get("round_replays_seats_idx");
+      assert.ok(ownership, "no index on round_replays.seats");
       assert.match(ownership, /USING gin /);
     });
 

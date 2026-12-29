@@ -14,9 +14,10 @@ import type { Session, SessionData } from "express-session";
 import { userStore } from "../store/userStore.ts";
 import { logger } from "../shared/logger.ts";
 import { track } from "../shared/inFlight.ts";
-import { trackEvent } from "../shared/events.ts";
+import { trackStep } from "../shared/usage.ts";
 import { redeemSocketTicket, verifySocketTicket } from "./ticket.ts";
 import { isAllowedOrigin } from "../http/cors.ts";
+import { admitSocket, socketAuthenticated } from "./connectionCaps.ts";
 import { createSocketAdapter } from "./socketAdapter.ts";
 import { startInbox } from "../store/instanceInbox.ts";
 import { openTableOwners } from "../store/tableOwners.ts";
@@ -67,13 +68,16 @@ const HANDSHAKE_WINDOW_MS = 60_000;
  * shorter than the timeout; and a 16 KiB inbound cap. The largest legitimate
  * intent is a play of 14 card ids (shared/socketSchemas.ts), two orders
  * under the cap; Socket.IO's 100 KB default only sizes what a hostile
- * socket may make each queued intent hold (socketSafety.ts).
+ * socket may make each queued intent hold (socketSafety.ts). A native client asks for its ticket
+ * after the websocket opens and may wait `REQUEST_TIMEOUT_MS` (lib/requestTimeout.ts) for it, so the
+ * connect timeout covers that and the queries behind the handshake.
  */
 export const SOCKET_WIRE_OPTIONS = {
   perMessageDeflate: false,
   maxHttpBufferSize: 16_384,
   pingInterval: 10_000,
   pingTimeout: 15_000,
+  connectTimeout: 20_000,
 } as const;
 
 
@@ -122,7 +126,7 @@ export function setupSocket(httpServer: HttpServer, sessionMiddleware: RequestHa
     // `cors` only shapes response headers, and a websocket upgrade carries
     // none of them: without this a disallowed origin still connects.
     allowRequest: (req, callback) => {
-      callback(null, isAllowedOrigin(req.headers.origin));
+      callback(null, isAllowedOrigin(req.headers.origin) && admitSocket(req));
     },
     // Websocket only. A cluster adapter requires sticky sessions, because an
     // HTTP long-polling handshake is spread across several requests that must
@@ -198,11 +202,11 @@ export function setupSocket(httpServer: HttpServer, sessionMiddleware: RequestHa
         return next(new Error("Too many connections"));
       }
 
-      if (ticket && !(await redeemSocketTicket(ticket))) {
-        return next(new Error(NOT_AUTHENTICATED));
-      }
-      const user = await userStore.getUser(claimedUserId);
-      if (!user) return next(new Error(NOT_AUTHENTICATED));
+      const [redeemed, user] = await Promise.all([
+        ticket ? redeemSocketTicket(ticket) : true,
+        userStore.getUser(claimedUserId),
+      ]);
+      if (!redeemed || !user) return next(new Error(NOT_AUTHENTICATED));
       return next();
     } catch (err) {
       logger.error({ err }, "Socket handshake failed");
@@ -211,6 +215,7 @@ export function setupSocket(httpServer: HttpServer, sessionMiddleware: RequestHa
   });
 
   io.on("connection", async (socket: Socket) => {
+    socketAuthenticated(socket.request);
     const userId = socket.data.userId as string;
     // The mapping has to name the new socket before the old one is closed —
     // see evictReplacedSession for what reads it on the way out.
@@ -219,9 +224,7 @@ export function setupSocket(httpServer: HttpServer, sessionMiddleware: RequestHa
     // Before the first `await`, like every listener below: a send addressed to
     // this account between here and the end of the handler must find it.
     void socket.join(userRoom(userId));
-    // Opening a socket is what reaching the online area does, so this is the
-    // server's only sight of "got past the menu".
-    trackEvent("lobby.entered", userId);
+    trackStep("app.opened", userId);
     if (replacedSocketId && replacedSocketId !== socket.id) {
       evictReplacedSession(io, rt, userId, replacedSocketId, socket);
     }

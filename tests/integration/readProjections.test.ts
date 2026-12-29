@@ -74,26 +74,30 @@ describe("store reads select only what their callers use", { skip: hasDatabase()
       [me, friend, asker, asked]
     );
 
-    const reads: Record<string, [() => Promise<unknown[]>, string, string]> = {
-      getFriends: [() => friendStore.getFriends(me!), "friend", friend!],
-      getPendingFriendRequests: [() => friendStore.getPendingFriendRequests(me!), "requester", asker!],
-      getSentFriendRequests: [() => friendStore.getSentFriendRequests(me!), "recipient", asked!],
+    const reads: Record<string, [() => Promise<unknown[]>, string, string, own: string[], theirs: string[]]> = {
+      getFriends: [() => friendStore.getFriends(me!), "friend", friend!, [], ["id", "lastSeen", "username"]],
+      getPendingFriendRequests: [() => friendStore.getPendingFriendRequests(me!), "requester", asker!, ["createdAt", "id"], ["id", "username"]],
+      getSentFriendRequests: [() => friendStore.getSentFriendRequests(me!), "recipient", asked!, ["createdAt", "id"], ["id", "username"]],
     };
-    for (const [name, [read, side, otherId]] of Object.entries(reads)) {
+    for (const [name, [read, side, otherId, own, theirs]] of Object.entries(reads)) {
       const { sql, result } = await sqlOf(read);
       assert.doesNotMatch(sql, /"password"/, `${name} selects the password hash: ${sql}`);
       assert.doesNotMatch(sql, /"email"/, `${name} selects the email: ${sql}`);
       assert.equal(result.length, 1, `${name} lost its row`);
       const row = result[0] as unknown as Record<string, Record<string, unknown>>;
-      assert.deepEqual(Object.keys(row[side]!).sort(), ["id", "lastSeen", "username"], `${name}'s ${side}`);
+      assert.deepEqual(Object.keys(row[side]!).sort(), theirs, `${name}'s ${side}`);
       assert.equal(row[side]!.id, otherId);
-      assert.ok(row[side]!.lastSeen instanceof Date, `${name}'s ${side} lost lastSeen`);
+      if (theirs.includes("lastSeen")) assert.ok(row[side]!.lastSeen instanceof Date, `${name}'s ${side} lost lastSeen`);
       assert.deepEqual(
         Object.keys(row).filter((k) => k !== side).sort(),
-        ["createdAt", "friendUserId", "id", "status", "userId"],
+        own,
         `${name}'s request columns`
       );
     }
+
+    const ids = await sqlOf(() => friendStore.friendIds([me!, asker!]));
+    assert.doesNotMatch(ids.sql, /"users"/, `friendIds reads the accounts: ${ids.sql}`);
+    assert.deepEqual([...ids.result], [[me, [friend]], [asker, []]]);
   });
 
   test("quick match reads at most 20 rooms of the asked shape, those that can count for the ladder first and then its own, oldest first, none the caller sits in", async () => {

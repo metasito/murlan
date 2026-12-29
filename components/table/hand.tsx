@@ -628,7 +628,7 @@ function CardItemBase({
   );
 }
 
-/** The card by id, as CardView compares it: every `game:state` rebuilds every card object. */
+/** The card by id, as CardView compares it. */
 export const cardItemPropsEqual = propsEqualExcept<CardItemProps>({
   card: byId,
   place: shallowEqual,

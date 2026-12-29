@@ -315,11 +315,12 @@ settled tables above sit at 1,020 to 1,363.
 - **`game:state`:** `tests/server/gameStateBytes.test.ts` covers twenty seeded four-seat rounds, one
   human and three bots, 63 to 97 states a round. It projects every state the round commits for the
   human through the server's own `sanitizeStateForPlayer` and frames each one as socket.io sends an
-  emit with an ack. Of 1,600 frames, the smallest is 949 bytes, p50 1,305, mean 1,365, p95 1,832
-  and the largest 2,378, which comes to 109 KB a round for one viewer (at `2db546e4`). This is the
+  emit with an ack, its cards as ids. Of 1,595 frames, the smallest is 879 bytes, p50 972, mean 979, p95 1,066
+  and the largest 1,169, which comes to 78 KB a round for one viewer (protocol 38). With cards whole it
+  was p50 1,305, mean 1,365, p95 1,832, largest 2,378 and 109 KB a round (at `2db546e4`). This is the
   server's projection, not bytes read off a socket; `game-state-bytes` reads the socket only on the
   settled online table. The one frame #2198 saw on a settled two-seat table,
-  1,697 bytes, falls inside that range.
+  1,697 bytes with cards whole, falls inside the range of its time.
 - **What a press waits for** (`0e5d0d80` and after, 4x CPU, 874x402 at DPR 2, a real touch, fresh pages
   alternated old and new, 8 to 12 a side, medians; no GPU, so builds are ranked and no phone is claimed):
   - The bots room's own screen, laid over home's copy of it once the camera is in, was one task of 163 ms;
@@ -500,8 +501,8 @@ Each was a suspected cost with no number. Production export of `867c7e84`, 4x CP
 | Reanimated `insertRule` | `PERF_URL=http://127.0.0.1:<port> npx playwright test --config tests/e2e/playwright.perf.config.ts -g insertRule --workers=1` against a production export (`node scripts/e2e-server.mjs --play`); counts only inserts into the `ReanimatedCSSStyleTag` sheet, and fails if no `@keyframes` reached it | 485 inserts, all `@keyframes`, each name once, 455 deletes, 14.7 ms/s of insertRule's own time (~9 ms each at 4x), 1.5% of the round's ~990 ms/s; an earlier run counting every sheet read 14.2 and 15.7 ms/s, so the time sits in Reanimated's sheet. A `replaceSync` or `textContent` write would not be seen | no change |
 | Audio decode | `ffprobe -v error -show_entries stream=channels,sample_rate:format=duration -of csv=p=0 <file>` over `assets/sounds/*.mp3` and `assets/music/native/*.flac`, then seconds x 48,000 x channels x 4 bytes (float32): an arithmetic bound, not a device reading | effects 26.0 s mono, 5.0 MB; the music loops 40 s and 60 s stereo, 15.4 and 23.0 MB; the engines keep only the one that plays, so 20.4 MB resting on the menu, 28.0 MB at the table and 43.4 MB while the two cross | follow-up #2253: over the 20 MB line on paper, unmeasured on a device |
 | Particle buffers | none needed | gone: the app draws no canvas, each piece being a view of its own (`components/table/particleLayer.tsx`, ADR-0024) | gone |
-| Online `safeParse` | `node --test tests/server/gameStateParseCost.test.ts` | p50 7 to 9 us, p95 12 to 18 us a `game:state` frame at full speed | no change |
-| Persisted envelope | `node --test tests/server/envelopeBytes.test.ts`, the envelope as `JSON.stringify`, not the stored jsonb row | p50 2.6 KB, p95 3.3 KB, largest 3.8 KB over 3,048 moves of three matches, and a round's writes together a mean of 201 KB (276 KB at the longest, 99 moves): every move rewrites the envelope, so the cumulative bytes are the write cost. With cards stored whole and replay moves as objects the same probe read p50 7.3 KB, largest 11.0 KB, a mean of 572 KB a round | compacted; the budget is asserted in the probe |
+| Online `safeParse` | `node --test tests/server/gameStateParseCost.test.ts` | p50 6 us, p95 9 us a `game:state` frame at full speed, its cards made whole included; 7 to 9 and 12 to 18 us when they were sent whole | no change |
+| Persisted envelope | `node --test tests/server/envelopeBytes.test.ts`, the envelope as `JSON.stringify`, not the stored jsonb row | p50 2.0 KB, p95 2.2 KB, largest 2.4 KB over 2,279 moves of three matches, and a round's writes together a mean of 152 KB (197 KB at the longest, 96 moves): every move rewrites the envelope, so the cumulative bytes are the write cost. With cards stored whole and replay moves as objects the same probe read p50 7.3 KB, largest 11.0 KB, a mean of 572 KB a round | compacted; the budget is asserted in the probe |
 | Orientation relock | `npx jest tests/native/orientationFirstRender.test.tsx` | no relock in landscape: 3 s of fake time, one lock | no change |
 
 ## What a load with nothing cached waits for

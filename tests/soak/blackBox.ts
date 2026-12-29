@@ -3,7 +3,7 @@
 // tests/helpers/client.ts: that imports the server's own store modules, and a
 // harness pointed at staging must speak only the wire protocol.
 import { io, type Socket } from "socket.io-client";
-import { PROTOCOL_VERSION, type WireGameState } from "../../shared/protocol.ts";
+import { gameStateSchema, PROTOCOL_VERSION, type PackedGameState, type WireGameState } from "../../shared/protocol.ts";
 import { getAllValidPlays, getValidGivebackCards, tableDemand } from "../../lib/game/gameEngine.ts";
 import { moveIntent } from "../helpers/moveIntent.ts";
 import { uniqueUsername } from "../helpers/uniqueUsername.ts";
@@ -62,7 +62,7 @@ export function connect(base: string, ticketValue: string, timeoutMs: number): P
     timeout: timeoutMs,
   }) as AnySocket;
   // The server holds a socket's next state until the last is acknowledged.
-  socket.on("game:state", ((_state: WireGameState, ack?: () => void) => ack?.()) as never);
+  socket.on("game:state", ((_state: PackedGameState, ack?: () => void) => ack?.()) as never);
   return new Promise((resolve) => {
     const timer = setTimeout(() => { socket.close(); resolve(null); }, timeoutMs);
     socket.once("connect", () => { clearTimeout(timer); resolve(socket); });
@@ -103,11 +103,12 @@ export function emitAck(socket: AnySocket, event: string, payload: unknown, time
 let intents = 0;
 
 /**
- * The legal move `state` asks this seat for, or null when it is not this
+ * The legal move `sent` asks this seat for, or null when it is not this
  * seat's move. Legality from the engine, never restated: a harness that plays
  * illegally measures the rejection path and calls it capacity.
  */
-export function legalMove(state: WireGameState): { event: string; payload: Record<string, unknown> } | null {
+export function legalMove(sent: PackedGameState): { event: string; payload: Record<string, unknown> } | null {
+  const state = gameStateSchema.parse(sent) as unknown as WireGameState;
   const seat = state.viewerSeatIndex;
   if (typeof seat !== "number" || seat < 0 || state.roundOver) return null;
   intents += 1;

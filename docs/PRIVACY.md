@@ -1,6 +1,6 @@
 # Murlan — Privacy Policy
 
-*Last updated: 2026-12-28*
+*Last updated: 2026-12-29*
 
 Murlan is a card game. This policy describes what the app and its server collect, why, how long
 it is kept, and how to have it deleted. It matches the code that runs the service as of the date
@@ -67,12 +67,18 @@ in, so these reports are linked to your account. The in-app "report a bug" form 
 you type plus the screen you were on, your app version, platform, and language — no error message
 and no stack trace. Both are kept for 90 days, then deleted automatically.
 
-**Usage events.** The server records a small, fixed set of events — entering the lobby, joining a
-room, starting the tutorial, the first move of a match, a match being abandoned, a connection
-closing, an email failing to send — to understand how the app is used. These are written by the
-server, not by your device, are linked to your account while you're signed in, and are deleted
-after 90 days. We use no third-party analytics or tracking — no Google Analytics, no Sentry, no
+**Usage counts.** The server counts how many times each of a few steps happens in a day, and how
+many different players took it: starting the tutorial, opening the app signed in, taking a seat, a match
+beginning, leaving a round part-way, an email failing to send. Only the totals are stored, never
+who was in them, so nothing in them can be traced to you. To count a player once a day, the server
+holds in its memory which accounts it has counted, and discards that when it counts the first step
+of the next day or restarts. The totals are deleted after 90 days. We use no third-party analytics or tracking — no Google Analytics, no Sentry, no
 advertising SDKs of any kind.
+
+**Server error records.** When something fails on our server, we store what failed, where in our
+code, how often, and one example. Account numbers, email addresses, network addresses and text
+quoted from a request are removed automatically before it is stored, and it is not linked to your
+account. A record is deleted 30 days after the error last happened.
 
 **Session cookie.** Signing in sets a session cookie so the server knows it's still you between
 requests. It is cleared when you sign out, when you delete your account, and in any case 30 days
@@ -80,7 +86,8 @@ after it is issued. Changing your password ends your other sessions and keeps th
 it from; resetting a forgotten password ends every session on the account.
 
 **Server logs.** Like any web service, our server writes an operational log line for each
-request. That line holds the method you used, the answer's status code and how long it took — and
+request, except that a file the app loads successfully, and a browser's preliminary permission
+check, write no line. A line holds the method you used, the answer's status code and how long it took — and
 nothing about you at all. Your IP address is not written, and neither are your request headers or
 anything you passed in the address's query string. An address is written only when it matches one
 of our own routes, and then only in that route's general form rather than as you sent it, so a
@@ -95,7 +102,8 @@ and for some actions against the email address or username you submitted, alone 
 your IP address, the email address on your account, or your account itself, twice:
 in a store our servers share, under a keyed hash of that value and never the value itself, deleted
 when its window ends; and in the memory of the server that answered, under the value itself, swept
-within twice its window. The address is never written to a log.
+within twice its window. While a connection is signing in, the server also holds in memory how
+many such connections your address has open. The address is never written to a log.
 
 Other lines in the same log do name an account: any game message the server refuses, and actions
 on your account such as signing in or changing your password. Those carry your account number,
@@ -133,7 +141,7 @@ neither exists in the app.
 You can delete your account at any time from Settings. It is permanent and immediate, with no
 recovery period: your account, friends list, invites, seat in any room, any room you host along
 with the round being played in it, match history, stats, ratings, achievements, blocks you made
-and blocks against you, the player reports you made, crash and bug reports, usage events, push
+and blocks against you, the player reports you made, crash and bug reports, push
 tokens, outstanding email codes, and sessions are all deleted in one step. Your account number is
 also removed from other players' match history, where the seat you sat in stays as an unnamed one,
 and from any report another player made about you, which keeps the username it was made against
@@ -142,21 +150,19 @@ above. So are our daily database backups: a deleted account stays in the backups
 was deleted until each is deleted, 14 days after it was made; the newest backup is always kept,
 however old.
 
-Server error records are cleared separately. Just after the deletion, a search removes every
-record whose text contains your account number; it is a best effort, run once, and a record it
-misses — because the search failed, or because the record named you some other way — is deleted
-with the rest when it is 90 days old.
-
 One thing is anonymised rather than deleted. A replay belongs to everyone who played that hand,
 so deleting yours would take the other players' copy with it. Instead your account id and your
 name are erased from the replay — other players see an unnamed seat — and the play itself remains
 until the replay expires 14 days after the round. A replay with no remaining players is deleted
 outright.
 
+Usage counts and server error records are not removed by deleting your account, because neither
+says whose account was involved.
+
 You can download a copy of your data at any time, while signed in, from Settings → "Download my
 data": a file holding your account details (never your password), friends and invites, any room
 you host and your seats, stats, ratings, achievements, match history, the replays you played in,
-push tokens, usage events, crash and bug reports, the players you have blocked, and the player
+push tokens, crash and bug reports, the players you have blocked, and the player
 reports you made. On a phone the app opens the file in your browser through a link that works
 once and for five minutes. Other players appear in it by username only. Outstanding email codes
 and download links are left out: only a hash of each is stored, which cannot be turned back into
@@ -175,7 +181,7 @@ Area, the United Kingdom and places with similar law, the legal grounds are:
   achievements.
 - **Your consent:** push notifications. Withdraw it at any time in your device's settings.
 - **Our legitimate interest in a service that works and is not abused:** crash and bug reports,
-  usage events, server logs, rate limiting, blocks, player reports and backups.
+  usage counts, server error records, server logs, rate limiting, blocks, player reports and backups.
 
 You may ask to see, correct, delete or receive a copy of your data, to restrict or object to how it
 is used, and to withdraw consent. Deleting your account and downloading your data are in Settings;
@@ -211,7 +217,9 @@ it.
 | Room and your seat in it | Swept once the room is more than 24 hours old |
 | Game messages passed between our servers | Only while the service runs on more than one server: about the newest 24,000 per server are kept, older ones dropped as new ones arrive; all are deleted within 2 minutes of that server stopping |
 | Replays | 14 days after the round |
-| Crash reports, server error records, bug reports, usage events | 90 days, or until you delete your account; a server error record the deletion's search misses stays its 90 days |
+| Crash reports, bug reports | 90 days, or until you delete your account |
+| Usage counts | 90 days. Totals only, not linked to an account |
+| Server error records | 30 days after the error last happened. Not linked to an account |
 | Blocks | Until the block is lifted, or either account is deleted |
 | Player reports | 90 days, or until the account that made the report is deleted; a report about an account deleted since stays its 90 days |
 | Rate-limit counts | Each is kept twice, against your IP address, email address, username, account or a pair of these: in the store our servers share, until its window ends, 24 hours at most, under a keyed hash of that value and never the value itself; and in that server's own memory, for up to twice its window, 48 hours at most, under the value itself |

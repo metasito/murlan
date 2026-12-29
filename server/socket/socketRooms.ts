@@ -6,11 +6,11 @@
 // with no listener attached, and the client emits on its own `connect`.
 import type { HandlerContext } from "./socketTypes.ts";
 import { roomStore } from "../store/roomStore.ts";
-import { trackEvent } from "../shared/events.ts";
 import { onEvent } from "./socketSafety.ts";
 import { socketRoomMap, spectatorRoomMap } from "../game/gameRoom.ts";
 import { clearLobbyGrace, seatHoldMs } from "../game/gameTimers.ts";
-import { OK } from "../shared/refusal.ts";
+import { OK, type Outcome } from "../shared/refusal.ts";
+import { trackStep } from "../shared/usage.ts";
 import {
   handleSeatRelease,
   roomStatePayload,
@@ -65,10 +65,15 @@ export function registerRoomHandlers({ rt, socket, userId }: HandlerContext) {
       announceChanged: (roomId) => announceRoomChanged(rt, roomId),
       clearLobbyGrace,
       seatHoldMs,
-      track: trackEvent,
     };
 
-    onEvent(socket, "room:create", RoomCreateSchema, (p) => createRoomIntent(lobby, p), {
+    const countSeat = async (seating: Promise<Outcome>): Promise<Outcome> => {
+      const outcome = await seating;
+      if (outcome.ok) trackStep("room.joined", userId);
+      return outcome;
+    };
+
+    onEvent(socket, "room:create", RoomCreateSchema, (p) => countSeat(createRoomIntent(lobby, p)), {
       limit: 5,
       windowMs: 60_000,
     });
@@ -94,7 +99,7 @@ export function registerRoomHandlers({ rt, socket, userId }: HandlerContext) {
       { limit: 10, windowMs: 60_000 }
     );
 
-    onEvent(socket, "room:join", RoomJoinSchema, (p) => joinRoomIntent(lobby, p), {
+    onEvent(socket, "room:join", RoomJoinSchema, (p) => countSeat(joinRoomIntent(lobby, p)), {
       limit: 10,
       windowMs: 60_000,
     });
@@ -131,7 +136,7 @@ export function registerRoomHandlers({ rt, socket, userId }: HandlerContext) {
       { limit: 20, windowMs: 60_000 }
     );
 
-    onEvent(socket, "room:quickmatch", RoomQuickmatchSchema, (p) => quickmatchIntent(lobby, p), {
+    onEvent(socket, "room:quickmatch", RoomQuickmatchSchema, (p) => countSeat(quickmatchIntent(lobby, p)), {
       limit: 10,
       windowMs: 60_000,
     });

@@ -253,6 +253,13 @@ describe("checkBootEnv", () => {
     assert.doesNotThrow(() => checkBootEnv({ ...base, PORT: undefined }));
   });
 
+  test("a socket cap that is no cap refuses to boot", () => {
+    for (const name of ["MURLAN_MAX_SOCKETS", "MURLAN_MAX_UNAUTHENTICATED_SOCKETS_PER_IP"]) {
+      for (const raw of ["0", "many"]) assert.throws(() => checkBootEnv({ ...production, [name]: raw }), new RegExp(name), raw);
+      assert.doesNotThrow(() => checkBootEnv({ ...production, [name]: "1000" }));
+    }
+  });
+
   test("an invalid MURLAN_ARGON2_MAX_WAITING refuses to boot, in every environment", () => {
     for (const raw of ["-1", "1.5", "many", "1025"]) {
       assert.throws(() => checkBootEnv({ ...production, MURLAN_ARGON2_MAX_WAITING: raw }), /MURLAN_ARGON2_MAX_WAITING/, raw);

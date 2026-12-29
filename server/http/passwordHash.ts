@@ -3,6 +3,7 @@
 //
 // Relative and extensioned imports only: scripts/reset-password.mjs loads this file under plain node.
 import { argon2, randomBytes, timingSafeEqual } from "node:crypto";
+import { availableParallelism } from "node:os";
 
 type Cost = { memory: number; passes: number; parallelism: number };
 
@@ -13,9 +14,10 @@ const TAG_BYTES = 32;
 
 /**
  * Argon2 runs on libuv's pool of four threads, which files and DNS share, and holds its memory only
- * while it runs: this many at once bounds both, however many logins are waiting.
+ * while it runs: this many at once bounds both, however many logins are waiting. One where there is
+ * one core: a second shares it with the first and the game loop, and finishes no login sooner.
  */
-const MAX_RUNNING = 2;
+const MAX_RUNNING = Math.min(2, availableParallelism());
 let running = 0;
 const waiting: (() => void)[] = [];
 let shed = 0;

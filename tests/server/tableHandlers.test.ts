@@ -199,7 +199,7 @@ describe("a rejoin", () => {
     );
   });
 
-  test("by a player whose seat went to a bot takes it back, publishes the table and corrects the end-match tally for the room", async (t) => {
+  test("by a player whose seat went to a bot takes it back and publishes a table with no vacancy left to vote on", async (t) => {
     useMemoryTableStores(t);
     const upsert = upserts(t);
     const { rt, sent } = recordingRuntime();
@@ -216,10 +216,12 @@ describe("a rejoin", () => {
     assert.deepEqual(upsert.mock.calls.map((c) => c.arguments), [[ROOM, "besi", 1]]);
     const states = sent.filter((e) => e.event === "game:state").map((e) => (e.to as { user: string }).user);
     assert.ok(["ana", "besi", "carl"].every((u) => states.includes(u)), `state reached ${states}`);
-    assert.deepEqual(
-      sent.find((e) => e.event === "game:end_match_vote_state" && "room" in e.to)?.payload,
-      { votes: [], total: 3 }
+    assert.equal(game.endMatchVotes.size, 0);
+    assert.ok(
+      sent.every((e) => e.event !== "game:state" || !(e.payload as { players: { vacated: boolean }[] }).players.some((p) => p.vacated)),
+      "a client was left offering the vote"
     );
+    assert.ok(!sent.some((e) => e.event === "game:end_match_vote_state" && "room" in e.to), "a tally nobody can act on went to the room");
   });
 
   test("still succeeds when re-recording the seat fails", async (t) => {

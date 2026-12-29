@@ -3,6 +3,7 @@ import { io as ioClient, type Socket } from "socket.io-client";
 import type { TestServer } from "./testServer.ts";
 import type { z } from "zod";
 import {
+  gameStateSchema,
   PROTOCOL_VERSION,
   type ClientToServerEvents,
   type IntentEvent,
@@ -10,6 +11,7 @@ import {
   type IntentReply,
   type IntentSchemas,
   type ServerToClientEvents,
+  type WireGameState,
 } from "../../shared/protocol.ts";
 import type { Move } from "../../lib/game/gameEngine.ts";
 import { moveIntent } from "./moveIntent.ts";
@@ -35,14 +37,17 @@ export type TestEmits = {
   "friend:get_online_list": (payload?: Record<string, never>, ack?: Ack) => void;
 };
 
+/** What a listener hears: a `game:state` reaches it as the app reads one, its cards whole (`openSocket`). */
+type Heard = Omit<ServerToClientEvents, "game:state"> & { "game:state": (state: WireGameState, ack: () => void) => void };
+
 /** A client socket typed by the wire contract, so a payload is the server's own type. */
-export type TestSocket = Socket<ServerToClientEvents, TestEmits>;
+export type TestSocket = Socket<Heard, TestEmits>;
 
 /** What the server sends, plus the one reserved event a test waits on. */
 export type Incoming = keyof ServerToClientEvents | "disconnect";
 
 export type Payload<E extends Incoming> = E extends keyof ServerToClientEvents
-  ? Parameters<ServerToClientEvents[E]>[0]
+  ? Parameters<Heard[E]>[0]
   : string;
 
 export interface RegisteredUser {
@@ -116,6 +121,10 @@ export function openSocket(at: TestServer | string, how: SocketCredentials = {})
     extraHeaders: headers,
     transports: ["websocket"],
     reconnection: false,
+  });
+  // Ahead of every listener, and in place: socket.io runs these first, on the same payload.
+  socket.onAny((event, state) => {
+    if (event === "game:state") Object.assign(state, gameStateSchema.parse(state));
   });
   socket.on("game:state", (state, ack?: () => void) => {
     latestTurn.set(socket, state.turn);

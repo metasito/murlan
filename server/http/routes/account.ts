@@ -14,7 +14,7 @@ import { userStore, UsernameTakenError } from "../../store/userStore.ts";
 import { savePushToken } from "../../socket/push.ts";
 import { evictUser } from "../../socket/socketRegistry.ts";
 import { friendships } from "../../socket/friendships.ts";
-import { trackEvent } from "../../shared/events.ts";
+import { trackStep } from "../../shared/usage.ts";
 import { payload } from "../../shared/payload.ts";
 import { track } from "../../shared/inFlight.ts";
 
@@ -81,7 +81,7 @@ export function mountAccount(app: Express): void {
     res.json({ ok: true });
   });
 
-  // Nothing stores a username as history: `roundHistory.userId`, `replays.playerIds` and every
+  // Nothing stores a username as history: `roundHistory.userId`, `round_replays.seats` and every
   // stats, rating and friends table key on the id, so each read projects whatever the name is
   // now. A rename is one column, with no backfill behind it. `round_replays.seats.name` is the
   // one stored copy, and `server/game/replays.ts` resolves it against the account on every read.
@@ -117,13 +117,8 @@ export function mountAccount(app: Express): void {
   });
 
   onSignedIn(app, "POST /api/users/me/tutorial-seen", async (_req, res, userId) => {
-    // Only the first transition is a funnel step. This endpoint is also the
-    // catch-up write app/index.tsx makes when the device knows and the account
-    // does not, and counting that would report one player opening the tutorial
-    // once per phone they own.
-    const before = await userStore.getUser(userId);
-    await userStore.markTutorialSeen(userId);
-    if (before && !before.tutorialSeenAt) trackEvent("tutorial.started", userId);
+    // The endpoint is also a second device's catch-up write, which is no second start.
+    if (await userStore.markTutorialSeen(userId)) trackStep("tutorial.started", userId);
     res.json({ ok: true });
   });
 

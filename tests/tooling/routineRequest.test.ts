@@ -13,6 +13,8 @@ test("a browser run's server output loses the answered requests and keeps everyt
   const requests = createRequestLogger(log);
   const server = createServer((req, res) => {
     requests(req, res);
+    // As Express leaves a matched request: an unrouted success is never logged.
+    Object.assign(req, { route: { path: "/:status" } });
     res.statusCode = Number(req.url!.slice(1));
     res.end();
   }).listen(0, "127.0.0.1");

@@ -3,6 +3,7 @@
 // to be enforced by `allowRequest`, at the upgrade itself.
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { openSocket, register } from "../helpers/client.ts";
 import {
   startTestServer,
@@ -35,6 +36,25 @@ describe("who may open a socket", { skip: hasDatabase() ? false : skipMessage() 
     const attempt = await openSocket(server, { cookie });
     assert.ok(attempt.ok, attempt.ok ? "" : attempt.err);
     attempt.socket.close();
+  });
+
+  test("a websocket that never signs in uses up its address's places; a player who did gives theirs back", async (t) => {
+    process.env.MURLAN_MAX_UNAUTHENTICATED_SOCKETS_PER_IP = "1";
+    t.after(() => delete process.env.MURLAN_MAX_UNAUTHENTICATED_SOCKETS_PER_IP);
+    const idle = new WebSocket(`${server.url.replace("http", "ws")}/socket.io/?EIO=4&transport=websocket`);
+    await once(idle, "open");
+    const refused = await openSocket(server, { cookie });
+    if (refused.ok) refused.socket.close();
+    assert.equal(refused.ok, false, "an idle websocket held no place");
+    idle.close();
+    await once(idle, "close");
+
+    const player = await openSocket(server, { cookie });
+    assert.ok(player.ok, player.ok ? "" : player.err);
+    const next = await openSocket(server, { cookie: (await register(server, "cap_probe")).cookie });
+    assert.ok(next.ok, next.ok ? "" : next.err);
+    player.socket.close();
+    next.socket.close();
   });
 
   test("an allowed origin still connects", async () => {

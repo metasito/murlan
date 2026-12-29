@@ -1,9 +1,9 @@
 // The seven questions #103 established are worth answering, each a SELECT over
-// rows the game already keeps for its own reasons.
+// rows the game already keeps for its own reasons, plus two kept for this page
+// alone: how many players reach each step, and what is failing on the server.
 //
-// Nothing here records anything new. Every figure is aggregated at read time,
-// so no per-user tracking is introduced and the store's privacy answers do not
-// change.
+// Neither of those names an account (server/shared/usage.ts, serverErrors.ts),
+// so no per-user tracking is introduced.
 //
 // Every query is bounded — by an aggregate, a date window, or a LIMIT. This
 // database has tables that grow with every match played, and a dashboard that
@@ -14,9 +14,9 @@ import { adminDb, type Database } from "../store/db.ts";
 import { profileMax } from "../store/pool.ts";
 import { activeGameStore } from "../store/activeGameStore.ts";
 import { ABANDONED_GAME_MAX_AGE_MS } from "../game/retention.ts";
-import { funnel, type FunnelStep } from "../shared/events.ts";
 import { recentClientErrorGroups, topFrame, type ClientErrorGroup } from "./clientErrors.ts";
-import { recentServerErrorGroups, serverErrorsDropped, serverErrorsThisWeek, type ServerErrorGroup } from "./serverErrors.ts";
+import { recentServerErrors, type ServerErrorGroup } from "./serverErrors.ts";
+import { usageByDay, type UsageRow } from "../shared/usage.ts";
 import { recentBugReports } from "./bugReports.ts";
 import { recentPlayerReports } from "../store/playerReports.ts";
 import { symbolicate } from "./sourceMaps.ts";
@@ -56,13 +56,11 @@ export interface AdminSnapshot {
   staleGames: number;
   crashesThisWeek: number;
   crashGroups: { message: string; count: number; lastSeen: string; location: string }[];
-  serverErrorsThisWeek: number;
-  serverErrorsDropped: number;
-  serverErrorGroups: ServerErrorGroup[];
   bugReports: { at: string; who: string; description: string; where: string; build: string }[];
   playerReports: { at: string; reporter: string; reported: string; reason: string; details: string }[];
-  funnel: FunnelStep[];
   mail: MailHealth;
+  usage: UsageRow[];
+  serverErrors: ServerErrorGroup[];
 }
 
 /** 1. Signups over time — users.created_at, one row per day in the window. */
@@ -273,11 +271,10 @@ async function gatherSnapshot(provisionalRounds: number): Promise<AdminSnapshot>
     stale,
     crashes,
     crashGroupRows,
-    funnelRows,
     bugReportRows,
-    serverWeek,
-    serverGroupRows,
     playerReportRows,
+    usage,
+    serverErrors,
   ] = await allLimited(adminQueryLimit(), [
     () => signups(database),
     () => totalUsers(database),
@@ -293,11 +290,10 @@ async function gatherSnapshot(provisionalRounds: number): Promise<AdminSnapshot>
     () => activeGameStore.countUntouchedSince(database, new Date(now() - ABANDONED_GAME_MAX_AGE_MS)),
     () => crashesThisWeek(database),
     () => recentClientErrorGroups(database, ROW_LIMIT),
-    () => funnel(database, WINDOW_DAYS),
     () => recentBugReports(database, ROW_LIMIT),
-    () => serverErrorsThisWeek(database),
-    () => recentServerErrorGroups(database, ROW_LIMIT),
     () => recentPlayerReports(database, ROW_LIMIT),
+    () => usageByDay(database, WINDOW_DAYS),
+    () => recentServerErrors(database, ROW_LIMIT),
   ]);
 
   return {
@@ -316,11 +312,9 @@ async function gatherSnapshot(provisionalRounds: number): Promise<AdminSnapshot>
     staleGames: stale,
     crashesThisWeek: crashes,
     crashGroups: await forDisplay(crashGroupRows),
-    serverErrorsThisWeek: serverWeek,
-    serverErrorsDropped: serverErrorsDropped(),
-    serverErrorGroups: serverGroupRows.map((g) => ({ ...g, lastSeen: new Date(g.lastSeen).toISOString() })),
-    funnel: funnelRows,
     mail: mailHealth(),
+    usage,
+    serverErrors,
     bugReports: bugReportRows.map((r) => ({
       at: r.createdAt.toISOString(),
       // The LEFT JOIN types this nullable, but `bug_reports.user_id` is

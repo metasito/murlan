@@ -6,7 +6,7 @@ import { readLimiter } from "./readLimiter.ts";
 import { payload } from "../../shared/payload.ts";
 
 // Both reads are scoped to the caller's own seats: the query filters on
-// player_ids, so an id lifted from somewhere else returns 404 rather than a
+// `seats`, so an id lifted from somewhere else returns 404 rather than a
 // stranger's game. A replay holds no hand, only what was played.
 export function mountReplays(app: Express): void {
   onSignedIn(app, "GET /api/replays", readLimiter, async (_req, res, userId) => {

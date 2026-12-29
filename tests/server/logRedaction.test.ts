@@ -22,7 +22,7 @@ import express from "express";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { Readable, Writable } from "node:stream";
-import { createLogger, setErrorRecorder } from "../../server/shared/logger.ts";
+import { createLogger } from "../../server/shared/logger.ts";
 import { createRequestLogger } from "../../server/http/logger.ts";
 import { errorHandler } from "../../server/http/errorHandler.ts";
 import { ANSWERED_BY_SHELL, unmatchedKind } from "../../server/http/staticPaths.ts";
@@ -277,7 +277,7 @@ const PROXY_HEADERS = {
 
 describe("what a completed request leaves in the log", () => {
   test("no client address survives, from any header or from the socket", async () => {
-    const line = await completedRequestLine("/api/profile?username=ana", { headers: PROXY_HEADERS });
+    const line = await completedRequestLine("/api/profile?username=ana", { route: "/api/profile", headers: PROXY_HEADERS });
     const written = JSON.stringify(line);
     assert.equal(written.includes("203.0.113.7"), false, "a proxy header put the client IP in the line");
     assert.equal(written.includes("127.0.0.1"), false, "the socket's peer address reached the line");
@@ -287,7 +287,7 @@ describe("what a completed request leaves in the log", () => {
   });
 
   test("the header bag is not written at all", async () => {
-    const line = await completedRequestLine("/api/profile", { headers: PROXY_HEADERS });
+    const line = await completedRequestLine("/api/profile", { route: "/api/profile", headers: PROXY_HEADERS });
     assert.equal(line.req.headers, undefined);
     assert.equal(JSON.stringify(line).includes("iPhone"), false, "the user agent is a fingerprint we do not need");
   });
@@ -329,14 +329,10 @@ describe("what a completed request leaves in the log", () => {
   });
 
   test("a build file the shell answered is not the one that was served", async () => {
-    // The whole of #975: both are 200 with no address, so nothing else in the
-    // line separates a deploy that lost a bundle from an ordinary page load.
     const bundle = "/_expo/static/js/web/entry-0123456789abcdef0123456789abcdef.js";
-    const served = await completedRequestLine(bundle, { catchAll: true, serves: bundle });
+    assert.equal(await requestLine(bundle, { catchAll: true, serves: bundle }), null, "every served file wrote a line");
     const missing = await completedRequestLine(bundle, { catchAll: true });
-    assert.equal(served.res.statusCode, 200);
     assert.equal(missing.res.statusCode, 200);
-    assert.equal(served.req.kind, "asset");
     assert.equal(missing.req.kind, "shell", "a missing bundle reads as a served one");
   });
 
@@ -352,14 +348,14 @@ describe("what a completed request leaves in the log", () => {
   });
 
   test("what a fault is diagnosed from still comes through", async () => {
-    const line = await completedRequestLine("/api/profile", { headers: PROXY_HEADERS });
+    const line = await completedRequestLine("/api/profile", { route: "/api/profile", headers: PROXY_HEADERS });
     assert.equal(line.req.method, "GET");
     assert.equal(line.res.statusCode, 200);
   });
 
   for (const path of ["/health", "/health/", "/health/live", "/health/ready", "/health/ready/", "/health/ready?from=host", "/metrics", "/metrics/"]) {
     test(`a probe of ${path} still writes nothing`, async () => {
-      assert.equal(await requestLine(path), null);
+      assert.equal(await requestLine(path, { route: path.split("?")[0]! }), null);
     });
   }
 
@@ -367,7 +363,7 @@ describe("what a completed request leaves in the log", () => {
     // The floor under the assertion above: `/health` is the one test that
     // passes on nothing being logged, so something has to fail when nothing is
     // logged for anything else either.
-    assert.notEqual(await requestLine("/api/profile"), null);
+    assert.notEqual(await requestLine("/api/profile", { route: "/api/profile" }), null);
   });
 
   test("the log is written asynchronously, so no request waits on it", () => {
@@ -422,10 +418,8 @@ describe("what an error leaves beyond the log line", () => {
     ["JSON cut short", "application/json", `{"password":"${TYPED}`],
     ["a body that is only the secret", "application/json", TYPED],
   ] as const) {
-    test(`a refused request records nothing and quotes none of its body: ${name}`, async () => {
+    test(`a refused request logs no error and quotes none of its body: ${name}`, async () => {
       const { sink, written } = captureSink();
-      const recorded: unknown[] = [];
-      setErrorRecorder((entry) => recorded.push(entry));
       const app = express();
       app.use(createRequestLogger(createLogger(sink)));
       app.use(express.json());
@@ -438,14 +432,13 @@ describe("what an error leaves beyond the log line", () => {
         const res = await fetch(`http://127.0.0.1:${port}/`, { method: "POST", headers: { "content-type": contentType }, body });
         assert.equal(res.status, 400);
         assert.equal(((await res.json()) as { code: string }).code, "INVALID_PAYLOAD");
-        assert.deepEqual(recorded, [], "a 4xx wrote an error row");
         const lines = written().trim().split("\n").map((l) => JSON.parse(l));
+        assert.deepEqual(lines.filter((l) => l.level >= 50 || l.level === "error"), [], "a 4xx logged an error");
         const refusal = lines.find((l) => l.msg === "Request refused");
         assert.equal(refusal?.type, "entity.parse.failed", written());
         assert.equal(refusal.status, 400);
         assert.equal(written().includes("Hunter2"), false, written());
       } finally {
-        setErrorRecorder(undefined);
         server.close();
       }
     });
@@ -469,21 +462,6 @@ describe("what an error leaves beyond the log line", () => {
       assert.equal(written().trim().split("\n").length, 2);
       assert.equal(/Hunter2|SECRET/.test(written()), false, written());
     }
-  });
-
-  test("every line at error and above reaches the recorder, redacted, and nothing below", () => {
-    const recorded: Record<string, unknown>[] = [];
-    setErrorRecorder((entry) => recorded.push(entry));
-    try {
-      const log = createLogger(captureSink().sink);
-      log.warn("only a warning");
-      log.error({ payload: { roomCode: "ABCD" } }, "a real failure");
-      log.fatal("worse");
-    } finally {
-      setErrorRecorder(undefined);
-    }
-    assert.deepEqual(recorded.map((e) => e.msg), ["a real failure", "worse"]);
-    assert.equal(JSON.stringify(recorded).includes("ABCD"), false);
   });
 });
 

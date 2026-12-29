@@ -22,7 +22,7 @@
 // hung server fails the run in bounded time instead of hanging the harness.
 // Runbook, including the server-side gates to read beside a run:
 // docs/BACKEND-HARNESS.md § Load.
-import type { WireGameState, WireRoomState } from "../../shared/protocol.ts";
+import type { PackedGameState, WireRoomState } from "../../shared/protocol.ts";
 import { connect, emitAck, legalMove, register, ticket, waitFor, type AnySocket } from "./blackBox.ts";
 import {
   gateVerdict,
@@ -51,7 +51,7 @@ interface Table {
 
 interface Seat {
   socket: AnySocket;
-  state: WireGameState | null;
+  state: PackedGameState | null;
   awaitingAck: boolean;
   table: Table | null;
 }
@@ -79,7 +79,7 @@ async function openSeat(url: string, run: RunState): Promise<Seat | null> {
     }
     run.connectMs.push(performance.now() - started);
     const seat: Seat = { socket, state: null, awaitingAck: false, table: null };
-    socket.on("game:state", ((state: WireGameState) => { seat.state = state; }) as never);
+    socket.on("game:state", ((state: PackedGameState) => { seat.state = state; }) as never);
     // A seat the server drops mid-hold is load it did not hold, and the
     // gate fails on any of them (loadStats.ts), not just the error rate;
     // the harness's own shutdown close is not one.
@@ -121,7 +121,7 @@ async function startTable(
     count(errors, "join-unanswered");
     return { started: false, playing: false };
   }
-  const stateWaits = table.seats.map((seat) => waitFor<WireGameState>(seat.socket, "game:state", CONNECT_TIMEOUT_MS));
+  const stateWaits = table.seats.map((seat) => waitFor<PackedGameState>(seat.socket, "game:state", CONNECT_TIMEOUT_MS));
   host.socket.emit("room:start" as never);
   const states = await Promise.all(stateWaits);
   if (states.some((state) => !state)) {

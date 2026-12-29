@@ -116,6 +116,8 @@ Schema and wire changes are expand, then migrate, then contract, in separate rel
 - Coolify's own database is backed up there too. Its `APP_KEY` lives in the owner's password
   manager; without it that backup is useless.
 - Valkey is not backed up.
+- Replays are secondary (owner, 2026-12-29): if round_replays makes the database or backups heavy,
+  prune it sooner or leave it out of the dumps; accounts and results are what must survive.
 - After a restore, re-run account deletions made since the dump.
 - Restore is new VM, setup script, Coolify restore, database restore (`OPERATIONS.md`). Rehearse
   before launch and quarterly.

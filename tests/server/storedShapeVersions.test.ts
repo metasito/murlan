@@ -47,7 +47,7 @@ for (const name of Object.keys(DOCUMENTS) as Document[]) {
 }
 
 // The first version a release may have to read back (ADR-0032). Raising it drops live matches.
-const FIRST_UPGRADABLE = 18;
+const FIRST_UPGRADABLE = 19;
 
 test("a row of every version since the chain began is upgraded and restored", () => {
   assert.equal(GAME_SCHEMA_VERSION, OLDEST_GAME_SCHEMA_VERSION + ENVELOPE_UPGRADES.length, "a version is bumped by adding its step");

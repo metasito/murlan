@@ -4,14 +4,13 @@ import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
 import { sweepRetention, deleteInBatches } from "../../server/game/retention.ts";
-import { EVENT_RETENTION_DAYS as retentionDays } from "../../server/shared/events.ts";
 import { CLIENT_ERROR_RETENTION_DAYS } from "../../server/http/clientErrors.ts";
-import { SERVER_ERROR_RETENTION_DAYS } from "../../server/http/serverErrors.ts";
+import { USAGE_RETENTION_DAYS } from "../../server/shared/usage.ts";
 import { BUG_REPORT_RETENTION_DAYS } from "../../server/http/bugReports.ts";
 import { PLAYER_REPORT_RETENTION_DAYS } from "../../server/store/playerReports.ts";
 import { db } from "../../server/store/db.ts";
 import { logger } from "../../server/shared/logger.ts";
-import { events } from "../../shared/schema.ts";
+import { clientErrors } from "../../shared/schema.ts";
 import { eq } from "drizzle-orm";
 
 const BACKLOG = 12_001;
@@ -28,15 +27,15 @@ describe("retention sweep batches", { skip: hasDatabase() ? false : skipMessage(
   });
 
   const count = async (name: string) =>
-    Number((await server.query("SELECT count(*) AS n FROM events WHERE name = $1", [name]))[0].n);
+    Number((await server.query("SELECT count(*) AS n FROM client_errors WHERE message = $1", [name]))[0].n);
 
   test(`${BACKLOG} aged rows are gone after one sweep, and a fresh one stays`, async () => {
     await server.query(
-      `INSERT INTO events (name, occurred_at)
-       SELECT 'retention.backlog', now() - make_interval(days => $1) FROM generate_series(1, $2)`,
-      [retentionDays + 1, BACKLOG]
+      `INSERT INTO client_errors (message, fingerprint, occurred_at)
+       SELECT 'retention.backlog', 'f', now() - make_interval(days => $1) FROM generate_series(1, $2)`,
+      [CLIENT_ERROR_RETENTION_DAYS + 1, BACKLOG]
     );
-    await server.query(`INSERT INTO events (name) VALUES ('retention.fresh')`);
+    await server.query(`INSERT INTO client_errors (message, fingerprint) VALUES ('retention.fresh', 'f')`);
     assert.equal(await count("retention.backlog"), BACKLOG);
 
     await sweepRetention();
@@ -62,26 +61,23 @@ describe("retention sweep batches", { skip: hasDatabase() ? false : skipMessage(
 
   test("one call deletes at most batch × maxBatches rows, and the next call takes the rest", async () => {
     await server.query(
-      `INSERT INTO events (name) SELECT 'retention.capped' FROM generate_series(1, 350)`
+      `INSERT INTO client_errors (message, fingerprint) SELECT 'retention.capped', 'f' FROM generate_series(1, 350)`
     );
-    const capped = eq(events.name, "retention.capped");
+    const capped = eq(clientErrors.message, "retention.capped");
 
-    assert.equal(await deleteInBatches(events, capped, 100, 3), 300, "three batches of 100, then the cap");
+    assert.equal(await deleteInBatches(clientErrors, capped, 100, 3), 300, "three batches of 100, then the cap");
     assert.equal(await count("retention.capped"), 50, "what the cap left is still there");
-    assert.equal(await deleteInBatches(events, capped, 100, 3), 50, "a short batch ends the loop");
+    assert.equal(await deleteInBatches(clientErrors, capped, 100, 3), 50, "a short batch ends the loop");
     assert.equal(await count("retention.capped"), 0);
   });
 
-  test("aged client errors, server errors, bug reports and player reports are pruned by the sweep, and fresh ones stay", async () => {
+  test("aged client errors, usage counts, bug reports and player reports are pruned by the sweep, and fresh ones stay", async () => {
     const [{ id: reporter }] = await server.query<{ id: string }>(
       `INSERT INTO users (username, password, friend_code) VALUES ('retention_reporter', 'x', 'RETBUG') RETURNING id`
     );
     const aged = (days: number) => `now() - make_interval(days => ${days + 1})`;
     await server.query(
       `INSERT INTO client_errors (message, fingerprint, occurred_at) VALUES ('retention-aged', md5('retention-aged'), ${aged(CLIENT_ERROR_RETENTION_DAYS)}), ('retention-fresh', md5('retention-fresh'), now())`
-    );
-    await server.query(
-      `INSERT INTO server_errors (level, message, occurred_at) VALUES (50, 'retention-aged', ${aged(SERVER_ERROR_RETENTION_DAYS)}), (50, 'retention-fresh', now())`
     );
     await server.query(
       `INSERT INTO bug_reports (user_id, description, created_at) VALUES ($1, 'retention-aged', ${aged(BUG_REPORT_RETENTION_DAYS)}), ($1, 'retention-fresh', now())`,
@@ -92,12 +88,16 @@ describe("retention sweep batches", { skip: hasDatabase() ? false : skipMessage(
       [reporter]
     );
 
+    await server.query(
+      `INSERT INTO usage_daily VALUES (${aged(USAGE_RETENTION_DAYS)}, 'retention-aged', 1, 1), (now(), 'retention-fresh', 1, 1)`
+    );
+
     await sweepRetention();
 
     const left = async (table: string, column: string) =>
       (await server.query<{ v: string }>(`SELECT ${column} AS v FROM ${table} WHERE ${column} LIKE 'retention-%'`)).map((r) => r.v);
     assert.deepEqual(await left("client_errors", "message"), ["retention-fresh"]);
-    assert.deepEqual(await left("server_errors", "message"), ["retention-fresh"]);
+    assert.deepEqual(await left("usage_daily", "name"), ["retention-fresh"]);
     assert.deepEqual(await left("bug_reports", "description"), ["retention-fresh"]);
     assert.deepEqual(await left("player_reports", "reported_username"), ["retention-fresh"]);
   });
@@ -113,8 +113,8 @@ describe("retention sweep batches", { skip: hasDatabase() ? false : skipMessage(
     assert.deepEqual(
       error.mock.calls.map((c) => (c.arguments[0] as unknown as { table: string }).table).sort(),
       [
-        "active_games", "auth_tokens", "bug_reports", "client_errors", "events",
-        "player_reports", "rooms", "round_replays", "server_errors", "session", "socket_ticket_nonces",
+        "active_games", "auth_tokens", "bug_reports", "client_errors", "error_groups",
+        "player_reports", "rooms", "round_replays", "session", "socket_ticket_nonces", "usage_daily",
       ]
     );
   });

@@ -208,17 +208,16 @@ test("the tombstone cutoff is inclusive, and a non-date cutoff is refused", () =
   assert.equal(zoneless.errors.length, 1);
 });
 
-test("replay SQL erases the account from replays and the error log too", () => {
+test("replay SQL erases the account from replays too", () => {
   const sql: string[] = ops.tombstoneSql(A);
   const joined = sql.join("\n");
   // round_replays, mirroring deleteUser: sole-owned deleted, shared erased
-  // (player_ids and the seat, vacatedBy included).
-  assert.match(joined, /DELETE FROM round_replays WHERE .*player_ids <@/);
-  assert.match(joined, /UPDATE round_replays SET player_ids = player_ids -/);
+  // (the seat, vacatedBy included).
+  assert.match(joined, /DELETE FROM round_replays WHERE .*NOT EXISTS/);
+  assert.match(joined, /UPDATE round_replays SET seats =/);
   assert.match(joined, /vacatedBy/);
-  assert.match(joined, /DELETE FROM server_errors WHERE context::text LIKE/);
   const userAt = sql.findIndex((s) => s.includes("DELETE FROM users"));
-  for (const table of ["round_replays", "server_errors", "round_history", "session"]) {
+  for (const table of ["round_replays", "round_history", "session"]) {
     const at = sql.findIndex((s) => s.includes(table));
     assert.ok(at !== -1 && at < userAt, `${table} is replayed after the user delete`);
   }

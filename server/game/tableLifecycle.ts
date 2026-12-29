@@ -245,6 +245,8 @@ export async function startMatchAction(
   }
 }
 
+const RESUMES_AT_ONCE = 100;
+
 /**
  * Takes over every persisted table no instance holds while one of its seats is
  * online: the one wake for a table whose owner died on a turn no connected
@@ -265,15 +267,27 @@ export async function resumeOrphanedTables(rt: TableRuntime): Promise<boolean> {
   const online = await rt.presence.onlineAmong([...new Set(asleep.flatMap((row) => row.userIds))]);
   if (!online) return false;
   let settled = true;
-  for (const row of asleep) {
-    if (activeGames.has(row.roomId) || isShuttingDown()) continue;
-    const userId = row.userIds.find((id) => confirmedThere(online.get(id)));
-    if (userId === undefined) {
-      if (!row.userIds.every((id) => knownAway(online.get(id)))) settled = false;
-      continue;
+  const rest = asleep.values();
+  // Each resume waits out a dead owner's silence (`askOwner`): one at a time, the last table would
+  // stand still for that long times the tables ahead of it.
+  const resumeNext = async () => {
+    for (const row of rest) {
+      if (activeGames.has(row.roomId) || isShuttingDown()) continue;
+      const userId = row.userIds.find((id) => confirmedThere(online.get(id)));
+      if (userId === undefined) {
+        if (!row.userIds.every((id) => knownAway(online.get(id)))) settled = false;
+        continue;
+      }
+      try {
+        if (!(await rt.route({ kind: "resume", roomId: row.roomId, userId })).ok) settled = false;
+      } catch (err) {
+        // A throw here would end the pass with other resumes still running, and a retry over them.
+        logger.error({ err, roomId: row.roomId }, "an orphaned table's resume failed");
+        settled = false;
+      }
     }
-    if (!(await rt.route({ kind: "resume", roomId: row.roomId, userId })).ok) settled = false;
-  }
+  };
+  await Promise.all(Array.from({ length: RESUMES_AT_ONCE }, resumeNext));
   return settled;
 }
 

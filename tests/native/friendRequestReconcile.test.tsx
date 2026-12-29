@@ -13,7 +13,7 @@ import { Text } from 'react-native';
 import { act } from '@testing-library/react-native';
 
 import { queryClient as qc } from '@/lib/query-client';
-import { renderApp } from './harness/renderApp';
+import { queriesSettled, renderApp } from './harness/renderApp';
 import { lastSocket } from './mocks/socketIo';
 
 /** The queries whose rows can change while the socket is down. */
@@ -33,9 +33,9 @@ async function harness() {
 }
 
 /** A connect as the server makes it: the socket opens, then the online list is pushed. */
-async function connect(social?: string) {
+async function connect(social?: string, socialAgeMs?: number) {
   await act(async () => lastSocket().open());
-  await lastSocket().deliver('friend:online_list', { onlineIds: [], ...(social !== undefined && { social }) });
+  await lastSocket().deliver('friend:online_list', { onlineIds: [], ...(social !== undefined && { social }), ...(socialAgeMs !== undefined && { socialAgeMs }) });
 }
 
 async function reconnect(social?: string) {
@@ -48,6 +48,24 @@ describe('a reconnect reconciles what arrived while the socket was down', () => 
     const { invalidated } = await harness();
     await connect('e.1');
     for (const key of PENDING_KEYS) expect(invalidated).toContain(key);
+  });
+
+  it('re-reads on the first connect only what may be from before the last change', async () => {
+    const { invalidated } = await harness();
+    await queriesSettled();
+    const invitesReadAt = qc.getQueryState(['/api/friends/invites'])!.dataUpdatedAt;
+    expect(invitesReadAt).toBeGreaterThan(0);
+    qc.setQueryData(['/api/friends/sent'], [], { updatedAt: Date.now() - 60_000 });
+
+    await connect('e.1', 30_000);
+    expect(invalidated.filter((k) => PENDING_KEYS.includes(k))).toEqual(['/api/friends/sent']);
+  });
+
+  it('re-reads a list on the first connect when a change is as recent as a request may be long', async () => {
+    const { invalidated } = await harness();
+    await queriesSettled();
+    await connect('e.1', 5_000);
+    expect(invalidated).toContain('/api/friends/invites');
   });
 
   it('re-reads nothing on a reconnect whose version is the one already seen', async () => {

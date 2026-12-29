@@ -1,7 +1,7 @@
 import type { TableRuntime } from "./tableRuntime.ts";
 import { OK, refuse, type Outcome, type Refusal } from "../shared/refusal.ts";
 import { logger } from "../shared/logger.ts";
-import { trackEvent } from "../shared/events.ts";
+import { trackStep } from "../shared/usage.ts";
 import type { OnlineGameState } from "./gameRoom.ts";
 import { publishState, serveState } from "./gamePersistence.ts";
 import { handleRoundOver } from "./roundOver.ts";
@@ -60,12 +60,6 @@ export function moveAction(
     const { seat, combo } = result.move;
     logger.debug({ roomId, seat, comboType: combo.type, cardCount: combo.cards.length }, "Play accepted");
   }
-  if (prev.openingCard !== null && result.state.openingCard === null) {
-    trackEvent("game.firstMoveMade", userId, {
-      playerCount: result.state.players.length,
-      gameMode: result.state.gameMode,
-    });
-  }
 
   // Acked on apply: the round-ending move's results commit gates `game:round_over`, never the ack.
   void track(commitMove(rt, game, result));
@@ -91,6 +85,9 @@ export function commitMove(rt: TableRuntime, game: OnlineGameState, applied: Aut
   }
   if (move.kind === "play" || move.kind === "pass") {
     appendReplayMove(game, move.seat, move.kind === "play" ? move.combo : null, prev, next);
+  }
+  if (prev.openingCard !== null && next.openingCard === null) {
+    for (const userId of Object.values(game.playerMap)) trackStep("game.firstMoveMade", userId);
   }
   game.gameState = next;
   if (next.roundOver) {

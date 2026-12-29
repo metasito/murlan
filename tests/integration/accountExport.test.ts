@@ -32,7 +32,6 @@ describe("a player's data export", { skip: hasDatabase() ? false : skipMessage()
         `INSERT INTO round_history (user_id, game_mode, placement, player_count, points, opponents) VALUES ($1, 'free_for_all', 1, 3, 2, $2::jsonb)`,
         [userId, JSON.stringify([opponent, "bot:2"])]
       );
-      await server.query(`INSERT INTO events (user_id, name, context) VALUES ($1, 'lobby.entered', '{}')`, [userId]);
       await server.query(`INSERT INTO bug_reports (user_id, description) VALUES ($1, $2)`, [userId, `report by ${userId}`]);
       await server.query(`INSERT INTO client_errors (user_id, message, fingerprint) VALUES ($1, $2, md5($2))`, [userId, `crash of ${userId}`]);
       await server.query(`INSERT INTO push_tokens (token, user_id, platform, locale) VALUES ($1, $2, 'ios', 'en')`, [`ExponentPushToken[${userId}]`, userId]);
@@ -60,7 +59,7 @@ describe("a player's data export", { skip: hasDatabase() ? false : skipMessage()
     assert.equal("password" in account[0]!, false);
     assert.equal(/\$2[aby]\$/.test(text), false, "a password hash is in the export");
 
-    for (const table of ["friends", "round_history", "events", "bug_reports", "client_errors", "push_tokens", "user_achievements", "round_replays"]) {
+    for (const table of ["friends", "round_history", "bug_reports", "client_errors", "push_tokens", "user_achievements", "round_replays"]) {
       assert.ok((body.tables[table]?.length ?? 0) >= 1, `${table} holds none of the caller's rows`);
     }
     assert.deepEqual(body.tables.friends!.map((f) => f.username), [other.username, other.username]);

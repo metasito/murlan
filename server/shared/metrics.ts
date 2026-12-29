@@ -6,7 +6,6 @@ import { activeGames, pendingResultsHeld, userSocketMap } from "../game/gameRoom
 import { coalescedWrites } from "../game/roomWriteChain.ts";
 import { telemetryRowsDropped } from "./telemetryBatch.ts";
 import { argon2QueueDepth, argon2ShedTotal } from "../http/passwordHash.ts";
-import { SOCKET_CLOSE_REASONS } from "../../shared/events.ts";
 import { rejoinCode } from "../socket/rejoinFailure.ts";
 import { runningCommitSha } from "../http/buildInfo.ts";
 
@@ -235,7 +234,18 @@ const socketCloses = new Counter({
   labelNames: ["reason"],
 });
 
-const CLOSE_REASONS: ReadonlySet<string> = new Set(SOCKET_CLOSE_REASONS);
+/** Socket.IO's own reasons, verbatim: https://socket.io/docs/v4/server-socket-instance/#disconnect */
+const CLOSE_REASONS: ReadonlySet<string> = new Set([
+  "transport error",
+  "transport close",
+  "forced close",
+  "ping timeout",
+  "parse error",
+  "server shutting down",
+  "forced server close",
+  "client namespace disconnect",
+  "server namespace disconnect",
+]);
 
 export function countSocketClose(reason: string): void {
   socketCloses.inc({ reason: CLOSE_REASONS.has(reason) ? reason : "other" });
