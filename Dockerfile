@@ -24,6 +24,9 @@ WORKDIR /app
 # First and apart: built on a warm cache, a release that changes no dependency pushes and pulls none of it.
 COPY --from=build /server_modules node_modules
 COPY --from=build /app .
+# Last, so a new commit rebuilds no layer above it.
+ARG COMMIT_SHA
+ENV COMMIT_SHA=$COMMIT_SHA
 USER node
 EXPOSE 5000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=30s CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.PORT || 5000}/health/live`).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]

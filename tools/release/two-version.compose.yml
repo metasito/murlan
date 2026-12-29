@@ -1,0 +1,43 @@
+# tools/release/two-version.ts runs this; its images and POSTGRES_IMAGE come from the environment.
+x-app: &app
+  environment:
+    NODE_ENV: production
+    DATABASE_URL: postgres://postgres:postgres@postgres:5432/murlan?sslmode=disable
+    REDIS_URL: redis://valkey:6379/0
+    DATABASE_ALLOW_PLAINTEXT_PRIVATE_NETWORK: "1"
+    REDIS_ALLOW_PLAINTEXT_PRIVATE_NETWORK: "1"
+    PUBLIC_HOST: example.invalid
+    METRICS_TOKEN: two-version-metrics-token-not-used-in-production
+    SESSION_COOKIE_SECRET: two-version-cookie-secret-not-used-in-production
+    SOCKET_TICKET_SECRET: two-version-ticket-secret-not-used-in-production
+    RATE_LIMIT_SECRET: two-version-rate-limit-secret-not-used-in-production
+  ports: ["127.0.0.1::5000"]
+  healthcheck:
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/health/ready').then(async (r) => process.exit(r.ok && (await r.text()).includes('\"db\":\"connected\"') ? 0 : 1), () => process.exit(1))"]
+    interval: 2s
+    retries: 30
+  depends_on:
+    postgres: { condition: service_healthy }
+    valkey: { condition: service_healthy }
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE}
+    environment: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: murlan }
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      retries: 30
+  valkey:
+    image: mirror.gcr.io/valkey/valkey:9.1.3-alpine@sha256:bf09d58e96d6b4524a15396b65b242bbe18beebbcc15a04d8ee75ddac62fae0b
+    command: ["valkey-server", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 2s
+      retries: 30
+  live:
+    <<: *app
+    image: ${LIVE_IMAGE:?}
+  candidate:
+    <<: *app
+    image: ${CANDIDATE_IMAGE:?}

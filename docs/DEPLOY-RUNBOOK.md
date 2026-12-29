@@ -417,8 +417,8 @@ The image carries V8's compiled code for every module the server loads (`NODE_CO
 release that changes no dependency if the builder kept its cache; a fresh builder makes it anew.
 
 `scripts/assemble-server.mjs <dir>` makes the same directory for a file host. Neither
-holds a checkout, so `/api/admin/version`'s `commit` reads `unknown`: tag the image with
-the commit. `npm ci --omit=dev` also brings the Expo packages, about 1.6 GB.
+holds a checkout: `/api/admin/version`'s `commit` is the build argument `COMMIT_SHA`
+(`unknown` without it). `npm ci --omit=dev` also brings the Expo packages, about 1.6 GB.
 
 ## Store listings
 

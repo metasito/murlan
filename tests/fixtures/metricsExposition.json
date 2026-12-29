@@ -40,6 +40,15 @@
       "pg_connection_headroom": []
     }
   },
+  "murlan_build_info": {
+    "type": "gauge",
+    "help": "Always 1; the label is the running commit",
+    "samples": {
+      "murlan_build_info": [
+        "commit"
+      ]
+    }
+  },
   "redis_reconnects_total": {
     "type": "counter",
     "help": "Attempts to reconnect a Redis connection, by what the connection is for",
