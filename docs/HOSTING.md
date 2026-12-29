@@ -1,7 +1,7 @@
 # Hosting and releases
 
-The production design (ADR-0032). **Nothing here is built or running yet**: § Build order says what
-is left. What holds on any host (secrets, health paths, the container) is `DEPLOY-RUNBOOK.md`.
+The production design (ADR-0032). **Nothing here is running yet**: § Build order says what is
+left. What holds on any host (secrets, health paths, the container) is `DEPLOY-RUNBOOK.md`.
 
 ## The machine
 
@@ -34,24 +34,48 @@ forwarded headers, or every player shares one rate-limit bucket. Verify with a f
 
 ## Releasing
 
-Merging to `main` publishes an image labelled with its commit, `PROTOCOL_VERSION`,
-`MIN_PROTOCOL_VERSION` and `GAME_SCHEMA_VERSION`. Nothing deploys.
+Every commit of `main` that passes CI is published as `ghcr.io/metasito/murlan:<commit>` (also
+`:latest`), labelled with its commit, `PROTOCOL_VERSION`, `MIN_PROTOCOL_VERSION` and
+`GAME_SCHEMA_VERSION` (`.github/workflows/publish-image.yml`). Nothing deploys.
 
-A manual GitHub workflow takes the image to release, and in order:
+**To release:** GitHub → Actions → **Release** → Run workflow. `version` is `latest` or a full commit
+SHA. The run (`.github/workflows/release.yml`):
 
-1. **Refuses** if the image cannot run beside the live one (§ Guards).
-2. Backs up, then applies migrations.
-3. Joins Tailscale, sets the app to the image digest, calls Coolify's deploy API.
-4. Waits for the result, checks `/health/ready` and the version served, and plays a smoke match.
+1. **Refuses** on the guards (§ Guards), and runs the live image beside the candidate.
+2. Joins Tailscale, sets the app to the image digest, calls Coolify's deploy API and waits.
+3. Checks `/health/ready` and the commit in `/metrics` (`murlan_build_info`), then plays a smoke
+   match with two throwaway accounts, which it deletes.
+4. Tags the image `:live` and records a GitHub Release.
+
+The server applies database migrations when it boots; take no separate step. A run that fails after
+the deploy started leaves Coolify on the candidate: roll back.
 
 Coolify starts the new container, waits for it to be healthy, then stops the old one, which hands
 its tables over through Valkey. **Matches survive; connections still drop once** and reconnect
 within about 10 s.
 
-**Rolling back** is the same workflow with the previous digest, under the same guards and the
-exceptions in `DEPLOY-RUNBOOK.md` § Rolling back.
+**To roll back:** the same button with the previous release's commit (on the Releases page), under
+the same guards and the exceptions in `DEPLOY-RUNBOOK.md` § Rolling back.
 
 The web app ships inside the server image, so a release updates it. Native apps do not.
+
+### Settings, once
+
+In the repository: Settings → Environments → `production` (add yourself as a required reviewer if you
+want a second click). The workflow fails, naming the setting, while one is missing.
+
+| Name | Kind | Value |
+| --- | --- | --- |
+| `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | secret | Tailscale OAuth client with the writable `auth_keys` scope and tag `tag:ci`; the tailnet's ACL lets `tag:ci` reach Coolify |
+| `COOLIFY_TOKEN` | secret | Coolify API token with `read`, `write` and `deploy` (and the API enabled in Coolify) |
+| `METRICS_TOKEN` | secret | the app's `METRICS_TOKEN` |
+| `COOLIFY_URL` | variable | Coolify on the tailnet, e.g. `http://<machine>:8000` |
+| `COOLIFY_APP_UUID` | variable | the application's UUID |
+| `PUBLIC_URL` | variable | the game's public `https://` address, no trailing slash |
+
+The GHCR package is private with the repository: on the server, `docker login ghcr.io` once with a
+token that has `read:packages`. Before the first release, create the Coolify application with any
+placeholder image tag; the run sets the real one.
 
 ## Releasing with the app stores
 
@@ -69,7 +93,7 @@ Schema and wire changes are expand, then migrate, then contract, in separate rel
 | --- | --- | --- |
 | A new stored-match version deletes live matches | one upgrade function from the previous version, run before the parse; a saved old row as its fixture. Releases that change it go one version at a time | zod (`shared/persistedEnvelope.ts`), `tests/server/storedShapeVersions.test.ts` |
 | Old apps locked out | `MIN_PROTOCOL_VERSION` moves only on purpose; changes are additive | zod's loose readers, the guard in § Guards |
-| Old and new servers untested together | CI starts the live release's image and the candidate on shared stores, plays, stops the old one | GitHub Actions service containers, `tests/soak/blackBox.ts` |
+| Old and new servers untested together | CI starts the live release's image and the candidate on shared stores, plays, stops the old one | Docker Compose, `tests/soak/blackBox.ts` |
 | Schema changes | generated, reviewed SQL files, linted for locks and breaking changes, applied by the release | `drizzle-kit generate` / `migrate`, Squawk |
 | Unknown build in production | commit and versions as image labels | `docker/metadata-action` |
 | Small fixes waiting on store review | over-the-air JavaScript updates; must be in the first store build to work | EAS Update (`expo-updates`) |
@@ -78,9 +102,9 @@ Schema and wire changes are expand, then migrate, then contract, in separate rel
 
 | Guard | Stops |
 | --- | --- |
-| CI runs the previous release's image beside the candidate on one Postgres and Valkey, plays, stops the old one, and requires the match to continue | a change between instances, to stored matches or to the schema that breaks the overlap |
-| The candidate reads the live `GAME_SCHEMA_VERSION` | matches discarded at hand-off: today an older row is **deleted** (`server/game/tableLifecycle.ts`) |
-| `MIN_PROTOCOL_VERSION` is at most the oldest supported store build's, kept in a committed file | locking out installed apps |
+| Publishing and releasing run the live image beside the candidate on one Postgres and Valkey, play, stop the old one, and require the match to continue (`tools/release/two-version.ts`) | a change between instances, to stored matches or to the schema that breaks the overlap |
+| The candidate's `GAME_SCHEMA_VERSION` is the live one or one above (`tools/release/guards.mjs`) | matches discarded at hand-off: today an older row is **deleted** (`server/game/tableLifecycle.ts`) |
+| `MIN_PROTOCOL_VERSION` is at most the oldest supported store build's, kept in `deploy/oldest-store-protocol` (empty: no store build yet) | locking out installed apps |
 
 ## Backups and recovery
 
@@ -101,17 +125,17 @@ metrics server until something needs it.
 
 ## Build order
 
-1. **Code, before any server:** read the previous stored-match version; migration files; image
-   labels and a real commit in `/api/admin/version`; the two-version CI test.
+1. **Code, before any server:** read the previous stored-match version; migration files. Built: image
+   labels, the commit in `/api/admin/version`, the two-version test.
 2. **Server:** setup script, Coolify resources, tunnel, Tailscale, backups.
-3. **Release workflow** and its guards; `proxyHops` 2.
+3. `proxyHops` 2. Built: the release workflow and its guards.
 4. **Rehearse:** release under live test matches, pull the power, restore onto an empty machine,
    load test on the real VM. A second throwaway Coolify app with its own stores serves as staging.
 5. **Before the first store submission:** separate `MIN_PROTOCOL_VERSION` from
    `PROTOCOL_VERSION`; add `expo-updates`; fill the `submit` placeholders in `eas.json`.
 
 **Unverified:** Coolify with Postgres 19 and Valkey 9, the real overlap timing, Tailscale from
-Actions.
+Actions, and every step of the release workflow against a real Coolify.
 
 ## Later, when needed
 

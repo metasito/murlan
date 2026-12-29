@@ -20,12 +20,13 @@ const PASSWORD = "black-box-harness-pw";
 export async function register(
   base: string,
   tag: string,
-  timeoutMs = 10_000
+  timeoutMs = 10_000,
+  headers: Record<string, string> = {}
 ): Promise<{ cookie: string; username: string }> {
   const name = uniqueUsername(`${tag}_`);
   const res = await fetch(`${base}/api/auth/register`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify({ username: name, password: PASSWORD, email: `${name}@example.test` }),
     signal: AbortSignal.timeout(timeoutMs),
   });
@@ -36,10 +37,15 @@ export async function register(
   return { cookie, username: name };
 }
 
-export async function ticket(base: string, cookie: string, timeoutMs = 10_000): Promise<string> {
+export async function ticket(
+  base: string,
+  cookie: string,
+  timeoutMs = 10_000,
+  headers: Record<string, string> = {}
+): Promise<string> {
   const res = await fetch(`${base}/api/auth/socket-ticket`, {
     method: "POST",
-    headers: { cookie },
+    headers: { cookie, ...headers },
     signal: AbortSignal.timeout(timeoutMs),
   });
   const text = await res.text();
