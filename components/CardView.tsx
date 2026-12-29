@@ -495,9 +495,7 @@ function CardViewBase({
 
 /**
  * A card id is `rank_suit` (lib/game/gameEngine.ts createDeck), so equal ids mean an
- * identical face. That is what lets this compare by id: every `game:state`
- * arrives as fresh JSON, so the card objects are new on every server message
- * even when nothing about the hand changed.
+ * identical face. That is what lets this compare by id, whichever object holds it.
  */
 const cardViewPropsEqual = propsEqualExcept<CardViewProps>({ card: byId });
 

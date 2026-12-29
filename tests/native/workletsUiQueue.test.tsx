@@ -1,5 +1,5 @@
 // tests/native/workletsUiQueue.test.tsx — UI jobs run in the order they were scheduled, whichever timer turn scheduled them
-// (patches/react-native-worklets+0.13.0.patch): a frame's `setActive(false)` must never land after a later wake's `true`.
+// (patches/react-native-worklets+0.13.3.patch): a frame's `setActive(false)` must never land after a later wake's `true`.
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import { scheduleOnUI } from 'react-native-worklets';
 

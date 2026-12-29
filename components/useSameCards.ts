@@ -3,7 +3,7 @@ import type { Card } from "@/lib/game/gameEngine";
 
 /**
  * `cards`, or the array last returned for the same ids in the same order.
- * Every `game:state` rebuilds each card object, so without this nothing keyed
+ * Every `game:state` builds new card arrays, so without this nothing keyed
  * on the array's identity downstream can hold still.
  */
 export function useSameCards(cards: Card[]): Card[] {

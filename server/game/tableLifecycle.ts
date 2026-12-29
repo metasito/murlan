@@ -278,7 +278,13 @@ export async function resumeOrphanedTables(rt: TableRuntime): Promise<boolean> {
         if (!row.userIds.every((id) => knownAway(online.get(id)))) settled = false;
         continue;
       }
-      if (!(await rt.route({ kind: "resume", roomId: row.roomId, userId })).ok) settled = false;
+      try {
+        if (!(await rt.route({ kind: "resume", roomId: row.roomId, userId })).ok) settled = false;
+      } catch (err) {
+        // A throw here would end the pass with other resumes still running, and a retry over them.
+        logger.error({ err, roomId: row.roomId }, "an orphaned table's resume failed");
+        settled = false;
+      }
     }
   };
   await Promise.all(Array.from({ length: RESUMES_AT_ONCE }, resumeNext));
