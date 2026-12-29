@@ -33,5 +33,5 @@ describe the code. `docs/HOSTING.md` holds the setup, the release and the build 
 - Hourly backups can lose up to an hour of accounts and results. Continuous archiving comes when
   that hour matters.
 - We patch, monitor and restore it ourselves.
-- A second VM, a permanent staging environment and over-the-air app updates are left out. Each can
-  be added without undoing the above.
+- A second VM and a permanent staging environment are left out. Each can be added without undoing
+  the above.

@@ -63,6 +63,17 @@ The web app ships inside the server image, so a release updates it. Native apps 
 Schema and wire changes are expand, then migrate, then contract, in separate releases
 (`DEPLOY-RUNBOOK.md` § Changing schema or protocol once players exist).
 
+## How each problem is solved
+
+| Problem | Solution | Tool |
+| --- | --- | --- |
+| A new stored-match version deletes live matches | one upgrade function from the previous version, run before the parse; a saved old row as its fixture. Releases that change it go one version at a time | zod (`shared/persistedEnvelope.ts`), `tests/server/storedShapeVersions.test.ts` |
+| Old apps locked out | `MIN_PROTOCOL_VERSION` moves only on purpose; changes are additive | zod's loose readers, the guard in § Guards |
+| Old and new servers untested together | CI starts the live release's image and the candidate on shared stores, plays, stops the old one | GitHub Actions service containers, `tests/soak/blackBox.ts` |
+| Schema changes | generated, reviewed SQL files, linted for locks and breaking changes, applied by the release | `drizzle-kit generate` / `migrate`, Squawk |
+| Unknown build in production | commit and versions as image labels | `docker/metadata-action` |
+| Small fixes waiting on store review | over-the-air JavaScript updates; must be in the first store build to work | EAS Update (`expo-updates`) |
+
 ## Guards
 
 | Guard | Stops |
@@ -97,12 +108,11 @@ metrics server until something needs it.
 4. **Rehearse:** release under live test matches, pull the power, restore onto an empty machine,
    load test on the real VM. A second throwaway Coolify app with its own stores serves as staging.
 5. **Before the first store submission:** separate `MIN_PROTOCOL_VERSION` from
-   `PROTOCOL_VERSION`; fill the `submit` placeholders in `eas.json`.
+   `PROTOCOL_VERSION`; add `expo-updates`; fill the `submit` placeholders in `eas.json`.
 
 **Unverified:** Coolify with Postgres 19 and Valkey 9, the real overlap timing, Tailscale from
 Actions.
 
 ## Later, when needed
 
-Continuous WAL archiving → a standby on a second VM → managed Postgres. Over-the-air updates
-(`expo-updates`) if store review delays hurt.
+Continuous WAL archiving → a standby on a second VM → managed Postgres.
