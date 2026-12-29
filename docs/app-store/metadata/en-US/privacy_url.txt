@@ -1,1 +1,1 @@
-REPLACE_WITH_SITE_URL/privacy/
+https://metasito.github.io/murlan-royale/privacy/

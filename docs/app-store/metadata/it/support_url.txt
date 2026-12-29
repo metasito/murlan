@@ -1,1 +1,1 @@
-REPLACE_WITH_SITE_URL/it/support/
+https://metasito.github.io/murlan-royale/it/support/
