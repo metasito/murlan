@@ -2,11 +2,8 @@
 // take longer than its budget, and fails it past `HARD_FACTOR` times that, read from the run's own results (what `--json` writes). The cases are
 // budgeted apart from the rest of `PASS … (N s)`, which also holds the module graph's transform that a
 // cold cache charges to whichever file loads it first; the rest gets a ceiling of its own, so work moved
-// into a beforeAll or a module body cannot leave the budget. A green run also writes the files over budget
-// on their cases to `out`, which ci.yml uploads for the land gate (`overBudget` in tools/ci/budget-gate.mjs).
+// into a beforeAll or a module body cannot leave the budget.
 
-import { writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { HARD_FACTOR } from "./e2e-budget.mjs";
 
@@ -79,10 +76,9 @@ export default class NativeBudgetReporter {
   /** @type {Error | undefined} */
   error;
 
-  /** @param {any} globalConfig @param {{ out?: string }} [options] */
-  constructor(globalConfig, options) {
+  /** @param {any} globalConfig */
+  constructor(globalConfig) {
     this.rootDir = globalConfig?.rootDir ?? process.cwd();
-    this.out = options?.out ?? path.join(process.env.RUNNER_TEMP ?? tmpdir(), "over-budget.json");
   }
 
   /** @param {any} test @param {any} result */
@@ -104,10 +100,8 @@ export default class NativeBudgetReporter {
       process.stdout.write(`Native budget, slowest cases per file:\n${slowest.slice(0, 12).map(([f, s]) => `  ${s.toFixed(1)}s ${f}`).join("\n")}\n`);
       const outside = Object.entries(this.outside).sort(([, a], [, b]) => b - a);
       process.stdout.write(`Native budget, most time outside the cases:\n${outside.slice(0, 6).map(([f, s]) => `  ${s.toFixed(1)}s ${f}`).join("\n")}\n`);
-      const cases = overBudget(this.measured);
-      writeFileSync(this.out, JSON.stringify(cases.map((o) => ({ ...o, file: o.file.slice(o.file.indexOf(":") + 1) }))));
       const over = [
-        ...cases.map((o) => ({ ...o, what: "its cases" })),
+        ...overBudget(this.measured).map((o) => ({ ...o, what: "its cases" })),
         ...outside.filter(([, s]) => s > OUTSIDE_S).map(([file, seconds]) => ({ file, seconds, budget: OUTSIDE_S, what: "outside its cases" })),
       ];
       for (const { file, seconds, budget, what } of over) {

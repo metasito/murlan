@@ -21,8 +21,8 @@ export const CI = "ci.yml";
 
 /**
  * CI gate's needs by job id, each with its `name:` in ci.yml: the API reports a job by name only.
- * tests/tooling/verdictCheck.test.ts holds this equal to main's ci.yml, less a job about to leave
- * it: this copy is main's, so the pull request that deletes a job it names could never pass.
+ * tests/tooling/verdictCheck.test.ts holds this equal to main's ci.yml. This copy is main's, so a
+ * job is dropped from here in a pull request before the one that deletes it, which else stays red.
  */
 export const JOB_NAMES = Object.freeze({
   scope: "Does this change need the suite?",

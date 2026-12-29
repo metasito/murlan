@@ -25,7 +25,7 @@ const green = () =>
 
 describe("CI's jobs, named as main's ci.yml names them", () => {
   test("JOB_NAMES is CI gate's needs, each with its ci.yml name, and the verdict knows every one", () => {
-    const known = [...Object.keys(NAMES), "timing-budget"].sort(); // the job about to leave ci.yml
+    const known = Object.keys(NAMES).sort();
     assert.deepEqual(known, [...ciJobs["ci-gate"]!.needs!].sort());
     for (const [id, name] of Object.entries(NAMES)) assert.equal(name, ciJobs[id]!.name, id);
     assert.deepEqual(known, [...new Set([...SUITES.flatMap((s) => s.jobs), ...NON_TEST_JOBS])].sort());

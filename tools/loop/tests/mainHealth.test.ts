@@ -6,9 +6,9 @@ import {
   bodyFor,
   checkMain,
   decideMainHealth,
+  DEVICE_JOBS,
   MAIN_RED_LABEL,
   mainFailures,
-  OWN_TRIGGER_JOBS,
   RUNS_BACK,
   titleFor,
   WINDOW,
@@ -17,7 +17,6 @@ import {
 } from "../mainHealth.ts";
 import type { JobRow } from "../ciVerdict.ts";
 import { ciCall, fieldOf, restJobs, restRun, restRuns } from "./helpers/restCi.ts";
-import { UNREAD_STEP } from "../../ci/budget-gate.mjs";
 
 const RED: MainRun = {
   databaseId: 34647545165,
@@ -122,18 +121,6 @@ describe("the DoD path, off a fixture gh payload", () => {
     assert.equal(hub.created().length, 2);
   });
 
-  test("a budget gate that could not read its lists is infrastructure on main too, and files nothing", () => {
-    const hub = fakeGh([RED]);
-    const steps = [
-      { name: "Set up job", conclusion: "success" },
-      { name: UNREAD_STEP, conclusion: "failure" },
-    ];
-    const gh = (args: string[]) =>
-      ciCall(args)?.kind === "jobs" ? JSON.stringify(restJobs([{ name: "Timing budget", conclusion: "failure", steps }])) : hub.gh(args);
-    assert.equal(checkMain({ repo: "metasito/murlan", gh }).state, "unknown");
-    assert.equal(hub.created().length, 0);
-  });
-
   test("an unreachable gh is an unknown, never a throw", () => {
     const health = checkMain({
       repo: "metasito/murlan",
@@ -216,7 +203,7 @@ describe("decideMainHealth", () => {
     const skipped = (name: string): JobRow[] => [{ name: "CI gate", conclusion: "success", steps: 4 }, { name, conclusion: "skipped", steps: 0 }];
     assert.equal(decideMainHealth(GREEN, skipped("Lint"), none).state, "unknown");
     assert.equal(decideMainHealth(GREEN, [], none).state, "unknown");
-    for (const name of OWN_TRIGGER_JOBS) assert.equal(decideMainHealth(GREEN, skipped(name), none).state, "green", name);
+    for (const name of DEVICE_JOBS) assert.equal(decideMainHealth(GREEN, skipped(name), none).state, "green", name);
   });
 
   test("a cancelled run, or a runner that ran no step, is not main being broken", () => {
