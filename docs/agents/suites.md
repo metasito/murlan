@@ -44,26 +44,10 @@ mutant afresh once in `REFRESH_WEEKS`. A mutant it must rerun meets
 its last killer first, and one that survived meets only the tests that changed (`hintsFor`). A range
 whose mutants no test ran is red in its own job: add the test that runs those lines to `EXTRA_TESTS`.
 
-## The approved look
+## The nightly pixel specs
 
-`tests/e2e/look.spec.ts` compares the table at rest, the open standings, and a round and a match won
-and lost with the PNGs in `tests/e2e/look.spec.ts-snapshots/` (ADR-0022). It runs on every pull
-request, on Linux only: the pictures are drawn on CI's runner. `tests/e2e/lookScreens.spec.ts` adds
-eight more, in Albanian: `home-menu`, `notice-banner` (home's banner, the away summary's own
-component), `settings-sheet` and `board-rated` (the match-lost board), each `<scene>-sq` on the
-874x402 stage and `<scene>-sq-phone` on a phone (home at 375x667; the table asks a portrait phone to
-turn on its side, so its phone is 667x375), in `tests/e2e/lookScreens.spec.ts-snapshots/`. A change that moves the look
-re-records them in its own pull request, and the owner approves the new pictures:
-
-```sh
-gh workflow run parity-nightly.yml --ref <branch> -f record=true
-gh run download <run> -n look-pictures -D tests/e2e
-```
-
-The record run draws each picture, then draws it ten times more and fails if one differs. Every
-pixel must match (threshold 0; `match-lost` 0.0038, one level of 255). Never add a tolerance to pass: a picture that differs from itself is a defect in the spec.
-
-The pixel specs (every `*.nightly.spec.ts`; `tests/e2e/tiers.mjs` holds the tiers, and the suffix is
+No spec compares the game with a committed picture (ADR-0031): a change of look is read on its
+captures, by `ui-review` (rule 55). The pixel specs (every `*.nightly.spec.ts`; `tests/e2e/tiers.mjs` holds the tiers, and the suffix is
 the tier) are out of pull-request CI: `.github/workflows/parity-nightly.yml` runs them nightly,
 report-only, and files a red run under `parity`. Locally,
 `npx playwright test --config tests/e2e/playwright.parity.config.ts` runs them all, or one file
