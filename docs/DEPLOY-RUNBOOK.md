@@ -1,7 +1,7 @@
 # Deploy runbook
 
-> **Host status:** undecided (`docs/adr/0006-the-host-is-no-longer-replit.md`, #1107).
-> This file keeps only what holds on any host; host-specific steps are a stub below.
+> **Host:** chosen and not yet built (ADR-0032); the design is `HOSTING.md`.
+> This file keeps only what holds on any host.
 
 ## Before a destructive schema change
 
