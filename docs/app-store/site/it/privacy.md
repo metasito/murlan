@@ -1,4 +1,4 @@
-<!-- translates docs/PRIVACY.md at d68fca8c3761 -->
+<!-- translates docs/PRIVACY.md at 99d78b46524c -->
 
 # Murlan — Informativa sulla privacy
 
@@ -16,7 +16,7 @@ Il titolare del trattamento dei dati descritti qui è lo sviluppatore di Murlan 
 
 **Email.** Il tuo indirizzo serve esattamente a due cose: confermare che è tuo e reimpostare la password se la dimentichi. Non mandiamo newsletter, pubblicità o notifiche di gioco per email, e non vendiamo né condividiamo mai il tuo indirizzo. Finché una conferma o una reimpostazione è in corso conserviamo l'hash del codice monouso. Quando usi il codice viene segnato come usato; l'hash viene cancellato alla scadenza, pochi minuti dopo.
 
-**Notifiche push.** Se le attivi, il tuo dispositivo registra un token presso il servizio push di Expo, così possiamo avvisarti quando un amico ti invita a una partita. È l'unica notifica che mandiamo: niente promemoria di turno né risultati. Conserviamo il token, la piattaforma (iOS o Android) e la lingua dell'app, e nient'altro del tuo dispositivo.
+**Notifiche push.** Se le attivi, il tuo dispositivo registra un token presso il servizio push di Expo, così possiamo avvisarti quando un amico ti invita a una partita. È l'unica notifica che mandiamo: niente promemoria di turno né risultati. Conserviamo il token, la piattaforma (iOS o Android) e la lingua dell'app, e nient'altro del tuo dispositivo. Per registrarsi, l'app dà a Expo anche il token che Apple o Google ha assegnato al dispositivo e un numero casuale creato per questa installazione; un iPhone conserva quel numero nel portachiavi, che l'eliminazione dell'app potrebbe non svuotare.
 
 **Le partite in corso.** Mentre sei a un tavolo conserviamo in quale stanza sei, la stanza stessa e lo stato della smazzata che vi si gioca, carte comprese, così la partita sopravvive a una disconnessione o a un riavvio del server. La smazzata viene cancellata quando il tavolo si scioglie e comunque da una pulizia dopo 24 ore, che raccoglie anche una partita che un riavvio ha lasciato senza nessuno a chiuderla. Stanza e posto seguono la stessa via, quindi durano fino a un giorno più della partita.
 
@@ -47,13 +47,15 @@ Altre righe dello stesso log nominano invece un account: ogni messaggio di gioco
 
 - **Resend** consegna le nostre email di verifica e di reimpostazione della password. Il tuo indirizzo e il contenuto di quel messaggio passano da Resend per poter essere inviati. Resend non riceve altro su di te.
 - **Expo** consegna le notifiche push. Il tuo token push e il testo della notifica passano dal servizio push di Expo, che li affida al servizio push di Apple su iPhone o a Firebase Cloud Messaging di Google su Android per raggiungere il tuo dispositivo. Nessuno di loro riceve indirizzo email, password o dati di gioco. Expo consegna anche gli aggiornamenti dell'app e riceve quanto elencato sopra in Aggiornamenti dell'app. Svolge entrambi i compiti per conto nostro, come descrive [la sua informativa sulla privacy](https://expo.dev/privacy).
+- **Cloudflare** trasporta, per conto nostro, il traffico tra te e il nostro server. Vede il tuo indirizzo IP e tutto ciò che passa, compresa la password quando accedi.
+- **Una società di archiviazione nell'UE**, diversa dal nostro fornitore di hosting, conserva copie cifrate delle copie di sicurezza del database. Non ha la chiave per leggerle.
 - **Il nostro fornitore di hosting** fa funzionare il server e conserva il database e i log descritti sopra.
 
 Non mostriamo pubblicità e non offriamo gioco con denaro reale, quindi nulla di ciò che è descritto qui è raccolto per l'una o per l'altro: nell'app non esistono.
 
 ## I tuoi dati, il tuo controllo
 
-Puoi eliminare il tuo account in qualsiasi momento dalle Impostazioni. L'eliminazione è definitiva e immediata, senza periodo di recupero: account, amici, inviti, posto in qualsiasi stanza, ogni stanza che ospiti con la smazzata che vi si gioca, storico, statistiche, punteggi, obiettivi, i blocchi fatti da te e quelli contro di te, le segnalazioni di giocatori fatte da te, i rapporti di errore e di problemi, i token push, i codici email in sospeso e le sessioni sono cancellati in un solo passaggio. Il numero del tuo account viene tolto anche dallo storico degli altri giocatori, dove il tuo posto resta senza nome, e da ogni segnalazione che un altro giocatore ha fatto su di te, che mantiene il nome utente contro cui era rivolta fino alla fine dei suoi 90 giorni. Fanno eccezione i log del server, nella misura limitata descritta sopra, e le copie di sicurezza giornaliere del database: un account eliminato resta nelle copie fatte prima dell'eliminazione finché ciascuna non viene cancellata, 14 giorni dopo essere stata fatta; la copia più recente viene sempre tenuta, per quanto vecchia.
+Puoi eliminare il tuo account in qualsiasi momento dalle Impostazioni. L'eliminazione è definitiva e immediata, senza periodo di recupero: account, amici, inviti, posto in qualsiasi stanza, ogni stanza che ospiti con la smazzata che vi si gioca, storico, statistiche, punteggi, obiettivi, i blocchi fatti da te e quelli contro di te, le segnalazioni di giocatori fatte da te, i rapporti di errore e di problemi, i token push, i codici email in sospeso e le sessioni sono cancellati in un solo passaggio. Il numero del tuo account viene tolto anche dallo storico degli altri giocatori, dove il tuo posto resta senza nome, e da ogni segnalazione che un altro giocatore ha fatto su di te, che mantiene il nome utente contro cui era rivolta fino alla fine dei suoi 90 giorni. Fanno eccezione i log del server, nella misura limitata descritta sopra, e le copie di sicurezza del database: un account eliminato resta nelle copie fatte prima dell'eliminazione finché ciascuna non viene cancellata, 14 giorni dopo essere stata fatta; la copia più recente viene sempre tenuta, per quanto vecchia.
 
 Una cosa è resa anonima anziché cancellata. Un replay appartiene a tutti quelli che hanno giocato quella smazzata, quindi cancellare il tuo toglierebbe anche la copia degli altri. Dal replay vengono invece cancellati l'id del tuo account e il tuo nome (gli altri vedono un posto senza nome) e le giocate restano finché il replay scade, 14 giorni dopo la smazzata. Un replay senza più giocatori viene cancellato del tutto.
 
@@ -73,7 +75,7 @@ Puoi chiedere di vedere, correggere, cancellare o ricevere una copia dei tuoi da
 
 ## Dove vanno i tuoi dati
 
-Resend ed Expo sono società degli Stati Uniti, quindi i dati indicati in Terze parti sono trattati lì, e il nostro fornitore di hosting può trattare dati fuori dal tuo Paese. Dove la legge chiede una garanzia per un trasferimento di questo tipo, essa si basa sulle clausole contrattuali tipo della Commissione europea o su una decisione di adeguatezza equivalente.
+Resend, Expo e Cloudflare sono società degli Stati Uniti, quindi i dati indicati in Terze parti sono trattati lì, e il nostro fornitore di hosting può trattare dati fuori dal tuo Paese. Dove la legge chiede una garanzia per un trasferimento di questo tipo, essa si basa sulle clausole contrattuali tipo della Commissione europea o su una decisione di adeguatezza equivalente.
 
 ## Minori
 

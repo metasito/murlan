@@ -205,7 +205,7 @@ Collected data types (all "linked to the user's identity" except Product Interac
 |---|---|---|---|---|---|
 | Contact Info: Email Address | Yes | Yes | No | App Functionality | Registration email, used only to confirm the address and reset a forgotten password (Resend sends it). Not used for marketing |
 | Identifiers: User ID | Yes | Yes | No | App Functionality | Username (the screen name other players see) and the internal account id; session cookie |
-| Identifiers: Device ID | Yes | Yes | No | App Functionality | The Expo push token, stored with platform and app language. Also the random installation id `expo-updates` sends Expo at each start (`EAS-Client-ID`), with or without an account |
+| Identifiers: Device ID | Yes | Yes | No | App Functionality | The Expo push token, stored with platform and app language. Also the random installation id `expo-updates` sends Expo at each start (`EAS-Client-ID`), with or without an account; and the installation id `expo-notifications` sends Expo when registering for push |
 | Contacts | Yes | Yes | No | App Functionality | The friends list and blocks. Nothing is read from the phone's address book, but Apple's definition names the "social graph" |
 | User Content: Gameplay Content | Yes | Yes | No | App Functionality | Rooms and seats, the round in progress (cards), match history, replays kept 14 days, ratings, stats, achievements, streaks |
 | User Content: Other User Content | Yes | Yes | No | App Functionality | The words a player adds when reporting another |
@@ -244,7 +244,7 @@ Reasoning for the contentious items:
 - **Optional data.** Everything above exists only if the user creates an account (the push token
   only if they also enable notifications), apart from the update check. A player who has no account sends only the update check; a signed-in one still sends crash reports while playing offline.
 - Third parties (Resend for email, Expo for app updates and for push, which hands each notification to Apple's push
-  service or Google's Firebase Cloud Messaging, and the hosting provider) process data on our
+  service or Google's Firebase Cloud Messaging, the hosting provider, Cloudflare and the backup storage company) process data on our
   behalf; none uses it for its own purposes. Apple does not require a separate "shared with third
   party" declaration for processors, but the privacy policy must name them (it does).
 
@@ -280,7 +280,7 @@ only and HTTP-to-HTTPS redirect on the chosen host before ticking "Yes".
 `DELETE users/me`; confirmation text "All data, friends and games will be permanently deleted.
 This action is irreversible."). Deletion is immediate and permanent (`docs/PRIVACY.md` "Your data,
 your control"), behind a per-session rate limit and no password prompt. Exceptions to declare in
-the form's description or the policy: server logs held by the hosting provider; daily database
+the form's description or the policy: server logs held by the hosting provider; database
 backups until they expire (at most 14 days, the newest always kept); replays are anonymised rather
 than deleted, and the account id is erased from other players' match history; a report another
 player made about the account keeps the username it was made against until its 90 days are up. Because accounts can be created in-app, Google also requires a **web URL for
@@ -330,6 +330,8 @@ minimum:
 - Resend receives the email address and the verification or reset message so it can deliver it.
   Nothing else. It is a processor.
 - The hosting provider holds the database and logs as a processor.
+- Cloudflare carries all traffic, and a separate storage company holds the encrypted backups. Both
+  are processors.
 
 State these three in the privacy policy (they are) and keep the form's "shared" column empty. If
 the owner prefers the most conservative reading, declare Email address and Device ID as shared with

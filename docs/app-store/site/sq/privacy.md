@@ -1,4 +1,4 @@
-<!-- translates docs/PRIVACY.md at d68fca8c3761 -->
+<!-- translates docs/PRIVACY.md at 99d78b46524c -->
 
 # Murlan — Politika e privatësisë
 
@@ -16,7 +16,7 @@ Përgjegjës për të dhënat personale të përshkruara këtu është zhvillues
 
 **Emaili.** Adresa jote përdoret saktësisht për dy gjëra: për të konfirmuar se është e jotja dhe për të vendosur një fjalëkalim të ri nëse e harron. Nuk dërgojmë buletine, reklama ose njoftime loje me email, dhe nuk e shesim e nuk e ndajmë kurrë adresën tënde. Sa kohë një konfirmim ose rivendosje është në pritje, ruajmë hash-in e kodit njëpërdorimsh. Kur e përdor kodin, ai shënohet si i përdorur; hash-i fshihet kur skadon, pak minuta më vonë.
 
-**Njoftimet push.** Nëse i aktivizon, pajisja jote regjistron një token te shërbimi push i Expo-s, që të të tregojmë kur një shok të fton në një lojë. Është i vetmi njoftim që dërgojmë: asnjë kujtesë për radhën dhe asnjë rezultat. Ruajmë token-in, platformën (iOS ose Android) dhe gjuhën e aplikacionit, dhe asgjë tjetër për pajisjen tënde.
+**Njoftimet push.** Nëse i aktivizon, pajisja jote regjistron një token te shërbimi push i Expo-s, që të të tregojmë kur një shok të fton në një lojë. Është i vetmi njoftim që dërgojmë: asnjë kujtesë për radhën dhe asnjë rezultat. Ruajmë token-in, platformën (iOS ose Android) dhe gjuhën e aplikacionit, dhe asgjë tjetër për pajisjen tënde. Për t'u regjistruar, aplikacioni i jep Expo-s edhe token-in që Apple ose Google i ka dhënë pajisjes dhe një numër të rastësishëm të krijuar për këtë instalim; iPhone e ruan atë numër te keychain, të cilin fshirja e aplikacionit mund të mos e pastrojë.
 
 **Lojërat në vazhdim.** Sa kohë je në një tavolinë, ruajmë në cilën dhomë je, vetë dhomën dhe gjendjen e dorës që luhet aty, bashkë me letrat, që loja t'i mbijetojë një shkëputjeje ose një rinisjeje të serverit. Dora fshihet kur prishet tavolina, dhe gjithsesi nga një pastrim pas 24 orësh, që kap edhe një lojë që një rinisje e la pa njeri për ta mbyllur. Dhoma dhe vendi yt ndjekin të njëjtën rrugë, prandaj zgjasin deri një ditë më shumë se loja.
 
@@ -47,13 +47,15 @@ Rreshta të tjerë të të njëjtit regjistër e përmendin një llogari: çdo m
 
 - **Resend** dorëzon emailet tona të verifikimit dhe të rivendosjes së fjalëkalimit. Adresa jote dhe përmbajtja e atij mesazhi kalojnë përmes Resend-it që të dërgohen. Resend nuk merr asgjë tjetër për ty.
 - **Expo** dorëzon njoftimet push. Token-i yt push dhe teksti i njoftimit kalojnë përmes shërbimit push të Expo-s, që ia jep shërbimit push të Apple-it në iPhone ose Firebase Cloud Messaging të Google-it në Android, që të arrijnë te pajisja jote. Asnjëri prej tyre nuk merr adresë emaili, fjalëkalim ose të dhëna loje. Expo dorëzon edhe përditësimet e aplikacionit dhe merr atë që renditet më lart te Përditësimet e aplikacionit. Të dyja i bën për ne, siç e përshkruan [politika e saj e privatësisë](https://expo.dev/privacy).
+- **Cloudflare** e përcjell, për ne, trafikun mes teje dhe serverit tonë. Ajo e sheh adresën tënde IP dhe gjithçka që kalon, edhe fjalëkalimin kur hyn në llogari.
+- **Një kompani ruajtjeje në BE**, e ndryshme nga ofruesi ynë i hostimit, mban kopje të koduara të kopjeve të bazës së të dhënave. Ajo nuk e ka çelësin për t'i lexuar.
 - **Ofruesi ynë i hostimit** e mban në punë serverin dhe ruan bazën e të dhënave dhe regjistrat e përshkruar më sipër.
 
 Nuk shfaqim reklama dhe nuk ofrojmë lojë me para të vërteta, prandaj asgjë këtu nuk mblidhet për to: në aplikacion nuk ekzistojnë.
 
 ## Të dhënat e tua, kontrolli yt
 
-Mund ta fshish llogarinë në çdo kohë te Cilësimet. Fshirja është e përhershme dhe e menjëhershme, pa periudhë rikthimi: llogaria, shokët, ftesat, vendi në çdo dhomë, çdo dhomë ku je hosti bashkë me dorën që luhet aty, historiku i ndeshjeve, statistikat, vlerësimet, arritjet, bllokimet që ke bërë dhe ato kundër teje, raportimet e lojtarëve që ke bërë, raportet e gabimeve dhe të problemeve, token-ët push, kodet e emailit në pritje dhe sesionet fshihen të gjitha me një hap. Numri i llogarisë tënde hiqet edhe nga historiku i lojtarëve të tjerë, ku vendi yt mbetet pa emër, dhe nga çdo raportim që një lojtar tjetër bëri për ty, i cili mban emrin e përdoruesit kundër të cilit u bë derisa të mbushen 90 ditët. Përjashtim bëjnë regjistrat e serverit, në masën e kufizuar të përshkruar më sipër, dhe kopjet e përditshme të bazës së të dhënave: një llogari e fshirë mbetet në kopjet e bëra para fshirjes derisa secila të fshihet, 14 ditë pasi u bë; kopja më e re ruhet gjithmonë, sado e vjetër të jetë.
+Mund ta fshish llogarinë në çdo kohë te Cilësimet. Fshirja është e përhershme dhe e menjëhershme, pa periudhë rikthimi: llogaria, shokët, ftesat, vendi në çdo dhomë, çdo dhomë ku je hosti bashkë me dorën që luhet aty, historiku i ndeshjeve, statistikat, vlerësimet, arritjet, bllokimet që ke bërë dhe ato kundër teje, raportimet e lojtarëve që ke bërë, raportet e gabimeve dhe të problemeve, token-ët push, kodet e emailit në pritje dhe sesionet fshihen të gjitha me një hap. Numri i llogarisë tënde hiqet edhe nga historiku i lojtarëve të tjerë, ku vendi yt mbetet pa emër, dhe nga çdo raportim që një lojtar tjetër bëri për ty, i cili mban emrin e përdoruesit kundër të cilit u bë derisa të mbushen 90 ditët. Përjashtim bëjnë regjistrat e serverit, në masën e kufizuar të përshkruar më sipër, dhe kopjet e bazës së të dhënave: një llogari e fshirë mbetet në kopjet e bëra para fshirjes derisa secila të fshihet, 14 ditë pasi u bë; kopja më e re ruhet gjithmonë, sado e vjetër të jetë.
 
 Një gjë bëhet anonime në vend që të fshihet. Një përsëritje u përket të gjithëve që luajtën atë dorë, prandaj fshirja e sates do t'ua hiqte edhe të tjerëve. Në vend të kësaj, nga përsëritja fshihen id-ja e llogarisë dhe emri yt (të tjerët shohin një vend pa emër), dhe hedhjet mbeten derisa përsëritja të skadojë, 14 ditë pas dorës. Një përsëritje pa asnjë lojtar të mbetur fshihet krejtësisht.
 
@@ -73,7 +75,7 @@ Mund të kërkosh t'i shohësh, t'i ndreqësh, t'i fshish ose të marrësh një 
 
 ## Ku shkojnë të dhënat e tua
 
-Resend dhe Expo janë kompani në Shtetet e Bashkuara, prandaj të dhënat e përmendura te Palët e treta përpunohen atje, dhe ofruesi ynë i hostimit mund t'i përpunojë të dhënat jashtë vendit tënd. Aty ku ligji kërkon një garanci për një transferim të tillë, ajo mbështetet te klauzolat standarde kontraktuale të Komisionit Evropian ose te një vendim i barasvlershëm përshtatshmërie.
+Resend, Expo dhe Cloudflare janë kompani në Shtetet e Bashkuara, prandaj të dhënat e përmendura te Palët e treta përpunohen atje, dhe ofruesi ynë i hostimit mund t'i përpunojë të dhënat jashtë vendit tënd. Aty ku ligji kërkon një garanci për një transferim të tillë, ajo mbështetet te klauzolat standarde kontraktuale të Komisionit Evropian ose te një vendim i barasvlershëm përshtatshmërie.
 
 ## Fëmijët
 

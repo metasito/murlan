@@ -30,7 +30,9 @@ itself is deleted when it expires, which is minutes later.
 **Push notifications.** If you enable them, your device registers a token with the Expo push
 service so we can tell you when a friend invites you to a game. That is the only push we send —
 we do not push turn reminders or game results. We store the token, your platform (iOS or
-Android), and your app's language, and nothing else about your device.
+Android), and your app's language, and nothing else about your device. To register, the app also gives
+Expo the token Apple or Google issued for your device and a random number it made for this
+installation; an iPhone keeps that number in its keychain, which deleting the app may not clear.
 
 **Games you are playing.** While you are at a table we store which room you are seated in, the
 room itself, and the state of the round being played there — cards included — so the game survives
@@ -140,6 +142,10 @@ it opens without a connection; clearing the site's data removes them.
   password, or game data.
   Expo also delivers app updates, and receives what App updates above lists. It handles both for
   us, as [its privacy policy](https://expo.dev/privacy) describes.
+- **Cloudflare** carries the traffic between you and our server, for us. It sees your IP address and
+  everything that passes through, including your password when you sign in.
+- **A storage company in the EU**, separate from our hosting provider, keeps encrypted copies of our
+  database backups. It does not have the key to read them.
 - **Our hosting provider** runs the server and holds the database and the server logs described
   above.
 
@@ -156,7 +162,7 @@ tokens, outstanding email codes, and sessions are all deleted in one step. Your 
 also removed from other players' match history, where the seat you sat in stays as an unnamed one,
 and from any report another player made about you, which keeps the username it was made against
 until its 90 days are up. Server logs are the exception, to the limited extent described
-above. So are our daily database backups: a deleted account stays in the backups taken before it
+above. So are our database backups: a deleted account stays in the backups taken before it
 was deleted until each is deleted, 14 days after it was made; the newest backup is always kept,
 however old.
 
@@ -201,7 +207,7 @@ Commissioner.
 
 ## Where your data goes
 
-Resend and Expo are companies in the United States, so the data named under Third parties is
+Resend, Expo and Cloudflare are companies in the United States, so the data named under Third parties is
 processed there, and our hosting provider may process data outside your country. Where the law asks
 for a safeguard for such a transfer, it rests on the European Commission's standard contractual
 clauses or an equivalent adequacy decision.
