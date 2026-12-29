@@ -1,12 +1,16 @@
 // The store pictures' and the social posters' designs: one moment each, drawn by frame.ts from the game's own art.
-import type { Clear, Design, Layer } from "./frame.ts";
+import type { Clear, Design, Layer, Size } from "./frame.ts";
 
 const STAGE = { w: 2868, h: 1320 };
+/** The site's pictures of the app's screens: screens.ts takes them, a phone in SCENES shows them. */
+export const SCREEN = { w: 1748, h: 804 };
 const RED = ["#FF7A1E", "#C41C06", "#3A0402"] as const;
 const PINK = ["#F0327A", "#A00B49", "#33021A"] as const;
 const BLUE = ["#2F6BFF", "#1433C4", "#050C3C"] as const;
 const TEAL = ["#14B79B", "#07705F", "#022622"] as const;
 const VIOLET = ["#7A3BFF", "#3512A8", "#0D0438"] as const;
+/** The fields' colours by name, for the site's sections. */
+export const GROUND = { RED, PINK, BLUE, TEAL, VIOLET } as const;
 const GOLD = "#FFD45E";
 const FIRE = "#FF8A2A";
 
@@ -161,11 +165,25 @@ type Shape = "story" | "square";
 /** The line under a story's logo. */
 const TAGLINE: Clear = [[280, 1735, 800, 1870]];
 
-const tens = (y: number, h: number, step: number): Layer[] =>
-  (["10_of_clubs", "10_of_diamonds", "10_of_hearts", "10_of_spades"] as const).map((face, i) => {
-    const off = i - 1.5;
-    return { kind: "card", face, at: [540 + off * step, y + off * off * step * 0.2], h, turn: `rotate(${off * 15}deg)` };
+/** Cards held up in a hand's arc about `at`. */
+function fanned(faces: string, [x, y]: readonly [number, number], h: number, step: number, turn: number): Layer[] {
+  const all = faces.split(" ");
+  return all.map((face, i) => {
+    const off = i - (all.length - 1) / 2;
+    return { kind: "card", face, at: [x + off * step, y + off * off * step * 0.2], h, turn: `rotate(${off * turn}deg)` };
   });
+}
+const TENS = "10_of_clubs 10_of_diamonds 10_of_hearts 10_of_spades";
+
+/** One bot, standing up out of its panel's foot. */
+const rival = (name: string, look: "glad" | "cross" | "hard", colour: string) => ({
+  stage: { w: 800, h: 860 },
+  layers: [
+    { kind: "rays", at: [400, 480], r: 820, colour, seed: 4 },
+    { kind: "glow", at: [400, 440], r: 480, colour },
+    { kind: "art", file: figure(name), at: [400, 450], h: 860, look },
+  ] satisfies Layer[],
+});
 
 /** For social posts and stories, from the game's own art alone. By the ids of docs/app-store/posters/captions.json. */
 export const POSTERS: Record<string, Record<Shape, Design>> = {
@@ -182,7 +200,7 @@ export const POSTERS: Record<string, Record<Shape, Design>> = {
         { kind: "pieces", at: [540, 1080], from: 380, to: 1300, count: 70, size: [30, 100], seed: 3, blur: 1.5, clear: TAGLINE },
         { kind: "boom", at: [540, 1080], r: 470, seed: 5 },
         { kind: "sparks", at: [540, 1080], from: 330, to: 900, count: 70, seed: 9, clear: TAGLINE },
-        ...tens(1000, 430, 185),
+        ...fanned(TENS, [540, 1000], 430, 185, 15),
         { kind: "art", file: render("bomb"), at: [540, 1265], h: 510, turn: "rotate(-8deg)" },
         { kind: "art", file: render("shock"), at: [180, 1430], h: 240, turn: "rotate(-10deg)" },
         { kind: "art", file: render("laugh"), at: [905, 1420], h: 260, turn: "rotate(10deg)" },
@@ -200,7 +218,7 @@ export const POSTERS: Record<string, Record<Shape, Design>> = {
         { kind: "pieces", at: [540, 640], from: 300, to: 900, count: 46, size: [26, 80], seed: 3, blur: 1.5 },
         { kind: "boom", at: [540, 760], r: 380, seed: 5 },
         { kind: "sparks", at: [540, 740], from: 300, to: 620, count: 50, seed: 9 },
-        ...tens(690, 380, 150),
+        ...fanned(TENS, [540, 690], 380, 150, 15),
         { kind: "art", file: render("bomb"), at: [560, 890], h: 400, turn: "rotate(-8deg)" },
         { kind: "art", file: render("shock"), at: [930, 940], h: 210, turn: "rotate(8deg)" },
       ],
@@ -275,3 +293,129 @@ export const POSTERS: Record<string, Record<Shape, Design>> = {
     },
   },
 };
+
+/** What a page shares as: https://ogp.me asks for 1200 x 630. */
+export const SHARE: Design = {
+  stage: { w: 1200, h: 630 },
+  ground: RED,
+  light: [850, 330],
+  words: { at: [55, 25], w: 545, h: 440, turn: -4 },
+  logo: { at: [160, 545], w: 200 },
+  layers: [
+    { kind: "rays", at: [850, 330], r: 1000, colour: "#FFC24A", seed: 7 },
+    { kind: "glow", at: [850, 330], r: 560, colour: FIRE },
+    { kind: "pieces", at: [850, 330], from: 330, to: 900, count: 50, size: [24, 70], seed: 3, blur: 1, clear: [[-200, -200, 640, 830]] },
+    { kind: "boom", at: [860, 330], r: 290, seed: 5 },
+    { kind: "sparks", at: [860, 330], from: 230, to: 480, count: 40, seed: 9, clear: [[-200, -200, 640, 830]] },
+    ...fanned(TENS, [865, 235], 290, 112, 14),
+    { kind: "art", file: render("bomb"), at: [865, 455], h: 300, turn: "rotate(-8deg)" },
+  ],
+};
+
+interface Scene {
+  stage: Size;
+  layers: readonly Layer[];
+}
+
+/** Where the words stand on the site: beside a scene, or over it on a phone. */
+const ABOVE = [-1600, -1600, 2800, -10] as const;
+const WORDS_LEFT: Clear = [ABOVE, [-1600, -1600, -70, 2800]];
+const WORDS_RIGHT: Clear = [ABOVE, [1270, -1600, 2800, 2800]];
+/** The kinds of play stand under the tutorial. */
+const WORDS_UNDER: Clear = [...WORDS_RIGHT, [-1600, 950, 2800, 2800]];
+
+/** The public site's scenes, drawn live by its pages (siteHome.ts): each on its section's own ground, so it may reach past its stage. */
+export const SCENES = {
+  hero: {
+    stage: { w: 1200, h: 1010 },
+    layers: [
+      { kind: "rays", at: [600, 420], r: 1500, colour: "#7FB0FF", seed: 4 },
+      { kind: "glow", at: [600, 380], r: 760, colour: "#6FA2FF" },
+      { kind: "pieces", at: [600, 480], from: 560, to: 1100, count: 34, size: [36, 100], seed: 11, blur: 1.5, clear: WORDS_LEFT },
+      ...fanned("queen_of_hearts king_of_spades ace_of_hearts 2_of_spades joker_colored", [600, 265], 480, 195, 16),
+      { kind: "screen", at: [600, 690], w: 1130, turn: "perspective(2600px) rotateY(-10deg) rotateX(8deg) rotate(2deg)" },
+      { kind: "art", file: render("bomb"), at: [70, 900], h: 270, turn: "rotate(-14deg)" },
+    ],
+  },
+  bomb: {
+    stage: { w: 1200, h: 1120 },
+    layers: [
+      { kind: "rays", at: [600, 560], r: 1600, colour: "#FFC24A", seed: 7 },
+      { kind: "glow", at: [600, 560], r: 900, colour: FIRE },
+      { kind: "pieces", at: [600, 560], from: 560, to: 1150, count: 34, size: [36, 110], seed: 3, blur: 1.5, clear: WORDS_LEFT },
+      { kind: "boom", at: [600, 560], r: 500, seed: 5 },
+      { kind: "sparks", at: [600, 560], from: 420, to: 900, count: 60, seed: 9 },
+      ...fanned(TENS, [600, 400], 500, 215, 15),
+      { kind: "art", file: render("bomb"), at: [600, 790], h: 580, turn: "rotate(-8deg)" },
+      { kind: "art", file: render("shock"), at: [150, 940], h: 280, turn: "rotate(-10deg)" },
+      { kind: "art", file: render("laugh"), at: [1050, 930], h: 300, turn: "rotate(10deg)" },
+    ],
+  },
+  price: {
+    stage: { w: 1200, h: 760 },
+    layers: [
+      { kind: "rays", at: [600, 380], r: 1700, colour: "#FFF6C4", seed: 9 },
+      { kind: "art", file: render("shock"), at: [190, 540], h: 340, turn: "rotate(-8deg)" },
+      { kind: "card", face: "joker_colored", at: [600, 350], h: 600, turn: "rotate(14deg)" },
+      { kind: "art", file: render("laugh"), at: [1010, 230], h: 340, turn: "rotate(10deg)" },
+    ],
+  },
+  luan: rival("bot_crown", "glad", "#7FB0FF"),
+  besnik: rival("bot_horns", "cross", "#B79BFF"),
+  gent: rival("bot_nightcap", "hard", "#FF6A3A"),
+  friends: {
+    stage: { w: 1200, h: 900 },
+    layers: [
+      { kind: "rays", at: [600, 480], r: 1500, colour: "#FF9CC4", seed: 12 },
+      { kind: "glow", at: [600, 480], r: 800, colour: "#FF7FB2" },
+      { kind: "pieces", at: [600, 480], from: 560, to: 1100, count: 32, size: [36, 100], seed: 5, blur: 1.5, clear: WORDS_RIGHT },
+      { kind: "art", file: figure("person_cone"), at: [235, 560], h: 760, turn: "rotate(-9deg)", look: "glad" },
+      { kind: "art", file: figure("person_nightcap"), at: [965, 560], h: 760, turn: "rotate(9deg)", look: "glad" },
+      { kind: "art", file: figure("person_topper"), at: [600, 540], h: 860, look: "proud" },
+    ],
+  },
+  formats: {
+    stage: { w: 1200, h: 1010 },
+    layers: [
+      { kind: "rays", at: [600, 380], r: 1500, colour: "#7FFFE2", seed: 15 },
+      { kind: "glow", at: [600, 340], r: 700, colour: "#4FE8CB" },
+      { kind: "pieces", at: [600, 480], from: 560, to: 1100, count: 32, size: [36, 100], seed: 4, blur: 1.5, clear: WORDS_LEFT },
+      { kind: "art", file: figure("bot_horns"), at: [290, 330], h: 700, turn: "rotate(-8deg)", look: "cross" },
+      { kind: "art", file: figure("bot_nightcap"), at: [910, 330], h: 700, turn: "rotate(8deg)", look: "hard" },
+      { kind: "screen", at: [600, 720], w: 1140, turn: "perspective(2600px) rotateX(9deg) rotate(2deg)" },
+    ],
+  },
+  crown: {
+    stage: { w: 1200, h: 1120 },
+    layers: [
+      { kind: "rays", at: [600, 420], r: 1600, colour: GOLD, seed: 23 },
+      { kind: "glow", at: [600, 400], r: 760, colour: "#FFB93A" },
+      { kind: "pieces", at: [600, 480], from: 560, to: 1150, count: 36, size: [36, 110], seed: 31, blur: 1.5, clear: WORDS_LEFT },
+      { kind: "sparks", at: [600, 360], from: 380, to: 820, count: 44, seed: 2, clear: WORDS_LEFT },
+      { kind: "art", file: figure("person_nightcap"), at: [215, 800], h: 620, turn: "rotate(-9deg)", look: "glad" },
+      { kind: "art", file: figure("person_cone"), at: [985, 800], h: 620, turn: "rotate(9deg)", look: "glad" },
+      { kind: "art", file: figure("person_topper"), at: [600, 790], h: 680, look: "proud" },
+      { kind: "art", file: render("crown"), at: [600, 285], h: 500, turn: "rotate(-7deg)", lit: true },
+    ],
+  },
+  learn: {
+    stage: { w: 1200, h: 970 },
+    layers: [
+      { kind: "rays", at: [600, 420], r: 1500, colour: "#8FB8FF", seed: 18 },
+      { kind: "glow", at: [600, 340], r: 760, colour: "#6FA2FF" },
+      { kind: "pieces", at: [600, 480], from: 560, to: 1100, count: 32, size: [36, 100], seed: 19, blur: 1.5, clear: WORDS_UNDER },
+      { kind: "screen", at: [600, 690], w: 1140, turn: "perspective(2600px) rotateX(9deg) rotate(-2deg)" },
+      ...fanned("5_of_clubs 6_of_diamonds 7_of_clubs 8_of_diamonds 9_of_spades", [600, 170], 340, 205, 12),
+    ],
+  },
+  close: {
+    stage: { w: 1200, h: 1000 },
+    layers: [
+      { kind: "rays", at: [600, 460], r: 1700, colour: "#FFC24A", seed: 7 },
+      { kind: "glow", at: [600, 420], r: 820, colour: FIRE },
+      { kind: "pieces", at: [600, 480], from: 560, to: 1150, count: 36, size: [36, 110], seed: 6, blur: 1.5, clear: WORDS_LEFT },
+      { kind: "art", file: figure("bot_nightcap"), at: [600, 440], h: 940, look: "hard" },
+      ...fanned("ace_of_spades 2_of_hearts joker_bw joker_colored", [600, 800], 400, 175, 16),
+    ],
+  },
+} satisfies Record<string, Scene>;
