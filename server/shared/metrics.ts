@@ -7,6 +7,17 @@ import { coalescedWrites } from "../game/roomWriteChain.ts";
 import { telemetryRowsDropped } from "./telemetryBatch.ts";
 import { argon2QueueDepth, argon2ShedTotal } from "../http/passwordHash.ts";
 import { rejoinCode } from "../socket/rejoinFailure.ts";
+import { runningCommitSha } from "../http/buildInfo.ts";
+
+// How the release workflow asks which build is serving, without an admin account.
+new Gauge({
+  name: "murlan_build_info",
+  help: "Always 1; the label is the running commit",
+  labelNames: ["commit"],
+  collect() {
+    this.set({ commit: runningCommitSha() }, 1);
+  },
+});
 
 new Gauge({
   name: "event_loop_lag_p99_seconds",

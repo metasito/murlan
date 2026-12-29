@@ -56,7 +56,7 @@ export async function rehydrateGame(
     return "newer";
   }
   if (!restored.ok) {
-    // Written under an older persisted shape, or holding a value the restore
+    // Older than the upgrade chain reaches, or holding a value the restore
     // path would carry straight into the engine. Restoring it deals a silently
     // corrupt round rather than crashing, which is worse than refusing outright.
     logger.warn({ roomId, reason: restored.reason }, "Discarding unrestorable persisted game");

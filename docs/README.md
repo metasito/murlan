@@ -32,7 +32,9 @@ row is the condition that should send you to that file, not just its subject.
 | [`agents/issue-tracker.md`](agents/issue-tracker.md) | You're taking, claiming, or releasing a ticket — the queue, labels and `gh` invocations. |
 | [`agents/writing-tickets.md`](agents/writing-tickets.md) | You're writing an issue body, working a wayfinder map, or triaging a pull request. |
 | [`agents/RULES.md`](agents/RULES.md) | You need the numbered rule a citation elsewhere points at, or you're about to break an invariant and want to check first. |
-| [`DEPLOY-RUNBOOK.md`](DEPLOY-RUNBOOK.md) | You're deploying, or a schema change means reading the `db:push` rename-or-drop prompt before accepting it. |
+| [`HOSTING.md`](HOSTING.md) | You're setting up the server, releasing, restoring, or changing what a release must stay compatible with. |
+| [`OPERATIONS.md`](OPERATIONS.md) | You're setting up the server step by step, doing maintenance, publishing an app update, or something is down. |
+| [`DEPLOY-RUNBOOK.md`](DEPLOY-RUNBOOK.md) | You're deploying, or you're changing the schema. |
 | [`BACKEND-HARNESS.md`](BACKEND-HARNESS.md) | You're proving a sockets-per-instance number, a restore, or an alert threshold — the repo-side harnesses and what each cannot prove. |
 
 ## Reference

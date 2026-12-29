@@ -96,9 +96,9 @@ document): serialized, coalesced behind any in-flight write, and rotating the pr
 save into a backup slot a torn primary falls back to. A change storage refuses is told to
 the player once per run of failures, and play goes on. A save is resumed only at the current
 stored version (`OFFLINE_SAVE_VERSION`); an older or unreadable one is discarded and the
-player is told, and a newer one is refused and kept for the build that wrote it — the same
-policy `active_games` rows are read on (`GAME_SCHEMA_VERSION`,
-`shared/persistedEnvelope.ts`).
+player is told, and a newer one is refused and kept for the build that wrote it.
+`active_games` rows differ in one way: an older one is upgraded before it is read
+(`ENVELOPE_UPGRADES`, `shared/persistedEnvelope.ts`, ADR-0032).
 
 **Online:** `OnlineGameContext` holds a `GameState` it only ever receives from the server
 via socket events (`game:state`, `game:round_over`, …). User actions call context methods

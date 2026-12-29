@@ -3,8 +3,7 @@
  * `docs/DEPLOY-RUNBOOK.md` § Rolling back restores from.
  *
  * The `session` table IS included, deliberately. It is absent from
- * `shared/schema.ts` and excluded from drizzle-kit by `tablesFilter`, so a
- * schema-driven dump would miss it — but the documented restore is
+ * `shared/schema.ts`, so a schema-driven dump would miss it — but the documented restore is
  * `DROP SCHEMA public CASCADE` followed by this file, and connect-pg-simple
  * runs with `createTableIfMissing:false`. A dump without `session` therefore
  * restores into a server that cannot store a login. Dumping the whole database

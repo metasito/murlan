@@ -4,12 +4,12 @@ import { execFileSync } from "node:child_process";
 // process, so the first value is what is running — and importing this
 // module (every test that loads the app) spawns no git and reads no env.
 // Named only by the admin-only `/api/admin/version`, never by the public
-// health body. An assembled artefact has no `.git` to ask and reports
-// "unknown" — tag the image with the commit (docs/DEPLOY-RUNBOOK.md).
+// health body. The image has no `.git` to ask: its build sets COMMIT_SHA (Dockerfile).
 let cached: string | undefined;
 
 export function runningCommitSha(): string {
   if (cached !== undefined) return cached;
+  if (process.env.COMMIT_SHA) return (cached = process.env.COMMIT_SHA);
   try {
     cached = execFileSync("git", ["rev-parse", "HEAD"], { cwd: process.cwd() }).toString().trim();
   } catch {

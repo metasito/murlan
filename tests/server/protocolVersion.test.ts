@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { MIN_PROTOCOL_VERSION, PROTOCOL_VERSION } from "../../shared/protocol.ts";
-import { atMain, rewritten } from "../helpers/appendOnly.ts";
+import { LAUNCHED, rewritten, shippedAt } from "../helpers/appendOnly.ts";
 import { PROTOCOL_HASHES as HASHES, protocolHash } from "../helpers/protocolHash.ts";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
@@ -31,14 +31,14 @@ test("shared/protocol.ts does not change without a PROTOCOL_VERSION bump", () =>
     protocolHash(source),
     "a renamed string literal must move the hash"
   );
-  const base = atMain(HASHES) as Record<string, string> | undefined;
+  const base = shippedAt(HASHES) as Record<string, string> | undefined;
   if (base) assert.deepEqual(rewritten(base, recorded), [], `${HASHES} only grows: \`npm run regen\` restores what origin/main records`);
   const hash = protocolHash(source);
   // assert.ok, not equal: equal's report prints the hash, and a hash pasted from a log skips the
   // generator's refusal to replace what origin/main records.
   assert.ok(
     recorded[String(PROTOCOL_VERSION)] === hash,
-    recorded[String(PROTOCOL_VERSION)] !== undefined
+    LAUNCHED && recorded[String(PROTOCOL_VERSION)] !== undefined
       ? `shared/protocol.ts changed at PROTOCOL_VERSION ${PROTOCOL_VERSION}. Bump PROTOCOL_VERSION in shared/protocol.ts, then run \`npm run regen\`.`
       : `no protocol hash is recorded for PROTOCOL_VERSION ${PROTOCOL_VERSION}: run \`npm run regen\`. ` +
           `Raise MIN_PROTOCOL_VERSION if bundles already in the field cannot read the change.`

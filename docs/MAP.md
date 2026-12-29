@@ -19,7 +19,8 @@ shared/  what both sides parse: protocol, schemas, database tables
 | Turn clock, who acts | `lib/game/turnSchedule.ts` | the turn clock row of `docs/GAME-DECISIONS.md` | `tests/engine/`, `tests/server/` |
 | Disconnect, rejoin | `context/useRejoin.ts`, `server/game/tableHandlers.ts` | `docs/DISCONNECT-POLICY.md` | `tests/integration/` |
 | Socket messages | `shared/protocol.ts`, `shared/socketSchemas.ts` | `docs/ARCHITECTURE-ONLINE.md` §3 | `tests/server/`, `tests/integration/` |
-| Stored data | `shared/schema.ts` | `docs/ARCHITECTURE-ONLINE.md` §4 | `tests/server/`, `tests/integration/` |
+| Stored data | `shared/schema.ts`, `migrations/` | `docs/ARCHITECTURE-ONLINE.md` §4 | `tests/server/`, `tests/integration/` |
+| Server, releases, backups, app updates | `infra/`, `docs/OPERATIONS.md` | `docs/HOSTING.md`, `docs/adr/0032-self-hosted-on-one-vm.md` | `tests/server/deployRuntime.test.ts`, `tests/tooling/infraScripts.test.ts` |
 | Accounts, HTTP | `server/http/routes/` | `docs/ARCHITECTURE.md` §7 | `tests/integration/` |
 | The table's layout | `components/tableLayout.ts`, `components/seatLayout.ts` | `docs/ARCHITECTURE.md` §6 | `tests/ui-rules/`, `tests/e2e/` |
 | Card motion, landings | `components/flightPose.ts`, `components/table/` | `docs/adr/0008-the-throw-is-the-lantern-mockups.md` | `tests/ui-rules/`, `tests/e2e/` |

@@ -1,12 +1,12 @@
--- Least-privilege database roles (ADR-0028).
+-- Least-privilege database roles (ADR-0033).
 --
 --   murlan_migrator  owns the schema and everything in it; the only role that
---                    can run DDL, so the only one that applies the baseline
+--                    can run DDL, so the only one that applies migrations/
 --                    (scripts/migrateSchema.ts, or a boot on its credential).
 --   murlan_runtime   the server's day-to-day role: DML on the tables and
 --                    views, usage of the sequences, execute on the functions
 --                    in public. It boots on a database that already holds
---                    the whole baseline (boot then runs no DDL) and cannot
+--                    every migration (boot then runs no DDL) and cannot
 --                    change the schema it serves.
 --
 -- Run as the database owner or a superuser, naming the database you mean to
@@ -97,6 +97,9 @@ DO $$
 BEGIN
   EXECUTE format('GRANT CONNECT ON DATABASE %I TO murlan_migrator', current_database());
   EXECUTE format('GRANT CONNECT ON DATABASE %I TO murlan_runtime', current_database());
+  -- drizzle's migrator opens with CREATE SCHEMA IF NOT EXISTS, which Postgres refuses without
+  -- this even when the schema is there.
+  EXECUTE format('GRANT CREATE ON DATABASE %I TO murlan_migrator', current_database());
   EXECUTE format('REVOKE CONNECT ON DATABASE %I FROM PUBLIC', current_database());
 END
 $$;
@@ -129,7 +132,10 @@ BEGIN
       JOIN pg_roles r ON r.oid = c.relowner
      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'S')
        AND NOT EXISTS (
-         SELECT 1 FROM pg_depend d WHERE d.objid = c.oid AND d.deptype = 'e'
+         -- A column's own sequence (the migration ledger's id) follows its table's owner, and
+         -- ALTER on it alone is an error.
+         SELECT 1 FROM pg_depend d WHERE d.objid = c.oid
+            AND (d.deptype = 'e' OR (c.relkind = 'S' AND d.deptype IN ('a', 'i')))
        )
   LOOP
     IF obj.owner <> 'murlan_migrator' THEN

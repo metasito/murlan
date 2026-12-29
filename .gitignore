@@ -88,6 +88,7 @@ graphify-out/
 backups/
 *.sql
 !deploy/db-roles.sql
+!migrations/*.sql
 
 # Superdesign scratch
 .superdesign/
@@ -109,3 +110,4 @@ backups/
 /.impeccable/*
 !/.impeccable/config.json
 __pycache__/
+.migrations-check-*

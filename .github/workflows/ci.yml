@@ -632,6 +632,9 @@ jobs:
       - name: Typecheck — noUncheckedIndexedAccess ratchet
         run: npm run typecheck:strict
       - run: npm run lint
+      # Locks and breaking changes in the SQL the server applies at boot (.squawk.toml).
+      - name: Migration SQL
+        run: docker run --rm -v "$PWD:/data:ro" ghcr.io/sbdchd/squawk:2.77.0@sha256:e309ddcd78a866a98fedcc959b61ea5b48ec35f60a5fd48c0dc20f17e4cb3061 squawk migrations/*.sql
       - name: Audit
         run: node tools/ci/audit-gate.mjs ${{ github.event_name == 'pull_request' && format('--base {0}', github.event.pull_request.base.sha) || '' }}
       # deploy/alerts.yml lands with the redesign; until then these steps skip

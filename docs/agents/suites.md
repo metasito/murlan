@@ -15,7 +15,7 @@ to CI is rules 1–3 in `docs/agents/RULES.md`.
   "Node's TypeScript loader".
   Give jest the path before `--selectProjects`: after it the path is read as a project name and the whole project runs.
 - **Integration** creates an empty Postgres schema and nothing else; every table comes from the
-  app's own `ensureSchema()`, so each run also tests that boot-time schema creation works on a
+  app's own `ensureSchema()`, so each run also tests that boot-time migration works on a
   database that has never seen it. `tests/helpers/gameDriver.ts` is the shared "play a real hand
   to completion" machinery every suite needing `handleRoundOver`'s writes rides.
   ```sh

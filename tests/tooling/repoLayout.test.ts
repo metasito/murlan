@@ -61,7 +61,7 @@ describe("the repository layout (#1131)", () => {
 });
 
 describe("runtime, tooling, tests, docs and agent files stay separated", () => {
-  const RUNTIME = ["app", "components", "context", "lib", "locales", "modules", "shared", "server", "assets", "public"];
+  const RUNTIME = ["app", "components", "context", "lib", "locales", "modules", "shared", "server", "migrations", "assets", "public"];
   const TOOLING = ["tools", "scripts"];
   const allowlist = (file: string) =>
     readFileSync(path.join(repoRoot, file), "utf8").split("\n").filter((l) => l && !l.startsWith("#"));
@@ -92,7 +92,7 @@ describe("runtime, tooling, tests, docs and agent files stay separated", () => {
   // metro.config.js requires, and the server image's assembly steps.
   const BUILD_SCRIPTS = [
     "scripts/postinstall.mjs", "scripts/assertNotE2EFast.js", "scripts/moveSourceMaps.mjs",
-    "scripts/precompressDist.mjs", "scripts/assemble-server.mjs", "scripts/lib/entry.mjs",
+    "scripts/precompressDist.mjs", "scripts/assemble-server.mjs", "scripts/health.mjs", "scripts/lib/entry.mjs",
     "scripts/metro/minify.js", "scripts/metro/webExport.js", "scripts/metro/workletsVersionOk.js",
     "scripts/metro/ionicons.glyphs.json", "scripts/metro/rnwLeftOut.js", "scripts/metro/rnwStillAnimated.js", "scripts/metro/routerHead.js",
   ];
@@ -143,7 +143,7 @@ describe("runtime, tooling, tests, docs and agent files stay separated", () => {
   test("every top-level entry is classified, and the map names the classes", () => {
     const classified = new Set([
       ...RUNTIME, ...TOOLING, "tests", "docs", ".claude", ".githooks", ".github", ".maestro", ".impeccable",
-      "deploy", "patches", "plugins",
+      "deploy", "infra", "patches", "plugins",
     ]);
     // A top-level entry is a folder when a tracked file lives under it; root
     // files are the rest. Splitting on "/" alone cannot tell them apart.

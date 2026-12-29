@@ -29,9 +29,10 @@ export function trackedRootFiles(repoRoot: string): string[] {
 }
 
 /**
- * Doc scans leave out a dated plan in the plans folder: a record of the tree it was written against,
- * so a later move leaves its paths and commands stale by design.
+ * Doc scans leave out a dated record (a plan, a research report, a superseded decision that names what
+ * it replaced): it describes the tree it was written against, so its paths and commands go stale by design.
  */
 export function isRecordedExclusion(file: string): boolean {
-  return /^docs\/plans\/\d{4}-\d{2}-\d{2}-[^/]+\.md$/.test(file);
+  return /^docs\/(plans|research)\/\d{4}-\d{2}-\d{2}-[^/]+(\.md$|\/)/.test(file) ||
+    file === "docs/adr/0028-boot-ddl-single-baseline.md";
 }

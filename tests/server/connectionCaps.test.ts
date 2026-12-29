@@ -7,6 +7,7 @@ import { admitSocket, socketAuthenticated } from "../../server/socket/connection
 import { clientAddress, trustProxySetting } from "../../server/http/cors.ts";
 import { served } from "../helpers/served.ts";
 import { scraped } from "../helpers/scrape.ts";
+import runtime from "../../deploy/runtime.json" with { type: "json" };
 
 const ENV = ["MURLAN_MAX_SOCKETS", "MURLAN_MAX_UNAUTHENTICATED_SOCKETS_PER_IP", "NODE_ENV"];
 const before = ENV.map((name) => [name, process.env[name]] as const);
@@ -57,10 +58,12 @@ test("an upgrade's address is the one Express gives a request, a forged hop incl
   app.use((req, res) => void res.json([req.ip, clientAddress(req)]));
   const { request, close } = await served(app);
   t.after(close);
+  // What the proxies deliver: the client, then every proxy but the one connected to us.
+  const delivered = ["203.0.113.7", ...Array<string>(runtime.proxyHops - 1).fill("192.0.2.1")].join(", ");
   for (const environment of ["production", "test"] as const) {
     process.env.NODE_ENV = environment;
     app.set("trust proxy", trustProxySetting());
-    for (const forwarded of [undefined, "203.0.113.7", "198.51.100.1, 203.0.113.7"]) {
+    for (const forwarded of [undefined, delivered, `198.51.100.1, ${delivered}`]) {
       const res = await request("/", { headers: forwarded ? { "x-forwarded-for": forwarded } : {} });
       const [express_, ours] = JSON.parse(res.body.toString()) as string[];
       assert.equal(ours, express_, `${environment}: ${forwarded}`);

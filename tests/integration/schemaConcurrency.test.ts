@@ -1,12 +1,13 @@
-// tests/integration/schemaConcurrency.test.ts — every instance of a deploy runs the boot DDL at
-// once, on its own connection, and every one of them must start.
+// tests/integration/schemaConcurrency.test.ts — every instance of a deploy applies migrations/ at
+// once, on its own connection, and every one of them must start. What a database may hold and still
+// be served is here too.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import pg from "pg";
+import { readMigrationFiles } from "drizzle-orm/migrator";
 import { dropSchema, hasDatabase, scopedDatabaseUrl, skipMessage } from "../helpers/testServer.ts";
-import { ensureSchema, openDdlClient, schemaStatements } from "../../server/store/schemaDdl.ts";
+import { ensureSchema, openDdlClient } from "../../server/store/migrate.ts";
 import { DatabaseNotOpenError, pool } from "../../server/store/db.ts";
-import { eventually } from "../helpers/client.ts";
 
 const baseUrl = process.env.DATABASE_URL ?? "";
 
@@ -29,16 +30,15 @@ async function inFreshSchema(
   }
 }
 
-async function invalidIndexes(sql: pg.Client): Promise<string[]> {
-  const { rows } = await sql.query<{ name: string }>(
-    `SELECT c.relname AS name FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
-      WHERE c.relnamespace = current_schema()::regnamespace AND NOT i.indisvalid`
-  );
-  return rows.map((r) => r.name);
+const migrations = readMigrationFiles({ migrationsFolder: "migrations" });
+
+async function recorded(sql: pg.Client): Promise<number> {
+  const { rows } = await sql.query<{ n: number }>('SELECT count(*)::int AS n FROM "__drizzle_migrations"');
+  return rows[0].n;
 }
 
 for (const boots of [2, 4]) {
-  test(`${boots} concurrent boots on an empty database all ensure the schema`, async (t) => {
+  test(`${boots} concurrent boots on an empty database all start, and each migration runs once`, async (t) => {
     if (!hasDatabase()) return t.skip(skipMessage());
     await inFreshSchema(async (sql) => {
       const results = await Promise.allSettled(Array.from({ length: boots }, () => ensureSchema()));
@@ -47,96 +47,23 @@ for (const boots of [2, 4]) {
         [],
         "a boot failed against a peer's DDL"
       );
-      const declared = schemaStatements()
-        .map((s) => /INDEX CONCURRENTLY IF NOT EXISTS "([^"]+)"/.exec(s)?.[1])
-        .filter((name): name is string => Boolean(name));
-      const { rows } = await sql.query<{ indexname: string }>(
-        "SELECT indexname FROM pg_indexes WHERE schemaname = current_schema()"
-      );
-      const present = new Set(rows.map((r) => r.indexname));
-      assert.ok(declared.length > 10, `the schema declares ${declared.length} indexes: the check reads nothing`);
-      assert.deepEqual(declared.filter((name) => !present.has(name)), []);
-      assert.deepEqual(await invalidIndexes(sql), []);
+      assert.equal(await recorded(sql), migrations.length);
     });
   });
 }
 
-test("an index a failed concurrent build left INVALID refuses the boot by name", async (t) => {
+test("a database ahead of this build boots, and one missing an older migration is refused", async (t) => {
   if (!hasDatabase()) return t.skip(skipMessage());
   await inFreshSchema(async (sql) => {
     await ensureSchema();
-    await sql.query(`DROP INDEX "client_errors_occurred_idx"`);
-    await sql.query(`INSERT INTO "client_errors" ("message", "fingerprint") VALUES ('dup', md5('dup')), ('dup', md5('dup'))`);
-    await assert.rejects(
-      sql.query(`CREATE UNIQUE INDEX CONCURRENTLY "client_errors_occurred_idx" ON "client_errors" ("message")`),
-      /could not create unique index/
-    );
-    assert.deepEqual(await invalidIndexes(sql), ["client_errors_occurred_idx"], "the fixture left no INVALID index");
-
-    // Boot does not drop and rebuild it: that is the operator's act, and the
-    // refusal names it. Dropping it by hand lets the next boot recreate it.
-    await assert.rejects(ensureSchema(), /INVALID index "client_errors_occurred_idx"/);
-    await sql.query(`DROP INDEX "client_errors_occurred_idx"`);
+    await sql.query(`INSERT INTO "__drizzle_migrations" (hash, created_at) VALUES ('a-later-release', $1)`, [Date.now() * 2]);
     await ensureSchema();
-    assert.deepEqual(await invalidIndexes(sql), []);
-    const { rows } = await sql.query<{ indexdef: string }>(
-      "SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'client_errors_occurred_idx'"
-    );
-    assert.equal(rows.length, 1);
-    assert.match(rows[0].indexdef, /^CREATE INDEX .* \(occurred_at\)$/);
+    await sql.query(`DELETE FROM "__drizzle_migrations" WHERE hash = $1`, [migrations[0].hash]);
+    await assert.rejects(ensureSchema(), /does not match migrations/);
   });
 });
 
-const leftovers = {
-  "a missing index": async (sql: pg.Client) => {
-    await sql.query(`DROP INDEX "IDX_session_expire"`);
-    return "IDX_session_expire";
-  },
-};
-
-for (const [leftover, make] of Object.entries(leftovers)) {
-  test(`boot waits out a reader's old snapshot to build ${leftover}, rather than failing on lock_timeout`, async (t) => {
-    if (!hasDatabase()) return t.skip(skipMessage());
-    await inFreshSchema(async (sql) => {
-      await ensureSchema();
-      const index = await make(sql);
-      const { rows: [{ schema }] } = await sql.query<{ schema: string }>("SELECT current_schema() AS schema");
-      const reader = new pg.Client({ connectionString: process.env.DATABASE_URL });
-      await reader.connect();
-      try {
-        await reader.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
-        await reader.query(`SELECT count(*) FROM "users"`);
-
-        const boot = ensureSchema().then(() => "booted", (err: unknown) => `boot failed: ${String(err)}`);
-        const waitedPastLockTimeout = eventually(
-          async () =>
-            (
-              await sql.query(
-                `SELECT 1 FROM pg_stat_activity WHERE application_name = $1 AND query LIKE '%INDEX CONCURRENTLY%'
-                    AND wait_event_type = 'Lock' AND now() - query_start > interval '3500 ms'`,
-                [schema]
-              )
-            ).rowCount,
-          "the index build to be waiting on the reader past the 3 s lock_timeout",
-          10_000
-        ).then(() => "waiting");
-        assert.equal(await Promise.race([boot, waitedPastLockTimeout]), "waiting");
-        await reader.query("ROLLBACK");
-        assert.equal(await boot, "booted");
-      } finally {
-        await reader.end();
-      }
-      assert.deepEqual(await invalidIndexes(sql), []);
-      const { rowCount } = await sql.query(
-        "SELECT 1 FROM pg_indexes WHERE schemaname = current_schema() AND indexname = $1",
-        [index]
-      );
-      assert.equal(rowCount, 1);
-    });
-  });
-}
-
-test("the boot DDL runs on a connection of its own, with no statement or query timeout", async (t) => {
+test("migrations run on a connection of their own, with no statement or query timeout", async (t) => {
   if (!hasDatabase()) return t.skip(skipMessage());
   const withDefaultTimeout = (schema: string) =>
     scopedDatabaseUrl(baseUrl, schema).replace("search_path%3D", "statement_timeout%3D50%20-c%20search_path%3D");

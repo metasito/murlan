@@ -1,0 +1,166 @@
+# Hosting and releases
+
+The production design (ADR-0032). **Nothing here is running yet**: § Build order says what is left,
+`OPERATIONS.md` how to set it up. What holds on any host (secrets, health paths, the container) is `DEPLOY-RUNBOOK.md`.
+
+## Before launch
+
+`launched` in `deploy/runtime.json` is `false`: what exists is the first version, and nothing is
+carried over from it.
+
+- Every version (wire, minimum wire, stored match, instance messages, offline save, settings)
+  stays 1. A changed shape needs no bump: `npm run regen` pins it again under 1.
+- There is one migration, `migrations/0000_baseline.sql`. After editing `shared/schema.ts`,
+  `npm run regen` generates it again; hand-written SQL goes below its `-- custom:` line. A database
+  made from an earlier baseline, rehearsal servers included, is dropped and created again.
+- `tests/server/launch.test.ts` holds both, and fails while the switch is off if
+  `deploy/oldest-store-protocol` names a store build or `origin/main` is launched.
+
+While it is off, the **Release** run needs `prelaunch` ticked (rehearsals) and a `production` EAS build is
+refused. A device that already ran the app may stop saving offline matches, because the save version went
+back to 1: clear the app's data there once.
+
+From launch (`OPERATIONS.md` § Launching) every rule about bumps, upgrade steps, append-only
+records and new migration files applies, here, in `DEPLOY-RUNBOOK.md` and in the code's comments.
+
+## The machine
+
+One VM in the EU: 4 vCPU, 8 GB, 80 GB or more. Candidates, excluding VAT, as read on 2026-12-29:
+Hetzner CX33 at €8.99 (marked unavailable; check the console), else netcup VPS 1000 G12.5 at about
+€14. Debian stable with automatic security updates. SSH by key.
+
+```
+players → Cloudflare → Tunnel → Traefik (Coolify's) → app → Postgres, Valkey
+us      → Tailscale  → Coolify dashboard, SSH
+```
+
+The provider's firewall closes every inbound port. Do not rely on a host firewall: ports Docker
+publishes bypass it.
+
+| Resource in Coolify | Settings that matter |
+| --- | --- |
+| App: "Docker Image" application | no published host port, no custom container name, no custom IP (each stops the old container first); health check on, type command, `node /app/scripts/health.mjs` (with it off Coolify stops the old container at once, whatever the image says); stop grace at least `deploy/runtime.json`'s `sigtermGraceMs` |
+| Postgres, image per `deploy/runtime.json` | not in Coolify's version list, so set the image field; from 18 the data directory is under `/var/lib/postgresql`: check the volume mounts there and survives a recreate |
+| Valkey, per `deploy/runtime.json` | `maxmemory-policy noeviction` |
+| cloudflared | the tunnel's only route is Traefik |
+
+The stores sit on the private Docker network: `*_ALLOW_PLAINTEXT_PRIVATE_NETWORK=1` with
+`sslmode=disable`.
+
+**Cloudflare.** Browser Cache TTL "Respect Existing Headers", or `/sw.js` gets cached (ADR-0030).
+Two proxies sit in front of the app: `proxyHops` is 2 and Traefik must trust the tunnel's
+forwarded headers, or every player shares one rate-limit bucket. Verify with a forged
+`X-Forwarded-For` (`OPERATIONS.md`). Name Cloudflare as a processor in `PRIVACY.md`.
+
+## Releasing
+
+Every commit of `main` that passes CI is published as `ghcr.io/metasito/murlan:<commit>` (also
+`:latest`), labelled with its commit, `PROTOCOL_VERSION`, `MIN_PROTOCOL_VERSION` and
+`GAME_SCHEMA_VERSION` (`.github/workflows/publish-image.yml`). Nothing deploys.
+
+**To release:** GitHub → Actions → **Release** → Run workflow. `version` is `latest` or a full commit
+SHA. The run (`.github/workflows/release.yml`):
+
+1. **Refuses** on the guards (§ Guards), and runs the live image beside the candidate.
+2. Joins Tailscale, sets the app to the image digest, calls Coolify's deploy API and waits.
+3. Checks `/health/ready` and the commit in `/metrics` (`murlan_build_info`), then plays a smoke
+   match with two throwaway accounts, which it deletes.
+4. Tags the image `:live` and names the released commit in the run's summary.
+
+The server applies database migrations when it boots; take no separate step. A run that fails after
+the deploy started leaves Coolify on the candidate: roll back.
+
+Coolify starts the new container, waits for it to be healthy, then stops the old one, which hands
+its tables over through Valkey. **Matches survive; connections still drop once** and reconnect
+within about 10 s.
+
+**To roll back:** the same button with the previous release's commit (in the summary of an earlier Release run), under
+the same guards and the exceptions in `DEPLOY-RUNBOOK.md` § Rolling back. After a
+`GAME_SCHEMA_VERSION` bump the guard refuses: `OPERATIONS.md` § Roll back by hand. If the broken live
+image fails the side-by-side step, tick `skip_side_by_side`.
+
+The web app ships inside the server image, so a release updates it. Native apps do not.
+
+### Settings, once
+
+In the repository: Settings → Environments → `production` (add yourself as a required reviewer if you
+want a second click). The workflow fails, naming the setting, while one is missing.
+
+| Name | Kind | Value |
+| --- | --- | --- |
+| `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | secret | Tailscale OAuth client with the writable `auth_keys` scope and tag `tag:ci`; the tailnet's ACL lets `tag:ci` reach Coolify |
+| `COOLIFY_TOKEN` | secret | Coolify API token with `read`, `write` and `deploy` only, not the setup token (and the API enabled in Coolify) |
+| `METRICS_TOKEN` | secret | the app's `METRICS_TOKEN` |
+| `COOLIFY_URL` | variable | Coolify on the tailnet, e.g. `http://<machine>:8000` |
+| `COOLIFY_APP_UUID` | variable | the application's UUID |
+| `PUBLIC_URL` | variable | the game's public `https://` address, no trailing slash |
+
+The GHCR package is private with the repository: on the server, `docker login ghcr.io` once with a
+token that has `read:packages`. Before the first release, create the Coolify application with any
+placeholder image tag; the run sets the real one.
+
+## Releasing with the app stores
+
+1. Release the server first. It must still serve every store build in use.
+2. Build and submit with EAS; roll out in phases.
+3. Raise `MIN_PROTOCOL_VERSION` in a later release, only once the old build is gone. Those players
+   see the update prompt.
+
+Schema and wire changes are expand, then migrate, then contract, in separate releases
+(`DEPLOY-RUNBOOK.md` § Changing schema or protocol once players exist).
+
+## How each problem is solved
+
+| Problem | Solution | Tool |
+| --- | --- | --- |
+| A new stored-match version deletes live matches | one upgrade function from the previous version, run before the parse; a saved old row as its fixture. Releases that change it go one version at a time | zod (`shared/persistedEnvelope.ts`), `tests/server/storedShapeVersions.test.ts` |
+| Old apps locked out | `MIN_PROTOCOL_VERSION` moves only on purpose; changes are additive | zod's loose readers, the guard in § Guards |
+| Old and new servers untested together | CI starts the live release's image and the candidate on shared stores, plays, stops the old one | Docker Compose, `tests/soak/blackBox.ts` |
+| Schema changes | generated, reviewed SQL files, linted for locks and breaking changes, applied when the server boots | `drizzle-kit generate` / `migrate`, Squawk |
+| Unknown build in production | commit and versions as image labels | `docker/metadata-action` |
+| Small fixes waiting on store review | over-the-air JavaScript updates; must be in the first store build to work | EAS Update (`expo-updates`) |
+
+## Guards
+
+| Guard | Stops |
+| --- | --- |
+| Publishing and releasing run the live image beside the candidate on one Postgres and Valkey, play, stop the old one, and require the match to continue (`tools/release/two-version.ts`) | a change between instances, to stored matches or to the schema that breaks the overlap |
+| The candidate's `GAME_SCHEMA_VERSION` is the live one or one above (`tools/release/guards.mjs`) | matches discarded at hand-off: a row older than the upgrade chain is **deleted** (`server/game/tableLifecycle.ts`) |
+| `MIN_PROTOCOL_VERSION` is at most the oldest supported store build's, kept in `deploy/oldest-store-protocol` (empty: no store build yet) | locking out installed apps |
+
+## Backups and recovery
+
+- A timer on the VM (`infra/install-backups.sh`) takes an encrypted dump of Postgres hourly and
+  copies it to S3-compatible storage at **another company**, in the EU, with a key that cannot
+  delete. Not Coolify's database backup, which uploads dumps unencrypted: a dump holds every account.
+- Coolify's own database is backed up there too. Its `APP_KEY` lives in the owner's password
+  manager; without it that backup is useless.
+- Valkey is not backed up.
+- Replays are secondary (owner, 2026-12-29): if round_replays makes the database or backups heavy,
+  prune it sooner or leave it out of the dumps; accounts and results are what must survive.
+- After a restore, re-run account deletions made since the dump.
+- Restore is new VM, setup script, Coolify restore, database restore (`OPERATIONS.md`). Rehearse
+  before launch and quarterly.
+
+## Watching it
+
+An uptime check from outside on `/health/ready`, reading `db` and `redis` in the body. Coolify
+notifications for disk, failed backups and failed deploys. The app's `/admin` for errors. No
+metrics server until something needs it.
+
+## Build order
+
+1. **Code:** built (stored-match upgrades, migration files, image labels, the two-version test).
+2. **Server:** run `OPERATIONS.md` § First-time setup.
+3. **Release workflow** and its guards: built, never run against a server.
+4. **Rehearse:** release under live test matches, pull the power, restore onto an empty machine,
+   load test on the real VM. A second throwaway Coolify app with its own stores serves as staging.
+5. **Before the first store submission:** separate `MIN_PROTOCOL_VERSION` from
+   `PROTOCOL_VERSION`; fill the `submit` placeholders in `eas.json`.
+
+**Unverified:** Coolify with Postgres 19 and Valkey 9, the real overlap timing, Tailscale from
+Actions, and every step of the release workflow against a real Coolify.
+
+## Later, when needed
+
+Continuous WAL archiving → a standby on a second VM → managed Postgres.

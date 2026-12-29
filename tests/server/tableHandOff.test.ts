@@ -375,7 +375,7 @@ describe("a peer taken a table at its owner's shutdown", () => {
     recordingRuntime({
       peers: {
         on: (kind, handler) => void handlers.set(kind, handler),
-        send: async (_to, message) => answered.resolve(message.claimed),
+        send: async (_to, message) => answered.resolve("claimed" in message ? message.claimed : undefined),
       },
     });
     const action = { kind: "resume", roomId: room, userId: "ana", id: "resume-1" };

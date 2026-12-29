@@ -20,6 +20,7 @@
       "extends": "base",
       "distribution": "internal",
       "environment": "preview",
+      "channel": "preview",
       "env": {
         "EAS_USE_CACHE": "1"
       }
@@ -27,6 +28,7 @@
     "production": {
       "extends": "base",
       "environment": "production",
+      "channel": "production",
       "autoIncrement": true
     }
   },

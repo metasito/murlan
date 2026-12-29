@@ -1,0 +1,94 @@
+# Every commit of main that CI passed becomes an image in GHCR. Nothing deploys: release.yml does,
+# when someone runs it (docs/HOSTING.md § Releasing).
+name: Publish image
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  # Per commit: one group for all would drop a waiting build when a third arrives.
+  group: publish-image-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  publish:
+    name: Build and push
+    # `push` only: a fork's pull request from its own `main` also matches the branch filter.
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Read the versions this commit speaks
+        id: versions
+        run: |
+          {
+            echo "labels<<END"
+            node tools/release/guards.mjs labels
+            echo "END"
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          # The checked-out commit, not the workflow_run's own ref, is what the labels name.
+          context: git
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=${{ github.event.workflow_run.head_sha }}
+          labels: ${{ steps.versions.outputs.labels }}
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: COMMIT_SHA=${{ github.event.workflow_run.head_sha }}
+          # An attestation would make the tag a manifest list, and release.yml reads the labels off the image.
+          provenance: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      # After the build, so an older commit that finishes last does not take the tag back.
+      - name: Tag latest while this is still main's head
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$head" = "$SHA" ]; then
+            docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE@$DIGEST"
+          fi
+      # Told early here; release.yml runs the same pair again and refuses on it.
+      - name: Is anything released yet?
+        id: live
+        run: |
+          if docker buildx imagetools inspect "$IMAGE:live" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::no $IMAGE:live yet, so there is nothing to run this build beside"
+          fi
+      - uses: ./.github/actions/install
+        if: steps.live.outputs.exists == 'true'
+      - name: The live release and this build run side by side
+        if: steps.live.outputs.exists == 'true'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: LIVE_IMAGE="$IMAGE:live" CANDIDATE_IMAGE="$IMAGE@$DIGEST" node tools/release/two-version.ts

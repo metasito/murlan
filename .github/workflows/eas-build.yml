@@ -45,5 +45,10 @@ jobs:
           eas-version: 28.5.0
           token: ${{ secrets.EXPO_TOKEN }}
 
+      - name: A store build needs the launch switch on
+        if: inputs.profile == 'production'
+        run: |
+          [ "$(jq -r .launched deploy/runtime.json)" = true ] || { echo "::error::deploy/runtime.json says launched false (docs/HOSTING.md § Before launch)"; exit 1; }
+
       - name: Build
         run: eas build --platform ${{ inputs.platform }} --profile ${{ inputs.profile }} --non-interactive

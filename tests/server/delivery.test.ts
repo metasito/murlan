@@ -405,3 +405,22 @@ test("a member of the room on this instance is reached even when the seats canno
   await ticks();
   assert.deepEqual(a.emitted.map((e) => e.userId), ["ana"]);
 });
+
+test("a newer peer's unknown item kind and fields are skipped, and the rest of its batch arrives", () => {
+  let receive: InstanceHandler | undefined;
+  const rooms = new Map([[userRoom("ana"), new Set(["s1"])]]);
+  const events: string[] = [];
+  const socket = { id: "s1", connected: true, data: { userId: "ana" } };
+  const io = stubTransport({
+    sockets: { adapter: { rooms }, sockets: new Map([["s1", socket]]) },
+    local: { to: () => ({ emit: (event: string) => void events.push(event) }) },
+  });
+  deliveryOutbox(io, { on: (kind, handler) => void (kind === "deliver" && (receive = handler)) });
+  void receive!({
+    kind: "deliver",
+    from: "newer",
+    added: 1,
+    items: [{ t: "later", u: "ana" }, { t: "emit", u: ["ana"], e: "room:state", a: [{}], added: 1 }],
+  });
+  assert.deepEqual(events, ["room:state"]);
+});

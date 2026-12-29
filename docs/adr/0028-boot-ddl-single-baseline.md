@@ -1,6 +1,6 @@
 # ADR-0028: Boot DDL applies one baseline, with no schema history
 
-**Status:** Accepted
+**Status:** Superseded by ADR-0033
 **Date:** 2026-12-27
 
 ## Context

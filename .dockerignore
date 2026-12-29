@@ -22,6 +22,7 @@
 !server
 !shared
 !deploy/runtime.json
+!migrations
 !docs/PRIVACY.md
 !docs/TERMS.md
 !scripts
@@ -31,6 +32,7 @@ scripts/*
 !scripts/moveSourceMaps.mjs
 !scripts/precompressDist.mjs
 !scripts/assemble-server.mjs
+!scripts/health.mjs
 !scripts/lib
 scripts/lib/*
 !scripts/lib/entry.mjs

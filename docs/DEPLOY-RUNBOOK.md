@@ -1,16 +1,39 @@
 # Deploy runbook
 
-> **Host status:** undecided (`docs/adr/0006-the-host-is-no-longer-replit.md`, #1107).
-> This file keeps only what holds on any host; host-specific steps are a stub below.
+> **Host:** chosen and not yet built (ADR-0032); the design is `HOSTING.md`.
+> This file keeps only what holds on any host.
 
-## Before a destructive schema change
+## Schema migrations
 
-A destructive `db:push` — a rename, a drop, a new unique index over data that may already
-collide — is not undone by `ensureSchema()`'s additive boot-time DDL. Do this every time, on
-whatever host is current:
+`migrations/` holds the schema as SQL files (ADR-0033). The server applies what its database does
+not yet record, at boot, under an advisory lock and in one transaction, before it listens; a
+database holding them all runs no DDL. A database ahead of the build boots too, so reverting code
+needs no database step.
 
-1 — Back up. **Do not proceed without this.** It is the only way back if `db:push` makes a
-choice you did not intend:
+Before launch there is only the baseline, rebuilt by `npm run regen` (`HOSTING.md` § Before
+launch); the rest of this section is for after it.
+
+To change the schema, edit `shared/schema.ts`, run `npm run db:generate -- --name=<what>`, and
+commit both. Read the SQL before committing:
+
+- drizzle-kit asks whether a new name is a **rename** or brand-new. "Create" for a rename discards
+  the old column's data.
+- Delete `"public".` wherever it writes it (`tests/server/migrations.test.ts`).
+- CI lints the files with Squawk (`.squawk.toml`): locks, and changes that break the running
+  release. Answer a finding by changing the SQL; where the break is intended, put
+  `-- squawk-ignore <rule>` above the statement.
+- What `shared/schema.ts` cannot express goes in `npm run db:generate -- --custom --name=<what>`.
+- A file on `main` is never edited or renumbered. Two branches adding one each: after merging,
+  delete yours and generate it again.
+
+Boot refuses a database it cannot use: one behind `migrations/` under a role that may not change
+it, and one a file was skipped on. A development database made before ADR-0033, or from another
+branch's files, is dropped and created again.
+
+## Before a destructive migration
+
+A migration that drops, renames or retypes, or adds a unique index over rows that may collide,
+is not undone by reverting code. Back up first. **Do not proceed without this:**
 
 ```bash
 npm run db:backup
@@ -20,39 +43,9 @@ npm run db:backup
 exits 0 having written an empty file. Timestamped file under `backups/` (gitignored — a
 dump holds every account); pass a path to put it elsewhere.
 
-2 — Check for case-colliding usernames (`users_username_lower_uq` on `lower(username)`).
-Boot deletes nothing to make a unique index fit, so a collision refuses to start:
-
-```bash
-psql "$DATABASE_URL" -c \
-  "SELECT lower(username), count(*) FROM users GROUP BY 1 HAVING count(*) > 1;"
-```
-
-Expected: `(0 rows)`. If not, delete the offending duplicate before continuing.
-
-3 — Run the push, and **read what it proposes before answering**. No migration files —
-`shared/schema.ts` is the source of truth, and for every column or index it can't match
-it asks whether the new name is a **rename** or brand-new. Answer from what the change is:
-
-```bash
-npm run db:push
-```
-
-Answering "create" for a rename discards the old column's data; "rename" for a new object
-carries old data onto it. If a push conflicts with existing rows, the recovery is the
-README's reset (`ALLOW_DESTRUCTIVE=1 node scripts/reset-db.mjs --yes && npm run db:push`),
-not a hand-written migration.
-
-4 — Verify the change landed and that a second push is a no-op:
-
-```bash
-npm run db:push
-```
-
-Expected: no changes detected — the idempotence proof.
-
-5 — Prove the built server boots against the migrated database. **Poll, do not sleep** —
-a fixed sleep races `ensureSchema()` and reads as a false failure:
+Rehearse the migration on a database restored from that dump
+(`MIGRATOR_DATABASE_URL=<copy> npm run db:migrate`), then boot the built server against it.
+**Poll, do not sleep**:
 
 ```bash
 npm run expo:web:build && npm run server:build
@@ -66,34 +59,19 @@ Expected: `{"status":"ok","db":"connected","redis":"connected", ...}` and no thr
 in the boot log. `/health` answers 200 once booted whether or not Postgres answers, so
 read `db` in the body, not the status.
 
-## Schema baseline
-
-One baseline, no schema history (ADR-0028): `shared/schema.ts` as it stands is the schema,
-and `server/store/schemaDdl.ts` applies at boot whatever the catalog shows missing —
-enums, sequences, tables, columns, indexes — under an advisory lock, additive and
-idempotent. A complete database runs no DDL. A schema change is one commit to
-`shared/schema.ts`; the next boot (or migrator step) applies the additive part.
-
-Boot never drops, deletes, retypes or renames anything, and it refuses a present column whose
-type, nullability or default is not the baseline's. Destructive change — a rename, a drop, a
-retype — is `npm run db:push` under § Before a destructive schema change, after a backup.
-Before the first change that cannot be expressed additively against live data, versioned
-migration files replace this scheme (ADR-0028 decision 4); that change does not land on boot
-DDL.
-
 ## Changing schema or protocol once players exist
 
-Pre-launch there is nothing to be compatible with: reshape freely, one baseline, no
-compat columns, fields or version windows. From the first real player, every change is
+Pre-launch there is nothing to be compatible with (`HOSTING.md` § Before launch). From
+launch, every change is
 expand–contract, in separate deploys, so old and new code both work at each step:
 
 1. **Expand** — add the new column/field/table, nullable or defaulted, additive only
-   (boot DDL can apply it). Readers tolerate its absence; writers dual-write if the old
+   (a migration). Readers tolerate its absence; writers dual-write if the old
    shape is still read. Never rename, retype or drop in this step.
 2. **Migrate** — backfill in batches, switch reads to the new shape, prove it
    (counts/checksums, the old shape unread in logs/metrics).
 3. **Contract** — only after no running code or supported client touches the old
-   shape: drop it via § Before a destructive schema change. A column kept "just in
+   shape: drop it with a migration (§ Before a destructive migration). A column kept "just in
    case" past this point is debt with a date, not safety.
 
 The same shape on the wire and in stored documents:
@@ -105,10 +83,15 @@ The same shape on the wire and in stored documents:
 - **Version fields gate, they do not translate.** `PROTOCOL_VERSION` bumps on any wire
   change; `MIN_PROTOCOL_VERSION` rises only to turn away bundles a change actually
   breaks, and the handshake refuses them with `CLIENT_OUTDATED` so the player updates
-  instead of desyncing. Stored documents carry their own stamp
-  (`GAME_SCHEMA_VERSION`): a row at another version is refused whole, a newer one
-  kept for the revision that wrote it — no reader ever guesses an old shape into the
-  new one.
+  instead of desyncing.
+- **A release never ends a match** (ADR-0032). A stored match carries
+  `GAME_SCHEMA_VERSION`: an older row is upgraded one step at a time
+  (`ENVELOPE_UPGRADES`, `shared/persistedEnvelope.ts`) before it is parsed, a row below
+  the oldest step is discarded, and a newer one is kept for the build that wrote it.
+  Adding a step is what bumps the version.
+- **Instances of two adjacent releases talk to each other** during a release. Their
+  messages (`server/game/instanceMessages.ts`) only gain optional fields and new kinds;
+  `INSTANCE_PROTOCOL_VERSION` records that the change was judged against that.
 - **Negotiate at the edge, once.** The handshake's protocol version (and a client's
   app version on HTTP) is where capability is settled; handlers then speak one shape,
   not per-client branches scattered through game logic.
@@ -119,10 +102,10 @@ The same shape on the wire and in stored documents:
 
 ## Pre-create a big index
 
-Boot DDL runs inside one budget (`MURLAN_SCHEMA_DDL_TIMEOUT_MS`, five minutes default);
-an index build over a table that has outgrown it fails the deploy — by design. Before
-deploying a release adding an index on a large table, create it by hand under exactly
-the name and definition `shared/schema.ts` declares, as the migrator (§ Database roles):
+A migration runs in one transaction, so it cannot build an index `CONCURRENTLY`, and a plain
+build blocks writes to the table for as long as it takes. For a large table, add `IF NOT EXISTS`
+to the generated `CREATE INDEX` before merging it, and before deploying create the index by hand
+under exactly that name and definition, as the migrator (§ Database roles):
 
 ```bash
 psql "$MIGRATOR_DATABASE_URL" -v ON_ERROR_STOP=1 -c \
@@ -131,15 +114,13 @@ psql "$MIGRATOR_DATABASE_URL" -c \
   "SELECT indexrelid::regclass, indisvalid FROM pg_index WHERE indexrelid = '<index_name>'::regclass;"
 ```
 
-Expected: `indisvalid` is `t`; boot then builds nothing. An interrupted build leaving it
-false makes the next boot refuse by name: drop it as the migrator
-(`DROP INDEX CONCURRENTLY IF EXISTS "<index_name>"`) and boot recreates it. Raising
-`MURLAN_SCHEMA_DDL_TIMEOUT_MS` for one deploy is the alternative — a deploy-time setting,
-not a new default.
+Expected: `indisvalid` is `t`; the migration then builds nothing. If it is `f`, the build was
+interrupted: `DROP INDEX CONCURRENTLY IF EXISTS "<index_name>"` and create it again, or the
+migration keeps an index that enforces nothing.
 
 ## Database roles
 
-Two roles, least privilege (ADR-0028): `murlan_migrator` owns the schema and alone runs
+Two roles, least privilege (ADR-0033): `murlan_migrator` owns the schema and alone runs
 DDL; `murlan_runtime` holds DML, sequence usage and function execute in `public`.
 Nothing in `public` is PUBLIC-usable, and re-running the script normalises privileges
 back to that set. Advisory locks need no grant (`pg_catalog`, PUBLIC-executable; table
@@ -172,16 +153,15 @@ point the server's `DATABASE_URL` at the runtime role.
 Re-run the script after any manual DDL done as another role, so its objects get the same
 ownership and grants. A re-run never touches an existing role's LOGIN or password.
 
-Deploying a release whose baseline the database does not yet hold is a migrator step,
-before the new code serves:
+Deploying a release that adds a migration is a migrator step, before the new code serves:
 
 ```bash
-MIGRATOR_DATABASE_URL=... node scripts/migrateSchema.ts
+MIGRATOR_DATABASE_URL=... npm run db:migrate
 ```
 
 It refuses without that credential rather than falling back to `DATABASE_URL`, which is
-then the runtime role's: a boot on a complete baseline runs no DDL, and a release
-deployed without the migrator step fails at boot naming the missing privilege. Until a
+then the runtime role's: a boot on a database holding every migration runs no DDL, and a
+release deployed without the migrator step fails at boot saying so. Until a
 host's pipeline has that step, `DATABASE_URL` must remain a credential that can apply DDL.
 
 Prove the split with probes that change nothing. Expected `f|f|t`, then a lock taken
@@ -216,7 +196,7 @@ psql --single-transaction -v ON_ERROR_STOP=1 -f backups/murlan-<timestamp>.sql "
 ```
 
 Then boot the built server against the copy (step 5 above, `DATABASE_URL="$NEW_DATABASE_URL"`):
-`ensureSchema()` must find nothing to change, `/health` must say `"db":"connected"`. Time
+it must apply no migration, `/health` must say `"db":"connected"`. Time
 dump + restore: together they are the maintenance window.
 
 3 — Check `session` came across (absent from `shared/schema.ts`, so a table-list dump
@@ -226,8 +206,7 @@ would miss it):
 psql "$NEW_DATABASE_URL" -c "SELECT count(*) FROM session;"
 ```
 
-`ensureSchema()` creates it empty when it is missing, which signs every account out. Never drop it
-under a running server.
+No later boot creates a missing one: the migration that made it is already recorded. Never drop it.
 
 4 — The window. Announce it, then stop every instance: a write that lands after the dump is lost.
 Take the final dump, restore it into a **new, empty** database of the new major, and run
@@ -274,8 +253,8 @@ replication slot (`max_repack_replication_slots`) and `wal_level` at `replica` o
 
 ## Rolling back
 
-**The database** — `db:push` is *not* undone by reverting code; a reverted server
-expects the old shape. Restore the pre-change dump:
+**The database** — a migration is *not* undone by reverting code. An additive one needs
+nothing; after a destructive one the reverted server expects the old shape. Restore the pre-change dump:
 
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --single-transaction \
@@ -295,8 +274,8 @@ until they reset.
 with a 404, which leaves an installed worker in place. Set `WEB_SERVICE_WORKER=off`, restart, and leave it for
 as long as most players take to come back, then roll back (§ The service worker).
 
-**Rolling back past an envelope version bump: drain first.** Only the current
-`GAME_SCHEMA_VERSION` (`shared/persistedEnvelope.ts`) is restored. An older build refuses
+**Rolling back past an envelope version bump: drain first.** A newer build upgrades older
+rows (`ENVELOPE_UPGRADES`, `shared/persistedEnvelope.ts`), never the reverse. An older build refuses
 newer rows and leaves them untouched: not lost, but frozen — unreachable, pending results
 unsettled. So drain first: stop new tables on the newer build, let its live tables finish
 under it (a row stays at its version until the table ends), and confirm none remain above
@@ -375,12 +354,11 @@ image, proxy hops, SIGTERM grace, connections per instance);
 
 ## What holds on any host
 
-- **The `session` table.** `createTableIfMissing: false`; `schemaDdl.ts` creates it at
-  boot, and `drizzle.config.ts` excludes it from `db:push` — otherwise a push adding a
-  table asks if it is a *rename* of `session`, and yes logs out every account. Clearing
-  rows is fine; dropping it under a running server breaks logins until restart. The
-  retention sweep prunes expired rows (batched, leader-locked, `sessions_pruned_total`);
-  the store's own prune timer stays off.
+- **The `session` table.** `createTableIfMissing: false`; `migrations/` creates it, and it is
+  absent from `shared/schema.ts`, so no generated migration touches it. Clearing rows is fine;
+  dropping it breaks logins until it is created again by hand. The retention sweep prunes
+  expired rows (batched, leader-locked, `sessions_pruned_total`); the store's own prune timer
+  stays off.
 - **`app.set("trust proxy", …)`**, sized by `proxyHops`. Without it behind a TLS
   terminator, Express never sees the connection as secure: `Set-Cookie` is dropped and
   rate limiting collapses every client into one bucket.
@@ -448,8 +426,8 @@ The image carries V8's compiled code for every module the server loads (`NODE_CO
 release that changes no dependency if the builder kept its cache; a fresh builder makes it anew.
 
 `scripts/assemble-server.mjs <dir>` makes the same directory for a file host. Neither
-holds a checkout, so `/api/admin/version`'s `commit` reads `unknown`: tag the image with
-the commit. `npm ci --omit=dev` also brings the Expo packages, about 1.6 GB.
+holds a checkout: `/api/admin/version`'s `commit` is the build argument `COMMIT_SHA`
+(`unknown` without it). `npm ci --omit=dev` also brings the Expo packages, about 1.6 GB.
 
 ## Store listings
 
