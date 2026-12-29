@@ -4,7 +4,8 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { kitProblems, pictureOf } from "../../scripts/store/kit.ts";
+import { kitProblems, pictureOf, SITE_MARK, siteFolderProblem } from "../../scripts/store/kit.ts";
+import { staleTranslations } from "../../scripts/store/legal.ts";
 
 const REPO_KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../docs/app-store");
 
@@ -33,7 +34,7 @@ describe("the App Store kit's check", () => {
   after(() => rmSync(dir, { recursive: true, force: true }));
   beforeEach(() => {
     kit = mkdtempSync(path.join(dir, "kit-"));
-    cpSync(path.join(REPO_KIT, "metadata"), path.join(kit, "metadata"), { recursive: true });
+    for (const part of ["metadata", "sq", "site"]) cpSync(path.join(REPO_KIT, part), path.join(kit, part), { recursive: true });
     for (const lang of ["en-US", "en-GB", "it"]) {
       for (const field of ["support_url", "marketing_url", "privacy_url"]) put(`metadata/${lang}/${field}.txt`, "https://murlan.test/");
     }
@@ -58,6 +59,8 @@ describe("the App Store kit's check", () => {
     ["a word in two keywords", "metadata/en-US/keywords.txt", "big two,big fun", /has a word twice: big/],
     ["a space after a comma", "metadata/en-US/keywords.txt", "joker, friends", /a space beside a comma/],
     ["an address that is not https", "metadata/it/support_url.txt", "http://murlan.test/", /not an https address/],
+    ["an empty Albanian text", "sq/description.txt", "", /sq\/description\.txt is missing or empty/],
+    ["a placeholder on a support page", "site/it/support.md", "TODO", /support\.md still holds a placeholder/],
     ["a placeholder", "metadata/it/privacy_url.txt", "REPLACE_WITH_SITE_URL/it/privacy/", /placeholder: REPLACE_WITH/],
     ["another platform's name", "metadata/it/description.txt", "Anche su Android", /names another platform: Android/],
     ["release notes for a first version", "metadata/it/release_notes.txt", "Ciao", /takes no "What's New"/],
@@ -77,6 +80,27 @@ describe("the App Store kit's check", () => {
       assert.match(problems[0], says);
     });
   }
+
+  test("the committed pictures are complete and the right size", () => {
+    assert.deepEqual(kitProblems(REPO_KIT).filter((p) => /screenshots|captions/.test(p)), []);
+  });
+
+  test("the translated legal pages follow the English ones", () => {
+    assert.deepEqual(staleTranslations(path.resolve(REPO_KIT, "../..")), []);
+  });
+
+  test("the site is written only to an empty folder or its own", () => {
+    const root = path.join(dir, "repo");
+    const out = path.join(dir, "site");
+    assert.match(siteFolderProblem(root, dir)!, /holds or is inside/);
+    assert.match(siteFolderProblem(root, path.join(root, "x"))!, /holds or is inside/);
+    assert.equal(siteFolderProblem(root, out), null);
+    mkdirSync(out);
+    writeFileSync(path.join(out, "README.md"), "another project");
+    assert.match(siteFolderProblem(root, out)!, /not empty/);
+    writeFileSync(path.join(out, "README.md"), SITE_MARK);
+    assert.equal(siteFolderProblem(root, out), null);
+  });
 
   test("a PNG without alpha is read as one", () => {
     assert.deepEqual(pictureOf(png(2868, 1320, 2)), { w: 2868, h: 1320, alpha: false });

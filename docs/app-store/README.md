@@ -49,7 +49,7 @@ size only: it is for the public site, since App Store Connect has no Albanian. T
 online table is a real one, played on a local server.
 
 `fastlane deliver` wants the images directly in `screenshots/<language>/` and refuses a language it does not know, so
-to use it copy the `en-US`, `en-GB` and `it` pictures out of `iphone/` first. By hand, drag them in number order.
+to use it copy the `en-US` and `it` pictures out of `iphone/` first, and the `en-US` ones into `en-GB/` too. By hand, drag them in number order.
 
 From April 2027 an app built with the iOS 27.1 SDK or later also needs iPhone Duo pictures. Version 1.0.0 does not if it is sent before.
 
@@ -71,5 +71,5 @@ Italian and Albanian.
 By a native speaker. Nobody has yet.
 
 - **Italian:** all of `metadata/it/description.txt`, above all "dal facile al difficile, ognuno col suo carattere" and "le regole messe nero su bianco"; the six titles in `captions.json`; `site/it/`.
-- **Albanian:** everything in `sq/` and `site/sq/`, above all "tre lloje bot-ësh, nga i lehti te i vështiri" and "që mund t'i ftosh drejt e në tavolinën tënde"; the titles "Fiton kush mbetet i pari pa letra" and "Ngjitu në renditje, sezon pas sezoni"; the en-GB keywords.
+- **Albanian:** everything in `sq/` and `site/sq/`, above all "tre lloje bot-ësh, nga i lehti te i vështiri" and "që mund t'i ftosh drejt e në tavolinën tënde"; the screenshot titles, the store name "Beteja Letrash"; the en-GB keywords.
 - **English:** "Friends you can invite straight to your table" and "three kinds of bot, from easy to hard, each with its own character".

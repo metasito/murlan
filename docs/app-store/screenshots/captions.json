@@ -1,32 +1,32 @@
 {
   "1-table": {
-    "en-US": "Be the first to empty your hand",
-    "it": "Vince chi resta per primo senza carte",
-    "sq": "Fiton kush mbetet i pari pa letra"
+    "en-US": "The ultimate card game",
+    "it": "Il gioco di carte definitivo",
+    "sq": "Loja mbretërore e letrave"
   },
   "2-bots": {
-    "en-US": "Offline against bots, no account needed",
-    "it": "Offline contro i bot, senza account",
-    "sq": "Offline kundër bot-ëve, pa llogari"
+    "en-US": "Drop the bomb",
+    "it": "Cala la bomba",
+    "sq": "Hidh katërshen"
   },
   "3-friends": {
-    "en-US": "Online at a table with your friends",
-    "it": "Online al tavolo con i tuoi amici",
-    "sq": "Online në tavolinë me shokët"
+    "en-US": "Battle your friends live",
+    "it": "Sfida gli amici in diretta",
+    "sq": "Sfido shokët drejtpërdrejt"
   },
   "4-formats": {
-    "en-US": "1 vs 1, three, four or 2 vs 2",
-    "it": "1 contro 1, in tre, in quattro o 2 contro 2",
-    "sq": "1 kundër 1, tre, katër ose 2 kundër 2"
+    "en-US": "Duel, free-for-all or teams",
+    "it": "Duello, tutti contro tutti o squadre",
+    "sq": "Duel, secili për vete ose çifte"
   },
   "5-tutorial": {
-    "en-US": "New to Murlan? Learn it by playing",
-    "it": "Non conosci il Murlan? Impara giocando",
-    "sq": "Nuk e njeh Murlanin? Mësoje duke luajtur"
+    "en-US": "Learn it by playing",
+    "it": "Impara giocando",
+    "sq": "Mëso duke luajtur"
   },
   "6-ranking": {
-    "en-US": "Climb the ranking, season by season",
-    "it": "Scala la classifica, stagione dopo stagione",
-    "sq": "Ngjitu në renditje, sezon pas sezoni"
+    "en-US": "Take the crown",
+    "it": "Prenditi la corona",
+    "sq": "Merr kurorën"
   }
 }

@@ -29,6 +29,19 @@ const SHARED: Record<string, Limit> = {
 const PRIVATE = ["demo_user", "demo_password", "first_name", "last_name", "phone_number", "email_address"];
 const KEYWORD_MIN = 3;
 
+/** The first line of the site's generated README, which marks a folder as the site. */
+export const SITE_MARK = "# Murlan Royale: public site";
+
+/** Why `store:site` must not write into `out`, or null: it overwrites what it finds there. */
+export function siteFolderProblem(root: string, out: string): string | null {
+  const within = (from: string, to: string) => path.relative(from, to).split(path.sep)[0] !== "..";
+  if (within(root, out) || within(out, root)) return `${out} holds or is inside this repository: the site is a repository of its own`;
+  if (!existsSync(out) || readdirSync(out).every((f) => f === ".git")) return null;
+  const readme = path.join(out, "README.md");
+  if (existsSync(readme) && readFileSync(readme, "utf8").startsWith(SITE_MARK)) return null;
+  return `${out} is not empty and is not the site's folder`;
+}
+
 /** Landscape pixels, per display class, and which languages need the class. */
 const PICTURES: Record<string, { w: number; h: number; langs: readonly string[] }> = {
   large: { w: 2868, h: 1320, langs: ["en-US", "it", "sq"] },
@@ -113,6 +126,15 @@ export function kitProblems(kit: string): string[] {
     }
   }
   for (const [file, limit] of Object.entries(SHARED)) measured(file, limit);
+  // The Albanian texts and the support pages are published by store:site, so they are read too.
+  const published = [...["description", "promotional_text", "subtitle"].map((f) => `sq/${f}.txt`), ...["en", "it", "sq"].map((l) => `site/${l}/support.md`)];
+  for (const file of published) {
+    const at = path.join(kit, file);
+    const value = existsSync(at) ? readFileSync(at, "utf8").trim() : "";
+    const left = PLACEHOLDER.exec(value);
+    if (value === "") found.push(`${file} is missing or empty`);
+    else if (left) found.push(`${file} still holds a placeholder: ${left[0]}`);
+  }
   for (const file of PRIVATE) {
     if (existsSync(path.join(kit, "metadata/review_information", `${file}.txt`))) {
       found.push(`review_information/${file}.txt is private: type it into App Store Connect, this repository is public`);
