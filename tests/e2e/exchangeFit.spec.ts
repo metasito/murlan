@@ -12,7 +12,7 @@
 // exactly as before.
 //
 // Only a browser can see it: react-test-renderer never runs flexbox
-// (CLAUDE.md, *Known pitfalls*), and the other exchange specs set no viewport,
+// (CLAUDE.md, *Invariants*), and the other exchange specs set no viewport,
 // so they run at the 720pt-tall desktop default where everything fits.
 import { test, expect } from "./fixtures";
 import { exchangeSave, DEAL_SIZE } from "./helpers/offlineSeed";

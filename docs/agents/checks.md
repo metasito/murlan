@@ -6,7 +6,7 @@ trigger applies.
 
 ## Shell
 
-The shell is **pwsh**: `$PSVersionTable.PSVersion.Major` is **7** or higher, and
+On the owner's Windows machine the shell is **pwsh** (elsewhere, bash): `$PSVersionTable.PSVersion.Major` is **7** or higher, and
 `$OutputEncoding.WebName` is **utf-8**. `&&`/`||` work, `$env:NAME` sets a variable, and a
 multi-line GitHub body still goes through `--body-file`, because the problem is quoting, not
 encoding. Git Bash is available for POSIX scripts. `tests/tooling/shellClaims.test.ts` measures
@@ -31,14 +31,13 @@ Node major or a missing Playwright build, and names a build that is an alias or 
 | A table card's shadow | the files in `docs/agents/suites.md` § A table card's shadow | paint order, a card view's own shadow | Docker + a built web bundle for the spec | ~1s / ~70s / ~1 min |
 | Tokens, contrast, roles | `node --test tests/ui-rules/{contrast,tokenRoles,cosmetics}.test.ts` | AA floors | nothing | ~1s |
 | Must **boot and stay drivable on iOS** | `.github/workflows/ios.yml`, dispatched (`docs/agents/device-runs.md`) | a crash, a screen that never renders, a control the flows tap going missing — on a real simulator | a device dispatch | under 15 min warm, held by its gate; on a native change, `ios-app-cache.yml`'s ~21 min build first |
-| Must **boot and stay drivable on Android** | `.github/workflows/maestro.yml`, same trigger policy | same, on a virtual device | a device dispatch | not yet green in the release-APK shape; #1206 landed the build-time and emulator fixes |
+| Must **boot and stay drivable on Android** | `.github/workflows/maestro.yml`, same trigger policy | same, on a virtual device | a device dispatch | ~12–30 min |
 | A change to how a round plays: the deal, the opener, a rule, the bot | `.github/workflows/differential.yml`, weekly and dispatched, never on a pull request (`docs/agents/suites.md` § Differential, with the bisect) | a seeded match playing differently from the baseline with no entry naming why | nothing | ~25s a tree for 600 matches |
 | The ticket loop (`tools/loop/`) | `node --import ./tools/loop/tests/helpers/clearLoopEnv.mjs --test tools/loop/tests/<file>.test.ts` (`docs/agents/loop-harness.md`) | the supervisor, the gate, the picker, the workspace tools | a signed-in `gh`, for `deleteBranchOnMerge.test.ts` only | ~40s |
 | A target or the target guard | rule 52 (`docs/agents/target-freeze.md`) | a target moved beside the code | nothing | — |
 
-`node --test` over `tests/**/*.test.ts` is one command for the first two rows —
-`tests/integration/` folds in and self-skips without `DATABASE_URL` or `REDIS_URL`. Where a new
-test goes is `docs/MAP.md`.
+`tests/integration/` self-skips without `DATABASE_URL` or `REDIS_URL`. Where a new test goes is
+`docs/MAP.md`.
 `npm run test:tooling` runs `tests/tooling/` alone; a directory handed to `node --test` fails on Node 22, so
 nothing shows that form (`tests/tooling/testInvocationForm.test.ts`).
 
@@ -90,10 +89,6 @@ The same loader cannot load `react-native` itself (its entry point is Flow-typed
 TypeScript, and type-stripping has no Flow plugin) — so a file `node --test` runs stays free of any `react-native` import, transitive included. That's why `lib/tokens.ts` holds the palette
 `lib/theme.ts` wraps, and why suites needing the renderer are `.test.tsx` under jest, where Metro
 resolves the package instead.
-
-Separately: files that type-strip fine but are run with `tsx` instead of `node --test` fail with
-`The "paths[0]" argument must be of type string`, because `import.meta.dirname` is `undefined`
-under `tsx` — reads like a bug in whatever you touched. Run these with `node --test`, per rule 3.
 
 Every governed file carries a one-line pointer here instead of restating it
 (`tests/tooling/loaderConstraintIsSingleSourced.test.ts`).

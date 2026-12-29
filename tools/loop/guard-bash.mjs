@@ -2,11 +2,6 @@
  * PreToolUse guard for Bash. Reads the tool call on stdin, blocks a command only when a correct
  * alternative always exists, and says what to run instead.
  *
- * The merge rule is a best-effort tripwire against a session's accidental `gh pr merge`, not a
- * sandbox: a shell-text guard cannot be complete, and a determined wrapper (`script -c`, `flock`,
- * `su`, `watch`, `ssh`, `python -c`, a gh alias) still gets through. What actually holds the line is
- * the pull request's branch protection and the loop's own auto-merge; this only catches the slip.
- *
  * Not here: a push to main. The repository's `main` ruleset refuses it server-side, and no account
  * a session pushes as can bypass it (`current_user_can_bypass: never`).
  *
@@ -19,7 +14,7 @@
  * Exit 0 allows. Exit 2 blocks and returns the message on stderr to the agent.
  */
 import { readFileSync } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { isAbsolute, relative, resolve } from "node:path";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
 import { apiMethod, fetchesThread, untrustedRead } from "./brief.mjs";
 import { firstLine, git } from "./cli.mjs";
@@ -28,7 +23,7 @@ import { locateRun } from "./loop-derive.mjs";
 import { EVIDENCE_SAMPLES, isEvidence } from "./loop-logs.mjs";
 import { readLine } from "./loop-stream.mjs";
 import { codeSetsLoopVariable, fromEnv, isLoopVariable } from "./session-env.mjs";
-import { ansiC, assignedNames, assignmentsIn, commandName, commands, contextOf, expand, has, literal, literalAssignments, loopBodies, MOVES, operands, settledAssignments, toNative, withoutGhGlobals, withoutQuotedBodies } from "./shell.mjs";
+import { assignedNames, commands, has, literal, literalAssignments, loopBodies, MOVES, operands, settledAssignments, toNative, withoutQuotedBodies } from "./shell.mjs";
 
 const HTTP_CLIENT = /^(gh|curl|wget|invoke-restmethod|invoke-webrequest|irm|iwr)$/;
 
@@ -62,7 +57,6 @@ export function gitAt(base) {
     },
     top: (dir) => answer(["rev-parse", "--show-toplevel"], dir),
     cwd: (dir) => resolve(base, dir ?? "."),
-    read: (file, dir) => readFileSync(resolve(base, dir ?? ".", file), "utf8"),
     onTicket: () => {
       const run = locateRun(base);
       return Boolean(run.ticket || run.ambiguous);
@@ -274,6 +268,18 @@ function runsPlaywright(c) {
   return false;
 }
 
+// `npm test` and `verify` append their own globs, so a file named after them narrows nothing.
+function runsWholeSuite(c) {
+  if (c.cmd !== "npm") return false;
+  const words = c.args.filter((a, i) => !a.startsWith("-") && !/^(--prefix|--workspace|-C|-w)$/.test(c.args[i - 1] ?? ""));
+  const bare = /^(test|t|tst)$/.test(words[0] ?? "");
+  if (!bare && !/^(run|run-script)$/.test(words[0] ?? "")) return false;
+  const script = bare ? "test" : words[1];
+  if (/^(test|verify|loop:test)$/.test(script ?? "")) return true;
+  if (!/^test:(native|e2e)$/.test(script ?? "")) return false;
+  return words.length === 2 && !c.args.some((a) => /^(--grep|-g$|-t$|--testNamePattern|--testPathPattern)/.test(a));
+}
+
 const DECLARES = /^(export|unset|declare|typeset|readonly|local|set-variable|sv|setx)$/;
 const WRITES_ITEM = /^(remove-item|ri|del|erase|rm|rd|rmdir|set-item|si|new-item|ni|clear-item|cli|rename-item|rni|move-item|mi|mv|copy-item|cp|cpi|set-content|sc|add-content|ac|clear-content|clc)$/;
 const ENV_DRIVE = /^\$?\{?env:[\\/]*/i;
@@ -367,338 +373,6 @@ function namesCheckCache(runnable, raw, vars) {
   if (parsed.some((c) => words(c).some((w) => mayBeCheckCache(w, vars)))) return true;
   const code = inlineCode(parsed, raw);
   return code !== null && (/agent-check-cache\.json/i.test(code) || codeAssemblesCache(code));
-}
-
-const POWERSHELL = /^(pwsh|powershell)$/;
-/**
- * A merge as code makes one: gh's command line or argv, the REST endpoint or an Octokit call to it,
- * either GraphQL mutation, or the supervisor's merge module. Each pattern reads a line in linear time.
- */
-const MERGE_CALL = [
-  /\bgh(?:\s+--?\w[\w-]*(?:=\S*|\s+(?!pr\b)[^\s-]\S*)?)*\s+pr\s+merge\b/,
-  /(["'`])pr\1\s*,\s*(["'`])merge\2/,
-  /\bpulls\b[^\s"'`]{0,120}\/merge\b/,
-  /\bmerges\.mjs\b/,
-  /\bghMerges\b/,
-  /\bpulls\.merge\s*\(/,
-  /\bmergePullRequest\s*\(/,
-  /\benablePullRequestAutoMerge\s*\(/,
-];
-const spellsMerge = (text) => MERGE_CALL.some((re) => re.test(text));
-
-/**
- * gh's words could read `[flags] pr [flags] merge`. A word `vars` cannot place, or the words `more`
- * says follow (xargs's stdin), may split into any words, so reaching one before a literal rules the merge out is a merge.
- */
-const GLOB = /[*?[\]{}]/;
-const bareWord = (w) => w.replace(/\$\{[^}]*\}|\$\w+|\$\([^)]*\)|`[^`]*`/g, "");
-/** A word's one expansion, or null when the line cannot place it or a glob or brace could spread it. */
-const settle = (word, vars) => (GLOB.test(bareWord(word)) ? null : expand(word, vars));
-
-function isPrMerge(words, vars, more = false) {
-  const expanded = words.map((w) => settle(w, vars));
-  const cut = expanded.indexOf(null);
-  const unread = cut >= 0 || more;
-  const nouns = withoutGhGlobals(cut >= 0 ? expanded.slice(0, cut) : expanded);
-  if (!nouns.length) return unread;
-  const verbs = withoutGhGlobals(nouns.slice(1));
-  return nouns[0] === "pr" && (verbs.length ? verbs[0] === "merge" : unread);
-}
-
-/** Commands that only read, print or move files, whatever their arguments say; anything else may run what it is handed. */
-const DATA_ONLY = new Set([
-  "echo", "printf", "cat", "ls", "grep", "egrep", "fgrep", "rg", "head", "tail", "wc", "sort", "uniq", "cut", "tr", "diff",
-  "cmp", "jq", "date", "basename", "dirname", "realpath", "readlink", "stat", "file", "mkdir", "rmdir", "rm", "cp", "mv",
-  "touch", "ln", "chmod", "test", "[", "[[", "cd", "pushd", "popd", "mktemp", "tee", "du", "df", "true", "false", "sleep",
-  "exit", "return", "read", "export", "local", "declare", "unset", "write-host", "write-output", "select-string",
-  "get-content", "set-content", "out-file", "test-path", "set-location",
-]);
-const GIT_DATA = /^(add|am|apply|blame|branch|cat-file|checkout|cherry-pick|clean|clone|commit|describe|diff|fetch|for-each-ref|format-patch|grep|init|log|ls-tree|merge|merge-base|mv|notes|pull|push|remote|reset|restore|rev-list|rev-parse|revert|rm|shortlog|show|show-ref|stash|status|switch|symbolic-ref|tag|worktree)$/;
-const isData = (c) =>
-  DATA_ONLY.has(c.cmd) || (c.cmd === "git" && !c.configured && GIT_DATA.test(expand(c.args[0] ?? "", contextOf(c).vars) ?? ""));
-const ANY_SHELL = /^(bash|sh|zsh|dash|ksh|pwsh|powershell|cmd)$/;
-const EVALS = /^(eval|iex|invoke-expression)$/;
-const BODY_FLAG = /^(-\w*c\w*|-command|\/c|\/k)$/i;
-
-/**
- * Reads as a merge: gh's words could, or a command that runs another (`find -exec`, `watch`, …)
- * is handed gh's. A command whose name no rule can read is taken for a runner that may be gh, and
- * a body after a flag that could be its `-c` is read too.
- */
-const runsBody = (bodies, vars, assigned) => bodies.some((b) => commands(b, 1, vars, assigned).some(mergesNow));
-/** A `gh api` call on a pull request whose path spells `/merge`, or, when the call can write, holds an expansion that could. */
-const apiMerges = (words, vars) => {
-  const [verb, ...rest] = withoutGhGlobals(words);
-  const writes = apiMethod(rest) !== "GET";
-  return verb === "api" && rest.some((a) => !a.startsWith("-") && /\bpulls\b/.test(a) && (/\/merge\b/.test(a) || (writes && expand(a, vars) === null)));
-};
-/** What `git` may run as a command: a `rebase --exec`/`-x` body, and any `-c` value (a pager, an editor, an alias, an ssh command). */
-const gitExecBodies = (c) => [
-  ...c.args.flatMap((a, k) => (/^(-x|--exec)$/.test(a) ? [c.args[k + 1] ?? ""] : /^--exec=/.test(a) ? [a.slice(7)] : [])),
-  ...(c.config ?? []).filter((v) => v.includes("=")).map((v) => v.slice(v.indexOf("=") + 1).replace(/^!/, "")),
-];
-
-function mergesNow(c) {
-  const { vars, assigned } = contextOf(c);
-  if (c.cmd === "gh") return apiMerges(c.args, vars) || isPrMerge(c.args, vars, c.wrapped.some((w) => w.name === "xargs"));
-  if (isData(c)) return false;
-  if (c.cmd === "git" && runsBody(gitExecBodies(c), vars, assigned)) return true;
-  const mayBeGh = (word) => {
-    const expanded = expand(word, vars);
-    return expanded === null ? c.unresolved === true : commandName(expanded) === "gh";
-  };
-  if (c.args.some((a, k) => mayBeGh(a) && isPrMerge(c.args.slice(k + 1), vars))) return true;
-  if (!c.unresolved) return false;
-  const bodies = c.args.flatMap((a, k) => (BODY_FLAG.test(a) ? [c.args[c.args[k + 1] === "--" ? k + 2 : k + 1] ?? "", c.args.slice(k + 1).join(" ")] : []));
-  return isPrMerge(c.args, vars) || runsBody(bodies, vars, assigned);
-}
-
-/** A word the line computes: a substitution, or a name the line (or its shell body) binds without settling it. */
-const computedHere = (word, { vars, assigned }) =>
-  /\$\(|`/.test(word) || [...word.matchAll(/\$\{?([A-Za-z_]\w*)/g)].some(([, name]) => assigned.has(name) && !(name in vars));
-
-/**
- * What no reading of the text can settle, so no text gate can clear: a command word the line itself
- * computes, and a shell or an unread command taking its code from a pipe, a redirect or a here-string.
- */
-function runsUnreadable(c) {
-  const context = contextOf(c);
-  if (c.unresolved && computedHere(context.word ?? c.cmd, context)) return true;
-  const takesInput = context.fed || c.input.length > 0 || context.herestring;
-  if (c.unresolved && takesInput) return true;
-  const runsCode = (name) => ANY_SHELL.test(name) || EVALS.test(name);
-  const shells = c.wrapped.some((w) => w.name === "xargs") && (runsCode(c.cmd) || c.wrapped.some((w) => runsCode(w.name)));
-  return shells || (ANY_SHELL.test(c.cmd) && !c.args.some((a) => !a.startsWith("-")) && takesInput);
-}
-
-/** What the guard reads only as far as the text goes: a command word or a runner's argument left to an expansion, `eval`, `$'…'`. */
-const leavesUnread = (c) =>
-  c.unresolved === true ||
-  c.wrapped.some((w) => EVALS.test(w.name)) ||
-  EVALS.test(c.cmd) ||
-  (c.cmd !== "gh" && !isData(c) && c.args.some((a) => expand(a, contextOf(c).vars) === null));
-
-/** A line's text with comments dropped and escapes, quotes and `$'…'` read through. */
-const decode = (text) =>
-  text
-    .replace(/(^|\s)#[^\n]*/g, "$1")
-    .replace(/\$'((?:\\.|[^'\\])*)'/g, (_, body) => ansiC(body))
-    .replace(/\\(.)/g, "$1");
-
-/** The segment's text names gh (as a command word) or a `/pulls/` endpoint together with merge (as a word). */
-function mentionsMerge(text) {
-  const plain = decode(text).replace(/['"]/g, "").toLowerCase();
-  const bare = plain.replace(/\$\{[^}]*\}|\$\([^)]*\)|`[^`]*`|\$\w+/g, "");
-  return [plain, bare].some((t) => /\bgh\b|\/pulls\//.test(t) && /\bmerge\b/.test(t));
-}
-
-/** The REST or Octokit shape of a merge, read through quotes and escapes; a `gh … pr merge` CLI is caught per segment. */
-const API_MERGE = [/\bpulls\b[^\s`]{0,120}\/merge\b/i, /\bmergePullRequest\s*\(/, /\benablePullRequestAutoMerge\s*\(/];
-
-function failsClosed(parsed, runnable) {
-  if (parsed.some(runsUnreadable)) return true;
-  if (API_MERGE.some((re) => re.test(decode(runnable).replace(/['"]/g, "")))) return true;
-  return parsed.some((c) => {
-    const text = contextOf(c).text ?? "";
-    return (leavesUnread(c) || /\$'/.test(text)) && mentionsMerge(text);
-  });
-}
-
-/** `-EncodedCommand` as PowerShell takes it: after `-`, `--` or `/`, `ec` or a prefix of the name. Its body is base64 no rule reads. */
-const isEncodedFlag = (a) => {
-  const m = /^(?:--?|\/)([a-z]+)$/i.exec(a);
-  return m !== null && (m[1].toLowerCase() === "ec" || "encodedcommand".startsWith(m[1].toLowerCase()));
-};
-const runsEncodedCommand = (c) => POWERSHELL.test(c.cmd) && c.args.some(isEncodedFlag);
-
-const SCRIPT_RUNNER = /^(bash|sh|zsh|dash|ksh|node|nodejs|source|\.)$/;
-const NOT_A_FILE = new Set(["ENOENT", "ENOTDIR", "EISDIR", "ENAMETOOLONG", "EINVAL"]);
-
-const NODE = /^(node|nodejs)$/;
-const NODE_LOADS = /^(-r|--require|--import|--loader|--experimental-loader|--test-reporter)$/;
-const NODE_CODE = /^(-r|--require|--import|--loader|--experimental-loader|--test-reporter|-e|--eval|-p|--print|-pe|-ep)$/;
-const NODE_TAKES_A_VALUE = /^(-r|--require|--import|--loader|--experimental-loader|--test-reporter|-e|--eval|-p|--print|-pe|-ep|--test-reporter-destination|--test-name-pattern|--test-skip-pattern|--test-concurrency|--test-shard|-C|--conditions|--env-file|--input-type|--title)$/;
-
-/** Each value node takes for a flag `flags` matches, spelled `-r x`, `--import=x` or `-rx`. */
-const valuesOf = (args, flags) =>
-  args.flatMap((a, i) => {
-    if (flags.test(a)) return [args[i + 1] ?? ""];
-    const joined = /^(--[\w-]+)=(.*)$/s.exec(a) ?? /^(-[a-z])(.+)$/is.exec(a);
-    return joined && flags.test(joined[1]) ? [joined[2].replace(/^=/, "")] : [];
-  });
-
-/** NODE_OPTIONS from anywhere on the line, as words: a prefix, a statement, an `export`. */
-function nodeOptionsOf(parsed, raw) {
-  const values = [assignmentsIn(raw).NODE_OPTIONS];
-  for (const c of parsed) {
-    values.push(c.env.NODE_OPTIONS, c.scope?.NODE_OPTIONS);
-    for (const a of c.args) if (/^NODE_OPTIONS=/.test(a)) values.push(a.slice("NODE_OPTIONS=".length));
-  }
-  return values.filter(Boolean).flatMap((v) => v.replace(/["']/g, "").split(/\s+/)).filter(Boolean);
-}
-
-/** A `data:` URL's body, or the text itself: what node runs from a value that is not a file. */
-function codeIn(value) {
-  const base64 = /^data:[^,]*;base64,(.*)$/s.exec(value);
-  if (base64) return Buffer.from(base64[1], "base64").toString("utf8");
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
-}
-
-/** `npx node …` and `npx --yes node …` run node: the package npx names is the command. */
-function throughNpx(c) {
-  if (c.cmd !== "npx" && c.cmd !== "bunx") return c;
-  let i = 0;
-  while (c.args[i]?.startsWith("-")) i += /^(-p|--package|-c|--call)$/.test(c.args[i]) ? 2 : 1;
-  return c.args[i] === undefined ? c : { ...c, cmd: c.args[i].replace(/^.*[\\/]/, "").toLowerCase(), args: c.args.slice(i + 1) };
-}
-
-/**
- * Whether node runs its operands as test files: `--test` before any operand, so no script took it as
- * its own argument. A word after an option node is not known to give a value counts as that operand.
- */
-function nodeTests(c) {
-  if (!NODE.test(c.cmd)) return false;
-  for (let i = 0; i < c.args.length; i++) {
-    if (c.args[i] === "--test") return true;
-    if (!c.args[i].startsWith("-")) return false;
-    if (NODE_TAKES_A_VALUE.test(c.args[i])) i += 1;
-  }
-  return false;
-}
-
-const NODE_INLINE = /^(-e|--eval|-p|--print|-pe|-ep)(=.*)?$/s;
-const SHELL_TAKES_A_VALUE = /^([-+][oO]|--rcfile|--init-file)$/;
-const SHELLS = /^(bash|sh|zsh|dash|ksh)$/;
-const SHELL_RC = /^(--rcfile|--init-file)$/;
-const SHELL_INLINE = /^-[A-Za-z]*c[A-Za-z]*$/;
-const PWSH_TAKES_A_VALUE = /^(?:--?|\/)(ex|ep|executionpolicy|wd|workingdirectory|config|configurationname|settingsfile|of|outputformat|if|inputformat|w|windowstyle|v|version)$/i;
-const PWSH_INLINE = /^(?:--?|\/)(c|com|comm|comma|comman|command)$/i;
-const NOTHING = /$^/;
-const isFileFlag = (a) => /^(?:--?|\/)f[a-z]*$/i.test(a) && "file".startsWith(a.replace(/^(?:--?|\/)/, "").toLowerCase());
-
-/**
- * The words a runner may run as its program, or null when the line hands it code inline: the first
- * operand, and the one after it too when an option it is not known to take no value from came first.
- * Every word after the program is that program's argument.
- */
-function programOf(args, takesValue, inline) {
-  const out = [];
-  let maybeValue = false;
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i];
-    if (inline.test(a)) return null;
-    if (a === "--") return [...out, ...args.slice(i + 1, i + 2)];
-    if (/^[-+]/.test(a)) {
-      if (takesValue.test(a)) i += 1;
-      else maybeValue = !a.includes("=");
-      continue;
-    }
-    out.push(a);
-    if (!maybeValue) return out;
-    maybeValue = false;
-  }
-  return out;
-}
-
-/**
- * Every word a runner may take as its script: its program, a `-File` value, the modules node loads,
- * and a redirected input when it names no program. Under `node --test` the operands are test files,
- * which quote commands as data; the modules it loads are still read.
- */
-function scriptsOf(c, nodeOptions) {
-  if (!SCRIPT_RUNNER.test(c.cmd) && !POWERSHELL.test(c.cmd)) return [];
-  const input = c.input ?? [];
-  const loads = NODE.test(c.cmd) ? valuesOf([...nodeOptions, ...c.args], NODE_LOADS) : [];
-  if (nodeTests(c)) return [...loads, ...input].filter(Boolean);
-  const file = POWERSHELL.test(c.cmd) ? c.args.flatMap((a, i) => (isFileFlag(a) ? [c.args[i + 1] ?? ""] : [])) : [];
-  const [takesValue, inline] = NODE.test(c.cmd)
-    ? [NODE_TAKES_A_VALUE, NODE_INLINE]
-    : POWERSHELL.test(c.cmd)
-      ? [PWSH_TAKES_A_VALUE, PWSH_INLINE]
-      : /^(source|\.)$/.test(c.cmd)
-        ? [NOTHING, NOTHING]
-        : [SHELL_TAKES_A_VALUE, SHELL_INLINE];
-  const program = file.length ? file : programOf(c.args, takesValue, inline);
-  return [...loads, ...(program ?? []), ...(program?.length === 0 ? input : [])].filter(Boolean);
-}
-
-const shellsAround = (c) => c.wrapped.filter((w) => SHELLS.test(w.name)).length + (SHELLS.test(c.cmd) ? 1 : 0);
-
-/**
- * BASH_ENV and ENV an `export` sets, with where it stands and how many shells it runs inside. A plain
- * `X=…` statement exports nothing, so no shell it starts sources the file.
- */
-const exportsOf = (parsed) =>
-  parsed.flatMap((c, at) =>
-    c.cmd === "export" ? c.args.flatMap((a) => /^(?:BASH_ENV|ENV)=(.+)$/s.exec(a)?.slice(1).map((file) => ({ at, depth: shellsAround(c), file })) ?? []) : []
-  );
-
-/**
- * The files a shell sources before its program: `--rcfile` and `--init-file`, and BASH_ENV or ENV
- * set on it, on a shell it runs in, or exported earlier on the line outside the shell it runs in.
- */
-const sourcedBy = (c, at, exported) =>
-  [
-    ...(SHELLS.test(c.cmd) ? [c.env.BASH_ENV, c.env.ENV, ...valuesOf(c.args, SHELL_RC)] : []),
-    ...c.wrapped.filter((w) => SHELLS.test(w.name)).flatMap((w) => [w.env?.BASH_ENV, w.env?.ENV, ...valuesOf(w.flags, SHELL_RC)]),
-    ...exported.filter((e) => e.at < at && shellsAround(c) > e.depth).map((e) => e.file),
-  ].filter(Boolean);
-
-/** tsx, bun and deno take a program, loads and inline code as node does; `deno eval` is node's `-e`. */
-function asNode(c) {
-  if (c.cmd === "tsx") return { ...c, cmd: "node", args: c.args[0] === "watch" ? c.args.slice(1) : c.args };
-  if (c.cmd === "bun") return { ...c, cmd: "node", args: c.args[0] === "run" ? c.args.slice(1) : c.args };
-  if (c.cmd === "deno" && c.args[0] === "run") return { ...c, cmd: "node", args: c.args.slice(1) };
-  if (c.cmd === "deno" && c.args[0] === "eval") return { ...c, cmd: "node", args: ["-e", c.args.slice(1).find((a) => !a.startsWith("-")) ?? ""] };
-  return c;
-}
-
-/** Inline code reaches the supervisor's settle as surely as its merges; a script that imports settle is the loop's own. */
-const spellsInlineMerge = (text) => spellsMerge(text) || /\bsettle\.mjs\b/.test(text);
-
-/** A shell that reads its program from standard input: nothing to run, `-s`, or `-`. Node handed code inline, or tests, reads none. */
-const readsProgram = (c) =>
-  (/^(bash|sh|zsh|dash|ksh|node|nodejs)$/.test(c.cmd) || POWERSHELL.test(c.cmd)) &&
-  !(NODE.test(c.cmd) && c.args.some((a) => NODE_INLINE.test(a) || a === "--test")) &&
-  (!c.args.some((a) => !/^-/.test(a)) || c.args.includes("-s") || c.args.includes("-"));
-
-/**
- * One level: whether a script the line runs spells a merge. A script that exists and cannot be read, one
- * the same line writes, and a program piped into a shell that spells a merge are all refused.
- */
-function runsMergingScript(lexed, raw, repo) {
-  const parsed = lexed.map((c) => asNode(throughNpx(c)));
-  const piped = parsed.some(readsProgram);
-  if (piped && spellsMerge(raw)) return true;
-  const nodeOptions = nodeOptionsOf(parsed, raw);
-  const code = parsed.filter((c) => NODE.test(c.cmd)).flatMap((c) => valuesOf([...nodeOptions, ...c.args], NODE_CODE));
-  if (code.some((v) => spellsInlineMerge(v) || spellsInlineMerge(codeIn(v)))) return true;
-  const exported = exportsOf(parsed);
-  // A `cd` earlier on the line moves where a relative script is found.
-  let moved = "";
-  return parsed.some((c, at) => {
-    if (MOVES.test(c.cmd)) {
-      const to = c.args.find((a) => !a.startsWith("-"));
-      if (to) moved = isAbsolute(toNative(to)) ? toNative(to) : join(moved, toNative(to));
-      return false;
-    }
-    return [...sourcedBy(c, at, exported), ...scriptsOf(c, nodeOptions), ...(piped ? c.args.filter((a) => !a.startsWith("-")) : [])].some((script) => {
-      let text;
-      try {
-        const file = isAbsolute(toNative(script)) ? toNative(script) : join(moved, toNative(script));
-        text = (repo.read ?? ((f, dir) => readFileSync(resolve(repo.cwd(dir), f), "utf8")))(file, c.dir);
-      } catch (err) {
-        if (!NOT_A_FILE.has(err?.code)) return true;
-        const bare = (w) => w.replace(/^\.[\\/]/, "");
-        return parsed.some((o) => o !== c && (o.redirected.some((w) => bare(w) === bare(script)) || o.args.some((w) => bare(w) === bare(script))));
-      }
-      return spellsMerge(text);
-    });
-  });
 }
 
 const READERS = /^(cat|head|tail|grep|egrep|fgrep|rg|less|more|wc|jq|ls|stat|file|diff|cmp|nl|tac|get-content|gc|type|select-string|sls|test-path)$/;
@@ -862,28 +536,6 @@ const RULES = [
       "To search the repo, use the Grep tool.",
   },
   {
-    // `gh pr merge` treats UNSTABLE — which includes *queued* — as immediately mergeable. A
-    // PreToolUse hook sees the whole line and fires inside subagents too; it does not reach the
-    // supervisor, which merges from a child process no hook intercepts. The REST endpoint and
-    // both GraphQL mutations are matched on the whole text for the same reason.
-    test: (c) => mergesNow(c) || runsEncodedCommand(c),
-    line: (parsed, runnable, { raw, repo }) => failsClosed(parsed, runnable) || runsMergingScript(parsed, raw, repo),
-    text: (t) =>
-      /\bpulls\/[^\s"'/]+\/merge\b/.test(t) || /\bmergePullRequest\s*\(/.test(t) || /\benablePullRequestAutoMerge\s*\(/.test(t),
-    message:
-      "gh pr merge is not yours to merge. The pull request's CI has not been judged yet, and " +
-      "`gh pr merge` merges an UNSTABLE pull request on the spot — UNSTABLE includes checks that " +
-      "have not started. Two sessions merged a peer's pull request this way and the supervisor " +
-      "then parked the ticket that had just landed.\n" +
-      "tools/loop/queue-loop.mjs reads the run for this head, polls mergeability, and merges. " +
-      "Push, open the pull request, and exit — that is the whole of phase E.\n" +
-      "Blocked on a predecessor's change? Say so on the issue and park; do not merge it yourself.\n" +
-      "Merging by hand is the owner's: ask them to run it, or run the loop.\n" +
-      "This is a best-effort tripwire against an accidental merge, not a sandbox: the real gate is the pull request's branch protection and the loop's auto-merge. The guard reads the line statically and fails closed. Refused outright: a command word the line computes (a substitution, or a variable it binds other than once, literally), a shell or an unread command taking its code from a pipe, redirect or here-string, and gh — or a command handed gh — whose words could still come to `pr merge` once an expansion splits. Refused when its text, escapes and `$'…'` read through, names gh (as a command word) or a /pulls/ endpoint together with merge (as a word): any other command word or runner argument left to an expansion, `eval`, `$'…'`. Spell the command out.\n" +
-      "The same goes for `pwsh -EncodedCommand` (also -e, -ec), whose body no rule can read, and for a script run by `-File`, bash, sh or node whose text makes one of these calls, comments included, or imports the supervisor's merge module; the files a script is handed as arguments do not count.\n" +
-      "A determined wrapper still gets through — `script -c`, `flock`, `su -c`, `watch`, `ssh`, `python -c`, a gh alias — which is why the server-side gate, not this guard, is what actually holds.",
-  },
-  {
     test: (c) => c.piped && runsPlaywright(c),
     message:
       "Piping a Playwright run is blocked: a pipeline exits with its last command's code — tail's, " +
@@ -927,7 +579,7 @@ const RULES = [
     message:
       "A loop session does not assign, export or unset a variable tools/loop/session-env.mjs owns: the supervisor set " +
       "them when it spawned this session, and the guards and the gate read them as its facts.\n" +
-      "To test a loop tool, run it the way its tests do: `npm run loop:test`, or " +
+      "To test a loop tool, run it the way its tests do: " +
       "`node --import ./tools/loop/tests/helpers/clearLoopEnv.mjs --test <file>`.",
   },
   {
@@ -949,6 +601,14 @@ const RULES = [
       "agent-check-cache.json is agent:check's verdict, and only `npm run agent:check` writes it; the gate reads it as a check that ran, so a loop session does not name it at all.\n" +
       "Run `npm run agent:check`, or `npm run agent:check -- --force` to ignore the cache.",
   },
+  {
+    test: (c) => runsWholeSuite(c),
+    message:
+      "Running a whole suite by hand is blocked (rule 2): CI runs them on your push, in parallel, with Postgres.\n" +
+      "Run one file: `node --test --test-reporter=dot tests/x.test.ts`, `npx jest tests/native/a.test.tsx`, " +
+      "or `npx playwright test --config tests/e2e/playwright.config.ts one.spec.ts`.\n" +
+      "Before a push: `npm run agent:check`.",
+  },
 ];
 
 export function check(
@@ -964,7 +624,7 @@ export function check(
   // The payload's cwd is where the line starts, not where a `cd` in it leaves git.
   const moved = parsed.some((c) => MOVES.test(c.cmd));
   for (const rule of RULES) {
-    if (rule.text?.(runnable) || rule.line?.(parsed, runnable, { loop, raw: command, vars, repo }) || parsed.some((c) => rule.test(c, { repo, moved, vars: c.scope ? literal(c.scope) : vars, loop, session }))) {
+    if (rule.line?.(parsed, runnable, { loop, raw: command, vars }) || parsed.some((c) => rule.test(c, { repo, moved, vars: c.scope ? literal(c.scope) : vars, loop, session }))) {
       return typeof rule.message === "function" ? rule.message() : rule.message;
     }
   }

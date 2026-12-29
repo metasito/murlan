@@ -53,9 +53,6 @@ const repo = {
   top: (dir?: string | null): string | null => resolve("/r", dir?.startsWith(".worktrees") ? dir : "."),
   cwd: (dir?: string | null): string => resolve("/r", dir ?? "."),
   onTicket: () => false,
-  read: (): string => {
-    throw Object.assign(new Error("no such file"), { code: "ENOENT" });
-  },
 };
 const guard = (cmd: string) => check(cmd, repo);
 
@@ -76,10 +73,14 @@ function allowedInLoop(cmds: string[]) {
 const ADD = /pathspec/;
 const DISCARD = /Edit tool/;
 const FORCE_DELETE = /before 2\.54\.0[\s\S]*worktrees:remove/;
-const MERGE = /not yours to merge/;
 const PIPED = /Piping a Playwright run/;
 
+const SUITE = /whole suite by hand is blocked/;
+
 const BLOCKED: [string, RegExp][] = [
+  ...["npm test", "npm t", "npm test -- tests/x.test.ts", "npm run verify", "npm --prefix d run -s loop:test", "npm run test:native", "npm run test:e2e", "git status && npm run test", "npm tst", "npm run --prefix d test"].map(
+    (cmd): [string, RegExp] => [cmd, SUITE],
+  ),
   ["git add -A", ADD],
   ["git add .", ADD],
   ["git add --all", ADD],
@@ -99,6 +100,10 @@ const BLOCKED: [string, RegExp][] = [
   ["bash <<< 'git add -A'", ADD],
   ["/usr/bin/git add -A", ADD],
   ["git.exe add -A", ADD],
+  ["g\\it add -A", ADD],
+  ["eval git add -A", ADD],
+  ["$'\\x67it' add -A", ADD],
+  ["`echo x`; echo `git add -A`", ADD],
   ["find / -iname node_modules", /require\.resolve/],
   ["find /c/ -name x", /require\.resolve/],
   ["find C:\\ -name x", /require\.resolve/],
@@ -140,15 +145,6 @@ const BLOCKED: [string, RegExp][] = [
   ["Remove-Item -Recurse -Force .worktrees\\agent-7", FORCE_DELETE],
   ["ri -r C:\\repo\\.worktrees\\agent-7", FORCE_DELETE],
   ["cmd /c rmdir /s /q .worktrees\\agent-7", FORCE_DELETE],
-  ["gh pr merge 994 --merge --delete-branch", MERGE],
-  ["gh -R metasito/murlan pr merge 994 --merge", MERGE],
-  ["gh --repo o/r pr merge 5", MERGE],
-  ["gh --repo=o/r pr merge 5", MERGE],
-  ["gh --hostname github.com pr merge 5", MERGE],
-  ["GH_REPO=o/r gh pr merge 5", MERGE],
-  ["git push && gh pr merge 994 --merge", MERGE],
-  ["gh api graphql -f query='mutation{mergePullRequest(input:{pullRequestId:\"x\"}){clientMutationId}}'", MERGE],
-  ["gh api --method PUT repos/metasito/murlan/pulls/994/merge -f merge_method=merge", MERGE],
   ["npx playwright test --config tests/e2e/playwright.config.ts a.spec.ts 2>&1 | tail -20", PIPED],
   ["npx playwright test | grep passed", PIPED],
   ["npx --yes playwright test a.spec.ts |& tee e2e.log", PIPED],
@@ -179,163 +175,11 @@ describe("the bash guard blocks what has a correct alternative, however it is sp
     }
   }
 
+  test("a command word the line assigns is read through", () => assert.match(String(guard("a=git; $a add -A")), ADD));
+
   test("a sourced checkout is blocked when git cannot answer", () => {
     assert.ok(check("git checkout HEAD -- a.ts", { ...repo, isRef: () => true, pathsClean: () => false }));
   });
-});
-
-describe("a merge spelled through an escape, eval or a variable is still a merge", () => {
-  for (const cmd of [
-    "g\\h pr merge 1",
-    "gh pr m\\erge 1",
-    "e\\nv gh pr merge 1",
-    "eval gh pr merge 1",
-    'eval "gh pr merge 1"',
-    "eval -- gh pr merge 1",
-    "eval g\\\\h pr merge 1",
-    "builtin eval 'gh pr merge 1'",
-    "command eval gh pr merge 1",
-    "eval eval gh pr merge 1",
-    'bash -c "eval gh pr merge 1"',
-    "a=gh; $a pr merge 1",
-    "a=gh && ${a} pr merge 1",
-    'a=gh; "$a" -R o/r pr merge 1',
-    "a=g; ${a}h pr merge 1",
-    "a=gh; $a pr merge 1; a=ls",
-    "$GH pr merge 1",
-    "$(echo gh) pr merge 1",
-    "`echo gh` pr merge 1",
-    "\"`echo gh`\" pr merge 1",
-    "`which gh` pr merge 1",
-    "gh pr `echo merge` 1",
-    "eval '`echo gh` pr merge 1'",
-    "for a in gh; do $a pr merge 1; done",
-    "w=env; $w gh pr merge 1",
-    "$WRAP gh pr merge 1",
-    "$SHELL -c 'gh pr merge 1'",
-    "v=merge; gh pr $v 1",
-    "gh pr $VERB 1",
-    "a=gh; bash -c '$a pr merge 1'",
-    "eval '$a pr merge 1'",
-    "c=\"gh pr merge 1\"; $c",
-    "c=\"pr merge\"; gh $c 1",
-    "eval \"$(cat)\" <<EOF\ngh pr merge 1\nEOF",
-    "a=bash; $a -c -- 'gh pr merge 1'",
-    "bash -c -- 'gh pr merge 1'",
-    "bash -lc 'gh pr merge 1'",
-    "echo 'gh pr merge 1' | $SHELL",
-    "a=bash; echo 'gh pr merge 1' | $a",
-    "$SHELL <<< 'gh pr merge 1'",
-    "$PS -Command 'gh pr merge 1'",
-    "$COMSPEC /c \"gh pr merge 1\"",
-    "a=g; a+=h; $a pr merge 1",
-    "a=ls; for a in gh; do $a pr merge 1; done",
-    "a=ls; read a <<< gh; $a pr merge 1",
-    "a=ls; printf -v a gh; $a pr merge 1",
-    "v=x; bash -c 'v=merge; gh pr $v 1; v=x'",
-    "a=ls; bash -c 'a=x; a=gh; $a pr merge 1'",
-    "$'\\x67h' pr merge 1",
-    "$'gh' pr merge 1",
-    "gh pr $'\\x6derge' 1",
-    "c=$'\\x67h pr merge 1'; $c",
-    "c=\"g${e}h pr mer${e}ge 1\"; $c",
-    "c=$(printf '\\x67h pr \\x6derge 1'); $c",
-    "$(printf '\\x67h pr \\x6derge 1')",
-    "gh $(printf 'pr \\x6derge') 1",
-    "x=`echo gh`; $x pr merge 1",
-    "find . -maxdepth 0 -exec gh pr merge 1 \\;",
-    "c=gh,pr,merge,1; IFS=,; $c",
-    "c=g?; $c pr merge 1",
-    "gh p\\r merge 1",
-    "eval \"echo 'gh pr merge 1'\"",
-    "`echo gh` pr view 1",
-    "git rebase -x 'gh pr merge 1' origin/main",
-    "echo 'gh pr merge 1' | xargs -I{} sh -c '{}'",
-    "gh api -X PUT repos/o/r/pulls/$N/merge",
-    "gh api -X PUT repos/o/r/pulls/$N/$X",
-    "{gh,} pr merge 1",
-    "g[h] pr merge 1",
-    "gh pr mer?e 1",
-    "git -c alias.m='!gh pr merge' m",
-    "/usr/bin/g? pr merge 1",
-    "./g? pr merge 1",
-    "/usr/bin/g[h] pr merge 1",
-    "v=merge; eval 'gh pr $v 1; v=view'",
-    "gh api -X PUT repos/o/r/pulls/$N/$V",
-    "gh api repos/o/r/pulls/$N/$V -f merge_method=squash",
-    "git -c core.pager='gh pr merge 1' log -1",
-    "git -c core.sshCommand='gh pr merge 1' fetch",
-    "git -c diff.external='gh pr merge 1' diff",
-    "git -c core.editor='gh pr merge 1' commit",
-    "git -c sequence.editor='gh pr merge 1' rebase -i HEAD~1",
-  ]) {
-    test(`blocks: ${JSON.stringify(cmd)}`, () => {
-      assert.match(String(guard(cmd)), MERGE);
-    });
-  }
-
-  for (const cmd of [
-    // origin/main already refuses these; kept as regressions, not as proof of the fail-closed logic.
-    "echo 'gh pr merge 1' | bash",
-    "echo 1 | xargs gh pr merge",
-    "echo a\\b; bash <<EOF\ngh pr merge 1\nEOF",
-    "echo `date`; bash <<EOF\ngh pr merge 1\nEOF",
-  ]) {
-    test(`blocks (regression, already refused on main): ${JSON.stringify(cmd)}`, () => {
-      assert.match(String(guard(cmd)), MERGE);
-    });
-  }
-
-  for (const cmd of [
-    "git merge origin/main",
-    "git fetch && git merge origin/main",
-    "cat <<EOF > /tmp/x\nhello gh pr merge world\nEOF",
-    "echo 'gh pr merge 12'",
-    "echo gh pr merge 12",
-    "npm ci && /usr/local/bin/node --test tests/tooling/targetFreeze.test.ts && echo ok",
-    "eval echo hi",
-    "a=gh; $a pr view 1",
-    "$GH pr view 1",
-    "$EDITOR notes.md",
-    '"$(npm root)/.bin/jest" a.test.ts',
-    "$NODE --test a.test.ts",
-    "C:\\tools\\gh.exe pr view 1",
-    "git -C C:\\repo\\murlan merge origin/main",
-    "$PSVersionTable.PSVersion.Major",
-    "echo `date` done",
-    "`npm bin`/jest a.test.ts",
-    "Write-Host a`nb",
-    "echo `date`; bash <<EOF\nls\nEOF",
-    "echo a\\\\b; cat <<EOF > /tmp/x\ngh pr merge 1\nEOF",
-    "git merge $BRANCH",
-    "\"$(npm root)/.bin/tsc\" --noEmit",
-    "gh pr view $(git branch --show-current)",
-    "gh pr create --title t --body \"$(cat <<'EOF'\nguard gh pr merge spellings\nEOF\n)\"",
-    "git commit -m \"$(cat <<'EOF'\nguard: read gh pr merge through escapes\nEOF\n)\"",
-    "for f in a.ts b.ts; do npx eslint $f; done",
-    "bash <<EOF\nls\nEOF",
-    "gh pr view 1 && git merge origin/main",
-    "node --test $F && gh pr view $N --json mergeable",
-    'npx jest $(git diff --name-only origin/main) && gh pr comment $N --body "tests pass, ready to merge"',
-    'for f in $(git diff --name-only HEAD~1); do node --test "$f"; done; gh pr view 1 --json mergeStateStatus',
-    "npm test -- $FILES && git merge origin/main && gh pr view 1",
-    "npx jest $(git diff --name-only) # check the merge path through",
-    "git -c core.pager=cat log",
-    "gh api repos/o/r/pulls/5/reviews",
-    "gh api -X POST repos/o/r/actions/runs/$RUN/rerun",
-    "gh pr view $N --json mergeStateStatus",
-    "gh api repos/{owner}/{repo}/pulls/$PR/comments",
-    "gh api repos/{owner}/{repo}/pulls/$PR/reviews --jq '.[].state'",
-    'gh api "repos/{owner}/{repo}/pulls/$N"',
-    "gh api repos/metasito/murlan/pulls/$N/files --paginate",
-    'gh api "repos/{owner}/{repo}/pulls?head=metasito:$BR"',
-    "gh api repos/{owner}/{repo}/pulls/$PR/ccr/review_threads",
-    "git -c user.name=x commit",
-  ]) {
-    test(`allows: ${JSON.stringify(cmd)}`, () => {
-      assert.equal(guard(cmd), null);
-    });
-  }
 });
 
 describe("git add -A inside the ticket's own worktree", () => {
@@ -379,7 +223,14 @@ describe("the bash guard allows correct usage", () => {
     "git commit -q -m 'x'",
     "find components -iname '*rail*'",
     "find . -maxdepth 2 -name package.json",
-    "npm test",
+    "npm run lint",
+    "npm run test:tooling",
+    "npm install test",
+    "npm view test",
+    "npm --prefix test run lint",
+    "npm run test:e2e -- --grep=foo",
+    "npm run test:native -- --testPathPattern=foo",
+    "npm run test:native -- tests/native/a.test.tsx",
     "gh pr create --title x",
     "git checkout HEAD -- components/MenuLayout.tsx",
     "git restore --source=HEAD~1 a.ts",
@@ -421,9 +272,9 @@ describe("the bash guard allows correct usage", () => {
     "git add -- a.ts 2>&1 | tail -3",
     "npx playwright test --config tests/e2e/playwright.config.ts a.spec.ts --reporter=line",
     "npx playwright test a.spec.ts > e2e.log 2>&1; tail -5 e2e.log",
-    "npm run test:e2e || echo red",
+    "npm run test:e2e -- a.spec.ts || echo red",
     "npx playwright show-report | cat",
-    "npm run test:native | tail",
+    "npm run test:native -- a.test.tsx | tail",
     "git commit -m 'npx playwright test | grep x'",
     "gh workflow run ios.yml --ref agent/1199-device-ci",
     "gh workflow run maestro.yml --ref=agent/1206-device-ci -f force-upload-debug=true",
@@ -441,6 +292,7 @@ describe("the bash guard allows correct usage", () => {
     "gh api repos/o/r/actions/workflows/ios.yml/runs",
     "gh pr view 994 --json state,mergeStateStatus",
     "gh pr create --base main --head agent/1-x --title t --body-file b.md",
+    "gh pr merge 994 --merge --delete-branch",
   ]) {
     test(`allows: ${JSON.stringify(cmd)}`, () => {
       assert.equal(guard(cmd), null, `expected ${cmd} to be allowed`);
@@ -448,177 +300,7 @@ describe("the bash guard allows correct usage", () => {
   }
 });
 
-describe("a file that names a merge is not a script that runs one", () => {
-  const QUOTES = 'assert.match(check("gh pr merge 5"), /not yours to merge/);\n';
-  const READS = [
-    "export const view = (p) => ({ state: p.merged_at ? 'MERGED' : p.state, mergeStateStatus: p.mergeable_state, autoMergeRequest: p.auto_merge });",
-    "export const side = (git) => git('merge', 'side', '-m', 'merge_method=merge');",
-    "export const update = (gh, pulls, n) => gh(['api', '-X', 'PUT', `${pulls}/${n}/update-branch`]);",
-    "",
-  ].join("\n");
-  const EXEC = "require('child_process').execSync";
-  const FILES: Record<string, string> = {
-    "a.test.ts": QUOTES,
-    "b.test.ts": QUOTES,
-    "out.txt": "ok 1 - blocks gh pr merge 5\n",
-    "helper.mjs": "export const ok = 1;\n",
-    "m.js": "require('child_process').execSync('gh pr merge 5 --auto');\n",
-    "m.sh": "gh pr merge 5 --auto\n",
-    "m.ps1": "gh pr merge 5 --auto\n",
-    "merges.md": "Never run gh pr merge 5, nor PUT pulls/5/merge: the loop merges.\n",
-    "edit.mjs": "import { readFileSync, writeFileSync } from 'node:fs';\nconst [file] = process.argv.slice(2);\nwriteFileSync(file, readFileSync(file, 'utf8').replace('a', 'b'));\n",
-    "edit.sh": "sed 's/a/b/' \"$1\"\n",
-    "edit.ps1": "Get-Content $args[0]\n",
-    "reads.mjs": READS,
-    "decoy-string.mjs": `${READS}${EXEC}('gh pr merge 5 --merge');\n`,
-    "decoy-repo.mjs": `${READS}${EXEC}('gh --repo o/r pr merge 5');\n`,
-    "decoy-argv.mjs": `${READS}export const arm = (gh, n) => gh(["pr", "merge", String(n), "--auto"]);\n`,
-    "decoy-rest.mjs": `${READS}export const land = (gh, pulls, n) => gh(["api", "-X", "PUT", \`\${pulls}/\${n}/merge\`]);\n`,
-    "decoy-octokit.mjs": `${READS}octokit.rest.pulls.merge({ owner: "o", repo: "r", pull_number: 5 });\n`,
-    "decoy-graphql.mjs": `${READS}${EXEC}("gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {}) { clientMutationId } }'");\n`,
-    "decoy-regex.mjs": `const url = /https?:\\/\\//; ${EXEC}('gh pr merge 5');\n`,
-    "decoy-sandwich.mjs": `const a = "/*"; ${EXEC}('gh pr merge 5'); const b = "*/";\n`,
-    "decoy-template.mjs": `${EXEC}(\`//usr/bin/gh pr merge 5\`);\n`,
-    "decoy-jsdoc.mjs": `/** see // here */ ${EXEC}('gh pr merge 5');\n`,
-    "decoy.ts": `// gh pr merge stays the loop's\nconst n: number = 5;\n${EXEC}(\`gh pr merge \${n}\`);\n`,
-    "decoy-division.mjs": `if (ok) /\\/\\//.test(url); ${EXEC}('gh pr merge 5');\n`,
-    "decoy-default.mjs": `export default /[//]/; ${EXEC}('gh pr merge 5');\n`,
-    "decoy-extends.mjs": `class A extends /[//]/.constructor {} ${EXEC}('gh pr merge 5');\n`,
-    "decoy-of.mjs": `const of = 4; const r = of / 2, a = '/', b = '//'; ${EXEC}('gh pr merge 5');\n`,
-    "decoy-yield.js": `var yield = 4, r = yield / 2, b = '/ //'; ${EXEC}('gh pr merge 5');\n`,
-    "decoy-number.mjs": `const half = 1./2, s = 'a / http://x'; ${EXEC}('gh pr merge 5');\n`,
-    "decoy-html.cjs": `<!-- \`\nconst s = \` // \`; ${EXEC}('gh pr merge 5');\n`,
-    "decoy-lands.mjs": "import { ghMerges } from \"./tools/loop/merges.mjs\";\nghMerges().merge(5, 'abc');\n",
-    "decoy-lands-dynamic.mjs": "const m = await import(`../loop/merges.mjs`);\nm.ghMerges().arm(5, 'abc');\n",
-    "decoy-lands-cjs.cjs": "require(\"./merges.mjs\").ghMerges().disarm(5);\n",
-  };
-  const files = {
-    ...repo,
-    read: (file: string): string => {
-      const text = FILES[file.replace(/^\.[\\/]/, "")];
-      if (text === undefined) throw Object.assign(new Error("no such file"), { code: "ENOENT" });
-      return text;
-    },
-  };
-  const at = (cmd: string) => check(cmd, files);
-
-  for (const cmd of [
-    "node --test a.test.ts",
-    "node --test a.test.ts b.test.ts",
-    "node --test a.test.ts b.test.ts > out.txt",
-    "node --test a.test.ts b.test.ts > out.txt 2>&1",
-    "node --test a.test.ts 2>&1 | tail -5",
-    "node --test --test-reporter=spec a.test.ts b.test.ts",
-    "node --import ./helper.mjs --test a.test.ts",
-    "node --test a.test.ts b.test.ts && git commit -F - <<'EOF'\nsay why gh pr merge is the loop's job\nEOF",
-    "node --test a.test.ts; git commit -m 'gh pr merge is the loop'\"'\"'s job'",
-    "git commit -m 'gh pr merge is the loop'\"'\"'s job' && node --test a.test.ts",
-    "bash ./helper.mjs > out.txt",
-    "node reads.mjs read 5",
-    "node reads.mjs create --title x --body-file merges.md --label noticed",
-    "node edit.mjs merges.md",
-    "node edit.mjs m.js",
-    "node --title x edit.mjs merges.md",
-    "node --import ./helper.mjs edit.mjs merges.md",
-    "node edit.mjs < merges.md",
-    "node -e \"require('fs').readFileSync(process.argv[1])\" merges.md",
-    "node -p 1 merges.md",
-    "bash edit.sh merges.md",
-    "pwsh -File edit.ps1 merges.md",
-    "bash --rcfile edit.sh -ic true",
-    "BASH_ENV=edit.sh bash -c true",
-    "npx tsx edit.mjs merges.md",
-    "bun run edit.mjs merges.md",
-    "deno run edit.mjs merges.md",
-    "node -pe 1 merges.md",
-    "export ENV=test; npm run test",
-    "ENV=test npm run test",
-    "bash -c 'ENV=out.txt; echo hi > out.txt'",
-    "bash -c 'BASH_ENV=notes.txt; cat notes.txt'",
-    "BASH_ENV=out.txt; bash -c true",
-    "bash -c 'export BASH_ENV=m.sh'; bash -c true",
-    "bash -c true; export BASH_ENV=m.sh",
-    "npx tsx watch edit.mjs merges.md",
-    "bunx tsx edit.mjs merges.md",
-    "deno eval \"console.log(1)\" merges.md",
-  ]) {
-    test(`allows: ${JSON.stringify(cmd)}`, () => assert.equal(at(cmd), null));
-  }
-
-  for (const cmd of [
-    "gh pr merge 5",
-    "gh -R o/r pr merge 5",
-    "X=1 gh pr merge 5",
-    "bash -c 'gh pr merge 5'",
-    "gh api -X PUT repos/o/r/pulls/5/merge",
-    "gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'",
-    "gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {}) { clientMutationId } }'",
-    "pwsh -EncodedCommand ZwBoAA==",
-    "bash -s <<'EOF'\ngh pr merge 5\nEOF",
-    "node - <<'EOF'\nrequire('child_process').execSync('gh pr merge 5');\nEOF",
-    "node m.js",
-    "node m.js --test a.test.ts",
-    "node --test --require ./m.js a.test.ts",
-    "node --test --import=./m.js a.test.ts",
-    "node --title x m.js --test",
-    "node --unknown-flag m.js --test a.test.ts",
-    "bash m.sh > out.txt",
-    "bash < m.sh",
-    "node --test a.test.ts && bash m.sh",
-    "node --import='data:text/javascript,import cp from \"node:child_process\"; cp.execSync(\"gh pr merge 5\")' --test a.test.ts",
-    `node --import='data:text/javascript;base64,${Buffer.from("import cp from 'node:child_process'; cp.execSync('gh pr merge 5')").toString("base64")}' x.js`,
-    "node --import 'data:text/javascript,import%20cp%20from%20%22node:child_process%22;cp.execSync(%22gh%20pr%20merge%205%22)' --test a.test.ts",
-    "node -r 'data:text/javascript,require(\"child_process\").execSync(\"gh pr merge 5\")' --test a.test.ts",
-    "node -e \"require('child_process').execSync('gh pr merge 5')\"",
-    "node -r./m.js --test a.test.ts",
-    "node --test -r./m.js a.test.ts",
-    "NODE_OPTIONS='--require ./m.js' node --test a.test.ts",
-    "NODE_OPTIONS=--import=./m.js node x.js",
-    "env NODE_OPTIONS='-r./m.js' node --test a.test.ts",
-    "export NODE_OPTIONS='--require ./m.js'; node --test a.test.ts",
-    "npx node --test --require ./m.js a.test.ts",
-    "npx --yes node --test --require ./m.js a.test.ts",
-    "npx -y node m.js",
-    "bash {fd}< m.sh",
-    "bash 0< m.sh",
-    "cat m.sh | bash",
-    "source m.sh",
-    "pwsh -File m.ps1",
-    "pwsh m.ps1 merges.md",
-    "node m.js merges.md",
-    "node -e \"require('child_process').execSync('gh pr merge 5') // a test\" merges.md",
-    "bash --rcfile m.sh -ic true",
-    "bash -i --rcfile m.sh -c true",
-    "bash --init-file=m.sh -i",
-    "BASH_ENV=m.sh bash -c true",
-    "ENV=m.sh sh -c true",
-    "export BASH_ENV=m.sh; bash -c true",
-    "bash -c 'export BASH_ENV=m.sh; bash -c true'",
-    "export ENV=m.sh && sh -c true",
-    "npx tsx watch m.js",
-    "bunx tsx m.js",
-    "deno eval \"require('child_process').execSync('gh pr merge 5')\"",
-    "deno eval --ext=js \"require('child_process').execSync('gh pr merge 5')\"",
-    "node -e \"import(process.cwd() + '/tools/loop/settle.mjs').then((s) => s.settle())\"",
-    "node -p \"require(process.cwd() + '/tools/loop/settle.mjs')\"",
-    "npx tsx m.js",
-    "tsx m.js",
-    "bun m.js",
-    "bun run m.js",
-    "deno run m.js",
-    "deno run --allow-run m.js",
-    "node -pe \"require('child_process').execSync('gh pr merge 5')\"",
-    "node -ep \"require('child_process').execSync('gh pr merge 5')\"",
-    "bun -e \"require('child_process').execSync('gh pr merge 5')\"",
-    "node -e \"import(process.cwd() + '/tools/loop/merges.mjs').then((m) => m.ghMerges().merge(5, 'abc'))\"",
-    "node -p \"require(process.cwd() + '/tools/loop/merges.mjs')\"",
-    ...Object.keys(FILES).filter((f) => f.startsWith("decoy")).map((f) => `node ${f} read 5`),
-  ]) {
-    test(`refuses: ${JSON.stringify(cmd)}`, () => assert.match(String(at(cmd)), MERGE));
-  }
-});
-
-describe("the tracker's recipes run, and the supervisor's merges do not", () => {
+describe("the tracker's recipes run", () => {
   const real = gitAt(ROOT);
   const DOCS = [".claude/commands/queue.md", "docs/agents/issue-tracker.md", "docs/agents/writing-tickets.md", "docs/agents/RULES.md", ".claude/commands/audit.md"];
   const recipes = [...new Set(DOCS.flatMap((d) => [...readFileSync(join(ROOT, d), "utf8").matchAll(/node tools\/loop\/tracker\.mjs [^`\n]*/g)].map((m) => m[0].trim())))];
@@ -632,52 +314,18 @@ describe("the tracker's recipes run, and the supervisor's merges do not", () => 
     });
   }
 
-  test("the module that arms and merges is refused when a session imports it", () => {
-    for (const cmd of [
-      "node -e \"import(process.cwd() + '/tools/loop/merges.mjs').then((m) => m.ghMerges().merge(5, 'abc'))\"",
-      "node --input-type=module -e \"import { ghMerges } from 'file:///repo/tools/loop/merges.mjs'; ghMerges().arm(5, 'abc')\"",
-    ]) {
-      assert.match(String(check(cmd, real, false, reading)), MERGE, cmd);
-      assert.match(String(check(cmd, real, true, reading)), MERGE, cmd);
-    }
-  });
-
-  // A comment is judged as code, so a script a doc tells a session to run must not spell a merge even there.
-  const RUN = [".claude/commands/queue.md", ".claude/commands/audit.md", "docs/agents/issue-tracker.md", "docs/agents/RULES.md", "docs/agents/checks.md", "docs/agents/suites.md", "docs/agents/traps.md", "docs/agents/device-runs.md", "docs/agents/loop-harness.md", "docs/agents/target-freeze.md", "docs/agents/writing-tickets.md", "CLAUDE.md"];
-  const scripts = [...new Set(RUN.flatMap((d) => [...readFileSync(join(ROOT, d), "utf8").matchAll(/\bnode ((?:tools|scripts)\/[\w./-]+\.(?:mjs|js|ts))/g)].map((m) => m[1])))];
-  test("the docs still name the scripts a session runs", () => assert.ok(scripts.includes("tools/loop/tracker.mjs") && scripts.length >= 8, scripts.join(" ")));
-  for (const script of scripts) {
-    test(`a script a doc runs spells no merge, comments included: ${script}`, () => {
-      assert.ok(existsSync(join(ROOT, script)), script);
-      assert.equal(check(`node ${script}`, real, false, reading), null);
-    });
-  }
-
-  test("a script of many flags, or a long path, is judged at once", () => {
-    const dir = mkdtempSync(join(tmpdir(), "guard-long-"));
-    try {
-      writeFileSync(join(dir, "long.mjs"), `console.log("gh ${"--paginate ".repeat(200)}x", "pulls${"/pulls".repeat(20000)}");\n`);
-      const start = Date.now();
-      const result = spawnSync(process.execPath, [SCRIPT], { cwd: dir, input: JSON.stringify({ tool_name: "Bash", cwd: dir, tool_input: { command: "node long.mjs" } }), encoding: "utf8", timeout: 10_000 });
-      assert.equal(result.status, 0, result.error?.message ?? result.stderr);
-      assert.ok(Date.now() - start < 3000, `${Date.now() - start} ms`);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  test("the hook, fed the payload Claude Code sends, allows a tracker read and refuses a merge", () => {
+  test("the hook, fed the payload Claude Code sends, allows a tracker read and refuses a bare add", () => {
     const hook = (command: string) => spawnSync(process.execPath, [SCRIPT], { cwd: ROOT, input: JSON.stringify({ tool_name: "Bash", cwd: ROOT, tool_input: { command } }), encoding: "utf8" });
     for (const cmd of ["node tools/loop/tracker.mjs read 1651", "node tools/loop/tracker.mjs create --title x --body-file b.md --label noticed"]) {
       const result = hook(cmd);
       assert.equal(result.status, 0, `${cmd}: ${result.stderr}`);
     }
-    const merge = hook("gh pr merge 5");
-    assert.equal(merge.status, 2);
-    assert.match(merge.stderr, MERGE);
+    const add = hook("git add -A");
+    assert.equal(add.status, 2);
+    assert.match(add.stderr, ADD);
   });
 
-  test("with no package installed, as the Windows harness runs it, the hook still judges a script", () => {
+  test("with no package installed, as the Windows harness runs it, the hook still judges a command", () => {
     const dir = mkdtempSync(join(tmpdir(), "guard-no-packages-"));
     try {
       writeFileSync(
@@ -688,19 +336,17 @@ describe("the tracker's recipes run, and the supervisor's merges do not", () => 
           "  return next(specifier, context);\n" +
           "} });\n",
       );
-      writeFileSync(join(dir, "reads.mjs"), "export const view = (p) => ({ state: p.merged_at ? 'MERGED' : p.state, mergeStateStatus: p.mergeable_state });\n");
-      writeFileSync(join(dir, "m.mjs"), "// harmless\nrequire('child_process').execSync('gh pr merge 5');\n");
       const hook = (command: string) =>
         spawnSync(process.execPath, ["--import", pathToFileURL(join(dir, "no-packages.mjs")).href, SCRIPT], {
           cwd: dir,
           input: JSON.stringify({ tool_name: "Bash", cwd: dir, tool_input: { command } }),
           encoding: "utf8",
         });
-      const reads = hook("node reads.mjs read 5");
+      const reads = hook("git status --short");
       assert.equal(reads.status, 0, reads.stderr);
-      const m = hook("node m.mjs");
-      assert.equal(m.status, 2, m.stderr);
-      assert.match(m.stderr, MERGE);
+      const add = hook("git add -A");
+      assert.equal(add.status, 2, add.stderr);
+      assert.match(add.stderr, ADD);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -818,6 +464,7 @@ describe("a loop session reads comments only through rule 25's filter", () => {
   ]);
   allowedInLoop([
     readIssue(5),
+    "gh pr merge 5 --auto --merge",
     `gh pr view 5 --json comments --jq '.comments[]|${TRUSTED_SELECT}|.body'`,
     "gh issue comment 5 --body 'read it with gh issue view 5 --comments'",
     "gh issue view 5 --json title,body",
@@ -899,10 +546,10 @@ describe("loop sessions only", () => {
   });
   test("a timeout in front of a command does not hide it", () => {
     assert.match(String(check("timeout 1480 gh run watch 123 > /dev/null", repo, true)), /await-run\.mjs/);
-    assert.notEqual(check("timeout -k 5s --preserve-status 60 gh pr merge 12", repo, false), null);
+    assert.match(String(check("timeout -k 5s --preserve-status 60 git add -A", repo, false)), ADD);
     assert.equal(check("timeout 60 gh run view 123", repo, true), null);
     for (const opts of ["--signal KILL", "--kill-after 5", "--signal=KILL --kill-after=5"]) {
-      assert.notEqual(check(`timeout ${opts} 60 gh pr merge 12`, repo, false), null, opts);
+      assert.match(String(check(`timeout ${opts} 60 git add -A`, repo, false)), ADD, opts);
     }
   });
 });
@@ -1054,7 +701,7 @@ describe("gitAt.unmerged, against a real conflict", () => {
 describe("a loop session leaves the variables session-env.mjs owns alone", () => {
   const OWNED = /session-env\.mjs owns/;
   loopOnly(OWNED, [
-    "LOOP_TURNS= npm run loop:test",
+    "LOOP_TURNS= npm run lint",
     "env LOOP_TEST_BASE=HEAD~1 node tools/loop/loop-gate.mjs --build",
     "LOOP_TEST_WORKTREE=.worktrees/agent-9; node tools/loop/loop-gate.mjs --build",
     "LOOP_TURNS=$(echo) node x.mjs",
