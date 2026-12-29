@@ -70,6 +70,8 @@ export function judge({ sha, pr, checks, run }) {
   // Jobs that wait on others have no check yet, so every check reported can be green mid-run.
   if (run.status !== "completed" || running) return { code: 3, lines: [...lines, "CI is still going."], failed };
   if (run.conclusion !== "success") return { code: 1, lines: [...lines, `CI concluded ${run.conclusion}.`], failed };
+  // Posted after CI gate: a pull request merged on the gate alone is never judged.
+  if (pr?.state === "open" && !newest.has(TEST_VERDICT)) return { code: 3, lines: [...lines, `${TEST_VERDICT} has not posted yet.`], failed };
   return { code: 0, lines: [...lines, "CI is green."], failed };
 }
 
