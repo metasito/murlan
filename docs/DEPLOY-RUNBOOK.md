@@ -105,10 +105,15 @@ The same shape on the wire and in stored documents:
 - **Version fields gate, they do not translate.** `PROTOCOL_VERSION` bumps on any wire
   change; `MIN_PROTOCOL_VERSION` rises only to turn away bundles a change actually
   breaks, and the handshake refuses them with `CLIENT_OUTDATED` so the player updates
-  instead of desyncing. Stored documents carry their own stamp
-  (`GAME_SCHEMA_VERSION`): a row at another version is refused whole, a newer one
-  kept for the revision that wrote it — no reader ever guesses an old shape into the
-  new one.
+  instead of desyncing.
+- **A release never ends a match** (ADR-0032). A stored match carries
+  `GAME_SCHEMA_VERSION`: an older row is upgraded one step at a time
+  (`ENVELOPE_UPGRADES`, `shared/persistedEnvelope.ts`) before it is parsed, a row below
+  the oldest step is discarded, and a newer one is kept for the build that wrote it.
+  Adding a step is what bumps the version.
+- **Instances of two adjacent releases talk to each other** during a release. Their
+  messages (`server/game/instanceMessages.ts`) only gain optional fields and new kinds;
+  `INSTANCE_PROTOCOL_VERSION` records that the change was judged against that.
 - **Negotiate at the edge, once.** The handshake's protocol version (and a client's
   app version on HTTP) is where capability is settled; handlers then speak one shape,
   not per-client branches scattered through game logic.
@@ -295,8 +300,8 @@ until they reset.
 with a 404, which leaves an installed worker in place. Set `WEB_SERVICE_WORKER=off`, restart, and leave it for
 as long as most players take to come back, then roll back (§ The service worker).
 
-**Rolling back past an envelope version bump: drain first.** Only the current
-`GAME_SCHEMA_VERSION` (`shared/persistedEnvelope.ts`) is restored. An older build refuses
+**Rolling back past an envelope version bump: drain first.** A newer build upgrades older
+rows (`ENVELOPE_UPGRADES`, `shared/persistedEnvelope.ts`), never the reverse. An older build refuses
 newer rows and leaves them untouched: not lost, but frozen — unreachable, pending results
 unsettled. So drain first: stop new tables on the newer build, let its live tables finish
 under it (a row stays at its version until the table ends), and confirm none remain above

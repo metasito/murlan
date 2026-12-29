@@ -275,6 +275,23 @@ describe("rows the restore path refuses", () => {
     return result.ok ? "" : result.reason;
   }
 
+  test("an older row the chain reaches goes through every step from its version, then the parse", () => {
+    const row = pack();
+    const { joinCode, ...old } = row;
+    const steps = [
+      (r: Record<string, unknown>) => ({ ...r, code: r.code ?? "from-18" }),
+      (r: Record<string, unknown>) => ({ ...r, joinCode: r.code }),
+    ];
+    const restored = unpackPersistedState(old, steps);
+    assert.equal(restored.ok && restored.joinCode, "from-18");
+    const half = unpackPersistedState({ ...old, schemaVersion: GAME_SCHEMA_VERSION + 1, code: "from-19" }, steps);
+    assert.equal(half.ok && half.joinCode, "from-19");
+    assert.deepEqual(unpackPersistedState(old, [() => { throw new Error("x"); }]), {
+      ok: false,
+      reason: "schema version 18 could not be upgraded",
+    });
+  });
+
   test("a row below this version", () => {
     assert.match(refusal({ ...pack(), schemaVersion: GAME_SCHEMA_VERSION - 1 }), /schema version 17/);
   });

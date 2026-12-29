@@ -79,7 +79,7 @@ Schema and wire changes are expand, then migrate, then contract, in separate rel
 | Guard | Stops |
 | --- | --- |
 | CI runs the previous release's image beside the candidate on one Postgres and Valkey, plays, stops the old one, and requires the match to continue | a change between instances, to stored matches or to the schema that breaks the overlap |
-| The candidate reads the live `GAME_SCHEMA_VERSION` | matches discarded at hand-off: today an older row is **deleted** (`server/game/tableLifecycle.ts`) |
+| The candidate reads the live `GAME_SCHEMA_VERSION` | matches discarded at hand-off: a row older than the upgrade chain is **deleted** (`server/game/tableLifecycle.ts`) |
 | `MIN_PROTOCOL_VERSION` is at most the oldest supported store build's, kept in a committed file | locking out installed apps |
 
 ## Backups and recovery
@@ -101,7 +101,7 @@ metrics server until something needs it.
 
 ## Build order
 
-1. **Code, before any server:** read the previous stored-match version; migration files; image
+1. **Code, before any server:** migration files; image
    labels and a real commit in `/api/admin/version`; the two-version CI test.
 2. **Server:** setup script, Coolify resources, tunnel, Tailscale, backups.
 3. **Release workflow** and its guards; `proxyHops` 2.

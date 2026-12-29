@@ -6,6 +6,7 @@ import { roomStore } from "../../server/store/roomStore.ts";
 import { renumbering, settleRelease, startRefusal } from "../../server/game/seatAllocation.ts";
 import {
   GAME_SCHEMA_VERSION,
+  OLDEST_GAME_SCHEMA_VERSION,
   packPendingResult,
   readPersistedPlayerMap,
   type PendingResult,
@@ -57,7 +58,8 @@ export function useMemoryTableStores(t: TestContext, seed: MemoryTableSeed = {})
         pendingResults?: unknown[];
       };
       const version = row?.schemaVersion;
-      const supported = version === GAME_SCHEMA_VERSION;
+      const supported =
+        typeof version === "number" && version >= OLDEST_GAME_SCHEMA_VERSION && version <= GAME_SCHEMA_VERSION;
       const matchOver = row?.match?.matchOver === true;
       const pending = (row?.pendingResults?.length ?? 0) > 0;
       return supported && (!matchOver || pending)

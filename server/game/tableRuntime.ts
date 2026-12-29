@@ -8,7 +8,8 @@ import type { activeGameStore, TableRoomPort } from "../store/activeGameStore.ts
 import type { Outcome } from "../shared/refusal.ts";
 import type { TableActionDraft } from "./tableActions.ts";
 import type { RoundOverWriters } from "./roundOver.ts";
-import type { InstanceHandler, InstanceMessage } from "../store/instanceInbox.ts";
+import type { InstanceHandler } from "../store/instanceInbox.ts";
+import type { PeerMessage } from "./instanceMessages.ts";
 import { applyOrForward, registerTableRouting } from "./tableRouter.ts";
 import { reopenOwnership } from "./gameOwnership.ts";
 import { disposeGame, stopTables } from "./gamePersistence.ts";
@@ -70,9 +71,9 @@ export interface Peers {
    * Rejects at once while the store is down. Resolves for an instance that is gone: its inbox
    * takes the message and nobody reads it.
    */
-  send(to: string, message: InstanceMessage): Promise<void>;
+  send(to: string, message: PeerMessage): Promise<void>;
   /** `send` to an instance whose inbox is still kept; false for one that is gone. Rejects while the store is down. */
-  offer(to: string, message: InstanceMessage): Promise<boolean>;
+  offer(to: string, message: PeerMessage): Promise<boolean>;
   /** The other instances alive now; rejects when that cannot be read. */
   live(): Promise<string[]>;
   /** A handler that awaits holds up every later message to this instance. */

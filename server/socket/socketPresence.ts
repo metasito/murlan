@@ -34,6 +34,7 @@ import { forgetPresence, onPresenceLost, onPresenceRestored, socialVersion, type
 import type { OnlineList } from "../../shared/protocol.ts";
 import { payload } from "../shared/payload.ts";
 import { OK, refuse } from "../shared/refusal.ts";
+import type { Eviction, InstanceBroadcasts } from "../game/instanceMessages.ts";
 
 const INVITE_REFUSAL_CODE = {
   NOT_FRIENDS: "NOT_FRIENDS",
@@ -290,13 +291,7 @@ export function evictRemoteSessions(io: SocketServer, userId: string, keep: Sock
   io.serverSideEmit(SESSION_EVICTION_EVENT, eviction);
 }
 
-const SESSION_EVICTION_EVENT = "murlan:evict-session";
-
-interface Eviction {
-  userId: string;
-  keepSocketId: string;
-  connectedAt: number;
-}
+const SESSION_EVICTION_EVENT = "murlan:evict-session" satisfies keyof InstanceBroadcasts;
 
 // Each instance stamps with its own clock, so two connections closer together than the skew between instances can still be misordered; a shared sequence fixes that if it is ever seen.
 export function evictOlderSessions(io: SocketServer, { userId, keepSocketId, connectedAt }: Eviction) {

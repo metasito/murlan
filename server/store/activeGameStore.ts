@@ -5,6 +5,7 @@ import { now } from "../http/clock.ts";
 import type { roomStore } from "./roomStore.ts";
 import {
   GAME_SCHEMA_VERSION,
+  OLDEST_GAME_SCHEMA_VERSION,
   packPendingResult,
   type PendingResult,
   type PersistedEnvelope,
@@ -134,7 +135,7 @@ export const activeGameStore = {
         and(
           // A CASE, because Postgres may evaluate an AND's operands in either order.
           sql`case when jsonb_typeof(${version}) = 'number'
-            then (${version})::numeric = ${GAME_SCHEMA_VERSION}
+            then (${version})::numeric between ${OLDEST_GAME_SCHEMA_VERSION} and ${GAME_SCHEMA_VERSION}
             else false end`,
           sql`(not ${matchOver} or not ${activeGameSettled})`
         )

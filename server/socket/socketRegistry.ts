@@ -16,6 +16,7 @@ import { announceRoomChanged, handleSeatRelease } from "./socketTable.ts";
 import { payload } from "../shared/payload.ts";
 import { track } from "../shared/inFlight.ts";
 import { storePresence } from "./socketOutbox.ts";
+import type { InstanceBroadcasts, Revocation } from "../game/instanceMessages.ts";
 
 let _rt: TableRuntime | null = null;
 
@@ -80,14 +81,7 @@ interface Revoked {
   exceptSid?: string;
 }
 
-interface Revocation {
-  userId: string;
-  at: number;
-  only?: string;
-  except?: string;
-}
-
-const REVOKE_EVENT = "murlan:revoke-sockets";
+const REVOKE_EVENT = "murlan:revoke-sockets" satisfies keyof InstanceBroadcasts;
 
 const sidDigest = (sid: string) => createHash("sha256").update(sid).digest("base64url");
 

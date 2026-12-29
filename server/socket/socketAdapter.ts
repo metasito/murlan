@@ -4,6 +4,7 @@ import { now } from "../http/clock.ts";
 import { BLOCK_MS, instanceId, openRedis, redisKey, streamMaxLen, type RedisClient } from "../store/redis.ts";
 import { clusterMessages, noteStreamRead } from "../shared/metrics.ts";
 import { leavePresence, livePeers, type PresenceStore } from "../store/presence.ts";
+import type { InstanceBroadcasts } from "../game/instanceMessages.ts";
 
 type Liveness = Pick<PresenceStore, "livePeers"> & { leave(): void };
 
@@ -13,8 +14,8 @@ const HEARTBEAT_MS = 3_000;
 const FIRST_BEAT_POLL_MS = 100;
 /** How long a peer counts as alive after it was last heard, as the old heartbeat adapter's timeout. */
 const PEER_GRACE_MS = 10_000;
-const HEARTBEAT = "murlan:adapter-heartbeat";
-const LEAVING = "murlan:adapter-leaving";
+const HEARTBEAT = "murlan:adapter-heartbeat" satisfies keyof InstanceBroadcasts;
+const LEAVING = "murlan:adapter-leaving" satisfies keyof InstanceBroadcasts;
 /** Instances by the name their heartbeat carries, with the adapter uid it came from. */
 export class RoutingPeers {
   private readonly named = new Map<string, { uid: string; at: number }>();

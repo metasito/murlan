@@ -10,7 +10,8 @@ import { stateAcksMissed } from "../shared/metrics.ts";
 import { heldAudience, userRoom } from "../game/gameRoom.ts";
 import { stateAckTimeoutMs } from "../game/gameTimers.ts";
 import { instanceId } from "../store/redis.ts";
-import { onInstanceMessage, sendToInstance, type InstanceHandler, type InstanceMessage } from "../store/instanceInbox.ts";
+import { onInstanceMessage, sendToInstance, type InstanceHandler } from "../store/instanceInbox.ts";
+import type { PeerMessage } from "../game/instanceMessages.ts";
 import { instancesOf } from "../store/presence.ts";
 import { roomStore } from "../store/roomStore.ts";
 import { APP_QUERY_BOUND_MS } from "../store/pool.ts";
@@ -46,7 +47,7 @@ interface Slot {
 export interface DeliveryOptions {
   self?: string;
   locate?: (userIds: readonly string[]) => Promise<Map<string, string>>;
-  send?: (to: string, message: InstanceMessage) => Promise<void>;
+  send?: (to: string, message: PeerMessage) => Promise<void>;
   on?: (kind: string, handler: InstanceHandler) => void;
   seatsOf?: (roomId: string) => Promise<string[]>;
 }
@@ -241,6 +242,8 @@ export function deliveryOutbox(io: SocketServer, options: DeliveryOptions = {}):
         if (here.length > 0) emitHere(here, item.e, item.a);
         continue;
       }
+      // A newer peer's item kind: skipped, and the rest of the batch still arrives.
+      if (item.t !== "state") continue;
       const { u: userId, s: state } = item;
       offer(userId, {
         state,

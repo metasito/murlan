@@ -216,7 +216,7 @@ describe("an action for a table another instance owns", () => {
         self: "asker-instance",
         send: async (to, message) => {
           seen.push(message);
-          if (seen.length === 1) await peers.send!(to, { ...message, ask: "someone-else" });
+          if (seen.length === 1) await peers.send!(to, { ...message, ask: "someone-else" } as typeof message);
           await peers.send!(to, message);
         },
       },

@@ -132,16 +132,25 @@ function readPersistedSeats(stored: unknown): PersistedSeats {
   };
 }
 
+/** One step of the upgrade chain: a stored row at one version, as the next version writes it. */
+export type EnvelopeUpgrade = (row: Record<string, unknown>) => Record<string, unknown>;
+
 /**
- * Bumped whenever the persisted shape of a game changes, or how strictly it is
- * read. Only this version is restored: a row at any other version can hold
- * hands that no longer match the current rules — rehydrating it deals a
- * silently corrupt game instead of crashing, so it is rejected, not restored.
- * A newer row is rejected distinctly (`newer`), so the restore path keeps it
- * for the revision that wrote it instead of deleting it.
- * Held to the stored shape by tests/server/storedShapeVersions.test.ts.
+ * `ENVELOPE_UPGRADES[i]` lifts a row from `OLDEST_GAME_SCHEMA_VERSION + i` to the next version, on
+ * the stored form, before any parse (ADR-0032: a release never ends a match). Appending a step is
+ * what bumps the version; do it whenever the persisted shape changes, or how strictly it is read,
+ * and keep the old version's fixture (tests/server/storedShapeVersions.test.ts).
+ *
+ * The store's SQL reads `match`, `gameState.roundOver` and `pendingResults` from rows no step has
+ * touched, and a write keeps the row's own `pendingResults` (`activeGameStore.write`): a step may
+ * change those only so that both versions' entries still read.
  */
-export const GAME_SCHEMA_VERSION = 18;
+export const ENVELOPE_UPGRADES: readonly EnvelopeUpgrade[] = [];
+
+/** A row below this is discarded. */
+export const OLDEST_GAME_SCHEMA_VERSION = 18;
+
+export const GAME_SCHEMA_VERSION = OLDEST_GAME_SCHEMA_VERSION + ENVELOPE_UPGRADES.length;
 
 /** A row that does not say, or says it unreadably, counts for nothing. */
 const ladderTerms = z
@@ -239,8 +248,8 @@ export type StoredPendingResult = Omit<PendingResult, "moveLog"> & { moveLog: St
  * The stored `game_state` blob: everything about a live table except the room
  * id that keys it and the `updated_at` the sweep filters on.
  *
- * One versioned document rather than a column each, so a `GAME_SCHEMA_VERSION`
- * bump refuses a stale row whole — and adding a field costs no `db:push`.
+ * One versioned document rather than a column each, so a row is upgraded or
+ * refused whole — and adding a field costs no `db:push`.
  *
  * `gameState` is nested, not spread: `GameState` has its own `gameMode`, which
  * a flat envelope would have the match's overwrite.
@@ -526,20 +535,31 @@ export const persistedEnvelopeSchema = z.object({
 /**
  * Reads a stored blob back, or says why it cannot be. The version stamp is
  * checked before the parse — it answers "may this row be restored at all",
- * which a field schema cannot — and the schema's first complaint becomes the
+ * which a field schema cannot — an older row the chain reaches is upgraded,
+ * a newer one is left to the build that wrote it, and the schema's first complaint becomes the
  * reason; `gameState`'s is `parseGameState`'s. `match.playerMap` and `seats`
  * are filtered entry by entry rather than refused: a wholly malformed map
  * reads back as an empty one, which the caller's seat check turns into
  * UNAUTHORIZED.
  */
-export function unpackPersistedState(persisted: unknown): PersistedRestore {
-  if (!isPlainObject(persisted)) return { ok: false, reason: "not an object" };
-  const version = persisted.schemaVersion;
-  if (typeof version === "number" && version > GAME_SCHEMA_VERSION) {
+export function unpackPersistedState(
+  stored: unknown,
+  upgrades: readonly EnvelopeUpgrade[] = ENVELOPE_UPGRADES
+): PersistedRestore {
+  if (!isPlainObject(stored)) return { ok: false, reason: "not an object" };
+  const version = stored.schemaVersion;
+  const current = OLDEST_GAME_SCHEMA_VERSION + upgrades.length;
+  if (typeof version === "number" && version > current) {
     return { ok: false, newer: true, reason: `schema version ${version} is newer` };
   }
-  if (version !== GAME_SCHEMA_VERSION) {
-    return { ok: false, reason: `schema version ${String(persisted.schemaVersion)}` };
+  if (typeof version !== "number" || !Number.isInteger(version) || version < OLDEST_GAME_SCHEMA_VERSION) {
+    return { ok: false, reason: `schema version ${String(version)}` };
+  }
+  let persisted = stored;
+  try {
+    for (const upgrade of upgrades.slice(version - OLDEST_GAME_SCHEMA_VERSION)) persisted = upgrade(persisted);
+  } catch {
+    return { ok: false, reason: `schema version ${version} could not be upgraded` };
   }
   // Cards and replay moves are made whole first, so the schemas below stay
   // the one validation authority.
@@ -554,7 +574,7 @@ export function unpackPersistedState(persisted: unknown): PersistedRestore {
   }
   const gameState = parseGameState(parsed.data.gameState);
   if (!gameState.ok) return { ok: false, reason: gameState.reason };
-  const stored = persisted.pendingResults;
-  const unreadablePendingResults = Array.isArray(stored) ? stored.length - parsed.data.pendingResults.length : 0;
+  const pending = persisted.pendingResults;
+  const unreadablePendingResults = Array.isArray(pending) ? pending.length - parsed.data.pendingResults.length : 0;
   return { ok: true, ...parsed.data, gameState: gameState.state, unreadablePendingResults };
 }
