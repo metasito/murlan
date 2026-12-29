@@ -27,7 +27,7 @@ import { evenly } from "@/lib/evenly";
  * Native caps a key's words so they shrink to the box rather than split a word
  * over lines. The web already sizes them to fit (`keyLabelSize`), never breaks a
  * word of its own accord, and a cap there only re-rasterises them: line-clamp
- * brought subpixel fringing to Passa/Gioca and moved the frozen look.
+ * brought subpixel fringing to Passa/Gioca.
  */
 const keyLines = (lines: number): number | undefined => (Platform.OS === "web" ? undefined : lines);
 /** How much of its side a key shows under its box, `KeyFace`'s own. */

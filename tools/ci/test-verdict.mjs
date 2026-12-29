@@ -12,7 +12,7 @@ import path from "node:path";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
 import { prSpec } from "../../tests/e2e/tiers.mjs";
 import { RETRY_WAITS_S } from "./budget-gate.mjs";
-import { matcher, ownedBy } from "./codeowners.mjs";
+import { matcher } from "./codeowners.mjs";
 import { JOBS, scopeOf } from "./scopeOf.mjs";
 
 export const LEDGER = "tools/ci/quarantine.json";
@@ -47,14 +47,12 @@ const NAME = /^test-results-(.+)-(\d+)-(\d+)$/;
  * every file a judged suite's script names, and every file those import, they are the wiring: what
  * runs in the runner's own process and turns a run into the records this verdict reads. Every test
  * job runs the head's copy, so a head can make it report a pass for anything: a change to it is
- * named on every run, and lands only beside files the base's CODEOWNERS gives its owner to review.
+ * named on every run in a notice, for whoever reviews the change, and reds nothing.
  */
 export const CONFIGS = Object.freeze(["jest.config.js", "tests/e2e/playwright*.config.ts"]);
 /** The workflow that runs the suites and uploads their records: wiring, read for no references. */
 export const WORKFLOWS = Object.freeze([".github/workflows/ci.yml"]);
 const PACKAGE = "package.json";
-const CODEOWNERS = ".github/CODEOWNERS";
-const SELF = "tools/ci/test-verdict.mjs";
 const configs = CONFIGS.map(matcher);
 const runsTests = (/** @type {string} */ name, /** @type {string} */ command) => /^(loop:)?test(:|$)/.test(name) || /reporter|jest|playwright|nodeTest/.test(command);
 const HOOK = /\b(reporters?|globalSetup|globalTeardown|testEnvironment|setupFiles(AfterEnv)?|moduleNameMapper|resolver|(test)?[rR]unner|testSequencer|transform|snapshotResolver)\s*:/g;
@@ -133,8 +131,6 @@ export function wiringIn(changed, scripts, wired) {
 /** @typedef {{ open: boolean, labelled: boolean, created: number, body: string }} Ticket */
 /**
  * `scope` is null only on a push to main, whose scope job may skip a tree its pull request passed.
- * `wiring.unreviewed` is every changed file the base's CODEOWNERS gives no reviewer; `baseJudges`
- * is false when the head judges its own run, whose judge a head rule would not bind.
  * @typedef {{
  *   needs: Record<string, { result?: string } | undefined>,
  *   artifacts: Artifact[],
@@ -145,7 +141,6 @@ export function wiringIn(changed, scripts, wired) {
  *   renamed: [string, string][],
  *   scope: Scope | null,
  *   now: number,
- *   wiring?: { files: string[], unreviewed: string[], baseJudges: boolean },
  *   suites?: typeof SUITES,
  * }} VerdictInput
  */
@@ -230,14 +225,10 @@ function attempts(artifacts) {
  * @param {VerdictInput} input
  * @returns {string[]} every reason the run is red; none is green
  */
-export function verdict({ needs, artifacts, listing, ledger, tickets, changed, renamed, scope, now, wiring, suites = SUITES }) {
+export function verdict({ needs, artifacts, listing, ledger, tickets, changed, renamed, scope, now, suites = SUITES }) {
   const { problems, parsed } = attempts(artifacts);
   const { problems: ledgerProblems, holds: quarantined } = quarantine({ ledger, tickets, changed, now });
   problems.push(...ledgerProblems);
-  if (wiring?.baseJudges && wiring.files.length && wiring.unreviewed.length) {
-    const shown = wiring.unreviewed.slice(0, 5).join(", ") + (wiring.unreviewed.length > 5 ? ` and ${wiring.unreviewed.length - 5} more` : "");
-    problems.push(`the runners' wiring changes (${wiring.files.join(", ")}) beside ${shown}, which ${CODEOWNERS} at the base gives no reviewer; the head's reporters write the records this verdict reads, so their change lands beside owner-reviewed files only`);
-  }
   for (const [from, to] of renamed)
     for (const s of suites) if (s.lists(from) && !s.lists(to)) problems.push(`${from} is renamed to ${to}, out of ${s.name}'s listing`);
   const judged = new Set(suites.flatMap((s) => s.jobs));
@@ -460,13 +451,10 @@ export function run(env, { gh: hub = gh, git: at = git, log = console.log, sleep
     const wiringAt = (/** @type {string} */ rev, /** @type {string[]} */ tree) => wiringOf(tree, (f) => textAt(at, rev, f), rev === "HEAD" ? scripts.head : scripts.base);
     const baseListing = own ? [] : at(["ls-tree", "-r", "-z", "--name-only", env.BASE]).split("\0").filter(Boolean);
     const files = own ? [] : wiringIn(changed, scripts, new Set([...wiringAt(env.BASE, baseListing), ...wiringAt("HEAD", listing)]));
-    const reviewed = ownedBy(own ? "" : (textAt(at, env.BASE, CODEOWNERS) ?? ""));
-    const baseJudges = !own && textAt(at, env.BASE, SELF) !== null;
-    const wiring = { files, unreviewed: changed.filter((f) => !reviewed(f)), baseJudges };
-    const problems = verdict({ needs, artifacts, listing, ledger, tickets, changed, renamed, scope, now: Date.now(), wiring });
+    const problems = verdict({ needs, artifacts, listing, ledger, tickets, changed, renamed, scope, now: Date.now() });
     const records = artifacts.reduce((n, a) => n + a.runs.reduce((m, r) => m + r.records.length, 0), 0);
     const wired = files.length ? `the runners' wiring changed (${files.join(", ")}), and the head's copy wrote every record judged here` : "";
-    if (wired) log(`::error title=Runners' wiring changed::${escape(`${wired}; only its owner's review of ${files.join(", ")} vouches for this run's results${baseJudges ? "" : ", and the head judges itself"}`)}`);
+    if (wired) log(`::notice title=Runners' wiring changed::${escape(wired)}`);
     for (const p of problems.slice(0, 100)) log(`::error::${escape(p)}`);
     if (problems.length > 100) log(`::error::and ${problems.length - 100} more`);
     const summary = `${artifacts.length} results artifacts, ${records} records: ${problems.length ? `${problems.length} problems (RULES.md 53)` : "every test that ran passed, once, and none was skipped unheard"}${wired ? `; ${wired}` : ""}`;

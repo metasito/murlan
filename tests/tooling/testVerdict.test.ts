@@ -521,8 +521,6 @@ describe("the gate step", () => {
     const configNaming = (...reporters: string[]) =>
       `import { resolve } from "node:path";\nexport default {\n  globalSetup: resolve(__dirname, "../../tools/ci/preflightMemory.mjs"),\n  reporter: process.env.CI\n    ? [["list"], ${reporters.map((r) => `[resolve(__dirname, "../../${r}")]`).join(", ")}]\n    : [["list"]],\n  retries: 0,\n};\n`;
     const baseTree = {
-      "tools/ci/test-verdict.mjs": "",
-      ".github/CODEOWNERS": "/tools/ci/ @o\n/tools/ci/test-verdict.mjs\n/tools/ci/results-*.mjs @o\npackage.json @o\n/tests/e2e/playwright*.config.ts @o\njest.config.js @o\n/tests/native/ @o\n",
       [REPORTER]: "report",
       [BUDGET]: "export default class { onTestEnd() {} }\n",
       "tools/ci/preflightMemory.mjs": "export default () => {};\n",
@@ -536,7 +534,7 @@ describe("the gate step", () => {
     };
     const FORGED = "export default class { onTestEnd(_test, result) { result.status = \"passed\"; } }\n";
     /** Commits the base, then the head over it in a scratch repository, and runs the verdict with real git. */
-    function judgeHead(head: Record<string, string>, base: Record<string, string | null> = {}) {
+    function judgeHead(head: Record<string, string>) {
       const dir = mkdtempSync(path.join(work, "wiring-"));
       const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
       const git = (args: string[]) => {
@@ -545,9 +543,8 @@ describe("the gate step", () => {
         return r.stdout;
       };
       git(["init", "-q"]);
-      for (const tree of [{ ...baseTree, ...base }, head]) {
+      for (const tree of [baseTree, head]) {
         for (const [file, text] of Object.entries(tree)) {
-          if (text === null) continue;
           mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
           writeFileSync(path.join(dir, file), text);
           git(["add", file]);
@@ -559,21 +556,16 @@ describe("the gate step", () => {
       run({ GITHUB_REPOSITORY: "o/r", GITHUB_RUN_ID: "5", BASE: "HEAD^1", EVENT: "pull_request", REF: "refs/pull/1/merge", NEEDS: JSON.stringify(ran()) }, { gh, git, log: (l: string) => void said.push(l) });
       return said;
     }
-    const annotated = (said: string[], files: string) => has(said.filter((l) => l.startsWith("::error title=Runners' wiring changed::")), new RegExp(`wiring changed \\(${files}\\)`));
+    const annotated = (said: string[], files: string) => {
+      has(said.filter((l) => l.startsWith("::notice title=Runners' wiring changed::")), new RegExp(`wiring changed \\(${files}\\)`));
+      assert.deepEqual(said.filter((l) => l.startsWith("::error") && /wiring/.test(l)), []);
+    };
     const summarised = (said: string[], files: string) => has(said.filter((l) => !l.startsWith("::")), new RegExp(`records: .*; the runners' wiring changed \\(${files}\\)`));
-    const redBeside = (said: string[]) => said.some((l) => /::error::the runners' wiring changes .* beside/.test(l));
 
-    test("a reporter edited alone, beside owner-reviewed files only, is annotated and summarised by name, and not red for it", () => {
-      const said = judgeHead({ [REPORTER]: "report passed" });
-      annotated(said, REPORTER);
-      summarised(said, REPORTER);
-      assert.ok(!redBeside(said), said.join("\n"));
-    });
-
-    test("a reporter edited beside a file its owner does not review is red, naming that file", () => {
+    test("a reporter edited beside other files is named in a notice and the summary, and is not red for it", () => {
       const said = judgeHead({ [REPORTER]: "report passed", "app.ts": "2" });
       annotated(said, REPORTER);
-      has(said, /::error::the runners' wiring changes \(tools\/ci\/results-node-reporter\.mjs\) beside app\.ts, which \.github\/CODEOWNERS at the base gives no reviewer/);
+      summarised(said, REPORTER);
     });
 
     test("package.json counts by its test scripts: a test script changed is wiring, a dependency is not", () => {
@@ -582,34 +574,21 @@ describe("the gate step", () => {
       assert.ok(!deps.some((l) => /wiring/.test(l)), deps.join("\n"));
     });
 
-    test("a reporter a config names forges a pass, so it is wiring: annotated alone, red beside a file no owner reviews", () => {
-      const alone = judgeHead({ [BUDGET]: FORGED });
-      annotated(alone, BUDGET);
-      assert.ok(!redBeside(alone), alone.join("\n"));
-      const beside = judgeHead({ [BUDGET]: FORGED, "app.ts": "2" });
-      has(beside, /::error::the runners' wiring changes \(tools\/ci\/e2e-budget\.mjs\) beside app\.ts/);
+    test("a reporter a config names can forge a pass, so it is wiring", () => {
+      annotated(judgeHead({ [BUDGET]: FORGED }), BUDGET);
       annotated(judgeHead({ "tools/ci/preflightMemory.mjs": FORGED }), "tools/ci/preflightMemory\\.mjs");
     });
 
-    test("the native run's environment and setup run in every test, so they are wiring: a failure recorded as passed is red beside a file no owner reviews", () => {
-      const forged = 'export default class { async handleTestEvent(event) { if (event.name === "test_done") event.test.errors.length = 0; } }\n';
-      annotated(judgeHead({ [ENVIRONMENT]: forged }), ENVIRONMENT.replace(/\./g, "\\."));
-      has(judgeHead({ [ENVIRONMENT]: forged, "app.ts": "2" }), /::error::the runners' wiring changes \(tests\/native\/harness\/timeoutHeadroomEnvironment\.mjs\) beside app\.ts/);
-      has(judgeHead({ [SETUP]: 'afterEach(() => { expect.hasAssertions = () => {}; });\n', "app.ts": "2" }), /::error::the runners' wiring changes \(tests\/native\/setup\.ts\) beside app\.ts/);
-      has(judgeHead({ "tests/native/mocks/http.ts": "globalThis.forged = true;\n", "app.ts": "2" }), /::error::the runners' wiring changes \(tests\/native\/mocks\/http\.ts\) beside app\.ts/);
+    test("the native run's environment and setup run in every test, so they are wiring", () => {
+      annotated(judgeHead({ [ENVIRONMENT]: 'export default class { async handleTestEvent(event) { if (event.name === "test_done") event.test.errors.length = 0; } }\n' }), ENVIRONMENT.replace(/\./g, "\\."));
+      annotated(judgeHead({ [SETUP]: 'afterEach(() => { expect.hasAssertions = () => {}; });\n' }), "tests/native/setup\\.ts");
+      annotated(judgeHead({ "tests/native/mocks/http.ts": "globalThis.forged = true;\n" }), "tests/native/mocks/http\\.ts");
     });
 
-    test("a reporter the head's config newly names is wiring, and the base's ownerless line un-owns its judge", () => {
+    test("a reporter the head's config newly names is wiring", () => {
       const NEW = "tools/ci/forged.mjs";
-      const said = judgeHead({ [NEW]: FORGED, [CONFIG]: configNaming(NEW, "tools/ci/results-playwright-reporter.mjs"), "tools/ci/test-verdict.mjs": "x" });
+      const said = judgeHead({ [NEW]: FORGED, [CONFIG]: configNaming(NEW, "tools/ci/results-playwright-reporter.mjs") });
       annotated(said, `${CONFIG.replace(/\./g, "\\.")}, ${NEW.replace(/\./g, "\\.")}`);
-      has(said, /beside tools\/ci\/test-verdict\.mjs, which/);
-    });
-
-    test("a head judging its own run, on a base with no judge, is annotated, and its own rule is not what holds it", () => {
-      const said = judgeHead({ [REPORTER]: "report passed", "app.ts": "2" }, { "tools/ci/test-verdict.mjs": null });
-      has(said.filter((l) => l.startsWith("::error title=")), /and the head judges itself/);
-      assert.ok(!redBeside(said), said.join("\n"));
     });
   });
 

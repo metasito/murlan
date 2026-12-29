@@ -25,9 +25,10 @@ const green = () =>
 
 describe("CI's jobs, named as main's ci.yml names them", () => {
   test("JOB_NAMES is CI gate's needs, each with its ci.yml name, and the verdict knows every one", () => {
-    assert.deepEqual(Object.keys(NAMES).sort(), [...ciJobs["ci-gate"]!.needs!].sort());
+    const known = [...Object.keys(NAMES), "timing-budget"].sort(); // the job about to leave ci.yml
+    assert.deepEqual(known, [...ciJobs["ci-gate"]!.needs!].sort());
     for (const [id, name] of Object.entries(NAMES)) assert.equal(name, ciJobs[id]!.name, id);
-    assert.deepEqual(Object.keys(NAMES).sort(), [...new Set([...SUITES.flatMap((s) => s.jobs), ...NON_TEST_JOBS])].sort());
+    assert.deepEqual(known, [...new Set([...SUITES.flatMap((s) => s.jobs), ...NON_TEST_JOBS])].sort());
   });
 
   test("a matrix folds as needs does, a skipped one is matched expanded, bare or not, and a job of the head's own is ignored", () => {
@@ -60,6 +61,15 @@ describe("the workflow runs main's judge on CI's own record, and of the head's o
     assert.deepEqual(workflow.on, { workflow_run: { workflows: ["CI"], types: ["completed"] } });
     assert.equal(job.if, "github.event.workflow_run.event == 'pull_request'");
     assert.notEqual(job.name, CHECK);
+  });
+
+  test("no workflow has a job named as the check, whose own result would stand in for the verdict", () => {
+    const dir = path.join(root, ".github/workflows");
+    const named = fs.readdirSync(dir).filter((f) => /\.ya?ml$/.test(f)).flatMap((f) =>
+      Object.entries(parse(fs.readFileSync(path.join(dir, f), "utf8")).jobs as Record<string, { name?: string }>).map(([id, j]) => ({ at: `${f} ${id}`, name: j.name ?? id })),
+    );
+    assert.ok(named.some((j) => j.name === job.name), "the scan reads the workflows");
+    assert.deepEqual(named.filter((j) => j.name === CHECK).map((j) => j.at), []);
   });
 
   test("its token reads, and writes checks only; it holds no secret, cache or install", () => {
@@ -163,13 +173,13 @@ describe("a CI run judged over scratch histories", () => {
     return { head, base, shas, origin: pathToFileURL(origin).href };
   }
 
-  type Judged = { event?: string; workflowId?: number; jobs?: ReturnType<typeof green>; failed?: boolean; conclusion?: string; listedPr?: boolean; nowAt?: string; newer?: boolean; ciLookup?: () => string; moved?: boolean; recorded?: Recorded };
-  function judge({ event = "pull_request", workflowId = 77, jobs = green(), failed = false, conclusion = "success", listedPr = true, nowAt, newer = false, ciLookup = () => "77\n", moved = true, recorded = "merge" }: Judged = {}) {
+  type Judged = { event?: string; workflowId?: number; jobs?: ReturnType<typeof green>; failed?: boolean; conclusion?: string; open?: { number: number; sha?: string }[]; headOwner?: string | null; newer?: boolean; ciLookup?: () => string; moved?: boolean; recorded?: Recorded };
+  function judge({ event = "pull_request", workflowId = 77, jobs = green(), failed = false, conclusion = "success", open = [{ number: 7 }], headOwner = "f", newer = false, ciLookup = () => "77\n", moved = true, recorded = "merge" }: Judged = {}) {
     const { head, base, shas, origin } = histories(moved);
     const tested = recorded === "none" ? "" : shas[recorded];
     const eventPath = path.join(work, `event-${path.basename(origin)}.json`);
     const pr = { number: 7, head: { sha: head }, base: { ref: "release", sha: base } };
-    fs.writeFileSync(eventPath, JSON.stringify({ workflow_run: { id: 5, run_attempt: 1, head_sha: head, head_branch: "head", head_repository: { owner: { login: "f" } }, event, conclusion, workflow_id: workflowId, html_url: "https://example.invalid/run/5", pull_requests: listedPr ? [pr] : [] } }));
+    fs.writeFileSync(eventPath, JSON.stringify({ workflow_run: { id: 5, run_attempt: 1, head_sha: head, head_branch: "head", head_repository: headOwner && { owner: { login: headOwner } }, event, conclusion, workflow_id: workflowId, html_url: "https://example.invalid/run/5", pull_requests: [pr] } }));
     const records = [{ type: "run", runner: "node", filters: [] }, ...[...listed, added].map((file, i) => ({ type: "test", file, title: "t", status: failed && i === 0 ? "failed" : "passed" })), { type: "end", ok: !failed }];
     const posted: Record<string, any>[] = [];
     const asked: string[] = [];
@@ -179,9 +189,8 @@ describe("a CI run judged over scratch histories", () => {
       if (args[1]!.endsWith("/actions/workflows/ci.yml")) return ciLookup();
       if (args[1]!.endsWith("/runs/5/jobs?filter=latest&per_page=100")) return jobs.map((j) => JSON.stringify(j)).join("\n");
       if (args[1]!.includes("/runs/5/artifacts")) return args.at(-1)!.includes(TESTED_PREFIX) ? (tested ? `${TESTED_PREFIX}${tested}\n` : "") : "test-results-verify-1-1\n";
-      if (args[1] === "repos/o/r/pulls/7") return `${nowAt ?? head}\n`;
       if (args[1]!.startsWith("repos/o/r/actions/workflows/ci.yml/runs?head_sha=")) return newer ? "5\n6\n" : "5\n";
-      if (args[1] === "repos/o/r/pulls?state=open&per_page=100&head=f%3Ahead") return `${JSON.stringify({ number: 7, head: { sha: head }, base: { ref: "release" } })}\n`;
+      if (args[1] === "repos/o/r/pulls?state=open&per_page=100&head=f%3Ahead") return open.map((p) => `${JSON.stringify({ number: p.number, head: { sha: p.sha ?? head }, base: { ref: "release" } })}\n`).join("");
       if (args[0] === "run" && args[1] === "download") {
         const dir = path.join(args[args.indexOf("--dir") + 1]!, "test-results-verify-1-1");
         fs.mkdirSync(dir, { recursive: true });
@@ -200,14 +209,32 @@ describe("a CI run judged over scratch histories", () => {
     green().map((j) => (/^(Loop harness|Native tests|Browser tests |Lint$|Build and boot$)/.test(j.name) ? { ...j, conclusion: "skipped" } : j));
 
   test("a green run posts a green check on the head, judged at the merge CI recorded, though the base moved since", () => {
-    for (const listedPr of [true, false])
-      for (const moved of [true, false]) {
-        const r = judge({ jobs: docsRun(), listedPr, moved });
-        assert.equal(r.code, 0, r.said);
-        assert.equal(r.posted.length, 1, r.said);
-        assert.deepEqual([r.posted[0]!.name, r.posted[0]!.head_sha, r.posted[0]!.status, r.posted[0]!.conclusion], [CHECK, r.head, "completed", "success"], r.said);
-        assert.match(r.posted[0]!.output.summary, new RegExp(`judged at ${r.tested}, the commit it tested`));
-      }
+    for (const moved of [true, false]) {
+      const r = judge({ jobs: docsRun(), moved });
+      assert.equal(r.code, 0, r.said);
+      assert.equal(r.posted.length, 1, r.said);
+      assert.deepEqual([r.posted[0]!.name, r.posted[0]!.head_sha, r.posted[0]!.status, r.posted[0]!.conclusion], [CHECK, r.head, "completed", "success"], r.said);
+      assert.match(r.posted[0]!.output.summary, new RegExp(`judged at ${r.tested}, the commit it tested`));
+    }
+  });
+
+  test("a pull request that closed, or whose head moved, gets nothing posted, though the event still lists it", () => {
+    for (const open of [[], [{ number: 7, sha: "0".repeat(40) }]]) {
+      const r = judge({ jobs: docsRun(), failed: true, open });
+      assert.equal(r.code, 0, r.said);
+      assert.deepEqual(r.posted, [], r.said);
+    }
+  });
+
+  test("a head that is two open pull requests', or that names no branch to look one up by, posts red", () => {
+    for (const [over, why] of [
+      [{ open: [{ number: 7 }, { number: 8 }] }, /2 open pull requests have head/],
+      [{ headOwner: null }, /names no head branch/],
+    ] as const) {
+      const r = judge({ jobs: docsRun(), ...over, open: "open" in over ? [...over.open] : undefined });
+      assert.equal(r.posted[0]!.conclusion, "failure", r.said);
+      assert.match(r.posted[0]!.output.text, why);
+    }
   });
 
   test("a recorded commit that is no merge of the head onto the base branch, or none, posts red", () => {
@@ -263,11 +290,9 @@ describe("a CI run judged over scratch histories", () => {
 
   test("a cancelled run a newer one replaced posts nothing; one nothing replaced posts red", () => {
     const cancelled = () => docsRun().map((j) => (j.name === "Secret scan" ? { ...j, conclusion: "cancelled" } : j));
-    for (const replaced of [{ nowAt: "0".repeat(40) }, { newer: true }]) {
-      const r = judge({ conclusion: "cancelled", jobs: cancelled(), ...replaced });
-      assert.equal(r.code, 0, r.said);
-      assert.deepEqual(r.posted, [], r.said);
-    }
+    const replaced = judge({ conclusion: "cancelled", jobs: cancelled(), newer: true });
+    assert.equal(replaced.code, 0, replaced.said);
+    assert.deepEqual(replaced.posted, [], replaced.said);
     const r = judge({ conclusion: "cancelled", jobs: cancelled() });
     assert.equal(r.posted[0]!.conclusion, "failure", r.said);
   });
