@@ -1,7 +1,32 @@
 # Hosting and releases
 
-The production design (ADR-0032). **Nothing here is running yet**: § Build order says what is left,
-`OPERATIONS.md` how to set it up. What holds on any host (secrets, health paths, the container) is `DEPLOY-RUNBOOK.md`.
+The production design (ADR-0032). `OPERATIONS.md` says how to set it up; what holds on any host (secrets,
+health paths, the container) is `DEPLOY-RUNBOOK.md`.
+
+## Addresses
+
+| What | Where | Run by |
+| --- | --- | --- |
+| Website | `https://murlanroyale.com` (`www` too) | GitHub Pages, repository `metasito/murlan-royale`, written by `npm run store:site` |
+| Game: web, API, live matches, join links; the phone apps' server | `https://game.murlanroyale.com` | the VM below, through the Cloudflare tunnel `murlan` |
+| Mail: `support@murlanroyale.com` | the mailbox | Infomaniak (kSuite) |
+| Domain registration | `murlanroyale.com` | Infomaniak, organisation "Kenzi Meta" |
+| DNS | nameservers `colin` and `virginia.ns.cloudflare.com` | Cloudflare |
+| Server | Coolify, on the tailnet only | the VM; today a rehearsal Hetzner machine |
+| Images | `ghcr.io/metasito/murlan` | GitHub |
+
+Set up so far (2026-12-29): the server, both addresses, the website and the uptime check. Not yet: game mail,
+backups, Coolify notifications, and the GitHub settings the Release button needs.
+
+## Day to day
+
+| To | Do |
+| --- | --- |
+| Release the game, web included | GitHub → Actions → **Release** → Run workflow (§ Releasing) |
+| Change the website or a legal text | edit here, then `npm run store:site -- <site repository>` and push it |
+| See whether the game is up | `https://game.murlanroyale.com/health/ready`; a failed **Uptime** run emails you |
+| See errors | `https://game.murlanroyale.com/admin`, then the app's logs in Coolify |
+| Something is broken | `OPERATIONS.md` § Incidents |
 
 ## Before launch
 
@@ -95,9 +120,8 @@ want a second click). The workflow fails, naming the setting, while one is missi
 | `COOLIFY_APP_UUID` | variable | the application's UUID |
 | `PUBLIC_URL` | variable | the game's public `https://` address, no trailing slash |
 
-The GHCR package is private with the repository: on the server, `docker login ghcr.io` once with a
-token that has `read:packages`. Before the first release, create the Coolify application with any
-placeholder image tag; the run sets the real one.
+The GHCR package is public, so the server pulls it without a login. Before the first release, create
+the Coolify application with any placeholder image tag; the run sets the real one.
 
 ## Releasing with the app stores
 
@@ -144,7 +168,8 @@ Schema and wire changes are expand, then migrate, then contract, in separate rel
 
 ## Watching it
 
-An uptime check from outside on `/health/ready`, reading `db` and `redis` in the body. Coolify
+`.github/workflows/uptime.yml` asks `/health/ready` (`db` and `redis` in the body) and the website
+about every 15 minutes; GitHub's failed-run email is the alarm. Coolify
 notifications for disk, failed backups and failed deploys. The app's `/admin` for errors. No
 metrics server until something needs it.
 

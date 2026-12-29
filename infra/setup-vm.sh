@@ -14,7 +14,7 @@ grep -qE '^(ssh-|ecdsa-|sk-)' /root/.ssh/authorized_keys 2>/dev/null ||
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y ca-certificates curl jq openssl openssh-server unattended-upgrades
+apt-get install -y ca-certificates curl jq openssl openssh-server procps unattended-upgrades
 
 cat > /etc/apt/apt.conf.d/20auto-upgrades <<'CONF'
 APT::Periodic::Update-Package-Lists "1";
@@ -31,6 +31,15 @@ PermitRootLogin prohibit-password
 CONF
 sshd -t || { rm /etc/ssh/sshd_config.d/00-murlan.conf; die "sshd rejects the new config; removed it"; }
 systemctl reload ssh
+
+# Valkey's background save can fail without overcommit; cloudflared's QUIC wants larger UDP
+# buffers (github.com/quic-go/quic-go/wiki/UDP-Buffer-Sizes).
+cat > /etc/sysctl.d/99-murlan.conf <<'CONF'
+vm.overcommit_memory = 1
+net.core.rmem_max = 7500000
+net.core.wmem_max = 7500000
+CONF
+sysctl --system >/dev/null
 
 command -v tailscale >/dev/null || curl -fsSL https://tailscale.com/install.sh | sh
 tailscale ip -4 >/dev/null 2>&1 || tailscale up ${TS_AUTHKEY:+--auth-key="$TS_AUTHKEY"}

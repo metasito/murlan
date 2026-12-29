@@ -95,7 +95,7 @@ game, big two, tien len, president card game. Keep what installs, drop the rest.
 
 > Murlan Royale is a fast, ruthless card battle for two to four players. Empty your hand first, drop four of a kind
 > like a bomb, and take the loser's best card into the next round. Friends online, three rival bots offline, a new ranked
-> season every month. No ads, no purchases. info@ylbermeta.ch
+> season every month. No ads, no purchases. support@murlanroyale.com
 
 ## Measure
 

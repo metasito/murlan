@@ -1,4 +1,4 @@
-<!-- translates docs/TERMS.md at a83c9d12e905 -->
+<!-- translates docs/TERMS.md at 558049c77454 -->
 
 # Murlan — Condizioni d'uso
 
@@ -69,4 +69,4 @@ Queste condizioni sono tra te e lo sviluppatore di Murlan Royale, non con Apple 
 
 ## Contatti
 
-Murlan Royale è fornito da Ylber Meta, Svizzera. Domande su queste condizioni: [info@ylbermeta.ch](mailto:info@ylbermeta.ch).
+Murlan Royale è fornito da Ylber Meta, Svizzera. Domande su queste condizioni: [support@murlanroyale.com](mailto:support@murlanroyale.com).

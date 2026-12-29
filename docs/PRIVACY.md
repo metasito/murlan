@@ -250,4 +250,4 @@ it.
 ## Contact
 
 Questions about this policy, or a request for a copy of your data:
-**[info@ylbermeta.ch](mailto:info@ylbermeta.ch)**
+**[support@murlanroyale.com](mailto:support@murlanroyale.com)**

@@ -25,7 +25,8 @@ import { TEXT_METRICS } from "../../components/table/textMetrics.generated.ts";
  *   than the font draws, under which the drawn line sits: the bottoms meet, the top may be lower.
  *   The drawn box is the union of the name and the count beside it, two boxes whose edges layout
  *   rounds separately, so an uncapped line may fall a second `TOLERANCE` short of its linear price;
- *   a capped line is held to its room as a pill is, with no second rounding to hide a clipping.
+ *   a capped line is held to its room as a pill is, with no second rounding to hide a clipping. Its box
+ *   holds the count and the gap too, so a line drawn whole is not as narrow as its words.
  */
 export type Fit = "same" | "inside" | "words" | "line";
 
@@ -65,14 +66,14 @@ const placed = (a: Rect, b: Rect, align: Align | undefined) => align !== undefin
 const within = (a: Rect, b: Rect, drift: number) => a.x >= b.x - drift - TOLERANCE && a.x + a.w <= b.x + b.w + drift + TOLERANCE;
 const centre = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 
-function linearly(a: Box, b: Rect, overcount: number | undefined, drift = 0, capped = false, rounding = TOLERANCE): boolean {
+function linearly(a: Box, b: Rect, overcount: number | undefined, drift = 0, capped = false, rounding = TOLERANCE, beside = false): boolean {
   const text = a.text!;
   if (overcount === undefined) return false;
   if (capped && Math.abs(a.w - b.w) <= drift + TOLERANCE) return true;
   const hinted = text.drawn - text.linear;
   if (Math.abs(hinted) > HINT_PER_GLYPH * [...text.words].length) return false;
   if (text.drawn > a.w + TOLERANCE) return false;
-  if (capped && a.w < b.w && a.w - hinted >= b.w && Math.abs(a.w - text.drawn) <= TOLERANCE) return true;
+  if (capped && a.w < b.w && a.w - hinted >= b.w && (beside || Math.abs(a.w - text.drawn) <= TOLERANCE)) return true;
   const [drawn, solved] = [a.w - hinted, b.w - overcount];
   return drawn <= solved + drift + TOLERANCE && solved - drawn <= unpriced(text) + drift + rounding;
 }
@@ -82,5 +83,5 @@ export const fits: Record<Fit, (a: Box, b: Rect, priced: Priced) => boolean> = {
   inside: (a, b) => near(centre(a).x, centre(b).x) && near(centre(a).y, centre(b).y) && a.w <= b.w + TOLERANCE && a.h <= b.h + TOLERANCE,
   words: (a, b, p) => near(a.y, b.y) && near(a.h, b.h) && (p.drift ? within(a, b, p.drift) : placed(a, b, p.align)) && linearly(a, b, p.overcount, p.drift, p.capped),
   line: (a, b, p) =>
-    near(a.y + a.h, b.y + b.h) && a.y >= b.y - TOLERANCE && placed(a, b, p.align) && linearly(a, b, p.overcount, 0, p.capped, p.capped ? TOLERANCE : 2 * TOLERANCE),
+    near(a.y + a.h, b.y + b.h) && a.y >= b.y - TOLERANCE && placed(a, b, p.align) && linearly(a, b, p.overcount, 0, p.capped, p.capped ? TOLERANCE : 2 * TOLERANCE, true),
 };

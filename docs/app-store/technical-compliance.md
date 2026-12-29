@@ -11,7 +11,7 @@ Each point with its proof, read on 2026-12-29 at `2d4ae6647` and on a Release si
 | iPhone and iPad, landscape only | OK | `app.json:7`, `app.json:15`, `app.json:16`; [ADR-0034](../adr/0034-the-ios-app-runs-natively-on-ipad.md) |
 | Encryption declared exempt | OK | `app.json:19`: only HTTPS |
 | No arbitrary network loads | OK | `app.json:26` |
-| Local networking allowed | OK | `app.json:27`. Unused by a store build, and the local-network prompt text the Expo tools add is stripped from the Release build (its `Info.plist` has no usage description at all) |
+| Local networking allowed | OK | `app.json:28`. Unused by a store build, and the local-network prompt text the Expo tools add is stripped from the Release build (its `Info.plist` has no usage description at all) |
 | Icon 1024 x 1024, no alpha | OK | `assets/images/icon.png` |
 | Minimum iOS 16.4 | OK | the built `Info.plist`; Apple asks for 13 or later |
 | Built with Xcode 26 or later and its SDK | Check on EAS | Local build: Xcode 27.2, SDK 27.2. `eas.json` names no image, so read the version in the first build's log |
@@ -22,7 +22,7 @@ Each point with its proof, read on 2026-12-29 at `2d4ae6647` and on a Release si
 
 | Point | State | Proof |
 | --- | --- | --- |
-| App privacy manifest: file timestamp, boot time, user defaults | OK | `app.json:30` |
+| App privacy manifest: file timestamp, boot time, user defaults | OK | `app.json:31` |
 | SDK manifests | OK | The built app carries 15 `PrivacyInfo.xcprivacy` files, none tracking |
 | Permission prompts | OK | One, for notifications, from Friends or Settings: `components/screens/FriendsScreen.tsx:313`, `components/SettingsControls.tsx:94`, `lib/device/pushRegistration.ts:67`. No camera, photos, microphone, contacts, location or tracking |
 | Privacy policy reachable in the app | OK, once a server exists | `server/http/legalPages.ts`, opened from Settings and sign-up |
@@ -60,7 +60,7 @@ taps them and meets an error. Guideline 2.1(a) asks for the back-end to be on. *
 | B. A small temporary host for the review | Quick. Everything can be tested | It must stay up after release too: the address is compiled into the build, so moving means a DNS name you own from the first day |
 | C. A first version without online play | No server to run | Needs a code change to hide online play, new texts, pictures and privacy answers, and a second review later. Murlan Cards already offers online play |
 
-With A or B, use a domain name of yours in `EXPO_PUBLIC_DOMAIN`, never the host's own address.
+With A or B, `EXPO_PUBLIC_DOMAIN` is `game.murlanroyale.com`, never the host's own address.
 
 ## Without mail (#875)
 

@@ -94,13 +94,16 @@ function build(): AudioContext | null {
   return c;
 }
 
+// A browser with no output device rejects these; silence is the whole failure, so it must not read as a crash.
+const quiet = (p: Promise<void>) => void p.catch(() => {});
+
 // Safari honours resume() only synchronously inside the gesture, so the context is built here and nowhere else.
 function unlock(): void {
   const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
   if (session) session.type = "playback";
   const c = build();
   if (!c) return;
-  if (c.state !== "running") void c.resume();
+  if (c.state !== "running") quiet(c.resume());
   loadEffects(c);
   music(wanted);
 }
@@ -110,7 +113,7 @@ export function startAudio(): Promise<void> {
   bound = true;
   for (const e of ["pointerdown", "touchend", "keydown"]) document.addEventListener(e, unlock, { passive: true });
   document.addEventListener("visibilitychange", () => {
-    if (ctx) void (document.hidden ? ctx.suspend() : ctx.resume());
+    if (ctx) quiet(document.hidden ? ctx.suspend() : ctx.resume());
   });
   return fetchInTurn();
 }

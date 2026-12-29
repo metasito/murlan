@@ -26,10 +26,10 @@ npm run store:site -- <folder>   writes the public site into its own repository
 
 | # | Step | Who | Where | Issue | State |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Publish the site at <https://metasito.github.io/murlan-royale/>, the address in `metadata/*/`. It is online with the texts and pictures from before #2402: generate and push it again once #2404 is merged | Owner's OK, then agent | § The public site | #2404 | Online, out of date |
+| 1 | Publish the site at <https://murlanroyale.com/>, the address in `metadata/*/` | Agent | § The public site | #2404 | Done |
 | 2 | Read the terms with a lawyer, or accept them, and remove the draft notice from them and both translations. Then generate and push the site again: `store:check` does not see that the published terms still show it | Owner, then agent | `docs/TERMS.md`, `site/*/terms.md` | #44 | Open |
 | 3 | Read-through by native speakers | Owner | § Sentences to read again | #44 | Open |
-| 4 | Choose the host, put the server on a domain of yours, HTTPS only | Owner | `docs/DEPLOY-RUNBOOK.md` | #1107 | Open |
+| 4 | Choose the host, put the server on a domain of yours, HTTPS only. A rehearsal machine serves `game.murlanroyale.com` | Owner | `docs/HOSTING.md` § Addresses | #1107 | Production machine open |
 | 5 | Turn on mail | Owner | `docs/DEPLOY-RUNBOOK.md` | #875 | Open |
 | 6 | Decide who reads player reports, and how often | Owner | `/admin` on the server | #44 | Open |
 | 7 | Accept Apple's agreement and declare the EU trader status | Owner | [§1](app-store-connect.md) | #44 | Open |
@@ -61,9 +61,9 @@ From April 2027 an app built with the iOS 27.1 SDK or later also needs iPhone Du
 
 ## The public site
 
-App Store Connect wants a support page and a privacy policy that open without a login, and no host exists yet
-(#1107). The site is a separate repository for GitHub Pages: home, support, privacy and terms in English,
-Italian and Albanian.
+App Store Connect wants a support page and a privacy policy that open without a login. The site is a
+separate repository for GitHub Pages, served at `murlanroyale.com`: home (with "Play now" to the web game),
+support, privacy and terms in English, Italian and Albanian.
 
 - **The home page** is one poster a moment. Its big headlines and white labels are the store pictures' own, from
   `screenshots/captions.json`; the rest is `site/<language>/home.json`. The scenes are `SCENES` in

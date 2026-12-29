@@ -167,6 +167,20 @@ describe('the web AudioContext waits for a gesture', () => {
     expect(resumeCalls).toBe(1);
   });
 
+  // A browser with no output device rejects resume(); unhandled, it is reported as a crash.
+  it('handles a resume() the browser refuses', async () => {
+    const refused = Promise.reject(new Error('Failed to start the audio device'));
+    refused.then(undefined, () => {});
+    const handled = jest.spyOn(refused, 'catch');
+    jest.spyOn(FakeAudioContext.prototype, 'resume').mockReturnValueOnce(refused);
+    const engine = loadEngine();
+    await engine.startAudio();
+
+    handlers.get('pointerdown')!();
+
+    expect(handled).toHaveBeenCalled();
+  });
+
   it('keeps listening, so a later interruption recovers on the next tap', async () => {
     const engine = loadEngine();
     await engine.startAudio();

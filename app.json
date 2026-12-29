@@ -15,6 +15,7 @@
       "supportsTablet": true,
       "requireFullScreen": true,
       "bundleIdentifier": "com.metasito.murlan",
+      "associatedDomains": ["applinks:game.murlanroyale.com"],
       "config": {
         "usesNonExemptEncryption": false
       },
@@ -47,6 +48,14 @@
     },
     "android": {
       "package": "com.metasito.murlan",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [{ "scheme": "https", "host": "game.murlanroyale.com", "pathPrefix": "/join/" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",

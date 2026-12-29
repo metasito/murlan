@@ -1,6 +1,6 @@
 # Support
 
-Stuck, or did something break? Write to **[info@ylbermeta.ch](mailto:info@ylbermeta.ch)**. Say which phone you have and what you were doing when it happened. If it is about your account, give your username, and never send us your password.
+Stuck, or did something break? Write to **[support@murlanroyale.com](mailto:support@murlanroyale.com)**. Say which phone you have and what you were doing when it happened. If it is about your account, give your username, and never send us your password.
 
 Signed in, you can also use Settings → "Report a bug" in the app.
 

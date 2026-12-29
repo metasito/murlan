@@ -96,6 +96,16 @@ describe("the drawn fits see what they are for", () => {
     assert.ok(!fits.line(name(84, words(84, 84 + budget + 1)), room, held), "hinted past the budget");
   });
 
+  test("a held name with its count beside it is drawn whole although the box is wider than its words", () => {
+    // CI's Chrome on an iPhone 16 Pro: the box holds the name, the gap and the count.
+    const room = { x: 4, y: 251.6, w: 134.7, h: 20.6 };
+    const held = { align: "center" as const, overcount: 0, capped: true };
+    const text = { words: "online19asr66ayie214", em: 13, drawn: 119, linear: 122.3 };
+    const line = (w: number): Box => ({ x: room.x + (room.w - w) / 2, y: room.y, w, h: room.h, text });
+    assert.ok(fits.line(line(132.9), room, held));
+    assert.ok(!fits.line(line(130), room, held), "shorter than the hinting explains");
+  });
+
   test("an uncapped name and its count, each rounded by layout, may fall two tolerances short of the linear price, and no more", () => {
     // CI's Chrome on an iPhone SE, every seat reconnecting: the top name and its count as drawn
     // and as solved there, overcount and the words' two widths included.

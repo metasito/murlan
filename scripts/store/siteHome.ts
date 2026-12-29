@@ -14,6 +14,7 @@ interface Said {
 }
 /** docs/app-store/site/<language>/home.json; the big headlines are the store pictures' own, in captions.json. */
 interface HomeWords {
+  play: string;
   soon: string;
   see: string;
   hero: string;
@@ -49,6 +50,9 @@ const COMBO_DESC: Record<string, TranslationKey> = {
   bomb: "rules.comboBombDesc",
   royalStraight: "rules.comboRoyalDesc",
 };
+
+/** The web game; the phone apps talk to the same host (`app.json`, `docs/HOSTING.md` § Addresses). */
+export const GAME_URL = "https://game.murlanroyale.com/";
 
 /** Where the site keeps a picture of this repository. */
 export const servedArt = (file: string) => `art/${path.basename(file)}`;
@@ -121,7 +125,8 @@ ${scene(id)}
       `<img class="logo" src="${up}${servedArt(LOGO)}" alt="Murlan Royale" width="780" height="508">
 ${title(titles["1-table"].title, "h1")}
 <p class="lead">${said(w.hero)}</p>
-<p class="go"><strong class="soon">${said(w.soon)}</strong> <a class="key" href="#bomb">${said(w.see)}</a></p>`,
+<p class="go"><a class="key" href="${GAME_URL}">${said(w.play)}</a> <a href="#bomb">${said(w.see)}</a></p>
+<p class="go"><strong class="soon">${said(w.soon)}</strong></p>`,
       scene("hero", { screen: "1-table", alt: w.heroPicture, eager: true })
     ),
     field("bomb", `${captioned("2-bots")}\n<p class="lead">${said(w.bomb)}</p>\n<p class="ask">${said(w.bombAsk)}</p>`, scene("bomb")),
@@ -146,7 +151,7 @@ ${rivals.join("\n")}
       scene("learn", { screen: "5-tutorial", alt: w.learnPicture }),
       `\n<div class="wrap combos">\n<h3>${said(w.combos)}</h3>\n<ul>\n${combos.join("\n")}\n</ul>\n</div>`
     ),
-    field("close", `${title(w.close.title)}\n<p class="tag">${said(w.close.text).replace(/(?<!\.) /g, "&nbsp;")}</p>\n<p class="lead">${said(w.close.note)}</p>\n<p class="go"><strong class="soon">${said(w.soon)}</strong></p>`, scene("close")),
+    field("close", `${title(w.close.title)}\n<p class="tag">${said(w.close.text).replace(/(?<!\.) /g, "&nbsp;")}</p>\n<p class="lead">${said(w.close.note)}</p>\n<p class="go"><a class="key" href="${GAME_URL}">${said(w.play)}</a> <strong class="soon">${said(w.soon)}</strong></p>`, scene("close")),
   ].join("\n");
 }
 
