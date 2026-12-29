@@ -138,7 +138,7 @@ export type EnvelopeUpgrade = (row: Record<string, unknown>) => Record<string, u
 /**
  * `ENVELOPE_UPGRADES[i]` lifts a row from `OLDEST_GAME_SCHEMA_VERSION + i` to the next version, on
  * the stored form, before any parse (ADR-0032: a release never ends a match). Appending a step is
- * what bumps the version; do it whenever the persisted shape changes, or how strictly it is read,
+ * goes with a version bump; do both whenever the persisted shape changes, or how strictly it is read,
  * and keep the old version's fixture (tests/server/storedShapeVersions.test.ts).
  *
  * The store's SQL reads `match`, `gameState.roundOver` and `pendingResults` from rows no step has
@@ -150,7 +150,8 @@ export const ENVELOPE_UPGRADES: readonly EnvelopeUpgrade[] = [];
 /** A row below this is discarded. */
 export const OLDEST_GAME_SCHEMA_VERSION = 18;
 
-export const GAME_SCHEMA_VERSION = OLDEST_GAME_SCHEMA_VERSION + ENVELOPE_UPGRADES.length;
+/** A literal because tools/release/guards.mjs reads it as text; a test holds it to the chain. */
+export const GAME_SCHEMA_VERSION = 18;
 
 /** A row that does not say, or says it unreadably, counts for nothing. */
 const ladderTerms = z

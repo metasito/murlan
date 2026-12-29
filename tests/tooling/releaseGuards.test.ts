@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { refusals, sourceLabels } from "../../tools/release/guards.mjs";
 import { MIN_PROTOCOL_VERSION, PROTOCOL_VERSION } from "../../shared/protocol.ts";
-import { GAME_SCHEMA_VERSION } from "../../shared/persistedEnvelope.ts";
+import { ENVELOPE_UPGRADES, GAME_SCHEMA_VERSION, OLDEST_GAME_SCHEMA_VERSION } from "../../shared/persistedEnvelope.ts";
 
 const image = (min: number, schema: number) => ({ "murlan.min-protocol-version": String(min), "murlan.game-schema-version": String(schema) });
 
@@ -30,4 +30,8 @@ test("the stored-match version stays or moves one up from the live one", () => {
 test("an image without its labels is refused, not passed", () => {
   assert.throws(() => refusals(null, null, ""), /candidate image has no/);
   assert.throws(() => refusals(image(37, 18), {}, ""), /live image has no/);
+});
+
+test("the stored-match version counts one per upgrade step", () => {
+  assert.equal(GAME_SCHEMA_VERSION, OLDEST_GAME_SCHEMA_VERSION + ENVELOPE_UPGRADES.length);
 });
