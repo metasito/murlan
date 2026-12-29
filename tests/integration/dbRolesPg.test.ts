@@ -339,7 +339,7 @@ test("objects the migrator creates next are runtime-usable and never PUBLIC-usab
 test("the migrator applies migrations/, and the runtime role boots only on a database holding them", { skip }, async () => {
   const before = process.env.DATABASE_URL;
   const bootAs = async (role: string) => {
-    const at = new URL(explicitUrl ?? url!);
+    const at = new URL(url);
     at.pathname = `/${database}`;
     at.searchParams.set("options", `-c role=${role}`);
     process.env.DATABASE_URL = at.toString();
