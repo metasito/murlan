@@ -214,6 +214,11 @@ settles it in its own transaction, under the account's row lock (`lockForOnlySea
 human or automated, lands through `tableMoves.ts` `commitMove`, which ends in `armTurn`, so it
 can't be armed once and then silently stop covering later turns.
 
+**A card crosses as its id.** `packCards` (`shared/packedCards.ts`) packs a `game:state` as it is
+rendered for its viewer, so the instance inbox carries the packed form too, and `gameStateSchema`
+makes the cards whole where the client parses it, refusing an id no deck card has. Move intents
+already name cards by id.
+
 **The turn clock a table is told** is the time left, never the deadline: `game:state` and
 `game:turn_deadline` carry `turnRemainingMs` (`turnDeadlineOf`, `server/game/gameTimers.ts`), and
 the turn chip counts it down from the message's arrival (`TurnClock`, `shared/protocol.ts`).

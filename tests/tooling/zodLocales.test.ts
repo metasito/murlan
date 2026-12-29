@@ -102,7 +102,7 @@ test("the client's schemas still run with every zod file Metro stubs out removed
   const text = result.outputFiles[0].text;
   const { run } = await import(`data:text/javascript;base64,${Buffer.from(text).toString("base64")}`);
   const raw = encodeOfflineSave({ gameState: state(), match: { length: "short", target: 5, over: false, winners: [], isDraw: false, scores: {}, rounds: [] }, dealFirstSeat: 0 });
-  const wire = { players: [{ id: "p", name: "n", hand: [], handCount: 0 }], currentTurnIndex: 0, roundOver: false, finishingOrder: [], playedRanks: [], openingCard: null, turn: "t", turnRemainingMs: 1 };
+  const wire = { players: [{ id: "p", name: "n", hand: ["3_spades"], handCount: 1 }], currentTurnIndex: 0, roundOver: false, finishingOrder: [], playedRanks: [], openingCard: null, lastPlayedCombination: null, turn: "t", turnRemainingMs: 1 };
   assert.deepEqual(run(raw, wire), { save: "ok", wire: true, refusal: "Invalid input: expected array, received undefined" });
 });
 

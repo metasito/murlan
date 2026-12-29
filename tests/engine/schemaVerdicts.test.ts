@@ -9,14 +9,14 @@ import { card, seat, state } from "../support/game.ts";
 import { VERDICTS } from "./schemaVerdicts.golden.ts";
 
 const NOT_A_NUMBER = { not: "a number" };
-const hand = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `c${i}` }));
 const wireState = {
-  players: [{ id: "p0", name: "a", hand: hand(2), handCount: 2, extra: 1 }],
+  players: [{ id: "p0", name: "a", hand: ["3_spades", "joker_bw"], handCount: 2, extra: 1 }],
   currentTurnIndex: 0,
   roundOver: false,
   finishingOrder: [],
   playedRanks: [0, 1],
   openingCard: null,
+  lastPlayedCombination: null,
   turn: "t",
   turnRemainingMs: 1,
   newerField: { kept: true },
@@ -85,7 +85,7 @@ const CASES: Record<string, () => unknown> = {
   "wire state: empty object": () => issues(gameStateSchema, {}),
   "wire state: null": () => issues(gameStateSchema, null),
   "wire state: no players": () => issues(gameStateSchema, { ...wireState, players: [] }),
-  "wire state: hand card without id": () => issues(gameStateSchema, { ...wireState, players: [{ id: "p", name: "n", hand: [{}], handCount: 1 }] }),
+  "wire state: hand card the deck does not hold": () => issues(gameStateSchema, { ...wireState, players: [{ id: "p", name: "n", hand: ["c0"], handCount: 1 }] }),
   "wire state: opening card absent": () => issues(gameStateSchema, { ...wireState, openingCard: undefined }),
   "wire state: turn a number": () => issues(gameStateSchema, { ...wireState, turn: 4 }),
   "wire state: ranks not numbers": () => issues(gameStateSchema, { ...wireState, playedRanks: ["a"] }),

@@ -7,12 +7,13 @@
 import { z } from "./zod.ts";
 import { matchLengthSchema } from "./gameStateSchema.ts";
 import type { Card, GameState, MatchLength, Player } from "../lib/game/gameEngine.ts";
+import { cardOf, type Packed } from "./packedCards.ts";
 import type { FriendRequestAccepted, FriendRequestIncoming } from "./http.ts";
 import type * as Inbound from "./socketSchemas.ts";
 import type { TranslationParams } from "./i18n.ts";
 
 export const PROTOCOL_VERSION = 38;
-export const MIN_PROTOCOL_VERSION = 37;
+export const MIN_PROTOCOL_VERSION = 38;
 
 /** The handshake's refusal for a bundle older than MIN_PROTOCOL_VERSION. */
 export const CLIENT_OUTDATED = "CLIENT_OUTDATED";
@@ -53,8 +54,10 @@ export type ViewerGameState = Omit<ViewedGameState, "players"> & {
   turn: string;
 };
 
-/** As the server sends it. */
 export type OrderedGameState = ViewerGameState & StateOrder;
+
+/** As the server sends it; `gameStateSchema` makes its cards whole again. */
+export type PackedGameState = Packed<OrderedGameState>;
 
 /** As a client reads it: every state carries its order. */
 export type WireGameState = OrderedGameState;
@@ -127,7 +130,7 @@ export interface OnlineList {
 }
 
 export interface ServerToClientEvents {
-  "game:state": (state: WireGameState, ack: () => void) => void;
+  "game:state": (state: PackedGameState, ack: () => void) => void;
   "game:round_over": (payload: RoundOverPayload) => void;
   "room:state": (room: WireRoomState) => void;
   "game:started": () => void;
@@ -222,7 +225,10 @@ export type InboundSchemas = IntentSchemas & {
 
 // Tolerant on purpose: each checks what rendering dereferences and passes the
 // rest through, so a field a newer server adds never refuses a state.
-const card = z.looseObject({ id: z.string() });
+const card = z.pipe(
+  z.string().check(z.refine((id) => cardOf(id) !== undefined, "a card the deck does not hold")),
+  z.transform((id) => cardOf(id)!),
+);
 
 const wirePlayer = z.looseObject({ id: z.string(), name: z.string(), hand: z.array(card), handCount: z.number() });
 
@@ -235,6 +241,9 @@ export const gameStateSchema = z.looseObject({
   // and a stricter wire would refuse a state over a tally a newer server reshaped.
   playedRanks: z.array(z.number()),
   openingCard: z.nullable(card),
+  lastPlayedCombination: z.nullable(z.looseObject({ cards: z.array(card) })),
+  startReason: z.optional(z.looseObject({ card: z.optional(card) })),
+  exchangePhase: z.optional(z.looseObject({ cardFromLoser: z.optional(card), cardToLoser: z.optional(card) })),
   turn: z.string(),
   turnRemainingMs: z.number(),
 });

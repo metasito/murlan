@@ -61,10 +61,11 @@ describe('every notice kind paints one plate, in its tone', () => {
 });
 
 const card = (id: string, rank: Card['rank'], suit: Card['suit']): Card => ({ id, rank, suit, isJoker: false });
+const SEAT_SUITS = ['spades', 'hearts', 'diamonds', 'clubs'] as const;
 const seat = (i: number, name: string): Player => ({
   id: `player_${i}`,
   name,
-  hand: [card(`3_${i}`, '3', 'spades'), card(`4_${i}`, '4', 'clubs')],
+  hand: [card(`3_${SEAT_SUITS[i]}`, '3', SEAT_SUITS[i]), card(`4_${SEAT_SUITS[i]}`, '4', SEAT_SUITS[i])],
   type: 'human',
 });
 const STATE: GameState = {
@@ -369,7 +370,7 @@ describe("the table's refusals and lines", () => {
   it('a refused GIOCA says its reason on the key, and the slot reads it out', async () => {
     const r = await render(at({ ...STATE, currentTurnIndex: 0 }));
     await act(async () => {
-      await activate(screen.getByLabelText(cardSpokenName(card('3_0', '3', 'spades'), t)));
+      await activate(screen.getByLabelText(cardSpokenName(card('3_spades', '3', 'spades'), t)));
     });
     await act(async () => {
       await fireEvent.press(screen.getByTestId('btn-gioca'));
@@ -383,7 +384,7 @@ describe("the table's refusals and lines", () => {
     const yours = { ...STATE, currentTurnIndex: 0 };
     const r = await render(at(yours));
     await act(async () => {
-      await activate(screen.getByLabelText(cardSpokenName(card('3_0', '3', 'spades'), t)));
+      await activate(screen.getByLabelText(cardSpokenName(card('3_spades', '3', 'spades'), t)));
     });
     await act(async () => {
       await fireEvent.press(screen.getByTestId('btn-gioca'));
@@ -591,7 +592,7 @@ describe('an autopass', () => {
 
   it('floats nothing for a timed-out lead, where the server played a card rather than passed', async () => {
     const leading = { ...STATE, currentTurnIndex: 0, lastPlayedCombination: null, lastPlayedBy: -1 };
-    const led = { ...STATE, currentTurnIndex: 3, lastPlayedCombination: buildCombination([card('3_0', '3', 'spades')]), lastPlayedBy: 0 };
+    const led = { ...STATE, currentTurnIndex: 3, lastPlayedCombination: buildCombination([card('3_spades', '3', 'spades')]), lastPlayedBy: 0 };
     const r = await render(at(leading, 0));
     await r.rerender(at(led, 0));
     await r.rerender(at(led, 1));

@@ -1,10 +1,11 @@
 // The size of every `game:state` frame one viewer of a four-seat round is sent: each state the round
-// commits, projected for that viewer by the server's own `sanitizeStateForPlayer`, framed as
+// commits, projected and packed for that viewer by the server's own `sanitizeStateForPlayer` and `packCards`, framed as
 // socket.io sends an emit with an ack. Recorded in docs/WEB-PERF.md § Settled by a number.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { sanitizeStateForPlayer } from "../../server/game/gamePersistence.ts";
+import { packCards } from "../../shared/packedCards.ts";
 import { mulberry32, simulateMatch } from "../../lib/game/simulate.ts";
 
 const ROUNDS = 20;
@@ -21,7 +22,7 @@ function framesOfRound(seed: number): number[] {
     length: "single",
     botRng: mulberry32,
     onTransition: (_prev, next) => {
-      const state = { ...sanitizeStateForPlayer(next, PLAYER_MAP[0], PLAYER_MAP, Date.now() + 30_000), roomId, epoch: 1, seq: ++seq };
+      const state = packCards({ ...sanitizeStateForPlayer(next, PLAYER_MAP[0], PLAYER_MAP, Date.now() + 30_000), roomId, epoch: 1, seq: ++seq });
       sizes.push(Buffer.byteLength(`42${seq}["game:state",${JSON.stringify(state)}]`));
     },
   });

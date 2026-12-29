@@ -11,6 +11,8 @@ import {
   NoPayloadSchema,
   RoomStartSchema,
 } from "../../shared/socketSchemas.ts";
+import { packCards } from "../../shared/packedCards.ts";
+import { card, joker, seat, state } from "../support/game.ts";
 import { gameStateSchema, roomStateSchema, roundOverSchema } from "../../shared/protocol.ts";
 
 const fixture = (name: string) => readFileSync(new URL(`../fixtures/${name}`, import.meta.url), "utf8");
@@ -212,11 +214,12 @@ describe("a payload this revision's bundle sends or reads", () => {
 
   test("game:state keeps every field it does not check, and refuses a missing finish order", () => {
     const sent = {
-      players: [{ id: "player_0", name: "Ana", hand: [{ id: "3_spades", rank: "3" }], handCount: 1, vacated: false }],
+      players: [{ id: "player_0", name: "Ana", hand: [], handCount: 1, vacated: false }],
       currentTurnIndex: 0,
       roundOver: false,
       playedRanks: [],
       openingCard: null,
+      lastPlayedCombination: null,
       turn: "t1",
       seq: 4,
       turnRemainingMs: 30_000,
@@ -226,6 +229,31 @@ describe("a payload this revision's bundle sends or reads", () => {
       ...sent,
       finishingOrder: ["player_0"],
     });
+  });
+
+  test("game:state crosses the wire with no card but as its id, and reads back as the server held it", () => {
+    const [three, four, five, taken] = [card("3", "spades"), card("4", "clubs"), card("5", "hearts"), joker("bw")];
+    for (const exchangePhase of [
+      { kind: "open" as const, winnerIdx: 0, loserIdx: 1, cardFromLoser: taken },
+      { kind: "settled" as const, winnerIdx: 0, loserIdx: 1, cardFromLoser: taken, cardToLoser: four },
+      { kind: "twoJokers" as const, winnerIdx: 0, loserIdx: 1 },
+    ]) {
+      const held = {
+        ...state({
+          players: [seat(0, [three, taken]), seat(1)],
+          openingCard: three,
+          startReason: { type: "start_card", card: three, playerIdx: 0 },
+          lastPlayedCombination: { type: "single", cards: [five], strength: 3 },
+          exchangePhase,
+        }),
+        turn: "t1",
+        turnRemainingMs: 1,
+      };
+      const handCounted = { ...held, players: held.players.map((p) => ({ ...p, handCount: p.hand.length })) };
+      const sent = JSON.stringify(packCards(handCounted));
+      assert.ok(!sent.includes("isJoker"), sent);
+      assert.deepStrictEqual(parsed(gameStateSchema, JSON.parse(sent)), JSON.parse(JSON.stringify(handCounted)));
+    }
   });
 
   test("game:round_over and the room state keep every field they do not check", () => {

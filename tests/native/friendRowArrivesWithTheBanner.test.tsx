@@ -14,11 +14,10 @@ import React from 'react';
 import { act } from '@testing-library/react-native';
 import type { FriendInfo, FriendRequestInfo } from '@/shared/http';
 
-import type { ServerToClientEvents } from '@/shared/protocol';
 import { queryClient as qc } from '@/lib/query-client';
 import { bannerLog } from './harness/bannerLog';
 import { renderApp } from './harness/renderApp';
-import { lastSocket } from './mocks/socketIo';
+import { lastSocket, type Incoming } from './mocks/socketIo';
 
 const { shown, BannerLog } = bannerLog();
 
@@ -39,7 +38,7 @@ async function harness() {
   return { qc, view };
 }
 
-const fire = <E extends keyof ServerToClientEvents>(event: E, ...args: Parameters<ServerToClientEvents[E]>) =>
+const fire = <E extends keyof Incoming>(event: E, ...args: Parameters<Incoming[E]>) =>
   act(async () => lastSocket().serverEmit(event, ...args));
 
 describe('a friend request carries its row', () => {

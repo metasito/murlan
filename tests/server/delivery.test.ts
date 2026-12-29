@@ -9,7 +9,7 @@ import { deliveryOutbox } from "../../server/socket/delivery.ts";
 import { APP_QUERY_BOUND_MS } from "../../server/store/pool.ts";
 import { activeGames, userRoom } from "../../server/game/gameRoom.ts";
 import type { InstanceHandler, InstanceMessage } from "../../server/store/instanceInbox.ts";
-import type { OrderedGameState } from "../../shared/protocol.ts";
+import type { PackedGameState } from "../../shared/protocol.ts";
 import { installClock } from "../../server/http/clock.ts";
 import { fakeClock } from "../helpers/fakeClock.ts";
 
@@ -32,7 +32,7 @@ function cluster() {
     const emitted: { userId: string; event: string; args: unknown[] }[] = [];
     /** Every send to a socket here, `game:state` included, in the order it left. */
     const sent: string[] = [];
-    const states = new Map<string, { state: OrderedGameState; ack: Ack }[]>();
+    const states = new Map<string, { state: PackedGameState; ack: Ack }[]>();
     const join = (room: string, id: string) => rooms.set(room, new Set([...(rooms.get(room) ?? []), id]));
     const io = stubTransport({
       sockets: { adapter: { rooms }, sockets },
@@ -74,7 +74,7 @@ function cluster() {
           connected: true,
           data: { userId },
           timeout: () => ({
-            emit: (_event: string, state: OrderedGameState, ack: Ack) => {
+            emit: (_event: string, state: PackedGameState, ack: Ack) => {
               sent.push("game:state");
               states.set(userId, [...(states.get(userId) ?? []), { state, ack }]);
             },
@@ -111,8 +111,8 @@ const seqs = (a: Instance) => a.states("ana").map((s) => s.state.seq);
 
 const ticks = () => new Promise((resolve) => setImmediate(resolve));
 
-function stateOf(seq: number, label = "", epoch = 1): OrderedGameState {
-  return { roomId: ROOM, epoch, seq, label } as unknown as OrderedGameState;
+function stateOf(seq: number, label = "", epoch = 1): PackedGameState {
+  return { roomId: ROOM, epoch, seq, label } as unknown as PackedGameState;
 }
 
 const missed = async () => ((await register.getSingleMetric("state_acks_missed_total")?.get())?.values[0]?.value ?? 0);
@@ -138,7 +138,7 @@ test("a state forwarded to an instance whose clock runs ahead of the owner's is 
   b.connect("ana");
   const ownersNow = clock.now() - 600;
   const timed = (seq: number) =>
-    ({ ...stateOf(seq), turnDeadlineMs: ownersNow + 30_000, turnRemainingMs: 30_000 }) as OrderedGameState;
+    ({ ...stateOf(seq), turnDeadlineMs: ownersNow + 30_000, turnRemainingMs: 30_000 }) as PackedGameState;
   a.out.state("ana", () => timed(1));
   a.out.state("ana", () => timed(2));
   await ticks();
@@ -156,7 +156,7 @@ test("a state queued behind an unanswered one is told the turn's time left when 
   const a = anaConnected();
   const turnDeadlineMs = clock.now() + 30_000;
   const timed = (seq: number) =>
-    ({ ...stateOf(seq), turnDeadlineMs, turnRemainingMs: 30_000 }) as OrderedGameState;
+    ({ ...stateOf(seq), turnDeadlineMs, turnRemainingMs: 30_000 }) as PackedGameState;
   a.out.state("ana", () => timed(1));
   a.out.state("ana", () => timed(2));
   assert.deepEqual(seqs(a), [1], "the second state did not wait for the first's ack");

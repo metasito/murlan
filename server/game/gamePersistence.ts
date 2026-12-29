@@ -29,7 +29,8 @@ import { emitEndMatchVoteState } from "./tableBroadcasts.ts";
 import { toEnvelope } from "./tableState.ts";
 import type { GameState, Card } from "../../lib/game/gameEngine.ts";
 import { turnOf } from "../../lib/game/moves.ts";
-import type { StateOrder, ViewerGameState } from "../../shared/protocol.ts";
+import type { OrderedGameState, StateOrder, ViewerGameState } from "../../shared/protocol.ts";
+import { packCards } from "../../shared/packedCards.ts";
 import { track } from "../shared/inFlight.ts";
 
 export function sanitizeStateForPlayer(
@@ -221,10 +222,10 @@ export function sendGameStateTo(rt: TableRuntime, uid: string, game: OnlineGameS
     const live = retrying ? activeGames.get(game.roomId) : game;
     if (!live) return null;
     live.seq++;
-    return {
+    return packCards<OrderedGameState>({
       ...sanitizeStateForPlayer(live.gameState, uid, live.playerMap, live.turnDeadlineMs, live.vacatedSeats),
       ...tableOrderOf(live),
-    };
+    });
   }, asking);
 }
 

@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
 import { sanitizeStateForPlayer } from "../../server/game/gamePersistence.ts";
+import { packCards } from "../../shared/packedCards.ts";
 import { gameStateSchema } from "../../shared/protocol.ts";
 import { mulberry32, simulateMatch } from "../../lib/game/simulate.ts";
 
@@ -23,7 +24,7 @@ test("times the schema parse of every game:state frame of five seeded rounds", (
       length: "single",
       botRng: mulberry32,
       onTransition: (_prev, next) => {
-        frames.push(JSON.parse(JSON.stringify({ ...sanitizeStateForPlayer(next, PLAYER_MAP[0], PLAYER_MAP, 0), roomId: "r", epoch: 1, seq: ++seq })));
+        frames.push(JSON.parse(JSON.stringify(packCards({ ...sanitizeStateForPlayer(next, PLAYER_MAP[0], PLAYER_MAP, 0), roomId: "r", epoch: 1, seq: ++seq }))));
       },
     });
   }
