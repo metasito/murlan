@@ -277,7 +277,7 @@ function runsWholeSuite(c) {
   const script = bare ? "test" : words[1];
   if (/^(test|verify|loop:test)$/.test(script ?? "")) return true;
   if (!/^test:(native|e2e)$/.test(script ?? "")) return false;
-  return words.length === 2 && !c.args.some((a) => /^(--grep|-g$|-t$|--testNamePattern)/.test(a));
+  return words.length === 2 && !c.args.some((a) => /^(--grep|-g$|-t$|--testNamePattern|--testPathPattern)/.test(a));
 }
 
 const DECLARES = /^(export|unset|declare|typeset|readonly|local|set-variable|sv|setx)$/;

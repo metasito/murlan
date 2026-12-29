@@ -12,7 +12,9 @@ after child** until the user says stop or the route stops being `wayfinder`; say
    is `wayfinder`; otherwise stop and say so. The picker reaches this route when nothing in the
    implement frontier is *takeable* and nothing needs triage.
 2. **Claim before the first write** — `docs/agents/issue-tracker.md` → *Picking and claiming*.
-3. **Run `mattpocock-skills:wayfinder`** and follow it. It owns the map, the child types, the
+3. **Read the `mattpocock-skills` wayfinder skill and follow it.** The Skill tool refuses it, so `ls`
+   `~/.claude/plugins/cache/claude-plugins-official/mattpocock-skills/*/skills/engineering/wayfinder/SKILL.md`
+   and read the newest version. It owns the map, the child types, the
    Decisions-so-far / Fog structure and the refer-by-name rule. Tracker specifics are in
    `docs/agents/writing-tickets.md` → *Wayfinding operations*.
 4. **A `wayfinder:prototype` child's code is evidence, not a deliverable.** Build it in a scratch

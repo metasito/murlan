@@ -229,6 +229,7 @@ describe("the bash guard allows correct usage", () => {
     "npm view test",
     "npm --prefix test run lint",
     "npm run test:e2e -- --grep=foo",
+    "npm run test:native -- --testPathPattern=foo",
     "npm run test:native -- tests/native/a.test.tsx",
     "gh pr create --title x",
     "git checkout HEAD -- components/MenuLayout.tsx",

@@ -13,7 +13,4 @@ Investigate issue #<n> in the worktree `<worktree>`. Report: every place the cha
 the same way; the risks; and whether the ticket makes sense at all. If it is ambiguous, its premise
 is wrong, or the codebase already does it, say so plainly. Do not run `npm run agent:check`.
 
-Do not spawn any subagent. Report findings only — what checked out is not reported. Every finding
-names a file:line and either the rule number it breaks, a quoted line of the issue, or the input
-that makes it go wrong. A finding carrying none of those three is a note, and notes are not
-reported.
+Do not spawn any subagent. Every claim names a file:line.

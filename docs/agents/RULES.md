@@ -27,7 +27,7 @@ The *why* lives in `CLAUDE.md` and `docs/agents/`. A prompt disagreeing with a r
 11. **Stage by pathspec: `git add -- <files>`** — sessions share an index.
 12. **Never push to `main`.** Branch, open a pull request, let CI speak.
 13. **`Closes #NN` goes in the pull request body, never in a commit message.**
-14. **Merge with `--merge --delete-branch`, never `--squash`, and confirm the remote branch is actually gone** (`git ls-remote origin <branch>` returns nothing).
+14. **Merge only once `CI gate` is green, with `--merge --delete-branch`, never `--squash`, and confirm the remote branch is actually gone** (`git ls-remote origin <branch>` returns nothing).
     In the loop the supervisor arms auto-merge with `--merge`, then deletes the merged branch and checks it is gone.
 15. **Bring a stale branch up to date before merging** (the supervisor's update-branch, `PUT pulls/<n>/update-branch`), not after.
 
@@ -44,9 +44,9 @@ The *why* lives in `CLAUDE.md` and `docs/agents/`. A prompt disagreeing with a r
 ## Taking work
 
 21. *(retired)*
-22. **Take one item at a time, the one `node tools/loop/next-ticket.mjs` picks, and claim it before you touch anything**: add `in-progress`,
-    comment naming your branch, then re-read the issue and stand down if an older claim is there. A blocker stated on the *other* issue
-    carries no `blocked` label here: read its parents and blockers too.
+22. **Take one item at a time, the one `node tools/loop/next-ticket.mjs` picks, and claim it before you touch anything** (`docs/agents/issue-tracker.md` § Picking and claiming):
+    add `in-progress`, comment naming your branch, re-read the issue, and stand down for an older claim.
+    A blocker stated only on the *other* issue has no label here: read its parents and blockers too.
 23. *(retired)*
 24. *(retired)*
 25. **Read an issue with one command, at pick-up and again before finishing:**
@@ -56,9 +56,9 @@ The *why* lives in `CLAUDE.md` and `docs/agents/`. A prompt disagreeing with a r
 27. **A routed `implement` goes through `/queue`**; `triage` through `/triage`; `wayfinder`
     through `/wayfinder`.
 28. **An item needing an owner decision gets `ready-for-human`, not closed** — and `ready-for-agent` comes off at the same time.
-29. **Every sub-agent runs on a named model and effort.** Implementing: opus. Independent review: one opus reviewer
-    at `medium` effort, and only a Blocking finding holds (a nit never costs a round).
-    Recon and verification: sonnet at `medium`. Mechanical: haiku, outside the loop (ADR 0010 decision 5). Give every dispatch a label. A scope, completeness, review or fix check runs only as its `loop-<kind>` agent (`.claude/agents/`), whose file names both and holds the role, with `node tools/loop/brief.mjs <kind>`'s output as its prompt and no model or effort of its own; any other dispatch names both.
+29. **Every sub-agent runs on a named model and effort, under a label.** Implementing: opus. Independent review: one opus reviewer
+    at `medium`, and only a Blocking finding holds. Recon and verification: sonnet at `medium`. Mechanical: haiku, outside the loop (ADR 0010 decision 5).
+    A scope, completeness, review or fix check runs only as its `loop-<kind>` agent (`.claude/agents/`), which names both: prompt it with `node tools/loop/brief.mjs <kind>`'s output and pass no model or effort.
 
 ## Finishing
 
@@ -79,7 +79,7 @@ The *why* lives in `CLAUDE.md` and `docs/agents/`. A prompt disagreeing with a r
 
 ## Sharing the machine
 
-Another agent is working in this repository, on this machine, right now.
+Another agent may be working in this repository, on this machine, right now.
 
 37. **A failure you did not cause is still a failure you must rule out.** Before believing a red run, check free memory, the ports your suite binds, and whether another session is mid-run.
     Exhaustion and collision both read exactly like a regression.
@@ -93,7 +93,7 @@ Another agent is working in this repository, on this machine, right now.
     `tests/tooling/docReferences.test.ts` fails on the path a rename left behind.
 44. **Change a file with Edit or Write; Bash runs commands.** A rewrite script skips the `Write|Edit` hooks and, failing partway, drops every edit before it.
 45. *(retired)*
-46. **The whole CI run stays under 5 minutes, first job to last, as a target to aim for: `TARGET_RUN_SECONDS` in `tools/ci/e2e-shard.mjs` is 300.** That bounds a pull request's ordinary `ci.yml` run. The device compiles run only on a native-touching change, `-f native=true` and the weekly cron, under budgets of their own: `Android compiles` `timeout-minutes: 35` and `iOS compiles` `timeout-minutes: 45`. Time turns a check red only at a job's timeout or past `HARD_FACTOR` (`tools/ci/e2e-budget.mjs`) times a file's budget; a file over its budget is a warning, except that a pull request adding or changing that file cannot land (`tools/ci/budget-gate.mjs`). Only the owner changes these. When the suite outgrows the shards, make specs faster or split them; never raise the target to turn a check green.
+46. **The whole CI run stays under 5 minutes, first job to last, as a target to aim for: `TARGET_RUN_SECONDS` in `tools/ci/e2e-shard.mjs` is 300.** The device compiles have budgets of their own: `Android compiles` `timeout-minutes: 35` and `iOS compiles` `timeout-minutes: 45`. Time turns a check red only at a job's timeout or past `HARD_FACTOR` (`tools/ci/e2e-budget.mjs`) times a file's budget; under that it warns, but a pull request adding or changing the slow file cannot land (`tools/ci/budget-gate.mjs`). Only the owner changes these: make specs faster or split them, never raise the target.
 
 ## Design
 
@@ -102,7 +102,7 @@ Another agent is working in this repository, on this machine, right now.
 49. **A new guard, check or scan lands proven and floored**: it meets rule 6, and it fails when what it inspects is gone, empty or renamed, so it cannot pass by not looking.
 50. **No seam, interface or adapter layer until a second adapter exists.**
 51. **The table costs nothing at rest, and its speed is measured as it is played.** A frame loop, mapper or canvas that redraws when what it draws has not changed is a defect, and so is a full-screen canvas sized above DPR 1 that does not need the detail. A speed number taken under reduced motion, or only at full CPU speed, measures nothing: measure with motion on and at 4x CPU throttle, before and after, in the PR body (`docs/research/2026-11-03-table-perf/REPORT.md`). A table change puts in its PR body and `DOD-CHECK` before/after captures and frame numbers. Owner's rulings 2026-11-03, -07.
-52. **The target never moves with the code.** A change set that touches a target (`TARGETS` in `tools/ci/target-freeze.mjs`) touches nothing under `app/`, `components/` or `lib/`; `Target freeze`, decided by main's copy in a `pull_request_target` workflow, refuses one that does; the ruleset is to require it. A target moves only in a pull request of its own that cites the decision moving it (a `docs/GAME-RULES.md` decision, an ADR, or an owner ruling); the code that meets the new target lands after it, in another (`docs/agents/target-freeze.md`).
+52. **The target never moves with the code.** A change set that touches a target (`TARGETS` in `tools/ci/target-freeze.mjs`) touches nothing under `app/`, `components/` or `lib/`; `Target freeze` refuses one that does. A target moves only in a pull request of its own that cites the decision moving it (a `docs/GAME-RULES.md` decision, an ADR, or an owner ruling); the code that meets it lands after, in another (`docs/agents/target-freeze.md`).
 53. **A flake is fixed at its source the day it is seen.** No retry, and no test skipped, left todo or filtered out of a run unless it passed elsewhere in that run; CI gate judges it from the runners' own results with the base's `tools/ci/test-verdict.mjs`, which also bounds `tools/ci/quarantine.json`, the only wait for a flake not fixed that day (`docs/agents/suites.md` § A flake is fixed, never retried or quietly skipped).
 
 ## How every change is made

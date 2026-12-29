@@ -67,7 +67,7 @@ Declining to beat the play on the table; it does not lock the seat out of the tr
 Playing one's last card, which fixes the seat's placement and takes it out of the round.
 
 **Move**:
-One seat's act on the round: a play, a pass or a giveback. The engine applies one through `applyMove` and records the last as `GameState.lastMove`, counted from the deal's 0. The socket carries a move as three intents (`game:play`, `game:pass`, `game:exchange_give_card`), mapped one-to-one at `server/socket/socketGameplay.ts`; collapsing them into one event needs a `MIN_PROTOCOL_VERSION` raise (D34). Each echoes the `turn` token of the state it was made against, and the table drops one made against any other (ADR-0013).
+One seat's act on the round: a play, a pass or a giveback. The engine applies one through `applyMove`; how the socket carries it is ADR-0013.
 
 ### Between rounds
 
@@ -120,7 +120,4 @@ Anything the table tells a player in words on a plate of its own; its kinds and 
 - **An _Avoid_ word with no note in brackets is retired**: `tests/tooling/glossaryWords.test.ts`
   fails on it anywhere but `locales/{it,sq}.ts`, vendored sources and verbatim quotes. A word with a note
   has a meaning elsewhere, so only review can guard it.
-- **Say so when a change contradicts an ADR**, rather than quietly overriding it:
-
-  > _Contradicts ADR-0002 (a play leaves the seat it was thrown from), but worth reopening
-  > because…_
+- **Say so when a change contradicts an ADR**, rather than quietly overriding it.

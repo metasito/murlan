@@ -14,7 +14,9 @@ issue** until the user says stop or the route stops being `triage`; say which.
 2. **Claim before the first write** — `docs/agents/issue-tracker.md` → *Picking and claiming*.
 3. **Verify the issue's claims against the code before sizing it.** An issue describing a defect
    that is already fixed gets corrected or closed, not sized.
-4. **Run `mattpocock-skills:triage`** and follow it. It owns the state machine, the roles, the
+4. **Read the `mattpocock-skills` triage skill and follow it.** The Skill tool refuses it, so `ls`
+   `~/.claude/plugins/cache/claude-plugins-official/mattpocock-skills/*/skills/engineering/triage/SKILL.md`
+   and read the newest version. It owns the state machine, the roles, the
    bot-generated disclaimer and the agent-brief format. The body follows `docs/agents/writing-tickets.md` →
    *Writing an issue body an agent can execute*; multi-line `gh` bodies go through `--body-file`
    (`docs/agents/issue-tracker.md` → *Recipes*).
