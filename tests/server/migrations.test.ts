@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
@@ -15,7 +16,7 @@ test("`npm run db:generate` has nothing to add to migrations/", () => {
   const out = mkdtempSync(path.join(root, ".migrations-check-"));
   try {
     cpSync(migrations, out, { recursive: true });
-    const kit = path.join(root, "node_modules", "drizzle-kit", "bin.cjs");
+    const kit = path.join(path.dirname(createRequire(import.meta.url).resolve("drizzle-kit")), "bin.cjs");
     const printed = execFileSync(
       process.execPath,
       [kit, "generate", "--dialect=postgresql", "--schema=./shared/schema.ts", `--out=./${path.basename(out)}`],
