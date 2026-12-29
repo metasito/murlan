@@ -45,7 +45,7 @@ row is the condition that should send you to that file, not just its subject.
 | [`WEB-PERF.md`](WEB-PERF.md) | You're chasing a frame-rate or jank complaint on the web build, where no first-party profiler exists. |
 | [`research/2026-09-25-ci-speed.md`](research/2026-09-25-ci-speed.md) | CI got slower, or you're changing how the browser suite is split — where the time went, per job, step and spec, and what each fix bought. |
 | [`research/2026-11-02-latest-stable/REPORT.md`](research/2026-11-02-latest-stable/REPORT.md) | You're bumping a runtime, a service or a dependency, or adopting one of their features: ADR-0015's evidence, kept with `postgres-19.md` beside it; the surveys and raw bench data were deleted once the tickets landed. |
-| [`BUNDLE.md`](BUNDLE.md) | You're adding a dependency or asset and want to know what it costs the bundle. |
+| [`BUNDLE.md`](BUNDLE.md) | You're adding a dependency and want to know what it costs the bundle. |
 | [`BETA-PLAYTEST.md`](BETA-PLAYTEST.md) | You're running the beta playtest script with real devices and real people. |
 | [`PRIVACY.md`](PRIVACY.md) | You're changing what data the app collects or how it's disclosed to a player — it is served as `/privacy`. |
 | [`TERMS.md`](TERMS.md) | You're changing what a player agrees to, or a rule of conduct the service enforces — it is served as `/terms`. |

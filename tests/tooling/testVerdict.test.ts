@@ -34,7 +34,7 @@ function plant(artifact: string, files: Record<string, string>, command: (dir: s
   assert.ok(readArtifacts(results).some((a) => a.name === artifact && a.runs.length === 1), `${artifact} wrote no results:\n${ran.stdout}${ran.stderr}`);
 }
 
-// The scratch projects' paths, built so tests/tooling/repoLayout.test.ts does not read them as this repository's.
+// The scratch projects' paths.
 const under = (p: string) => `tests/${p}`;
 const CLEAN = under("a/clean.test.ts");
 const PLANTS = under("a/plants.test.ts");

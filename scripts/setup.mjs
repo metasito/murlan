@@ -33,6 +33,7 @@ const step = (cwd, command, ...args) => {
 };
 
 if (!claudeOnly) {
+  step(root, "git", "config", "core.hooksPath", ".githooks");
   step(root, "npm", "ci", "--no-audit", "--no-fund");
   step(root, "npx", "playwright", "install", "chromium", "chromium-headless-shell");
 }

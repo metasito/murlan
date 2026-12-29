@@ -28,6 +28,7 @@ the separation):
 | `tests/` | Every suite. Never shipped |
 | `docs/` | Canonical docs: product, game, architecture, ADR, legal. Index: `docs/README.md` |
 | `.claude/`, `CLAUDE.md`, `AGENTS.md` | Agent entry points and harness config. Never shipped |
+| `.githooks/` | The pre-push check, which `setup` turns on |
 | `deploy/` | The host contract the server reads at runtime |
 
 ## Running it locally
@@ -47,7 +48,8 @@ without the tunnel's startup cost.
 `setup` installs the packages, the test browser, the Claude Code skills `skills-lock.json` pins and the
 plugins `.claude/settings.json` turns on, skips those you already have, then says what the machine still
 lacks. The rules and review agents come with the clone. A Claude Code session names anything missing
-when it starts. Node is `.node-version`'s; browser and server tests need Docker; rendering card art
+when it starts. `setup` also turns on `.githooks/pre-push`: every push first typechecks and runs the
+source scans, under two minutes, unless `npm run agent:check` has passed that commit. Node is `.node-version`'s; browser and server tests need Docker; rendering card art
 needs what `docs/CARD-ART.md` lists.
 
 Needs `DATABASE_URL`, `REDIS_URL` and the three per-purpose secrets (`SESSION_COOKIE_SECRET`,

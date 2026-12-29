@@ -1,4 +1,4 @@
-// The weekly mutation run's decisions (.github/workflows/mutation.yml): which shards to run, what each may
+// The mutation run's decisions (.github/workflows/mutation.yml): which shards to run, what each may
 // reuse, whether one measured anything, and what the tracker is told about them.
 //
 //   node tools/ci/mutation.mjs shards                      → the matrix, as JSON

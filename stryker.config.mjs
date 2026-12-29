@@ -1,4 +1,4 @@
-// Weekly mutation testing (.github/workflows/mutation.yml): a measurement, never a gate.
+// Mutation testing on demand (.github/workflows/mutation.yml): a measurement, never a gate.
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { NO_BACKGROUND_JIT } from "./scripts/nodeTest.mjs";

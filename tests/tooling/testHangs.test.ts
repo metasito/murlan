@@ -210,8 +210,7 @@ describe("a planted run starts from nothing of its parent's environment", () => 
 describe("a run handed a list of files answers for each, and a run handed a glob for the directory it holds", () => {
   test("a listed file that never loaded is named; an unlisted one is another shard's", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "files-run-"));
-    // Joined, so repoLayout.test.ts does not read these fixtures as paths that must exist.
-    const [a, b] = [["tests", "a.test.ts"], ["tests", "engine", "b.test.ts"]].map((f) => f.join("/"));
+    const [a, b] = ["tests/a.test.ts", "tests/engine/b.test.ts"];
     try {
       for (const f of [a, b]) {
         mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });

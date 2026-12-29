@@ -11,7 +11,7 @@ const bytes = (p: string) => statSync(path.join(root, p)).size;
 
 // Raising either cap is a decision for the PR that does it, not something a test may compute:
 // reference material belongs behind a pointer in a doc nobody is told to read first.
-const TOTAL_CAP = 77_000;
+const LOADED_CAP = 9_000;
 const CHECKS_CAP = 9_000;
 const CHECKS = "docs/agents/checks.md";
 
@@ -21,7 +21,9 @@ function pointerTargets(claudeMd: string): string[] {
 }
 
 const targets = pointerTargets(read("CLAUDE.md"));
-const mandatory = ["CLAUDE.md", "docs/MAP.md", ".claude/commands/queue.md", ...targets];
+/** `CLAUDE.md` imports the map, so both are in every session's context; the rest are read when a change reaches them. */
+const LOADED = ["CLAUDE.md", "docs/MAP.md"];
+const mandatory = [...LOADED, ".claude/commands/queue.md", ...targets];
 
 test("the pointer list is read from the section itself, one target per bullet", () => {
   const fixture = [
@@ -38,7 +40,7 @@ test("the pointer list is read from the section itself, one target per bullet", 
   assert.deepEqual(pointerTargets("# no such section\n"), []);
 });
 
-// Exact, so a reworded bullet cannot swap one target for another and keep the count.
+// Exact, so a reworded bullet cannot drop a doc or swap one for another.
 const EXPECTED_TARGETS = [
   "CONTEXT.md",
   "components/CLAUDE.md",
@@ -50,7 +52,7 @@ const EXPECTED_TARGETS = [
   "tests/CLAUDE.md",
 ];
 
-test("CLAUDE.md points at exactly the docs this cap was set for", () => {
+test("CLAUDE.md points at exactly the docs it is meant to", () => {
   assert.deepEqual([...targets].sort(), [...EXPECTED_TARGETS].sort());
   for (const f of mandatory) assert.ok(existsSync(path.join(root, f)) && bytes(f) > 0, `${f} is missing or empty`);
 });
@@ -86,8 +88,8 @@ test(`docs/agents/checks.md stays a router, at most ${CHECKS_CAP} bytes`, () => 
   assert.ok(size <= CHECKS_CAP, `${CHECKS} is ${size} bytes`);
 });
 
-test(`the docs every session is pointed at first total at most ${TOTAL_CAP} bytes`, () => {
-  const sizes = mandatory.map((f) => `${f} ${bytes(f)}`);
-  const total = mandatory.reduce((n, f) => n + bytes(f), 0);
-  assert.ok(total <= TOTAL_CAP, `${total} bytes (~${Math.round(total / 4)} tokens):\n${sizes.join("\n")}`);
+test(`the docs loaded into every session total at most ${LOADED_CAP} bytes`, () => {
+  const sizes = LOADED.map((f) => `${f} ${bytes(f)}`);
+  const total = LOADED.reduce((n, f) => n + bytes(f), 0);
+  assert.ok(total <= LOADED_CAP, `${total} bytes (~${Math.round(total / 4)} tokens):\n${sizes.join("\n")}`);
 });
