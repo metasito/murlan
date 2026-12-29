@@ -15,8 +15,8 @@ health paths, the container) is `DEPLOY-RUNBOOK.md`.
 | Server | Coolify, on the tailnet only | the VM; today a rehearsal Hetzner machine |
 | Images | `ghcr.io/metasito/murlan` | GitHub |
 
-Set up so far (2026-12-29): the server, both addresses and the website. Not yet: game mail, backups,
-monitoring, and the GitHub settings the Release button needs.
+Set up so far (2026-12-29): the server, both addresses, the website and the uptime check. Not yet: game mail,
+backups, Coolify notifications, and the GitHub settings the Release button needs.
 
 ## Day to day
 
@@ -24,7 +24,7 @@ monitoring, and the GitHub settings the Release button needs.
 | --- | --- |
 | Release the game, web included | GitHub → Actions → **Release** → Run workflow (§ Releasing) |
 | Change the website or a legal text | edit here, then `npm run store:site -- <site repository>` and push it |
-| See whether the game is up | `https://game.murlanroyale.com/health/ready` |
+| See whether the game is up | `https://game.murlanroyale.com/health/ready`; a failed **Uptime** run emails you |
 | See errors | `https://game.murlanroyale.com/admin`, then the app's logs in Coolify |
 | Something is broken | `OPERATIONS.md` § Incidents |
 
@@ -168,7 +168,8 @@ Schema and wire changes are expand, then migrate, then contract, in separate rel
 
 ## Watching it
 
-An uptime check from outside on `/health/ready`, reading `db` and `redis` in the body. Coolify
+`.github/workflows/uptime.yml` asks `/health/ready` (`db` and `redis` in the body) and the website
+about every 15 minutes; GitHub's failed-run email is the alarm. Coolify
 notifications for disk, failed backups and failed deploys. The app's `/admin` for errors. No
 metrics server until something needs it.
 

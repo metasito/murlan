@@ -1,0 +1,31 @@
+# Production asked from outside; GitHub's failed-run email is the alarm (docs/HOSTING.md "Watching it").
+name: Uptime
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  probe:
+    name: Probe the game and the website
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe
+        run: |
+          up() {
+            # /health/ready answers 200 with a store down, so the body decides.
+            curl -sS --max-time 10 -w '\n%{http_code}' https://game.murlanroyale.com/health/ready > ready &&
+              [ "$(tail -n 1 ready)" = 200 ] &&
+              head -n -1 ready | jq -e '.db == "connected" and .redis == "connected"' > /dev/null &&
+              [ "$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' https://murlanroyale.com/)" = 200 ]
+          }
+          for attempt in 1 2 3; do
+            up && exit 0
+            echo "attempt $attempt failed"; cat ready
+            [ "$attempt" = 3 ] || sleep 30
+          done
+          exit 1
