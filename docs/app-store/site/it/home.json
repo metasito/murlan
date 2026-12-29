@@ -1,0 +1,25 @@
+{
+  "soon": "In arrivo su iPhone",
+  "see": "Guarda la bomba",
+  "hero": "Carte veloci e spietate, da due a quattro giocatori. Cala la bomba. Svuota la mano. Prenditi la corona.",
+  "heroPicture": "Una coppia di donne sta per battere una coppia di nove a un tavolo da quattro, su un iPhone in orizzontale",
+  "bomb": "Spazza via qualsiasi singola, coppia, tris o scala normale. Possono risponderle solo una bomba più alta o una scala reale.",
+  "bombAsk": "La cali subito o la tieni per il colpo che fa male?",
+  "price": { "title": "Ultimo?\nPerdi la carta\nmigliore", "text": "Va a chi ha vinto, prima che cominci la prossima smazzata. Ti salvi solo con entrambi i jolly in mano." },
+  "rivals": {
+    "title": "Pensi\ndi batterli\ntutti e tre?",
+    "text": "Tre bot rivali. Offline, senza account, senza pietà.",
+    "luan": "Gioca d'impulso.",
+    "besnik": "Lotta per ogni giro.",
+    "gent": "Non perdona."
+  },
+  "friends": ["Manca qualcuno? I posti vuoti li prendono i bot.", "Otto reazioni e otto frasi pronte. Le frasi, ognuno le legge nella propria lingua."],
+  "formats": ["1 contro 1", "In tre", "In quattro, ognuno per sé", "2 contro 2 a squadre"],
+  "formatsText": "Online, offline o passandovi lo stesso telefono.",
+  "formatsPicture": "La preparazione della partita: in due, in tre, in quattro o due contro due, e il livello di ogni bot",
+  "crown": ["Una classifica da scalare", "Una classifica tutta tua e dei tuoi amici", "Obiettivi da sbloccare, serie di vittorie da tenere vive", "I replay, per trovare la carta che ha cambiato tutto"],
+  "learn": "Resta senza carte prima degli altri. Batti quello che c'è sul tavolo, oppure passa e aspetta il momento giusto. Un breve tutorial ti mostra come.",
+  "learnPicture": "Il tutorial chiede una scala dal cinque al nove, con le cinque carte già alzate",
+  "combos": "Che cosa puoi giocare",
+  "close": { "title": "Tocca\na te", "text": "Niente pubblicità. Niente monete. Solo carte.", "note": "Gratis, senza acquisti e senza soldi veri." }
+}

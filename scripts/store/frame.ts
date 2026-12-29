@@ -49,7 +49,7 @@ export interface Design {
 const JPEG_QUALITY = 88;
 /** No line of a title is set smaller than this share of the stage's shorter side: it would not read as a thumbnail. */
 const LEAST_LINE = 0.1;
-const SUITS = ["heart", "spade", "diamond", "club"] as const;
+export const SUITS = ["heart", "spade", "diamond", "club"] as const;
 const PIECE = [Colors.action, "#EE2A1F", "#FFFFFF", "#22242E"];
 const CARD_SHAPE = 585 / 416;
 
@@ -88,7 +88,8 @@ function spikes(r: number, seed: number): string {
   }).join(" ");
 }
 
-function drawn(layer: Layer, art: (file: string) => string, screen: Size | undefined): string {
+/** `screen` is what the phone shows. */
+export function drawn(layer: Layer, art: (file: string) => string, screen: (Size & { src: string }) | undefined): string {
   switch (layer.kind) {
     case "glow":
       return `<i style="${centred(layer.at, layer.r * 2, layer.r * 2)}mix-blend-mode:screen;background:radial-gradient(closest-side, ${layer.colour}, ${withAlpha(layer.colour, 0.45)} 38%, ${withAlpha(layer.colour, 0)})"></i>`;
@@ -144,7 +145,7 @@ function drawn(layer: Layer, art: (file: string) => string, screen: Size | undef
     }
     case "screen": {
       const h = (layer.w * screen!.h) / screen!.w;
-      return `<b class="device" style="${centred(layer.at, layer.w, h, layer.turn)}border-radius:${h * 0.1}px"><u style="border-radius:${h * 0.1}px"></u></b>`;
+      return `<b class="device" style="${centred(layer.at, layer.w, h, layer.turn)}border-radius:${h * 0.1}px"><img src="${screen!.src}" alt="" style="border-radius:${h * 0.1}px"></b>`;
     }
     case "lift": {
       const [x, y, w, h] = layer.from;
@@ -152,10 +153,10 @@ function drawn(layer: Layer, art: (file: string) => string, screen: Size | undef
       return `<b class="lift${layer.ringed ? " ringed" : ""}" style="${centred(layer.at, layer.w, all.h * h, layer.turn)}border-radius:${layer.round}px;background-size:${all.w}px ${all.h}px;background-position:${-x * all.w}px ${-y * all.h}px"></b>`;
     }
     case "art":
-      return `<b class="art" style="left:${layer.at[0]}px;top:${layer.at[1]}px;height:${layer.h}px;transform:translate(-50%,-50%) ${layer.turn ?? ""};filter:${layer.lit ? "brightness(1.28) saturate(1.12)" : ""} drop-shadow(0 ${layer.h * 0.03}px ${layer.h * 0.035}px rgba(0,0,10,.5))"><img src="${art(layer.file)}" style="height:${layer.h}px">${layer.look ? eyes(layer.file, layer.look, layer.h) : ""}</b>`;
+      return `<b class="art" style="left:${layer.at[0]}px;top:${layer.at[1]}px;height:${layer.h}px;transform:translate(-50%,-50%) ${layer.turn ?? ""};filter:${layer.lit ? "brightness(1.28) saturate(1.12)" : ""} drop-shadow(0 ${layer.h * 0.03}px ${layer.h * 0.035}px rgba(0,0,10,.5))"><img src="${art(layer.file)}" alt="" style="height:${layer.h}px">${layer.look ? eyes(layer.file, layer.look, layer.h) : ""}</b>`;
     case "card": {
       const w = layer.h / CARD_SHAPE;
-      return `<b class="card" style="${centred(layer.at, w, layer.h, layer.turn)}border-radius:${w * 0.07}px;background-image:url(${art(`assets/images/cards/faces/${layer.face}.webp`)})"></b>`;
+      return `<b class="card" style="${centred(layer.at, w, layer.h, layer.turn)}border-radius:${w * 0.07}px"><img src="${art(`assets/images/cards/faces/${layer.face}.webp`)}" alt="" style="border-radius:${w * 0.07}px"></b>`;
     }
   }
 }
@@ -167,7 +168,7 @@ function lettered(line: string, gold: boolean): string {
 }
 
 export async function framed(browser: Browser, root: string, design: Design, words: Words, size: Size, out: string, capture?: string): Promise<void> {
-  const screen = capture === undefined ? undefined : { file: capture, ...pictureOf(readFileSync(capture))! };
+  const screen = capture === undefined ? undefined : { src: dataUrl(capture, "image/png"), ...pictureOf(readFileSync(capture))! };
   const page = await browser.newPage({ viewport: { width: size.w, height: size.h } });
   try {
     const { stage, ground, light, words: box, logo } = design;
@@ -185,12 +186,12 @@ export async function framed(browser: Browser, root: string, design: Design, wor
       main > svg, .art svg { position: absolute; }
       .piece { background-size: 100% 100%; background-blend-mode: multiply; mask-size: 100% 100%; }
       ${SUITS.map((suit) => `.${suit} { background-image: url(${art(`assets/images/room/suit_${suit}.webp`)}); mask-image: url(${art(`assets/images/room/suit_${suit}.webp`)}); }`).join("\n")}
-      ${screen ? `.device u, .lift { background-image: url(${dataUrl(screen.file, "image/png")}); }` : ""}
+      ${screen ? `.lift { background-image: url(${screen.src}); }` : ""}
       .device { padding: 0; box-shadow: 0 0 0 5px #05060A, 0 0 0 17px #15171F, 0 0 0 21px #7D8294, 0 0 0 24px #2A2D38, 0 70px 110px 10px rgba(0,0,12,.6); }
-      .device u { display: block; width: 100%; height: 100%; background-size: 100% 100%; }
+      .device img, .card img { display: block; width: 100%; height: 100%; }
       .lift { box-shadow: 0 34px 60px rgba(0,0,12,.6); }
       .ringed { box-shadow: 0 0 0 7px ${Colors.action}, 0 34px 60px rgba(0,0,12,.6); }
-      .card { background-size: 100% 100%; box-shadow: 0 0 0 1px rgba(40,30,30,.22), 0 3px 0 ${Colors.cardLip}, 0 26px 44px rgba(10,0,10,.45); }
+      .card { box-shadow: 0 0 0 1px rgba(40,30,30,.22), 0 3px 0 ${Colors.cardLip}, 0 26px 44px rgba(10,0,10,.45); }
       .art img { display: block; }
       h1 { left: ${box.at[0]}px; top: ${box.at[1]}px; width: ${box.w}px; font-weight: normal; text-transform: uppercase; text-align: ${box.middle ? "center" : "left"}; white-space: nowrap;
         transform-origin: ${box.middle ? "50%" : "0"} 0; transform: ${box.middle ? "translateX(-50%) " : ""}rotate(${box.turn}deg); filter: drop-shadow(0 22px 26px rgba(0,0,12,.5)); }

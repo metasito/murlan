@@ -23,7 +23,7 @@ import { encodeStoredSettings } from "../../lib/settingsEnvelope.ts";
 import { ACTIVE_ROOM_KEY, AUTH_USER_KEY, OFFLINE_SAVE_KEY, SETTINGS_KEY, TUTORIAL_PROGRESS_KEY, TUTORIAL_SEEN_KEY } from "../../lib/storageKeys.ts";
 import { PICTURES } from "./designs.ts";
 import { framed, type Size, type Words } from "./frame.ts";
-import { BOMB, FRIENDS_TABLE, TABLE, type Scene } from "./scenes.ts";
+import { BOMB, FRIENDS_TABLE, TABLE, TUTORIAL_STRAIGHT, type Scene } from "./scenes.ts";
 import { writeAsyncStorage, writeCookie } from "./simStorage.ts";
 import { APP_PORT, offlineSaveOf, openTable, type StoreTable } from "./table.ts";
 
@@ -69,9 +69,6 @@ const offlineTable = (name: string, scene: Scene): Shot => ({
   stored: () => ({ ...seen, [OFFLINE_SAVE_KEY]: offlineSaveOf(scene) }),
   steps: () => [until("home-hero"), still, tap("home-hero"), until("game-table"), still, ...raise(scene.raised), still],
 });
-
-/** What the tutorial's straight step asks for. */
-const TUTORIAL_STRAIGHT = ["5_clubs", "6_diamonds", "7_clubs", "8_diamonds", "9_spades"];
 
 const SHOTS: readonly Shot[] = [
   offlineTable("1-table", TABLE),

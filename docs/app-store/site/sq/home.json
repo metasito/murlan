@@ -1,0 +1,25 @@
+{
+  "soon": "Së shpejti në iPhone",
+  "see": "Shiko katërshen",
+  "hero": "Letra të shpejta dhe pa mëshirë, për dy deri në katër lojtarë. Hidh katërshen. Mbaro letrat. Merr kurorën.",
+  "heroPicture": "Një dyshe me çupa gati të mposhtë një dyshe me 9 në një tavolinë me katër lojtarë, në një iPhone të mbajtur shtrirë",
+  "bomb": "Mposht çdo teke, dyshe, treshe ose shkallë të zakonshme. Përgjigje i kthen vetëm një katërshe më e lartë ose një shkallë mbretërore.",
+  "bombAsk": "E hedh tani, apo e ruan për goditjen e fundit?",
+  "price": { "title": "I fundit?\nHumb letrën\nmë të mirë", "text": "Ajo i shkon fituesit para se të nisë dora tjetër. Të shpëtojnë vetëm të dy Xholat bashkë." },
+  "rivals": {
+    "title": "Mendon se\ni mund\ntë tre?",
+    "text": "Tre bot-ë rivalë. Offline, pa llogari, pa mëshirë.",
+    "luan": "Sulmon pa u menduar.",
+    "besnik": "Lufton për çdo xhiro.",
+    "gent": "Nuk fal."
+  },
+  "friends": ["Mungon dikush? Vendet bosh i zënë bot-ët.", "Tetë reagime dhe tetë fraza të gatshme. Frazat secili i lexon në gjuhën e vet."],
+  "formats": ["1 kundër 1", "Tre lojtarë", "Katër, secili për vete", "2 kundër 2 në çifte"],
+  "formatsText": "Online, offline, ose me radhë në një telefon.",
+  "formatsPicture": "Përgatitja e ndeshjes: dy, tre, katër ose dy kundër dy, dhe niveli i çdo bot-i",
+  "crown": ["Një renditje për t'u ngjitur", "Një renditje vetëm për ty dhe shokët", "Arritje për t'u fituar, seri fitoresh për t'u mbajtur gjallë", "Përsëritje, që të gjesh letrën që e ktheu lojën"],
+  "learn": "Mbaroji letrat para të tjerëve. Mposht atë që ka tavolina, ose bëj pas dhe prit çastin tënd. Një udhëzues i shkurtër të tregon si.",
+  "learnPicture": "Udhëzuesi kërkon një shkallë nga 5 te 9, me pesë letrat të ngritura",
+  "combos": "Çfarë mund të hedhësh",
+  "close": { "title": "Radha\njote", "text": "Pa reklama. Pa monedha. Vetëm letra.", "note": "Falas, pa blerje dhe pa para të vërteta." }
+}

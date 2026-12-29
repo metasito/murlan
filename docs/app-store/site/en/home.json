@@ -1,0 +1,25 @@
+{
+  "soon": "Coming soon to iPhone",
+  "see": "See the bomb drop",
+  "hero": "Fast, ruthless cards for two to four players. Drop the bomb. Empty your hand. Take the crown.",
+  "heroPicture": "A pair of queens about to beat a pair of nines at a table of four, on an iPhone held sideways",
+  "bomb": "It blows away any single, pair, triple or ordinary straight. Only a higher bomb or a royal straight can answer it.",
+  "bombAsk": "Drop it now, or save it for the turn that hurts?",
+  "price": { "title": "Finish last?\nLose your\nbest card", "text": "It goes to the winner before the next round starts. Only holding both Jokers saves you." },
+  "rivals": {
+    "title": "Think you\ncan beat\nall three?",
+    "text": "Three rival bots. Offline, no account, no mercy.",
+    "luan": "Plays on impulse.",
+    "besnik": "Fights for every trick.",
+    "gent": "Does not forgive."
+  },
+  "friends": ["Someone missing? Bots take the empty seats.", "Eight reactions and eight ready-made phrases. Everyone reads the phrases in their own language."],
+  "formats": ["1 vs 1", "Three players", "Four, every seat for itself", "2 vs 2 teams"],
+  "formatsText": "Online, offline, or passing one phone around.",
+  "formatsPicture": "The match set-up: two, three, four or two against two, and the level of each bot",
+  "crown": ["A ranked ladder to climb", "A ranking just for you and your friends", "Achievements to unlock, win streaks to keep alive", "Replays, to find the card that turned it all"],
+  "learn": "Be the first with no cards left. Beat what is on the table, or pass and wait for your moment. A short tutorial shows you how.",
+  "learnPicture": "The tutorial asking for a straight from five to nine, with the five cards raised",
+  "combos": "What you can play",
+  "close": { "title": "Your\nmove", "text": "No ads. No coins. Just cards.", "note": "Free, with nothing to buy and no real money." }
+}
