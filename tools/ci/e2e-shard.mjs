@@ -38,7 +38,7 @@ export const SHARD_OVERHEAD_SECONDS = 83;
 export const SHARD_NOISE = 1.32;
 /** Not the documented 20: at 2026-11-11T13:48:34Z, 42 Linux jobs of every workflow ran at once with none queued over 5 s (#2070). */
 export const MAX_CONCURRENT_JOBS = 42;
-/** 26 shards beside the 10 other jobs ci.yml starts with them is 36, inside the proven 42; `e2eShardSplit.test.ts` counts the 10. */
+/** With the other jobs ci.yml starts beside them, inside `MAX_CONCURRENT_JOBS`; `e2eShardSplit.test.ts` counts those. */
 export const MAX_SHARDS = 26;
 
 /**
@@ -177,7 +177,7 @@ export function guessProblems(files, timings, fork = false) {
 
 /**
  * The prices that predict main's next run: main's for a spec the pull request left alone, so noise
- * in a run cannot red a change that touched no spec; this run's measurement for one it added or
+ * in a run is never reported on a change that touched no spec; this run's measurement for one it added or
  * changed, or one main has never measured. A slowdown a pull request causes through a helper or app
  * code, under specs it left alone, is priced at main's numbers and shows only once main measures it.
  *
@@ -228,7 +228,7 @@ function fitOf(files, prices) {
 /**
  * Whether the suite at `judged` fits the target, and splits evenly: the split is rebuilt at those
  * prices, so it is the split main's next run makes. Given `baseline` (main's prices, for a pull
- * request), a problem reds only where `judged` is worse than `baseline`: main's own runs, which
+ * request), a problem is reported only where `judged` is worse than `baseline`: main's own runs, which
  * pass none, report what main already has.
  * @param {string[]} files
  * @param {Record<string, number>} judged
@@ -253,8 +253,12 @@ export function fitProblems(files, judged, baseline) {
   return problems;
 }
 
-/** @param {string[]} problems */
-const report = (problems) => {
+/**
+ * @param {string[]} problems
+ * @param {string[]} [warnings]
+ */
+const report = (problems, warnings = []) => {
+  for (const warning of warnings) process.stdout.write(`::warning::${warning}\n`);
   for (const problem of problems) process.stdout.write(`::error::${problem}\n`);
   process.exitCode = problems.length ? 1 : 0;
 };
@@ -268,7 +272,11 @@ if (isInvokedDirectly(process.argv[1], import.meta.url) && process.argv[2] === "
   if (changed === "?") problems.push("the pull request's base could not be read, so the specs it changed could not be priced from this run");
   const mine = changed.split(",").flatMap((f) => (f.startsWith("tests/e2e/") ? [f.slice("tests/e2e/".length)] : []));
   const main = readTimings(stable);
-  report([...problems, ...fitProblems(specFilesIn(), judgedPrices(main, readTimings(measured), mine), base ? main : undefined)]);
+  const files = specFilesIn();
+  const fit = fitProblems(files, judgedPrices(main, readTimings(measured), mine), base ? main : undefined);
+  // Rule 46: time only warns here. With no spec listed there is no time to speak of, and that is red.
+  if (files.length) report(problems, fit);
+  else report([...problems, ...fit]);
 } else if (isInvokedDirectly(process.argv[1], import.meta.url) && process.argv[2] === "judge") {
   if (!process.argv[3]) throw new Error("judge takes the timings file a commit would land");
   const timings = readTimings(process.argv[3]);
