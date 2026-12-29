@@ -541,10 +541,11 @@ export function repark(number, steps, tracker = ghTracker(), exists = noted, log
 /**
  * Pushes the head review is about to read, and opens its pull request when none is open,
  * so CI runs while the review does. Not a gate: phase D's land step pushes again if this failed.
+ * `--no-verify`: the build gate already asked for agent:check, and the hook would outlast the timeout.
  */
 export function publishForReview(number, branch, cwd, title, run = viaCli, tracker = ghTracker()) {
   const opts = { timeout: REFRESH_TIMEOUT_MS };
-  run("git", ["-C", cwd, "push", "--quiet", "-u", "origin", branch], opts);
+  run("git", ["-C", cwd, "push", "--no-verify", "--quiet", "-u", "origin", branch], opts);
   const open = tracker.openPrFor(branch, opts);
   if (open) return prUrl(open.number);
   const body = `Closes #${number}\n\nOpened when review started. Phase D writes this description on LAND.`;

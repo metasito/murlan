@@ -456,7 +456,7 @@ test("Stryker runs that runner, and gives a mutant no less time than the overhea
   assert.ok(config.timeoutMS >= 117_000, "112 s of overhead and Stryker's own 5 s");
 });
 
-test("mutation.yml hands each run's results to the next, past the week between them", () => {
+test("mutation.yml hands each run's results to the next, weeks later", () => {
   const { jobs } = loadWorkflow("mutation.yml");
   const uploads = Object.values(jobs).flatMap((job) => job.steps ?? []).filter((s) => s.uses?.startsWith("actions/upload-artifact@"));
   const kept = uploads.find((s) => s.with?.name === "mutation-results");

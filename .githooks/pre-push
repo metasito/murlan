@@ -3,7 +3,7 @@
 # scripts/setup.mjs and scripts/cloud-session.mjs turn it on.
 
 # Nothing pushed, or only deletions.
-grep -qv '^(delete)' || exit 0
+refs=$(grep -v '^(delete)') || exit 0
 
 # Git exports GIT_DIR to a hook, and a test that makes a repository of its own would write to this one.
 unset $(git rev-parse --local-env-vars)
@@ -17,12 +17,12 @@ fi
 
 if node --input-type=module -e '
   import fs from "node:fs";
-  import { execFileSync } from "node:child_process";
   import { cachePath, replays } from "./tools/loop/agent-check.mjs";
-  const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-  process.exit(replays(JSON.parse(fs.readFileSync(cachePath(), "utf8"))[head]) ? 0 : 1);
-' 2>/dev/null; then
-  echo "pre-push: agent:check passed this commit" >&2
+  const cache = JSON.parse(fs.readFileSync(cachePath(), "utf8"));
+  const pushed = process.argv.slice(1);
+  process.exit(pushed.length > 0 && pushed.every((sha) => replays(cache[sha])) ? 0 : 1);
+' $(echo "$refs" | cut -d' ' -f2) 2>/dev/null; then
+  echo "pre-push: agent:check passed every commit pushed" >&2
   exit 0
 fi
 

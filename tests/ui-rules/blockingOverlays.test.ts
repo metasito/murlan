@@ -220,8 +220,14 @@ test("a box-none layer needs no entry, and a blocking child inside it still does
   const scan = (source: string) => [...candidatesByFile(["planted.tsx"], () => source).values()].flat();
   assert.deepEqual(scan(`${layer}<Banner /></View>`), []);
   assert.deepEqual(scan(`${layer}${child}<Text /></Pressable></View>`), [child]);
-  const sometimes = '<View style={StyleSheet.absoluteFill} pointerEvents={up ? "auto" : "box-none"}>';
-  assert.deepEqual(scan(`${sometimes}<Text /></View>`), [sometimes]);
+  for (const props of [
+    'pointerEvents={up ? "auto" : "box-none"}',
+    'pointerEvents="box-none" onStartShouldSetResponder={claim}',
+    'pointerEvents="box-none" {...a11yDialog(title)}',
+  ]) {
+    const blocks = `<View style={StyleSheet.absoluteFill} ${props}>`;
+    assert.deepEqual(scan(`${blocks}<Text /></View>`), [blocks]);
+  }
 });
 
 test("the classification lists name files that still exist and still qualify", () => {
