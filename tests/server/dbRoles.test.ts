@@ -126,12 +126,11 @@ test("the roles workflow runs on every file that can change the split", () => {
   );
   // Twice each: the pull_request list and the push list are separate copies,
   // and a path added to one alone leaves the other event unchecked. The
-  // baseline DDL lives in schemaDdl.ts, and the schema decides which object
-  // kinds the roles must cover.
+  // migrations decide which object kinds the roles must cover.
   for (const input of [
     "deploy/db-roles.sql",
-    "server/store/schemaDdl.ts",
-    "shared/schema.ts",
+    "server/store/migrate.ts",
+    "migrations/**",
     "scripts/migrateSchema.ts",
     "tests/integration/dbRolesPg.test.ts",
     "tests/server/dbRoles.test.ts",

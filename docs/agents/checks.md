@@ -20,7 +20,7 @@ Node major or a missing Playwright build, and names a build that is an alias or 
 | You changed | Run | Catches | Needs | Cost |
 | --- | --- | --- | --- | --- |
 | Pure logic (`lib/`, `*Model.ts`, `tableArc.ts`) | `node --test tests/<file>.test.ts` | the maths, the guards, i18n key parity, colour contrast under CVD | nothing | ~1s |
-| The server, the socket protocol, auth or storage | same command, under `tests/integration/` | routes and handlers end to end, boot-time schema creation | `DATABASE_URL` and `REDIS_URL` (`docs/agents/suites.md`) | ~10s/file |
+| The server, the socket protocol, auth or storage | same command, under `tests/integration/` | routes and handlers end to end, boot-time migration | `DATABASE_URL` and `REDIS_URL` (`docs/agents/suites.md`) | ~10s/file |
 | Whether any test asserts a line of `lib/game/` or `server/game/` | `npx stryker run --mutate <file>` (`docs/agents/suites.md` § Mutation) | a mutant no node test notices; never a gate | nothing | ~2 min dry run, then per mutant |
 | A component's props or tree | `jest`, once per `Platform.OS` | render, memo, hook order, native-only branches | nothing | ~8s |
 | Anything with **layout** (flex, absolute, transform) | Playwright | which side of the screen it is on | Docker + a built web bundle | ~35s |

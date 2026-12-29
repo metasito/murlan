@@ -21,14 +21,14 @@ per instance, cluster peak — read by server and tests.
 - **One Node runs dev, CI and production** (`.node-version` = manifest). `--target`
   lowers *syntax* only: a newer builtin compiles, then throws in production. CI's
   `build` job boots the bundle on it and catches that.
-- **`schemaDdl.ts` alone creates tables**, at boot from `shared/schema.ts`: one baseline,
-  no history, additive/idempotent/catalog-filtered — a complete database runs no DDL, so
-  the DML-only runtime role boots; nothing dropped/retyped/renamed; an INVALID baseline
-  index refuses boot by name (ADR-0028, `schemaDdl.test.ts`).
-- **`session` table**: `createTableIfMissing: false`, absent from `shared/schema.ts`, excluded from
-  drizzle-kit by `tablesFilter`. Clear rows; never drop it live.
-- **Before a schema change** — `pg_dump` first; read `db:push`'s rename-or-drop prompt
-  (`docs/DEPLOY-RUNBOOK.md`). Pre-launch a reshape loses nothing; build the habit anyway.
+- **`migrations/` alone creates tables**, applied at boot by drizzle's migrator
+  (`server/store/migrate.ts`): a database holding them all runs no DDL, so the DML-only runtime
+  role boots; one behind that it may not change, or with a file skipped, refuses boot
+  (ADR-0033). After editing `shared/schema.ts` run `npm run db:generate` (`migrations.test.ts`).
+- **`session` table**: `createTableIfMissing: false`, absent from `shared/schema.ts`, created by a custom
+  migration. Clear rows; never drop it live.
+- **Before a schema change** — read `docs/DEPLOY-RUNBOOK.md` § Schema migrations; `pg_dump`
+  before a destructive one. Pre-launch a reshape loses nothing; build the habit anyway.
   Order by design: derive from rows → existing jsonb → new table → new column.
 
 ## Server invariants — each is a bug that shipped

@@ -1,0 +1,13 @@
+# Read by CI's squawk step. drizzle's migrator runs every pending file in one transaction, on a
+# connection that already sets lock_timeout (the `ddl` profile, server/store/pool.ts).
+assume_in_transaction = true
+pg_version = "19.0"
+excluded_rules = [
+  "require-lock-timeout",
+  "require-statement-timeout",
+  # Every timestamp here is naive UTC by design (server/store/pool.ts parseUtcTimestamp).
+  "prefer-timestamp-tz",
+  # Column-type style, not a lock or a break: counters are `integer` and two codes are `varchar(6)`.
+  "prefer-bigint-over-int",
+  "prefer-text-field",
+]

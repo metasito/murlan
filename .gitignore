@@ -109,3 +109,4 @@ backups/
 /.impeccable/*
 !/.impeccable/config.json
 __pycache__/
+.migrations-check-*

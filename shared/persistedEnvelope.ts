@@ -240,7 +240,7 @@ export type StoredPendingResult = Omit<PendingResult, "moveLog"> & { moveLog: St
  * id that keys it and the `updated_at` the sweep filters on.
  *
  * One versioned document rather than a column each, so a `GAME_SCHEMA_VERSION`
- * bump refuses a stale row whole — and adding a field costs no `db:push`.
+ * bump refuses a stale row whole — and adding a field costs no migration.
  *
  * `gameState` is nested, not spread: `GameState` has its own `gameMode`, which
  * a flat envelope would have the match's overwrite.

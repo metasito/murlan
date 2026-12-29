@@ -22,7 +22,7 @@ const BUDGET: Record<string, number> = {
 // loaded on every turn, the nested ones only when that directory is being read.
 const OWNED: Record<string, string[]> = {
   "components/CLAUDE.md": ["CARD_W", "zIndex", "Layer.felt", "landsAt", "a11yHidden", "supportedOrientations"],
-  "server/CLAUDE.md": ["schemaDdl", "tablesFilter", "bootEnv", "deploy/runtime.json"],
+  "server/CLAUDE.md": ["store/migrate", "db:generate", "bootEnv", "deploy/runtime.json"],
 };
 
 for (const [file, budget] of Object.entries(BUDGET)) {

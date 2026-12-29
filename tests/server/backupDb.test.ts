@@ -2,7 +2,7 @@
 // pruning never empties the directory, and a dump actually restores.
 //
 // docs/DEPLOY-RUNBOOK.md tells an operator to trust this file before a
-// destructive db:push, so the failure that matters is the silent one: exiting 0
+// destructive migration, so the failure that matters is the silent one: exiting 0
 // having written nothing, or writing to a database that was never reachable.
 import { test } from "node:test";
 import assert from "node:assert/strict";
