@@ -67,3 +67,6 @@ export const FRIENDS_TABLE: Scene = {
   },
   raised: ["K_hearts", "K_diamonds", "K_clubs"],
 };
+
+/** What the tutorial's straight step asks for. */
+export const TUTORIAL_STRAIGHT = ["5_clubs", "6_diamonds", "7_clubs", "8_diamonds", "9_spades"];

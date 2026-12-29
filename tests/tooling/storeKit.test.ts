@@ -1,6 +1,6 @@
 import { after, before, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -88,6 +88,14 @@ describe("the App Store kit's check", () => {
 
   test("the translated legal pages follow the English ones", () => {
     assert.deepEqual(staleTranslations(path.resolve(REPO_KIT, "../..")), []);
+  });
+
+  test("the site's home page has every one of its words in every language", () => {
+    const shapeOf = (value: unknown): unknown =>
+      typeof value === "string" ? value.trim() !== "" : Object.fromEntries(Object.entries(value as object).map(([key, inner]) => [key, shapeOf(inner)]));
+    const [en, ...translated] = ["en", "it", "sq"].map((lang) => shapeOf(JSON.parse(readFileSync(path.join(REPO_KIT, "site", lang, "home.json"), "utf8"))));
+    assert.doesNotMatch(JSON.stringify(en), /false/);
+    for (const words of translated) assert.deepEqual(words, en);
   });
 
   test("the site is written only to an empty folder or its own", () => {

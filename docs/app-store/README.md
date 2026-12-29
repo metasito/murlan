@@ -9,7 +9,7 @@ The list to follow, top to bottom. Decided and tracked in #2400.
 | `posters/` | The campaign's posters for social posts, not for App Store Connect |
 | `art/` | The game's reaction pictures rendered large, for the posters |
 | `campaign.md` | Slogans, the look, post ideas and hashtags |
-| `sq/`, `site/` | The Albanian texts, and the public site's pages and legal translations |
+| `sq/`, `site/` | The Albanian texts, and the public site's words, app screens and legal translations |
 | [`app-store-connect.md`](app-store-connect.md) | What to type on each page of App Store Connect |
 | [`technical-compliance.md`](technical-compliance.md) | What is ready, what is not, and the choices left |
 | [`research.md`](research.md) | Competing games and search words |
@@ -18,6 +18,7 @@ The list to follow, top to bottom. Decided and tracked in #2400.
 npm run store:check              what is still missing; add "-- --live" to open the addresses too
 npm run store:shots              makes every picture again (macOS, Xcode, Maestro, Docker)
 npm run store:posters            makes the posters again (any machine)
+npm run store:screens            takes the app screens the site shows (any machine)
 npm run store:site -- <folder>   writes the public site into its own repository
 ```
 
@@ -64,6 +65,12 @@ App Store Connect wants a support page and a privacy policy that open without a 
 (#1107). The site is a separate repository for GitHub Pages: home, support, privacy and terms in English,
 Italian and Albanian.
 
+- **The home page** is one poster a moment. Its big headlines and white labels are the store pictures' own, from
+  `screenshots/captions.json`; the rest is `site/<language>/home.json`. The scenes are `SCENES` in
+  `scripts/store/designs.ts`, drawn live by `scripts/store/siteHome.ts`, and `SHARE` there is the picture a shared link shows.
+  The app screens in the phones are `site/<language>/*.webp`: run `npm run store:screens` when those screens change.
+- **Coming soon.** The page has no store link until the app is out. After the release, put the App Store address in
+  place of `soon`.
 - **One source.** `docs/PRIVACY.md` and `docs/TERMS.md` stay the only originals, for the server and the site. The
   site is generated and never edited.
 - **Kept in step.** After a change to either, update the translations in `site/`, run `npm run store:site` and
@@ -75,6 +82,6 @@ Italian and Albanian.
 
 By a native speaker. Nobody has yet.
 
-- **Italian:** all of `metadata/it/description.txt`, above all "goditi il silenzio" and "Senza trucchi"; the headlines in both `captions.json`; `site/it/`.
-- **Albanian:** everything in `sq/` and `site/sq/`, above all "shiko si hesht tavolina", "Thuaje tënden" and "Pa hile"; the headlines, above all "Fiks për ty"; the store name "Beteja Letrash"; the en-GB keywords.
+- **Italian:** all of `metadata/it/description.txt`, above all "goditi il silenzio" and "Senza trucchi"; the headlines in both `captions.json`; `site/it/`, `home.json` first.
+- **Albanian:** everything in `sq/` and `site/sq/`, `home.json` first, above all "shiko si hesht tavolina", "Thuaje tënden" and "Pa hile"; the headlines, above all "Fiks për ty"; the store name "Beteja Letrash"; the en-GB keywords.
 - **English:** "watch the table go quiet" and "Think you can beat all three?".
