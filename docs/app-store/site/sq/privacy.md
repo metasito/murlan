@@ -1,4 +1,4 @@
-<!-- translates docs/PRIVACY.md at fb0f6a989a39 -->
+<!-- translates docs/PRIVACY.md at d68fca8c3761 -->
 
 # Murlan — Politika e privatësisë
 
@@ -28,7 +28,7 @@ Kur shërbimi punon në më shumë se një server dhe ti je lidhur me një tjet�
 
 **Raportet e gabimeve dhe të problemeve.** Kur aplikacioni ka një gabim, ose humb lidhjen në një mënyrë që e sheh vetëm pajisja jote, na dërgon një raport me mesazhin e gabimit, gjurmën e stack-ut (bashkë me përbërësit që ishin në ekran), versionin e aplikacionit, platformën dhe ekranin ku ishe: kurrë letrat e tua ose gjendjen e lojës. Raportet dërgohen vetëm kur ke hyrë në llogari, prandaj lidhen me llogarinë tënde. Formulari në aplikacion për të raportuar një problem dërgon vetëm atë që shkruan, plus ekranin ku ishe, versionin e aplikacionit, platformën dhe gjuhën: asnjë mesazh gabimi dhe asnjë gjurmë. Të dyja ruhen për 90 ditë dhe pastaj fshihen automatikisht.
 
-**Përditësimet e aplikacionit.** Sa herë që niset me lidhje, aplikacioni për iPhone dhe Android pyet Expo-n, shërbimi i së cilës dorëzon përditësimet tona, nëse ka një version më të ri të kodit të lojës. E bën këtë edhe nëse nuk ke llogari. Kërkesa mban platformën, versionin që ke dhe një numër të rastësishëm që aplikacioni e krijoi për këtë instalim; pas një nisjeje të dështuar, edhe deri në 1024 shkronja të mesazhit të gabimit. Expo e sheh adresën tënde IP, si çdo server me të cilin lidhesh. Ne nuk e lidhim atë numër me llogarinë tënde. Fshirja e aplikacionit e heq nga pajisja, dhe një instalim i ri krijon një tjetër. Versioni në web nuk e bën këtë.
+**Përditësimet e aplikacionit.** Sa herë që niset me lidhje, aplikacioni për iPhone dhe Android pyet Expo-n, shërbimi i së cilës dorëzon përditësimet tona, nëse ka një version më të ri të kodit të lojës. E bën këtë edhe nëse nuk ke llogari. Kërkesa mban platformën, versionin që ke dhe një numër të rastësishëm që aplikacioni e krijoi për këtë instalim; pas një nisjeje të dështuar, edhe deri në 1024 shkronja të mesazhit të gabimit. Expo e sheh adresën tënde IP, si çdo server me të cilin lidhesh. Ne nuk e lidhim atë numër me llogarinë tënde. Fshirja e aplikacionit e heq nga pajisja, por një kopje rezervë e pajisjes që rikthen mund ta sjellë sërish. Versioni në web nuk e bën këtë.
 
 **Numërimet e përdorimit.** Serveri numëron sa herë në ditë ndodh secili nga disa hapa dhe sa lojtarë të ndryshëm e bënë: nisja e udhëzuesit, hapja e aplikacionit me llogari, zënia e një vendi, fillimi i një ndeshjeje, largimi nga një dorë në mes, një email që nuk u dërgua. Ruhen vetëm totalet, kurrë kush ishte në to, prandaj asgjë në to nuk mund të lidhet me ty. Për ta numëruar një lojtar një herë në ditë, serveri mban në kujtesë cilat llogari ka numëruar, dhe i harron kur numëron hapin e parë të ditës tjetër ose kur riniset. Totalet fshihen pas 90 ditësh. Nuk përdorim analiza ose gjurmim nga të tretë: as Google Analytics, as Sentry, as SDK reklamash të asnjë lloji.
 
@@ -46,7 +46,7 @@ Rreshta të tjerë të të njëjtit regjistër e përmendin një llogari: çdo m
 ## Palët e treta
 
 - **Resend** dorëzon emailet tona të verifikimit dhe të rivendosjes së fjalëkalimit. Adresa jote dhe përmbajtja e atij mesazhi kalojnë përmes Resend-it që të dërgohen. Resend nuk merr asgjë tjetër për ty.
-- **Expo** dorëzon njoftimet push. Token-i yt push dhe teksti i njoftimit kalojnë përmes shërbimit push të Expo-s, që ia jep shërbimit push të Apple-it në iPhone ose Firebase Cloud Messaging të Google-it në Android, që të arrijnë te pajisja jote. Asnjëri prej tyre nuk merr adresë emaili, fjalëkalim ose të dhëna loje. Expo dorëzon edhe përditësimet e aplikacionit dhe merr atë që renditet më lart te Përditësimet e aplikacionit, sipas [politikës së vet të privatësisë](https://expo.dev/privacy).
+- **Expo** dorëzon njoftimet push. Token-i yt push dhe teksti i njoftimit kalojnë përmes shërbimit push të Expo-s, që ia jep shërbimit push të Apple-it në iPhone ose Firebase Cloud Messaging të Google-it në Android, që të arrijnë te pajisja jote. Asnjëri prej tyre nuk merr adresë emaili, fjalëkalim ose të dhëna loje. Expo dorëzon edhe përditësimet e aplikacionit dhe merr atë që renditet më lart te Përditësimet e aplikacionit. Të dyja i bën për ne, siç e përshkruan [politika e saj e privatësisë](https://expo.dev/privacy).
 - **Ofruesi ynë i hostimit** e mban në punë serverin dhe ruan bazën e të dhënave dhe regjistrat e përshkruar më sipër.
 
 Nuk shfaqim reklama dhe nuk ofrojmë lojë me para të vërteta, prandaj asgjë këtu nuk mblidhet për to: në aplikacion nuk ekzistojnë.
@@ -93,7 +93,7 @@ Nëse kjo politikë ndryshon, teksti i ri publikohet në këtë faqe dhe bashkë
 | Mesazhet e lojës që kalojnë mes serverëve tanë | Vetëm kur shërbimi punon në më shumë se një server: ruhen rreth 24.000 më të rejat për server, të vjetrat bien kur vijnë të reja; të gjitha fshihen brenda 2 minutash pasi ndalon ai server |
 | Përsëritjet | 14 ditë pas dorës |
 | Raportet e gabimeve dhe të problemeve | 90 ditë, ose derisa të fshish llogarinë |
-| Numri i instalimit për përditësimet | Në pajisjen tënde, derisa të fshish aplikacionin; Expo e ruan atë që merr sipas politikës së vet |
+| Numri i instalimit për përditësimet | Në pajisjen tënde, derisa të fshish aplikacionin; Expo e ruan atë që merr për aq kohë sa thotë politika e saj |
 | Numërimet e përdorimit | 90 ditë. Vetëm totale, të palidhura me një llogari |
 | Regjistri i gabimeve të serverit | 30 ditë pasi gabimi ndodhi për herë të fundit. I palidhur me një llogari |
 | Bllokimet | Derisa të hiqet bllokimi, ose të fshihet njëra nga llogaritë |

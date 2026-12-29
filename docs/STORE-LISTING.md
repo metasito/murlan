@@ -304,7 +304,7 @@ for online play. Purposes use Google's wording.
 | App activity | App interactions (match history, ratings, achievements, streaks; daily totals of steps taken, with no account id) | Yes | No | No | Required for online play | App functionality, Analytics |
 | App activity | Other user-generated content (bug-report text; a player report's reason and words) | Yes | No | No | Optional | App functionality |
 | App activity | Other actions (friends list, invites, blocks, rooms, round in progress) | Yes | No | Partly (an in-progress round is deleted within 24 hours) | Required for online play | App functionality |
-| App info and performance | Crash logs | Yes | No | No | Required once signed in | App functionality, Analytics |
+| App info and performance | Crash logs, including the failed-start error text sent with the next update check | Yes | No | No | Required: our own reports once signed in, the update check's without an account | App functionality |
 | Device or other IDs | Push token (Expo); the random installation id sent with each update check | Yes | No | No | Required: the update check runs without an account. The push token alone is optional | App functionality |
 
 Not collected: Location, Financial info, Health and fitness, Messages (no chat; emoji reactions
@@ -325,7 +325,8 @@ minimum:
   Messaging. No email, password or game data. All are processors. Android push works only once the
   build carries FCM credentials (section 6).
 - Expo's update service receives, at each start, the platform, the installed version, a random
-  installation id and, after a failed start, the error text.
+  installation id and, after a failed start, the error text. Expo calls itself a processor of end-user
+  data (<https://expo.dev/privacy-explained>, and its terms), read on 2026-12-29.
 - Resend receives the email address and the verification or reset message so it can deliver it.
   Nothing else. It is a processor.
 - The hosting provider holds the database and logs as a processor.

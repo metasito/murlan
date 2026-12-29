@@ -1,4 +1,4 @@
-<!-- translates docs/PRIVACY.md at fb0f6a989a39 -->
+<!-- translates docs/PRIVACY.md at d68fca8c3761 -->
 
 # Murlan — Informativa sulla privacy
 
@@ -28,7 +28,7 @@ Quando il servizio gira su più di un server e tu sei collegato a un server dive
 
 **Segnalazioni di errori e problemi.** Quando l'app va in errore, o perde la connessione in un modo che solo il tuo dispositivo può vedere, ci manda un rapporto con il messaggio di errore, la traccia dello stack (compresi i componenti che erano sullo schermo), la versione dell'app, la piattaforma e la schermata in cui eri: mai le tue carte o lo stato della partita. L'invio avviene solo se hai effettuato l'accesso, quindi questi rapporti sono collegati al tuo account. Il modulo dell'app per segnalare un problema manda solo quello che scrivi, più la schermata in cui eri, la versione dell'app, la piattaforma e la lingua: nessun messaggio di errore e nessuna traccia. Entrambi sono conservati per 90 giorni, poi cancellati automaticamente.
 
-**Aggiornamenti dell'app.** A ogni avvio con una connessione, l'app per iPhone e Android chiede a Expo, il cui servizio consegna i nostri aggiornamenti, se c'è una versione più recente del codice del gioco. Lo fa anche se non hai un account. La richiesta porta la piattaforma, la versione che hai e un numero casuale che l'app ha creato per questa installazione; dopo un avvio fallito, anche fino a 1024 caratteri del messaggio di errore. Expo vede il tuo indirizzo IP, come ogni server a cui ti colleghi. Non colleghiamo quel numero al tuo account. Eliminando l'app lo cancelli dal dispositivo, e una nuova installazione ne crea uno nuovo. La versione web non lo fa.
+**Aggiornamenti dell'app.** A ogni avvio con una connessione, l'app per iPhone e Android chiede a Expo, il cui servizio consegna i nostri aggiornamenti, se c'è una versione più recente del codice del gioco. Lo fa anche se non hai un account. La richiesta porta la piattaforma, la versione che hai e un numero casuale che l'app ha creato per questa installazione; dopo un avvio fallito, anche fino a 1024 caratteri del messaggio di errore. Expo vede il tuo indirizzo IP, come ogni server a cui ti colleghi. Non colleghiamo quel numero al tuo account. Eliminando l'app lo cancelli dal dispositivo, ma un backup del dispositivo che ripristini può riportarlo. La versione web non lo fa.
 
 **Conteggi d'uso.** Il server conta quante volte al giorno avviene ciascuno di pochi passaggi e quanti giocatori diversi lo hanno fatto: iniziare il tutorial, aprire l'app con l'accesso effettuato, prendere posto, l'inizio di una partita, lasciare una smazzata a metà, un'email non partita. Si conservano solo i totali, mai chi c'era dentro, quindi nulla di questo può ricondurre a te. Per contare un giocatore una volta al giorno, il server tiene in memoria quali account ha già contato e lo dimentica quando conta il primo passaggio del giorno dopo o si riavvia. I totali sono cancellati dopo 90 giorni. Non usiamo analisi o tracciamento di terzi: né Google Analytics, né Sentry, né SDK pubblicitari di alcun tipo.
 
@@ -46,7 +46,7 @@ Altre righe dello stesso log nominano invece un account: ogni messaggio di gioco
 ## Terze parti
 
 - **Resend** consegna le nostre email di verifica e di reimpostazione della password. Il tuo indirizzo e il contenuto di quel messaggio passano da Resend per poter essere inviati. Resend non riceve altro su di te.
-- **Expo** consegna le notifiche push. Il tuo token push e il testo della notifica passano dal servizio push di Expo, che li affida al servizio push di Apple su iPhone o a Firebase Cloud Messaging di Google su Android per raggiungere il tuo dispositivo. Nessuno di loro riceve indirizzo email, password o dati di gioco. Expo consegna anche gli aggiornamenti dell'app e riceve quanto elencato sopra in Aggiornamenti dell'app, secondo la propria [informativa sulla privacy](https://expo.dev/privacy).
+- **Expo** consegna le notifiche push. Il tuo token push e il testo della notifica passano dal servizio push di Expo, che li affida al servizio push di Apple su iPhone o a Firebase Cloud Messaging di Google su Android per raggiungere il tuo dispositivo. Nessuno di loro riceve indirizzo email, password o dati di gioco. Expo consegna anche gli aggiornamenti dell'app e riceve quanto elencato sopra in Aggiornamenti dell'app. Svolge entrambi i compiti per conto nostro, come descrive [la sua informativa sulla privacy](https://expo.dev/privacy).
 - **Il nostro fornitore di hosting** fa funzionare il server e conserva il database e i log descritti sopra.
 
 Non mostriamo pubblicità e non offriamo gioco con denaro reale, quindi nulla di ciò che è descritto qui è raccolto per l'una o per l'altro: nell'app non esistono.
@@ -93,7 +93,7 @@ Se questa informativa cambia, il nuovo testo viene pubblicato in questa pagina e
 | Messaggi di gioco passati tra i nostri server | Solo mentre il servizio gira su più di un server: se ne tengono circa i 24.000 più recenti per server, i più vecchi cadono quando ne arrivano di nuovi; tutti sono cancellati entro 2 minuti dallo spegnimento di quel server |
 | Replay | 14 giorni dopo la smazzata |
 | Rapporti di errore e di problemi | 90 giorni, o finché elimini il tuo account |
-| Numero di installazione per gli aggiornamenti | Sul tuo dispositivo, finché elimini l'app; Expo conserva ciò che riceve secondo la propria informativa |
+| Numero di installazione per gli aggiornamenti | Sul tuo dispositivo, finché elimini l'app; Expo conserva ciò che riceve per il tempo indicato nella sua informativa |
 | Conteggi d'uso | 90 giorni. Solo totali, non collegati a un account |
 | Registro degli errori del server | 30 giorni dopo l'ultima volta che l'errore si è verificato. Non collegato a un account |
 | Blocchi | Finché il blocco è tolto o uno dei due account è eliminato |

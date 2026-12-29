@@ -72,8 +72,8 @@ service delivers our updates, whether a newer version of the game's own code is 
 whether or not you have an account. The request carries your platform, which version you have, and a
 random number the app made for this installation; after a start that failed, also up to 1,024
 characters of the error message. Expo sees your IP address, as any server you connect to does. We do
-not link that number to your account. Deleting the app deletes it from your device, and installing
-the app again makes a new one. The web version does not do this.
+not link that number to your account. Deleting the app deletes it from your device, but a device
+backup you restore can bring it back. The web version does not do this.
 
 **Usage counts.** The server counts how many times each of a few steps happens in a day, and how
 many different players took it: starting the tutorial, opening the app signed in, taking a seat, a match
@@ -138,8 +138,8 @@ it opens without a connection; clearing the site's data removes them.
   Expo's push service, which hands them to Apple's push service on an iPhone or to Google's
   Firebase Cloud Messaging on Android to reach your device. None of them receives an email address,
   password, or game data.
-  Expo also delivers app updates, and receives what App updates above lists, under its own
-  [privacy policy](https://expo.dev/privacy).
+  Expo also delivers app updates, and receives what App updates above lists. It handles both for
+  us, as [its privacy policy](https://expo.dev/privacy) describes.
 - **Our hosting provider** runs the server and holds the database and the server logs described
   above.
 
@@ -228,7 +228,7 @@ it.
 | Game messages passed between our servers | Only while the service runs on more than one server: about the newest 24,000 per server are kept, older ones dropped as new ones arrive; all are deleted within 2 minutes of that server stopping |
 | Replays | 14 days after the round |
 | Crash reports, bug reports | 90 days, or until you delete your account |
-| Installation number for app updates | On your device, until you delete the app; Expo keeps what it receives under its own policy |
+| Installation number for app updates | On your device, until you delete the app; Expo keeps what it receives for as long as its privacy policy says |
 | Usage counts | 90 days. Totals only, not linked to an account |
 | Server error records | 30 days after the error last happened. Not linked to an account |
 | Blocks | Until the block is lifted, or either account is deleted |
