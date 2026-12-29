@@ -117,6 +117,38 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     assert.equal(await x.livePeers(), 0);
   });
 
+  test("an account on an instance already known alive is located in one read, and one whose instance died or came back is still answered right", async () => {
+    const c = cluster();
+    let reads = 0;
+    const link = await startProxy(targetOf(redisUrl, 6379), {
+      onClientBytes: (chunk) => { reads += chunk.toString().split("MGET").length - 1; },
+    });
+    const x = openPresenceStore({ ns: c.ns, url: viaProxy(redisUrl, link), heartbeat: false });
+    opened.push(x);
+    const [y, z] = [c.open(), c.open()];
+    try {
+      await linked();
+      await Promise.all([x.beat(), y.beat(), z.beat()]);
+      y.record("yan", "sock-y");
+      z.record("zoe", "sock-z");
+      await eventually(async () => (await probe.exists([c.key("online:yan"), c.key("online:zoe")])) === 2, "both entries");
+      const located = async (...ids: string[]) => {
+        reads = 0;
+        return [[...(await x.locate(ids)).keys()], reads];
+      };
+      assert.deepEqual(await located("yan"), [["yan"], 2]);
+      assert.deepEqual(await located("yan"), [["yan"], 1]);
+      assert.deepEqual(await located("yan", "zoe"), [["yan", "zoe"], 2]);
+      await probe.del(c.key(`instance:${y.id}`));
+      assert.deepEqual(await located("yan", "zoe"), [["zoe"], 1]);
+      await y.beat();
+      assert.deepEqual(await located("yan", "zoe"), [["yan", "zoe"], 2]);
+      assert.deepEqual(await x.shownOnline(["yan", "zoe"]), new Set(["yan", "zoe"]));
+    } finally {
+      await closeWithStores(link);
+    }
+  });
+
   test("two live instances sweep one dead one at once, and each of its accounts is reported exactly once", async () => {
     const c = cluster();
     const [a, b, dead] = [c.open(), c.open(), c.open()];

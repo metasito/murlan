@@ -195,6 +195,8 @@ export function openPresenceStore({
   let sweepsPeers = true;
   /** Set once `leave()`'s mark has landed: from then on no peer reads this instance as alive. */
   let marked = false;
+  /** The peers a lookup last found alive, asked again in each lookup's first read; never an answer in itself. */
+  const knownPeers = new Set<string>();
   /** Accounts `forget` left to the sweep, by the socket their entry names. */
   const departed = new Map<string, string>();
   let leftAt: number | null = null;
@@ -416,12 +418,21 @@ export function openPresenceStore({
    */
   async function seen(userIds: readonly string[], { shown = true } = {}): Promise<{ userId: string; entry: Entry; live: boolean; shown: boolean }[]> {
     if (userIds.length === 0) return [];
-    const entries = (await client.mGet(userIds.map(key.presence))).map(parse);
+    const known = [...knownPeers];
+    const first = await client.mGet([...userIds.map(key.presence), ...known.map(key.instance)]);
+    const entries = first.slice(0, userIds.length).map(parse);
+    const alivePeer = new Set(known.filter((_, i) => first[userIds.length + i] !== null));
+    for (const peer of known) if (!alivePeer.has(peer)) knownPeers.delete(peer);
     const elsewhere = entries.flatMap((e) => (e && e.instance !== id ? [e] : []));
-    const others = [...new Set(elsewhere.map((e) => e.instance))];
-    const handable = shown ? elsewhere.map((e) => e.socket) : [];
-    const found = others.length > 0 ? await client.mGet([...others.map(key.instance), ...handable.map(key.handed)]) : [];
-    const alivePeer = new Set(others.filter((_, i) => found[i] !== null));
+    const others = [...new Set(elsewhere.map((e) => e.instance))].filter((peer) => !known.includes(peer));
+    const handable = shown ? elsewhere.filter((e) => !alivePeer.has(e.instance)).map((e) => e.socket) : [];
+    const second = [...others.map(key.instance), ...handable.map(key.handed)];
+    const found = second.length > 0 ? await client.mGet(second) : [];
+    others.forEach((peer, i) => {
+      if (found[i] === null) return;
+      alivePeer.add(peer);
+      knownPeers.add(peer);
+    });
     const handed = new Set(handable.filter((_, i) => found[others.length + i] !== null));
     return userIds.flatMap((userId, i) => {
       const entry = entries[i];
