@@ -1,32 +1,32 @@
 {
   "1-table": {
-    "en-US": "The ultimate card game",
-    "it": "Il gioco di carte definitivo",
-    "sq": "Loja mbretërore e letrave"
+    "en-US": { "kicker": "Drop bombs. Empty your hand.", "title": "The\nultimate\ncard game" },
+    "it": { "kicker": "Cala bombe. Svuota la mano.", "title": "Il gioco\ndi carte\ndefinitivo" },
+    "sq": { "kicker": "Hidh katërshe. Mbaro letrat.", "title": "Loja\nmbretërore\ne letrave" }
   },
   "2-bots": {
-    "en-US": "Drop the bomb",
-    "it": "Cala la bomba",
-    "sq": "Hidh katërshen"
+    "en-US": { "kicker": "Four of a kind. Boom.", "title": "Drop the\nbomb" },
+    "it": { "kicker": "Quattro uguali. Boom.", "title": "Cala la\nbomba" },
+    "sq": { "kicker": "Katër njësoj. Bum!", "title": "Hidh\nkatërshen" }
   },
   "3-friends": {
-    "en-US": "Battle your friends live",
-    "it": "Sfida gli amici in diretta",
-    "sq": "Sfido shokët drejtpërdrejt"
+    "en-US": { "kicker": "Open a room. Share the code.", "title": "Battle\nyour\nfriends" },
+    "it": { "kicker": "Apri una stanza. Manda il codice.", "title": "Sfida\ni tuoi\namici" },
+    "sq": { "kicker": "Hap një dhomë. Dërgo kodin.", "title": "Sfido\nshokët\nonline" }
   },
   "4-formats": {
-    "en-US": "Duel, free-for-all or teams",
-    "it": "Duello, tutti contro tutti o squadre",
-    "sq": "Duel, secili për vete ose çifte"
+    "en-US": { "kicker": "Duel, free-for-all or teams", "title": "Pick\nyour\nfight" },
+    "it": { "kicker": "Duello, tutti contro tutti o squadre", "title": "Scegli\nla tua\nsfida" },
+    "sq": { "kicker": "Duel, secili për vete ose çifte", "title": "Zgjidh\nbetejën" }
   },
   "5-tutorial": {
-    "en-US": "Learn it by playing",
-    "it": "Impara giocando",
-    "sq": "Mëso duke luajtur"
+    "en-US": { "kicker": "Never played? Perfect.", "title": "Learn\nit by\nplaying" },
+    "it": { "kicker": "Mai giocato? Perfetto.", "title": "Impara\ngiocando" },
+    "sq": { "kicker": "S'ke luajtur kurrë? Fiks për ty.", "title": "Mëso\nduke\nluajtur" }
   },
   "6-ranking": {
-    "en-US": "Take the crown",
-    "it": "Prenditi la corona",
-    "sq": "Merr kurorën"
+    "en-US": { "kicker": "A new season every month", "title": "Take the\ncrown" },
+    "it": { "kicker": "Ogni mese una nuova stagione", "title": "Prenditi\nla corona" },
+    "sq": { "kicker": "Çdo muaj një sezon i ri", "title": "Merr\nkurorën" }
   }
 }

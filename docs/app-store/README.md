@@ -5,8 +5,10 @@ The list to follow, top to bottom. Decided and tracked in #2400.
 | Here | What |
 | --- | --- |
 | `metadata/` | Every text field, one file each, named as `fastlane deliver` names them |
-| `screenshots/` | The pictures, and their titles in `captions.json` |
-| `campaign.md` | Slogans, post ideas and hashtags |
+| `screenshots/` | The pictures, and their words in `captions.json` |
+| `posters/` | The campaign's posters for social posts, not for App Store Connect |
+| `art/` | The game's reaction pictures rendered large, for the posters |
+| `campaign.md` | Slogans, the look, post ideas and hashtags |
 | `sq/`, `site/` | The Albanian texts, and the public site's pages and legal translations |
 | [`app-store-connect.md`](app-store-connect.md) | What to type on each page of App Store Connect |
 | [`technical-compliance.md`](technical-compliance.md) | What is ready, what is not, and the choices left |
@@ -15,6 +17,7 @@ The list to follow, top to bottom. Decided and tracked in #2400.
 ```
 npm run store:check              what is still missing; add "-- --live" to open the addresses too
 npm run store:shots              makes every picture again (macOS, Xcode, Maestro, Docker)
+npm run store:posters            makes the posters again (any machine)
 npm run store:site -- <folder>   writes the public site into its own repository
 ```
 
@@ -48,6 +51,8 @@ Push invitations (#32) can follow in a later version.
 size only: it is for the public site, since App Store Connect has no Albanian. The names and the ranking in them are invented, and the
 online table is a real one, played on a local server.
 
+Each is a poster: the app's own screen, untouched, in a phone, with a headline and the game's art round it, and in two of them a piece of that screen enlarged. `scripts/store/designs.ts` holds the six designs.
+
 `fastlane deliver` wants the images directly in `screenshots/<language>/` and refuses a language it does not know, so
 to use it copy the `en-US` and `it` pictures out of `iphone/` first, and the `en-US` ones into `en-GB/` too. By hand, drag them in number order.
 
@@ -70,6 +75,6 @@ Italian and Albanian.
 
 By a native speaker. Nobody has yet.
 
-- **Italian:** all of `metadata/it/description.txt`, above all "dal facile al difficile, ognuno col suo carattere" and "le regole messe nero su bianco"; the six titles in `captions.json`; `site/it/`.
-- **Albanian:** everything in `sq/` and `site/sq/`, above all "tre lloje bot-ësh, nga i lehti te i vështiri" and "që mund t'i ftosh drejt e në tavolinën tënde"; the screenshot titles, the store name "Beteja Letrash"; the en-GB keywords.
-- **English:** "Friends you can invite straight to your table" and "three kinds of bot, from easy to hard, each with its own character".
+- **Italian:** all of `metadata/it/description.txt`, above all "goditi il silenzio" and "Senza trucchi"; the headlines in both `captions.json`; `site/it/`.
+- **Albanian:** everything in `sq/` and `site/sq/`, above all "shiko si hesht tavolina", "Thuaje tënden" and "Pa hile"; the headlines, above all "Fiks për ty"; the store name "Beteja Letrash"; the en-GB keywords.
+- **English:** "watch the table go quiet" and "Think you can beat all three?".

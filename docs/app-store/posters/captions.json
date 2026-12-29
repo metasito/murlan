@@ -1,0 +1,14 @@
+{
+  "bomb": {
+    "en": { "kicker": "Four of a kind. Boom.", "title": "Drop the\nbomb", "foot": "The ultimate card game" },
+    "it": { "kicker": "Quattro uguali. Boom.", "title": "Cala la\nbomba", "foot": "Il gioco di carte definitivo" }
+  },
+  "crown": {
+    "en": { "kicker": "A new season every month", "title": "Take the\ncrown", "foot": "The ultimate card game" },
+    "it": { "kicker": "Ogni mese una nuova stagione", "title": "Prenditi\nla corona", "foot": "Il gioco di carte definitivo" }
+  },
+  "rival": {
+    "en": { "kicker": "Three rival bots. No mercy.", "title": "Think\nyou can\nbeat me?", "foot": "The ultimate card game" },
+    "it": { "kicker": "Tre bot rivali. Nessuna pietà.", "title": "Pensi di\nbattermi?", "foot": "Il gioco di carte definitivo" }
+  }
+}

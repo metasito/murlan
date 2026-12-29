@@ -1,12 +1,12 @@
 # Assistenza
 
-Scrivi a **[info@metasito.ch](mailto:info@metasito.ch)**. Indica che telefono hai e che cosa stavi facendo quando è successo. Se riguarda il tuo account, scrivi il nome utente, e non mandarci mai la password.
+Qualcosa non va? Scrivi a **[info@metasito.ch](mailto:info@metasito.ch)**. Dicci che telefono hai e che cosa stavi facendo quando è successo. Se riguarda il tuo account, scrivi il nome utente, e non mandarci mai la password.
 
 Con l'accesso effettuato puoi anche usare Impostazioni → "Segnala un problema" nell'app.
 
 ## Mi serve un account?
 
-Non per giocare contro i bot, per passarvi un telefono solo intorno al tavolo o per il tutorial: non servono né account né connessione. Per i tavoli online, gli amici, la classifica, lo storico e gli obiettivi sì. Per crearlo devi avere almeno 13 anni.
+No, se giochi contro i bot, vi passate lo stesso telefono o segui il tutorial: non servono né account né connessione. Sì, per i tavoli online, gli amici, la classifica, lo storico e gli obiettivi. Per crearlo devi avere almeno 13 anni.
 
 ## Ho dimenticato la password
 
@@ -26,8 +26,8 @@ Tocca "…" accanto al giocatore in Amici o nella classifica, oppure tocca il gi
 
 ## La mia partita si è interrotta
 
-Riapri l'app. Se il tuo posto è ancora tenuto, la schermata iniziale propone "Torna al tuo tavolo". Una partita contro i bot è salvata sul telefono: "Riprendi partita" la continua.
+Riapri l'app: le tue carte potrebbero aspettarti ancora. Se il tuo posto è ancora libero per te, la schermata iniziale propone "Torna al tuo tavolo". Una partita contro i bot è salvata sul telefono: "Riprendi partita" la continua.
 
 ## Perché l'app resta in orizzontale?
 
-Murlan Royale si gioca solo in orizzontale, così tutta la tua mano sta sullo schermo.
+Murlan Royale si gioca solo in orizzontale, così vedi tutta la tua mano.

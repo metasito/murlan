@@ -21,7 +21,8 @@ import { chromium } from "@playwright/test";
 import { PNG } from "pngjs";
 import { encodeStoredSettings } from "../../lib/settingsEnvelope.ts";
 import { ACTIVE_ROOM_KEY, AUTH_USER_KEY, OFFLINE_SAVE_KEY, SETTINGS_KEY, TUTORIAL_PROGRESS_KEY, TUTORIAL_SEEN_KEY } from "../../lib/storageKeys.ts";
-import { framed, type Size } from "./frame.ts";
+import { PICTURES } from "./designs.ts";
+import { framed, type Size, type Words } from "./frame.ts";
 import { BOMB, FRIENDS_TABLE, TABLE, type Scene } from "./scenes.ts";
 import { writeAsyncStorage, writeCookie } from "./simStorage.ts";
 import { APP_PORT, offlineSaveOf, openTable, type StoreTable } from "./table.ts";
@@ -216,7 +217,7 @@ const langs = wanted("language", Object.keys(LANGS), flags.lang);
 const sizes = wanted("size", Object.keys(SIZES) as SizeName[], flags.size);
 const shotIds = wanted("shot", SHOTS.map((s) => s.id), flags.shot);
 const shots = SHOTS.filter((s) => shotIds.includes(s.id));
-const captions = JSON.parse(readFileSync(path.join(SHOTS_DIR, "captions.json"), "utf8")) as Record<string, Record<string, string>>;
+const captions = JSON.parse(readFileSync(path.join(SHOTS_DIR, "captions.json"), "utf8")) as Record<string, Record<string, Words>>;
 
 const app = flags.app ?? buildApp();
 if (!existsSync(app)) throw new Error(`no app at ${app}`);
@@ -233,7 +234,7 @@ try {
       const dir = path.join(SHOTS_DIR, lang, "iphone");
       mkdirSync(dir, { recursive: true });
       await Promise.all(shots.map((shot) =>
-        framed(browser, ROOT, path.join(work, `${lang}-${size}-${shot.id}.png`), captions[shot.id][lang], SIZES[size], path.join(dir, `${size}-${shot.id}.jpg`))
+        framed(browser, ROOT, PICTURES[shot.id], captions[shot.id][lang], SIZES[size], path.join(dir, `${size}-${shot.id}.jpg`), path.join(work, `${lang}-${size}-${shot.id}.png`))
       ));
       console.log(`${lang} ${size}: done`);
     }

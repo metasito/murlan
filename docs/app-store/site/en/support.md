@@ -1,12 +1,12 @@
 # Support
 
-Write to **[info@metasito.ch](mailto:info@metasito.ch)**. Say which phone you have and what you were doing when it happened. If it is about your account, give your username, and never send us your password.
+Stuck, or did something break? Write to **[info@metasito.ch](mailto:info@metasito.ch)**. Say which phone you have and what you were doing when it happened. If it is about your account, give your username, and never send us your password.
 
 Signed in, you can also use Settings → "Report a bug" in the app.
 
 ## Do I need an account?
 
-Not to play against bots, to pass one phone around the table, or to use the tutorial: those need no account and no connection. Online tables, friends, the ranking, match history and achievements need one. You must be at least 13 to create it.
+No, not to play against bots, pass one phone around the table or use the tutorial: those need no account and no connection. Yes for the rest: online tables, friends, the ranking, match history and achievements. You must be at least 13 to create one.
 
 ## I forgot my password
 
@@ -26,7 +26,7 @@ Tap "…" beside the player in Friends or in the ranking, or tap the player in a
 
 ## My match was interrupted
 
-Open the app again. If your seat is still held, the home screen offers "Return to your table". A match against bots is saved on your phone: "Resume match" picks it up.
+Open the app again: your cards may still be waiting. If your seat is still held, the home screen offers "Return to your table". A match against bots is saved on your phone: "Resume match" picks it up.
 
 ## Why does the app stay sideways?
 

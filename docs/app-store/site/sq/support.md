@@ -1,12 +1,12 @@
 # Ndihmë
 
-Shkruaj te **[info@metasito.ch](mailto:info@metasito.ch)**. Na trego çfarë telefoni ke dhe çfarë po bëje kur ndodhi. Nëse ka të bëjë me llogarinë tënde, shkruaj emrin e përdoruesit, dhe mos na e dërgo kurrë fjalëkalimin.
+Diçka nuk shkon? Shkruaj te **[info@metasito.ch](mailto:info@metasito.ch)**. Na trego çfarë telefoni ke dhe çfarë po bëje kur ndodhi. Nëse ka të bëjë me llogarinë tënde, shkruaj emrin e përdoruesit, dhe mos na e dërgo kurrë fjalëkalimin.
 
 Kur ke hyrë në llogari, mund të përdorësh edhe Cilësimet → "Raporto një problem" në aplikacion.
 
 ## A më duhet llogari?
 
-Jo për të luajtur kundër bot-ëve, për të luajtur me radhë në një telefon ose për udhëzuesin: ato nuk duan as llogari, as lidhje. Për tavolinat online, shokët, renditjen, historikun e ndeshjeve dhe arritjet duhet një. Për ta krijuar duhet të kesh të paktën 13 vjeç.
+Jo, nëse luan kundër bot-ëve, luani me radhë në një telefon ose ndjek udhëzuesin: ato nuk duan as llogari, as lidhje. Po, për tavolinat online, shokët, renditjen, historikun e ndeshjeve dhe arritjet. Për ta krijuar duhet të kesh të paktën 13 vjeç.
 
 ## Kam harruar fjalëkalimin
 
@@ -26,7 +26,7 @@ Prek "…" pranë lojtarit te Shokët ose te renditja, ose prek lojtarin në nj�
 
 ## Ndeshja ime u ndërpre
 
-Hape sërish aplikacionin. Nëse vendi yt ruhet ende, ekrani i parë të ofron "Kthehu te tavolina jote". Një ndeshje kundër bot-ëve ruhet në telefon: "Vazhdo ndeshjen" e merr nga aty ku mbeti.
+Hape sërish aplikacionin: letrat mund të të presin ende. Nëse vendi yt ruhet ende, ekrani i parë të ofron "Kthehu te tavolina jote". Një ndeshje kundër bot-ëve ruhet në telefon: "Vazhdo ndeshjen" e merr nga aty ku mbeti.
 
 ## Pse aplikacioni rri horizontalisht?
 

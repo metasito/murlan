@@ -29,9 +29,8 @@ Facts the listing may rely on:
 ## 1. Listing copy
 
 Albanian and Italian reuse the app's own terms (the glossary is `docs/LOCALE-GLOSSARY.md`):
-sq "Xholi" (Joker), "letër teke / dyshe / treshe / katërshe", a straight spelled out ("letra të
-njëpasnjëshme", because `tests/tooling/glossaryWords.test.ts` holds its Albanian name to the
-catalogues), "dorë" (a round), "ndeshje", "bot-ë", "Kurrizi i letrave", "Coha e tavolinës", "Arritjet", "Cilësimet"; it "Jolly"
+sq "Xholi" (Joker), "letër teke / dyshe / treshe / katërshe", a straight under
+the app's own name for it, "dorë" (a round), "ndeshje", "bot-ë", "Kurrizi i letrave", "Coha e tavolinës", "Arritjet", "Cilësimet"; it "Jolly"
 (lower-case in running text), "Singola / Coppia / Tris / Scala / Bomba", "smazzata", "partita",
 "a squadre", "Obiettivi", "Impostazioni", "Classifica". Every block addresses the reader
 informally ("tu", "ti") and with no gendered adjective.
@@ -47,26 +46,26 @@ in its keywords only: Albania, Kosovo and North Macedonia are shown that listing
 The ultimate card game. Drop the bomb, beat your friends, take the crown.
 ```
 
-**Google Play release notes, 1.0.0** (121 / 500). App Store Connect takes none for a first version.
+**Google Play release notes, 1.0.0** (142 / 500). App Store Connect takes none for a first version.
 
 ```
-Welcome to Murlan Royale. Learn the game in the tutorial, play offline against bots, or invite friends to a table online.
+Welcome to Murlan Royale. Learn by playing, take on three rival bots offline, or invite your friends to an online table. The crown is waiting.
 ```
 
 ### 1.2 Italiano (it)
 
 **App Store fields and the full description of both stores:** `docs/app-store/metadata/it/`.
 
-**Google Play short description** (78 / 80)
+**Google Play short description** (75 / 80)
 
 ```
-La sfida di carte definitiva. Cala la bomba, batti gli amici, vinci la corona.
+Il gioco di carte definitivo. Cala la bomba, batti tutti, prendi la corona.
 ```
 
-**Google Play release notes, 1.0.0** (138 / 500). App Store Connect takes none for a first version.
+**Google Play release notes, 1.0.0** (149 / 500). App Store Connect takes none for a first version.
 
 ```
-Ti diamo il benvenuto in Murlan Royale. Impara il gioco con il tutorial, gioca offline contro i bot o invita gli amici a un tavolo online.
+Ti diamo il benvenuto in Murlan Royale. Impara giocando, affronta tre bot rivali offline o invita gli amici a un tavolo online. La corona ti aspetta.
 ```
 
 ### 1.3 Shqip (sq)

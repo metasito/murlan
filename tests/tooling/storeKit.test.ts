@@ -38,7 +38,7 @@ describe("the App Store kit's check", () => {
     for (const lang of ["en-US", "en-GB", "it"]) {
       for (const field of ["support_url", "marketing_url", "privacy_url"]) put(`metadata/${lang}/${field}.txt`, "https://murlan.test/");
     }
-    put("screenshots/captions.json", JSON.stringify({ "1-table": { "en-US": "One", it: "Uno", sq: "Një" } }));
+    put("screenshots/captions.json", JSON.stringify({ "1-table": Object.fromEntries(["en-US", "it", "sq"].map((lang) => [lang, { kicker: "One", title: "Two\nthree" }])) }));
     for (const lang of ["en-US", "it", "sq"]) put(`screenshots/${lang}/iphone/large-1-table.jpg`, jpeg(2868, 1320));
     for (const lang of ["en-US", "it"]) put(`screenshots/${lang}/iphone/medium-1-table.jpg`, jpeg(2622, 1206));
   });
@@ -69,6 +69,7 @@ describe("the App Store kit's check", () => {
     ["a picture of the wrong size", "screenshots/it/iphone/large-1-table.jpg", jpeg(1320, 2868), /is 1320 x 2868, not 2868 x 1320/],
     ["a picture that is not one", "screenshots/it/iphone/large-1-table.jpg", "text", /neither a JPEG nor a PNG/],
     ["a picture with alpha", "screenshots/it/iphone/large-1-table.jpg", png(2868, 1320, 6), /has an alpha channel/],
+    ["a picture without its kicker", "screenshots/captions.json", JSON.stringify({ "1-table": { "en-US": { title: "One" }, it: { kicker: "Uno", title: "Due" }, sq: { kicker: "Një", title: "Dy" } } }), /has no en-US kicker/],
     ["a picture nobody titled", "screenshots/it/iphone/large-7-old.jpg", jpeg(2868, 1320), /large-7-old\.jpg has no title/],
   ];
   for (const [name, file, what, says] of DEFECTS) {

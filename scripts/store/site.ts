@@ -15,6 +15,7 @@ import { escapeHtml } from "../../server/http/escapeHtml.ts";
 import { markdownToHtml } from "../../server/http/markdownHtml.ts";
 import { THIRD_PARTY_NOTICES } from "../../server/http/thirdPartyNotices.ts";
 import { loadCatalog, translate, type Locale } from "../../shared/i18n.ts";
+import type { Words } from "./frame.ts";
 import { SITE_MARK, siteFolderProblem } from "./kit.ts";
 import { LEGAL_SOURCES, staleTranslations } from "./legal.ts";
 
@@ -153,10 +154,10 @@ const linked = (html: string, up: string, at: string) =>
 
 const slab = (html: string) => `<div class="slab">\n${html}\n</div>`;
 
-function bodyOf(page: Page, lang: Locale, up: string, titles: Record<string, Record<string, string>>): string {
+function bodyOf(page: Page, lang: Locale, up: string, titles: Record<string, Record<string, Words>>): string {
   const { at, texts, shots } = LANGS[lang];
   if (page === "") {
-    const pictures = Object.entries(titles).map(([name, by]) => `<li><img src="${up}shots/${shots}/${name}.webp" width="${PICTURE_W}" height="${Math.round((PICTURE_W * 1320) / 2868)}" alt="${escapeHtml(by[shots])}"></li>`);
+    const pictures = Object.entries(titles).map(([name, by]) => `<li><img src="${up}shots/${shots}/${name}.webp" width="${PICTURE_W}" height="${Math.round((PICTURE_W * 1320) / 2868)}" alt="${escapeHtml(by[shots].title.replaceAll("\n", " "))}"></li>`);
     return `<div class="hero"><h1>${BRAND}</h1>
 <p class="lead">${escapeHtml(read(KIT, texts, "subtitle.txt"))}</p>
 <p>${escapeHtml(read(KIT, texts, "promotional_text.txt"))}</p></div>
@@ -185,7 +186,7 @@ const write = (file: string, text: string) => {
   mkdirSync(path.dirname(path.join(out, file)), { recursive: true });
   writeFileSync(path.join(out, file), text);
 };
-const captions = JSON.parse(read(KIT, "screenshots/captions.json")) as Record<string, Record<string, string>>;
+const captions = JSON.parse(read(KIT, "screenshots/captions.json")) as Record<string, Record<string, Words>>;
 
 for (const lang of Object.keys(LANGS) as Locale[]) {
   await loadCatalog(lang);

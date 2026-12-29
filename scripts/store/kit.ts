@@ -144,17 +144,21 @@ export function kitProblems(kit: string): string[] {
   const shots = path.join(kit, "screenshots");
   const captionsFile = path.join(shots, "captions.json");
   if (!existsSync(captionsFile)) return [...found, "screenshots/captions.json is missing"];
-  const captions = JSON.parse(readFileSync(captionsFile, "utf8")) as Record<string, Record<string, string>>;
+  const captions = JSON.parse(readFileSync(captionsFile, "utf8")) as Record<string, Record<string, { kicker?: string; title?: string }>>;
   const names = Object.keys(captions);
   if (names.length < 1 || names.length > PICTURES_MAX) found.push(`${names.length} pictures a language, and App Store Connect takes 1 to ${PICTURES_MAX}`);
+  for (const name of names) {
+    for (const lang of PICTURES.large.langs) {
+      for (const part of ["kicker", "title"] as const) if (!captions[name][lang]?.[part]) found.push(`captions.json has no ${lang} ${part} for ${name}`);
+    }
+  }
   for (const [size, { w, h, langs }] of Object.entries(PICTURES)) {
     for (const lang of langs) {
       const dir = `screenshots/${lang}/iphone`;
       const wanted = names.map((name) => `${size}-${name}.jpg`);
       const there = existsSync(path.join(kit, dir)) ? readdirSync(path.join(kit, dir)).filter((f) => f.startsWith(`${size}-`)) : [];
       for (const file of there.filter((f) => !wanted.includes(f))) found.push(`${dir}/${file} has no title in captions.json`);
-      for (const [i, file] of wanted.entries()) {
-        if (!captions[names[i]][lang]) found.push(`captions.json has no ${lang} title for ${names[i]}`);
+      for (const file of wanted) {
         if (!there.includes(file)) {
           found.push(`${dir}/${file} is missing`);
           continue;
