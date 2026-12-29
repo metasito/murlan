@@ -30,7 +30,9 @@ itself is deleted when it expires, which is minutes later.
 **Push notifications.** If you enable them, your device registers a token with the Expo push
 service so we can tell you when a friend invites you to a game. That is the only push we send —
 we do not push turn reminders or game results. We store the token, your platform (iOS or
-Android), and your app's language, and nothing else about your device.
+Android), and your app's language, and nothing else about your device. To register, the app also gives
+Expo the token Apple or Google issued for your device and a random number it made for this
+installation; an iPhone keeps that number in its keychain, which deleting the app may not clear.
 
 **Games you are playing.** While you are at a table we store which room you are seated in, the
 room itself, and the state of the round being played there — cards included — so the game survives
@@ -66,6 +68,14 @@ your cards or game state. Reporting requires you to be signed
 in, so these reports are linked to your account. The in-app "report a bug" form sends only what
 you type plus the screen you were on, your app version, platform, and language — no error message
 and no stack trace. Both are kept for 90 days, then deleted automatically.
+
+**App updates.** Each time it starts with a connection, the iPhone and Android app asks Expo, whose
+service delivers our updates, whether a newer version of the game's own code is waiting. It does so
+whether or not you have an account. The request carries your platform, which version you have, and a
+random number the app made for this installation; after a start that failed, also up to 1,024
+characters of the error message. Expo sees your IP address, as any server you connect to does. We do
+not link that number to your account. Deleting the app deletes it from your device, but a device
+backup you restore can bring it back. The web version does not do this.
 
 **Usage counts.** The server counts how many times each of a few steps happens in a day, and how
 many different players took it: starting the tutorial, opening the app signed in, taking a seat, a match
@@ -115,11 +125,11 @@ held by our hosting provider under its own retention, are not covered by the del
 above, and deleting your account does not remove them. Contact us at the address below if this
 matters to you.
 
-**On your own device.** The app stores some things locally, which never reach us: your signed-in
+**On your own device.** The app stores some things locally, which it does not send us: your signed-in
 account details, any offline single-player game in progress, the last online room you were in,
 your chosen language, whether you've seen the tutorial and how far through it you got, and your
 settings — sound and music volumes, haptics, reduced motion, and your chosen card back and table
-felt. Deleting the app removes all of it. On the web, your browser also keeps the game's own files, so that
+felt. The installation number described under App updates is kept there too. Deleting the app removes all of it. On the web, your browser also keeps the game's own files, so that
 it opens without a connection; clearing the site's data removes them.
 
 ## Third parties
@@ -130,6 +140,12 @@ it opens without a connection; clearing the site's data removes them.
   Expo's push service, which hands them to Apple's push service on an iPhone or to Google's
   Firebase Cloud Messaging on Android to reach your device. None of them receives an email address,
   password, or game data.
+  Expo also delivers app updates, and receives what App updates above lists. It handles both for
+  us, as [its privacy policy](https://expo.dev/privacy) describes.
+- **Cloudflare** carries the traffic between you and our server, for us. It sees your IP address and
+  everything that passes through, including your password when you sign in.
+- **A storage company in the EU**, separate from our hosting provider, keeps encrypted copies of our
+  database backups. It does not have the key to read them.
 - **Our hosting provider** runs the server and holds the database and the server logs described
   above.
 
@@ -146,7 +162,7 @@ tokens, outstanding email codes, and sessions are all deleted in one step. Your 
 also removed from other players' match history, where the seat you sat in stays as an unnamed one,
 and from any report another player made about you, which keeps the username it was made against
 until its 90 days are up. Server logs are the exception, to the limited extent described
-above. So are our daily database backups: a deleted account stays in the backups taken before it
+above. So are our database backups: a deleted account stays in the backups taken before it
 was deleted until each is deleted, 14 days after it was made; the newest backup is always kept,
 however old.
 
@@ -181,7 +197,7 @@ Area, the United Kingdom and places with similar law, the legal grounds are:
   achievements.
 - **Your consent:** push notifications. Withdraw it at any time in your device's settings.
 - **Our legitimate interest in a service that works and is not abused:** crash and bug reports,
-  usage counts, server error records, server logs, rate limiting, blocks, player reports and backups.
+  app updates, usage counts, server error records, server logs, rate limiting, blocks, player reports and backups.
 
 You may ask to see, correct, delete or receive a copy of your data, to restrict or object to how it
 is used, and to withdraw consent. Deleting your account and downloading your data are in Settings;
@@ -191,7 +207,7 @@ Commissioner.
 
 ## Where your data goes
 
-Resend and Expo are companies in the United States, so the data named under Third parties is
+Resend, Expo and Cloudflare are companies in the United States, so the data named under Third parties is
 processed there, and our hosting provider may process data outside your country. Where the law asks
 for a safeguard for such a transfer, it rests on the European Commission's standard contractual
 clauses or an equivalent adequacy decision.
@@ -218,6 +234,7 @@ it.
 | Game messages passed between our servers | Only while the service runs on more than one server: about the newest 24,000 per server are kept, older ones dropped as new ones arrive; all are deleted within 2 minutes of that server stopping |
 | Replays | 14 days after the round |
 | Crash reports, bug reports | 90 days, or until you delete your account |
+| Installation number for app updates | On your device, until you delete the app; Expo keeps what it receives for as long as its privacy policy says |
 | Usage counts | 90 days. Totals only, not linked to an account |
 | Server error records | 30 days after the error last happened. Not linked to an account |
 | Blocks | Until the block is lifted, or either account is deleted |

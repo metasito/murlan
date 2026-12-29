@@ -17,7 +17,7 @@ Keep every password and key in a password manager.
 - [ ] A domain, with its DNS on Cloudflare.
 - [ ] A Tailscale account, with your own computer joined.
 - [ ] An S3-compatible bucket in the EU **at a different company from the VM**: versioning on, a
-      lifecycle rule that deletes after 30 days, and an access key that can list, read and write but
+      lifecycle rule that deletes after 14 days, and an access key that can list, read and write but
       not delete.
 - [ ] A dead man's switch (e.g. healthchecks.io) with a 1 hour period, and an uptime monitor.
 - [ ] A mail-sending account (`RESEND_API_KEY`, `MAIL_FROM_ADDRESS`).
