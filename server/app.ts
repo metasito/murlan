@@ -241,15 +241,16 @@ export async function createApp(): Promise<CreatedApp> {
   // every user under the proxy's IP — one attacker locks out every login.
   app.set("trust proxy", trustProxySetting());
 
-  app.use(
-    helmet({
-      contentSecurityPolicy: {
-        useDefaults: false,
-        directives: cspDirectives(),
-      },
-      crossOriginEmbedderPolicy: false,
-    })
-  );
+  const applySecurityHeaders = helmet({
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: cspDirectives(),
+    },
+    crossOriginEmbedderPolicy: false,
+  });
+  app.use(function securityHeaders(req, res, next) {
+    applySecurityHeaders(req, res, next);
+  });
 
   app.use(createRequestLogger());
 

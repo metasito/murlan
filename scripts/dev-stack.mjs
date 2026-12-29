@@ -33,7 +33,7 @@ const VALKEY_NAME = "murlan-dev-valkey";
 const RETIRED_NAMES = ["murlan-dev-redis"];
 // The same mirror, for the same reasons; every workflow's Valkey service repeats this
 // (tests/tooling/redisImage.test.ts).
-const VALKEY_IMAGE = "mirror.gcr.io/valkey/valkey:9.1.3-alpine@sha256:bf09d58e96d6b4524a15396b65b242bbe18beebbcc15a04d8ee75ddac62fae0b";
+const VALKEY_IMAGE = "mirror.gcr.io/valkey/valkey:9.1.5-alpine@sha256:c2047d12bffb8c00e1aafbb2b64322250bc3ca09a3da7e0cb740d678969e94bc";
 const CACHED_IMAGE = cacheName(IMAGE);
 const CACHED_VALKEY_IMAGE = cacheName(VALKEY_IMAGE);
 const REDIS_BASE_PORT = 46379;
