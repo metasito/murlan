@@ -6,6 +6,7 @@ The list to follow, top to bottom. Decided and tracked in #2400.
 | --- | --- |
 | `metadata/` | Every text field, one file each, named as `fastlane deliver` names them |
 | `screenshots/` | The pictures, and their titles in `captions.json` |
+| `campaign.md` | Slogans, post ideas and hashtags |
 | `sq/`, `site/` | The Albanian texts, and the public site's pages and legal translations |
 | [`app-store-connect.md`](app-store-connect.md) | What to type on each page of App Store Connect |
 | [`technical-compliance.md`](technical-compliance.md) | What is ready, what is not, and the choices left |

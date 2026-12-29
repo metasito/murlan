@@ -44,7 +44,7 @@ in its keywords only: Albania, Kosovo and North Macedonia are shown that listing
 **Google Play short description** (73 / 80)
 
 ```
-The Albanian card game. Play offline against bots or online with friends.
+The ultimate card game. Play offline against bots or online with friends.
 ```
 
 **Google Play release notes, 1.0.0** (121 / 500). App Store Connect takes none for a first version.
@@ -57,10 +57,10 @@ Welcome to Murlan Royale. Learn the game in the tutorial, play offline against b
 
 **App Store fields and the full description of both stores:** `docs/app-store/metadata/it/`.
 
-**Google Play short description** (78 / 80)
+**Google Play short description** (80 / 80)
 
 ```
-Il gioco di carte albanese. Gioca offline contro i bot o online con gli amici.
+La sfida di carte definitiva. Gioca offline contro i bot o online con gli amici.
 ```
 
 **Google Play release notes, 1.0.0** (138 / 500). App Store Connect takes none for a first version.
@@ -75,7 +75,7 @@ For Google Play and the public site. App Store Connect has no Albanian
 ([its list](https://developer.apple.com/help/app-store-connect/reference/app-information/app-store-localizations/),
 read 2026-12-29). The texts are the files of `docs/app-store/sq/`: `short_description`, `release_notes` and
 `description` for Google Play; `subtitle` and `promotional_text` for the site; `keywords` for the day Apple
-adds the language (five bytes over its limit of 100 as written). The app's name is "Murlan Royale" here too.
+adds the language. The app's name is "Murlan Royale" here too.
 
 Notes for a native reviewer: "bot-ë", "dorë" and "Xholat" follow the app's own usage
 (`locales/sq.ts`), which addresses the player as "ti" throughout, as this listing does. Have a

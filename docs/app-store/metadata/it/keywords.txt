@@ -1,1 +1,1 @@
-shqip,letra,offline,online,multigiocatore,amici,bot,scarto,jolly,bomba,squadre,big two,tien len
+multigiocatore,offline,amici,famiglia,strategia,scarto,presidente,jolly,bomba,shqip,letra,big two

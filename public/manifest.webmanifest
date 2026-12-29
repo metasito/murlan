@@ -1,7 +1,7 @@
 {
   "name": "Murlan Royale",
   "short_name": "Murlan",
-  "description": "The Albanian card game. Play offline against bots or online with friends.",
+  "description": "The ultimate card game. Play offline against bots or online with friends.",
   "id": "/",
   "start_url": "/",
   "display": "standalone",

@@ -58,17 +58,17 @@ Italian "giochi di carte" is held by Scopa and Briscola apps with up to 92,260 r
 | Word | Where | Why |
 | --- | --- | --- |
 | murlan, royale | name | Counted from the name, so never repeated in the keywords |
-| albanian, card, game / gioco, carte, albanese | subtitle | Same: the subtitle is searched too |
+| ultimate, card, game / sfida, carte, definitiva | subtitle | Same: the subtitle is searched too |
 | shqip, letra | all | "Albanian" and "cards" in Albanian. The al search for "letra" returns Murlan Pro first (verified) |
 | loja, shqiptare, shokë, xhol, tavolinë | en-GB only | Albania, Kosovo and North Macedonia are shown the English (U.K.) listing, so its keywords can be Albanian |
 | offline, online, multiplayer, friends, bots | all | What the game does |
+| family, party, strategy, president | en-US, it | What a player of any card game types (estimate) |
 | big two, tien len, shedding, joker, bomb | en-US, it | The family of the game |
 
 ## Proposals
 
-- **Subtitle: keep it.** "The Albanian card game" and "Il gioco di carte albanese" say what the game is and hold
-  the three words people type. Alternatives that fit 30 characters: "Albanian cards, offline too" and
-  "Carte albanesi, anche offline". They trade "game" or "gioco" for "offline".
+- **Subtitle: "The ultimate card game".** The owner's call (2026-12-29): the marketing names no country. It gives up
+  the search words "Albanian" / "albanese"; "shqip" and "letra" stay in the hidden keywords of en-GB and it.
 - **Keywords: changed.** The old lists repeated words of the name and subtitle ("cards", "Albanian"), which adds
   nothing. The new ones use the room for "letra", "online" and "bomb", and give en-GB its own Albanian list.
 - After release, App Store Connect's App Analytics shows which searches bring people. Revise then, on numbers.

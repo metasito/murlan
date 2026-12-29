@@ -1,1 +1,1 @@
-letra,shqip,shqiptare,lojë tradicionale,big two,tien len,shumë lojtarë,shokë,bot,offline,xholi,mësim
+letra,multiplayer,offline,shokë,familje,strategji,bot,xholi,bomba,big two,tien len
