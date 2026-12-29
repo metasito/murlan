@@ -14,7 +14,7 @@ grep -qE '^(ssh-|ecdsa-|sk-)' /root/.ssh/authorized_keys 2>/dev/null ||
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y ca-certificates curl jq openssl openssh-server unattended-upgrades
+apt-get install -y ca-certificates curl jq openssl openssh-server procps unattended-upgrades
 
 cat > /etc/apt/apt.conf.d/20auto-upgrades <<'CONF'
 APT::Periodic::Update-Package-Lists "1";
