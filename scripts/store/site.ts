@@ -22,7 +22,7 @@ import { LEGAL_SOURCES, staleTranslations } from "./legal.ts";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const KIT = path.join(ROOT, "docs/app-store");
 const BRAND = "Murlan Royale";
-const EMAIL = "info@metasito.ch";
+const EMAIL = "info@ylbermeta.ch";
 const PICTURE_W = 1600;
 
 const LANGS: Record<Locale, { named: string; at: string; texts: string; shots: string }> = {

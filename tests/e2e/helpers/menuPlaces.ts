@@ -57,7 +57,8 @@ export async function cutKeys(page: Page, whole: string[], goesOn: boolean): Pro
   }, [whole, goesOn] as const);
 }
 
-export const ago = (hours: number) => new Date(Date.UTC(2026, 0, 2) - hours * 3_600_000).toISOString();
+// From now: a fixed date would widen "N days ago" as the months pass.
+export const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
 /** What the account's own name starts with. */
 const OWN = "Wm";
 /** As long as a name may be, in wide letters. */
