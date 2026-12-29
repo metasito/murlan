@@ -173,6 +173,15 @@ describe('the profile trend panels', () => {
   });
 });
 
+it('asks for the goals only once their tab is opened', async () => {
+  const asked = () => httpRequests().filter((r) => r.path === '/api/stats/achievements').length;
+  const view = await show([match('a', 1, 1)]);
+  expect(asked()).toBe(0);
+  await fireEvent.press(view.getByRole('tab', { name: t('profile.achievementsTitle') }));
+  await queriesSettled();
+  expect(asked()).toBe(1);
+});
+
 describe('a medal', () => {
   it('has its sign cut into it in its first frame, whichever goal it is for, and one of its own for each there is', async () => {
     const signs = [...ACHIEVEMENTS.map(({ id }) => id), 'a_goal_of_tomorrow'].map((id) => JSON.stringify(signOf(id, 'ink', 'ground')));

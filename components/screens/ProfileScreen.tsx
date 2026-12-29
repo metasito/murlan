@@ -286,13 +286,13 @@ function Profile() {
   const signedOut = !user && !loading;
   const statsQuery = useApi(queryKey("stats/me"), { enabled: signedIn });
   const historyQuery = useApi(queryKey("stats/history"), { enabled: signedIn });
-  const achievementsQuery = useApi(queryKey("stats/achievements"), { enabled: signedIn });
   const ratingQuery = useApi(queryKey("ratings/me"), { enabled: signedIn });
   const stats = statsQuery.data;
   const history = historyQuery.data ?? [];
-  const achievements = achievementsQuery.data ?? [];
 
   const [view, setView] = useState<Shown>("me");
+  const achievementsQuery = useApi(queryKey("stats/achievements"), { enabled: signedIn && view === "earned" });
+  const achievements = achievementsQuery.data ?? [];
   /** The name being typed, while it is. */
   const [draft, setDraft] = useState<string | null>(null);
   // Signed out, home's door here is Customise, so the screen is that alone.
