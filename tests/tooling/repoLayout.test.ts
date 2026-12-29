@@ -61,7 +61,7 @@ describe("the repository layout (#1131)", () => {
 });
 
 describe("runtime, tooling, tests, docs and agent files stay separated", () => {
-  const RUNTIME = ["app", "components", "context", "lib", "locales", "modules", "shared", "server", "assets", "public"];
+  const RUNTIME = ["app", "components", "context", "lib", "locales", "modules", "shared", "server", "migrations", "assets", "public"];
   const TOOLING = ["tools", "scripts"];
   const allowlist = (file: string) =>
     readFileSync(path.join(repoRoot, file), "utf8").split("\n").filter((l) => l && !l.startsWith("#"));

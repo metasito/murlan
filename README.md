@@ -22,6 +22,7 @@ the separation):
 | `app/`, `components/`, `context/`, `lib/`, `locales/` | The client runtime |
 | `shared/` | What client and server both parse: protocol, schemas, database tables |
 | `server/` | The Express + Socket.io server runtime |
+| `migrations/` | The database schema as SQL files, applied by the server at boot |
 | `assets/`, `public/` | Shipped media only — no docs; the one named exception is the variable source font and its licence in `assets/fonts/`, bake inputs the bundle patterns exclude |
 | `modules/`, `plugins/`, `patches/` | Native module, Expo plugins, patch-package patches (build inputs) |
 | `tools/`, `scripts/` | Tooling and harness: CI, loop, audit, bake/build/dev/ops scripts. Never in the runtime bundle; only the named build inputs (postinstall, Metro helpers, server assembly) enter a build context |
