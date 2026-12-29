@@ -1,7 +1,7 @@
 # Hosting and releases
 
-The production design (ADR-0032). **Nothing here is built or running yet**: § Build order says what
-is left. What holds on any host (secrets, health paths, the container) is `DEPLOY-RUNBOOK.md`.
+The production design (ADR-0032). **Nothing here is running yet**: § Build order says what is left,
+`OPERATIONS.md` how to set it up. What holds on any host (secrets, health paths, the container) is `DEPLOY-RUNBOOK.md`.
 
 ## The machine
 
@@ -28,9 +28,9 @@ The stores sit on the private Docker network: `*_ALLOW_PLAINTEXT_PRIVATE_NETWORK
 `sslmode=disable`.
 
 **Cloudflare.** Browser Cache TTL "Respect Existing Headers", or `/sw.js` gets cached (ADR-0030).
-Two proxies now sit in front of the app: `proxyHops` becomes 2 and Traefik must trust the tunnel's
+Two proxies sit in front of the app: `proxyHops` is 2 and Traefik must trust the tunnel's
 forwarded headers, or every player shares one rate-limit bucket. Verify with a forged
-`X-Forwarded-For`. Name Cloudflare as a processor in `PRIVACY.md`.
+`X-Forwarded-For` (`OPERATIONS.md`). Name Cloudflare as a processor in `PRIVACY.md`.
 
 ## Releasing
 
@@ -84,13 +84,14 @@ Schema and wire changes are expand, then migrate, then contract, in separate rel
 
 ## Backups and recovery
 
-- Coolify dumps Postgres hourly to S3-compatible storage at **another company**, in the EU, with a
-  key that cannot delete. Encrypt: a dump holds every account.
+- A timer on the VM (`infra/install-backups.sh`) takes an encrypted dump of Postgres hourly and
+  copies it to S3-compatible storage at **another company**, in the EU, with a key that cannot
+  delete. Not Coolify's database backup, which uploads dumps unencrypted: a dump holds every account.
 - Coolify's own database is backed up there too. Its `APP_KEY` lives in the owner's password
   manager; without it that backup is useless.
 - Valkey is not backed up.
 - After a restore, re-run account deletions made since the dump.
-- Restore is new VM, setup script, Coolify restore, database restore, point the tunnel. Rehearse
+- Restore is new VM, setup script, Coolify restore, database restore (`OPERATIONS.md`). Rehearse
   before launch and quarterly.
 
 ## Watching it
@@ -103,12 +104,12 @@ metrics server until something needs it.
 
 1. **Code, before any server:** migration files; image
    labels and a real commit in `/api/admin/version`; the two-version CI test.
-2. **Server:** setup script, Coolify resources, tunnel, Tailscale, backups.
-3. **Release workflow** and its guards; `proxyHops` 2.
+2. **Server:** run `OPERATIONS.md` § First-time setup.
+3. **Release workflow** and its guards.
 4. **Rehearse:** release under live test matches, pull the power, restore onto an empty machine,
    load test on the real VM. A second throwaway Coolify app with its own stores serves as staging.
 5. **Before the first store submission:** separate `MIN_PROTOCOL_VERSION` from
-   `PROTOCOL_VERSION`; add `expo-updates`; fill the `submit` placeholders in `eas.json`.
+   `PROTOCOL_VERSION`; fill the `submit` placeholders in `eas.json`.
 
 **Unverified:** Coolify with Postgres 19 and Valkey 9, the real overlap timing, Tailscale from
 Actions.

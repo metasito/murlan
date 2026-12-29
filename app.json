@@ -9,6 +9,8 @@
     "icon": "./assets/images/icon.png",
     "scheme": "murlan",
     "userInterfaceStyle": "dark",
+    "runtimeVersion": { "policy": "fingerprint" },
+    "updates": { "url": "https://u.expo.dev/ff2d6d27-8f50-4048-8f19-32c6bceb52d2" },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.metasito.murlan",

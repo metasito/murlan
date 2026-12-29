@@ -31,6 +31,7 @@ the separation):
 | `.claude/`, `CLAUDE.md`, `AGENTS.md` | Agent entry points and harness config. Never shipped |
 | `.githooks/` | The pre-push check, which `setup` turns on |
 | `deploy/` | The host contract the server reads at runtime |
+| `infra/` | Scripts that set up the server and its backups (`docs/OPERATIONS.md`) |
 
 ## Running it locally
 

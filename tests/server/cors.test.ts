@@ -5,6 +5,9 @@ import { test, describe, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
+import express from "express";
 import { isAllowedOrigin, trustProxySetting } from "../../server/http/cors.ts";
 
 // @types/node declares NODE_ENV readonly, so it needs the index signature.
@@ -83,6 +86,25 @@ describe("trustProxySetting", () => {
     );
     setNodeEnv("production");
     assert.equal(trustProxySetting(), proxyHops);
+  });
+
+  test("sees the player's address through Cloudflare's tunnel and Traefik, not a forged one", async () => {
+    setNodeEnv("production");
+    const app = express();
+    app.set("trust proxy", trustProxySetting());
+    app.get("/", (req, res) => void res.send(req.ip));
+    const server = app.listen(0, "127.0.0.1");
+    try {
+      await once(server, "listening");
+      const { port } = server.address() as AddressInfo;
+      // As it arrives: what the client forged, the client Cloudflare saw, cloudflared as Traefik saw it.
+      const res = await fetch(`http://127.0.0.1:${port}/`, {
+        headers: { "x-forwarded-for": "203.0.113.66, 198.51.100.7, 172.18.0.1" },
+      });
+      assert.equal(await res.text(), "198.51.100.7");
+    } finally {
+      server.close();
+    }
   });
 
   test("trusts no proxy in development", () => {

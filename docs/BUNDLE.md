@@ -26,6 +26,7 @@ Total: **127.10 MB** across 50 declared dependencies.
 | react-native-web | 2.87 MB |
 | expo-font | 2.84 MB |
 | expo | 1.91 MB |
+| expo-updates | 1.74 MB |
 | @tanstack/react-query | 1.71 MB |
 | socket.io | 1.60 MB |
 | expo-notifications | 1.47 MB |
