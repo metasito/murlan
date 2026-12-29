@@ -17,6 +17,7 @@ import { FRIENDS, FRIENDS_TABLE, VIEWER, type Scene } from "./scenes.ts";
 /** Compiled into the pictured build as `EXPO_PUBLIC_DOMAIN`, so the port cannot be chosen at run time. */
 export const APP_PORT = 5077;
 
+/** Seven: the smaller phone cuts an eighth row in half. */
 const LADDER: readonly (readonly [name: string, rating: number, rounds: number])[] = [
   ["Arta", 1364, 88],
   ["Marco", 1331, 74],
@@ -25,8 +26,6 @@ const LADDER: readonly (readonly [name: string, rating: number, rounds: number])
   ["Luca", 1241, 52],
   ["Elira", 1219, 47],
   ["Sofia", 1187, 40],
-  ["Gjergj", 1162, 58],
-  ["Nora", 1130, 33],
 ];
 
 /** An unfinished offline match standing on `scene`, the empty seats filled by the bots the lobby names. */
@@ -85,6 +84,12 @@ export async function openTable() {
       const [pair] = viewer.cookie.split(";");
       const eq = pair.indexOf("=");
       return { name: pair.slice(0, eq), value: pair.slice(eq + 1) };
+    },
+    /** Gives up the viewer's chair: signed in with a live game, the app goes back to it from any screen. */
+    async leave(): Promise<void> {
+      const socket = await reconnectWith(server, viewer.cookie);
+      await leaveRooms([socket]);
+      socket.close();
     },
     /** Seats the four friends at a new table and leaves the viewer's chair to the phone. */
     async seat(): Promise<string> {

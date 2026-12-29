@@ -80,7 +80,6 @@ h2 { font-size: 1.4rem; margin: 2rem 0 0.4rem; }
 .lead { font-family: "${Font.name}", system-ui, sans-serif; }
 img { max-width: 100%; height: auto; }
 .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 16px; margin: 0 0 24px; padding: 0; list-style: none; }
-.shots li:first-child { grid-column: 1 / -1; }
 .shots img { display: block; width: 100%; border-radius: 14px; }
 ul { padding-left: 1.3rem; }
 .shots { padding-left: 0; }
@@ -142,11 +141,13 @@ ${body}
 `;
 }
 
+/** A link to a document's file, as the repository reads it, becomes the server's path to it. */
+const served = (markdown: string) => markdown.replace(/\]\([./]*(privacy|terms)\.md\)/gi, (_, to: string) => `](/${to.toLowerCase()})`);
+
 /** The legal documents name their siblings by the server's paths; here each is a folder beside this one. */
 const linked = (html: string, up: string, at: string) =>
   html
     .replace(/<code>\/(privacy|terms|licences)<\/code>/g, '<a href="/$1">/$1</a>')
-    .replace(/href="[./]*(privacy|terms)\.md"/gi, (_, to: string) => `href="/${to.toLowerCase()}"`)
     .replace(/href="\/(privacy|terms|licences)"/g, (_, to: string) => `href="${up}${to === "licences" ? "" : at}${to}/"`);
 
 const slab = (html: string) => `<div class="slab">\n${html}\n</div>`;
@@ -164,7 +165,7 @@ ${pictures.join("\n")}
 ${slab(markdownToHtml(withHeadings(read(KIT, texts, "description.txt"))))}`;
   }
   const name = page.slice(0, -1);
-  if (name === "support") return slab(linked(markdownToHtml(read(KIT, "site", lang, "support.md")), up, at));
+  if (name === "support") return slab(linked(markdownToHtml(served(read(KIT, "site", lang, "support.md"))), up, at));
   const source = LEGAL_SOURCES[name as keyof typeof LEGAL_SOURCES];
   const markdown = lang === "en" ? read(ROOT, "docs", source) : read(KIT, "site", lang, `${name}.md`).replace(/^<!--.*-->\s*/, "");
   const note = WORDS[lang].translated && `<p>${WORDS[lang].translated} <a href="${up}${page}" lang="en" hreflang="en">English</a></p>\n`;

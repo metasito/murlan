@@ -14,9 +14,11 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium } from "@playwright/test";
+import { PNG } from "pngjs";
 import { encodeStoredSettings } from "../../lib/settingsEnvelope.ts";
 import { ACTIVE_ROOM_KEY, AUTH_USER_KEY, OFFLINE_SAVE_KEY, SETTINGS_KEY, TUTORIAL_PROGRESS_KEY, TUTORIAL_SEEN_KEY } from "../../lib/storageKeys.ts";
 import { framed, type Size } from "./frame.ts";
@@ -103,6 +105,13 @@ function buildApp(): string {
   return path.join(derived, "Build/Products/Release-iphonesimulator/MurlanRoyale.app");
 }
 
+/** iOS sometimes paints the camera's black pill into a capture; no colour of the app's is pure black there. */
+function showsIsland(file: string): boolean {
+  const { width, height, data } = PNG.sync.read(readFileSync(file));
+  const [across, middle] = [Math.round(width * 0.037), height >> 1];
+  return [across, width - across].some((x) => data.readUIntBE((middle * width + x) * 4, 3) === 0);
+}
+
 /** A simulator of this script's own, found by name or made. */
 function simulator(size: SizeName, app: string): string {
   const name = `Murlan store ${size}`;
@@ -135,6 +144,7 @@ async function walk(table: StoreTable, udid: string, lang: string, size: SizeNam
       const entries: Record<string, string> = { [SETTINGS_KEY]: encodeStoredSettings({ soundVolume: 0, musicVolume: 0, offlineClock: "off" }), ...shot.stored() };
       if (shot.signedIn) entries[AUTH_USER_KEY] = JSON.stringify(table.viewer);
       if (shot.id === "3-friends") entries[ACTIVE_ROOM_KEY] = await table.seat();
+      else if (shot.signedIn) await table.leave();
       writeAsyncStorage(container, BUNDLE, entries);
       writeCookie(container, BUNDLE, shot.signedIn ? { domain: "127.0.0.1", name, value, expiresAt: Date.now() + DAY_MS } : null);
       simctl("launch", udid, BUNDLE, "-AppleLanguages", `(${apple})`, "-AppleLocale", region);
@@ -142,7 +152,13 @@ async function walk(table: StoreTable, udid: string, lang: string, size: SizeNam
     deal: () => table.deal(),
     say: () => table.say(),
     async shoot(shot) {
-      simctl("io", udid, "screenshot", path.join(work, `${lang}-${size}-${shot.id}.png`));
+      const file = path.join(work, `${lang}-${size}-${shot.id}.png`);
+      for (let tries = 0; ; tries++) {
+        simctl("io", udid, "screenshot", file);
+        if (!showsIsland(file)) return;
+        if (tries === 8) throw new Error(`${shot.id}: the Dynamic Island stays in the picture`);
+        await delay(400);
+      }
     },
   };
   let failure: unknown;
@@ -207,32 +223,25 @@ if (!existsSync(app)) throw new Error(`no app at ${app}`);
 databaseEnv();
 
 const work = mkdtempSync(path.join(tmpdir(), "murlan-store-"));
+const browser = await chromium.launch();
 const table = await openTable();
 try {
   for (const size of sizes) {
     const udid = simulator(size, app);
     for (const lang of langs.filter((l) => LANGS[l].sizes.includes(size))) {
       await walk(table, udid, lang, size, shots, work);
-      console.log(`${lang} ${size}: walked`);
-    }
-    simctl("shutdown", udid);
-  }
-} finally {
-  await table.close();
-}
-
-const browser = await chromium.launch();
-try {
-  for (const size of sizes) {
-    for (const lang of langs.filter((l) => LANGS[l].sizes.includes(size))) {
       const dir = path.join(SHOTS_DIR, lang, "iphone");
       mkdirSync(dir, { recursive: true });
       await Promise.all(shots.map((shot) =>
         framed(browser, ROOT, path.join(work, `${lang}-${size}-${shot.id}.png`), captions[shot.id][lang], SIZES[size], path.join(dir, `${size}-${shot.id}.jpg`))
       ));
+      console.log(`${lang} ${size}: done`);
     }
+    simctl("shutdown", udid);
   }
 } finally {
+  await table.close();
   await browser.close();
 }
+
 console.log(`the pictures are in ${path.relative(ROOT, SHOTS_DIR)}/<language>/iphone; the bare screens in ${work}`);
