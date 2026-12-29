@@ -235,11 +235,11 @@ export function CountdownRing({
   const part = (from: number, to: number, gold: typeof lastGold, red: typeof lastRed, testID: string) => (
     <>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, gold]}>
-        <OpenRing box={box} stroke={stroke} colour={waits ? TableLook.ivory : TableLook.gold} from={from} to={to} />
+        <OpenRing box={box} scale={scale} stroke={stroke} colour={waits ? TableLook.ivory : TableLook.gold} from={from} to={to} />
       </Animated.View>
       {!waits && (
         <Animated.View testID={testID} pointerEvents="none" style={[StyleSheet.absoluteFill, red]}>
-          <OpenRing box={box} stroke={stroke} colour={TableLook.red} from={from} to={to} />
+          <OpenRing box={box} scale={scale} stroke={stroke} colour={TableLook.red} from={from} to={to} />
         </Animated.View>
       )}
     </>
@@ -249,7 +249,7 @@ export function CountdownRing({
 
   return (
     <Animated.View testID={waits ? "seat-away-clock" : "seat-turn-clock"} pointerEvents="none" style={[seatStyles.ring, { top: -SEAT_RING * scale, left: -SEAT_RING * scale }, whole, pulseStyle]}>
-      <OpenRing box={box} stroke={RING_GROOVE * scale} colour={Enamel.track.lit} />
+      <OpenRing box={box} scale={scale} stroke={RING_GROOVE * scale} colour={Enamel.track.lit} />
       <View style={[seatStyles.ring, whole, RING_SET]}>
         <View style={[seatStyles.ringClip, { left: 0, width: c, height: box }]}>
           <Animated.View testID="seat-turn-clock-first" style={[seatStyles.ring, { left: 0 }, whole, firstTurn]}>
@@ -277,9 +277,10 @@ function AwayRing({ seconds, resetKey, size, scale }: { seconds: number; resetKe
 const RING_SET = { transform: [{ scaleX: -1 }, { rotate: `${RING_HALF - RING_LAST}deg` }] };
 
 /** An arc of the ring round a medal, clockwise from twelve o'clock; all of what the hand leaves of it, unless told. */
-function OpenRing({ box, stroke, colour, from = RING_FROM, to = RING_HALF }: { box: number; stroke: number; colour: string; from?: number; to?: number }) {
+function OpenRing({ box, scale, stroke, colour, from = RING_FROM, to = RING_HALF }: { box: number; scale: number; stroke: number; colour: string; from?: number; to?: number }) {
   const c = box / 2;
-  const r = c - RING_GROOVE / 2;
+  // Inset by the groove as drawn: any less and a scaled-up stroke is cut flat by the box.
+  const r = c - (RING_GROOVE * scale) / 2;
   const at = (deg: number) => `${c + r * Math.sin((deg * Math.PI) / 180)} ${c - r * Math.cos((deg * Math.PI) / 180)}`;
   return (
     <Svg width={box} height={box}>
@@ -416,7 +417,7 @@ function SeatRing({
           {partner && <View testID="seat-partner-rim" pointerEvents="none" style={[seatStyles.partnerRim, { inset: -PARTNER_RIM * u, borderRadius: size / 2 + PARTNER_RIM * u, borderWidth: PARTNER_RIM * u }]} />}
           {/* Shown and hidden, never built: an SVG made anew on every bot's turn is what the move would wait for. */}
           <Animated.View testID="seat-turn-ring" pointerEvents="none" style={[seatStyles.ring, { top: -SEAT_RING * u, left: -SEAT_RING * u }, named]}>
-            <OpenRing box={ringBox} stroke={RING_STROKE * u} colour={TableLook.gold} />
+            <OpenRing box={ringBox} scale={u} stroke={RING_STROKE * u} colour={TableLook.gold} />
           </Animated.View>
           {clock.shown && <CountdownRing size={size} clock={clock.shown} leaving={!countdown} scale={u} fade={clock.opacity} />}
           {away && !clock.shown && <AwayRing key={away.resetKey} {...away} size={size} scale={u} />}

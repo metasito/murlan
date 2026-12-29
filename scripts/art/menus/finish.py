@@ -188,10 +188,6 @@ def cards():
             "pass": ((244, 394, 1544, 1922), (852, 1002)),
         }[mode]
         keep(thing.crop(box).resize(size, Image.LANCZOS), f"home/large/object_{name}", 80, alpha_quality=88)
-        if mode == "bots":
-            a = np.asarray(thing).copy()
-            a[..., 3] = a[..., 3] * np.clip((0.80 - np.arange(thing.height) / thing.height) / 0.03, 0, 1)[:, None]
-            keep(Image.fromarray(a).crop((92, 60, 1748, 1904)).resize((662, 738), Image.LANCZOS), "home/large/object_bots_head", 80, alpha_quality=88)
     # The frame round every portrait is the bots' card with its window cut out and its colour taken down.
     im = raw("card_bots_front")
     k, q = im.width / 1.08, 4

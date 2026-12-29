@@ -9,7 +9,7 @@
 // has no size. A play on the pile stands in views of no size: with the mask of the light over the hand its cards were gone.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React, { useRef, useState } from 'react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -198,7 +198,8 @@ describe('no view of these both clips and has a shadow or an outline', () => {
   ])('%s', async (_, ui, stands) => {
     await setWindow(WINDOW);
     await renderApp(ui(), { user: ANA });
-    expect(stands()).toBeTruthy();
+    // A note says its words a task after it mounts.
+    await waitFor(() => expect(stands()).toBeTruthy());
     expect(clippedShadows()).toEqual([]);
   });
 
