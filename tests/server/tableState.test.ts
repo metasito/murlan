@@ -148,12 +148,18 @@ describe("a table's round trip through active_games", () => {
     const game = midMatch();
     const envelope = toEnvelope(game);
     game.moveLog!.push({ seat: 2, combo: null, handCounts: [13, 13, 13, 13] });
-    assert.equal(envelope.moveLog?.length, 1);
+    assert.equal(envelope.moveLog?.moves.length, 1);
   });
 
   test("a row with no log, or a log that does not parse, restores as a round with no replay rather than refused", () => {
     const { moveLog: _log, replayOpening: _opening, ...withoutLog } = persisted(midMatch()).gameState;
-    for (const gameState of [withoutLog, { ...withoutLog, moveLog: [{ seat: "x" }], replayOpening: { kind: "nope" } }]) {
+    const unreadable = [
+      [{ seat: "x" }],
+      { hands: [13, 13], moves: [[2]] },
+      { hands: [13, 13], moves: [[0, "no_such_card"]] },
+      { hands: [1, 13], moves: [[0, "3_spades", "3_hearts"]] },
+    ];
+    for (const gameState of [withoutLog, ...unreadable.map((moveLog) => ({ ...withoutLog, moveLog, replayOpening: { kind: "nope" } }))]) {
       const back = fromEnvelope({ roomId: ROOM, gameState });
       assert.ok(back.ok, back.ok ? "" : back.reason);
       assert.equal(back.game.moveLog, null);
@@ -195,9 +201,9 @@ describe("a table's round trip through active_games", () => {
         abandonedSeats: [[1, "bob"]],
         endMatchVotes: ["carl"],
       },
-      moveLog: [[1, null, [13, 13, 13, 13]]],
+      moveLog: { hands: [13, 13, 13, 13], moves: [[1]] },
       replayOpening: game.replayOpening,
-      pendingResults: [{ ...PENDING, moveLog: [[0, null, [1, 2]]] }],
+      pendingResults: [{ ...PENDING, moveLog: { hands: [1, 2], moves: [[0]] } }],
       seq: 41,
     });
   });

@@ -4,6 +4,7 @@ import { db, transaction } from "./db.ts";
 import { pushTokens, users } from "../../shared/schema.ts";
 import type { User, InsertUser } from "../../shared/schema.ts";
 import { randomCode } from "./codes.ts";
+import { recordLastSeen } from "./lastSeen.ts";
 
 /** The constraint a 23505 names, or undefined if the error is something else. */
 export function uniqueViolation(err: unknown): string | undefined {
@@ -190,7 +191,7 @@ export const userStore = {
   },
 
   async updateLastSeen(userId: string, at?: Date): Promise<void> {
-    await db().update(users).set({ lastSeen: at ?? new Date(now()) }).where(eq(users.id, userId));
+    await recordLastSeen(userId, at ?? new Date(now()));
   },
 
   /**
@@ -198,21 +199,18 @@ export const userStore = {
    * account's connect, so one its own disconnect wrote stays. Returns what last_seen now holds.
    */
   async settleLastSeen(userId: string, since: Date, at: Date): Promise<Date | null> {
-    const [row] = await db()
-      .update(users)
-      .set({
-        lastSeen: sql`CASE WHEN ${users.lastSeen} IS NULL OR ${users.lastSeen} < ${since.toISOString()}::timestamp THEN ${at.toISOString()}::timestamp ELSE ${users.lastSeen} END`,
-      })
-      .where(eq(users.id, userId))
-      .returning({ lastSeen: users.lastSeen });
-    return row?.lastSeen ?? null;
+    return recordLastSeen(userId, at, since);
   },
 
-  /** First time only: the answer is "has it ever been offered", so the first date is the true one. */
-  async markTutorialSeen(userId: string): Promise<void> {
-    await db()
+  /**
+   * First time only: the answer is "has it ever been offered", so the first date is the true one.
+   * True when this was that time.
+   */
+  async markTutorialSeen(userId: string): Promise<boolean> {
+    const { rowCount } = await db()
       .update(users)
       .set({ tutorialSeenAt: new Date(now()) })
       .where(and(eq(users.id, userId), isNull(users.tutorialSeenAt)));
+    return rowCount === 1;
   },
 };

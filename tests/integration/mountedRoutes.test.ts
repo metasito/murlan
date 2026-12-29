@@ -26,7 +26,7 @@ const NON_API = new Set([
 
 /** Every `app.use` middleware createApp mounts, by function name; each passes a request on or answers only its own concern. */
 const PASS_THROUGH = new Set([
-  "helmetMiddleware",
+  "securityHeaders",
   // pino-http's request logger.
   "result",
   "corsHeaders",

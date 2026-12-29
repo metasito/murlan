@@ -346,9 +346,15 @@ The server refuses to boot without these (`server/http/bootEnv.ts`):
 refuses outside). Resize the store before raising it (§ Key-value store memory).
 
 `MURLAN_ARGON2_MAX_WAITING` moves how many password derivations may wait (two run at
-once; default 16, range 0–1,024, boot refuses else). Past the bound, auth sheds at once
+once, one on a single core; default 16, range 0–1,024, boot refuses else). Past the bound, auth sheds at once
 with 429 + `Retry-After`, spending no rate-limit budget. Raising it is the rollback if
 real logins shed (`argon2_shed_total`); each waiter holds its request open.
+
+`MURLAN_MAX_SOCKETS` caps the websockets one instance holds (default 4,000), and
+`MURLAN_MAX_UNAUTHENTICATED_SOCKETS_PER_IP` those one address has open before signing in
+(default 300; boot refuses anything but a positive integer for either). A refused client
+retries. Raise one if `socket_cap_refusals_total` climbs with real players; the address is
+`proxyHops` deep in `X-Forwarded-For`, so a wrong hop count puts every player on one address.
 
 Missing either only logs a warning and skips the send (`server/http/mail.ts`):
 

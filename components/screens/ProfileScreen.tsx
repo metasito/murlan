@@ -286,13 +286,13 @@ function Profile() {
   const signedOut = !user && !loading;
   const statsQuery = useApi(queryKey("stats/me"), { enabled: signedIn });
   const historyQuery = useApi(queryKey("stats/history"), { enabled: signedIn });
-  const achievementsQuery = useApi(queryKey("stats/achievements"), { enabled: signedIn });
   const ratingQuery = useApi(queryKey("ratings/me"), { enabled: signedIn });
   const stats = statsQuery.data;
   const history = historyQuery.data ?? [];
-  const achievements = achievementsQuery.data ?? [];
 
   const [view, setView] = useState<Shown>("me");
+  const achievementsQuery = useApi(queryKey("stats/achievements"), { enabled: signedIn && view === "earned" });
+  const achievements = achievementsQuery.data ?? [];
   /** The name being typed, while it is. */
   const [draft, setDraft] = useState<string | null>(null);
   // Signed out, home's door here is Customise, so the screen is that alone.
@@ -370,7 +370,8 @@ function Profile() {
         </View>
       )}
       {user && view === "earned" && (
-        <Animated.View entering={entering} style={[styles.earned, lying && { minHeight: h }]}>
+        // Keyed so the fade is spent on the medals too, not only on the loading bars.
+        <Animated.View key={String(achievementsQuery.isLoading)} entering={entering} style={[styles.earned, lying && { minHeight: h }]}>
           <Answered page first={achievementsQuery} others={[]} has={achievementsQuery.data !== undefined} says={{ loading: t("profile.achievementsLoadingA11yLabel"), title: t("profile.achievementsErrorTitle"), retry: t("profile.retryAchievementsA11yLabel") }}>
             {achievements.length > 0 && <MedalWall page={laid} achievements={achievements} />}
           </Answered>

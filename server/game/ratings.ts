@@ -157,11 +157,13 @@ export const cachedLeaderboard = leaderboardMemo(getLeaderboard);
  */
 export async function getCircleLeaderboard(userIds: string[], asOf: Date): Promise<LeaderboardEntryDto[]> {
   const season = seasonKey(asOf);
-  const members = await db()
-    .select({ userId: users.id, username: users.username })
-    .from(users)
-    .where(inArray(users.id, [...new Set(userIds)]));
-  const current = await currentRows(db(), members.map((m) => m.userId), season);
+  const [members, current] = await Promise.all([
+    db()
+      .select({ userId: users.id, username: users.username })
+      .from(users)
+      .where(inArray(users.id, [...new Set(userIds)])),
+    currentRows(db(), userIds, season),
+  ]);
   const rows = members.map((m) => ({ ...m, ...current.get(m.userId)! }));
   // Code-unit order, not localeCompare: a tie must break the same way on every server.
   rows.sort((a, b) => b.rating - a.rating || (a.username < b.username ? -1 : 1));

@@ -261,8 +261,7 @@ async function main() {
       const left = psql(
         `SELECT (SELECT count(*) FROM users WHERE id = '${entry.userId}')` +
           ` + (SELECT count(*) FROM session WHERE sess->>'userId' = '${entry.userId}')` +
-          ` + (SELECT count(*) FROM round_replays WHERE player_ids @> jsonb_build_array('${entry.userId}'::text) OR seats::text LIKE '%${entry.userId}%')` +
-          ` + (SELECT count(*) FROM server_errors WHERE context::text LIKE '%${entry.userId}%')`
+          ` + (SELECT count(*) FROM round_replays WHERE seats::text LIKE '%${entry.userId}%')`
       );
       if (left !== "0") {
         refuse(`Tombstone replay left account ${entry.userId} behind (${left} rows). Do not serve this restore.`);

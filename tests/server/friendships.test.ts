@@ -39,7 +39,7 @@ function harness(over: { online?: string[]; shown?: string[]; unconfirmed?: stri
     },
     roomStore: {
       getRoomByCode: async (code) => (code === "ABCDEF" ? { id: "room1", status: "waiting" } : undefined) as never,
-      getRoomPlayers: async () => [{ userId: "alice" }] as never,
+      getRoomPlayers: async () => [{ userId: "alice", user: alice }] as never,
     },
     emitToUser: ((to: string, event: string, data: unknown) => sent.push([to, event, data])) as FriendshipDeps["emitToUser"],
     isShownOnline: async (id) => shown.has(id),

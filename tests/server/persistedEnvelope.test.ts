@@ -155,10 +155,7 @@ describe("persisted game_state envelope", () => {
     assert.deepEqual(packed.gameState.exchangePhase, {
       kind: "settled", winnerIdx: 0, loserIdx: 1, cardFromLoser: "A_spades", cardToLoser: "5_diamonds", settledAt: 7,
     });
-    assert.deepEqual(packed.moveLog, [
-      [0, ["9_hearts", "9_spades"], [3, 1, 0, 0]],
-      [1, null, [3, 1, 0, 0]],
-    ]);
+    assert.deepEqual(packed.moveLog, { hands: [5, 1, 0, 0], moves: [[0, "9_hearts", "9_spades"], [1]] });
     const back = restore(JSON.parse(JSON.stringify(packed)));
     assert.deepEqual(back.gameState, settled);
     assert.deepEqual(back.moveLog, pending.moveLog);
@@ -187,7 +184,7 @@ describe("persisted game_state envelope", () => {
 
   test("a replay move stored as a combination object costs only the replay", () => {
     const logged = JSON.parse(JSON.stringify(pack()));
-    logged.moveLog = [[0, { type: "single", cards: ["7_clubs"], strength: 999 }, [1, 1, 1, 1]]];
+    logged.moveLog = { hands: [2, 1, 1, 1], moves: [[0, { type: "single", cards: ["7_clubs"], strength: 999 }]] };
     assert.equal(restore(logged).moveLog, null);
   });
 
@@ -199,9 +196,10 @@ describe("persisted game_state envelope", () => {
     assert.match(refused.ok ? "" : refused.reason, /game state players\.0\.hand/);
 
     const logged = JSON.parse(JSON.stringify(pack()));
-    logged.moveLog = [[0, ["3_nowhere"], [1, 1, 1, 1]], [1, ["4_clubs", "5_diamonds"], [1, 1, 1, 1]]];
-    const back = restore(logged);
-    assert.equal(back.moveLog, null, "a pair that is not a combination is no replay, never a refused table");
+    for (const move of [[0, "3_nowhere"], [1, "4_clubs", "5_diamonds"]]) {
+      logged.moveLog = { hands: [2, 3, 1, 1], moves: [move] };
+      assert.equal(restore(logged).moveLog, null, "a move that is not a combination is no replay, never a refused table");
+    }
   });
 
   test("a one-way exchange, with nothing handed back, restores as it was and the loser takes the next move", () => {
@@ -276,7 +274,7 @@ describe("rows the restore path refuses", () => {
   }
 
   test("a row below this version", () => {
-    assert.match(refusal({ ...pack(), schemaVersion: GAME_SCHEMA_VERSION - 1 }), /schema version 17/);
+    assert.match(refusal({ ...pack(), schemaVersion: GAME_SCHEMA_VERSION - 1 }), /schema version 18/);
   });
 
   test("a row a newer revision wrote is refused and kept; an older one is deleted", async (t) => {

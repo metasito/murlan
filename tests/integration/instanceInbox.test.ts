@@ -165,6 +165,50 @@ describe("an instance's inbox", { skip: hasDatabase() ? false : skipMessage() },
     }
   });
 
+  test("sends made while one waits for its answer leave together behind it, an offer among them in its place", async () => {
+    let writes = 0;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const link = await startProxy(targetOf(redisUrl, 6379), {
+      holdClientBytes: (chunk) => (chunk.includes("probe") && ++writes === 1 ? held : undefined),
+    });
+    const from = openInbox({ id: randomUUID(), url: viaProxy(redisUrl, link) });
+    const start = received.length;
+    try {
+      await redisReady();
+      const sent: Promise<unknown>[] = [from.send(b, { kind: "probe", n: 0 })];
+      await eventually(() => writes === 1, "the first send to be on the wire");
+      for (let n = 1; n <= 20; n++) sent.push(from.send(b, { kind: "probe", n }));
+      sent.push(from.offer(b, { kind: "probe", n: 21 }));
+      for (let n = 22; n <= 40; n++) sent.push(from.send(b, { kind: "probe", n }));
+      release();
+      await Promise.all(sent);
+      await eventually(() => received.length === start + 41, "all 41 messages");
+      assert.deepEqual(received.slice(start), Array.from({ length: 41 }, (_, n) => n));
+      assert.equal(writes, 4, "a send waited out a round trip of its own");
+    } finally {
+      release();
+      await from.close();
+      await link.close();
+    }
+  });
+
+  test("an inbox that comes back while many sends find it missing takes every one, in order", { timeout: 60_000 }, async () => {
+    const COUNT = 3_000;
+    const expected = Array.from({ length: COUNT }, (_, n) => n);
+    for (let round = 0; round < 5; round++) {
+      const target = randomUUID();
+      const sent = expected.map((n) => sender.send(target, { kind: "probe", n }));
+      await Promise.race([sent[0], redis.ping()]);
+      await redis.xAdd(inboxOf(target), "*", { m: JSON.stringify({ kind: "boot" }) });
+      await Promise.all(sent);
+      const entries = (await redis.xRange(inboxOf(target), "-", "+")) ?? [];
+      const landed = entries.map((e) => (JSON.parse(e.message.m ?? "") as InstanceMessage).n).filter((n) => n !== undefined);
+      await redis.del(inboxOf(target));
+      assert.deepEqual(landed, expected, `round ${round}: a send was lost, repeated or overtaken`);
+    }
+  });
+
   test("a stream made anew holds only ids past what its reader has read, however far ahead of the store's clock that is", { timeout: 20_000 }, async () => {
     const target = randomUUID();
     const to = openInbox({ id: target });
@@ -240,12 +284,14 @@ describe("an instance's inbox", { skip: hasDatabase() ? false : skipMessage() },
     }
   });
 
-  test("a message to an unreachable Redis is refused at once, not queued", async () => {
+  test("messages to an unreachable Redis are refused at once, not queued", { timeout: 10_000 }, async () => {
     const offline = openInbox({ id: randomUUID(), url: viaProxy(redisUrl, proxy) });
     try {
       proxy.refuse(true);
       await new Promise((r) => setTimeout(r, 100));
       await assert.rejects(offline.send(b, { kind: "probe", n: -1 }), ClientOfflineError, "the send was queued for Redis to come back");
+      const together = [-2, -3].map((n) => offline.send(b, { kind: "probe", n }));
+      for (const sent of together) await assert.rejects(sent, ClientOfflineError, "sends made together were queued for Redis to come back");
     } finally {
       proxy.refuse(false);
       void offline.close();

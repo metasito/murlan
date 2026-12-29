@@ -123,13 +123,13 @@ export function createFriendships(deps: FriendshipDeps) {
       const friend = await deps.userStore.getUserByUsername(username);
       if (!friend) return { ok: false, code: "USER_NOT_FOUND" };
       if (friend.id === fromId) return { ok: false, code: "CANNOT_ADD_SELF" };
-      if (await hidden(fromId, friend.id)) return { ok: false, code: "USER_NOT_FOUND" };
+      const [unseen, sender] = await Promise.all([hidden(fromId, friend.id), deps.userStore.getUser(fromId)]);
+      if (unseen) return { ok: false, code: "USER_NOT_FOUND" };
 
       const result = await deps.friendStore.addFriend(fromId, friend.id);
       if (!result.ok) return { ok: false, code: ADD_FRIEND_REFUSAL[result.reason] };
       deps.bumpSocial([fromId, friend.id]);
 
-      const sender = await deps.userStore.getUser(fromId);
       // The row travels with the announcement: the recipient's cache holds the
       // request on the frame the banner goes up, rather than seconds later when
       // the fetch the invalidation started comes back.
@@ -149,15 +149,19 @@ export function createFriendships(deps: FriendshipDeps) {
       if (!result) return notFound;
       const { requesterId } = result;
       deps.bumpSocial([requesterId, accepterId]);
-      const accepter = await deps.userStore.getUser(accepterId);
+      const [accepter, accepterShown, requesterShown] = await Promise.all([
+        deps.userStore.getUser(accepterId),
+        deps.isShownOnline(accepterId),
+        deps.isShownOnline(requesterId),
+      ]);
 
       deps.emitToUser(requesterId, "friend:request_accepted", {
         by: accepter?.username ?? "Qualcuno",
         friend: accepter ? friendRow(accepter) : undefined,
       } satisfies FriendRequestAccepted);
 
-      if (await deps.isShownOnline(accepterId)) tellStatus(accepterId, [requesterId], { online: true });
-      if (await deps.isShownOnline(requesterId)) tellStatus(requesterId, [accepterId], { online: true });
+      if (accepterShown) tellStatus(accepterId, [requesterId], { online: true });
+      if (requesterShown) tellStatus(requesterId, [accepterId], { online: true });
       return { ok: true };
     },
 
@@ -214,16 +218,18 @@ export function createFriendships(deps: FriendshipDeps) {
       // Only accepted friends may invite each other — an invite is otherwise
       // an unauthenticated broadcast primitive that would let any user spam
       // any userId.
-      if (!(await deps.friendStore.areFriends(fromId, friendUserId))) return { ok: false, code: "NOT_FRIENDS" };
-
-      const room = await deps.roomStore.getRoomByCode(roomCode.toUpperCase());
+      const [areFriends, room] = await Promise.all([
+        deps.friendStore.areFriends(fromId, friendUserId),
+        deps.roomStore.getRoomByCode(roomCode.toUpperCase()),
+      ]);
+      if (!areFriends) return { ok: false, code: "NOT_FRIENDS" };
       if (!room || room.status !== "waiting") return { ok: false, code: "ROOM_NOT_FOUND" };
 
       // The code comes from the client, and the client is not what decides
       // whether the sender is at that table. Without this, naming any waiting
       // room's code would invite a friend into a stranger's room.
-      const seated = await deps.roomStore.getRoomPlayers(room.id);
-      if (!seated.some((p) => p.userId === fromId)) return { ok: false, code: "NOT_IN_ROOM" };
+      const host = (await deps.roomStore.getRoomPlayers(room.id)).find((p) => p.userId === fromId);
+      if (!host) return { ok: false, code: "NOT_IN_ROOM" };
 
       // Written before it is announced. The emit and the push are both ways
       // of saying "look now"; the row is what makes the invite exist, and it
@@ -236,9 +242,9 @@ export function createFriendships(deps: FriendshipDeps) {
       // empty one until something else happens to broadcast.
       await deps.announceRoomChanged(room.id);
 
-      // Read now, not at the handshake: a rename in between would send the
+      // The roster's name, not the handshake's: a rename in between would send the
       // name a stranger may have registered since.
-      const username = (await deps.userStore.getUser(fromId))?.username ?? "";
+      const { username } = host.user;
       const friendIsHere = confirmedThere(await deps.isOnline(friendUserId));
       if (friendIsHere) {
         deps.emitToUser(friendUserId, "friend:invite", { from: username, roomCode });

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Pool } from "pg";
-import { trackEvent } from "../../server/shared/events.ts";
+import { recordClientError } from "../../server/http/clientErrors.ts";
 import { scriptLock } from "../helpers/scriptedLock.ts";
 import { shutDown } from "../helpers/shutDown.ts";
 
@@ -9,11 +9,11 @@ test("a shutdown writes the queued telemetry before it closes the pool", async (
   scriptLock(t);
   const order: string[] = [];
   t.mock.method(Pool.prototype, "query", async (sql: string) => {
-    if (/INSERT INTO events/.test(sql)) order.push("events");
+    if (/INSERT INTO client_errors/.test(sql)) order.push("client_errors");
     return { rows: [] };
   });
 
-  trackEvent("lobby.entered", "leaving-user");
+  recordClientError({ userId: "leaving-user", message: "boom" });
   assert.deepEqual(await shutDown(t, async () => void order.push("pool end")), [0]);
-  assert.deepEqual(order, ["events", "pool end"]);
+  assert.deepEqual(order, ["client_errors", "pool end"]);
 });

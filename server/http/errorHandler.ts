@@ -25,8 +25,8 @@ export const errorHandler = (err: unknown, req: Request, res: Response, next: Ne
   };
   const status = error.status || error.statusCode || 500;
   const log = req.log ?? logger;
-  // `error` and above is kept in server_errors, and anyone can send a request that is refused here:
-  // no limiter has run yet. `type` is http-errors' own fixed word, never the caller's text.
+  // `warn`, because anyone can send a request that is refused here: no limiter has run yet.
+  // `type` is http-errors' own fixed word, never the caller's text.
   if (status < 500) log.warn({ status, type: error.type }, "Request refused");
   else log.error({ err }, "Internal Server Error");
   // Delegating destroys the socket, which a finished response does not

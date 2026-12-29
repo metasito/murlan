@@ -5,13 +5,14 @@
 // nothing else. This reads three tables that belong to three different owners
 // — history, replays, and accounts — so putting it in any one of them would
 // spread that one's imports across every caller and test of it.
-import { and, inArray, sql } from "drizzle-orm";
+import { and, inArray } from "drizzle-orm";
 import { db } from "../store/db.ts";
 import { roundReplays } from "../../shared/schema.ts";
 import type { RoundHistory } from "../../shared/schema.ts";
 import type { ReplaySeat } from "../../lib/game/replay.ts";
 import type { HistoryParticipantDto } from "../../shared/http.ts";
 import { botSeatIndex, isBotSeatKey } from "../../lib/game/botSeat.ts";
+import { ownedBy } from "../game/replays.ts";
 import { getRoundHistory } from "../game/stats.ts";
 import { namesOf } from "../game/userNames.ts";
 
@@ -73,7 +74,7 @@ export async function getRoundHistoryView(userId: string): Promise<RoundHistoryR
       .from(roundReplays)
       .where(
         and(
-          sql`${roundReplays.playerIds} @> ${JSON.stringify([userId])}::jsonb`,
+          ownedBy(userId),
           inArray(
             roundReplays.finishedAt,
             rows.map((r) => r.finishedAt)

@@ -14,7 +14,7 @@ import NetInfo from "@react-native-community/netinfo";
 import { router } from "expo-router";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api, hasServer } from "@/lib/query-client";
-import { markStale, queryKey, stale, useApi, type Answer, type ApiKey, type ListRead, type Row } from "@/lib/queries";
+import { markStale, queryKey, readBefore, stale, useApi, type Answer, type ApiKey, type ListRead, type Row } from "@/lib/queries";
 import { useAuth } from "@/context/AuthContext";
 import {
   connectSocket,
@@ -469,7 +469,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
     // was pushed to nobody, and no second attempt is ever made: the rows are the truth, so a
     // social version other than the last one seen, or none, is where we ask again — otherwise a
     // friend request sent to someone offline is invisible to them.
-    const onOnlineList = ({ onlineIds: ids, lastSeen, social }: OnlineList) => {
+    const onOnlineList = ({ onlineIds: ids, lastSeen, social, socialAgeMs }: OnlineList) => {
       stopWaitingForList();
       setOnlineIds(new Set(ids));
       if (lastSeen) {
@@ -480,7 +480,9 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
       }
       const seen = socialSeenRef.current;
       if (social === undefined || seen?.userId !== userId || seen.social !== social) {
-        markStale(qc, stale.onReconnect);
+        // Lists read at launch, just before this first connect, are asked again only if something changed since.
+        const firstSeen = seen?.userId !== userId && socialAgeMs !== undefined;
+        markStale(qc, firstSeen ? readBefore(qc, stale.onReconnect, socialAgeMs) : stale.onReconnect);
       }
       socialSeenRef.current = social === undefined ? null : { userId, social };
     };

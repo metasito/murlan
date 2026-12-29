@@ -92,8 +92,7 @@ password hashes, emails and live sessions.
   written by the deletion path (wiring that write is a server change,
   not in this harness) and shipped with the backups. Replay applies
   deletions at or after the dump's taken-at, in FK order mirroring
-  `server/http/deleteAccount.ts`, including `round_replays` and
-  `server_errors`. Malformed or zone-less lines fail the verify rather
+  `server/http/deleteAccount.ts`, including `round_replays`. Malformed or zone-less lines fail the verify rather
   than being skipped. Until the write is wired: re-run post-dump
   deletions before a restored database serves anyone.
 - Not covered: PITR/WAL archiving and EU residency are host properties.

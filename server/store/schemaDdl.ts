@@ -411,7 +411,7 @@ function catalogType(col: TableConfig["columns"][number], tableName: string): st
   const naive = /^(timestamp|time)(\(\d+\))?$/.exec(type);
   if (naive) return `${naive[1]}${naive[2] ?? ""} without time zone`;
   if (/^(timestamp|time)(\(\d+\))? with time zone$/.test(type)) return type;
-  if (["uuid", "text", "integer", "smallint", "bigint", "boolean", "jsonb"].includes(type)) return type;
+  if (["uuid", "text", "integer", "smallint", "bigint", "boolean", "jsonb", "date"].includes(type)) return type;
   throw new Error(
     `schemaStatements: column "${tableName}.${col.name}" has unsupported type "${type}" — ` +
       `add its format_type spelling to catalogType() in server/store/schemaDdl.ts.`
@@ -664,7 +664,8 @@ export function schemaStatements(existing: SchemaCatalog = EMPTY_CATALOG): strin
           );
         }
         plainColumns.push(colName);
-        return quoteIdent(colName);
+        const opClass = (c as { indexConfig?: { opClass?: string } }).indexConfig?.opClass;
+        return quoteIdent(colName) + (opClass ? ` ${opClass}` : "");
       });
       // btree is Postgres' default and the only method the plain `.on(...)`
       // form can mean, so it is left implicit; anything else is named.

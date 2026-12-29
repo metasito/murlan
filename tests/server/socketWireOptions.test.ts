@@ -3,6 +3,7 @@
 // sized to the largest legitimate intent, not Socket.IO's 100 KB default.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { REQUEST_TIMEOUT_MS } from "../../lib/requestTimeout.ts";
 import { SOCKET_WIRE_OPTIONS } from "../../server/socket/socket.ts";
 import { afkTimeoutMs } from "../../server/game/gameTimers.ts";
 
@@ -14,6 +15,11 @@ test("per-message deflate is explicitly off and the inbound cap is 16 KiB", () =
 test("a link that dies as a turn begins is noticed before the turn is played for its player", () => {
   const noticedWithin = SOCKET_WIRE_OPTIONS.pingInterval + SOCKET_WIRE_OPTIONS.pingTimeout;
   assert.ok(noticedWithin < afkTimeoutMs(), `a dead link goes unnoticed for ${noticedWithin} ms of a ${afkTimeoutMs()} ms turn`);
+});
+
+test("a native client's wait for its ticket fits inside the time a silent websocket is given", () => {
+  assert.ok(SOCKET_WIRE_OPTIONS.connectTimeout >= REQUEST_TIMEOUT_MS + 5_000);
+  assert.ok(SOCKET_WIRE_OPTIONS.connectTimeout < 45_000, "no shorter than Socket.IO's own");
 });
 
 test("a phone that stalls for twelve seconds keeps its link", () => {

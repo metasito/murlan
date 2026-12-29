@@ -1,6 +1,6 @@
 import { appendFile } from "node:fs/promises";
 import { logger } from "../shared/logger.ts";
-import { trackEvent } from "../shared/events.ts";
+import { trackStep } from "../shared/usage.ts";
 import { testOnlyEnv } from "./testOnlyEnv.ts";
 import { OUTBOUND_TIMEOUT_MS } from "./outbound.ts";
 
@@ -31,9 +31,9 @@ export function mailHealth(): MailHealth {
  * handle specially. Returns whether the send is believed to have gone out.
  *
  * A `warn`/`error` log line alone is not an observer — #875 found the mail
- * secrets unset in the deployment and nobody had noticed. Every failure
- * path also lands a `mail.sendFailed` event row, which `funnel()` counts and
- * `/admin` can show; see `boot check` below for the once-at-startup half.
+ * secrets unset in the deployment and nobody had noticed. Every failure is
+ * also counted for `/admin`, by day and reason (`trackStep`) and since boot
+ * (`mailHealth`); see `checkMailConfigOnBoot` below for the once-at-startup half.
  *
  * No failure line names `to`: an address in the log stream outlives the account
  * that owned it, because nothing sweeps or deletes a log. `userId` is what a
@@ -68,7 +68,7 @@ export async function sendMail(
   const from = process.env.MAIL_FROM_ADDRESS;
   if (!apiKey || !from) {
     logger.warn({ userId }, "sendMail: RESEND_API_KEY/MAIL_FROM_ADDRESS not set, skipping send");
-    trackEvent("mail.sendFailed", userId, { mailFailureReason: "unconfigured" });
+    trackStep("mail.sendFailed.unconfigured", userId);
     counts.failed += 1;
     return false;
   }
@@ -84,7 +84,7 @@ export async function sendMail(
     });
     if (!res.ok) {
       logger.error({ status: res.status, userId }, "sendMail: provider rejected the send");
-      trackEvent("mail.sendFailed", userId, { mailFailureReason: "rejected" });
+      trackStep("mail.sendFailed.rejected", userId);
       counts.failed += 1;
       return false;
     }
@@ -92,7 +92,7 @@ export async function sendMail(
     return true;
   } catch (err) {
     logger.error({ err, userId }, "sendMail: send failed");
-    trackEvent("mail.sendFailed", userId, { mailFailureReason: "network_error" });
+    trackStep("mail.sendFailed.network_error", userId);
     counts.failed += 1;
     return false;
   }

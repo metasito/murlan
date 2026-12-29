@@ -53,9 +53,8 @@ describe("graceful shutdown", { skip: hasDatabase() ? false : skipMessage() }, (
     const { socket, user } = await connectAs(server, uniqueUsername("shutdown_"));
 
     // A room with this one player in it. Its teardown on disconnect
-    // (handleLeaveRoom_lobby) is four queries deep and only starts after
-    // updateLastSeen has already resolved, so it is a write that provably had
-    // not been issued when io.close() returned.
+    // (handleLeaveRoom_lobby) is four queries deep, so its last write
+    // had not been issued when io.close() returned.
     const created = waitFor(socket, "room:state");
     socket.emit("room:create", { gameMode: "free_for_all", maxPlayers: 2 });
     const { roomId } = await created;

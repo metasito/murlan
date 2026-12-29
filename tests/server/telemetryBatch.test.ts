@@ -3,8 +3,8 @@
 import { test, beforeEach, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { openDatabase, pool } from "../../server/store/db.ts";
-import { trackEvent } from "../../server/shared/events.ts";
 import { recordClientError } from "../../server/http/clientErrors.ts";
+import { trackStep } from "../../server/shared/usage.ts";
 import { flushTelemetry, telemetryRowsDropped } from "../../server/shared/telemetryBatch.ts";
 import { logger } from "../../server/shared/logger.ts";
 import { register } from "@prometheus-io/client";
@@ -31,16 +31,17 @@ function captured(t: TestContext, answer: (call: Call) => Promise<unknown> = asy
 
 const rowsIn = (call: Call) => call.values[0].length;
 const userIds = (call: Call) => call.values[0];
+const report = (userId: string | null) => recordClientError({ userId, message: "boom" });
 
 beforeEach(async () => {
   await flushTelemetry();
 });
 
-test("250 events are written as one statement of 200 and one of the rest within the second", async (t) => {
+test("250 reports are written as one statement of 200 and one of the rest within the second", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const calls = captured(t);
 
-  for (let i = 0; i < 250; i++) trackEvent("lobby.entered", `user-${i}`);
+  for (let i = 0; i < 250; i++) report(`user-${i}`);
   await turns();
   assert.deepEqual(calls.map(rowsIn), [200], "200 queued rows waited for the timer, or the rest did not");
   t.mock.timers.tick(1_000);
@@ -54,14 +55,14 @@ test("250 events are written as one statement of 200 and one of the rest within 
   }
 });
 
-test("a few events wait for the second, then go as one statement", async (t) => {
+test("a few reports wait for the second, then go as one statement", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const calls = captured(t);
 
-  trackEvent("lobby.entered", "a");
-  trackEvent("socket.closed", "b", { reason: "transport close" });
+  report("a");
+  report("b");
   await turns();
-  assert.equal(calls.length, 0, "a lone event was written at once");
+  assert.equal(calls.length, 0, "a lone report was written at once");
   t.mock.timers.tick(999);
   await turns();
   assert.equal(calls.length, 0);
@@ -78,12 +79,12 @@ test("the row past 5,000 queued drops the oldest and is counted", async (t) => {
   );
   const before = telemetryRowsDropped();
 
-  for (let i = 0; i < 200; i++) trackEvent("lobby.entered", `held-${i}`);
-  for (let i = 0; i < 5_000; i++) trackEvent("lobby.entered", `queued-${i}`);
+  for (let i = 0; i < 200; i++) report(`held-${i}`);
+  for (let i = 0; i < 5_000; i++) report(`queued-${i}`);
   assert.equal(telemetryRowsDropped() - before, 0, "a queue at its cap dropped a row");
   const exported = async () => (await register.getSingleMetric("telemetry_rows_dropped_total")!.get()).values[0]!.value;
   const exportedBefore = await exported();
-  trackEvent("lobby.entered", "queued-5000");
+  report("queued-5000");
   assert.equal(telemetryRowsDropped() - before, 1);
   assert.equal((await exported()) - exportedBefore, 1, "telemetry_rows_dropped_total did not follow the drop");
 
@@ -107,14 +108,14 @@ test("a batch that fails is logged and counted as dropped, never retried, and th
   });
   const before = telemetryRowsDropped();
 
-  trackEvent("lobby.entered", "lost-1");
-  trackEvent("lobby.entered", "lost-2");
+  report("lost-1");
+  report("lost-2");
   await assert.doesNotReject(flushTelemetry());
   assert.equal(telemetryRowsDropped() - before, 2);
   assert.equal(calls.length, 1, "a failed batch was retried");
   assert.equal(logged.mock.callCount(), 1);
 
-  trackEvent("lobby.entered", "kept");
+  report("kept");
   await flushTelemetry();
   assert.deepEqual(calls.map(userIds), [["lost-1", "lost-2"], ["kept"]]);
   assert.equal(telemetryRowsDropped() - before, 2);
@@ -128,14 +129,14 @@ test("a foreign-key violation, an account deleted under the batch, retries it on
   });
   const before = telemetryRowsDropped();
 
-  trackEvent("lobby.entered", "gone");
+  report("gone");
   await flushTelemetry();
   assert.equal(calls.length, 2);
   assert.deepEqual(calls[1].values, calls[0].values);
   assert.equal(telemetryRowsDropped() - before, 0);
 });
 
-test("client errors batch the same way, fingerprinted and stamped when reported", async (t) => {
+test("client errors are fingerprinted and stamped when reported", async (t) => {
   const calls = captured(t);
 
   recordClientError({ userId: "u1", message: "boom 12", stack: "Error: boom\n    at f (app.js:1:2)" });
@@ -164,11 +165,10 @@ test("a lone surrogate, which jsonb refuses for the whole batch, is made well-fo
     appVersion: "1\ud800",
     context: { componentStack: "at A \ud83d" },
   });
-  trackEvent("socket.closed", "u2", { reason: "transport close\ud800" as never });
   await flushTelemetry();
 
-  assert.equal(calls.length, 2);
-  for (const call of calls) assert.ok(wellFormed(call), `a lone surrogate reached ${call.sql.slice(0, 30)}`);
+  assert.equal(calls.length, 1);
+  assert.ok(wellFormed(calls[0]), "a lone surrogate reached the statement");
 });
 
 test("a batch one row breaks is written row by row, so only that row is lost", async (t) => {
@@ -179,7 +179,7 @@ test("a batch one row breaks is written row by row, so only that row is lost", a
   });
   const before = telemetryRowsDropped();
 
-  for (const id of ["a", "bad", "c"]) trackEvent("lobby.entered", id);
+  for (const id of ["a", "bad", "c"]) report(id);
   await flushTelemetry();
 
   assert.deepEqual(calls.map(userIds), [["a", "bad", "c"], ["a"], ["bad"], ["c"]]);
@@ -199,9 +199,9 @@ test("an outage that starts while a broken batch goes row by row ends it: one st
   });
   const before = telemetryRowsDropped();
 
-  for (const id of ["a", "bad", "c", "d"]) trackEvent("lobby.entered", id);
+  for (const id of ["a", "bad", "c", "d"]) report(id);
   await flushTelemetry();
-  trackEvent("lobby.entered", "after");
+  report("after");
   await flushTelemetry();
 
   assert.deepEqual(calls.map(userIds), [["a", "bad", "c", "d"], ["a"], ["bad"], ["c"], ["after"]]);
@@ -216,7 +216,7 @@ test("a batch the database could not take at all is not retried row by row", asy
   });
   const before = telemetryRowsDropped();
 
-  for (const id of ["a", "b", "c"]) trackEvent("lobby.entered", id);
+  for (const id of ["a", "b", "c"]) report(id);
   await flushTelemetry();
 
   assert.equal(calls.length, 1, "an outage was multiplied into a statement per row");
@@ -227,9 +227,47 @@ test("rows the join drops, for an account deleted since they were queued, are co
   captured(t, async () => ({ rows: [], rowCount: 1 }));
   const before = telemetryRowsDropped();
 
-  trackEvent("socket.closed", "deleted", { reason: "server namespace disconnect" });
-  trackEvent("lobby.entered", null);
+  report("deleted");
+  report(null);
   await flushTelemetry();
 
+  assert.equal(telemetryRowsDropped() - before, 1);
+});
+
+test("a tally that could not be written is added to and written later, none of it lost", async (t) => {
+  t.mock.method(logger, "error", () => undefined);
+  let down = true;
+  const calls = captured(t, async () => {
+    if (down) throw new Error("connection terminated");
+    return { rows: [] };
+  });
+  const before = telemetryRowsDropped();
+
+  trackStep("app.opened", "tally-a");
+  trackStep("app.opened", "tally-a");
+  await assert.doesNotReject(flushTelemetry());
+  down = false;
+  trackStep("app.opened", "tally-b");
+  trackStep("room.joined", "tally-b");
+  await flushTelemetry();
+
+  const [, names, counts, players] = calls.at(-1)!.values;
+  assert.deepEqual([names, counts, players], [["app.opened", "room.joined"], [3, 1], [2, 1]]);
+  assert.equal(telemetryRowsDropped() - before, 0);
+  const wrote = calls.length;
+  await flushTelemetry();
+  assert.equal(calls.length, wrote, "a written tally was written again");
+});
+
+test("a tally Postgres refuses for its data is dropped and counted, not kept to fail every later one", async (t) => {
+  t.mock.method(logger, "error", () => undefined);
+  const calls = captured(t, async () => {
+    throw Object.assign(new Error("integer out of range"), { code: "22003" });
+  });
+  const before = telemetryRowsDropped();
+  trackStep("game.abandoned", "tally-c");
+  await flushTelemetry();
+  await flushTelemetry();
+  assert.equal(calls.length, 1);
   assert.equal(telemetryRowsDropped() - before, 1);
 });

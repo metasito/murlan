@@ -1,18 +1,15 @@
 // tests/integration/accountDeletion.test.ts — deleting an account costs the same at any table size:
-// every lookup it makes, its own and its foreign keys' cascades, is served by an index, its
-// replay erasure is a fixed number of statements, and the log purge runs after it commits.
+// every lookup it makes, its own and its foreign keys' cascades, is served by an index, and its
+// replay erasure is a fixed number of statements.
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
-import { PgDialect } from "drizzle-orm/pg-core";
-import type { SQL } from "drizzle-orm";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
-import { eventually, register } from "../helpers/client.ts";
+import { register } from "../helpers/client.ts";
 import { indexNodes, recordStatements, type Statement } from "../helpers/statements.ts";
 import { recordRound } from "../helpers/recordRound.ts";
 import { deleteUser } from "../../server/http/deleteAccount.ts";
-import { db, pool } from "../../server/store/db.ts";
+import { pool } from "../../server/store/db.ts";
 import type { ReplaySeat } from "../../lib/game/replay.ts";
-import { idFor } from "../helpers/idFor.ts";
 
 /** What the delete's transaction sent, between its BEGIN and its COMMIT. */
 function insideTransaction(seen: Statement[]): Statement[] {
@@ -38,8 +35,9 @@ describe("account deletion at any size", { skip: hasDatabase() ? false : skipMes
   before(async () => { server = await startTestServer(); });
   after(async () => { if (server) await server.stop(); });
 
-  async function replay(roomId: string, seats: ReplaySeat[]) {
-    await recordRound([], "free_for_all", new Date(), { roomId: idFor(roomId), seats, moves: [{ seat: 0, combo: null, handCounts: [1] }] });
+  /** `label` rides in the row's finishing order, which is how a case finds it again. */
+  async function replay(label: string, seats: ReplaySeat[]) {
+    await recordRound([], "free_for_all", new Date(), { finishingOrder: [label], seats, moves: [{ seat: 0, combo: null, handCounts: [1] }] });
   }
 
   async function history(userId: string, opponents: string[]) {
@@ -56,14 +54,13 @@ describe("account deletion at any size", { skip: hasDatabase() ? false : skipMes
     );
     const def = new Map(rows.map((r) => [r.indexname, r.indexdef]));
     const expected: [string, RegExp][] = [
-      ["events_user_id_idx", /ON \S*events USING btree \(user_id\)$/],
       ["client_errors_user_id_idx", /ON \S*client_errors USING btree \(user_id\)$/],
       ["bug_reports_user_id_idx", /ON \S*bug_reports USING btree \(user_id\)$/],
       ["game_invites_inviter_id_idx", /ON \S*game_invites USING btree \(inviter_id\)$/],
-      ["round_replays_seats_idx", /ON \S*round_replays USING gin \(seats\)$/],
+      ["round_replays_seats_idx", /ON \S*round_replays USING gin \(seats jsonb_path_ops\)$/],
       ["session_user_id_idx", /ON \S*session USING btree \(\(\(sess ->> 'userId'::text\)\)\)$/],
       ["round_history_finished_idx", /ON \S*round_history USING brin \(finished_at\)$/],
-      ["round_history_opponents_idx", /ON \S*round_history USING gin \(opponents\)$/],
+      ["round_history_opponents_idx", /ON \S*round_history USING gin \(opponents jsonb_path_ops\)$/],
     ];
     assert.deepEqual(expected.filter(([name]) => !def.has(name)).map(([name]) => name), []);
     for (const [name, shape] of expected) assert.match(def.get(name)!, shape, name);
@@ -81,7 +78,6 @@ describe("account deletion at any size", { skip: hasDatabase() ? false : skipMes
 
     const own = insideTransaction(seen).filter((s) => /\b(round_replays|round_history|session)\b/.test(s.text));
     const cascades: Statement[] = [
-      ["events", "user_id"],
       ["client_errors", "user_id"],
       ["bug_reports", "user_id"],
       ["game_invites", "inviter_id"],
@@ -101,7 +97,7 @@ describe("account deletion at any size", { skip: hasDatabase() ? false : skipMes
       await client.query("BEGIN");
       await client.query("SET LOCAL enable_seqscan = off");
       const expected = (text: string) =>
-        /round_replays/.test(text) ? ["round_replays_player_ids_idx", "round_replays_seats_idx"]
+        /round_replays/.test(text) ? ["round_replays_seats_idx"]
         : /round_history/.test(text) ? ["round_history_opponents_idx"]
         : /\bsession\b/.test(text) ? ["session_user_id_idx"]
         : [`${/"(\w+)"/.exec(text)![1]}_${/"(\w+)"$/.exec(text)![1]}_idx`];
@@ -134,23 +130,20 @@ describe("account deletion at any size", { skip: hasDatabase() ? false : skipMes
     assert.deepEqual(replayStatements.sort(), ["DELETE", "UPDATE"]);
 
     const names = ["alone", "shared", "vacated"].flatMap((kind) => Array.from({ length: 10 }, (_, i) => `${kind}-${i}`)).concat("untouched");
-    const named = new Map(names.map((name) => [idFor(name), name]));
-    const rows = await server.query<{ room_id: string; player_ids: string[]; seats: ReplaySeat[] }>(
-      `SELECT room_id, player_ids, seats FROM round_replays WHERE room_id = ANY($1)`,
-      [[...named.keys()]]
+    const rows = await server.query<{ label: string; seats: ReplaySeat[] }>(
+      `SELECT finishing_order->>0 AS label, seats FROM round_replays WHERE finishing_order->>0 = ANY($1)`,
+      [names]
     );
-    const byRoom = new Map(rows.map((r) => [named.get(r.room_id)!, r]));
+    const byRoom = new Map(rows.map((r) => [r.label, r]));
     assert.deepEqual([...byRoom.keys()].filter((name) => name.startsWith("alone-")), [], "a replay naming only the leaver survived");
     assert.equal(byRoom.size, 21);
     for (let i = 0; i < 10; i++) {
       assert.deepEqual(byRoom.get(`shared-${i}`), {
-        room_id: idFor(`shared-${i}`),
-        player_ids: [stayer.id],
+        label: `shared-${i}`,
         seats: [seat(0, stayer.id, stayer.username), seat(1, null, ""), seat(2, null, "Bot")],
       });
       assert.deepEqual(byRoom.get(`vacated-${i}`), {
-        room_id: idFor(`vacated-${i}`),
-        player_ids: [stayer.id],
+        label: `vacated-${i}`,
         seats: [seat(0, stayer.id, stayer.username), seat(1, null, "")],
       });
     }
@@ -178,52 +171,5 @@ describe("account deletion at any size", { skip: hasDatabase() ? false : skipMes
     const of = (id: string) => rows.filter((r) => r.user_id === id).map((r) => r.opponents);
     assert.deepEqual(of(stayer.id), [[third.id], ["", "bot:2", third.id]]);
     assert.deepEqual(of(third.id), [[stayer.id, "", "bot:2"]]);
-  });
-
-  test("the server_errors purge runs after the deletion commits, in batches", async (t) => {
-    const { user } = await register(server, "purge_target");
-    await server.query(
-      `INSERT INTO server_errors (level, message, context) SELECT 50, 'm', jsonb_build_object('roomHost', $1::text) FROM generate_series(1, 3)`,
-      [user.id]
-    );
-    await server.query(`INSERT INTO server_errors (level, message, context) VALUES (50, 'kept', '{"roomHost": "someone-else"}')`);
-    const named = async () =>
-      (await server.query<{ n: number }>(`SELECT count(*)::int AS n FROM server_errors WHERE context::text LIKE $1`, [`%${user.id}%`]))[0]!.n;
-    assert.equal(await named(), 3);
-
-    const seen = recordStatements(t);
-    await deleteUser(user.id);
-    assert.deepEqual(insideTransaction(seen).filter((s) => /server_errors/.test(s.text)).map((s) => s.text), []);
-
-    await eventually(async () => (await named()) === 0, "the purge");
-    const purge = seen.filter((s) => /^DELETE FROM "server_errors" WHERE ctid IN \(SELECT ctid FROM "server_errors" WHERE .* LIMIT \$\d+\)$/s.test(s.text));
-    assert.equal(purge.length, 1, seen.map((s) => s.text).join("\n"));
-    assert.ok(seen.indexOf(purge[0]!) > seen.findIndex((s) => s.text === "COMMIT"));
-    assert.equal((await server.query(`SELECT 1 FROM server_errors WHERE message = 'kept'`)).length, 1);
-  });
-
-  test("a purge that fails leaves the 200 and the committed deletion", async (t) => {
-    const { user, cookie } = await register(server, "purge_fails");
-    await server.query(`INSERT INTO server_errors (level, message, context) VALUES (50, 'm', jsonb_build_object('roomHost', $1::text))`, [user.id]);
-    const dialect = new PgDialect();
-    const execute = db().execute.bind(db());
-    let refused!: () => void;
-    const attempted = new Promise<void>((resolve) => (refused = resolve));
-    t.mock.method(db(), "execute", (q: SQL) => {
-      if (/server_errors/.test(dialect.sqlToQuery(q).sql)) {
-        refused();
-        return Promise.reject(new Error("purge refused by the test"));
-      }
-      return execute(q);
-    });
-
-    const res = await fetch(`${server.url}/api/users/me`, { method: "DELETE", headers: { cookie } });
-    assert.equal(res.status, 200, await res.text());
-    assert.deepEqual(await server.query(`SELECT 1 FROM users WHERE id = $1`, [user.id]), []);
-    await attempted;
-    await eventually(
-      async () => (await server.query(`SELECT 1 FROM server_errors WHERE context::text LIKE '%purge refused by the test%'`)).length > 0,
-      "the failure to be logged"
-    );
   });
 });

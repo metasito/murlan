@@ -88,7 +88,6 @@ async function show(history: unknown[], roundsPlayed = history.length) {
     bestStreak: 2,
     dailyStreak: 1,
     bombsPlayed: 0,
-    updatedAt: new Date().toISOString(),
   });
   answer('/api/ratings/me', { season: '2026-08', rating: 1000, rounds: history.length, provisional: true });
   answer('/api/stats/achievements', []);
@@ -172,6 +171,15 @@ describe('the profile trend panels', () => {
     await act(() => i18n.setLocale(DEFAULT_LOCALE));
     await view.unmount();
   });
+});
+
+it('asks for the goals only once their tab is opened', async () => {
+  const asked = () => httpRequests().filter((r) => r.path === '/api/stats/achievements').length;
+  const view = await show([match('a', 1, 1)]);
+  expect(asked()).toBe(0);
+  await fireEvent.press(view.getByRole('tab', { name: t('profile.achievementsTitle') }));
+  await queriesSettled();
+  expect(asked()).toBe(1);
 });
 
 describe('a medal', () => {

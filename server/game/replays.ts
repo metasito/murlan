@@ -1,5 +1,6 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "../store/db.ts";
+import { unpackMoveLog } from "../../shared/persistedEnvelope.ts";
 import { roundReplays } from "../../shared/schema.ts";
 import { namesOf } from "./userNames.ts";
 import type { ReplayDto, ReplaySeat, ReplaySummary } from "../../lib/game/replay.ts";
@@ -8,13 +9,13 @@ import type { GameMode } from "../../lib/game/gameEngine.ts";
 /** The read is bounded too, so the list never grows with a busy fortnight. */
 const MAX_REPLAYS_LISTED = 20;
 
-/** Rows whose player_ids contain this user — the only ones they may read. */
-const ownedBy = (userId: string) =>
-  sql`${roundReplays.playerIds} @> ${JSON.stringify([userId])}::jsonb`;
+/** Rows with a seat this user held to the end — the only ones they may read. */
+export const ownedBy = (userId: string) =>
+  sql`${roundReplays.seats} @> ${JSON.stringify([{ userId }])}::jsonb`;
 
 /**
  * Rows that name this user, which their export and their deletion both cover: theirs, plus any
- * seat they left mid-match, which keeps their name without their id ever reaching `player_ids`.
+ * seat they left mid-match, which keeps their name but is not theirs to read.
  */
 export const replaysNaming = (userId: string) =>
   sql`(${ownedBy(userId)} OR ${roundReplays.seats} @> ${JSON.stringify([{ vacatedBy: userId }])}::jsonb)`;
@@ -43,10 +44,9 @@ export async function listReplaysForUser(userId: string): Promise<ReplaySummary[
       finishedAt: roundReplays.finishedAt,
       gameMode: roundReplays.gameMode,
       seats: roundReplays.seats,
-      // The list shows how long the round was, not what was played: one round
-      // is ~9 KB of jsonb, so twenty of them are most of this response and all
-      // of it is discarded. Postgres counts them instead.
-      moveCount: sql<number>`jsonb_array_length(${roundReplays.moves})`,
+      // The list shows how long the round was, not what was played, so Postgres
+      // counts the moves instead of sending twenty logs to be discarded.
+      moveCount: sql<number>`jsonb_array_length(${roundReplays.moves}->'moves')`,
     })
     .from(roundReplays)
     .where(ownedBy(userId))
@@ -70,18 +70,27 @@ export async function getReplayForUser(
   userId: string
 ): Promise<ReplayDto | null> {
   const [row] = await db()
-    .select()
+    .select({
+      id: roundReplays.id,
+      finishedAt: roundReplays.finishedAt,
+      gameMode: roundReplays.gameMode,
+      seats: roundReplays.seats,
+      moves: roundReplays.moves,
+      opening: roundReplays.opening,
+      finishingOrder: roundReplays.finishingOrder,
+    })
     .from(roundReplays)
     .where(and(eq(roundReplays.id, id), ownedBy(userId)))
     .limit(1);
-  if (!row) return null;
+  const moves = row && unpackMoveLog(row.moves);
+  if (!moves) return null;
   await withLiveNames([row]);
   return {
     id: row.id,
     finishedAt: row.finishedAt.toISOString(),
     gameMode: row.gameMode as GameMode,
     seats: row.seats,
-    moves: row.moves,
+    moves,
     opening: row.opening,
     finishingOrder: row.finishingOrder,
   };

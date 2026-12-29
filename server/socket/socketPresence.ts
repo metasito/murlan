@@ -15,7 +15,6 @@ import { friendStore } from "../store/friendStore.ts";
 import { userStore } from "../store/userStore.ts";
 import { logger } from "../shared/logger.ts";
 import { friendships, type InviteRefusal } from "./friendships.ts";
-import { trackEvent } from "../shared/events.ts";
 import { countSocketClose } from "../shared/metrics.ts";
 import { track } from "../shared/inFlight.ts";
 import { onEvent } from "./socketSafety.ts";
@@ -30,7 +29,7 @@ import { announceRejoin } from "./socketTable.ts";
 import { seatDropped, seatSocket, stopSpectating, unseatSocket } from "./seating.ts";
 import { NoPayloadSchema, FriendInviteSchema } from "../../shared/socketSchemas.ts";
 import { isShownOnline, shownOnlineAmong } from "./socketRegistry.ts";
-import { forgetPresence, onPresenceLost, onPresenceRestored, socialVersion, type LostHandler } from "../store/presence.ts";
+import { forgetPresence, onPresenceLost, onPresenceRestored, socialAgeMs, socialVersion, type LostHandler } from "../store/presence.ts";
 import type { OnlineList } from "../../shared/protocol.ts";
 import { payload } from "../shared/payload.ts";
 import { OK, refuse } from "../shared/refusal.ts";
@@ -103,8 +102,10 @@ export async function announcePresence({ rt, socket, userId }: HandlerContext) {
       // be told this account came online, and the online list this socket is
       // sent, are the same rows.
       const friends = await friendStore.getFriends(userId);
-      await announceOnlineToFriends(userId, friends);
-      socket.emit("friend:online_list", await onlineList(userId, friends));
+      await Promise.all([
+        announceOnlineToFriends(userId, friends),
+        onlineList(userId, friends).then((list) => socket.emit("friend:online_list", list)),
+      ]);
     } catch (err) {
       // Swallowing this silently leaves a connected account with no friends
       // list and no way to notice: the client is waiting for a push that is
@@ -121,22 +122,24 @@ type FriendRows = Awaited<ReturnType<typeof friendStore.getFriends>>;
  */
 async function onlineList(userId: string, friends: FriendRows): Promise<OnlineList> {
   const ids = friends.map((f) => f.friend.id);
-  const [online, social] = await Promise.all([
+  const [online, social, socialAge] = await Promise.all([
     shownOnlineAmong(ids),
     socialVersion(userId).catch((err: unknown) => {
       logger.warn({ err, userId }, "Could not read the social version; the client refetches its lists");
       return null;
     }),
+    // After the version, on the same connection: a change between the two must read as recent.
+    socialAgeMs(userId).catch(() => null),
   ]);
   const lastSeen: Record<string, string> = {};
   for (const { friend } of friends) if (!online.has(friend.id) && friend.lastSeen) lastSeen[friend.id] = friend.lastSeen.toISOString();
-  return { onlineIds: ids.filter((id) => online.has(id)), lastSeen, ...(social !== null && { social }) };
+  return { onlineIds: ids.filter((id) => online.has(id)), lastSeen, ...(social !== null && { social, ...(socialAge !== null && { socialAgeMs: socialAge }) }) };
 }
 
 interface LostDeps {
   rt: TableRuntime;
   userStore: Pick<typeof userStore, "updateLastSeen" | "settleLastSeen">;
-  friendStore: Pick<typeof friendStore, "getFriends">;
+  friendStore: Pick<typeof friendStore, "friendIds">;
   tellStatus: typeof friendships.tellStatus;
   shownOnlineAmong: (userIds: readonly string[]) => Promise<Set<string>>;
 }
@@ -152,7 +155,7 @@ export function lostPresenceHandler(deps: LostDeps): LostHandler {
       );
     }
     const at = leftAt ?? new Date(now());
-    const read = (userId: string) => {
+    const write = (userId: string) => {
       const since = connectedAt.get(userId);
       const written: Promise<Date | null> =
         leftAt === null && since !== undefined
@@ -163,20 +166,15 @@ export function lostPresenceHandler(deps: LostDeps): LostHandler {
           logger.debug({ err, userId }, "Failed to update users.last_seen for a lost account");
           return at;
         })
-        .then(async (seen) => ({ userId, seen, friends: await deps.friendStore.getFriends(userId) }))
-        .catch((err: unknown) => {
-          logger.warn({ err, userId }, "Could not tell a lost account's friends it went offline");
-          return null;
-        });
+        .then((seen) => ({ userId, seen }));
     };
     void track(
       (async () => {
-        const lost = await Promise.all(userIds.map(read));
+        const [friendIds, lost] = await Promise.all([deps.friendStore.friendIds(userIds), Promise.all(userIds.map(write))]);
         // A reconnect elsewhere while those were read was told to them as online.
         const shown = await deps.shownOnlineAmong(userIds);
-        for (const one of lost) {
-          if (!one || shown.has(one.userId)) continue;
-          deps.tellStatus(one.userId, one.friends.map((f) => f.friend.id), { online: false, lastSeen: (one.seen ?? at).toISOString() });
+        for (const { userId, seen } of lost) {
+          if (!shown.has(userId)) deps.tellStatus(userId, friendIds.get(userId)!, { online: false, lastSeen: (seen ?? at).toISOString() });
         }
       })().catch((err: unknown) => logger.warn({ err, userIds }, "Could not tell lost accounts' friends they went offline"))
     );
@@ -191,14 +189,13 @@ export function registerLostPresence(rt: TableRuntime): void {
 /** A peer that swept this instance during a lapse told these accounts' friends they went offline. */
 export function registerRestoredPresence(): void {
   onPresenceRestored((userIds) => {
-    for (const userId of userIds) {
-      void track(
-        friendStore
-          .getFriends(userId)
-          .then((friends) => announceOnlineToFriends(userId, friends))
-          .catch((err: unknown) => logger.warn({ err, userId }, "Could not tell a restored account's friends it is online"))
-      );
-    }
+    void track(
+      (async () => {
+        const friendIds = await friendStore.friendIds(userIds);
+        const shown = await shownOnlineAmong(userIds);
+        for (const userId of shown) friendships.tellStatus(userId, friendIds.get(userId)!, { online: true });
+      })().catch((err: unknown) => logger.warn({ err, userIds }, "Could not tell restored accounts' friends they are online"))
+    );
   });
 }
 
@@ -206,10 +203,14 @@ export function registerDisconnect({ rt, socket, userId }: HandlerContext) {
 
     socket.on("disconnect", (reason: DisconnectReason) => {
       const swept = forgetPresence(userId, socket.id);
-      trackEvent("socket.closed", userId, { reason });
       countSocketClose(reason);
       void track((async () => {
-        let offlineNotice: Promise<void> | undefined;
+        const at = new Date(now());
+        // Neither the seat nor the room waits for this write.
+        const seen = userStore
+          .updateLastSeen(userId, at)
+          .catch((err: unknown) => logger.debug({ err, userId }, "Failed to update users.last_seen on disconnect"));
+        const offlineNotice = swept ? seen : emitFriendStatusOffline(userId, at, seen);
         try {
           // A spectator holds no seat, so none of the grace/AFK machinery below
           // applies to them; they are simply dropped.
@@ -220,15 +221,6 @@ export function registerDisconnect({ rt, socket, userId }: HandlerContext) {
             userSocketMap.delete(userId);
           }
           logger.debug({ userId, socketId: socket.id }, "Socket disconnected");
-
-          await userStore
-            .updateLastSeen(userId)
-            .catch((err) =>
-              logger.debug({ err, userId }, "Failed to update users.last_seen on disconnect")
-            );
-
-          const lastSeen = new Date(now()).toISOString();
-          if (!swept) offlineNotice = emitFriendStatusOffline(userId, lastSeen);
 
           const currentRoomId = unseatSocket(socket.id);
           // Three paths reach a return without announcing the drop, and from
@@ -356,12 +348,12 @@ async function announceOnlineToFriends(
   friendships.tellStatus(userId, friends.map((f) => f.friend.id), { online: true });
 }
 
-async function emitFriendStatusOffline(userId: string, lastSeen: string) {
+async function emitFriendStatusOffline(userId: string, at: Date, seen: Promise<void>) {
   // Debounced, and re-checked after every await: a reconnect inside any of
   // these windows must cancel the offline notice rather than race it.
-  await new Promise((resolve) => setTimeout(resolve, 400));
+  await Promise.all([seen, new Promise((resolve) => setTimeout(resolve, 400))]);
   if (await isShownOnline(userId)) return;
-  const friends = await friendStore.getFriends(userId).catch(() => []);
+  const friendIds = (await friendStore.friendIds([userId]).catch(() => null))?.get(userId) ?? [];
   if (await isShownOnline(userId)) return;
-  friendships.tellStatus(userId, friends.map((f) => f.friend.id), { online: false, lastSeen });
+  friendships.tellStatus(userId, friendIds, { online: false, lastSeen: at.toISOString() });
 }

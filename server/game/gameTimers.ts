@@ -27,7 +27,18 @@ interface Armed {
   deadline: number;
 }
 
-const timers = new Map<TimerKind, Map<string, Armed>>(TIMER_KINDS.map((kind) => [kind, new Map()]));
+/** By room, then key: every move clears its room's, so that must not cost a look at every other table's. */
+const timers = new Map<TimerKind, Map<string, Map<string, Armed>>>(TIMER_KINDS.map((kind) => [kind, new Map()]));
+
+const roomOf = (key: string) => key.split(":", 1)[0]!;
+const armedAt = (kind: TimerKind, key: string) => timers.get(kind)!.get(roomOf(key))?.get(key);
+
+function forget(kind: TimerKind, key: string): void {
+  const rooms = timers.get(kind)!;
+  const entries = rooms.get(roomOf(key));
+  entries?.delete(key);
+  if (entries?.size === 0) rooms.delete(roomOf(key));
+}
 
 let stopped = false;
 
@@ -40,47 +51,47 @@ export function stopArming(): void {
 export function arm(kind: TimerKind, key: string, ms: number, onExpire: () => void): object | undefined {
   clear(kind, key);
   if (stopped) return undefined;
-  const entries = timers.get(kind)!;
   const handle = clock().setTimeout(() => {
-    entries.delete(key);
+    forget(kind, key);
     onExpire();
   }, ms);
   if (UNREF.has(kind)) (handle as { unref?: () => void }).unref?.();
   const armed = { handle, deadline: now() + ms };
-  entries.set(key, armed);
+  const rooms = timers.get(kind)!;
+  const entries = rooms.get(roomOf(key)) ?? new Map<string, Armed>();
+  rooms.set(roomOf(key), entries.set(key, armed));
   return armed;
 }
 
 /** Whether `entry`, as `arm` returned it, is still what this key has armed: neither cleared nor replaced. */
 export function stillArmed(kind: TimerKind, key: string, entry: object | undefined): boolean {
-  return entry !== undefined && timers.get(kind)!.get(key) === entry;
+  return entry !== undefined && armedAt(kind, key) === entry;
 }
 
 /** Returns whether one was armed. */
 export function clear(kind: TimerKind, key: string): boolean {
-  const entries = timers.get(kind)!;
-  const armed = entries.get(key);
+  const armed = armedAt(kind, key);
   if (!armed) return false;
   clock().clearTimeout(armed.handle);
-  entries.delete(key);
+  forget(kind, key);
   return true;
 }
 
 export function pending(kind: TimerKind, key: string): boolean {
-  return timers.get(kind)!.has(key);
+  return armedAt(kind, key) !== undefined;
 }
 
 /** When it fires, on `now()`'s clock; undefined when nothing is armed. */
 export function deadline(kind: TimerKind, key: string): number | undefined {
-  return timers.get(kind)!.get(key)?.deadline;
+  return armedAt(kind, key)?.deadline;
 }
 
 export function pendingKeys(kind: TimerKind): string[] {
-  return [...timers.get(kind)!.keys()];
+  return [...timers.get(kind)!.values()].flatMap((entries) => [...entries.keys()]);
 }
 
-function clearByPrefix(kind: TimerKind, prefix: string) {
-  for (const key of pendingKeys(kind)) if (key.startsWith(prefix)) clear(kind, key);
+function roomKeys(kind: TimerKind, roomId: string): string[] {
+  return [...(timers.get(kind)!.get(roomId)?.keys() ?? [])];
 }
 
 /**
@@ -177,7 +188,7 @@ export function clearAfkTimer(roomId: string, userId: string) {
 }
 
 export function clearTurnTimers(roomId: string) {
-  clearByPrefix("afk", `${roomId}:`);
+  for (const key of roomKeys("afk", roomId)) clear("afk", key);
   clear("bot", roomId);
 }
 
@@ -189,10 +200,7 @@ export function clearRoomTimers(roomId: string) {
 
 /** Who is holding a seat in this room without a connection to it. */
 export function usersInLobbyGrace(roomId: string): string[] {
-  const prefix = `${roomId}:`;
-  return pendingKeys("lobbyGrace")
-    .filter((k) => k.startsWith(prefix))
-    .map((k) => k.slice(prefix.length));
+  return roomKeys("lobbyGrace", roomId).map((key) => key.slice(roomId.length + 1));
 }
 
 /**

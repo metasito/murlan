@@ -1,6 +1,6 @@
 type Equal<T> = (a: T, b: T) => boolean;
 
-/** Two cards are the same card by id: every `game:state` rebuilds every card object. */
+/** Two cards are the same card by id, whichever object holds it. */
 export const byId: Equal<{ id: string }> = (a, b) => a.id === b.id;
 
 /** The same keys holding the same values, one level down. */

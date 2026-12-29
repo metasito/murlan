@@ -9,10 +9,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { REPLAY_RETENTION_DAYS } from "../../lib/game/replay.ts";
 import { CLIENT_ERROR_RETENTION_DAYS } from "../../server/http/clientErrors.ts";
-import { SERVER_ERROR_RETENTION_DAYS } from "../../server/http/serverErrors.ts";
+import { ERROR_GROUP_RETENTION_DAYS } from "../../server/http/serverErrors.ts";
+import { USAGE_RETENTION_DAYS } from "../../server/shared/usage.ts";
 import { BUG_REPORT_RETENTION_DAYS } from "../../server/http/bugReports.ts";
 import { PLAYER_REPORT_RETENTION_DAYS } from "../../server/store/playerReports.ts";
-import { EVENT_RETENTION_DAYS } from "../../server/shared/events.ts";
 import { STALE_ROOM_MAX_AGE_MS, ABANDONED_GAME_MAX_AGE_MS } from "../../server/game/retention.ts";
 import { SESSION_MAX_AGE_MS } from "../../server/http/session.ts";
 import { MAX_DEVICES_PER_USER } from "../../server/socket/push.ts";
@@ -29,10 +29,10 @@ describe("docs/PRIVACY.md states the retention the code enforces", () => {
   const cases: [string, () => string][] = [
     ["replays", () => `${REPLAY_RETENTION_DAYS} days`],
     ["crash reports", () => `${CLIENT_ERROR_RETENTION_DAYS} days`],
-    ["server error records", () => `${SERVER_ERROR_RETENTION_DAYS} days`],
+    ["server error records", () => `deleted ${ERROR_GROUP_RETENTION_DAYS} days after the error last happened`],
+    ["usage counts", () => `totals are deleted after ${USAGE_RETENTION_DAYS} days`],
     ["bug reports", () => `${BUG_REPORT_RETENTION_DAYS} days`],
     ["player reports", () => `reports are deleted after ${PLAYER_REPORT_RETENTION_DAYS} days`],
-    ["usage events", () => `${EVENT_RETENTION_DAYS} days`],
     ["stale rooms", () => `${hours(STALE_ROOM_MAX_AGE_MS)} hours`],
     ["abandoned games", () => `${hours(ABANDONED_GAME_MAX_AGE_MS)} hours`],
     ["the session cookie", () => `${days(SESSION_MAX_AGE_MS)} days`],

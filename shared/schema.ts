@@ -1,10 +1,11 @@
 import { sql } from "drizzle-orm";
-import { pgTable, pgSequence, text, uuid, varchar, timestamp, integer, bigint, boolean, pgEnum, jsonb, index, uniqueIndex, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, pgSequence, text, uuid, varchar, timestamp, date, integer, bigint, boolean, pgEnum, jsonb, index, uniqueIndex, primaryKey } from "drizzle-orm/pg-core";
 import { ROOM_CODE_LENGTH } from "./roomCode.ts";
 import type { LastMove } from "../lib/game/gameEngine.ts";
-import type { PersistedEnvelope } from "./persistedEnvelope.ts";
-import type { ReplayMove, ReplaySeat } from "../lib/game/replay.ts";
+import type { PersistedEnvelope, StoredMoveLog } from "./persistedEnvelope.ts";
+import type { ReplaySeat } from "../lib/game/replay.ts";
 import type { PlayerReportReason } from "./httpSchemas.ts";
+import type { UsageName } from "./usage.ts";
 
 /** Time-ordered, so the id discloses when its row was made: never on `users`, `rooms` or `friends`. */
 const uuidv7 = sql`uuidv7()`;
@@ -85,17 +86,15 @@ export const rooms = pgTable(
 export const roomPlayers = pgTable(
   "room_players",
   {
-    id: uuid("id").primaryKey().default(uuidv7),
     roomId: uuid("room_id").references(() => rooms.id).notNull(),
     userId: uuid("user_id").references(() => users.id).notNull(),
     seatIndex: integer("seat_index").notNull(),
   },
   (t) => [
-    index("room_players_room_id_idx").on(t.roomId),
-    index("room_players_user_id_idx").on(t.userId),
     // One row per user per room, and one user per seat: makes rejoin inserts
     // idempotent and makes simultaneous joins collide instead of sharing a seat.
-    uniqueIndex("room_players_room_user_uq").on(t.roomId, t.userId),
+    primaryKey({ columns: [t.roomId, t.userId] }),
+    index("room_players_user_id_idx").on(t.userId),
     uniqueIndex("room_players_room_seat_uq").on(t.roomId, t.seatIndex),
   ]
 );
@@ -158,7 +157,6 @@ export const gameInvites = pgTable(
     // "What have I been invited to" is the only read, and it runs on every
     // app open and every reconnect.
     index("game_invites_invitee_id_idx").on(t.inviteeId),
-    index("game_invites_room_id_idx").on(t.roomId),
     index("game_invites_inviter_id_idx").on(t.inviterId),
     // Re-inviting the same person to the same room is one invite, so an
     // impatient host and a retried emit are the same event to the database.
@@ -191,7 +189,6 @@ export const userStats = pgTable("user_stats", {
   currentStreak: integer("current_streak").notNull().default(0),
   bestStreak: integer("best_streak").notNull().default(0),
   bombsPlayed: integer("bombs_played").notNull().default(0),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
 export const roundHistory = pgTable("round_history", {
@@ -231,7 +228,7 @@ export const roundHistory = pgTable("round_history", {
   // what a BRIN index needs, at a fraction of a b-tree's size on a table this hot.
   index("round_history_finished_idx").using("brin", t.finishedAt),
   // Account deletion finds the departing id in other players' rows, which no foreign key reaches.
-  index("round_history_opponents_idx").using("gin", t.opponents),
+  index("round_history_opponents_idx").using("gin", t.opponents.op("jsonb_path_ops")),
 ]);
 
 /**
@@ -256,20 +253,34 @@ export const clientErrors = pgTable("client_errors", {
   fingerprint: text("fingerprint").notNull(),
 }, (t) => [
   index("client_errors_occurred_idx").on(t.occurredAt),
-  index("client_errors_fingerprint_idx").on(t.fingerprint),
   index("client_errors_user_id_idx").on(t.userId),
 ]);
 
-/** Every server log line at `error` or above, kept SERVER_ERROR_RETENTION_DAYS. */
-export const serverErrors = pgTable("server_errors", {
-  id: uuid("id").primaryKey().default(uuidv7),
-  occurredAt: timestamp("occurred_at").defaultNow().notNull(),
-  level: integer("level").notNull(),
+/**
+ * How many times a step was taken each UTC day, and by how many different players
+ * (`server/shared/usage.ts`). Counts only: nothing here names or could name an account.
+ */
+export const usageDaily = pgTable("usage_daily", {
+  day: date("day").notNull(),
+  name: text("name").$type<UsageName>().notNull(),
+  count: integer("count").notNull(),
+  players: integer("players").notNull(),
+}, (t) => [primaryKey({ columns: [t.day, t.name] })]);
+
+/** Server log lines at `error` or above, one row per cause (`server/http/serverErrors.ts`). Names no account. */
+export const errorGroups = pgTable("error_groups", {
+  fingerprint: text("fingerprint").primaryKey(),
   message: text("message").notNull(),
-  context: jsonb("context").notNull().default({}),
-}, (t) => [
-  index("server_errors_occurred_idx").on(t.occurredAt),
-]);
+  cause: text("cause").notNull(),
+  location: text("location").notNull(),
+  count: integer("count").notNull(),
+  /** Of `count`, those on the UTC day of `last_seen`. */
+  dayCount: integer("day_count").notNull(),
+  firstSeen: timestamp("first_seen").notNull(),
+  lastSeen: timestamp("last_seen").notNull(),
+  /** The latest line of the group, redacted. */
+  sample: text("sample").notNull(),
+});
 
 /**
  * What a player says is wrong, in their own words, plus the context they would
@@ -332,25 +343,6 @@ export const playerReports = pgTable("player_reports", {
   index("player_reports_reported_id_idx").on(t.reportedId),
 ]);
 
-/**
- * Funnel steps, written by the server on the server's clock. Kept for
- * EVENT_RETENTION_DAYS, matching client_errors.
- *
- * `name` is a plain text column rather than a pgEnum: the closed set lives in
- * shared/events.ts, where adding one is a type error at every call site.
- */
-export const events = pgTable("events", {
-  id: uuid("id").primaryKey().default(uuidv7),
-  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
-  occurredAt: timestamp("occurred_at").defaultNow().notNull(),
-  name: text("name").notNull(),
-  context: jsonb("context").notNull().default({}),
-}, (t) => [
-  // Also serves a filter on `occurred_at` alone, one search per name (`tests/integration/skipScanPlans.test.ts`).
-  index("events_name_occurred_idx").on(t.name, t.occurredAt),
-  index("events_user_id_idx").on(t.userId),
-]);
-
 export const userAchievements = pgTable("user_achievements", {
   userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
   achievementId: text("achievement_id").notNull(),
@@ -362,23 +354,18 @@ export const userAchievements = pgTable("user_achievements", {
 // replay belongs to the table rather than to any one player's history row.
 export const roundReplays = pgTable("round_replays", {
   id: uuid("id").primaryKey().default(uuidv7),
-  roomId: uuid("room_id").notNull(),
   finishedAt: timestamp("finished_at").defaultNow().notNull(),
   gameMode: text("game_mode").notNull(),
-  // The seated userIds, bots excluded — what a player's own list is read through.
-  playerIds: jsonb("player_ids").$type<string[]>().notNull().default([]),
-  seats: jsonb("seats").$type<ReplaySeat[]>().notNull().default([]),
-  moves: jsonb("moves").$type<ReplayMove[]>().notNull().default([]),
+  seats: jsonb("seats").$type<ReplaySeat[]>().notNull(),
+  moves: jsonb("moves").$type<StoredMoveLog>().notNull(),
   opening: jsonb("opening").$type<LastMove>(),
   /** Engine player ids, best first. */
   finishingOrder: jsonb("finishing_order").$type<string[]>().notNull().default([]),
 }, (t) => [
   index("round_replays_finished_idx").on(t.finishedAt),
-  // Every read of this table filters on `player_ids @> '["<uid>"]'`. Containment
-  // is not a btree predicate — only a GIN index can answer it.
-  index("round_replays_player_ids_idx").using("gin", t.playerIds),
-  // A seat its owner left names them only in `seats` (`vacatedBy`), which account deletion matches.
-  index("round_replays_seats_idx").using("gin", t.seats),
+  // Every read of this table filters on `seats @> '[{"userId": "<uid>"}]'`, and account deletion on
+  // `vacatedBy` too. Containment is not a btree predicate — only a GIN index can answer it.
+  index("round_replays_seats_idx").using("gin", t.seats.op("jsonb_path_ops")),
 ]);
 
 // One row per player per season. `season` is part of the key rather than a

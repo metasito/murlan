@@ -88,6 +88,7 @@ test("a deal leaves no walkout, weak seat or end-match vote of the last round st
     gameState: startRound(SEATS, "free_for_all"),
     weakSeats: new Set([2]),
     abandonedSeats: new Map([[1, "bob"]]),
+    vacatedSeats: new Map([[1, { userId: "bob", username: "Bob", away: null }]]),
   });
   castEndMatchVote(game, "carl", true);
   activeGames.set(ROOM, game);

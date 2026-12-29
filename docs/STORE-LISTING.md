@@ -341,7 +341,7 @@ you" stays empty.
 
 Top-level answer to "Do you or your third-party partners collect data from this app?": **Yes**.
 
-Collected data types (all "linked to the user's identity", none used for tracking):
+Collected data types (all "linked to the user's identity" except Product Interaction, none used for tracking):
 
 | Apple data type | Collected | Linked to identity | Tracking | Purposes | What it is |
 |---|---|---|---|---|---|
@@ -352,7 +352,7 @@ Collected data types (all "linked to the user's identity", none used for trackin
 | User Content: Other User Content | Yes | Yes | No | App Functionality | Friends list and invites; the players a user has blocked; a player report (the reason chosen, the words added, the reported username); the text of an in-app bug report, unless it is declared under Customer Support below |
 | User Content: Customer Support | Yes | Yes | No | App Functionality | The in-app "report a bug" form (what the user types, plus screen, app version, platform, language). Select this if you want the report text labelled as support rather than Other User Content; either, not both |
 | Diagnostics: Crash Data | Yes | Yes | No | App Functionality, Analytics | Error message, stack trace, app version, platform, screen. Linked because reporting needs a signed-in session. Kept 90 days. Never cards or game state |
-| Usage Data: Product Interaction | Yes | Yes | No | Analytics | Server-recorded events (entering the lobby, joining a room, starting the tutorial, first move of a match, match abandoned, connection closed, an email failing to send; `shared/events.ts`). Kept 90 days |
+| Usage Data: Product Interaction | Yes | **No** | No | Analytics | Daily totals of a few steps (starting the tutorial, opening the app signed in, taking a seat, a match beginning, leaving a round part-way). No account id is stored with them. Kept 90 days |
 
 Not collected: Health & Fitness, Financial Info, Location (precise or coarse), Sensitive Info,
 Contacts (the app never reads the address book), Browsing History, Search History, Purchases,
@@ -374,8 +374,11 @@ Reasoning for the contentious items:
   against the account; the rate limiter counts it transiently (a keyed hash in a shared store,
   swept within 24 hours, and in server memory, swept within 48 hours). Treat as not collected for
   the label; do not describe it as "not processed".
-- **Usage events versus tracking.** The events are written by our own server, linked to the account,
-  never sent to a third party and never combined with outside data. That is analytics, not tracking.
+- **Usage counts are not linked, and not tracking.** Our own server stores one total per step and day
+  (`usage_daily`), with no account id, and never sends it to a third party or combines it with
+  outside data. Which accounts were counted today is held in server memory only.
+- **Server error records.** The server's own error table (`error_groups`) is not collected from the
+  app and has ids, email and network addresses removed before it is written, so it is not a label item.
 - **Crash data is linked.** `PRIVACY.md` says reports are tied to the signed-in account, so the
   "linked to identity" box is ticked even though it is a diagnostic.
 - **Optional data.** Everything above exists only if the user creates an account (the push token
@@ -384,9 +387,6 @@ Reasoning for the contentious items:
   service or Google's Firebase Cloud Messaging, and the hosting provider) process data on our
   behalf; none uses it for its own purposes. Apple does not require a separate "shared with third
   party" declaration for processors, but the privacy policy must name them (it does).
-- **Server error records.** The server's own error log (`server_errors`) can name an account. It is
-  not collected from the app, so it is not a label item; `PRIVACY.md` discloses that deletion purges
-  it by a best-effort search after the commit, with the 90-day sweep as the backstop.
 
 Privacy policy URL, for both stores: `https://$PUBLIC_HOST/privacy`. The server serves
 `docs/PRIVACY.md` there (`server/http/legalPages.ts`), and the terms at `/terms`; the app links
@@ -422,9 +422,7 @@ your control"), behind a per-session rate limit and no password prompt. Exceptio
 the form's description or the policy: server logs held by the hosting provider; daily database
 backups until they expire (at most 14 days, the newest always kept); replays are anonymised rather
 than deleted, and the account id is erased from other players' match history; a report another
-player made about the account keeps the username it was made against until its 90 days are up;
-server error records are purged by a best-effort search after the deletion commits, and any it
-misses age out at 90 days. Because accounts can be created in-app, Google also requires a **web URL for
+player made about the account keeps the username it was made against until its 90 days are up. Because accounts can be created in-app, Google also requires a **web URL for
 requesting deletion** outside the app: `https://$PUBLIC_HOST`, the web build of the same app — sign
 in, then Settings → "Delete account". The privacy policy at `https://$PUBLIC_HOST/privacy` names
 the same path and the contact address.
@@ -442,7 +440,7 @@ for online play. Purposes use Google's wording.
 |---|---|---|---|---|---|---|
 | Personal info | Email address | Yes | No | No | Required for an account | Account management, App functionality |
 | Personal info | User IDs (username, account id) | Yes | No | No | Required for an account | Account management, App functionality |
-| App activity | App interactions (server-recorded usage events, match history, ratings, achievements, streaks) | Yes | No | No | Required for online play | Analytics, App functionality |
+| App activity | App interactions (match history, ratings, achievements, streaks; daily totals of steps taken, with no account id) | Yes | No | No | Required for online play | App functionality, Analytics |
 | App activity | Other user-generated content (bug-report text; a player report's reason and words) | Yes | No | No | Optional | App functionality |
 | App activity | Other actions (friends list, invites, blocks, rooms, round in progress) | Yes | No | Partly (an in-progress round is deleted within 24 hours) | Required for online play | App functionality |
 | App info and performance | Crash logs | Yes | No | No | Required once signed in | App functionality, Analytics |

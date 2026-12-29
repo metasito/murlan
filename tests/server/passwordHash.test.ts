@@ -4,6 +4,7 @@ import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { syncBuiltinESMExports } from "node:module";
+import { availableParallelism } from "node:os";
 import { performance } from "node:perf_hooks";
 import {
   argon2MaxWaiting,
@@ -17,6 +18,7 @@ import {
 } from "../../server/http/passwordHash.ts";
 
 const PASSWORD = "murlan-test-pw";
+const AT_ONCE = availableParallelism() === 1 ? 1 : 2;
 
 test("a hash names its own algorithm and cost, is salted, and verifies only its password", async () => {
   const [one, two] = await Promise.all([hashPassword(PASSWORD), hashPassword(PASSWORD)]);
@@ -116,7 +118,7 @@ test("a queue of checks leaves libuv threads for files and DNS", async (t) => {
   const { costs, peak } = await argon2Calls(t, () =>
     Promise.all(Array.from({ length: 12 }, () => verifyPassword(PASSWORD, stored))));
   assert.equal(costs.length, 12);
-  assert.equal(peak, 2, "of libuv's four threads");
+  assert.equal(peak, AT_ONCE, "of libuv's four threads");
 });
 
 test("the decoy costs what a check costs", async (t) => {
@@ -130,7 +132,7 @@ test("the decoy costs what a check costs", async (t) => {
 test("the waiting bound is config-settable and refuses a value that is no bound", () => {
   assert.equal(argon2MaxWaiting(undefined), 16);
   assert.equal(argon2MaxWaiting(""), 16);
-  assert.equal(argon2MaxWaiting("0"), 0, "zero sheds as soon as both derivations are busy");
+  assert.equal(argon2MaxWaiting("0"), 0, "zero sheds as soon as every running slot is busy");
   assert.equal(argon2MaxWaiting("64"), 64);
   for (const raw of ["-1", "1.5", "many", "100000"]) {
     assert.throws(() => argon2MaxWaiting(raw), /MURLAN_ARGON2_MAX_WAITING/, raw);
@@ -154,16 +156,16 @@ test("past the waiting bound a derivation is shed at once and does no work", asy
     let depthWhileFull = -1;
     let results: PromiseSettledResult<string>[] = [];
     const { costs } = await argon2Calls(t, async () => {
-      const attempts = [hashPassword(PASSWORD), hashPassword(PASSWORD), hashPassword(PASSWORD), hashPassword(PASSWORD)];
+      const attempts = Array.from({ length: AT_ONCE + 2 }, () => hashPassword(PASSWORD));
       depthWhileFull = argon2QueueDepth();
       results = await Promise.allSettled(attempts);
     });
-    assert.equal(depthWhileFull, 1, "two running, one waiting, the fourth shed");
-    assert.equal(results.filter((r) => r.status === "fulfilled").length, 3);
+    assert.equal(depthWhileFull, 1, "one waiting, the one past it shed");
+    assert.equal(results.filter((r) => r.status === "fulfilled").length, AT_ONCE + 1);
     const shed = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
     assert.ok(shed.reason instanceof PasswordHashQueueFullError);
     assert.ok(shed.reason.retryAfterSeconds >= 1);
-    assert.equal(costs.length, 3, "the shed request derived nothing");
+    assert.equal(costs.length, AT_ONCE + 1, "the shed request derived nothing");
     assert.equal(argon2ShedTotal(), shedBefore + 1);
     assert.equal(argon2QueueDepth(), 0);
   } finally {

@@ -6,7 +6,6 @@
 import type { ReleasedSeat, roomStore, SeatClaim, SeatedLive } from "../store/roomStore.ts";
 import type { roomStatePayload, announceIfFilled, scheduleAutoStart } from "./socketTable.ts";
 import type { TableActionDraft } from "../game/tableActions.ts";
-import type { trackEvent } from "../shared/events.ts";
 import type { WireRoomState } from "../../shared/protocol.ts";
 import type { z } from "zod";
 import type {
@@ -59,7 +58,6 @@ export interface LobbyPort {
   clearLobbyGrace(roomId: string, userId: string): void;
   /** `server/game/gameTimers.ts` `seatHoldMs`. */
   seatHoldMs(): number;
-  track: typeof trackEvent;
 }
 
 type SeatClaimReason = Extract<SeatClaim, { ok: false }>["reason"];
@@ -111,14 +109,12 @@ type Claimed = Extract<SeatClaim, { ok: true }>;
  */
 async function takeClaimedSeat(
   port: LobbyPort,
-  { room, released }: Claimed,
-  seated: (count: number) => void = () => {}
+  { room, released }: Claimed
 ): Promise<void> {
   await port.seat(room.id);
   await port.releasedElsewhere(released);
   const players = await port.store.getRoomPlayers(room.id);
   port.broadcastState(room.id, await port.roomState(room, players));
-  seated(players.length);
   await port.announceFilled(room, players.length);
 }
 
@@ -168,9 +164,7 @@ export async function joinRoomIntent(port: LobbyPort, { code }: z.infer<typeof R
   );
   if (!claim.ok) return refuseClaim(claim);
 
-  await takeClaimedSeat(port, claim, (playerCount) =>
-    port.track("room.joined", port.userId, { playerCount, gameMode: claim.room.gameMode })
-  );
+  await takeClaimedSeat(port, claim);
   return OK;
 }
 

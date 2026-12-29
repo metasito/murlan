@@ -3,7 +3,7 @@
 // presence entry names (ADR 0014, decisions 6 and 7).
 import type { GameSocket, SocketServer } from "./socketTypes.ts";
 import type { Emitter, TableOutbox } from "../game/tableRuntime.ts";
-import type { OrderedGameState, ServerToClientEvents } from "../../shared/protocol.ts";
+import type { PackedGameState, ServerToClientEvents } from "../../shared/protocol.ts";
 import { logger } from "../shared/logger.ts";
 import { now } from "../http/clock.ts";
 import { stateAcksMissed } from "../shared/metrics.ts";
@@ -27,10 +27,10 @@ type Outgoing = { [E in OutEvent]: { e: E; a: Parameters<ServerToClientEvents[E]
 
 type Item =
   | ({ t: "emit"; u: string[] } & Outgoing)
-  | { t: "state"; u: string; s: OrderedGameState; r: boolean; asked?: boolean };
+  | { t: "state"; u: string; s: PackedGameState; r: boolean; asked?: boolean };
 
 interface Pending {
-  state: OrderedGameState;
+  state: PackedGameState;
   retry: boolean;
   asked: boolean;
   missed: () => void;
@@ -65,7 +65,7 @@ export function deliveryOutbox(io: SocketServer, options: DeliveryOptions = {}):
    * `state` less what it waited on this instance since `at`. Never re-read against the owner's
    * absolute deadline: a forwarded state would then carry the two hosts' clock skew.
    */
-  const leaving = (state: OrderedGameState, at: number): OrderedGameState => {
+  const leaving = (state: PackedGameState, at: number): PackedGameState => {
     const waited = now() - at;
     return waited > 0 ? { ...state, turnRemainingMs: Math.max(0, state.turnRemainingMs - waited) } : state;
   };
@@ -193,9 +193,9 @@ export function deliveryOutbox(io: SocketServer, options: DeliveryOptions = {}):
   }
 
   // ── A state another instance could not get acknowledged is re-derived here, never re-sent ──
-  const renders = new Map<string, { render: (retrying: boolean) => OrderedGameState | null; timer: ReturnType<typeof setTimeout> }>();
+  const renders = new Map<string, { render: (retrying: boolean) => PackedGameState | null; timer: ReturnType<typeof setTimeout> }>();
 
-  function remember(userId: string, roomId: string, render: (retrying: boolean) => OrderedGameState | null): void {
+  function remember(userId: string, roomId: string, render: (retrying: boolean) => PackedGameState | null): void {
     const key = `${userId}\n${roomId}`;
     const previous = renders.get(key);
     if (previous) clearTimeout(previous.timer);
@@ -207,14 +207,14 @@ export function deliveryOutbox(io: SocketServer, options: DeliveryOptions = {}):
   }
 
   /** Renders a state, a retry included, and sends it behind every message already made for its room. */
-  function dispatch(userId: string, render: (retrying: boolean) => OrderedGameState | null, retrying: boolean, asked = false): void {
+  function dispatch(userId: string, render: (retrying: boolean) => PackedGameState | null, retrying: boolean, asked = false): void {
     const state = render(retrying);
     if (!state) return;
     const at = now();
     inRoomOrder(state.roomId, state, (s) => sendState(userId, s, retrying, asked, render, at));
   }
 
-  function sendState(userId: string, state: OrderedGameState, retry: boolean, asked: boolean, render: (retrying: boolean) => OrderedGameState | null, at: number): void {
+  function sendState(userId: string, state: PackedGameState, retry: boolean, asked: boolean, render: (retrying: boolean) => PackedGameState | null, at: number): void {
     if (isLocal(userId)) {
       offer(userId, { state, retry, asked, at, missed: () => dispatch(userId, render, true) });
       return;

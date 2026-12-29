@@ -1,4 +1,5 @@
-// server/shared/telemetryBatch.ts — diagnostic rows (`events`, `client_errors`) written in batches.
+// server/shared/telemetryBatch.ts — diagnostic rows (`client_errors`) written in batches, and
+// tallies (`usage_daily`, `error_groups`) added up in memory and written now and then.
 // Nothing waits on them, so a row costs a slot in a bounded queue rather than its own commit, and
 // a batch that fails costs its rows and a log line, nothing else (ADR 0014).
 import { pool } from "../store/db.ts";
@@ -7,6 +8,7 @@ import { logger } from "./logger.ts";
 const FLUSH_MS = 1_000;
 const BATCH_ROWS = 200;
 const QUEUE_CAP = 5_000;
+const TALLY_FLUSH_MS = 10_000;
 const FOREIGN_KEY_VIOLATION = "23503";
 
 let dropped = 0;
@@ -134,6 +136,68 @@ export function telemetryBatch<Row>(spec: TelemetryTable<Row>): (row: Row) => vo
     }
     queue.push(row);
     if (queue.length >= BATCH_ROWS && !flushing) void flush(false);
+    arm();
+  };
+}
+
+export interface TelemetryTally<Row> {
+  table: string;
+  /** Distinct keys held between writes; a new one past it is dropped and counted. */
+  cap: number;
+  /** One upsert taking a column array per parameter, adding to what the table holds. */
+  insert: string;
+  columns: (rows: Row[]) => unknown[][];
+  merge: (kept: Row, later: Row) => Row;
+}
+
+/**
+ * One row per key, added up in memory: `add` never throws and never waits. A write that fails is
+ * put back for the next one, so a database outage does not lose the errors it caused.
+ */
+export function telemetryTally<Row>(spec: TelemetryTally<Row>): (key: string, row: Row) => void {
+  let held = new Map<string, Row>();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let flushing: Promise<void> = Promise.resolve();
+
+  const hold = (key: string, row: Row) => {
+    const kept = held.get(key);
+    if (kept === undefined && held.size >= spec.cap) dropped++;
+    else held.set(key, kept === undefined ? row : spec.merge(kept, row));
+  };
+
+  const write = async (): Promise<void> => {
+    if (held.size === 0) return;
+    // One order on every instance, or two upserts of the same keys could deadlock.
+    const taken = [...held].sort(([a], [b]) => (a < b ? -1 : 1));
+    held = new Map();
+    try {
+      await pool().query(spec.insert, spec.columns(taken.map(([, row]) => row)));
+    } catch (err) {
+      // Kept, a row Postgres refuses would fail every later write too.
+      if (rowAtFault(err)) dropped += taken.length;
+      else {
+        const later = held;
+        held = new Map(taken);
+        for (const [key, row] of later) hold(key, row);
+      }
+      logger.error({ err, table: spec.table }, "Failed to write a telemetry tally");
+    }
+  };
+
+  const flush = (): Promise<void> => (flushing = flushing.then(write).then(arm));
+
+  function arm(): void {
+    if (timer || held.size === 0) return;
+    timer = setTimeout(() => {
+      timer = null;
+      void flush();
+    }, TALLY_FLUSH_MS);
+    (timer as unknown as { unref?: () => void }).unref?.();
+  }
+  batches.push({ flush });
+
+  return (key, row) => {
+    hold(key, row);
     arm();
   };
 }

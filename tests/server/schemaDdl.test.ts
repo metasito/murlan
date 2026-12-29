@@ -75,14 +75,14 @@ test("the owner epochs come from one sequence the bootstrap creates before any t
 });
 
 test("the replay ownership predicate has an index it can use", () => {
-  // Both readers of round_replays filter on `player_ids @> '["<uid>"]'`
+  // Every reader of round_replays filters on `seats @> '[{"userId": "<uid>"}]'`
   // (server/game/replays.ts, server/http/deleteAccount.ts). Containment is not a btree
   // predicate, so the access method has to survive into the DDL — an index
   // created under the same name as a btree would be dead weight the planner
-  // never touches.
-  const statement = statements.find((s) => /round_replays_player_ids_idx/.test(s));
-  assert.ok(statement, "no index on round_replays.player_ids");
-  assert.match(statement, /USING "gin" \("player_ids"\)/);
+  // never touches. The operator class halves what each round writes to it.
+  const statement = statements.find((s) => /round_replays_seats_idx/.test(s));
+  assert.ok(statement, "no index on round_replays.seats");
+  assert.match(statement, /USING "gin" \("seats" jsonb_path_ops\)/);
 });
 
 test("the email uniqueness index is partial, not unconditional (#897)", () => {
@@ -142,24 +142,14 @@ test("only a table that grows by appending takes the time-ordered default, which
     "auth_tokens.id",
     "bug_reports.id",
     "client_errors.id",
-    "events.id",
     "game_invites.id",
-    "room_players.id",
     "round_history.id",
     "round_replays.id",
-    "server_errors.id",
   ]);
   assert.deepEqual(byDefault("gen_random_uuid"), ["friends.id", "player_reports.id", "rooms.id", "users.id"]);
 });
 
-test("events and auth_tokens have an index the retention sweep can use", () => {
-  // Both predicates (events.occurredAt, auth_tokens.expiresAt) had no index
-  // before #895 — server/game/retention.ts's scheduled DELETE would otherwise be
-  // the same full-table seq scan the write-path prune was.
-  assert.ok(
-    statements.some((s) => /"events_name_occurred_idx"/.test(s) && /ON "events" \("name", "occurred_at"\)/.test(s)),
-    "events.occurred_at needs an index for the retention sweep"
-  );
+test("auth_tokens has an index the retention sweep can use", () => {
   assert.ok(
     statements.some(
       (s) => /"auth_tokens_expires_idx"/.test(s) && /ON "auth_tokens" \("expires_at"\)/.test(s)
@@ -316,7 +306,7 @@ function catalogOf(list: string[]): CatalogSets {
       }
       split.push(term);
       for (const part of split) {
-        const plainColumn = /^"([^"]+)"$/.exec(part.trim());
+        const plainColumn = /^"([^"]+)"(?: \w+_ops)?$/.exec(part.trim());
         if (plainColumn) plain.push(plainColumn[1]!);
         else expression = true;
       }
@@ -436,7 +426,15 @@ test("the columns that cannot be added to a populated table are the baseline's, 
     "bug_reports.user_id",
     "client_errors.fingerprint",
     "client_errors.message",
-    "events.name",
+    "error_groups.cause",
+    "error_groups.count",
+    "error_groups.day_count",
+    "error_groups.fingerprint",
+    "error_groups.first_seen",
+    "error_groups.last_seen",
+    "error_groups.location",
+    "error_groups.message",
+    "error_groups.sample",
     "friends.friend_user_id",
     "friends.user_id",
     "game_invites.invitee_id",
@@ -460,14 +458,17 @@ test("the columns that cannot be added to a populated table are the baseline's, 
     "round_history.points",
     "round_history.user_id",
     "round_replays.game_mode",
-    "round_replays.room_id",
-    "server_errors.level",
-    "server_errors.message",
+    "round_replays.moves",
+    "round_replays.seats",
     "session.expire",
     "session.sess",
     "session.sid",
     "socket_ticket_nonces.expires_at",
     "socket_ticket_nonces.nonce",
+    "usage_daily.count",
+    "usage_daily.day",
+    "usage_daily.name",
+    "usage_daily.players",
     "user_achievements.achievement_id",
     "user_achievements.user_id",
     "user_blocks.blocked_id",

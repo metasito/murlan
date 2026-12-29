@@ -171,8 +171,8 @@ describe('reportSocketClose', () => {
     });
   });
 
-  // The server's own disconnect handler already records socket.closed for
-  // every one of these — this call exists only for the one reason the server
+  // The server's own disconnect handler already counts
+  // every one of these (socket_closes_total) — this call exists only for the one reason the server
   // structurally cannot observe (#844).
   it('does not post for a reason the server already records itself', () => {
     reportSocketClose('io client disconnect');

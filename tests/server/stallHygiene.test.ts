@@ -6,10 +6,8 @@ import { sendMail } from "../../server/http/mail.ts";
 import { OUTBOUND_TIMEOUT_MS } from "../../server/http/outbound.ts";
 import { notifyUser } from "../../server/socket/push.ts";
 import { dealRound } from "../../server/game/dealRound.ts";
-import { ERROR_GROUP_WINDOW_DAYS, installServerErrorRecorder, serverErrorsDropped } from "../../server/http/serverErrors.ts";
-import { logger, setErrorRecorder } from "../../server/shared/logger.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
-import { db, pool, openDatabase } from "../../server/store/db.ts";
+import { db, openDatabase } from "../../server/store/db.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { clearRoomTimers } from "../../server/game/gameTimers.ts";
 import { seat, state } from "../support/game.ts";
@@ -78,46 +76,6 @@ test("a hanging status write still deals the round", async (t) => {
   assert.equal(settled, "dealt");
   const emitted = sent.map((e) => e.event);
   assert.ok(emitted.includes("game:started"), `emitted: ${emitted.join(", ")}`);
-});
-
-test("the server-error recorder does not queue behind a starved pool", async (t) => {
-  const inserts = t.mock.method(db(), "insert", () => ({ values: async () => {} }));
-  const stderr = t.mock.method(process.stderr, "write", () => true);
-  let waiting = 3;
-  t.mock.getter(pool(), "waitingCount", () => waiting);
-  installServerErrorRecorder();
-  t.after(() => setErrorRecorder(undefined));
-
-  const before = serverErrorsDropped();
-  logger.error("starved");
-  logger.error("starved again");
-  assert.equal(inserts.mock.callCount(), 0);
-  assert.equal(serverErrorsDropped(), before + 2, "a skipped line is still counted");
-  assert.ok(stderr.mock.calls.some((c) => String(c.arguments[0]).includes("starved")));
-  assert.ok(
-    stderr.mock.calls.some((c) => String(c.arguments[0]).includes(`${before + 2} dropped`)),
-    "the stderr line carries the running count"
-  );
-
-  waiting = 0;
-  logger.error("served");
-  assert.equal(inserts.mock.callCount(), 1);
-  assert.equal(serverErrorsDropped(), before + 2);
-});
-
-test("drops older than the error-group window fall out of the count", (t) => {
-  t.mock.method(process.stderr, "write", () => true);
-  t.mock.getter(pool(), "waitingCount", () => 1);
-  const start = Date.now();
-  t.mock.timers.enable({ apis: ["Date"], now: start });
-  installServerErrorRecorder();
-  t.after(() => setErrorRecorder(undefined));
-
-  const before = serverErrorsDropped();
-  logger.error("old outage");
-  assert.equal(serverErrorsDropped(), before + 1);
-  t.mock.timers.setTime(start + (ERROR_GROUP_WINDOW_DAYS + 1) * 86_400_000);
-  assert.equal(serverErrorsDropped(), 0);
 });
 
 test("a room's status writes land in the order they were issued", async (t) => {

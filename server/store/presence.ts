@@ -101,6 +101,8 @@ export interface PresenceStore {
   bumpSocial(userIds: readonly string[]): void;
   /** What the account's lists were last marked with; null when that cannot be known. Rejects while Redis is unreachable. */
   social(userId: string): Promise<string | null>;
+  /** How long ago the account's lists were last marked; null when no mark is held. Rejects while Redis is unreachable. */
+  socialAgeMs(userId: string): Promise<number | null>;
   /**
    * Stops reading as alive at once, for a graceful stop: peers stop waiting on it. A socket that
    * goes once the mark has landed keeps its entry, shown online to friends, and a peer's sweep
@@ -193,6 +195,8 @@ export function openPresenceStore({
   let sweepsPeers = true;
   /** Set once `leave()`'s mark has landed: from then on no peer reads this instance as alive. */
   let marked = false;
+  /** The peers a lookup last found alive, asked again in each lookup's first read; never an answer in itself. */
+  const knownPeers = new Set<string>();
   /** Accounts `forget` left to the sweep, by the socket their entry names. */
   const departed = new Map<string, string>();
   let leftAt: number | null = null;
@@ -414,12 +418,21 @@ export function openPresenceStore({
    */
   async function seen(userIds: readonly string[], { shown = true } = {}): Promise<{ userId: string; entry: Entry; live: boolean; shown: boolean }[]> {
     if (userIds.length === 0) return [];
-    const entries = (await client.mGet(userIds.map(key.presence))).map(parse);
+    const known = [...knownPeers];
+    const first = await client.mGet([...userIds.map(key.presence), ...known.map(key.instance)]);
+    const entries = first.slice(0, userIds.length).map(parse);
+    const alivePeer = new Set(known.filter((_, i) => first[userIds.length + i] !== null));
+    for (const peer of known) if (!alivePeer.has(peer)) knownPeers.delete(peer);
     const elsewhere = entries.flatMap((e) => (e && e.instance !== id ? [e] : []));
-    const others = [...new Set(elsewhere.map((e) => e.instance))];
-    const handable = shown ? elsewhere.map((e) => e.socket) : [];
-    const found = others.length > 0 ? await client.mGet([...others.map(key.instance), ...handable.map(key.handed)]) : [];
-    const alivePeer = new Set(others.filter((_, i) => found[i] !== null));
+    const others = [...new Set(elsewhere.map((e) => e.instance))].filter((peer) => !known.includes(peer));
+    const handable = shown ? elsewhere.filter((e) => !alivePeer.has(e.instance)).map((e) => e.socket) : [];
+    const second = [...others.map(key.instance), ...handable.map(key.handed)];
+    const found = second.length > 0 ? await client.mGet(second) : [];
+    others.forEach((peer, i) => {
+      if (found[i] === null) return;
+      alivePeer.add(peer);
+      knownPeers.add(peer);
+    });
     const handed = new Set(handable.filter((_, i) => found[others.length + i] !== null));
     return userIds.flatMap((userId, i) => {
       const entry = entries[i];
@@ -649,6 +662,10 @@ export function openPresenceStore({
       const [epoch, count] = await client.mGet([key.socialEpoch, key.social(userId)]);
       return epoch ? `${epoch}.${count ?? 0}` : null;
     },
+    async socialAgeMs(userId) {
+      const left = await client.pTTL(key.social(userId));
+      return left > 0 ? SOCIAL_TTL_MS - left : null;
+    },
     async livePeers() {
       return (await liveInstances()).length;
     },
@@ -797,4 +814,8 @@ export function bumpSocial(userIds: readonly string[]): void {
 
 export function socialVersion(userId: string): Promise<string | null> {
   return opened().social(userId);
+}
+
+export function socialAgeMs(userId: string): Promise<number | null> {
+  return opened().socialAgeMs(userId);
 }

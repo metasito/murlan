@@ -85,8 +85,8 @@ describe("online teams mode", { skip: hasDatabase() ? false : skipMessage() }, (
       // fire-and-forget writes are still in flight would cut them off mid-query.
       const replay = await eventually(async () => {
         const res = await server.query(
-          "SELECT game_mode, seats FROM round_replays WHERE player_ids @> $1::jsonb",
-          [JSON.stringify([clients[0].user.id])]
+          "SELECT game_mode, seats FROM round_replays WHERE seats @> $1::jsonb",
+          [JSON.stringify([{ userId: clients[0].user.id }])]
         );
         return res[0] ?? null;
       });

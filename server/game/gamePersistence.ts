@@ -29,7 +29,8 @@ import { emitEndMatchVoteState } from "./tableBroadcasts.ts";
 import { toEnvelope } from "./tableState.ts";
 import type { GameState, Card } from "../../lib/game/gameEngine.ts";
 import { turnOf } from "../../lib/game/moves.ts";
-import type { StateOrder, ViewerGameState } from "../../shared/protocol.ts";
+import type { OrderedGameState, StateOrder, ViewerGameState } from "../../shared/protocol.ts";
+import { packCards } from "../../shared/packedCards.ts";
 import { track } from "../shared/inFlight.ts";
 
 export function sanitizeStateForPlayer(
@@ -221,10 +222,10 @@ export function sendGameStateTo(rt: TableRuntime, uid: string, game: OnlineGameS
     const live = retrying ? activeGames.get(game.roomId) : game;
     if (!live) return null;
     live.seq++;
-    return {
+    return packCards<OrderedGameState>({
       ...sanitizeStateForPlayer(live.gameState, uid, live.playerMap, live.turnDeadlineMs, live.vacatedSeats),
       ...tableOrderOf(live),
-    };
+    });
   }, asking);
 }
 
@@ -249,10 +250,10 @@ export function serveState(rt: TableRuntime, game: OnlineGameState): void {
   const at = now();
   markExchangeSettled(game.gameState.exchangePhase, at);
   if (game.gameState.lastMove.kind === "deal") game.gameState.dealtAt ??= at;
-  // With every state, never by the caller that emptied it: the seat ledger clears it on any change of
-  // roster, on a deal and on the match's end. A seat gone between rounds publishes nothing, and the
-  // tally waits for the deal: no client offers the vote until then.
-  emitEndMatchVoteState(rt.out.room(game.roomId), game);
+  // With every state a client can offer the vote on, never by the caller that emptied it: the seat
+  // ledger clears it on any change of roster, on a deal and on the match's end. No client offers it
+  // without a vacated seat in its state, and the state that shows one comes behind this.
+  if (game.vacatedSeats.size > 0) emitEndMatchVoteState(rt.out.room(game.roomId), game);
   // Spectators go through the same sanitiser. seatOfUser returns null for
   // a userId that holds no seat, and every hand is blanked on that basis, so a
   // spectator cannot be sent a card without the seated path breaking first.
