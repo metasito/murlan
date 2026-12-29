@@ -73,7 +73,7 @@ the mockup wins.
 - The turn-time budgets in `tests/e2e/helpers/skiaPerfBudgets.ts` may count the one-off bakes at
   glide time, widened before the code that needs them and tightened after (ADR-0018 stays
   counts only).
-- The owner froze the `tableAtRest` limits as a target on 2026-11-10 (`docs/agents/target-freeze.md`).
+- The owner froze the `tableAtRest` limits as a target on 2026-11-10 (rule 52).
   This ADR is the decision rule 52 requires before those target lines can move, in a pull request
   of their own that cites it; the code that meets them lands after.
 - A new perpetual motion goes through `ambient()`; nothing else starts a loop.

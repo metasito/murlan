@@ -9,8 +9,8 @@
  * frame, and the slice divided by the category's counted budget when this was
  * written is its modelled cost per unit — pinned here, so raising a counted
  * ceiling does not quietly raise the modelled cost with it: work at a raised
- * ceiling models over the frame and fails, which is the conversation a target
- * PR (rule 52) must have before these unit costs move. The slices sum to the
+ * ceiling models over the frame and fails, which is the conversation a change
+ * to a budget (rule 52) must have before these unit costs move. The slices sum to the
  * counted-work share of the frame, leaving the rest for what the counters do
  * not see (game logic, compositing, input). A category may trade against
  * another only inside that share: the total is what is held.

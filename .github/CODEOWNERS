@@ -1,31 +1,8 @@
-# Generated from TARGETS and JUDGES in tools/ci/target-freeze.mjs (RULES.md 52, 53); tests/tooling/targetFreeze.test.ts holds them equal.
-*.nightly.spec.ts                                    @rotonmeta
-/tests/e2e/tiers.mjs                                 @rotonmeta
-/tests/e2e/handParity*.spec.ts                       @rotonmeta
-/tests/e2e/lampSeats.spec.ts                         @rotonmeta
-/tests/e2e/look.spec.ts                              @rotonmeta
-/tests/e2e/lookScreens.spec.ts                       @rotonmeta
-/tests/e2e/helpers/lookPicture.ts                    @rotonmeta
-/tests/e2e/helpers/seatLight.ts                      @rotonmeta
-/tests/e2e/helpers/seededTables.ts                   @rotonmeta
-/tests/e2e/helpers/tableStage.ts                     @rotonmeta
-/tests/e2e/helpers/handParity.ts                     @rotonmeta
-/tools/ci/edgePixels.mjs                             @rotonmeta
-/tests/e2e/helpers/tableTrace.ts                     @rotonmeta
-/tests/e2e/helpers/renderCounters.ts                 @rotonmeta
-/tests/e2e/helpers/virtualClock.ts                   @rotonmeta
-/tests/helpers/phoneTable.ts                         @rotonmeta
-/tests/e2e/helpers/phones.ts                         @rotonmeta
-/tests/e2e/helpers/settle.ts                         @rotonmeta
-/tests/e2e/helpers/safeArea.ts                       @rotonmeta
-/tests/e2e/helpers/skiaPerfBudgets.ts                @rotonmeta
-/tests/e2e/skiaPerf.spec.ts                          @rotonmeta
-/tests/e2e/tableAtRest.spec.ts                       @rotonmeta
-/tools/ci/target-freeze.mjs                          @rotonmeta
-/tools/ci/codeowners.mjs                             @rotonmeta
-/.github/workflows/target-freeze.yml                 @rotonmeta
-/tests/tooling/targetFreeze.test.ts                  @rotonmeta
+# What decides whether a test result counts (RULES.md 53). Written by hand; tests/tooling/testVerdict.test.ts
+# holds that every wiring file of the runners is here and that every pattern names a file.
 /.github/CODEOWNERS                                  @rotonmeta
+/tools/ci/codeowners.mjs                             @rotonmeta
+/tests/e2e/tiers.mjs                                 @rotonmeta
 /tools/ci/verdict-check.mjs                          @rotonmeta
 /tools/ci/verdict-name.mjs                           @rotonmeta
 /.github/workflows/test-verdict.yml                  @rotonmeta

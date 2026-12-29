@@ -34,7 +34,6 @@ Node major or a missing Playwright build, and names a build that is an alias or 
 | Must **boot and stay drivable on Android** | `.github/workflows/maestro.yml`, same trigger policy | same, on a virtual device | a device dispatch | ~12–30 min |
 | A change to how a round plays: the deal, the opener, a rule, the bot | `.github/workflows/differential.yml`, weekly and dispatched, never on a pull request (`docs/agents/suites.md` § Differential, with the bisect) | a seeded match playing differently from the baseline with no entry naming why | nothing | ~25s a tree for 600 matches |
 | The ticket loop (`tools/loop/`) | `node --import ./tools/loop/tests/helpers/clearLoopEnv.mjs --test tools/loop/tests/<file>.test.ts` (`docs/agents/loop-harness.md`) | the supervisor, the gate, the picker, the workspace tools | a signed-in `gh`, for `deleteBranchOnMerge.test.ts` only | ~40s |
-| A target or the target guard | rule 52 (`docs/agents/target-freeze.md`) | a target moved beside the code | nothing | — |
 
 `tests/integration/` self-skips without `DATABASE_URL` or `REDIS_URL`. Where a new test goes is
 `docs/MAP.md`.

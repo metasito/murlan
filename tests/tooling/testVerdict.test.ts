@@ -8,9 +8,10 @@ import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { parse } from "yaml";
 import { escape, LEDGER, readArtifacts, renames, run, SUITES, verdict, wiringOf } from "../../tools/ci/test-verdict.mjs";
-import { ownedBy } from "../../tools/ci/codeowners.mjs";
+import { matcher, ownedBy } from "../../tools/ci/codeowners.mjs";
 import { TIMINGS_SUFFIX } from "../../tools/ci/results-writer.mjs";
 import { JOBS } from "../../tools/ci/scopeOf.mjs";
+import { trackedFiles } from "../helpers/trackedFiles.ts";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
 const ci = path.join(root, "tools", "ci");
@@ -616,6 +617,25 @@ describe("the gate step", () => {
     const owned = ownedBy("/tools/ @o\n/tools/ci/x.mjs\n*.md # docs\n/tools/ci/y.mjs # dropped\n/tools/ci/z.mjs @o # kept\n");
     assert.deepEqual(["tools/a.mjs", "tools/ci/x.mjs", "README.md", "tools/ci/y.mjs", "tools/ci/z.mjs"].map(owned), [true, false, false, false, true]);
     assert.equal(ownedBy("/tools/ci/x.mjs\n/tools/ @o\n")("tools/ci/x.mjs"), true);
+  });
+
+  describe("this repository's CODEOWNERS", () => {
+    const text = readFileSync(path.join(root, ".github", "CODEOWNERS"), "utf8");
+    const tracked = trackedFiles(root);
+
+    test("every pattern names a tracked file", () => {
+      const patterns = text.split("\n").filter((l) => l && !l.startsWith("#")).map((l) => l.split(/\s+/)[0]!.replace(/^\//, ""));
+      assert.ok(patterns.length > 0, "no pattern was read");
+      assert.deepEqual(patterns.filter((p) => !tracked.some(matcher(p))), []);
+    });
+
+    test("every file of the runners' wiring is owned, and so is every file of the verdict over it", () => {
+      const wiring = wiringOf(tracked, (f) => readFileSync(path.join(root, f), "utf8"), JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).scripts);
+      for (const f of ["tools/ci/e2e-budget.mjs", "tools/ci/native-budget.mjs", "tools/ci/preflightMemory.mjs", "tools/ci/results-writer.mjs", "scripts/nodeTest.mjs", "jest.config.js", "tests/native/harness/timeoutHeadroomEnvironment.mjs", "tests/native/setup.ts", "tests/native/mocks/http.ts", "tests/native/harness/assetRegistry.ts"]) assert.ok(wiring.includes(f), `${f} is not derived as wiring`);
+      const judge = [".github/CODEOWNERS", ".github/workflows/test-verdict.yml", "package.json", "tests/e2e/tiers.mjs", "tests/tooling/testVerdict.test.ts", "tests/tooling/verdictCheck.test.ts", "tools/ci/codeowners.mjs", "tools/ci/gate.mjs", LEDGER, "tools/ci/scope.mjs", "tools/ci/scopeOf.mjs", "tools/ci/test-verdict.mjs", "tools/ci/verdict-check.mjs", "tools/ci/verdict-name.mjs"];
+      const owned = ownedBy(text);
+      assert.deepEqual([...wiring, ...judge].filter((f) => !owned(f)), []);
+    });
   });
 
   test("the wiring is derived from the configs and the judged suites' scripts, through their imports", () => {

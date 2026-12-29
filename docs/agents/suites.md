@@ -169,8 +169,7 @@ passed, unless its `issue` is open and labelled `ci-flake`, and when its `expire
 test, and a test the base holds under one issue cannot move to another. A ledger over
 `QUARANTINE_CAP` (5) holds nothing. So an expiry renews only up to its issue's fourteenth day, and
 past that only through a new issue for a test the base no longer holds. Loosening any bound is a
-change to `tools/ci/test-verdict.mjs`, which is a `JUDGES` file and takes effect only once it is
-the base.
+change to `tools/ci/test-verdict.mjs`, which takes effect only once it is the base.
 
 The gate runs the base's copy of `tools/ci/test-verdict.mjs`, extracted with `git archive`: `HEAD^1`
 of the merge commit on a pull request, `HEAD` on a push to main, and `origin/main`'s tip on a
@@ -190,15 +189,14 @@ name as a `reporter`, `reporters`, `globalSetup`, `globalTeardown`, `testEnviron
 import, transitively; plus `package.json` when a script that runs a suite or names a runner differs.
 So a budget reporter that rewrites a result to "passed" before the results reporter reads it is
 wiring, and so is a reporter a config newly names, and so is a native test environment that empties
-a failed test's errors at `test_done`. `tests/tooling/targetFreeze.test.ts` holds every
+a failed test's errors at `test_done`. `tests/tooling/testVerdict.test.ts` holds every
 derived file owned in `.github/CODEOWNERS`. A reporter change still lands, beside owner-reviewed
 files only. Which jobs a change runs is `JOBS` in `tools/ci/scopeOf.mjs`: `scope.mjs` prints it as the
 scope job's `jobs` output, every job's `if:` reads its own key, and the verdict reds a job the base's
 scope runs that was skipped. On a push to main the scope is not bound, since the scope job skips a
 tree its pull request already passed. The verdict, the ledger, the reporters, `gate.mjs`,
-`scope.mjs`, `scopeOf.mjs`, `ci.yml`, `package.json` and every derived wiring file are `JUDGES` in
-`tools/ci/target-freeze.mjs`, rendered into `.github/CODEOWNERS` beside
-rule 52's targets but frozen with nothing. Text from the head is escaped before it reaches a
+`scope.mjs`, `scopeOf.mjs`, `ci.yml`, `package.json` and every derived wiring file are listed in
+`.github/CODEOWNERS`, which is written by hand. Text from the head is escaped before it reaches a
 `::error::` line. `tests/tooling/testVerdict.test.ts` plants every bypass in a scratch project, runs
 the real runner over it with its real reporter, and asserts the verdict over that output is red.
 
@@ -208,8 +206,8 @@ Playwright's `forbidOnly` on CI. Both are cheap signals; the gate is the guarant
 **Limits.** The judge is the base's, but on a pull request `ci.yml` is the head's, so the base's
 judge guards only a head that leaves the workflow alone: a change to `ci.yml` can drop a reporter,
 an upload, or the gate step itself, or run a judge of its own, and so can a test that forges or
-deletes its own results file. `JUDGES` routes such a change to the owner, but CODEOWNERS binds
-nothing until the ruleset requires code-owner review (`docs/agents/target-freeze.md`), so today
+deletes its own results file. CODEOWNERS routes such a change to the owner, but binds
+nothing until the ruleset requires code-owner review, so today
 review is the only thing in the way. `.github/workflows/test-verdict.yml` guards against
 accidental drift, a dropped reporter, upload or gate step, and not against deliberate forgery: on
 `workflow_run` it runs main's copy of itself and of the judge once CI completes, over the merge

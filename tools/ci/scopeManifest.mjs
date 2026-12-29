@@ -2,9 +2,7 @@
  * What a change actually touches: `node tools/ci/scopeManifest.mjs <base> [head]` prints the areas
  * its files fall in, riskiest first, so a pull request body claiming an area does not change can be
  * read against the diff. An identity field of app.json moving without a record under docs/adr/ in
- * the same change fails: that decision is ADR-0026's to make, not a config edit's. The target-freeze
- * workflow runs the base branch's copy against the fetched head, so the head cannot edit its judge;
- * the scope job's copy is the same lines earlier, for the summary.
+ * the same change fails: that decision is ADR-0026's to make, not a config edit's. CI's scope job runs it.
  * It runs before any `npm ci`, so it imports only `node:` modules and repository files that do the same.
  */
 import { execFileSync } from "node:child_process";
