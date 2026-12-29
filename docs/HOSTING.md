@@ -120,9 +120,8 @@ want a second click). The workflow fails, naming the setting, while one is missi
 | `COOLIFY_APP_UUID` | variable | the application's UUID |
 | `PUBLIC_URL` | variable | the game's public `https://` address, no trailing slash |
 
-The GHCR package is private with the repository: on the server, `docker login ghcr.io` once with a
-token that has `read:packages`. Before the first release, create the Coolify application with any
-placeholder image tag; the run sets the real one.
+The GHCR package is public, so the server pulls it without a login. Before the first release, create
+the Coolify application with any placeholder image tag; the run sets the real one.
 
 ## Releasing with the app stores
 
