@@ -63,13 +63,18 @@ export async function installVirtualClock(page: Page, seed: number): Promise<voi
     interface Controller {
       runFor(ms: number): Promise<void>;
       fastForward(ms: number): Promise<void>;
-      _embedder: { setTimeout(task: () => void, ms?: number): () => void };
+      _embedder: { setTimeout(task: () => void, ms?: number): () => void; postTask(task: () => void): void };
     }
     const controller = () => {
       const clock = (globalThis as unknown as { __pwClock?: { controller: Controller } }).__pwClock?.controller;
       if (!clock) throw new Error("Playwright's in-page clock is not installed");
       return clock;
     };
+    // Playwright 1.66 yields a message after every timer it fires, and React's render, a message too, then runs between two
+    // timers due at once; a browser runs both first and renders once. A real `setTimeout`, its yield until then, keeps that.
+    const embedder = controller()._embedder;
+    if (typeof embedder?.postTask !== "function" || typeof embedder.setTimeout !== "function") throw new Error("Playwright's in-page clock no longer yields through _embedder.postTask");
+    embedder.postTask = (task) => void embedder.setTimeout(task);
     window.murlanTask = () =>
       new Promise((resolve) => {
         const ch = new MessageChannel();
@@ -83,12 +88,10 @@ export async function installVirtualClock(page: Page, seed: number): Promise<voi
         real(() => resolve());
       });
     window.murlanStep = (ms) => ordered(ms, window.murlanStepAnimations, (ms) => controller().runFor(ms));
-    // Playwright yields a real `setTimeout` after every timer it fires, which a browser clamps to 4 ms: a round of
-    // 2,600 timers waited 11 s in them. A browser runs one frame's callbacks back to back, so this does, then yields.
+    // A browser clamps that `setTimeout` to 4 ms: a round of 2,600 timers waited 11 s in them. A browser runs one
+    // frame's callbacks back to back, so this does, then yields.
     window.murlanJump = async (ms) => {
-      const embedder = controller()._embedder;
-      const real = embedder?.setTimeout;
-      if (typeof real !== "function") throw new Error("Playwright's in-page clock no longer yields through _embedder.setTimeout");
+      const real = embedder.setTimeout;
       embedder.setTimeout = (task, delay) => (delay === undefined ? (task(), () => {}) : real(task, delay));
       try {
         await ordered(ms, window.murlanStepAnimations, (ms) => controller().fastForward(ms));
@@ -103,9 +106,10 @@ export async function installVirtualClock(page: Page, seed: number): Promise<voi
       return { contextTime: this.currentTime, performanceTime: performance.now() };
     };
   };
-  await page.addInitScript({ content: `(${String(install)})(${String(mulberry32)}, ${seed}, ${String(orderedStep)}, ${TASKS_AFTER_FRAME});` });
   // The blank page's clock runs in real time until the pause, and `pauseAt` throws once it has passed the time it is given.
   await page.clock.install({ time: EPOCH.getTime() - INSTALL_LEAD_MS });
+  // After the clock's own script, which runs first in each document: this one reaches into its controller.
+  await page.addInitScript({ content: `(${String(install)})(${String(mulberry32)}, ${seed}, ${String(orderedStep)}, ${TASKS_AFTER_FRAME});` });
   await page.clock.pauseAt(EPOCH);
 }
 
