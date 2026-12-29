@@ -1,7 +1,6 @@
 // A replay seat's stored `name` is a copy taken when the round ended. Two things
 // have to reach it anyway: a rename, and the erasure a deleted account is owed —
-// including for a seat its owner left mid-match, which carries no user id in
-// `player_ids` and so is invisible to the ownership filter deleteUser uses.
+// including for a seat its owner left mid-match.
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";

@@ -80,7 +80,7 @@ export function mountAccount(app: Express): void {
     res.json({ ok: true });
   });
 
-  // Nothing stores a username as history: `roundHistory.userId`, `replays.playerIds` and every
+  // Nothing stores a username as history: `roundHistory.userId`, `round_replays.seats` and every
   // stats, rating and friends table key on the id, so each read projects whatever the name is
   // now. A rename is one column, with no backfill behind it. `round_replays.seats.name` is the
   // one stored copy, and `server/game/replays.ts` resolves it against the account on every read.

@@ -77,7 +77,8 @@ after it is issued. Changing your password ends your other sessions and keeps th
 it from; resetting a forgotten password ends every session on the account.
 
 **Server logs.** Like any web service, our server writes an operational log line for each
-request. That line holds the method you used, the answer's status code and how long it took — and
+request, except that a file the app loads successfully, and a browser's preliminary permission
+check, write no line. A line holds the method you used, the answer's status code and how long it took — and
 nothing about you at all. Your IP address is not written, and neither are your request headers or
 anything you passed in the address's query string. An address is written only when it matches one
 of our own routes, and then only in that route's general form rather than as you sent it, so a
@@ -92,7 +93,8 @@ and for some actions against the email address or username you submitted, alone 
 your IP address, the email address on your account, or your account itself, twice:
 in a store our servers share, under a keyed hash of that value and never the value itself, deleted
 when its window ends; and in the memory of the server that answered, under the value itself, swept
-within twice its window. The address is never written to a log.
+within twice its window. While a connection is signing in, the server also holds in memory how
+many such connections your address has open. The address is never written to a log.
 
 Other lines in the same log do name an account: any game message the server refuses, and actions
 on your account such as signing in or changing your password. Those carry your account number,
