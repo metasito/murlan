@@ -84,18 +84,15 @@ comment (about seventy files carry it, e.g. `tests/ui-rules/spacingLint.test.ts`
 `tests/tooling/bundleRoutes.test.ts`; grepping the literal phrase undercounts it —
 `tests/ui-rules/a11yProps.test.ts` does it under a name of its own).
 
-**Which direction a scan fails decides whether you find out.** A substring grep once reported a
-dead locale key as live (`common.no` matched inside `common.notice`) — a **false negative**, #512
-was written over a confirm dialog that did not exist. A pixel measure (#341) once passed 4:1
-before any change, because one thread was already multiplicative — a **green for a live defect**.
-Choose loud when you can choose: matching the exact token shape (`/(["'`])([\w.]+)\1/g`) rather
-than tracking state across the file avoids a false negative but trades for a quieter one — a key
+**Which direction a scan fails decides whether you find out.** Choose loud when you can choose: a
+substring grep finds `common.no` inside `common.notice` and calls a dead key live. Matching the
+exact token shape (`/(["'`])([\w.]+)\1/g`) avoids that but trades for a quieter one — a key
 named only in a comment reads as live, which is why `tests/tooling/e2eSentinels.test.ts` blanks
 comments first. Where a scan needs a reasoned exception, `tests/ui-rules/touchTargets.test.ts` and
 `tests/ui-rules/i18n.test.ts` (`CONSTRUCTED`) show the allow-list-with-a-reason shape to copy.
 
-**This is a rule, not a check** — neither failure above was ever a committed check at all, so no
-repo-level gate could have seen either. The enforcement point is your own loop.
+**This is a rule, not a check**: no repo-level gate sees a scan nobody watched go red, so plant the
+defect yourself.
 
 ## Where a forbidden-shape rule goes
 
@@ -144,8 +141,7 @@ node, and on a `Pressable` that's the `View`, whose `props.onPress` is `undefine
 A `useAnimatedStyle` entry is frozen at the render that mounted it, so flattening `props.style` in
 a test reads the mount-time value, never the live one. Read it live with reanimated's own
 `getAnimatedStyle(node)` (`tests/native/roomSeatFill.test.tsx`) rather than mirroring it into
-React state, which costs a render of the whole subtree per frame (what #589 shipped and removing
-it recovered). No child, and no JS-side code, can read an animated entry.
+React state, which costs a render of the whole subtree per frame. No child, and no JS-side code, can read an animated entry.
 
 ## Starvation looks like a red suite
 

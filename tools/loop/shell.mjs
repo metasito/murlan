@@ -13,7 +13,7 @@ const GH_TAKES_A_VALUE = /^(-R|--repo|--hostname)$/;
 const REDIRECT = /^(?:\d*|\{[A-Za-z_]\w*\})(?:[<>]+|&>>?)(\S*)$/;
 const MAX_DEPTH = 5;
 
-export const commandName = (word) => (word ?? "").replace(/\\/g, "/").split("/").pop().replace(/\.(exe|cmd)$/i, "").toLowerCase();
+const commandName = (word) => (word ?? "").replace(/\\/g, "/").split("/").pop().replace(/\.(exe|cmd)$/i, "").toLowerCase();
 
 export const has = (args, re) => args.some((a) => re.test(a));
 
@@ -49,7 +49,7 @@ function closing(text, open) {
  * `$( … )` anywhere, quoted or not, is a command of its own. Backslash is literal (PowerShell and
  * Windows paths) except before a quote or a newline, and a backtick separates (PowerShell's escape);
  * `posix` reads both as bash does: an escape, and a `` `…` `` substitution like `$( … )`; it also
- * decodes `$'…'`. A segment a `|` feeds is marked `fed`.
+ * decodes `$'…'`.
  */
 function segments(text, depth, posix = false, base = 0) {
   const out = [];
@@ -141,7 +141,6 @@ function segments(text, depth, posix = false, base = 0) {
       const pipe = ch === "|" && text[i - 1] !== "|" && text[i + 1] !== "|";
       if (pipe) words.piped = true;
       endSegment();
-      if (pipe) words.fed = true;
     } else if (/\s/.test(ch)) {
       endWord();
     } else {
@@ -155,7 +154,7 @@ function segments(text, depth, posix = false, base = 0) {
 const ESCAPES = { a: "\x07", b: "\b", e: "\x1b", E: "\x1b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v" };
 
 /** The body of a bash `$'…'` as the string it stands for. */
-export const ansiC = (body) =>
+const ansiC = (body) =>
   body.replace(/\\(x[0-9a-fA-F]{1,2}|u[0-9a-fA-F]{1,4}|U[0-9a-fA-F]{1,8}|[0-7]{1,3}|c.|[\s\S])/g, (_, e) =>
     /^[xuU]/.test(e) ? String.fromCodePoint(parseInt(e.slice(1), 16))
     : /^[0-7]/.test(e) ? String.fromCharCode(parseInt(e, 8))
@@ -181,7 +180,7 @@ const EXPANSION = /[$`]/;
  * `word` with each `$name` and `${name}` in `vars` substituted, or null while any expansion is left.
  * @param {string} word @param {Record<string, string>} vars
  */
-export function expand(word, vars) {
+function expand(word, vars) {
   if (!EXPANSION.test(word)) return word;
   const out = word.replace(/\$\{([A-Za-z_]\w*)\}|\$([A-Za-z_]\w*)/g, (m, braced, bare) => vars[braced ?? bare] ?? m);
   return EXPANSION.test(out) ? null : out;
@@ -201,22 +200,13 @@ function nameOf(word, vars) {
   return expanded !== word && /[*?[]/.test(expanded) ? null : commandName(expanded);
 }
 
-const CONTEXT = new WeakMap();
-
-/**
- * What resolved `c`'s words: `vars`, the settled values its expansions were read with, and
- * `assigned`, every name the line (or the shell body it sits in) gives a value; `fed` means a `|` feeds it, `herestring` a `<<<`; `word` is its command word as written, `text` its segment source.
- */
-export const contextOf = (c) => CONTEXT.get(c) ?? { vars: {}, assigned: new Set(), fed: false };
-const withContext = (c, context) => (CONTEXT.set(c, context), c);
-
 /**
  * One segment as `{ cmd, env, dir, args, piped }`: leading assignments, wrappers and redirections
  * gone, a shell's `-c` body parsed in its place, and git's or gh's global options taken off so
  * `args[0]` is the verb. `env` holds the leading assignments; `dir` is git's last `-C`; `out` is
- * its stdout redirect targets, `redirected` every file a redirect reads or writes, `input` those it reads; `wrapped` the wrappers
+ * its stdout redirect targets, `redirected` every file a redirect reads or writes; `wrapped` the wrappers
  * (`env`, `exec`, …) taken off with their flags; `piped` means its output feeds a `|`. A command
- * word an expansion decides is resolved from `vars`; one it cannot be is `unresolved`, its text the `cmd`.
+ * word an expansion decides is resolved from `vars`; one it cannot be is its text.
  */
 function normalize(words, depth, vars, assigned) {
   const env = {};
@@ -258,19 +248,13 @@ function normalize(words, depth, vars, assigned) {
       const settled = Object.fromEntries(Object.entries(settledAssignments(body)).filter(([k]) => !outer.has(k)));
       const inner = commands(body, depth + 1, { ...inherited, ...settled }, new Set([...assigned, ...reassigned]));
       if (inner.length)
-        return inner.map((c) =>
-        withContext(
-          { ...c, scope: { ...scope, ...c.scope }, wrapped: [...wrapped, { name: cmd, flags: rest, env }, ...c.wrapped], piped: c.piped || words.piped === true },
-          contextOf(c),
-        ),
-      );
+        return inner.map((c) => ({ ...c, scope: { ...scope, ...c.scope }, wrapped: [...wrapped, { name: cmd, flags: rest }, ...c.wrapped], piped: c.piped || words.piped === true }));
     }
   }
 
   const args = [];
   const out = [];
   const redirected = [];
-  const input = [];
   for (let j = 0; j < rest.length; j++) {
     const redirect = REDIRECT.exec(rest[j]);
     if (!redirect) {
@@ -280,26 +264,18 @@ function normalize(words, depth, vars, assigned) {
     const target = redirect[1] || rest[j + 1] || "";
     if (/^[1&]?>/.test(rest[j]) && target && !target.startsWith("&")) out.push(target);
     if (target && !target.startsWith("&")) redirected.push(target);
-    if (/^(?:\d*|\{[A-Za-z_]\w*\})<(?!<)/.test(rest[j]) && target && !target.startsWith("&")) input.push(target);
     j += redirect[1] ? 0 : 1;
   }
   let dir = null;
-  let configured = false;
-  const config = [];
   const globals = cmd === "git" ? GIT_TAKES_A_VALUE : cmd === "gh" ? GH_TAKES_A_VALUE : null;
   if (globals) {
     const end = globalsEnd(args, globals);
     for (let k = 0; k < end; k += globals.test(args[k]) ? 2 : 1) {
       if (cmd === "git" && args[k] === "-C") dir = args[k + 1] ?? dir;
-      if (cmd === "git" && /^(-c|--config-env)$/.test(args[k])) {
-        configured = true;
-        if (args[k + 1]) config.push(args[k + 1]);
-      }
     }
     args.splice(0, end);
   }
-  const parsed = { cmd, env, dir, args, out, redirected, input, wrapped, configured, config, piped: words.piped === true };
-  return [withContext(named === null ? { ...parsed, unresolved: true } : parsed, { vars, assigned, fed: words.fed === true, word: words[i], herestring: words.slice(i).includes("<<<"), span: words.span })];
+  return [{ cmd, env, dir, args, out, redirected, wrapped, piped: words.piped === true }];
 }
 
 function globalsEnd(args, takesValue) {
@@ -307,9 +283,6 @@ function globalsEnd(args, takesValue) {
   while (args[i]?.startsWith("-")) i += takesValue.test(args[i]) ? 2 : 1;
   return i;
 }
-
-/** `args` past gh's own global options, so the first word is the verb. */
-export const withoutGhGlobals = (args) => args.slice(globalsEnd(args, GH_TAKES_A_VALUE));
 
 /**
  * Every simple command `text` runs, under both readings of a backslash and a backtick: as PowerShell
@@ -330,11 +303,7 @@ function readings(text, depth = 0, vars = settledAssignments(text), assigned = b
   const read = (posix) =>
     segments(spelled, depth, posix)
       .flatMap((words) =>
-        normalize(words, depth, vars, assigned).map((c) => {
-          const cx = contextOf(c);
-          if (cx.text === undefined && cx.span) cx.text = spelled.slice(cx.span[0], cx.span[1]);
-          return [words.span[1], c];
-        }),
+        normalize(words, depth, vars, assigned).map((c) => [words.span[1], c]),
       )
       .sort(([a], [b]) => a - b);
   return /[\\`$]/.test(spelled) ? [read(false), read(true)] : [read(false)];
@@ -424,7 +393,7 @@ function reboundNames(text) {
 }
 
 /** Every name the text gives a value, in any statement and by any binding. */
-export function boundNames(text) {
+function boundNames(text) {
   const out = reboundNames(text);
   for (const w of segments(text, MAX_DEPTH)) for (const x of w) if (ASSIGN.test(x)) out.add(ASSIGN.exec(x)[1]);
   return out;

@@ -4,6 +4,7 @@
  *   npx expo export --platform web
  *   node scripts/play-check.mjs dist 4600     serves it; /api answers 503, so home says the server is not answering
  *
+ * A still of a screen or a table state needs no script: `node scripts/shot.mjs --list`.
  * A check is a script that imports the driver below:
  *   import { open, toTable, film } from "<repo>/scripts/play-check.mjs"
  */
@@ -28,7 +29,7 @@ export function fileFor(root, pathname) {
   return existsSync(`${file}.html`) ? `${file}.html` : path.join(root, "index.html");
 }
 
-function serve(root, port) {
+export function serve(root, port) {
   return http
     .createServer((req, res) => {
       const { pathname } = new URL(req.url, "http://localhost");
@@ -38,7 +39,7 @@ function serve(root, port) {
       res.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream" });
       createReadStream(file).pipe(res);
     })
-    .listen(port, "127.0.0.1", () => console.log(`http://127.0.0.1:${port}`));
+    .listen(port, "127.0.0.1");
 }
 
 /** Home on a landscape phone, the tutorial behind it. `settle`: how long it has stood; 0 presses into the opening. `cpu`: times slower. */
@@ -89,5 +90,6 @@ export async function film(page, dir, act, ms = 1500) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [dist, port] = process.argv.slice(2);
   if (!dist || !existsSync(path.join(dist, "index.html"))) throw new Error("usage: node scripts/play-check.mjs <exported web build> [port]");
-  serve(path.resolve(dist), Number(port ?? 4600));
+  const server = serve(path.resolve(dist), Number(port ?? 4600));
+  server.on("listening", () => console.log(`http://127.0.0.1:${server.address().port}`));
 }

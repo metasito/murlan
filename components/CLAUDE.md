@@ -34,8 +34,6 @@ Verify against source before changing any.
 
 **UI components**
 
-- **Use a design token in the role it was named for.** A fill or border token used as text colour
-  renders as almost nothing, silently (`tests/ui-rules/tokenRoles.test.ts`).
 - **Pass an icon name to `<Ionicons>` as a literal**, or a ternary between two literals, and every
   wrapper passes props by name. `scripts/iconSubsetChars.mjs` cannot see through a JSX spread, so
   `<IconButton {...props} />` ships a blank box with no error (`tests/tooling/iconSubset.test.ts`).
@@ -46,9 +44,7 @@ Verify against source before changing any.
 - **A labelled container gets a role, via `a11yGroup()`** — a role-less `<div aria-label>` is
   `generic`, for which a name is prohibited. A container holding a control is not grouped at all:
   on iOS the control would be sealed inside the leaf.
-- **`components/AppModal.tsx` is the app's only `<Modal>`, and it declares
-  `supportedOrientations` landscape only**, or iOS rotates to portrait behind it and every tap
-  lands on nothing (guards in `eslint.guards.cjs` pin both).
+- **Every modal is an `AppModal`**, landscape only (guards `one-modal`, `modal-keeps-landscape`).
 - **`NotificationBanner` never returns null, and animates by callback chain** — parallel
   `withTiming` calls overwrite the slide-in.
 - **`OfflineBanner` flags offline only on `state.isConnected === false`**; `null` means unknown.
@@ -56,7 +52,8 @@ Verify against source before changing any.
 
 ## Design system
 
-- **Values are styled from `lib/theme.ts`, per rule 18.** `eslint.config.js` refuses a bare
+- **Values are styled from `lib/theme.ts`, per rule 18.** A fill or border token used as text
+  colour renders as almost nothing, silently (`tests/ui-rules/tokenRoles.test.ts`). `eslint.config.js` refuses a bare
   number for all but colour, which is convention. A component-local one-off may be a named
   module constant; `0` is still `0`.
 - **Timing is a `Motion` step only when it is motion.** How long a banner stays readable is
@@ -71,8 +68,6 @@ Verify against source before changing any.
   (`tests/ui-rules/noticePaintLint.test.ts`).
 - **Menu screens use `MenuLayout` / `Panel` / `MenuButton`**, with `components/screens/ProfileScreen.tsx` as the
   reference. The game tables and `app/index.tsx` are exempt.
-- **Strings are keyed in `en`, `it` and `sq`, per rule 19.** English (`locales/en.ts`) is the
-  source of truth; `it.ts` and `sq.ts` are `Record<keyof typeof en, string>`, so a missing key is a
-  compile error.
+- **Strings follow rule 19**; `it.ts` and `sq.ts` are `Record<keyof typeof en, string>`.
 - `Shadow.*` is platform-aware. The app is landscape only; browser menus do both via
   `useIsLandscape()`. Game and layout components use `useSafeAreaInsets()`.

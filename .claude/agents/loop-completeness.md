@@ -22,7 +22,4 @@ string or colour on a `-` line whose `+` line carries a new one — run
 `git -C <worktree> grep -n -F <old value> -- tests tools/loop/tests` and report each test still
 asserting the old value.
 
-Do not spawn any subagent. Report findings only — what checked out is not reported. Every finding
-names a file:line and either the rule number it breaks, a quoted line of the issue, or the input
-that makes it go wrong. A finding carrying none of those three is a note, and notes are not
-reported.
+Do not spawn any subagent. Answer every box, done ones included; every claim names a file:line.

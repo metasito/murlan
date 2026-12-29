@@ -85,7 +85,8 @@ No run state is stored: `node tools/loop/loop-status.mjs` derives it from git an
 
 1. `loop-scope` maps the change; its prompt is the output of
    `node tools/loop/brief.mjs scope <n> .worktrees/agent-<n>`.
-2. No file is out of scope. If the report names the schema, socket protocol, deploy runtime
+2. No file is off limits, and no file count is: the review decides what lands, and reads a diff
+   that reaches a `CLAUDE.md` invariant harder. If the report names the schema, socket protocol, deploy runtime
    contract or a workflow, the PR body says what getting it wrong costs.
 
 ## C — Build
@@ -120,15 +121,15 @@ Phase C is a fix round when `loop-status.mjs` says `fix round`. Skip the plannin
 Phase C is a rebase round when `loop-status.mjs` says `rebase round`. Skip the planning. Note
 `git rev-parse HEAD` as the old head, then `git fetch origin && git rebase origin/main`. A commit
 main already carries goes empty or redundant: `git rebase --skip` it. Where both sides changed the
-same behaviour, park it (**Never stall**). Run `npx tsc --noEmit` and the tests the branch adds or
-edits, `git push --force-with-lease=agent/<n>-<slug>:<old head> origin HEAD:agent/<n>-<slug>`,
+same behaviour, park it (**Never stall**). Run the tests the branch adds or edits, then
+`npm run agent:check` (rule 1), then `git push --force-with-lease=agent/<n>-<slug>:<old head> origin HEAD:agent/<n>-<slug>`,
 then leave through **Leaving C**.
 
 ### How to work
 
 - **Read ranges, not files.** Read the ranges phase B or the newest `HANDOFF` named. A question
   spanning many files, a long log or a long file you will not edit goes to one `sonnet` subagent
-  that answers in a few lines; a few reads you do yourself. A failing check: its summary first,
+  at `low` effort that answers in a few lines; a few reads you do yourself. A failing check: its summary first,
   then only the failure you fix.
 - **Watch the check fail first, for the reason you claim** (rule 6).
 - **A native timing budget is judged only from CI's run**: time a file locally at most once; shrink

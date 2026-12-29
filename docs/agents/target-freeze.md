@@ -2,7 +2,7 @@
 
 Rule 52 in `docs/agents/RULES.md`, explained. Read before a change that touches a target or
 the guard itself. `TARGETS` in `tools/ci/target-freeze.mjs` is the only list of targets. The
-invariant: the guard is decided by base-defined code and enforced by the ruleset.
+invariant: the guard is decided by base-defined code and, once required there, enforced by the ruleset.
 `.github/workflows/target-freeze.yml` runs on `pull_request_target` into `main`, so GitHub runs
 main's copy of the workflow and of the script, never the pull request's. A change that loosens the
 script, empties the list, edits its test or rewrites the workflow is judged by the list it started
@@ -22,9 +22,9 @@ pwn-request. `edited` is among its types, so a stack retargeted onto `main` is j
 new base.
 
 **The ruleset makes it binding, and what stays spoofable.** The `main` ruleset routes every change
-through a pull request, with no bypass actors. The owner is to require `Target freeze` there once
-this workflow has merged; the pull request adding it is not judged by it, since main has no copy
-yet. A ruleset's "Require workflows to pass" rule would bind the check to this file on `main`, and
+through a pull request, with no bypass actors. The workflow is on `main` and judges every pull
+request, but the ruleset requires only `CI gate`: until the owner adds `Target freeze` there, a red
+one does not block a merge. A ruleset's "Require workflows to pass" rule would bind the check to this file on `main`, and
 GitHub's docs say it accepts `pull_request_target` workflows, but it exists only in organization
 rulesets, and `metasito/murlan` belongs to a user account. So the requirement is a status check,
 matched by name, and any workflow's job can report a check of that name: a head's `ci.yml` runs on

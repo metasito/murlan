@@ -1,8 +1,4 @@
-/**
- * The supervisor's merges: arming auto-merge, disarming it, and merging now. Kept out of
- * `tracker.mjs` because `tools/loop/guard-bash.mjs` refuses to run a script that spells a merge, and
- * every session reads and files issues through the tracker's CLI.
- */
+/** The supervisor's merges: arming auto-merge, disarming it, and merging now. */
 import { gh as ghCli, REPO } from "./cli.mjs";
 
 /**

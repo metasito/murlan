@@ -1,9 +1,11 @@
 # Operating a change
 
 What to do to a screen before calling it done, for whoever changed it and for `ui-review` (rule 55 of
-`docs/agents/RULES.md`). Read it when a change moves, opens, closes, waits or takes a press. On 2026-12-27 eight outside design and game tools
-were run on this app: their scanners made 272 hits for one real defect, and every other one of the 22 came
-from operating the game this way or from reading its rules against it. So no scanner stands in for this list.
+`docs/agents/RULES.md`). Read it when a change moves, opens, closes, waits or takes a press. No scanner stands in for this list.
+
+**Pictures come from `node scripts/shot.mjs <name...> [--phone|--desktop] [--motion]`** (`--list` names the
+screens and table states): it exports when the tree has moved and prints the saved paths. For anything
+it cannot reach, write a check.
 
 `scripts/play-check.mjs` serves a web export with no Docker, opens a phone-sized page and films real
 frames. Write the check in your scratch directory, look at the frames in order, and keep the ones you
