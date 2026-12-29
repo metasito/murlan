@@ -299,8 +299,8 @@ describe("the plan prices each spec by its latest green run", () => {
     assert.equal(stable["old.spec.ts"], 5);
   });
 
-  test("a first run with a new 200 s spec, and no run of the branch before it, reds", () => {
-    // A share above the guess, so only the spec's measured price can red it.
+  test("a first run with a new 200 s spec, and no run of the branch before it, is reported", () => {
+    // A share above the guess, so only the spec's measured price can be over it.
     const { stable, timings } = planned({ committed: at(20), main: [at(20)] }, ["branch"]);
     const measured = { ...timings, "new.spec.ts": 200 };
 
@@ -309,7 +309,7 @@ describe("the plan prices each spec by its latest green run", () => {
     assert.match(fitProblems([...SUITE, "new.spec.ts"], judgedPrices(stable, measured, ["new.spec.ts"])).join("\n"), /split them: new\.spec\.ts 200s/);
   });
 
-  test("a push that makes a changed spec heavy reds, though the push before it measured it light", () => {
+  test("a push that makes a changed spec heavy is reported, though the push before it measured it light", () => {
     const pushA = planned({ committed: at(10), main: [at(10)] }, ["branch"]);
     const measuredA = { ...at(10), "s0.spec.ts": 12 };
     assert.deepEqual(fitProblems(SUITE, judgedPrices(pushA.stable, measuredA, ["s0.spec.ts"])), []);
@@ -329,7 +329,7 @@ describe("the plan prices each spec by its latest green run", () => {
     assert.equal(judged["s0.spec.ts"], 10);
     assert.deepEqual(fitProblems(SUITE, judged, at(10)), []);
 
-    // Twice as heavy again as the run around it is the change's own, and still reds.
+    // Twice as heavy again as the run around it is the change's own, and is still reported.
     const heavier = judgedPrices(at(10), { ...at(20), "s0.spec.ts": 400 }, ["s0.spec.ts"]);
     assert.equal(heavier["s0.spec.ts"], 200);
     assert.match(fitProblems(SUITE, heavier, at(10)).join("\n"), /split them: s0\.spec\.ts 200s/);
@@ -345,7 +345,7 @@ describe("the plan prices each spec by its latest green run", () => {
     assert.deepEqual(judged, { ...committed, "new.spec.ts": 70 });
   });
 
-  test("a problem main's prices already have is main's to report, while one the pull request adds still reds it", () => {
+  test("a problem main's prices already have is main's to report, while one the pull request adds is still reported", () => {
     const lopsided = { ...at(MOST), "s0.spec.ts": 500 };
     assert.match(fitProblems(SUITE, lopsided).join("\n"), /split them: s0\.spec\.ts 500s/);
     assert.deepEqual(fitProblems(SUITE, lopsided, lopsided), []);
@@ -357,7 +357,7 @@ describe("the plan prices each spec by its latest green run", () => {
     assert.match(fitProblems(SUITE, { ...at(10), "s0.spec.ts": 60 }, at(10)).join("\n"), /shards range \d+s to \d+s/);
   });
 
-  test("a pull request that makes a main already over the target worse reds; one that leaves it so does not", () => {
+  test("a pull request that makes a main already over the target worse is reported; one that leaves it so is not", () => {
     const needing = (n: number) => at(Array.from({ length: 2000 }, (_, s) => s).find((s) => shardsNeeded(SUITE, at(s)) === n) ?? NaN);
 
     assert.match(fitProblems(SUITE, needing(MAX_SHARDS + 5), needing(MAX_SHARDS + 1)).join("\n"), new RegExp(`^${MAX_SHARDS + 5} shards to meet`, "m"));
@@ -390,7 +390,7 @@ describe("the plan prices each spec by its latest green run", () => {
     }
   };
 
-  test("the check exits red on a problem and green on none, refuses to run on less, and reds an unread base", () => {
+  test("the check reds a guessed split and an unread base, only warns on fit, and refuses to run on less", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "e2e-check-"));
     try {
       // Every spec at five seconds: the repo's real prices would make the verdict depend on how many specs main has measured.
@@ -410,9 +410,13 @@ describe("the plan prices each spec by its latest green run", () => {
       const over = path.join(dir, "over.json");
       writeFileSync(over, JSON.stringify(at(400, specFilesIn(E2E_DIR))));
       const onMain = check("[]", over, over, "", "");
-      assert.equal(onMain.status, 1, "main's own runs never judge main's split");
-      assert.match(onMain.out, /^::error::\d+ shards to meet/m);
-      assert.equal(check("[]", over, over, "base", "").status, 0, "a pull request is held to a main it did not break");
+      assert.equal(onMain.status, 0, "time alone reds the check (rule 46)");
+      assert.match(onMain.out, /^::warning::\d+ shards to meet/m);
+      assert.doesNotMatch(onMain.out, /^::error::/m);
+      const both = check('["the split was guessed"]', over, over, "", "");
+      assert.equal(both.status, 1, "a warning beside a problem hides the problem");
+      assert.match(both.out, /^::error::the split was guessed$/m);
+      assert.equal(check("[]", over, over, "base", "").out, "", "a pull request is held to a main it did not break");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
