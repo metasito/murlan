@@ -60,8 +60,9 @@ it must be exported above the pipe.
 
 CI compiles the Android and iOS projects on a pull request that changes `package.json`'s
 `dependencies`, the app config, or a patch whose own diff touches native sources
-(`tools/ci/nativeScope.mjs`), and weekly. When a ticket asks for
-a native build otherwise, request one: `gh workflow run ci.yml --ref agent/<n>-<slug> -f
+(`tools/ci/nativeScope.mjs`), and weekly. A later push to that pull request skips them while nothing
+native differs from the last head both passed on (`tools/ci/scopeProven.mjs`); the scope job's log
+names that head. When a ticket asks for a native build otherwise, request one: `gh workflow run ci.yml --ref agent/<n>-<slug> -f
 native=true`, then wait on it with `await-run.mjs`.
 
 One `ios.yml` shard also runs `.maestro/felt-opaque.yaml`: it photographs the table as it appears and
