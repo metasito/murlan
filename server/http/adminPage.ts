@@ -53,7 +53,7 @@ function serverErrorsPanel({ serverErrors, generatedAt }: AdminSnapshot): string
 
 /** The steps every session passes in this order, so a fall between two is people lost. */
 const FUNNEL = [
-  ["lobby.entered", "Opened the lobby"],
+  ["app.opened", "Opened the app signed in"],
   ["room.joined", "Took a seat"],
   ["game.firstMoveMade", "Match began"],
 ] as const satisfies [UsageName, string][];
@@ -101,7 +101,7 @@ function funnelPanel({ usage }: AdminSnapshot): string {
         usageDays(usage).map(([day, of]) => {
           const [noSeat, noMatch] = losses(of);
           return [
-            day, of("tutorial.started").players, of("lobby.entered").players,
+            day, of("tutorial.started").players, of("app.opened").players,
             of("room.joined").players, noSeat!, played(of), noMatch!,
             of("game.abandoned").players, share(of("game.abandoned").players, played(of)),
           ];

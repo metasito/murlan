@@ -68,7 +68,7 @@ you type plus the screen you were on, your app version, platform, and language â
 and no stack trace. Both are kept for 90 days, then deleted automatically.
 
 **Usage counts.** The server counts how many times each of a few steps happens in a day, and how
-many different players took it: starting the tutorial, reaching the lobby, taking a seat, a match
+many different players took it: starting the tutorial, opening the app signed in, taking a seat, a match
 beginning, leaving a round part-way, an email failing to send. Only the totals are stored, never
 who was in them, so nothing in them can be traced to you. To count a player once a day, the server
 holds in its memory which accounts it has counted, and discards that when it counts the first step

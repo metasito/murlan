@@ -352,7 +352,7 @@ Collected data types (all "linked to the user's identity" except Product Interac
 | User Content: Other User Content | Yes | Yes | No | App Functionality | Friends list and invites; the players a user has blocked; a player report (the reason chosen, the words added, the reported username); the text of an in-app bug report, unless it is declared under Customer Support below |
 | User Content: Customer Support | Yes | Yes | No | App Functionality | The in-app "report a bug" form (what the user types, plus screen, app version, platform, language). Select this if you want the report text labelled as support rather than Other User Content; either, not both |
 | Diagnostics: Crash Data | Yes | Yes | No | App Functionality, Analytics | Error message, stack trace, app version, platform, screen. Linked because reporting needs a signed-in session. Kept 90 days. Never cards or game state |
-| Usage Data: Product Interaction | Yes | **No** | No | Analytics | Daily totals of a few steps (starting the tutorial, reaching the lobby, taking a seat, a match beginning, leaving a round part-way). No account id is stored with them. Kept 90 days |
+| Usage Data: Product Interaction | Yes | **No** | No | Analytics | Daily totals of a few steps (starting the tutorial, opening the app signed in, taking a seat, a match beginning, leaving a round part-way). No account id is stored with them. Kept 90 days |
 
 Not collected: Health & Fitness, Financial Info, Location (precise or coarse), Sensitive Info,
 Contacts (the app never reads the address book), Browsing History, Search History, Purchases,

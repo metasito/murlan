@@ -42,7 +42,7 @@ test("the crash panel states the window its groups are counted over", () => {
 
 test("the funnel states what is lost between steps, over the window and per day, and mail by reason", () => {
   const day = (d: string, lobby: number, seat: number, began: number) => [
-    { day: d, name: "lobby.entered" as const, count: lobby * 3, players: lobby },
+    { day: d, name: "app.opened" as const, count: lobby * 3, players: lobby },
     { day: d, name: "room.joined" as const, count: seat, players: seat },
     { day: d, name: "game.firstMoveMade" as const, count: began, players: began },
   ];
@@ -56,7 +56,7 @@ test("the funnel states what is lost between steps, over the window and per day,
     ],
   });
   const funnel = panelText(html, "Where people drop out");
-  assert.ok(funnel.includes("<td>Opened the lobby</td><td>40</td><td>120</td><td></td>"), funnel);
+  assert.ok(funnel.includes("<td>Opened the app signed in</td><td>40</td><td>120</td><td></td>"), funnel);
   assert.ok(funnel.includes("<td>Took a seat</td><td>30</td><td>30</td><td>25%</td>"), funnel);
   assert.ok(funnel.includes("<td>Match began</td><td>30</td><td>30</td><td>0%</td>"), funnel);
   assert.ok(funnel.includes("<td>2026-12-29</td><td>0</td><td>10</td><td>5</td><td>50%</td><td>4</td><td>20%</td><td>1</td><td>25%</td>"), funnel);

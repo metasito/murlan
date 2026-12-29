@@ -27,29 +27,40 @@ const PARAMS_LINE = /\nparams:[^\n]*/g;
 
 type Thrown = { message?: unknown; body?: unknown; cause?: unknown; errors?: unknown };
 
-/** The messages of every error in `thrown` that carries a request body: V8's JSON errors quote it. */
-function messagesQuotingBody(thrown: unknown, seen = new Set<unknown>()): string[] {
+type Cut = [find: string, put: string];
+
+/**
+ * The text to cut from an error's line, read off each error in `thrown`: a message that quotes a
+ * request body (V8's JSON errors), and a failed query's parameters whole, since one with a line
+ * break in it outlives `PARAMS_LINE`.
+ */
+function cutsFrom(thrown: unknown, seen = new Set<unknown>()): Cut[] {
   if (!thrown || typeof thrown !== "object" || seen.has(thrown)) return [];
   seen.add(thrown);
   const { message, body, cause, errors } = thrown as Thrown;
-  const own = body !== undefined && typeof message === "string" && message !== "" ? [message] : [];
+  const own: Cut[] = [];
+  if (typeof message === "string" && message !== "") {
+    if (body !== undefined) own.push([message, "[request body]"]);
+    const params = message.indexOf("\nparams:");
+    if (params >= 0) own.push([message.slice(params), "\nparams: [redacted]"]);
+  }
   const nested = [cause, ...(Array.isArray(errors) ? errors : [])];
-  return [...own, ...nested.flatMap((inner) => messagesQuotingBody(inner, seen))];
+  return [...own, ...nested.flatMap((inner) => cutsFrom(inner, seen))];
 }
 
-function redactErrorLine(line: Record<string, unknown>, quoting: string[]): void {
+function redactErrorLine(line: Record<string, unknown>, cuts: Cut[]): void {
   delete line.params;
   delete line.body;
   for (const key of ["message", "stack"] as const) {
     const value = line[key];
     if (typeof value !== "string") continue;
-    line[key] = quoting
-      .reduce((text, message) => text.replaceAll(message, "[request body]"), value)
+    line[key] = cuts
+      .reduce((text, [find, put]) => text.replaceAll(find, put), value)
       .replace(PARAMS_LINE, "\nparams: [redacted]");
   }
   if (Array.isArray(line.aggregateErrors)) {
     for (const inner of line.aggregateErrors as unknown[]) {
-      if (inner && typeof inner === "object") redactErrorLine(inner as Record<string, unknown>, quoting);
+      if (inner && typeof inner === "object") redactErrorLine(inner as Record<string, unknown>, cuts);
     }
   }
 }
@@ -58,7 +69,7 @@ function serializeError(err: unknown): unknown {
   if (!err || typeof err !== "object") return err;
   // pino hands anything but an Error back as itself, and the caller's own object is not ours to strip.
   const line = { ...pino.stdSerializers.err(err as Error) } as Record<string, unknown>;
-  redactErrorLine(line, messagesQuotingBody(err));
+  redactErrorLine(line, cutsFrom(err));
   return line;
 }
 

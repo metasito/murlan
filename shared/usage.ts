@@ -5,8 +5,8 @@
 export const USAGE_NAMES = [
   /** Once per account, ever. */
   "tutorial.started",
-  /** A socket opened, which is what reaching the online area does. */
-  "lobby.entered",
+  /** A socket opened, which a signed-in app does on launch and on every reconnect. */
+  "app.opened",
   /** A seat taken: created, joined or matched. */
   "room.joined",
   /** The match's first card was played, counted for every person seated at it. */

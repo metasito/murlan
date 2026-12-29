@@ -224,7 +224,7 @@ export function setupSocket(httpServer: HttpServer, sessionMiddleware: RequestHa
     // Before the first `await`, like every listener below: a send addressed to
     // this account between here and the end of the handler must find it.
     void socket.join(userRoom(userId));
-    trackStep("lobby.entered", userId);
+    trackStep("app.opened", userId);
     if (replacedSocketId && replacedSocketId !== socket.id) {
       evictReplacedSession(io, rt, userId, replacedSocketId, socket);
     }

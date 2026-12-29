@@ -84,3 +84,10 @@ test("JSON that a message quotes is not stored", async (t) => {
   });
   assert.doesNotMatch(JSON.stringify(row), /Hunter2|password/);
 });
+
+test("a parameter with a line break in it is stored nowhere, even where a line reads like a frame", async (t) => {
+  const typed = "The game froze\nat Ana Hoxha's table, ring 0691234567\n    at home (flat:3:4)";
+  const [row] = await groupsFrom(t, () => log.error({ err: new DrizzleQueryError("insert into t values ($1)", [typed], new Error("disk full")) }, "report failed"));
+  assert.doesNotMatch(JSON.stringify(row), /Hoxha|froze|069123|flat/);
+  assert.match(String(row!.location), /serverErrors\.test\.ts/);
+});

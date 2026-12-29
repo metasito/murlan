@@ -8,6 +8,7 @@ import { setErrorRecorder } from "../shared/logger.ts";
 import { telemetryTally, telemetryText } from "../shared/telemetryBatch.ts";
 import { normalizeForFingerprint } from "./clientErrors.ts";
 import { now } from "./clock.ts";
+import { parseUtcTimestamp } from "../store/pool.ts";
 
 /** Counted from the last time the error happened. */
 export const ERROR_GROUP_RETENTION_DAYS = 30;
@@ -65,7 +66,7 @@ const PERSONAL: [RegExp, string][] = [
   [/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, "<ip>"],
   [/(?:[0-9a-f]{0,4}:){3,7}[0-9a-f]{0,4}/gi, "<ip>"],
   // V8's JSON errors and Postgres' data errors quote the text they were given.
-  [/(?:\.\.\.)?"[^\n]*"(?:\.\.\.)? is not valid JSON/g, "<text> is not valid JSON"],
+  [/(?:\.\.\.)?"[\s\S]*?"(?:\.\.\.)? is not valid JSON/g, "<text> is not valid JSON"],
   [/: "[^\n]*"/g, ": <text>"],
 ];
 
@@ -124,8 +125,8 @@ export async function recentServerErrors(database: Database, limit: number): Pro
   `);
   return rows.map((r) => ({
     ...r,
-    firstSeen: new Date(r.firstSeen).toISOString(),
-    lastSeen: new Date(r.lastSeen).toISOString(),
+    firstSeen: new Date(parseUtcTimestamp(r.firstSeen)).toISOString(),
+    lastSeen: new Date(parseUtcTimestamp(r.lastSeen)).toISOString(),
   }));
 }
 

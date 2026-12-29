@@ -243,16 +243,16 @@ test("a tally that could not be written is added to and written later, none of i
   });
   const before = telemetryRowsDropped();
 
-  trackStep("lobby.entered", "tally-a");
-  trackStep("lobby.entered", "tally-a");
+  trackStep("app.opened", "tally-a");
+  trackStep("app.opened", "tally-a");
   await assert.doesNotReject(flushTelemetry());
   down = false;
-  trackStep("lobby.entered", "tally-b");
+  trackStep("app.opened", "tally-b");
   trackStep("room.joined", "tally-b");
   await flushTelemetry();
 
   const [, names, counts, players] = calls.at(-1)!.values;
-  assert.deepEqual([names, counts, players], [["lobby.entered", "room.joined"], [3, 1], [2, 1]]);
+  assert.deepEqual([names, counts, players], [["app.opened", "room.joined"], [3, 1], [2, 1]]);
   assert.equal(telemetryRowsDropped() - before, 0);
   const wrote = calls.length;
   await flushTelemetry();

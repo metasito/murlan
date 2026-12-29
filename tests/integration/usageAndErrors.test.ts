@@ -43,7 +43,7 @@ describe("what the server records about itself", { skip: hasDatabase() ? false :
     assert.deepEqual(await intent(clients[2]!.socket, "room:leave", {}), { ok: true });
 
     const three = { count: 3, players: 3 };
-    assert.deepEqual(await today("lobby.entered"), three);
+    assert.deepEqual(await today("app.opened"), three);
     assert.deepEqual(await today("room.joined"), three, "the host's own seat was not counted");
     await eventually(async () => (await today("game.abandoned")).count === 1, "the walkout to be counted");
     assert.deepEqual(await today("game.firstMoveMade"), three, "a later move counted again");

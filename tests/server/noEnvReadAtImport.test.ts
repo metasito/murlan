@@ -13,7 +13,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
  * pino's level and transport, fixed when the instance every module imports is
  * built. Named by line, so another read, even of the same variable, fails.
  */
-const KNOWN = ["LOG_PRETTY @ server/shared/logger.ts:97", "NODE_ENV @ server/shared/logger.ts:100", "NODE_ENV @ server/shared/logger.ts:108"];
+const KNOWN = ["LOG_PRETTY @ server/shared/logger.ts:108", "NODE_ENV @ server/shared/logger.ts:111", "NODE_ENV @ server/shared/logger.ts:119"];
 
 const reads = new Set<string>();
 const env = process.env;
