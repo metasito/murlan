@@ -21,13 +21,14 @@ export async function register(
   base: string,
   tag: string,
   timeoutMs = 10_000,
-  headers: Record<string, string> = {}
+  headers: Record<string, string> = {},
+  email = (name: string) => `${name}@example.test`
 ): Promise<{ cookie: string; username: string }> {
   const name = uniqueUsername(`${tag}_`);
   const res = await fetch(`${base}/api/auth/register`, {
     method: "POST",
     headers: { "content-type": "application/json", ...headers },
-    body: JSON.stringify({ username: name, password: PASSWORD, email: `${name}@example.test` }),
+    body: JSON.stringify({ username: name, password: PASSWORD, email: email(name) }),
     signal: AbortSignal.timeout(timeoutMs),
   });
   const text = await res.text();

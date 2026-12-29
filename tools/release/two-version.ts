@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { emitAck, waitFor } from "../../tests/soak/blackBox.ts";
-import { cleanUp, connectSeat, deal, play } from "./match.ts";
+import { cleanUp, connectSeat, deal, play, smokeMatch } from "./match.ts";
 
 const runtime = JSON.parse(readFileSync(path.join(import.meta.dirname, "../../deploy/runtime.json"), "utf8")) as {
   postgresImage: string;
@@ -40,7 +40,9 @@ try {
 
   await play([host, guest]);
   await cleanUp(candidate, [host, guest], headers);
-  console.log("two versions: the match continued on the candidate");
+  // The match above was created and dealt by the live server.
+  await smokeMatch(candidate, headers);
+  console.log("two versions: the match continued on the candidate, which also dealt its own");
 } catch (err) {
   console.error(compose("logs", "--tail", "100", "live", "candidate"));
   throw err;

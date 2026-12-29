@@ -29,6 +29,6 @@ ARG COMMIT_SHA
 ENV COMMIT_SHA=$COMMIT_SHA
 USER node
 EXPOSE 5000
-HEALTHCHECK --interval=30s --timeout=3s --start-period=30s CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.PORT || 5000}/health/live`).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+HEALTHCHECK --interval=30s --timeout=3s --start-period=30s CMD ["node", "scripts/health.mjs"]
 # Exec form: node is PID 1 and takes the host's SIGTERM itself.
 CMD ["node", "server_dist/index.mjs"]

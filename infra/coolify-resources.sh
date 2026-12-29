@@ -6,7 +6,7 @@
 #   COOLIFY_URL=http://100.x.y.z:8000 COOLIFY_TOKEN=... DOMAIN=play.example.com \
 #   IMAGE=ghcr.io/metasito/murlan TAG=... bash infra/coolify-resources.sh
 #
-# The token needs read:sensitive (to read the database URLs), write and deploy.
+# The token needs read, read:sensitive (to read the database URLs), write and deploy.
 set -euo pipefail
 
 : "${COOLIFY_URL:?}" "${COOLIFY_TOKEN:?}" "${DOMAIN:?}" "${IMAGE:?}" "${TAG:?}"
@@ -35,15 +35,18 @@ postgres=$(find_uuid /databases murlan-postgres)
 
 valkey=$(find_uuid /databases murlan-valkey)
 [ -n "$valkey" ] || valkey=$(api POST /databases/redis "$(jq --arg i "$kv_image" --arg c "maxmemory-policy $kv_policy" \
-  '. + {name:"murlan-valkey", image:$i, redis_conf:$c, instant_deploy:true}' <<<"$base")" | jq -r .uuid)
+  '. + {name:"murlan-valkey", image:$i, redis_conf:($c | @base64), instant_deploy:true}' <<<"$base")" | jq -r .uuid)
 
-# No published port, custom name or IP (each makes a deploy stop the old container first),
-# and no dashboard health check: the image's own HEALTHCHECK is used.
+# No published port, custom name or IP (each makes a deploy stop the old container first).
+# The health check must be on: with it off, Coolify calls a "Docker Image" app healthy at once
+# and stops the old container, whatever the image's HEALTHCHECK says.
 app=$(find_uuid /applications murlan)
 [ -n "$app" ] || app=$(api POST /applications/dockerimage "$(jq --arg i "$IMAGE" --arg t "$TAG" \
   --arg d "https://$DOMAIN" --argjson g "$grace" \
   '. + {name:"murlan", docker_registry_image_name:$i, docker_registry_image_tag:$t, ports_exposes:"5000",
-        domains:$d, is_force_https_enabled:false, health_check_enabled:false, stop_grace_period:$g,
+        domains:$d, is_force_https_enabled:false, stop_grace_period:$g,
+        health_check_enabled:true, health_check_type:"cmd", health_check_command:"node /app/scripts/health.mjs",
+        health_check_interval:5, health_check_timeout:3, health_check_retries:12, health_check_start_period:30,
         autogenerate_domain:false, instant_deploy:false}' <<<"$base")" | jq -r .uuid)
 
 internal_url() {

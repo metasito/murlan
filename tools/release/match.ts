@@ -25,17 +25,21 @@ export async function connectSeat(seat: Seat, base: string, headers: Record<stri
   seat.socket = socket;
 }
 
-async function openSeat(base: string, headers: Record<string, string>): Promise<Seat> {
-  const { cookie } = await register(base, "smoke", TIMEOUT_MS, headers);
+/** Resend's test sink: production mails a code on register, and a made-up address bounces. */
+const sink = (name: string) => `delivered+${name}@resend.dev`;
+
+async function openSeat(base: string, headers: Record<string, string>, made: Seat[]): Promise<Seat> {
+  const { cookie } = await register(base, "smoke", TIMEOUT_MS, headers, sink);
   const seat = { cookie, state: null } as unknown as Seat;
+  made.push(seat);
   await connectSeat(seat, base, headers);
   return seat;
 }
 
-/** A dealt two-player room, the host connected to `hostBase` and the guest to `guestBase`. */
-export async function deal(hostBase: string, guestBase: string, headers: Record<string, string> = {}) {
-  const host = await openSeat(hostBase, headers);
-  const guest = await openSeat(guestBase, headers);
+/** A dealt two-player room, the host connected to `hostBase` and the guest to `guestBase`. Every account made is added to `made`, for `cleanUp`. */
+export async function deal(hostBase: string, guestBase: string, headers: Record<string, string> = {}, made: Seat[] = []) {
+  const host = await openSeat(hostBase, headers, made);
+  const guest = await openSeat(guestBase, headers, made);
   const created = waitFor<WireRoomState>(host.socket, "room:state", TIMEOUT_MS);
   host.socket.emit("room:create" as never, { gameMode: "free_for_all", maxPlayers: 2 } as never);
   const room = need(await created, "room:create was not answered");
@@ -70,22 +74,33 @@ export async function play(seats: Seat[], moves = Infinity): Promise<void> {
 
 /** Closes the sockets and deletes the accounts this made. */
 export async function cleanUp(base: string, seats: Seat[], headers: Record<string, string> = {}): Promise<void> {
+  const failed: number[] = [];
   for (const seat of seats) {
-    seat.socket.close();
+    seat.socket?.close();
     const res = await fetch(`${base}/api/users/me`, {
       method: "DELETE",
       headers: { cookie: seat.cookie, ...headers },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!res.ok) throw new Error(`deleting a smoke account answered ${res.status}`);
+    if (!res.ok) failed.push(res.status);
+  }
+  if (failed.length) throw new Error(`deleting ${failed.length} smoke account(s) answered ${failed.join(", ")}`);
+}
+
+/** One round between two accounts on `base`, which are deleted however it ends. */
+export async function smokeMatch(base: string, headers: Record<string, string> = {}): Promise<void> {
+  const made: Seat[] = [];
+  try {
+    const { host, guest } = await deal(base, base, headers, made);
+    await play([host, guest]);
+  } finally {
+    await cleanUp(base, made, headers);
   }
 }
 
 if (isInvokedDirectly(process.argv[1], import.meta.url)) {
   const base = need(process.argv[2], "usage: match.ts <url>");
-  const { host, guest } = await deal(base, base);
-  await play([host, guest]);
-  await cleanUp(base, [host, guest]);
+  await smokeMatch(base);
   console.log("smoke match: a round played to its end");
   process.exit(0);
 }

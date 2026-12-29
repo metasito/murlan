@@ -10,6 +10,10 @@ on:
         description: "Commit SHA of the image to release (an older one rolls back); latest = newest main"
         type: string
         default: latest
+      skip_side_by_side:
+        description: "Skip running the live image beside this one (only when the live one is broken)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -109,7 +113,7 @@ jobs:
         run: git checkout --quiet "$REVISION"
       - uses: ./.github/actions/install
       - name: The live release and the candidate run side by side
-        if: steps.images.outputs.live-image != ''
+        if: steps.images.outputs.live-image != '' && !inputs.skip_side_by_side
         env:
           LIVE: ${{ steps.images.outputs.live-image }}
           DIGEST: ${{ steps.images.outputs.digest }}

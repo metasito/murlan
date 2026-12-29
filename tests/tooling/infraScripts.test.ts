@@ -2,8 +2,9 @@
 // from the backup image would be found on the server, during a setup or a restore.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
@@ -24,5 +25,36 @@ test("the backup image holds every file its scripts import", () => {
       assert.ok(dockerfile.includes(file), `${file} is not copied into the image`);
       assert.ok(allowed.includes(`!${file}`), `${file} is kept out of the build context`);
     }
+  }
+});
+
+test("a restore with no users is not promoted unless forced", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "restore-"));
+  try {
+    mkdirSync(path.join(dir, "scripts"));
+    writeFileSync(path.join(dir, "scripts", "restore-verify.mjs"), "");
+    writeFileSync(path.join(dir, "tombstones.jsonl"), "");
+    writeFileSync(path.join(dir, "rclone"), '#!/bin/sh\n[ "$1" != lsf ] || echo murlan-1.dump.enc\n', { mode: 0o755 });
+    writeFileSync(path.join(dir, "psql"), '#!/bin/sh\ncase "$*" in *count*) echo "$USERS" ;; *RENAME*) echo renamed >>log ;; esac\n', { mode: 0o755 });
+    const run = (users: string, ...args: string[]) => {
+      rmSync(path.join(dir, "log"), { force: true });
+      const { status } = spawnSync("sh", [path.join(root, "infra/backup/run.sh"), "restore", ...args], {
+        env: {
+          ...process.env,
+          PATH: `${dir}${path.delimiter}${process.env.PATH}`,
+          MURLAN_WORKDIR: dir,
+          MURLAN_LEDGER: path.join(dir, "tombstones.jsonl"),
+          BACKUP_BUCKET: "b",
+          DATABASE_URL: "postgres://u:p@h/murlan",
+          USERS: users,
+        },
+      });
+      return { ok: status === 0, promoted: existsSync(path.join(dir, "log")) };
+    };
+    assert.deepEqual(run("0", "--promote"), { ok: false, promoted: false });
+    assert.deepEqual(run("0", "--promote", "--force"), { ok: true, promoted: true });
+    assert.deepEqual(run("3", "--promote"), { ok: true, promoted: true });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

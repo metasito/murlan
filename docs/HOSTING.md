@@ -19,7 +19,7 @@ publishes bypass it.
 
 | Resource in Coolify | Settings that matter |
 | --- | --- |
-| App: "Docker Image" application | no published host port, no custom container name, no custom IP (each stops the old container first); dashboard health check off, so the image's own is used; stop grace at least `deploy/runtime.json`'s `sigtermGraceMs` |
+| App: "Docker Image" application | no published host port, no custom container name, no custom IP (each stops the old container first); health check on, type command, `node /app/scripts/health.mjs` (with it off Coolify stops the old container at once, whatever the image says); stop grace at least `deploy/runtime.json`'s `sigtermGraceMs` |
 | Postgres, image per `deploy/runtime.json` | not in Coolify's version list, so set the image field; from 18 the data directory is under `/var/lib/postgresql`: check the volume mounts there and survives a recreate |
 | Valkey, per `deploy/runtime.json` | `maxmemory-policy noeviction` |
 | cloudflared | the tunnel's only route is Traefik |
@@ -55,7 +55,9 @@ its tables over through Valkey. **Matches survive; connections still drop once**
 within about 10 s.
 
 **To roll back:** the same button with the previous release's commit (in the summary of an earlier Release run), under
-the same guards and the exceptions in `DEPLOY-RUNBOOK.md` § Rolling back.
+the same guards and the exceptions in `DEPLOY-RUNBOOK.md` § Rolling back. After a
+`GAME_SCHEMA_VERSION` bump the guard refuses: `OPERATIONS.md` § Roll back by hand. If the broken live
+image fails the side-by-side step, tick `skip_side_by_side`.
 
 The web app ships inside the server image, so a release updates it. Native apps do not.
 
@@ -67,7 +69,7 @@ want a second click). The workflow fails, naming the setting, while one is missi
 | Name | Kind | Value |
 | --- | --- | --- |
 | `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | secret | Tailscale OAuth client with the writable `auth_keys` scope and tag `tag:ci`; the tailnet's ACL lets `tag:ci` reach Coolify |
-| `COOLIFY_TOKEN` | secret | Coolify API token with `read`, `write` and `deploy` (and the API enabled in Coolify) |
+| `COOLIFY_TOKEN` | secret | Coolify API token with `read`, `write` and `deploy` only, not the setup token (and the API enabled in Coolify) |
 | `METRICS_TOKEN` | secret | the app's `METRICS_TOKEN` |
 | `COOLIFY_URL` | variable | Coolify on the tailnet, e.g. `http://<machine>:8000` |
 | `COOLIFY_APP_UUID` | variable | the application's UUID |

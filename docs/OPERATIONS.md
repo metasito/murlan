@@ -38,7 +38,7 @@ Keep every password and key in a password manager.
        `TS_AUTHKEY`) and Coolify. **Then do the four steps it prints.** Do not close port 22 until
        SSH over Tailscale has worked.
 4. [ ] In Coolify (`http://<tailscale-ip>:8000`): enable API access and create a token with
-       `read:sensitive`, `write` and `deploy`
+       `read`, `read:sensitive`, `write` and `deploy` (for step 6 only; delete it afterwards)
        ([how](https://coolify.io/docs/api/authorization)). Turn on notifications (e-mail or Telegram)
        for failed deploys, high disk usage and server unreachable.
 5. [ ] If the image is private: `docker login ghcr.io` on the VM as root, with a GitHub token that
@@ -85,7 +85,8 @@ Keep every password and key in a password manager.
         is useless without it ([Coolify's guide](https://coolify.io/docs/core/backup-and-recovery/instance-backup)).
 14. [ ] Point the uptime monitor at `https://<domain>/health/ready`, matching
         `"db":"connected","redis":"connected"`, not the status code.
-15. [ ] GitHub: add the secrets the release workflow in `.github/workflows/` names.
+15. [ ] GitHub: add the settings in `HOSTING.md` § Settings, once. Its `COOLIFY_TOKEN` is a second token,
+        without `read:sensitive`.
 16. [ ] Before the first store submission: name Cloudflare and Expo in `PRIVACY.md`, set
         `EXPO_PUBLIC_DOMAIN` in the EAS `preview` and `production` environments, and fill the
         `submit` placeholders in `eas.json`.
@@ -122,6 +123,8 @@ the released commit plus your fix:
 
 ```bash
 npx eas-cli@latest login                 # once
+# the fingerprint must match the installed build's, or no one gets the update:
+npx eas-cli@latest fingerprint:compare --build-id <production build id>
 npx eas-cli@latest update --channel preview --environment preview --message "what changed"
 # try it on a preview build, then:
 npx eas-cli@latest update --channel production --environment production --message "what changed"
@@ -136,7 +139,8 @@ First look: the uptime monitor, then Coolify's logs for the resource, `df -h`, a
 
 | What happened | Do |
 | --- | --- |
-| A release broke it | Release the previous digest (`HOSTING.md` § Releasing) |
+| A release broke it | Release the previous release's commit SHA (`HOSTING.md` § Releasing); refused after a schema bump: "Roll back by hand" below |
+| The live image blocks the rollback's side-by-side test | Run Release with `skip_side_by_side` ticked |
 | App down, nothing released | Restart it in Coolify; read its logs |
 | Database or Valkey down | Restart that resource; check disk space first |
 | Site unreachable, app healthy | Restart cloudflared; check the tunnel in Cloudflare |
@@ -146,14 +150,24 @@ First look: the uptime monitor, then Coolify's logs for the resource, `df -h`, a
 | Data deleted or corrupted | "Restore the database" below |
 | The server is gone | "The server is gone" below |
 
+### Database roles: not on this host yet
+
+Do not point `DATABASE_URL` at the least-privilege roles (`DEPLOY-RUNBOOK.md` § Database roles):
+migrations run when the app boots, and the release has no `db:migrate` step, so a release with a
+migration would fail to start. If you ever apply `deploy/db-roles.sql`, run it again after every
+restore: the restored database is a new one and has none of its ownership or grants.
+
 ### Restore the database
 
 Stop the app in Coolify, then on the VM:
 
 ```bash
+murlan-db list                    # the dumps, oldest first
 murlan-db restore                 # newest dump; or: murlan-db restore murlan-YYYYMMDD-HHMMSS.dump.enc
 murlan-db restore --promote       # same, then swaps it in; the old database is kept, renamed
 ```
+
+`--promote` refuses a dump with no users unless you add `--force`.
 
 Then start the app. Accounts deleted after the dump come back: put each in
 `/etc/murlan/tombstones.jsonl` first, one `{"userId":"<uuid>","deletedAt":"<ISO time>"}` per line.
@@ -166,5 +180,22 @@ database if it still answers.
 2. Restore Coolify from its backup with the saved `APP_KEY`
    ([guide](https://coolify.io/docs/core/backup-and-recovery/instance-restore)), then start Postgres,
    Valkey, cloudflared and the proxy from it. Without that backup, do steps 4–10 again.
-3. `install-backups.sh`, with the same `BACKUP_ENCRYPTION_KEY`.
-4. "Restore the database", then deploy the app. The tunnel reconnects with the same token.
+3. `bash murlan/infra/install-backups.sh --no-start`, with the same `BACKUP_ENCRYPTION_KEY`. Without
+   the flag it backs up the empty new database, which then is the newest dump.
+4. `murlan-db list`, pick the last dump taken **before** the old server died, and
+   `murlan-db restore <that-name> --promote` ("Restore the database" above).
+5. Deploy the app, then `bash murlan/infra/install-backups.sh` to start the backups. The tunnel
+   reconnects with the same token.
+
+### Roll back by hand
+
+The Release workflow refuses to go down a `GAME_SCHEMA_VERSION`. Matches the newer build saved are
+unreadable by the older one: they stay stored but frozen (`DEPLOY-RUNBOOK.md` § Rolling back says how
+to drain first, and how to count them). Prefer fixing forward. If you must:
+
+1. On the VM, the older image's digest:
+
+       docker buildx imagetools inspect ghcr.io/metasito/murlan:<commit> --format '{{json .Manifest}}' | jq -r .digest
+
+2. In Coolify, on the app, set the image tag to `sha256-<hex>` (the digest with `-` for `:`; a
+   commit tag would make the next Release run refuse), then Deploy.
