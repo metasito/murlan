@@ -134,6 +134,30 @@ export const PICTURES: Record<string, Design> = {
   },
 };
 
+const PAD_STAGE = { w: 2752, h: 2064 };
+const PAD_WORDS = { left: { at: [90, 470], w: 960, h: 1130, turn: -4 }, right: { at: [1720, 430], w: 940, h: 1130, turn: 4 } } as const;
+/** The art that stands beside the phone's foot, where the taller tablet's is. */
+const AT_PAD_FOOT: Record<string, readonly [number, number]> = { [render("bomb")]: [800, 1800] };
+
+/** The same moment on a 4:3 stage: a tablet, taller than the phone, with the art still over its head. */
+export function onPad(design: Design): Design {
+  const right = design.words === RIGHT;
+  const middle = right ? 890 : 1850;
+  const words = right ? PAD_WORDS.right : PAD_WORDS.left;
+  const phone = design.layers.find((layer) => layer.kind === "screen")!;
+  const moved = ([x, y]: readonly [number, number]) => [x - phone.at[0] + middle, y + 260] as const;
+  const clear: Clear = [[words.at[0] - 40, 400, words.at[0] + words.w + 60, 1680], [middle - 830, 160, middle + 830, 1990]];
+  const layers = design.layers.flatMap((layer): Layer[] => {
+    // A tablet's own controls are large enough to read, so nothing is lifted out of it.
+    if (layer.kind === "lift") return [];
+    if (layer.kind === "screen") return [{ ...layer, at: [middle, 1330], w: 1600, round: 0.045 }];
+    if (layer.kind === "art" && layer.file in AT_PAD_FOOT) return [{ ...layer, at: AT_PAD_FOOT[layer.file], h: layer.h * 1.3 }];
+    if (layer.kind === "pieces" && layer.clear) return [{ ...layer, at: moved(layer.at), clear }];
+    return [{ ...layer, at: moved(layer.at) }];
+  });
+  return { ...design, stage: PAD_STAGE, light: moved(design.light), words, layers };
+}
+
 const STORY = { w: 1080, h: 1920 };
 const SQUARE = { w: 1080, h: 1080 };
 type Shape = "story" | "square";

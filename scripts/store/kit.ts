@@ -43,9 +43,10 @@ export function siteFolderProblem(root: string, out: string): string | null {
 }
 
 /** Landscape pixels, per display class, and which languages need the class. */
-const PICTURES: Record<string, { w: number; h: number; langs: readonly string[] }> = {
-  large: { w: 2868, h: 1320, langs: ["en-US", "it", "sq"] },
-  medium: { w: 2622, h: 1206, langs: ["en-US", "it"] },
+const PICTURES: Record<string, { w: number; h: number; folder: string; langs: readonly string[] }> = {
+  large: { w: 2868, h: 1320, folder: "iphone", langs: ["en-US", "it", "sq"] },
+  medium: { w: 2622, h: 1206, folder: "iphone", langs: ["en-US", "it"] },
+  pad: { w: 2752, h: 2064, folder: "ipad", langs: ["en-US", "it"] },
 };
 const PICTURES_MAX = 10;
 
@@ -152,9 +153,9 @@ export function kitProblems(kit: string): string[] {
       for (const part of ["kicker", "title"] as const) if (!captions[name][lang]?.[part]) found.push(`captions.json has no ${lang} ${part} for ${name}`);
     }
   }
-  for (const [size, { w, h, langs }] of Object.entries(PICTURES)) {
+  for (const [size, { w, h, folder, langs }] of Object.entries(PICTURES)) {
     for (const lang of langs) {
-      const dir = `screenshots/${lang}/iphone`;
+      const dir = `screenshots/${lang}/${folder}`;
       const wanted = names.map((name) => `${size}-${name}.jpg`);
       const there = existsSync(path.join(kit, dir)) ? readdirSync(path.join(kit, dir)).filter((f) => f.startsWith(`${size}-`)) : [];
       for (const file of there.filter((f) => !wanted.includes(f))) found.push(`${dir}/${file} has no title in captions.json`);

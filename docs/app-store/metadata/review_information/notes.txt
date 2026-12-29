@@ -1,11 +1,11 @@
-Murlan Royale is a card game of the shedding family, for 2 to 4 players. The first to empty their hand wins. There is no real-money play, no betting, no virtual currency, no ads and no in-app purchases. The app is iPhone only and landscape only.
+Murlan Royale is a card game of the shedding family, for 2 to 4 players. The first to empty their hand wins. There is no real-money play, no betting, no virtual currency, no ads and no in-app purchases. The app runs on iPhone and iPad, in landscape only.
 
 WITHOUT AN ACCOUNT AND WITHOUT A NETWORK
 1. The first launch opens an interactive tutorial. Play it, or tap "Skip".
 2. On the home screen the "Bots" card is in front. Tap the yellow button.
 3. Choose 2, 3, 4 or 2v2 players, then tap "Start match".
 4. When it is your turn, tap one or more cards to raise them, then "Play", or tap "Pass".
-5. "Pass and play" on the home screen is for several people on one phone, also with no network.
+5. "Pass and play" on the home screen is for several people on one device, also with no network.
 "Rules" at the foot of the home screen holds the rules, the FAQ and the tutorial again.
 
 WITH THE DEMO ACCOUNT (online play)

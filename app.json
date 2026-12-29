@@ -12,13 +12,16 @@
     "runtimeVersion": { "policy": "fingerprint" },
     "updates": { "url": "https://u.expo.dev/ff2d6d27-8f50-4048-8f19-32c6bceb52d2" },
     "ios": {
-      "supportsTablet": false,
+      "supportsTablet": true,
+      "requireFullScreen": true,
       "bundleIdentifier": "com.metasito.murlan",
       "config": {
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true,
+        "UIStatusBarHidden": true,
+        "UIViewControllerBasedStatusBarAppearance": false,
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": false,
           "NSAllowsLocalNetworking": true

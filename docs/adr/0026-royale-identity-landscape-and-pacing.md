@@ -1,6 +1,6 @@
 # 0026. Murlan Royale's identity, landscape, tablet scope and bot pacing
 
-**Status:** Accepted
+**Status:** Accepted; decision 3 superseded by ADR-0034
 **Date:** 2026-12-27
 
 ## Context

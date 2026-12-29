@@ -41,6 +41,7 @@ describe("the App Store kit's check", () => {
     put("screenshots/captions.json", JSON.stringify({ "1-table": Object.fromEntries(["en-US", "it", "sq"].map((lang) => [lang, { kicker: "One", title: "Two\nthree" }])) }));
     for (const lang of ["en-US", "it", "sq"]) put(`screenshots/${lang}/iphone/large-1-table.jpg`, jpeg(2868, 1320));
     for (const lang of ["en-US", "it"]) put(`screenshots/${lang}/iphone/medium-1-table.jpg`, jpeg(2622, 1206));
+    for (const lang of ["en-US", "it"]) put(`screenshots/${lang}/ipad/pad-1-table.jpg`, jpeg(2752, 2064));
   });
   const put = (file: string, what: string | Buffer) => {
     mkdirSync(path.dirname(path.join(kit, file)), { recursive: true });
@@ -66,6 +67,7 @@ describe("the App Store kit's check", () => {
     ["release notes for a first version", "metadata/it/release_notes.txt", "Ciao", /takes no "What's New"/],
     ["a demo password in a public repository", "metadata/review_information/demo_password.txt", "x", /demo_password\.txt is private/],
     ["a missing picture", "screenshots/it/iphone/medium-1-table.jpg", null, /medium-1-table\.jpg is missing/],
+    ["a missing iPad picture", "screenshots/it/ipad/pad-1-table.jpg", null, /ipad\/pad-1-table\.jpg is missing/],
     ["a picture of the wrong size", "screenshots/it/iphone/large-1-table.jpg", jpeg(1320, 2868), /is 1320 x 2868, not 2868 x 1320/],
     ["a picture that is not one", "screenshots/it/iphone/large-1-table.jpg", "text", /neither a JPEG nor a PNG/],
     ["a picture with alpha", "screenshots/it/iphone/large-1-table.jpg", png(2868, 1320, 6), /has an alpha channel/],
