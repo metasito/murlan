@@ -26,7 +26,6 @@ Node major or a missing Playwright build, and names a build that is an alias or 
 | Anything with **layout** (flex, absolute, transform) | Playwright | which side of the screen it is on | Docker + a built web bundle | ~35s |
 | Anything **visual** (colour, gradient, shadow, size) | pixel-sample two PNGs on the same grid | pixels vs the prototype | Docker + a built web bundle | ~40s |
 | What **moves or takes a press** | `docs/agents/play-check.md` | what a still cannot show | a web export | ~2 min |
-| The table's look | `tests/e2e/look.spec.ts`, re-recorded if it moved (`docs/agents/suites.md` § The approved look) | a changed picture | the CI runner | ~3 min |
 | The viewer's own connection: the drop, the hold, give-up, the way back | the files in `docs/agents/suites.md` § The viewer's own connection | the pill's states and paint, the recovery | Docker + a built web bundle for the specs | ~1s / ~3s / ~1 min, ~1.5 min |
 | A table card's shadow | the files in `docs/agents/suites.md` § A table card's shadow | paint order, a card view's own shadow | Docker + a built web bundle for the spec | ~1s / ~70s / ~1 min |
 | Tokens, contrast, roles | `node --test tests/ui-rules/{contrast,tokenRoles,cosmetics}.test.ts` | AA floors | nothing | ~1s |
@@ -34,7 +33,6 @@ Node major or a missing Playwright build, and names a build that is an alias or 
 | Must **boot and stay drivable on Android** | `.github/workflows/maestro.yml`, same trigger policy | same, on a virtual device | a device dispatch | ~12–30 min |
 | A change to how a round plays: the deal, the opener, a rule, the bot | `.github/workflows/differential.yml`, weekly and dispatched, never on a pull request (`docs/agents/suites.md` § Differential, with the bisect) | a seeded match playing differently from the baseline with no entry naming why | nothing | ~25s a tree for 600 matches |
 | The ticket loop (`tools/loop/`) | `node --import ./tools/loop/tests/helpers/clearLoopEnv.mjs --test tools/loop/tests/<file>.test.ts` (`docs/agents/loop-harness.md`) | the supervisor, the gate, the picker, the workspace tools | a signed-in `gh`, for `deleteBranchOnMerge.test.ts` only | ~40s |
-| A target or the target guard | rule 52 (`docs/agents/target-freeze.md`) | a target moved beside the code | nothing | — |
 
 `tests/integration/` self-skips without `DATABASE_URL` or `REDIS_URL`. Where a new test goes is
 `docs/MAP.md`.

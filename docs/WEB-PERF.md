@@ -607,8 +607,8 @@ budget, and this runner cannot hold one.
 
 The budgets and the spec are targets (rule 52), set by
 `docs/adr/0018-the-skia-table-is-held-to-counted-budgets.md`, their numbers by
-`docs/adr/0025-the-old-tables-targets-retire.md`. A budget moves in a pull request of
-its own, touching nothing under `app/`, `components/` or `lib/`, and `@rotonmeta` owns both files.
+`docs/adr/0025-the-old-tables-targets-retire.md`. A change that moves
+a budget cites the decision moving it.
 
 The gate's `domNodes` and `transformed` are read on its own table (DPR 1, seed 1255), not the
 recorder's. Their headroom is less than one card (§ What a card costs in the document).

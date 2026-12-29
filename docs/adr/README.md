@@ -28,7 +28,7 @@ An ADR is history and is never rewritten. A decision that no longer holds gets
 | [0019](0019-the-ruleset-stays-under-its-line-cap.md) | The ruleset stays under its line cap | Accepted | `RULES.md` keeps its line cap; a rule that does not fit merges or retires another in review. |
 | [0020](0020-the-table-at-rest-plays-precomputed-tracks.md) | The table at rest plays precomputed tracks | Superseded by 0024 | Motion baked per settle. |
 | [0021](0021-suits-in-text-fall-back-to-the-system-symbol-face.md) | Suits and a few marks in text fall back to the system symbol face | Accepted | Card art is vector; suits in copy use the platform symbol face. |
-| [0022](0022-the-approved-look-is-pictures-of-the-game.md) | The approved look is pictures of the game, not a mockup | Accepted | `tests/e2e/look.spec.ts` compares the game with committed pictures; the change that moves one re-records it for the owner to approve. |
+| [0022](0022-the-approved-look-is-pictures-of-the-game.md) | The approved look is pictures of the game, not a mockup | Superseded by 0031 | The game was compared with committed pictures of itself. |
 | [0023](0023-the-server-tells-a-rejoin-run-its-grace.md) | The server tells a rejoin run its grace, not its deadline | Accepted | `game:rejoin_failed` carries `graceMs`, a duration the client counts from its first ask. |
 | [0024](0024-the-table-surface.md) | The table is a still picture | Accepted | Effects idle at rest. |
 | [0025](0025-the-old-tables-targets-retire.md) | The old table's targets retire | Accepted | Rest, cost, light and contrast hold on any table. |
@@ -36,6 +36,7 @@ An ADR is history and is never rewritten. A decision that no longer holds gets
 | [0028](0028-boot-ddl-single-baseline.md) | Boot DDL applies one baseline, with no schema history | Accepted | `shared/schema.ts` is the whole schema; boot applies only what the catalog shows missing; versioned migrations land before the first non-additive change against live data. |
 | [0029](0029-gain-staging-taper-track-trims-and-a-master.md) | Gain staging is a squared taper, per-track trims and a -3 dB master | Accepted | Stored volume is a slider position, gain its square; deck trims level the loops' 4.5 LU; buses sum through a -3 dB master, no limiter. |
 | [0030](0030-a-service-worker-keeps-one-build.md) | A service worker keeps one build | Accepted | Pages stay the server's; one opens offline. |
+| [0031](0031-no-picture-of-the-game-gates-a-change.md) | No picture of the game gates a change | Accepted | The committed-picture specs are gone; layout, contrast and hand specs stay, and `ui-review` reads a change of look. |
 
 Number 0027 is reserved by work not yet in this tree (Skia): never reuse it, nor cite it before its
 record lands. A new record takes the next number after the highest.

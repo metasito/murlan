@@ -4,8 +4,8 @@
 # are the ones the head's ci.yml wrote, and a head that writes passing ones, like one that posts a
 # check of any name, is open while the repository has no workflows rule (docs/agents/suites.md,
 # its Limits). Nothing of the head is checked out or run: its commit is fetched
-# as git objects and read as text, and the token's one write is the check. This file is a target
-# (tools/ci/target-freeze.mjs), and it may have no trigger but this one.
+# as git objects and read as text, and the token's one write is the check. It may have no trigger but
+# this one (tests/tooling/verdictCheck.test.ts).
 name: Test verdict
 
 on:

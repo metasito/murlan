@@ -186,8 +186,8 @@ describe("every tracked source file under a code directory runs the app suites",
   });
 });
 
-describe("the target freeze's own test is in the suite no change can skip", () => {
-  const TEST = "tests/tooling/targetFreeze.test.ts";
+describe("the verdict's own test is in the suite no change can skip", () => {
+  const TEST = "tests/tooling/testVerdict.test.ts";
   test("npm test lists it, and verify runs on a change of any single path, prose included", () => {
     assert.ok(tracked.includes(TEST));
     assert.ok(SUITES.find((s) => s.name === "npm test")!.lists(TEST));

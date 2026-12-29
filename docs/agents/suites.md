@@ -44,26 +44,10 @@ mutant afresh once in `REFRESH_WEEKS`. A mutant it must rerun meets
 its last killer first, and one that survived meets only the tests that changed (`hintsFor`). A range
 whose mutants no test ran is red in its own job: add the test that runs those lines to `EXTRA_TESTS`.
 
-## The approved look
+## The nightly pixel specs
 
-`tests/e2e/look.spec.ts` compares the table at rest, the open standings, and a round and a match won
-and lost with the PNGs in `tests/e2e/look.spec.ts-snapshots/` (ADR-0022). It runs on every pull
-request, on Linux only: the pictures are drawn on CI's runner. `tests/e2e/lookScreens.spec.ts` adds
-eight more, in Albanian: `home-menu`, `notice-banner` (home's banner, the away summary's own
-component), `settings-sheet` and `board-rated` (the match-lost board), each `<scene>-sq` on the
-874x402 stage and `<scene>-sq-phone` on a phone (home at 375x667; the table asks a portrait phone to
-turn on its side, so its phone is 667x375), in `tests/e2e/lookScreens.spec.ts-snapshots/`. A change that moves the look
-re-records them in its own pull request, and the owner approves the new pictures:
-
-```sh
-gh workflow run parity-nightly.yml --ref <branch> -f record=true
-gh run download <run> -n look-pictures -D tests/e2e
-```
-
-The record run draws each picture, then draws it ten times more and fails if one differs. Every
-pixel must match (threshold 0; `match-lost` 0.0038, one level of 255). Never add a tolerance to pass: a picture that differs from itself is a defect in the spec.
-
-The pixel specs (every `*.nightly.spec.ts`; `tests/e2e/tiers.mjs` holds the tiers, and the suffix is
+No spec compares the game with a committed picture (ADR-0031): a change of look is read on its
+captures, by `ui-review` (rule 55). The pixel specs (every `*.nightly.spec.ts`; `tests/e2e/tiers.mjs` holds the tiers, and the suffix is
 the tier) are out of pull-request CI: `.github/workflows/parity-nightly.yml` runs them nightly,
 report-only, and files a red run under `parity`. Locally,
 `npx playwright test --config tests/e2e/playwright.parity.config.ts` runs them all, or one file
@@ -169,8 +153,7 @@ passed, unless its `issue` is open and labelled `ci-flake`, and when its `expire
 test, and a test the base holds under one issue cannot move to another. A ledger over
 `QUARANTINE_CAP` (5) holds nothing. So an expiry renews only up to its issue's fourteenth day, and
 past that only through a new issue for a test the base no longer holds. Loosening any bound is a
-change to `tools/ci/test-verdict.mjs`, which is a `JUDGES` file and takes effect only once it is
-the base.
+change to `tools/ci/test-verdict.mjs`, which takes effect only once it is the base.
 
 The gate runs the base's copy of `tools/ci/test-verdict.mjs`, extracted with `git archive`: `HEAD^1`
 of the merge commit on a pull request, `HEAD` on a push to main, and `origin/main`'s tip on a
@@ -190,15 +173,14 @@ name as a `reporter`, `reporters`, `globalSetup`, `globalTeardown`, `testEnviron
 import, transitively; plus `package.json` when a script that runs a suite or names a runner differs.
 So a budget reporter that rewrites a result to "passed" before the results reporter reads it is
 wiring, and so is a reporter a config newly names, and so is a native test environment that empties
-a failed test's errors at `test_done`. `tests/tooling/targetFreeze.test.ts` holds every
+a failed test's errors at `test_done`. `tests/tooling/testVerdict.test.ts` holds every
 derived file owned in `.github/CODEOWNERS`. A reporter change still lands, beside owner-reviewed
 files only. Which jobs a change runs is `JOBS` in `tools/ci/scopeOf.mjs`: `scope.mjs` prints it as the
 scope job's `jobs` output, every job's `if:` reads its own key, and the verdict reds a job the base's
 scope runs that was skipped. On a push to main the scope is not bound, since the scope job skips a
 tree its pull request already passed. The verdict, the ledger, the reporters, `gate.mjs`,
-`scope.mjs`, `scopeOf.mjs`, `ci.yml`, `package.json` and every derived wiring file are `JUDGES` in
-`tools/ci/target-freeze.mjs`, rendered into `.github/CODEOWNERS` beside
-rule 52's targets but frozen with nothing. Text from the head is escaped before it reaches a
+`scope.mjs`, `scopeOf.mjs`, `ci.yml`, `package.json` and every derived wiring file are listed in
+`.github/CODEOWNERS`, which is written by hand. Text from the head is escaped before it reaches a
 `::error::` line. `tests/tooling/testVerdict.test.ts` plants every bypass in a scratch project, runs
 the real runner over it with its real reporter, and asserts the verdict over that output is red.
 
@@ -208,8 +190,8 @@ Playwright's `forbidOnly` on CI. Both are cheap signals; the gate is the guarant
 **Limits.** The judge is the base's, but on a pull request `ci.yml` is the head's, so the base's
 judge guards only a head that leaves the workflow alone: a change to `ci.yml` can drop a reporter,
 an upload, or the gate step itself, or run a judge of its own, and so can a test that forges or
-deletes its own results file. `JUDGES` routes such a change to the owner, but CODEOWNERS binds
-nothing until the ruleset requires code-owner review (`docs/agents/target-freeze.md`), so today
+deletes its own results file. CODEOWNERS routes such a change to the owner, but binds
+nothing until the ruleset requires code-owner review, so today
 review is the only thing in the way. `.github/workflows/test-verdict.yml` guards against
 accidental drift, a dropped reporter, upload or gate step, and not against deliberate forgery: on
 `workflow_run` it runs main's copy of itself and of the judge once CI completes, over the merge

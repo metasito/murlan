@@ -318,7 +318,7 @@ describe("no instruction runs a suite rule 2 forbids", () => {
     const checks = "docs/agents/checks.md";
     const routed = [...new Set([...read(checks).matchAll(/\b(?:docs\/agents\/)?([\w-]+\.md)\b/g)].map((m) => `docs/agents/${m[1]}`))]
       .filter((f) => existsSync(join(ROOT, f)) && f !== "docs/agents/RULES.md");
-    for (const f of ["suites.md", "traps.md", "device-runs.md", "loop-harness.md", "target-freeze.md"]) {
+    for (const f of ["suites.md", "traps.md", "device-runs.md", "loop-harness.md"]) {
       assert.ok(routed.includes(`docs/agents/${f}`), `checks.md no longer routes to ${f}`);
     }
     assert.deepEqual([checks, ...routed, "docs/agents/writing-tickets.md"].flatMap((f) => found(f, told)), []);

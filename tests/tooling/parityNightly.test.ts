@@ -25,7 +25,7 @@ test("the menus are looked at in every language and window each night, and red w
   assert.ok(step, `no step sets ${EVERY_WINDOW}`);
   assert.equal(others.length, 0);
   for (const locale of LOCALES) assert.deepEqual(windowsOf(locale, step.env), LYING, locale);
-  assert.equal(step.if, "${{ !cancelled() && !inputs.record }}", "it runs after a red pixel run too");
+  assert.equal(step.if, "${{ !cancelled() }}", "it runs after a red pixel run too");
   assert.equal(step["continue-on-error"], undefined);
   assert.match(step.run!, /^npx playwright test --config tests\/e2e\/playwright\.config\.ts [^|;&]*\bmenuFit menuHeight menuSweep$/);
 });

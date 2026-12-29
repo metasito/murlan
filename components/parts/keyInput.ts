@@ -9,7 +9,7 @@ import { Colors, Radius } from "@/lib/theme";
 
 const RING_W = 2;
 const HOVER_BRIGHTNESS = 1.12;
-/** The approved pictures of the table are taken with the mouse resting on these. */
+/** Unlit under a resting mouse, as the table's approved look was drawn (ADR-0022). */
 const RESTED_ON = [`${byTestId("control-rail-layer")} *`, byTestId("score-pill")];
 const KEY = `[${CHANNELS.key}]:not([aria-disabled="true"])${RESTED_ON.map((resting) => `:not(${resting})`).join("")}`;
 
