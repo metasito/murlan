@@ -17,9 +17,12 @@ kv_policy=$(jq -r .keyValue.maxmemoryPolicy "$runtime")
 grace=$(jq -r '.sigtermGraceMs / 1000 | ceil + 3' "$runtime")
 
 api() { # method path [json]
-  curl --fail-with-body -sS -X "$1" "$COOLIFY_URL/api/v1$2" \
+  local out
+  # Callers capture stdout, so Coolify's reason for a refusal has to go to stderr.
+  out=$(curl --fail-with-body -sS -X "$1" "$COOLIFY_URL/api/v1$2" \
     -H "Authorization: Bearer $COOLIFY_TOKEN" -H "Accept: application/json" \
-    -H "Content-Type: application/json" ${3:+--data "$3"}
+    -H "Content-Type: application/json" ${3:+--data "$3"}) || { echo "$1 $2: $out" >&2; return 1; }
+  printf '%s\n' "$out"
 }
 # uuid of the item named $2 in the list at $1, or nothing.
 find_uuid() { api GET "$1" | jq -r --arg n "$2" '[.[] | select(.name == $n) | .uuid][0] // empty'; }
@@ -29,9 +32,17 @@ project=$(find_uuid /projects murlan)
 [ -n "$project" ] || project=$(api POST /projects '{"name":"murlan"}' | jq -r .uuid)
 base=$(jq -n --arg s "$server" --arg p "$project" '{server_uuid:$s, project_uuid:$p, environment_name:"production"}')
 
+# Coolify refuses tag@digest, and picks the data directory from the tag when it creates the
+# database: create by tag, then pin the digest, then start.
+pg_tagged=${pg_image%@*}
 postgres=$(find_uuid /databases murlan-postgres)
-[ -n "$postgres" ] || postgres=$(api POST /databases/postgresql "$(jq --arg i "$pg_image" \
-  '. + {name:"murlan-postgres", image:$i, postgres_db:"murlan", instant_deploy:true}' <<<"$base")" | jq -r .uuid)
+[ -n "$postgres" ] || postgres=$(api POST /databases/postgresql "$(jq --arg i "$pg_tagged" \
+  '. + {name:"murlan-postgres", image:$i, postgres_db:"murlan", instant_deploy:false}' <<<"$base")" | jq -r .uuid)
+# Still on the bare tag: new, or a run that stopped here.
+if [ "$(api GET "/databases/$postgres" | jq -r .image)" = "$pg_tagged" ]; then
+  api PATCH "/databases/$postgres" "$(jq -n --arg i "${pg_tagged%:*}@${pg_image#*@}" '{image:$i}')" >/dev/null
+  api POST "/databases/$postgres/start" >/dev/null
+fi
 
 valkey=$(find_uuid /databases murlan-valkey)
 [ -n "$valkey" ] || valkey=$(api POST /databases/redis "$(jq --arg i "$kv_image" --arg c "maxmemory-policy $kv_policy" \
