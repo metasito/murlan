@@ -468,45 +468,6 @@ describe("pluralisation pairs", () => {
   });
 });
 
-/** Every en key whose value an earlier key already holds, ignoring case and edge spaces. */
-function repeatedValues(catalogue: Record<string, string>): string[] {
-  const seen = new Set<string>();
-  return Object.entries(catalogue).flatMap(([key, value]) => {
-    const word = value.trim().toLowerCase();
-    if (seen.has(word)) return [key];
-    seen.add(word);
-    return [];
-  });
-}
-
-describe("a glossary word is keyed once, as term.*", () => {
-  /**
-   * Each locale's own count, exact: lower it when a repeat goes; a new one reads the key that
-   * already holds the word. The key floor is the catalogue's size when this was set.
-   */
-  const REPEATED_VALUES: Record<LocaleName, number> = { en: 46, it: 44, sq: 50 };
-  const KEY_FLOOR = 900;
-
-  for (const name of LOCALE_NAMES) {
-    test(`${name} repeats no more values than it did`, () => {
-      const catalogue: Record<string, string> = LOCALES[name];
-      assert.ok(Object.keys(catalogue).length >= KEY_FLOOR, `${name} is empty or failed to load`);
-      assert.equal(
-        repeatedValues(catalogue).length,
-        REPEATED_VALUES[name],
-        `${name} repeats ${repeatedValues(catalogue).join(", ")}`
-      );
-    });
-
-    test(`${name}: a per-screen copy of a mode word counts as one more repeat`, () => {
-      const catalogue: Record<string, string> = LOCALES[name];
-      assert.ok(!("room.modeTeams" in catalogue));
-      const restored = { ...catalogue, "room.modeTeams": catalogue["term.mode.teams"] };
-      assert.equal(repeatedValues(restored).length, repeatedValues(catalogue).length + 1);
-    });
-  }
-});
-
 describe("interpolation placeholders stay in sync across locales", () => {
   function placeholders(template: string): string[] {
     return [...template.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort();

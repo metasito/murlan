@@ -632,7 +632,7 @@ describe("what the pass asks git and the tracker for", () => {
         return "";
       }, tracker);
       assert.ok(timeouts.every((t) => typeof t === "number" && t > 0));
-      assert.deepEqual(calls, [["git", "-C", "w", "push", "--quiet", "-u", "origin", "agent/42-x"]]);
+      assert.deepEqual(calls, [["git", "-C", "w", "push", "--no-verify", "--quiet", "-u", "origin", "agent/42-x"]]);
       if (open.length) {
         assert.deepEqual([created, url], [[], "https://github.com/metasito/murlan/pull/7"]);
         continue;

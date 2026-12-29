@@ -1,4 +1,4 @@
-// What soak.yml plays on a given night: seeds of its own, and nothing on a commit it has already passed.
+// When soak.yml plays, and what: seeds of that night's own.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -6,52 +6,14 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadWorkflow, stepIn } from "../helpers/workflow.ts";
-import { unchangedSinceGreen } from "../../tools/ci/unchanged-since-green.mjs";
 
-const HOUR = 60 * 60 * 1000;
-const START = Date.parse("2026-12-01T03:23:00Z");
-const run = (at: number, conclusion: string | undefined, sha = "a") => ({ sha, createdAt: new Date(at).toISOString(), conclusion: () => conclusion });
-
-test("a night is excused only by a pass of the same commit", () => {
-  const now = START + 24 * HOUR;
-  const table: [string, ReturnType<typeof run>[], boolean][] = [
-    ["passed", [run(START, "success")], true],
-    ["another commit passed", [run(START, "success", "b")], false],
-    ["failed", [run(START, "failure"), run(START - 24 * HOUR, "success")], false],
-    ["cancelled", [run(START, "cancelled"), run(START - 24 * HOUR, "success")], false],
-    ["the job is gone or renamed", [run(START, undefined)], false],
-    ["no run at all", [], false],
-    ["skipped over a pass", [run(START, "skipped"), run(START - 24 * HOUR, "success")], true],
-    ["skipped over a failure", [run(START, "skipped"), run(START - 24 * HOUR, "failure")], false],
-  ];
-  for (const [name, runs, excused] of table) assert.equal(unchangedSinceGreen(runs, "a", now), excused, name);
-});
-
-test("on a commit that never changes it still plays within every week, however late GitHub starts a night", () => {
-  for (const lateness of [() => 0, () => 20 * HOUR, (night: number) => (night % 2 ? 20 * HOUR : 0), (night: number) => (night % 6 ? 0 : 20 * HOUR)]) {
-    const runs: ReturnType<typeof run>[] = [];
-    const played: number[] = [];
-    for (let night = 0; night < 60; night++) {
-      const now = START + night * 24 * HOUR + lateness(night);
-      const excused = unchangedSinceGreen(runs, "a", now);
-      if (!excused) played.push(now);
-      runs.unshift(run(now, excused ? "skipped" : "success"));
-    }
-    assert.ok(played.length >= 9 && played.length <= 13, `played ${played.length} of 60 nights`);
-    for (const [i, at] of played.entries()) if (i > 0) assert.ok(at - played[i - 1] <= 7 * 24 * HOUR, `silent for ${(at - played[i - 1]) / HOUR / 24} days`);
+test("both soaks play every week, whatever the last run found", () => {
+  const { on, jobs } = loadWorkflow("soak.yml") as { on: { schedule: { cron: string }[] }; jobs: ReturnType<typeof loadWorkflow>["jobs"] };
+  assert.match(on.schedule[0].cron, / \* \* [0-6]$/, "not weekly");
+  for (const name of ["soak", "offline-match-soak"]) {
+    assert.equal(jobs[name].if, undefined);
+    assert.equal(jobs[name].needs, undefined);
   }
-});
-
-test("soak.yml asks about the job it would skip, and plays unless the answer is a plain yes", () => {
-  const { jobs } = loadWorkflow("soak.yml");
-  const asked = /unchanged-since-green\.mjs soak\.yml "([^"]+)"/.exec(jobs.unchanged.steps?.map((s) => s.run ?? "").join("\n") ?? "")?.[1];
-  assert.equal(asked, jobs.soak.name);
-  assert.equal(jobs.unchanged.if, "github.event_name == 'schedule'", "a run someone asked for must play");
-  assert.equal(jobs.unchanged.permissions?.actions, "read");
-  assert.equal(jobs.soak.needs, "unchanged");
-  assert.equal(jobs.soak.if, "${{ !cancelled() && needs.unchanged.outputs.unchanged != 'true' }}");
-  assert.equal(jobs["offline-match-soak"].if, undefined);
-  assert.equal(jobs["offline-match-soak"].needs, undefined);
 });
 
 test("each night plays three seeds no other night plays, or the ones it was given, and a failure names them", () => {

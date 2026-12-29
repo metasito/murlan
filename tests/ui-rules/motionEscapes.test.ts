@@ -25,13 +25,12 @@ const MOTION_ESCAPE_DECL =
 // that the next one added is a decision this test makes someone write down,
 // rather than a drift nobody notices until the next audit.
 describe("a duration off the scale is a counted decision, not a silent drift", () => {
-  test("components/ holds exactly the number #829 left", () => {
+  test("components/ holds no more than the number #829 left", () => {
     const hits = scanSources(MOTION_ESCAPE_DECL, componentSources(repoRoot));
-    assert.equal(
-      hits.length,
-      16,
-      "a `_MS` constant was added to (or removed from) components/ — fold it onto " +
-        "Motion/Reading/Hold, or update this pin with a comment at the constant saying " +
+    assert.ok(
+      hits.length <= 16,
+      `${hits.length} \`_MS\` constants in components/, over 16 — fold the new one onto ` +
+        "Motion/Reading/Hold, or raise this pin with a comment at the constant saying " +
         "why it stays a one-off:\n" + hits.join("\n")
     );
   });

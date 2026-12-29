@@ -37,8 +37,8 @@ to CI is rules 1–3 in `docs/agents/RULES.md`.
 ## Mutation
 
 `npx stryker run --mutate <file>` (`stryker.config.mjs`) finds a mutant of `lib/game/` or
-`server/game/` no node test notices; never a gate. `.github/workflows/mutation.yml` runs every
-file weekly, cut into line ranges spread over `SHARDS` jobs (`tools/ci/mutation.mjs`), and
+`server/game/` no node test notices; never a gate. `.github/workflows/mutation.yml`, started by
+hand (`gh workflow run mutation.yml`), runs every file, cut into line ranges spread over `SHARDS` jobs (`tools/ci/mutation.mjs`), and
 files the survivors under `mutation`. A run starts from the last one's results and measures every
 mutant afresh once in `REFRESH_WEEKS`. A mutant it must rerun meets
 its last killer first, and one that survived meets only the tests that changed (`hintsFor`). A range
