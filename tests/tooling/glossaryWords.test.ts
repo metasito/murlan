@@ -11,6 +11,8 @@ const read = (file: string) => readFileSync(path.join(repoRoot, file), "utf8");
 
 // Third-party text checked in as it was received: the design prototypes, the vendored skills, the lockfile.
 const VENDORED = ["tests/e2e/fixtures/", "package-lock.json"];
+// Italian and Albanian prose, as in locales/: the retired words are ordinary words there.
+const TRANSLATED = /^(?:locales|docs\/app-store\/(?:sq|site\/(?:it|sq)|metadata\/it))\//;
 const CODE = /\.(?:[cm]?[jt]sx?)$/;
 
 const AVOID_LINE = /^_Avoid_:\s*(.*)$/;
@@ -120,7 +122,7 @@ describe("a word CONTEXT.md retires stays retired", () => {
     const locales = localeText();
     const files = execFileSync("git", ["ls-files", "-z"], { cwd: repoRoot, encoding: "utf8" })
       .split("\0")
-      .filter((f) => f && !f.startsWith("locales/") && !VENDORED.some((v) => f.startsWith(v)))
+      .filter((f) => f && !TRANSLATED.test(f) && !VENDORED.some((v) => f.startsWith(v)))
       .filter((f) => existsSync(path.join(repoRoot, f)));
     assert.ok(files.length > 100, "git ls-files listed almost nothing");
     const hits = files.flatMap((file) => {

@@ -457,7 +457,8 @@ the commit. `npm ci --omit=dev` also brings the Expo packages, about 1.6 GB.
   The terms of use are at `https://$PUBLIC_HOST/terms`.
 - **Account-deletion URL** (Google Play's Data safety form): `https://$PUBLIC_HOST`, the web build
   of the app. A player signs in there and deletes the account from Settings → "Delete account".
-- The questionnaire answers and listing copy are `docs/STORE-LISTING.md`.
+- The questionnaire answers are `docs/STORE-LISTING.md`; the App Store texts, pictures and steps are
+  `docs/app-store/README.md`. A change to `docs/PRIVACY.md` or `docs/TERMS.md` also goes to the public site it describes.
 
 ## Key-value store memory
 

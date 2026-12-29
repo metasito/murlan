@@ -49,6 +49,10 @@ row is the condition that should send you to that file, not just its subject.
 | [`BETA-PLAYTEST.md`](BETA-PLAYTEST.md) | You're running the beta playtest script with real devices and real people. |
 | [`PRIVACY.md`](PRIVACY.md) | You're changing what data the app collects or how it's disclosed to a player — it is served as `/privacy`. |
 | [`TERMS.md`](TERMS.md) | You're changing what a player agrees to, or a rule of conduct the service enforces — it is served as `/terms`. |
+| [`app-store/README.md`](app-store/README.md) | You're publishing on the App Store: the numbered steps, the texts and pictures to upload, and the command that says what is missing. |
+| [`app-store/app-store-connect.md`](app-store/app-store-connect.md) | You're filling in App Store Connect, page by page. |
+| [`app-store/technical-compliance.md`](app-store/technical-compliance.md) | You need what App Review checks, with its proof, or what does not work without a production server or mail. |
+| [`app-store/research.md`](app-store/research.md) | You're changing the subtitle or keywords — competing games and search words. |
 | [`STORE-LISTING.md`](STORE-LISTING.md) | You're submitting to App Store Connect or Google Play, or a change alters what the app collects, so a store answer may now be wrong. |
 | [`research/2026-12-27-royale-review/REVIEW.md`](research/2026-12-27-royale-review/REVIEW.md) | You're landing the Murlan Royale redesign or closing its debt — the independent review's findings, where each went, and what only a device, an ear or a source file can close. Delete it when both have landed. |
 | [`research/2026-12-25-picture-resolution/REPORT.md`](research/2026-12-25-picture-resolution/REPORT.md) | You're re-exporting pictures or touching the picture-debt ratchet — the measurement behind the 70 pictures drawn larger than they ship. |

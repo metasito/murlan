@@ -36,6 +36,9 @@ Small first: `things.py bots /tmp/renders 200 6` takes seconds and shows whether
 | `opening.py` | `logo`, `plate`, `letters` | 2000 wide | `public/logo` 780x508, `public/word` 1000x529 | `logo`, with `public` in place of `assets/images` |
 | `opening.py` | `mark` | 1200 wide | the M of the app's icon | none: see below |
 
+`docs/app-store/art/` holds `bomb`, `crown`, `shock` and `laugh` of `reactions.py`, rendered at 1200 with 40 samples, cut to their edges and made
+1000 on the longer side, for the store posters.
+
 A picture in a `large/` folder has a smaller one of the same name above it, for a small screen (`inTwo` in `lib/sharp.ts`). It is
 the same picture made smaller.
 

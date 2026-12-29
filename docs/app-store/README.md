@@ -1,0 +1,80 @@
+# Publishing Murlan Royale 1.0.0 on the App Store
+
+The list to follow, top to bottom. Decided and tracked in #2400.
+
+| Here | What |
+| --- | --- |
+| `metadata/` | Every text field, one file each, named as `fastlane deliver` names them |
+| `screenshots/` | The pictures, and their words in `captions.json` |
+| `posters/` | The campaign's posters for social posts, not for App Store Connect |
+| `art/` | The game's reaction pictures rendered large, for the posters |
+| `campaign.md` | Slogans, the look, post ideas and hashtags |
+| `sq/`, `site/` | The Albanian texts, and the public site's pages and legal translations |
+| [`app-store-connect.md`](app-store-connect.md) | What to type on each page of App Store Connect |
+| [`technical-compliance.md`](technical-compliance.md) | What is ready, what is not, and the choices left |
+| [`research.md`](research.md) | Competing games and search words |
+
+```
+npm run store:check              what is still missing; add "-- --live" to open the addresses too
+npm run store:shots              makes every picture again (macOS, Xcode, Maestro, Docker)
+npm run store:posters            makes the posters again (any machine)
+npm run store:site -- <folder>   writes the public site into its own repository
+```
+
+## Steps
+
+| # | Step | Who | Where | Issue | State |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Say yes to publishing the site, then replace `REPLACE_WITH_SITE_URL` in `metadata/*/` with its address | Owner, then agent | § The public site | #2400 | Waiting for the owner |
+| 2 | Read the terms with a lawyer, or accept them, and remove the draft notice | Owner | `docs/TERMS.md` | #44 | Open |
+| 3 | Read-through by native speakers | Owner | § Sentences to read again | #44 | Open |
+| 4 | Choose the host, put the server on a domain of yours, HTTPS only | Owner | `docs/DEPLOY-RUNBOOK.md` | #1107 | Open |
+| 5 | Turn on mail | Owner | `docs/DEPLOY-RUNBOOK.md` | #875 | Open |
+| 6 | Decide who reads player reports, and how often | Owner | `/admin` on the server | #44 | Open |
+| 7 | Accept Apple's agreement and declare the EU trader status | Owner | [§1](app-store-connect.md) | #44 | Open |
+| 8 | Create the app record, copy its Apple ID into `ascAppId`, and delete the `appleId` line: `eas submit` reads `EXPO_APPLE_ID` from your terminal | Owner | [§2](app-store-connect.md), `eas.json` | #27 | Open |
+| 9 | Set `EXPO_PUBLIC_DOMAIN` in the EAS production environment | Owner | expo.dev | #1107 | After 4 |
+| 10 | `npm run store:check -- --live` says the kit is complete | Agent | | #2400 | After 1, 2 and 8 |
+| 11 | Build: `eas build --platform ios --profile production`. It uses paid build credit | Owner | `eas.json` | #27 | After 9 |
+| 12 | Upload: `eas submit --platform ios --profile production` | Owner | `eas.json` | #27 | After 11 |
+| 13 | TestFlight on a real iPhone: the review notes step by step, one online match with a second person, sound, rotation, no network, account deletion | Owner | `metadata/review_information/notes.txt` | #44 | After 12 |
+| 14 | Make the demo account on the production server and confirm its email | Owner | App Store Connect only | #44 | After 4 |
+| 15 | Type in texts and answers, upload the pictures | Owner | [`app-store-connect.md`](app-store-connect.md) | #44 | After 8 |
+| 16 | Submit for review, with manual release | Owner | [§6](app-store-connect.md) | #44 | Last |
+| 17 | Release. Then add the App Store id to `lib/storeListing.ts`, so the app can offer its own update | Owner, then agent | | #27 | After approval |
+
+Push invitations (#32) can follow in a later version.
+
+## Pictures
+
+`large-*` is 2868 x 1320 (6.9-inch) and `medium-*` is 2622 x 1206 (6.3-inch), landscape, JPEG. Albanian has the large
+size only: it is for the public site, since App Store Connect has no Albanian. The names and the ranking in them are invented, and the
+online table is a real one, played on a local server.
+
+Each is a poster: the app's own screen, untouched, in a phone, with a headline and the game's art round it, and in two of them a piece of that screen enlarged. `scripts/store/designs.ts` holds the six designs.
+
+`fastlane deliver` wants the images directly in `screenshots/<language>/` and refuses a language it does not know, so
+to use it copy the `en-US` and `it` pictures out of `iphone/` first, and the `en-US` ones into `en-GB/` too. By hand, drag them in number order.
+
+From April 2027 an app built with the iOS 27.1 SDK or later also needs iPhone Duo pictures. Version 1.0.0 does not if it is sent before.
+
+## The public site
+
+App Store Connect wants a support page and a privacy policy that open without a login, and no host exists yet
+(#1107). The site is a separate repository for GitHub Pages: home, support, privacy and terms in English,
+Italian and Albanian.
+
+- **One source.** `docs/PRIVACY.md` and `docs/TERMS.md` stay the only originals, for the server and the site. The
+  site is generated and never edited.
+- **Kept in step.** After a change to either, update the translations in `site/`, run `npm run store:site` and
+  push the site. `npm run store:check` fails while a translation is older than its original.
+- **Translations are drafts.** Once a lawyer or a native speaker has approved them, moving them beside the originals as `PRIVACY.it.md`
+  and so on makes the server serve them as well (`server/http/legalPages.ts`).
+
+## Sentences to read again
+
+By a native speaker. Nobody has yet.
+
+- **Italian:** all of `metadata/it/description.txt`, above all "goditi il silenzio" and "Senza trucchi"; the headlines in both `captions.json`; `site/it/`.
+- **Albanian:** everything in `sq/` and `site/sq/`, above all "shiko si hesht tavolina", "Thuaje tënden" and "Pa hile"; the headlines, above all "Fiks për ty"; the store name "Beteja Letrash"; the en-GB keywords.
+- **English:** "watch the table go quiet" and "Think you can beat all three?".

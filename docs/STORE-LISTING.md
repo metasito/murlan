@@ -3,14 +3,16 @@
 Text and questionnaire answers for App Store Connect and Google Play Console, version 1.0.0.
 Every feature claim was checked against the code (`app/`, `components/`, `server/`, `lib/`); every
 data answer derives from `docs/PRIVACY.md` and the code it cites. If a claim here and the code
-disagree, the code wins and this file is the bug. Character counts are in Unicode code points
-(what both stores count), measured on the final strings.
+disagree, the code wins and this file is the bug. The App Store kit, with the order to submit in, is
+[`app-store/README.md`](app-store/README.md): its fields are files there and nowhere else, and
+`npm run store:check` measures them.
 
 Facts the listing may rely on:
 
 - Offline play needs no account (`app/index.tsx`, "Offline" and "Pass and play" modes). Online play
   (friends rooms, quick match, friends, ranking, history, achievements) needs one.
-- Bots have three personalities and three difficulty levels (`locales/en.ts` `bot.*`).
+- There are three bots, each a personality with its own difficulty: Luan easy, Besnik normal, Gent hard
+  (`lib/game/botPersonalities.ts`). They are three opponents, not three characters times three levels.
 - Four formats: 1 vs 1, trio, four-player free-for-all, 2 vs 2 teams (rules FAQ, `rules.faq.a9`).
 - 54-card deck with two Jokers; the loser passes their best card to the winner after each round.
 - The only in-table communication is eight fixed emoji reactions and eight ready-made phrases, each
@@ -27,216 +29,56 @@ Facts the listing may rely on:
 ## 1. Listing copy
 
 Albanian and Italian reuse the app's own terms (the glossary is `docs/LOCALE-GLOSSARY.md`):
-sq "Xholi" (Joker), "letër teke / dyshe / treshe / katërshe", a straight spelled out ("letra të
-njëpasnjëshme", because `tests/tooling/glossaryWords.test.ts` holds its Albanian name to the
-catalogues), "dorë" (a round), "ndeshje", "bot-ë", "Kurrizi i letrave", "Coha e tavolinës", "Arritjet", "Cilësimet"; it "Jolly"
+sq "Xholi" (Joker), "letër teke / dyshe / treshe / katërshe", a straight under
+the app's own name for it, "dorë" (a round), "ndeshje", "bot-ë", "Kurrizi i letrave", "Coha e tavolinës", "Arritjet", "Cilësimet"; it "Jolly"
 (lower-case in running text), "Singola / Coppia / Tris / Scala / Bomba", "smazzata", "partita",
 "a squadre", "Obiettivi", "Impostazioni", "Classifica". Every block addresses the reader
 informally ("tu", "ti") and with no gendered adjective.
 
 ### 1.1 English (en-US / en-GB)
 
-**App name** (13 / 30)
-
-```
-Murlan Royale
-```
-
-**iOS subtitle** (22 / 30)
-
-```
-The Albanian card game
-```
+**App Store fields and the full description of both stores:** `docs/app-store/metadata/en-US/`, and `en-GB/`, which differs
+in its keywords only: Albania, Kosovo and North Macedonia are shown that listing.
 
 **Google Play short description** (73 / 80)
 
 ```
-The Albanian card game. Play offline against bots or online with friends.
+The ultimate card game. Drop the bomb, beat your friends, take the crown.
 ```
 
-**iOS keywords** (95 / 100)
+**Google Play release notes, 1.0.0** (142 / 500). App Store Connect takes none for a first version.
 
 ```
-cards,Albanian,Shqip,shedding,big two,tien len,multiplayer,friends,bots,offline,jokers,tutorial
-```
-
-**iOS promotional text** (137 / 170)
-
-```
-Learn Murlan in a minute, then play it your way: offline against bots that each play differently, or online at a table with your friends.
-```
-
-**What's new, 1.0.0** (121 / 4000)
-
-```
-Welcome to Murlan Royale. Learn the game in the tutorial, play offline against bots, or invite friends to a table online.
-```
-
-**Full description** (1505 / 4000)
-
-```
-Murlan is the classic Albanian card game, for two to four players. Be the first to empty your hand: play singles, pairs, triples, straights and bombs, beat what is on the table or pass, and keep your Jokers and 2s for the moment they matter.
-
-New to Murlan?
-A short interactive tutorial teaches the game in about a minute, and the rules and FAQ are always one tap away in the app.
-
-Play your way
-- Offline, with no account: face bots with three personalities and three difficulty levels, or pass the phone around the table.
-- Online with friends: open a room, share the code, and play together. Fill empty seats with bots if you are short.
-- Quick match: join an online table with other players.
-- Four formats: 1 vs 1, three players, four players free-for-all, or 2 vs 2 in teams.
-
-More reasons to come back
-- A ranked ladder and a leaderboard, with a view of just your friends.
-- Match history, with a replay of every recent round.
-- Achievements and daily streaks.
-- Friends, with an invite that reaches you even when the app is closed.
-- Eight quick emoji reactions and eight ready-made phrases at the table, and free card backs and table felts.
-- English, Italian and Albanian.
-
-The full 54-card deck is in play, Jokers included, and after every round the loser passes their best card to the winner. It is the traditional game, with the rules written down.
-
-There is no real-money play, no ads and no purchases. Your account is only needed for online play, and you can delete it any time in Settings.
+Welcome to Murlan Royale. Learn by playing, take on three rival bots offline, or invite your friends to an online table. The crown is waiting.
 ```
 
 ### 1.2 Italiano (it)
 
-**App name** (13 / 30)
-
-```
-Murlan Royale
-```
-
-**iOS subtitle** (26 / 30)
-
-```
-Il gioco di carte albanese
-```
-
-**Google Play short description** (78 / 80)
-
-```
-Il gioco di carte albanese. Gioca offline contro i bot o online con gli amici.
-```
-
-**iOS keywords** (92 / 100)
-
-```
-carte,albanese,Shqip,scarto,big two,tien len,multigiocatore,amici,bot,offline,jolly,tutorial
-```
-
-**iOS promotional text** (136 / 170)
-
-```
-Impara il Murlan in un minuto, poi gioca a modo tuo: offline contro bot dal carattere diverso, oppure online al tavolo con i tuoi amici.
-```
-
-**What's new, 1.0.0** (138 / 4000)
-
-```
-Ti diamo il benvenuto in Murlan Royale. Impara il gioco con il tutorial, gioca offline contro i bot o invita gli amici a un tavolo online.
-```
-
-**Full description** (1574 / 4000)
-
-```
-Il Murlan è il classico gioco di carte albanese, per due-quattro giocatori. Vince chi per primo resta senza carte: gioca singole, coppie, tris, scale e bombe, batti quello che c'è sul tavolo oppure passa, e tieni jolly e 2 per il momento giusto.
-
-Non conosci il Murlan?
-Un breve tutorial interattivo ti insegna il gioco in circa un minuto, e le regole con le domande frequenti sono sempre a un tocco nell'app.
-
-Gioca come vuoi
-- Offline, senza account: sfida bot con tre caratteri e tre livelli di difficoltà, oppure passa il telefono intorno al tavolo.
-- Online con gli amici: apri una stanza, condividi il codice e giocate insieme. Se manca qualcuno, riempi i posti vuoti con i bot.
-- Gioco rapido: siediti a un tavolo online con giocatori che non conosci.
-- Quattro formati: 1 contro 1, tre giocatori, quattro tutti contro tutti, oppure 2 contro 2 a squadre.
-
-Motivi per tornare
-- Classifica con ranking, anche solo tra i tuoi amici.
-- Lo storico, con il replay delle smazzate recenti.
-- Obiettivi e serie di giorni consecutivi.
-- Amici, con un invito che ti raggiunge anche ad app chiusa.
-- Otto reazioni emoji e otto frasi pronte al tavolo, dorsi delle carte e panni da tavolo gratuiti.
-- In inglese, italiano e albanese.
-
-Si gioca con tutto il mazzo da 54 carte, jolly compresi, e a fine smazzata chi ha perso passa la sua carta migliore al vincitore. È il gioco della tradizione, con le regole messe nero su bianco.
-
-Niente gioco d'azzardo, niente pubblicità e nessun acquisto. L'account serve solo per giocare online e puoi eliminarlo quando vuoi dalle Impostazioni.
-```
-
-### 1.3 Shqip (sq)
-
-Google Play supports `sq`. App Store Connect does not offer Albanian as a store localization, so
-there the Albanian text is for Google Play only (the iOS listing falls back to English, and Italian
-for Italian storefronts). The keywords, subtitle and promotional text below are therefore Play-side
-reference unless Apple adds the locale.
-
-**App name** (13 / 30)
-
-```
-Murlan Royale
-```
-
-**Subtitle** (24 / 30)
-
-```
-Loja shqiptare e letrave
-```
+**App Store fields and the full description of both stores:** `docs/app-store/metadata/it/`.
 
 **Google Play short description** (75 / 80)
 
 ```
-Loja shqiptare e letrave. Luaj offline kundër bot-ëve ose online me shokët.
+Il gioco di carte definitivo. Cala la bomba, batti tutti, prendi la corona.
 ```
 
-**Keywords** (100 / 100)
+**Google Play release notes, 1.0.0** (149 / 500). App Store Connect takes none for a first version.
 
 ```
-letra,shqip,shqiptare,lojë tradicionale,big two,tien len,shumë lojtarë,shokë,bot,offline,xholi,mësim
+Ti diamo il benvenuto in Murlan Royale. Impara giocando, affronta tre bot rivali offline o invita gli amici a un tavolo online. La corona ti aspetta.
 ```
 
-**Promotional text** (142 / 170)
+### 1.3 Shqip (sq)
 
-```
-Mëso Murlanin për një minutë, pastaj luaje si të të pëlqejë: offline kundër bot-ëve me karakter të ndryshëm, ose online në tavolinë me shokët.
-```
-
-**What's new, 1.0.0** (124 / 4000)
-
-```
-Mirë se erdhe në Murlan Royale. Mëso lojën me udhëzuesin, luaj offline kundër bot-ëve ose fto shokët në një tavolinë online.
-```
-
-**Full description** (1565 / 4000)
-
-```
-Murlani është loja klasike shqiptare e letrave, për dy deri në katër lojtarë. Fiton ai që mbetet i pari pa letra: hidh letër teke, dyshe, treshe, letra të njëpasnjëshme dhe katërshe, mposht atë që ka tavolina ose bëj pas, dhe ruaj Xholat dhe dyshet për çastin e duhur.
-
-Nuk e njeh Murlanin?
-Një udhëzues i shkurtër interaktiv e mëson lojën për rreth një minutë, dhe rregullat me pyetjet e shpeshta janë gjithmonë një prekje larg në aplikacion.
-
-Luaj si të pëlqen
-- Offline, pa llogari: ndeshu me bot-ë me tri karaktere dhe tri nivele vështirësie, ose luaj me shokët në të njëjtin telefon.
-- Online me shokë: hap një dhomë, ndaje kodin dhe luaj me ta. Nëse mungon dikush, plotëso vendet bosh me bot-ë.
-- Lojë e shpejtë: ulu në një tavolinë online me lojtarë të tjerë.
-- Katër formate: 1 kundër 1, tre lojtarë, katër lojtarë secili për vete, ose 2 kundër 2 në çifte.
-
-Arsye për t'u kthyer
-- Renditje e lojtarëve dhe tabelë klasifikimi, edhe vetëm mes shokëve.
-- Historiku i ndeshjeve, me përsëritje të duarve të fundit.
-- Arritje dhe seri ditore.
-- Shokë, me ftesë që të vjen edhe kur aplikacioni është mbyllur.
-- Tetë reagime me emoji dhe tetë fraza të gatshme në tavolinë, si dhe kurriz letrash e cohë tavoline falas.
-- Në anglisht, italisht dhe shqip.
-
-Luhet me gjithë pakon prej 54 letrash, Xholat përfshirë, dhe pas çdo dore humbësi i jep fituesit letrën e tij më të mirë. Është loja e traditës, me rregullat të shkruara qartë.
-
-Pa para të vërteta, pa reklama dhe pa blerje. Llogaria nevojitet vetëm për lojën online dhe mund ta fshish kur të duash te Cilësimet.
-```
+For Google Play and the public site. App Store Connect has no Albanian
+([its list](https://developer.apple.com/help/app-store-connect/reference/app-information/app-store-localizations/),
+read 2026-12-29). The texts are the files of `docs/app-store/sq/`: `short_description`, `release_notes` and
+`description` for Google Play; `subtitle` and `promotional_text` for the site; `keywords` for the day Apple
+adds the language. The store name is "Murlan Royale: Beteja Letrash" here; on the phone it stays "Murlan Royale".
 
 Notes for a native reviewer: "bot-ë", "dorë" and "Xholat" follow the app's own usage
 (`locales/sq.ts`), which addresses the player as "ti" throughout, as this listing does. Have a
-native speaker read all three Albanian blocks before submission.
+native speaker read them before submission.
 
 ---
 
@@ -246,7 +88,7 @@ native speaker read all three Albanian blocks before submission.
 
 | Store | Primary | Secondary |
 |---|---|---|
-| App Store | Games, genre Card | Games, genre Board (or Strategy) |
+| App Store | Games, with subcategories Card and Board | None. The files are `docs/app-store/metadata/primary_*.txt` |
 | Google Play | Game, category Card | Tags: Card, Multiplayer, Strategy (Play uses tags, not a second category) |
 
 Do not choose Casino as a genre on either store: the game has no betting and the genre invites
@@ -255,16 +97,20 @@ the category.
 
 ### 2.2 Apple age-rating questionnaire
 
-Expected result: 4+ (under Apple's current 4+/9+/13+/16+/18+ scale). Answer each item as below.
+Read against [Apple's list](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/)
+on 2026-12-29. Expected result: 4+, or 13+ if the ladder counts as a frequent contest (see the note).
 
 | Question | Answer | Basis |
 |---|---|---|
-| Parental controls / age assurance (capabilities) | None | No such feature |
+| Parental controls | No | No such feature |
+| Age assurance | No | Sign-up asks the player to confirm they are 13 or older (`locales/en.ts` `legal.agreeOnRegister`); nothing verifies it, which is not a mechanism that confirms an age |
 | Unrestricted web access | No | The app opens no in-app browser; links go to the system |
 | User-generated content | Yes (see note) | The username is the only content a player writes that others see; it is filtered, and players can report and block one another. Otherwise fixed emoji and ready-made phrases only; no free text, images or uploads |
+| Social media | No | No feed, no likes, comments or shares |
+| Social media disabled for under 13 | Not applicable | Follows the answer above |
+| Shared location | No | The app never asks for a location |
 | Messaging and chat | No | Eight fixed emoji reactions and eight ready-made phrases only (`shared/reactions.ts`); no free-text message exists |
 | Advertising | No | No ad SDK |
-| In-app purchases / loot boxes | No | None exist (`docs/BRIEF.md` §5, #694 deferred) |
 | Cartoon or fantasy violence | None | |
 | Realistic violence | None | |
 | Prolonged graphic or sadistic violence | None | |
@@ -273,9 +119,21 @@ Expected result: 4+ (under Apple's current 4+/9+/13+/16+/18+ scale). Answer each
 | Horror or fear themes | None | |
 | Mature or suggestive themes | None | |
 | Alcohol, tobacco, drugs | None | |
+| Dating and relationships | None | |
 | Medical or treatment information | None | |
+| Health or wellness topics | No | |
+| Guns or other weapons | None | The "bomb" is four cards of a rank; its picture is a round cartoon bomb (`assets/images/reactions`) |
 | Simulated gambling | None | See 2.4 |
-| Real gambling and contests | None | No wagering, no prizes |
+| Contests | **Owner decides** | See the note on contests |
+| Gambling | No | No wagering, no prizes |
+| Loot boxes | No | None exist (`docs/BRIEF.md` §5, #694 deferred) |
+
+Note on contests: Apple now asks this apart from gambling and defines it as "events that allow users to
+compete with one another for rankings, rewards, or the achievement of personal goals". Online rounds move
+a rating and a monthly ladder (`lib/game/rating.ts`), so "None" is hard to defend word for word.
+"Infrequent" keeps 4+, "Frequent" gives 13+, which is also the age an account asks for. Recommendation:
+**Frequent**, because the ladder is always on, accounts start at 13, and an understated rating is a
+ground for rejection (Guideline 2.3.6) where an overstated one is not.
 
 Note on usernames: a player's chosen username is shown to other players (tables, friends,
 leaderboard), so it is answered as user-generated content, and Guideline 1.2's three safeguards
@@ -370,10 +228,10 @@ Reasoning for the contentious items:
 - **Password hash.** Apple's list has no credentials type. The password is stored only as a salted
   hash and is never read back; it falls under the account data already declared (Email Address and
   User ID). Nothing further to declare.
-- **IP address.** Not on Apple's list as its own type. It is never written to a log and not stored
-  against the account; the rate limiter counts it transiently (a keyed hash in a shared store,
-  swept within 24 hours, and in server memory, swept within 48 hours). Treat as not collected for
-  the label; do not describe it as "not processed".
+- **IP address.** Not a type of its own on Apple's list, which says to declare it by how it is used. It is
+  never logged or stored against the account; the rate limiter counts it (a keyed hash in a shared
+  store, swept within 24 hours, and in server memory, swept within 48 hours). It locates nobody and
+  identifies no device, so this file leaves it undeclared; do not describe it as "not processed".
 - **Usage counts are not linked, and not tracking.** Our own server stores one total per step and day
   (`usage_daily`), with no account id, and never sends it to a third party or combines it with
   outside data. Which accounts were counted today is held in server memory only.
@@ -475,42 +333,9 @@ service providers; the exemption means the answer is "No" either way.
 
 ## 5. Notes for App Review (Apple), also usable for Google Play review
 
-```
-Murlan is a traditional Albanian card game (Big Two / Tien Len family) for 2 to 4 players. There is
-no real-money play, no betting, no ads and no in-app purchases.
-
-To test without an account: from the home screen choose "Offline" or "Pass and play". Offline play
-against bots needs no account and no network, and the interactive tutorial ("How to
-play") is open to everyone.
-
-To test online play (friends rooms, quick match, friends, ranking, match history, achievements) an
-account is needed. Use the demo account provided in the credentials fields:
-  Username: [OWNER FILLS IN]
-  Password: [OWNER FILLS IN]
-A second demo account for testing friend invites is available on request: [OWNER FILLS IN OR REMOVE].
-Online play needs the Murlan server to be reachable; it is live for the duration of review.
-
-Account deletion: Settings, "Delete account", confirm. It deletes the account and its data
-immediately and permanently, with no recovery period. Settings also holds "Download my data", which
-hands the player a copy of their data, and links to the privacy policy and the terms of use; the
-sign-up form links both as well.
-
-Notifications are optional and requested only from the Friends screen or Settings; the only push the
-app sends is a friend's game invite.
-
-The only communication between players is a fixed set of eight emoji reactions and eight ready-made
-phrases at the table. There is no free-text chat. The only content a player writes that others see is their username, which is
-checked against a filter of slurs and obscenities at sign-up and on every rename.
-
-Report and Block: on the Friends screen, tap the "..." beside any player row (a friend, a search
-result, or an incoming friend request), or tap a player in a room's seats or in the ranking, and choose Report (pick a reason, optionally add words) or
-Block. Every report is reviewed, and accounts that break the terms of use may be removed. A blocked
-player cannot find the blocker in search, send them friend requests or game invites, or be seated
-at the same table by quick match; where the two share a table anyway, the blocker sees and hears
-none of their emojis or phrases. Unblock is in the BLOCKED section of the Friends screen.
-
-Contact for review questions: [OWNER FILLS IN: name, phone, email].
-```
+The text is `docs/app-store/metadata/review_information/notes.txt`, in the labels the English app shows. The
+demo account, the contact name, phone and email go in App Store Connect's own fields, never in a file: this
+repository is public.
 
 Check before sending: the push permission claim reflects that
 `registerForPush` is called from `components/screens/FriendsScreen.tsx` and `components/SettingsModal.tsx` only. If
@@ -520,7 +345,7 @@ Apple asks about Guideline 1.2, the note under section 2.2 names where each safe
 
 ## 6. Owner fills in
 
-- Support URL (required by Apple and Play) and marketing URL (optional on Apple).
+- Support, marketing and privacy URLs: the public site's, once it is published (`docs/app-store/README.md`).
 - The production host (#1107).
 - `docs/TERMS.md`: a legal read of the draft.
 - Play's target-audience answer: 13-15, 16-17 and 18+, nothing under 13 (accounts start at 13, and
@@ -529,13 +354,10 @@ Apple asks about Guideline 1.2, the note under section 2.2 names where each safe
 - Mail in production (#875), so a player can confirm an address and reset a password.
 - FCM credentials for the Android build, without which no push reaches an Android phone.
 - A contact phone number for App Review and Play. The email is info@metasito.ch.
-- Copyright line for the App Store listing: "2026 Ylber Meta".
 - Demo account credentials for App Review (section 5), created on the production server before
   submission, with email confirmed.
-- Screenshots: iPhone only (`supportsTablet: false`), sizes 6.9-inch and 6.5-inch for App Store
-  Connect; phone, plus a feature graphic (1024 x 500) and optional 7-inch/10-inch tablet
-  screenshots for Google Play. Show offline play, an online table, the tutorial, the leaderboard.
-  Capture each language the store lists. `app/capture.tsx` exists for this.
+- Screenshots for Google Play: phone, plus a feature graphic (1024 x 500). The App Store's are made by
+  `npm run store:shots`.
 - App icon and Play feature graphic if they differ from `assets/images/icon.png`.
 - Confirmation that the production host serves HTTPS only (Data safety "encrypted in transit").
 - A native Albanian read-through of section 1.3, and a native Italian read of section 1.2.
@@ -557,5 +379,3 @@ Apple asks about Guideline 1.2, the note under section 2.2 names where each safe
   (GDPR Article 27) is not settled here; ask the lawyer who reads the texts.
 - The claim that push permission is requested only from Friends and Settings is read from the call sites
   of `registerForPush`; a runtime check was not performed.
-- Apple App Store Connect has no Albanian store localization as far as this file knows; confirm in
-  the console before relying on section 1.3 for iOS.
