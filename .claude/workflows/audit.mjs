@@ -70,7 +70,7 @@ Invariants to confirm:
   },
   {
     key: 'data', model: 'sonnet', skills: [],
-    start: 'shared/schema.ts, server/store/schemaDdl.ts, server/store/db.ts, drizzle.config.ts, server/store/*Store.ts, server/store/friendRows.ts, server/game/retention.ts, server/game/replays.ts, server/game/stats.ts, server/http/deleteAccount.ts, scripts/backup-db.mjs, docs/PRIVACY.md, docs/DEPLOY-RUNBOOK.md',
+    start: 'shared/schema.ts, server/store/migrate.ts, migrations/, server/store/db.ts, drizzle.config.ts, server/store/*Store.ts, server/store/friendRows.ts, server/game/retention.ts, server/game/replays.ts, server/game/stats.ts, server/http/deleteAccount.ts, scripts/backup-db.mjs, docs/PRIVACY.md, docs/DEPLOY-RUNBOOK.md',
     refs: 'node-postgres pooling (max, idleTimeoutMillis, connectionTimeoutMillis, one shared pool); GDPR data minimisation, export and erasure (Usercentrics mobile-games checklist).',
     ask: `- Every query has an index for its WHERE and ORDER BY.
 - Multi-row writes run in a transaction. Races on unique constraints.

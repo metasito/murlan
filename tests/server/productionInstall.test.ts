@@ -114,7 +114,7 @@ test("the build context is an allowlist that holds what the image ships and what
 });
 
 test("the README and the runbook build the web app before the server that serves it", () => {
-  const sections = { "README.md": "## Deploying it", "docs/DEPLOY-RUNBOOK.md": "## Before a destructive schema change" };
+  const sections = { "README.md": "## Deploying it", "docs/DEPLOY-RUNBOOK.md": "## Before a destructive migration" };
   for (const [file, heading] of Object.entries(sections)) {
     const text = read(file);
     assert.ok(text.includes(`${heading}\n`), `${file} has no "${heading}"`);

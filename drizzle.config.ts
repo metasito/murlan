@@ -1,22 +1,9 @@
+// `npm run db:generate` turns a change to shared/schema.ts into a SQL file under migrations/, which
+// the server applies at boot (server/store/migrate.ts, ADR-0033). Neither command needs a database.
 import { defineConfig } from "drizzle-kit";
-
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL, ensure the database is provisioned");
-}
 
 export default defineConfig({
   schema: "./shared/schema.ts",
+  out: "./migrations",
   dialect: "postgresql",
-  dbCredentials: {
-    url: process.env.DATABASE_URL,
-  },
-  // `session` is owned by connect-pg-simple, pre-created, and must never be
-  // dropped or recreated (CLAUDE.md, docs/DEPLOY-RUNBOOK.md). It is
-  // deliberately absent from shared/schema.ts — which means drizzle-kit sees
-  // a table it does not know about, and on any push that also adds a table it
-  // asks whether the new one is a *rename* of it. Answering that wrongly
-  // renames the session table and logs out every account. Excluding it here
-  // makes push non-interactive and structurally unable to touch it, rather
-  // than leaving the invariant to whoever is reading the prompt.
-  tablesFilter: ["!session"],
 });

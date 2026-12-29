@@ -10,12 +10,12 @@ on:
     paths:
       - "deploy/db-roles.sql"
       - "deploy/runtime.json"
-      # The baseline DDL lives in schemaDdl.ts; the schema decides which
-      # object kinds the roles must cover; migrateSchema.ts is the migrator
+      # migrations/ decides which object kinds the roles must cover;
+      # server/store/migrate.ts applies them, and migrateSchema.ts is the migrator
       # entrypoint the split exists for. A change to any of them can break
       # the split without touching the script itself.
-      - "server/store/schemaDdl.ts"
-      - "shared/schema.ts"
+      - "server/store/migrate.ts"
+      - "migrations/**"
       - "scripts/migrateSchema.ts"
       - "tests/integration/dbRolesPg.test.ts"
       - "tests/server/dbRoles.test.ts"
@@ -30,12 +30,12 @@ on:
     paths:
       - "deploy/db-roles.sql"
       - "deploy/runtime.json"
-      # The baseline DDL lives in schemaDdl.ts; the schema decides which
-      # object kinds the roles must cover; migrateSchema.ts is the migrator
+      # migrations/ decides which object kinds the roles must cover;
+      # server/store/migrate.ts applies them, and migrateSchema.ts is the migrator
       # entrypoint the split exists for. A change to any of them can break
       # the split without touching the script itself.
-      - "server/store/schemaDdl.ts"
-      - "shared/schema.ts"
+      - "server/store/migrate.ts"
+      - "migrations/**"
       - "scripts/migrateSchema.ts"
       - "tests/integration/dbRolesPg.test.ts"
       - "tests/server/dbRoles.test.ts"

@@ -22,6 +22,7 @@ the separation):
 | `app/`, `components/`, `context/`, `lib/`, `locales/` | The client runtime |
 | `shared/` | What client and server both parse: protocol, schemas, database tables |
 | `server/` | The Express + Socket.io server runtime |
+| `migrations/` | The database schema as SQL files, applied by the server at boot |
 | `assets/`, `public/` | Shipped media only — no docs; the one named exception is the variable source font and its licence in `assets/fonts/`, bake inputs the bundle patterns exclude |
 | `modules/`, `plugins/`, `patches/` | Native module, Expo plugins, patch-package patches (build inputs) |
 | `tools/`, `scripts/` | Tooling and harness: CI, loop, audit, bake/build/dev/ops scripts. Never in the runtime bundle; only the named build inputs (postinstall, Metro helpers, server assembly) enter a build context |
@@ -94,23 +95,22 @@ costs, and an index of the traps that pass every check and still ship broken (wr
 
 ## Database
 
-The server applies `shared/schema.ts` itself on every start (`server/store/schemaDdl.ts`):
-missing tables, columns, indexes and enum types are created, nothing is dropped or
-retyped. Running the app against an empty database is all the setup there is.
+The server applies the SQL under `migrations/` itself on every start (`server/store/migrate.ts`).
+Running the app against an empty database is all the setup there is.
 
 ```sh
-npm run db:push   # only for destructive changes — dropping, retyping, renaming
+npm run db:generate   # after editing shared/schema.ts; commit what it writes
 ```
 
 `scripts/reset-db.mjs` empties every table, `session` included (never dropped — see
-`docs/DEPLOY-RUNBOOK.md` for why), then `db:push` re-applies the schema. Redis is not touched.
+`docs/DEPLOY-RUNBOOK.md` for why). Redis is not touched.
 
 It has no npm script, by design: it refuses without `ALLOW_DESTRUCTIVE=1` and `--yes` typed
 by whoever runs it, and refuses outright when `NODE_ENV=production`. To really wipe a
 non-production database:
 
 ```sh
-ALLOW_DESTRUCTIVE=1 node scripts/reset-db.mjs --yes && npm run db:push
+ALLOW_DESTRUCTIVE=1 node scripts/reset-db.mjs --yes
 ```
 
 ## Finding a document

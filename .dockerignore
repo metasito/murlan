@@ -22,6 +22,7 @@
 !server
 !shared
 !deploy/runtime.json
+!migrations
 !docs/PRIVACY.md
 !docs/TERMS.md
 !scripts

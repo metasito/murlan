@@ -11,7 +11,6 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const PRODUCTION_CONFIG = new Set([
   "MURLAN_PG_POOL_MAX",
   "MURLAN_ARGON2_MAX_WAITING",
-  "MURLAN_SCHEMA_DDL_TIMEOUT_MS",
   // deploy/runtime.json's launch peak, range-checked at boot (server/store/clusterPeak.ts).
   "MURLAN_MAX_CLUSTER_MESSAGES_PER_SECOND",
 ]);

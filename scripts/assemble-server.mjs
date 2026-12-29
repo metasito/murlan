@@ -16,7 +16,7 @@ import { isInvokedDirectly } from "./lib/entry.mjs";
 const ROOT = path.resolve(import.meta.dirname, "..");
 
 /** What the server reads from its working directory, or from beside `server_dist/`. */
-export const SHIPPED = ["server_dist", "dist", "sourcemaps", "assets", "docs/PRIVACY.md", "docs/TERMS.md"];
+export const SHIPPED = ["server_dist", "dist", "sourcemaps", "migrations", "assets", "docs/PRIVACY.md", "docs/TERMS.md"];
 
 const packageOf = (/** @type {string} */ specifier) => specifier.split("/", specifier.startsWith("@") ? 2 : 1).join("/");
 /** Native libraries are the app's, never the server's. */

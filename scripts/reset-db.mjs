@@ -1,5 +1,5 @@
 /**
- * Destructive: wipes ALL application data so the schema can be re-pushed clean.
+ * Destructive: wipes ALL application data.
  *
  * Empties every table of `shared/schema.ts` and clears all login sessions; Redis is not touched.
  * Intended for a deliberate clean slate — it is NOT a migration and it preserves nothing.
@@ -8,7 +8,6 @@
  * createTableIfMissing:false — and only its rows are cleared.
  *
  * Usage:  ALLOW_DESTRUCTIVE=1 node scripts/reset-db.mjs --yes
- * Then:   npm run db:push
  */
 import pg from "pg";
 import { parse } from "pg-connection-string";
@@ -34,7 +33,7 @@ if (process.env.ALLOW_DESTRUCTIVE !== "1") {
   console.error(
     "Refusing to run: ALLOW_DESTRUCTIVE=1 is not set.\n" +
       "This DELETES ALL DATA (users, rooms, friends, games, sessions).\n" +
-      "If you wanted to apply schema changes, you want `npm run db:push`.\n" +
+      "If you wanted to apply schema changes, you want `npm run db:migrate`.\n" +
       HOW_TO
   );
   process.exit(1);
@@ -105,7 +104,6 @@ try {
   await pool.query("COMMIT");
 
   console.log("\nAll application data deleted. The `session` table structure was preserved.");
-  console.log("Next step:  npm run db:push");
 } catch (err) {
   await pool.query("ROLLBACK").catch(() => {});
   console.error("\nReset failed, nothing was changed:", err.message);

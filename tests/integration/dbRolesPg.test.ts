@@ -30,6 +30,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { ensureSchema } from "../../server/store/migrate.ts";
 import { Client } from "pg";
 
 const explicitUrl = process.env.MURLAN_DB_ROLES_PG_URL ?? "";
@@ -332,5 +333,25 @@ test("objects the migrator creates next are runtime-usable and never PUBLIC-usab
     });
   } finally {
     await client.query("ROLLBACK");
+  }
+});
+
+test("the migrator applies migrations/, and the runtime role boots only on a database holding them", { skip }, async () => {
+  const before = process.env.DATABASE_URL;
+  const bootAs = async (role: string) => {
+    const at = new URL(explicitUrl ?? url!);
+    at.pathname = `/${database}`;
+    at.searchParams.set("options", `-c role=${role}`);
+    process.env.DATABASE_URL = at.toString();
+    await ensureSchema();
+  };
+  try {
+    await assert.rejects(bootAs("murlan_runtime"), /behind migrations/);
+    await bootAs("murlan_migrator");
+    await bootAs("murlan_runtime");
+    // A re-provisioning of the migrated database, the ledger's own sequence included.
+    await runScript(database);
+  } finally {
+    process.env.DATABASE_URL = before;
   }
 });

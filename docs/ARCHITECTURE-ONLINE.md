@@ -254,7 +254,7 @@ along as a reset key only. The next-round vote is told the same way (`voteDeadli
   restart, which empties that map, orphans the row of any game that was live. The
   periodic sweeper therefore also prunes rows untouched for 24h. `updated_at` advances
   on every move, so a game being played is never a candidate.
-- **`session`** (via `connect-pg-simple`): `server/store/schemaDdl.ts` creates it at boot with
+- **`session`** (via `connect-pg-simple`): a migration creates it (`migrations/`) with
   the same DDL the library ships (server/CLAUDE.md's session-table rule covers its config and
   lifecycle). Never dropped or recreated by app code — see `docs/DEPLOY-RUNBOOK.md`.
 - **`round_replays`**: one row per finished round — `seats`, `moves` and `finishingOrder` as

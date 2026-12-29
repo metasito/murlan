@@ -1,5 +1,5 @@
 // tests/server/dbResetGuard.test.ts — the destructive reset must be impossible to
-// trigger by accident: running `scripts/reset-db.mjs` instead of `db:push` must
+// trigger by accident: running `scripts/reset-db.mjs` instead of `db:migrate` must
 // not silently pass the script's own --yes guard and wipe whatever
 // DATABASE_URL points at (production). These tests pin the guard
 // AND the fact that no npm script wraps it.
@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import pg from "pg";
 import { hasDatabase, skipMessage } from "../helpers/testServer.ts";
-import { ensureSchema } from "../../server/store/schemaDdl.ts";
+import { ensureSchema } from "../../server/store/migrate.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const script = path.join(repoRoot, "scripts", "reset-db.mjs");
@@ -147,7 +147,7 @@ test("an armed reset empties every table the server created, session included, a
   try {
     process.env.DATABASE_URL = at(database);
     await ensureSchema();
-    const { rows } = await reader.query<{ name: string }>("SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' ORDER BY 1");
+    const { rows } = await reader.query<{ name: string }>("SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' AND tablename <> '__drizzle_migrations' ORDER BY 1");
     const tables = rows.map((r) => r.name);
     assert.ok(tables.length >= 15 && tables.includes("session"), `the server created ${tables.join(", ")}`);
 
