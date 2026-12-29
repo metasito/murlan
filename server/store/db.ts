@@ -139,7 +139,6 @@ export async function closeDatabase({ drainMs }: { drainMs?: number } = {}): Pro
     logger.warn({ busy: closingAdmin.totalCount - closingAdmin.idleCount }, "Admin reads still running at shutdown are being abandoned");
   }
   if (!drained) {
-    // While still open: the error recorder writes this line through db().
     logger.error(
       { busy: closing.totalCount - closing.idleCount, waiting: closing.waitingCount },
       "Postgres pool still busy after the drain window — in-flight writes are being abandoned"

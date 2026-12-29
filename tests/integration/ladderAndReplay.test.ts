@@ -22,7 +22,8 @@ import { playRoundOut } from "../helpers/gameDriver.ts";
 import { makeClients, setUpRoom } from "../helpers/table.ts";
 import { befriend } from "../helpers/friends.ts";
 import { START_RATING, seasonKey } from "../../lib/game/rating.ts";
-import type { ReplayMove, ReplaySeat } from "../../lib/game/replay.ts";
+import { isReadableReplay, type ReplayDto, type ReplaySeat } from "../../lib/game/replay.ts";
+import type { StoredMoveLog } from "../../shared/persistedEnvelope.ts";
 import type { RoundOverPayload } from "../../shared/protocol.ts";
 import { pool } from "../../server/store/db.ts";
 import { listReplaysForUser } from "../../server/game/replays.ts";
@@ -77,15 +78,14 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
       try {
         const row = await eventually(async () => {
           const res = await server.query(
-            "SELECT player_ids, seats, moves, opening, finishing_order, game_mode FROM round_replays WHERE player_ids @> $1::jsonb",
-            [JSON.stringify([alice.user.id])]
+            "SELECT seats, moves, opening, finishing_order, game_mode FROM round_replays WHERE seats @> $1::jsonb",
+            [JSON.stringify([{ userId: alice.user.id }])]
           );
           return res[0] ?? null;
         });
 
         const seats = row.seats as ReplaySeat[];
-        const moves = row.moves as ReplayMove[];
-        const playerIds = row.player_ids as string[];
+        const { hands, moves } = row.moves as StoredMoveLog;
 
         assert.equal(row.game_mode, "free_for_all");
         assert.equal(seats.length, 3, "every seat is recorded, bot included");
@@ -93,22 +93,18 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
         assert.deepEqual(row.opening, { seq: 0, kind: "deal" }, "the round, not a move, records what its first move followed");
 
         // The whole privacy premise of the feature: a replay records what was
-        // played, never what was held. If a `hand` key ever appears here, the
-        // feature has silently become something else.
-        const serialised = JSON.stringify(moves);
-        assert.doesNotMatch(serialised, /"hand"/, "a move must never carry a hand");
-        for (const move of moves) {
-          assert.deepEqual(
-            Object.keys(move).sort(),
-            ["combo", "handCounts", "seat"],
-            "a move is exactly a seat, what it played, and the counts that followed"
-          );
-          assert.equal(move.handCounts.length, 3);
+        // played, never what was held: hand sizes, then a seat and its cards per move.
+        assert.deepEqual(Object.keys(row.moves as object).sort(), ["hands", "moves"]);
+        assert.equal(hands.length, 3);
+        assert.ok(hands.every(Number.isInteger), "a hand is a size, never its cards");
+        for (const [seat, ...cards] of moves) {
+          assert.ok(seat in hands);
+          assert.ok(cards.every((card) => typeof card === "string"));
         }
 
         // Only the humans can open it. A bot seat has no account to read it with,
         // and putting its synthetic id here would break the ownership filter.
-        assert.deepEqual([...playerIds].sort(), [alice.user.id, bob.user.id].sort());
+        assert.deepEqual(seats.flatMap((s) => s.userId ?? []).sort(), [alice.user.id, bob.user.id].sort());
         assert.equal(seats.filter((s) => s.userId === null).length, 1, "the bot seat is userId null");
 
         assert.ok((row.finishing_order as string[]).length > 0);
@@ -255,8 +251,8 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
       try {
         await eventually(async () => {
           const res = await server.query(
-            "SELECT id FROM round_replays WHERE player_ids @> $1::jsonb",
-            [JSON.stringify([alice.user.id])]
+            "SELECT id FROM round_replays WHERE seats @> $1::jsonb",
+            [JSON.stringify([{ userId: alice.user.id }])]
           );
           return res[0] ?? null;
         });
@@ -270,8 +266,8 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
 
         // The list is a projection now, so the summary has to still carry
         // exactly ReplaySummary — no column dropped, and none of the ones it
-        // deliberately leaves in the database (moves, finishingOrder, player_ids,
-        // room_code) handed out with it.
+        // deliberately leaves in the database (moves, finishingOrder)
+        // handed out with it.
         assert.deepEqual(Object.keys(summaries[0]).sort(), [
           "finishedAt",
           "gameMode",
@@ -286,13 +282,16 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
         );
         assert.equal(
           summaries[0].moveCount,
-          (stored[0].moves as ReplayMove[]).length,
+          (stored[0].moves as StoredMoveLog).moves.length,
           "the counted length must be the stored length"
         );
 
         const id = summaries[0].id;
         const mine = await fetch(`${server.url}/api/replays/${id}`, { headers: { cookie: alice.cookie } });
         assert.equal(mine.status, 200);
+        const read = (await mine.json()) as ReplayDto;
+        assert.ok(isReadableReplay(read));
+        assert.equal(read.moves.length, summaries[0].moveCount);
 
         const theirs = await fetch(`${server.url}/api/replays/${id}`, {
           headers: { cookie: stranger.cookie },
@@ -315,8 +314,8 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
       try {
         const before = await eventually(async () => {
           const res = await server.query(
-            "SELECT id, player_ids, seats FROM round_replays WHERE player_ids @> $1::jsonb",
-            [JSON.stringify([alice.user.id])]
+            "SELECT id, seats FROM round_replays WHERE seats @> $1::jsonb",
+            [JSON.stringify([{ userId: alice.user.id }])]
           );
           return res[0] ?? null;
         });
@@ -332,13 +331,13 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
         assert.equal(res.status, 200, await res.text());
 
         const after = await server.query(
-          "SELECT player_ids, seats FROM round_replays WHERE id = $1",
+          "SELECT seats FROM round_replays WHERE id = $1",
           [before.id]
         );
         assert.equal(after.length, 1, "Bob keeps the replay he played in");
 
         const seats = after[0].seats as ReplaySeat[];
-        const ids = after[0].player_ids as string[];
+        const ids = seats.map((s) => s.userId);
         assert.ok(!ids.includes(alice.user.id), "her id is out of the ownership filter");
         assert.ok(ids.includes(bob.user.id), "his is not");
 
@@ -366,8 +365,8 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
     try {
       await eventually(async () => {
         const res = await server.query(
-          "SELECT id FROM round_replays WHERE player_ids @> $1::jsonb",
-          [JSON.stringify([alice.user.id])]
+          "SELECT id FROM round_replays WHERE seats @> $1::jsonb",
+          [JSON.stringify([{ userId: alice.user.id }])]
         );
         return res[0] ?? null;
       });
@@ -390,7 +389,7 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
       }
 
       const captured = seen.join("\n");
-      assert.match(captured, /jsonb_array_length\("moves"\)/, "the count must be Postgres' job");
+      assert.match(captured, /jsonb_array_length\("moves"->'moves'\)/, "the count must be Postgres' job");
       assert.equal(
         captured.split('"moves"').length - 1,
         1,
@@ -405,11 +404,11 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
       const plan = await server.db.transaction(async (tx) => {
         await tx.execute(sql`SET LOCAL enable_seqscan = off`);
         const explained = await tx.execute<{ "QUERY PLAN": string }>(
-          sql`EXPLAIN SELECT id FROM round_replays WHERE player_ids @> ${JSON.stringify([alice.user.id])}::jsonb`
+          sql`EXPLAIN SELECT id FROM round_replays WHERE seats @> ${JSON.stringify([{ userId: alice.user.id }])}::jsonb`
         );
         return explained.rows.map((r) => r["QUERY PLAN"]).join("\n");
       });
-      assert.match(plan, /round_replays_player_ids_idx/, `planned a scan instead:\n${plan}`);
+      assert.match(plan, /round_replays_seats_idx/, `planned a scan instead:\n${plan}`);
     } finally {
       alice.socket.close();
       bob.socket.close();

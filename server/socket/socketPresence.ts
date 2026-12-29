@@ -15,7 +15,6 @@ import { friendStore } from "../store/friendStore.ts";
 import { userStore } from "../store/userStore.ts";
 import { logger } from "../shared/logger.ts";
 import { friendships, type InviteRefusal } from "./friendships.ts";
-import { trackEvent } from "../shared/events.ts";
 import { countSocketClose } from "../shared/metrics.ts";
 import { track } from "../shared/inFlight.ts";
 import { onEvent } from "./socketSafety.ts";
@@ -204,7 +203,6 @@ export function registerDisconnect({ rt, socket, userId }: HandlerContext) {
 
     socket.on("disconnect", (reason: DisconnectReason) => {
       const swept = forgetPresence(userId, socket.id);
-      trackEvent("socket.closed", userId, { reason });
       countSocketClose(reason);
       void track((async () => {
         const at = new Date(now());

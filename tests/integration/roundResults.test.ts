@@ -75,7 +75,7 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
       server.query<{ n: number }>("SELECT coalesce(sum(rounds_played), 0)::int AS n FROM user_stats WHERE user_id = ANY($1)", [ids]),
       server.query<{ n: number }>("SELECT count(*)::int AS n FROM round_history WHERE user_id = ANY($1)", [ids]),
       server.query<{ n: number }>("SELECT coalesce(sum(rounds), 0)::int AS n FROM user_ratings WHERE user_id = ANY($1)", [ids]),
-      server.query<{ n: number }>("SELECT count(*)::int AS n FROM round_replays WHERE player_ids ?| $1", [ids]),
+      server.query<{ n: number }>("SELECT count(*)::int AS n FROM round_replays WHERE jsonb_path_query_array(seats, '$[*].userId') ?| $1", [ids]),
     ]);
     return { stats: stats[0]!.n, history: history[0]!.n, ratings: ratings[0]!.n, replays: replays[0]!.n };
   }

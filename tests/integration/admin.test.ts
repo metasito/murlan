@@ -14,8 +14,6 @@ import {
   type TestServer,
 } from "../helpers/testServer.ts";
 import { eventually, register } from "../helpers/client.ts";
-import { logger } from "../../server/shared/logger.ts";
-import { SERVER_ERROR_RETENTION_DAYS } from "../../server/http/serverErrors.ts";
 import { CLIENT_ERROR_RETENTION_DAYS as retentionDays } from "../../server/http/clientErrors.ts";
 import { sweepRetention } from "../../server/game/retention.ts";
 
@@ -281,71 +279,4 @@ describe("the admin dashboard", { skip: hasDatabase() ? false : skipMessage() },
     assert.ok(!body.includes("<img src=x"), "a player's markup reached the admin page raw");
   });
 
-  test("a server error becomes a row, is shown on the page and ages out", async () => {
-    const rows = (message: string) =>
-      server.query<{ context: { roomId?: string } }>(`SELECT context FROM "${server.schema}".server_errors WHERE message = $1`, [message]);
-
-    logger.error({ roomId: "r-planted" }, "a planted server failure");
-    const found = await eventually(async () => {
-      const stored = await rows("a planted server failure");
-      return stored.length > 0 ? stored : null;
-    }, "the error line to be stored");
-    assert.equal(found.length, 1, "the error line was never stored");
-    assert.equal(found[0].context.roomId, "r-planted");
-
-    const body = await (await get(ownerCookie)).text();
-    assert.ok(body.includes("Server errors"), "the page has no server-error panel");
-    assert.ok(body.includes("a planted server failure"), "the stored error is not on the page");
-
-    await server.query(
-      `INSERT INTO "${server.schema}".server_errors (level, message, occurred_at)
-       VALUES (50, $1, now() - make_interval(days => $2))`,
-      ["an ancient server failure", SERVER_ERROR_RETENTION_DAYS + 1]
-    );
-    await sweepRetention();
-    assert.equal((await rows("an ancient server failure")).length, 0);
-    assert.equal((await rows("a planted server failure")).length, 1);
-  });
-
-  test("a server error line naming a user stores no user id", async () => {
-    const message = "a failure that names a user";
-    logger.error({ userId: "u-planted", roomId: "r-keep" }, message);
-    const found = await eventually(async () => {
-      const stored = await server.query<{ context: Record<string, unknown> }>(
-        `SELECT context FROM "${server.schema}".server_errors WHERE message = $1`,
-        [message]
-      );
-      return stored.length > 0 ? stored : null;
-    }, "the error line to be stored");
-    assert.equal(found.length, 1, "the error line was never stored");
-    assert.equal("userId" in found[0].context, false);
-    assert.equal(found[0].context.roomId, "r-keep");
-  });
-
-  test("deleting an account leaves no server error row naming its id", async () => {
-    const { user, cookie } = await register(server, "erased_logged");
-    const message = "a failure logged for a soon-deleted account";
-    logger.error({ accountId: user.id, err: "boom" }, message);
-    const stored = await eventually(
-      async () => (await server.query(`SELECT 1 FROM "${server.schema}".server_errors WHERE message = $1`, [message])).length,
-      "the error line to be stored"
-    );
-    assert.equal(stored, 1, "the error line was never stored");
-    const before = await server.query(
-      `SELECT 1 FROM "${server.schema}".server_errors WHERE context::text LIKE $1`,
-      [`%${user.id}%`]
-    );
-    assert.equal(before.length, 1, "the seeded row must name the account before it is deleted");
-
-    const res = await fetch(`${server.url}/api/users/me`, { method: "DELETE", headers: { cookie } });
-    assert.equal(res.status, 200, await res.text());
-
-    // The purge runs after the deletion commits, without the response waiting on it.
-    await eventually(
-      async () =>
-        (await server.query(`SELECT 1 FROM "${server.schema}".server_errors WHERE context::text LIKE $1`, [`%${user.id}%`]))
-          .length === 0,
-      "no server_errors row to name the deleted account"
-    );
-  });
 });

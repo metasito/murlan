@@ -40,13 +40,13 @@ describe("a row this revision writes", () => {
   test("restores exactly as written", () => {
     assert.equal(row.schemaVersion, GAME_SCHEMA_VERSION);
     assert.ok(
-      row.pendingResults.length > 0 && row.moveLog.length > 0 && row.match.rematchVotes.length > 0 && row.seats.endMatchVotes.length > 0,
+      row.pendingResults.length > 0 && row.moveLog.moves.length > 0 && row.match.rematchVotes.length > 0 && row.seats.endMatchVotes.length > 0,
       "the capture exercises every block"
     );
     assert.equal(row.gameState.roundOver, true, "a next-round vote stands only between rounds, so the capture is taken there");
     assert.ok(
       row.gameState.players.every((player: { hand: unknown[] }) => player.hand.every((card) => typeof card === "string")) &&
-        row.moveLog.every((move: unknown) => Array.isArray(move)),
+        row.moveLog.moves.every((move: unknown) => Array.isArray(move)),
       "the capture is in the compact form: cards as ids, replay moves as tuples"
     );
     // Restoring and packing again reproduces the capture exactly: nothing

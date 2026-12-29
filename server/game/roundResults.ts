@@ -14,7 +14,7 @@ import { ratingDeltas, seasonKey } from "../../lib/game/rating.ts";
 import { replayPlayerIdsOf } from "./replayShape.ts";
 import { ratedSeatsOf } from "./ratings.ts";
 import { MAX_HISTORY_ROWS_PER_USER } from "./stats.ts";
-import type { PendingResult } from "../../shared/persistedEnvelope.ts";
+import { packMoveLog, type PendingResult } from "../../shared/persistedEnvelope.ts";
 import type { RoundOverPayload } from "../../shared/protocol.ts";
 
 /** What the commit did to the ladder, as `game:round_over` states it. */
@@ -98,7 +98,6 @@ export async function commitRoundResults(
               currentStreak: r.placement === 1 ? 1 : 0,
               bestStreak: r.placement === 1 ? 1 : 0,
               bombsPlayed: r.playedBomb ? 1 : 0,
-              updatedAt: new Date(now()),
             }))
           )
           .onConflictDoUpdate({
@@ -112,7 +111,6 @@ export async function commitRoundResults(
                 then greatest(${userStats.bestStreak}, ${userStats.currentStreak} + 1)
                 else ${userStats.bestStreak} end`,
               bombsPlayed: sql`${userStats.bombsPlayed} + excluded.bombs_played`,
-              updatedAt: sql`excluded.updated_at`,
             },
           });
 
@@ -156,15 +154,12 @@ export async function commitRoundResults(
         }
       }
 
-      const playerIds = replayPlayerIdsOf(entry.seats);
-      if (entry.moveLog && entry.moveLog.length > 0 && playerIds.length > 0) {
+      if (entry.moveLog && entry.moveLog.length > 0 && replayPlayerIdsOf(entry.seats).length > 0) {
         await tx.insert(roundReplays).values({
-          roomId,
           finishedAt,
           gameMode: entry.gameMode,
-          playerIds,
           seats: entry.seats,
-          moves: entry.moveLog,
+          moves: packMoveLog(entry.moveLog),
           opening: entry.opening,
           finishingOrder: entry.outcome.finishingOrder,
         });

@@ -14,7 +14,6 @@ import {
   roundHistory,
   clientErrors,
   bugReports,
-  events,
   userAchievements,
   roundReplays,
   userRatings,
@@ -22,6 +21,7 @@ import {
   userBlocks,
   playerReports,
 } from "../../shared/schema.ts";
+import { unpackMoveLog } from "../../shared/persistedEnvelope.ts";
 import type { AccountExportDto } from "../../shared/http.ts";
 import { isBotSeatKey } from "../../lib/game/botSeat.ts";
 import { namesOf } from "../game/userNames.ts";
@@ -112,7 +112,11 @@ async function replayRows(userId: string): Promise<Rows> {
     })
     .from(roundReplays)
     .where(replaysNaming(userId));
-  return rows.map((r) => ({ ...r, seats: r.seats.map((s) => ({ seatIndex: s.seatIndex, name: s.name })) }));
+  return rows.map((r) => ({
+    ...r,
+    seats: r.seats.map((s) => ({ seatIndex: s.seatIndex, name: s.name })),
+    moves: unpackMoveLog(r.moves),
+  }));
 }
 
 /** Keyed by table name: `tests/server/accountExportCoverage.test.ts` holds every table naming an account to a key here or in NOT_EXPORTED. */
@@ -128,7 +132,6 @@ export const EXPORT_SECTIONS: Record<string, (userId: string) => Promise<Rows>> 
   round_history: historyRows,
   round_replays: replayRows,
   push_tokens: own(pushTokens, pushTokens.userId, "userId"),
-  events: own(events, events.userId, "id", "userId"),
   client_errors: own(clientErrors, clientErrors.userId, "id", "userId"),
   bug_reports: own(bugReports, bugReports.userId, "id", "userId"),
   user_blocks: blockRows,

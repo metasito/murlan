@@ -88,7 +88,6 @@ async function show(history: unknown[], roundsPlayed = history.length) {
     bestStreak: 2,
     dailyStreak: 1,
     bombsPlayed: 0,
-    updatedAt: new Date().toISOString(),
   });
   answer('/api/ratings/me', { season: '2026-08', rating: 1000, rounds: history.length, provisional: true });
   answer('/api/stats/achievements', []);

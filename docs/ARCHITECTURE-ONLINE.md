@@ -259,16 +259,17 @@ along as a reset key only. The next-round vote is told the same way (`voteDeadli
   the same DDL the library ships (server/CLAUDE.md's session-table rule covers its config and
   lifecycle). Never dropped or recreated by app code — see `docs/DEPLOY-RUNBOOK.md`.
 - **`round_replays`**: one row per finished round — `seats`, `moves` and `finishingOrder` as
-  jsonb, plus `playerIds` for the containment filter both reads go through, so a player
-  can only ever fetch a round they sat at. **No round is stored**: a move carries what was
-  played and the counts that followed, never what anyone held. The live log
+  jsonb. Both reads filter on `seats` containing the caller's id, so a player
+  can only ever fetch a round they sat at. **No round is stored**: `moves` is the opening hand
+  sizes, then the seat and card ids of each move (`StoredMoveLog`), never what anyone held; the
+  counts after each move are re-derived. The live log
   (`OnlineGameState.moveLog`) rides the `active_games` envelope, so a round a restart
   interrupts keeps its replay. Written with the round's other results (below). Pruned by age
   (`REPLAY_RETENTION_DAYS`) by the periodic sweep (`server/game/retention.ts`) — a row belongs
   to up to four players, so a per-player cap could not delete one alone.
   It is also the one user-naming table with **no** cascading foreign key — a replay
   belongs to up to four players, so `deleteUser` erases the departing player from it
-  by hand (id out of `player_ids`, name blanked in `seats`) and drops replays nobody
+  by hand (id and name both out of `seats`) and drops replays nobody
   is left to open. The blank name is deliberate: the row carries no wording, and the
   client renders its own localized label.
 - **`user_ratings`**: one row per player per season, primary key `(user_id, season)`.

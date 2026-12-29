@@ -14,7 +14,6 @@ import { userStore, UsernameTakenError } from "../../store/userStore.ts";
 import { savePushToken } from "../../socket/push.ts";
 import { evictUser } from "../../socket/socketRegistry.ts";
 import { friendships } from "../../socket/friendships.ts";
-import { trackEvent } from "../../shared/events.ts";
 import { payload } from "../../shared/payload.ts";
 import { track } from "../../shared/inFlight.ts";
 
@@ -117,11 +116,7 @@ export function mountAccount(app: Express): void {
   });
 
   onSignedIn(app, "POST /api/users/me/tutorial-seen", async (_req, res, userId) => {
-    // Only the first transition is a funnel step. This endpoint is also the
-    // catch-up write app/index.tsx makes when the device knows and the account
-    // does not, and counting that would report one player opening the tutorial
-    // once per phone they own.
-    if (await userStore.markTutorialSeen(userId)) trackEvent("tutorial.started", userId);
+    await userStore.markTutorialSeen(userId);
     res.json({ ok: true });
   });
 

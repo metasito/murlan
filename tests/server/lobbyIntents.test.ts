@@ -30,7 +30,6 @@ function fakePort(opts: {
   watching?: [string, string][];
   seated?: string[];
   waiting?: string[];
-  announceThrows?: boolean;
   creates?: RoomOpening[];
   connected?: boolean;
   held?: { ok: boolean; code?: string };
@@ -102,16 +101,13 @@ function fakePort(opts: {
       return d.kind === "spectate" ? (opts.admit ?? { ok: true }) : { ok: true };
     },
     announceFilled: async (_r: unknown, seated: number) => {
-      calls.push(`announceFilled ${seated}`);
-      if (opts.announceThrows) throw new Error("invitees unreadable");
-    },
+      calls.push(`announceFilled ${seated}`);    },
     armAutoStart: (r: { id: string }, seated: number) => void calls.push(`armAutoStart ${r.id} ${seated}`),
     announceChanged: async (id: string) => {
       calls.push(`announceChanged ${id}`);
     },
     clearLobbyGrace: (id: string, u: string) => calls.push(`clearLobbyGrace ${id} ${u}`),
     seatHoldMs: () => 120_000,
-    track: (name: string) => calls.push(`track ${name}`),
   };
   return { port: port as unknown as LobbyPort, calls, seats, watching: port.watching };
 }
@@ -184,25 +180,17 @@ describe("room:join", () => {
     assert.equal(seats.size, 0);
   });
 
-  test("a claimed seat joins, is broadcast to the room, tracked and checked for fill", async () => {
+  test("a claimed seat joins, is broadcast to the room and checked for fill", async () => {
     const { port, calls, seats } = fakePort({});
     assert.deepEqual(await joinRoomIntent(port, { code: "ABCDEF" }), { ok: true });
     assert.deepEqual(calls.slice(1), [
       "claimRoomSeat room-1 u1",
       "seat room-1",
       "broadcastState room-1",
-      "track room.joined",
       "announceFilled 2",
     ]);
     assert.equal(seats.get("s1"), "room-1");
-  });
-
-  test("a join that happened is recorded even when announcing the fill throws", async () => {
-    const { port, calls } = fakePort({ announceThrows: true });
-    await assert.rejects(joinRoomIntent(port, { code: "ABCDEF" }));
-    assert.ok(calls.includes("track room.joined"));
-  });
-});
+  });});
 
 const LIVE = { ok: false, reason: "seated_live", room: { ...ROOM, id: "live-1", code: "LIVE01" } as never } as const;
 const REFUSED_LIVE = {

@@ -15,7 +15,7 @@ import {
   type StartReason,
 } from "../lib/game/gameEngine.ts";
 import type { LadderTerms } from "../lib/game/rating.ts";
-import { MAX_REPLAY_MOVES, type ReplayMove, type ReplaySeat } from "../lib/game/replay.ts";
+import { MAX_REPLAY_MOVES, openingCounts, type ReplayMove, type ReplaySeat } from "../lib/game/replay.ts";
 import { roundOverSchema, type RoundOverPayload } from "./protocol.ts";
 import {
   combination,
@@ -141,7 +141,7 @@ function readPersistedSeats(stored: unknown): PersistedSeats {
  * for the revision that wrote it instead of deleting it.
  * Held to the stored shape by tests/server/storedShapeVersions.test.ts.
  */
-export const GAME_SCHEMA_VERSION = 18;
+export const GAME_SCHEMA_VERSION = 19;
 
 /** A row that does not say, or says it unreadably, counts for nothing. */
 const ladderTerms = z
@@ -225,15 +225,25 @@ type StoredGameState = Omit<
 };
 
 /**
- * One replayed move as the row stores it: seat, the ids of the cards played
- * (null for a pass) and the hand sizes after it. A combination's type and
- * strength are `buildCombination`'s to re-derive from its cards — it built
- * every combination the engine played, so it rebuilds each one exactly.
+ * One replayed move as a row stores it: the seat, then the ids of the cards it
+ * played, none for a pass. A combination's type and strength are
+ * `buildCombination`'s to re-derive from its cards — it built every combination
+ * the engine played, so it rebuilds each one exactly.
  */
-export type StoredReplayMove = [seat: number, combo: string[] | null, handCounts: number[]];
+export type StoredReplayMove = [seat: number, ...cardIds: StoredCard[]];
 
-/** A `PendingResult` as the row stores it: its replay in the stored move form. */
-export type StoredPendingResult = Omit<PendingResult, "moveLog"> & { moveLog: StoredReplayMove[] | null };
+/**
+ * A round's log as `active_games` and `round_replays` store it. `hands` is every
+ * seat's hand size before the first move: a hand only shrinks by what its seat
+ * plays, so each move's `handCounts` are re-derived from it.
+ */
+export interface StoredMoveLog {
+  hands: number[];
+  moves: StoredReplayMove[];
+}
+
+/** A `PendingResult` as the row stores it: its replay in the stored form. */
+export type StoredPendingResult = Omit<PendingResult, "moveLog"> & { moveLog: StoredMoveLog | null };
 
 /**
  * The stored `game_state` blob: everything about a live table except the room
@@ -260,7 +270,7 @@ export interface PersistedEnvelope {
   match: PersistedMatch;
   seats: PersistedSeats;
   /** The round's replay so far; null when it will produce none. */
-  moveLog: StoredReplayMove[] | null;
+  moveLog: StoredMoveLog | null;
   replayOpening: LastMove | null;
   /** Oldest first; the row is never discarded while one is here. */
   pendingResults: StoredPendingResult[];
@@ -346,16 +356,23 @@ function packGameState(state: GameState): StoredGameState {
   };
 }
 
+/** Every write packs the whole log again, and a logged move never changes. */
+const packedMoves = new WeakMap<ReplayMove, StoredReplayMove>();
+
 function packReplayMove(move: ReplayMove): StoredReplayMove {
-  return [move.seat, move.combo ? move.combo.cards.map(packCard) : null, [...move.handCounts]];
+  let packed = packedMoves.get(move);
+  if (!packed) packedMoves.set(move, (packed = [move.seat, ...(move.combo?.cards.map(packCard) ?? [])]));
+  return packed;
 }
 
-const packMoveLog = (moveLog: ReplayMove[] | null): StoredReplayMove[] | null =>
-  moveLog === null ? null : moveLog.map(packReplayMove);
+export const packMoveLog = (moveLog: ReplayMove[]): StoredMoveLog => ({
+  hands: openingCounts(moveLog),
+  moves: moveLog.map(packReplayMove),
+});
 
 /** A pending round in its stored form; the store appends one to a row it keeps the rest of. */
 export function packPendingResult(entry: PendingResult): StoredPendingResult {
-  return { ...entry, moveLog: packMoveLog(entry.moveLog) };
+  return { ...entry, moveLog: entry.moveLog && packMoveLog(entry.moveLog) };
 }
 
 export function packPersistedState(
@@ -377,7 +394,7 @@ export function packPersistedState(
     joinCode,
     match,
     seats,
-    moveLog: packMoveLog(replay.moveLog),
+    moveLog: replay.moveLog && packMoveLog(replay.moveLog),
     replayOpening: replay.replayOpening,
     pendingResults: pendingResults.map(packPendingResult),
     seq,
@@ -444,29 +461,36 @@ function expandGameState(value: unknown): unknown {
   return state;
 }
 
-/** A stored move whole again. A combination stored as an object is not read: it fails the move schema, costing the replay. */
-function expandReplayMove(value: unknown): unknown {
-  if (!Array.isArray(value) || value.length !== 3) return value;
-  const [seat, combo, handCounts] = value as [unknown, unknown, unknown];
-  if (combo === null) return { seat, combo: null, handCounts };
-  if (Array.isArray(combo) && combo.every((id) => typeof id === "string")) {
-    const cards = combo.map(expandCard);
-    const rebuilt = cards.every(isPlainObject) ? buildCombination(cards as unknown as Card[]) : null;
-    if (rebuilt) return { seat, combo: rebuilt, handCounts };
+/** A stored log whole again, or what was stored where it is not one: the move schema refuses that, costing the replay. */
+function expandMoveLog(value: unknown): unknown {
+  if (!isPlainObject(value) || !Array.isArray(value.hands) || !Array.isArray(value.moves)) return value;
+  let handCounts = value.hands as number[];
+  const moves: unknown[] = [];
+  for (const stored of value.moves as unknown[]) {
+    if (!Array.isArray(stored)) return value;
+    const [seat, ...ids] = stored as [number, ...unknown[]];
+    if (!(seat in handCounts)) return value;
+    const cards = ids.map(expandCard);
+    const combo = cards.length > 0 && cards.every(isPlainObject) ? buildCombination(cards as unknown as Card[]) : null;
+    if (cards.length > 0 && !combo) return value;
+    handCounts = handCounts.with(seat, handCounts[seat]! - cards.length);
+    moves.push({ seat, combo, handCounts });
   }
-  return value;
+  return moves;
 }
-
-const expandMoveLog = (value: unknown): unknown => (Array.isArray(value) ? value.map(expandReplayMove) : value);
 
 function expandPendingResults(value: unknown): unknown {
   if (!Array.isArray(value)) return value;
-  return value.map((entry) =>
-    isPlainObject(entry) && Array.isArray(entry.moveLog) ? { ...entry, moveLog: expandMoveLog(entry.moveLog) } : entry
-  );
+  return value.map((entry) => (isPlainObject(entry) ? { ...entry, moveLog: expandMoveLog(entry.moveLog) } : entry));
 }
 
 const replayMove = z.object({ seat, combo: z.nullable(combination), handCounts: z.array(z.number().int().nonnegative()) });
+
+/** A `round_replays` row's moves whole again; null where they cannot be read. */
+export function unpackMoveLog(stored: unknown): ReplayMove[] | null {
+  const parsed = z.array(replayMove).safeParse(expandMoveLog(stored));
+  return parsed.success ? parsed.data : null;
+}
 
 const pendingResult = z.object({
   round: z.number().int().positive(),

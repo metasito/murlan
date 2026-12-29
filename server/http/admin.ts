@@ -14,9 +14,7 @@ import { adminDb, type Database } from "../store/db.ts";
 import { profileMax } from "../store/pool.ts";
 import { activeGameStore } from "../store/activeGameStore.ts";
 import { ABANDONED_GAME_MAX_AGE_MS } from "../game/retention.ts";
-import { funnel, type FunnelStep } from "../shared/events.ts";
 import { recentClientErrorGroups, topFrame, type ClientErrorGroup } from "./clientErrors.ts";
-import { recentServerErrorGroups, serverErrorsDropped, serverErrorsThisWeek, type ServerErrorGroup } from "./serverErrors.ts";
 import { recentBugReports } from "./bugReports.ts";
 import { recentPlayerReports } from "../store/playerReports.ts";
 import { symbolicate } from "./sourceMaps.ts";
@@ -56,12 +54,8 @@ export interface AdminSnapshot {
   staleGames: number;
   crashesThisWeek: number;
   crashGroups: { message: string; count: number; lastSeen: string; location: string }[];
-  serverErrorsThisWeek: number;
-  serverErrorsDropped: number;
-  serverErrorGroups: ServerErrorGroup[];
   bugReports: { at: string; who: string; description: string; where: string; build: string }[];
   playerReports: { at: string; reporter: string; reported: string; reason: string; details: string }[];
-  funnel: FunnelStep[];
   mail: MailHealth;
 }
 
@@ -273,10 +267,7 @@ async function gatherSnapshot(provisionalRounds: number): Promise<AdminSnapshot>
     stale,
     crashes,
     crashGroupRows,
-    funnelRows,
     bugReportRows,
-    serverWeek,
-    serverGroupRows,
     playerReportRows,
   ] = await allLimited(adminQueryLimit(), [
     () => signups(database),
@@ -293,10 +284,7 @@ async function gatherSnapshot(provisionalRounds: number): Promise<AdminSnapshot>
     () => activeGameStore.countUntouchedSince(database, new Date(now() - ABANDONED_GAME_MAX_AGE_MS)),
     () => crashesThisWeek(database),
     () => recentClientErrorGroups(database, ROW_LIMIT),
-    () => funnel(database, WINDOW_DAYS),
     () => recentBugReports(database, ROW_LIMIT),
-    () => serverErrorsThisWeek(database),
-    () => recentServerErrorGroups(database, ROW_LIMIT),
     () => recentPlayerReports(database, ROW_LIMIT),
   ]);
 
@@ -316,10 +304,6 @@ async function gatherSnapshot(provisionalRounds: number): Promise<AdminSnapshot>
     staleGames: stale,
     crashesThisWeek: crashes,
     crashGroups: await forDisplay(crashGroupRows),
-    serverErrorsThisWeek: serverWeek,
-    serverErrorsDropped: serverErrorsDropped(),
-    serverErrorGroups: serverGroupRows.map((g) => ({ ...g, lastSeen: new Date(g.lastSeen).toISOString() })),
-    funnel: funnelRows,
     mail: mailHealth(),
     bugReports: bugReportRows.map((r) => ({
       at: r.createdAt.toISOString(),

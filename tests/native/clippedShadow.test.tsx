@@ -142,7 +142,7 @@ describe('no view of these both clips and has a shadow or an outline', () => {
     route('GET', '/api/stats/history', {
       body: [{ id: 'h1', userId: 'u1', finishedAt: '2026-08-19T00:00:00.000Z', gameMode: 'free_for_all', placement: 2, playerCount: 3, points: 1, opponents: [], participants: [{ name: 'Besi', bot: false }], replayId: null }],
     });
-    route('GET', '/api/stats/me', { body: { userId: 'u1', roundsPlayed: 3, roundsWon: 1, matchesWon: 1, currentStreak: 1, bestStreak: 2, dailyStreak: 1, bombsPlayed: 0, updatedAt: '2026-08-19T00:00:00.000Z' } });
+    route('GET', '/api/stats/me', { body: { userId: 'u1', roundsPlayed: 3, roundsWon: 1, matchesWon: 1, currentStreak: 1, bestStreak: 2, dailyStreak: 1, bombsPlayed: 0 } });
   });
 
   const WINDOW = { width: 852, height: 393 };

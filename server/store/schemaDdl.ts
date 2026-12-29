@@ -664,7 +664,8 @@ export function schemaStatements(existing: SchemaCatalog = EMPTY_CATALOG): strin
           );
         }
         plainColumns.push(colName);
-        return quoteIdent(colName);
+        const opClass = (c as { indexConfig?: { opClass?: string } }).indexConfig?.opClass;
+        return quoteIdent(colName) + (opClass ? ` ${opClass}` : "");
       });
       // btree is Postgres' default and the only method the plain `.on(...)`
       // form can mean, so it is left implicit; anything else is named.

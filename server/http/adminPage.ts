@@ -6,10 +6,9 @@
 // #103 — which is the reason this renders a string rather than being a screen.
 import type { AdminSnapshot } from "./admin.ts";
 import { WINDOW_DAYS } from "./admin.ts";
-import { CLIENT_ERROR_RETENTION_DAYS } from "./clientErrors.ts";
+import { CLIENT_ERROR_RETENTION_DAYS, ERROR_GROUP_WINDOW_DAYS } from "./clientErrors.ts";
 import { BUG_REPORT_RETENTION_DAYS } from "./bugReports.ts";
 import { PLAYER_REPORT_RETENTION_DAYS } from "../store/playerReports.ts";
-import { ERROR_GROUP_WINDOW_DAYS, SERVER_ERROR_RETENTION_DAYS } from "./serverErrors.ts";
 import { escapeHtml } from "./escapeHtml.ts";
 
 function table(headers: string[], rows: (string | number)[][]): string {
@@ -92,17 +91,6 @@ export function renderAdminPage(snapshot: AdminSnapshot): string {
     ),
     panel(
       8,
-      "Where people drop out",
-      table(
-        ["Step", "Events", "Players"],
-        snapshot.funnel.map((step) => [step.name, step.events, step.players])
-      ) +
-        `<p class="meta">A step that is not a finished game is recorded nowhere else. ` +
-        `Account creation and finished games are deliberately absent — both are ` +
-        `already derivable, and a second source of truth drifts from the first.</p>`
-    ),
-    panel(
-      9,
       "Client crashes",
       `<p>${snapshot.crashesThisWeek} reported in the last 7 days.</p>` +
         table(
@@ -114,7 +102,7 @@ export function renderAdminPage(snapshot: AdminSnapshot): string {
         `${CLIENT_ERROR_RETENTION_DAYS} days.</p>`
     ),
     panel(
-      10,
+      9,
       "Mail health",
       table(
         ["Configured", "Attempted", "Succeeded", "Failed"],
@@ -126,11 +114,10 @@ export function renderAdminPage(snapshot: AdminSnapshot): string {
         ]]
       ) +
         `<p class="meta">Since this process last started. "no" means verification and ` +
-        `password-reset mail is silently a no-op — see the mail.sendFailed rows in ` +
-        `"Where people drop out" above.</p>`
+        `password-reset mail is silently a no-op.</p>`
     ),
     panel(
-      11,
+      10,
       "Bug reports",
       table(
         ["When", "Who", "What they said", "Where", "Build"],
@@ -140,24 +127,7 @@ export function renderAdminPage(snapshot: AdminSnapshot): string {
         `${BUG_REPORT_RETENTION_DAYS} days. No game state is collected.</p>`
     ),
     panel(
-      12,
-      "Server errors",
-      `<p>${snapshot.serverErrorsThisWeek} logged in the last 7 days.</p>` +
-        (snapshot.serverErrorsDropped > 0
-          ? `<p>${snapshot.serverErrorsDropped} more were not recorded: the database pool was ` +
-            `starved when they were logged (this process, last ${ERROR_GROUP_WINDOW_DAYS} days; ` +
-            `the lines are in its stderr).</p>`
-          : "") +
-        table(
-          ["Error", "Count", "Last seen"],
-          snapshot.serverErrorGroups.map((g) => [g.message, g.count, g.lastSeen])
-        ) +
-        `<p class="meta">Every server log line at error level or above, one row per message. ` +
-        `Count and last-seen are over the last ${ERROR_GROUP_WINDOW_DAYS} days; rows are kept ` +
-        `${SERVER_ERROR_RETENTION_DAYS} days. The full line is in the server_errors table.</p>`
-    ),
-    panel(
-      13,
+      11,
       "Player reports",
       table(
         ["When", "Reporter", "Reported", "Reason", "Their words"],

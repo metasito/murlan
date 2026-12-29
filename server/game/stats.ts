@@ -30,7 +30,6 @@ function emptyStats(userId: string): UserStats {
     currentStreak: 0,
     bestStreak: 0,
     bombsPlayed: 0,
-    updatedAt: new Date(0),
   };
 }
 

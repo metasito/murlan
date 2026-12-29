@@ -6,6 +6,7 @@ import { CLIENT_OUTDATED, MIN_PROTOCOL_VERSION } from "../../shared/protocol.ts"
 import { userStore, UsernameTakenError } from "../../server/store/userStore.ts";
 import { db } from "../../server/store/db.ts";
 import { replaceEmailVerifyCode, redeemAuthCode } from "../../server/http/authTokens.ts";
+import { mailHealth } from "../../server/http/mail.ts";
 import { authTokens, users } from "../../shared/schema.ts";
 import { argon2, randomBytes } from "node:crypto";
 import { eq, and } from "drizzle-orm";
@@ -561,21 +562,10 @@ describe("email at signup", { skip: hasDatabase() ? false : skipMessage() }, () 
   });
 
   // #875/#893: a misconfigured mailer must be loud, not a `warn` nobody
-  // reads. Asserting the row, not the log line — a log assertion would pass
-  // on the very defect this exists to catch.
-  test("a misconfigured mailer writes a mail.sendFailed event row, not just a log line", async () => {
-    // Counted before/after rather than filtered by occurred_at: the test
-    // process and the database run as separate clocks (a container's own
-    // clock, in the dev stack), so "since this Date()" is not a safe bound.
-    const countFailures = async () =>
-      Number(
-        (
-          await server.query<{ n: string }>(
-            `SELECT count(*) AS n FROM "${server.schema}".events WHERE name = 'mail.sendFailed'`
-          )
-        )[0]!.n
-      );
-    const before = await countFailures();
+  // reads. Asserting the count the admin page shows, not the log line — a log
+  // assertion would pass on the very defect this exists to catch.
+  test("a misconfigured mailer is counted as failed, not just logged", async () => {
+    const before = mailHealth().failed;
 
     const res = await registerRaw({
       username: "email_loud_failure",
@@ -584,12 +574,7 @@ describe("email at signup", { skip: hasDatabase() ? false : skipMessage() }, () 
     });
     assert.equal(res.status, 202, await res.text());
 
-    await eventually(async () => (await countFailures()) > before, "sendMail's failure to become an events row");
-
-    const latest = await server.query<{ context: { mailFailureReason?: string } }>(
-      `SELECT context FROM "${server.schema}".events
-        WHERE name = 'mail.sendFailed' ORDER BY occurred_at DESC LIMIT 1`
-    );
-    assert.equal(latest[0]!.context.mailFailureReason, "unconfigured");
+    await eventually(async () => mailHealth().failed > before, "sendMail's failure to be counted");
+    assert.equal(mailHealth().configured, false);
   });
 });

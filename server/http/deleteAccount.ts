@@ -1,8 +1,6 @@
 import { eq, or, sql } from "drizzle-orm";
 import { transaction } from "../store/db.ts";
 import { roomStore } from "../store/roomStore.ts";
-import { deleteInBatches } from "../game/retention.ts";
-import { logger } from "../shared/logger.ts";
 import {
   users,
   rooms,
@@ -10,9 +8,7 @@ import {
   friends,
   roundHistory,
   roundReplays,
-  serverErrors,
 } from "../../shared/schema.ts";
-import { track } from "../shared/inFlight.ts";
 import { replaysNaming } from "../game/replays.ts";
 
 /**
@@ -23,12 +19,9 @@ import { replaysNaming } from "../game/replays.ts";
  *
  * All of it in one transaction, which is why it writes the rows itself or hands
  * the store its `tx`, rather than calling a store method that opens its own.
- * The one exception is `server_errors`, a log no foreign key ties to the
- * account: it is purged after the commit, and a purge that fails leaves the
- * deletion standing and its rows to age out.
  */
 export async function deleteUser(userId: string): Promise<string[]> {
-  const seatedRoomIds = await transaction(async (tx) => {
+  return transaction(async (tx) => {
     await roomStore.lockAccountRooms(tx, userId);
     await tx
       .delete(friends)
@@ -65,17 +58,16 @@ export async function deleteUser(userId: string): Promise<string[]> {
     // holds their ids and display names inside jsonb instead. Deleting the
     // rows outright would take other players' replays with it, so a replay
     // nobody else is left to open is removed, and the departing player is
-    // erased from the rest — id out of the ownership filter, name out of the
-    // seat.
+    // erased from the rest — id and name both out of the seat.
     const named = replaysNaming(userId);
 
-    await tx.delete(roundReplays).where(sql`${named} AND ${roundReplays.playerIds} <@ ${JSON.stringify([userId])}::jsonb`);
+    await tx.delete(roundReplays).where(sql`${named} AND NOT EXISTS (
+      SELECT FROM jsonb_array_elements(${roundReplays.seats}) AS s(seat) WHERE seat->>'userId' <> ${userId})`);
     // An empty name is the signal to the client to render its own localized
     // "deleted player" label — the row itself keeps no wording.
     await tx
       .update(roundReplays)
       .set({
-        playerIds: sql`${roundReplays.playerIds} - ${userId}::text`,
         seats: sql`(SELECT coalesce(jsonb_agg(
             CASE WHEN seat->>'userId' = ${userId} OR seat->>'vacatedBy' = ${userId}
               THEN seat || '{"userId": null, "vacatedBy": null, "name": ""}'::jsonb
@@ -92,13 +84,4 @@ export async function deleteUser(userId: string): Promise<string[]> {
     await tx.delete(users).where(eq(users.id, userId));
     return seated.map((r) => r.roomId);
   });
-  void track(purgeServerErrors(userId).catch((err: unknown) =>
-    logger.error({ err, userId }, "Could not purge a deleted account's server errors")
-  ));
-  return seatedRoomIds;
-}
-
-/** `context` is free-form, so the only way to find the id in it is to read every row's text. */
-function purgeServerErrors(userId: string): Promise<number> {
-  return deleteInBatches(serverErrors, sql`${serverErrors.context}::text LIKE ${"%" + userId + "%"}`);
 }

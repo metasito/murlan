@@ -4,7 +4,7 @@
 // Recorded in docs/WEB-PERF.md § Candidates measured first.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { packPersistedState, type PersistedEnvelope } from "../../shared/persistedEnvelope.ts";
+import { packPersistedState, unpackMoveLog, type PersistedEnvelope } from "../../shared/persistedEnvelope.ts";
 import { appendReplayMove } from "../../server/game/replayShape.ts";
 import { MAX_REPLAY_MOVES, type ReplayMove } from "../../lib/game/replay.ts";
 import type { LastMove } from "../../lib/game/gameEngine.ts";
@@ -45,6 +45,7 @@ function envelopesOfMatch(seed: number): { moves: PersistedEnvelope[]; rounds: n
           moves.length + 1
         )
       );
+      assert.deepEqual(unpackMoveLog(JSON.parse(JSON.stringify(moves.at(-1)!.moveLog))), replay.moveLog, "the stored log reads back changed");
       cumulativePerRound[cumulativePerRound.length - 1]! += bytes(moves.at(-1)!);
     },
   });
@@ -70,7 +71,7 @@ test("sizes the persisted envelope at every move of three seeded matches", () =>
     largest: sizes.at(-1),
     moveLogBytesMean: Math.round(logShare.reduce((a, b) => a + b, 0) / logShare.length),
     moveLogBytesMax: Math.max(...logShare),
-    longestLog: Math.max(...matches.flatMap((m) => m.moves.map((e) => e.moveLog?.length ?? 0))),
+    longestLog: Math.max(...matches.flatMap((m) => m.moves.map((e) => e.moveLog?.moves.length ?? 0))),
     firstMatchFirstAndLastMove: [bytes(first[0]!), bytes(first.at(-1)!)],
   };
   console.log(`[envelope-bytes] ${JSON.stringify(report)}`);

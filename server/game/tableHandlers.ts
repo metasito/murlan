@@ -18,7 +18,6 @@ import { OK, refuse, type Outcome } from "../shared/refusal.ts";
 import { armSeatAsking, asking, confirmedThere } from "./presenceAnswer.ts";
 import { logger } from "../shared/logger.ts";
 import { track } from "../shared/inFlight.ts";
-import { trackEvent } from "../shared/events.ts";
 import { gracesExpired } from "../shared/metrics.ts";
 import { activeGames, isShuttingDown, seatName } from "./gameRoom.ts";
 import type { OnlineGameState } from "./gameRoom.ts";
@@ -134,13 +133,6 @@ async function seatLostAction(
 
   // A restore that found the seat empty armed it already, and the sweep's loss that woke it follows.
   if (!game.gameState.roundOver && pending("disconnect", seatKey(roomId, userId)) && !asking("disconnect", seatKey(roomId, userId))) return OK;
-  if (!game.gameState.roundOver) {
-    // Distinct from losing: the hand was still running when they went.
-    trackEvent("game.abandoned", userId, {
-      playerCount: game.gameState.players.length,
-      gameMode: game.gameState.gameMode,
-    });
-  }
   const releasing = armSeatGrace(rt, game, roomId, userId, seat);
   return releasing ? releasing.then(() => OK) : OK;
 }

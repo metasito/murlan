@@ -22,7 +22,7 @@ import express from "express";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { Readable, Writable } from "node:stream";
-import { createLogger, setErrorRecorder } from "../../server/shared/logger.ts";
+import { createLogger } from "../../server/shared/logger.ts";
 import { createRequestLogger } from "../../server/http/logger.ts";
 import { errorHandler } from "../../server/http/errorHandler.ts";
 import { ANSWERED_BY_SHELL, unmatchedKind } from "../../server/http/staticPaths.ts";
@@ -418,10 +418,8 @@ describe("what an error leaves beyond the log line", () => {
     ["JSON cut short", "application/json", `{"password":"${TYPED}`],
     ["a body that is only the secret", "application/json", TYPED],
   ] as const) {
-    test(`a refused request records nothing and quotes none of its body: ${name}`, async () => {
+    test(`a refused request logs no error and quotes none of its body: ${name}`, async () => {
       const { sink, written } = captureSink();
-      const recorded: unknown[] = [];
-      setErrorRecorder((entry) => recorded.push(entry));
       const app = express();
       app.use(createRequestLogger(createLogger(sink)));
       app.use(express.json());
@@ -434,14 +432,13 @@ describe("what an error leaves beyond the log line", () => {
         const res = await fetch(`http://127.0.0.1:${port}/`, { method: "POST", headers: { "content-type": contentType }, body });
         assert.equal(res.status, 400);
         assert.equal(((await res.json()) as { code: string }).code, "INVALID_PAYLOAD");
-        assert.deepEqual(recorded, [], "a 4xx wrote an error row");
         const lines = written().trim().split("\n").map((l) => JSON.parse(l));
+        assert.deepEqual(lines.filter((l) => l.level >= 50 || l.level === "error"), [], "a 4xx logged an error");
         const refusal = lines.find((l) => l.msg === "Request refused");
         assert.equal(refusal?.type, "entity.parse.failed", written());
         assert.equal(refusal.status, 400);
         assert.equal(written().includes("Hunter2"), false, written());
       } finally {
-        setErrorRecorder(undefined);
         server.close();
       }
     });
@@ -465,21 +462,6 @@ describe("what an error leaves beyond the log line", () => {
       assert.equal(written().trim().split("\n").length, 2);
       assert.equal(/Hunter2|SECRET/.test(written()), false, written());
     }
-  });
-
-  test("every line at error and above reaches the recorder, redacted, and nothing below", () => {
-    const recorded: Record<string, unknown>[] = [];
-    setErrorRecorder((entry) => recorded.push(entry));
-    try {
-      const log = createLogger(captureSink().sink);
-      log.warn("only a warning");
-      log.error({ payload: { roomCode: "ABCD" } }, "a real failure");
-      log.fatal("worse");
-    } finally {
-      setErrorRecorder(undefined);
-    }
-    assert.deepEqual(recorded.map((e) => e.msg), ["a real failure", "worse"]);
-    assert.equal(JSON.stringify(recorded).includes("ABCD"), false);
   });
 });
 

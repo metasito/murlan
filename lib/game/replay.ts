@@ -95,10 +95,10 @@ export function replayMoveCount(replay: ReplayDto): number {
   return replay.moves.length;
 }
 
-/** Hand sizes before any move: the first move's counts, with its own cards back. */
-function openingCounts(replay: ReplayDto): number[] {
-  const first = replay.moves[0];
-  if (!first) return replay.seats.map(() => 0);
+/** Hand sizes before any move: the first move's counts, with its own cards back. Empty for no moves. */
+export function openingCounts(moves: readonly ReplayMove[]): number[] {
+  const first = moves[0];
+  if (!first) return [];
   const counts = [...first.handCounts];
   counts[first.seat] += first.combo?.cards.length ?? 0;
   return counts;
@@ -113,7 +113,7 @@ function openingCounts(replay: ReplayDto): number[] {
 export function replayStateAt(replay: ReplayDto, index: number): GameState & { trick: readonly Laid[] } {
   const last = replay.moves.length - 1;
   const at = Math.max(-1, Math.min(index, last));
-  const counts = at < 0 ? openingCounts(replay) : replay.moves[at].handCounts;
+  const counts = at < 0 ? openingCounts(replay.moves) : replay.moves[at].handCounts;
 
   // The newest play at or before `at`, cleared once the trick closed under it
   // — otherwise the next lead is drawn on top of a dead play.
