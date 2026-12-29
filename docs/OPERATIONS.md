@@ -91,6 +91,12 @@ Keep every password and key in a password manager.
         `EXPO_PUBLIC_DOMAIN` in the EAS `preview` and `production` environments, and fill the
         `submit` placeholders in `eas.json`.
 
+## Launching
+
+Once, before the first real player or the first store submission: in `deploy/runtime.json` set
+`"launched": true`, alone in its commit, and merge it. There is no way back (`HOSTING.md`
+§ Before launch). Then recreate any database made before that commit's baseline.
+
 ## Routine maintenance
 
 **Daily:** nothing, unless something alerts you (uptime, dead man's switch, Coolify).

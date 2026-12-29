@@ -100,7 +100,7 @@ The server applies the SQL under `migrations/` itself on every start (`server/st
 Running the app against an empty database is all the setup there is.
 
 ```sh
-npm run db:generate   # after editing shared/schema.ts; commit what it writes
+npm run db:generate   # after editing shared/schema.ts; before launch: npm run regen (docs/HOSTING.md)
 ```
 
 `scripts/reset-db.mjs` empties every table, `session` included (never dropped — see

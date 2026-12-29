@@ -24,7 +24,8 @@ per instance, cluster peak — read by server and tests.
 - **`migrations/` alone creates tables**, applied at boot by drizzle's migrator
   (`server/store/migrate.ts`): a database holding them all runs no DDL, so the DML-only runtime
   role boots; one behind that it may not change, or with a file skipped, refuses boot
-  (ADR-0033). After editing `shared/schema.ts` run `npm run db:generate` (`migrations.test.ts`).
+  (ADR-0033). After editing `shared/schema.ts` run `npm run db:generate`, or before launch
+  `npm run regen` (`docs/HOSTING.md` § Before launch; `migrations.test.ts`).
 - **`session` table**: `createTableIfMissing: false`, absent from `shared/schema.ts`, created by a custom
   migration. Clear rows; never drop it live.
 - **Before a schema change** — read `docs/DEPLOY-RUNBOOK.md` § Schema migrations; `pg_dump`

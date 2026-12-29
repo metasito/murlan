@@ -2,18 +2,20 @@
 // so a red one is fixed by one command rather than by reading its message and editing by hand.
 //
 //   npm run regen                        protocol and stored-shape hashes, timings.json's gone
-//                                        specs, the wait inventory's lowered counts
+//                                        specs, the wait inventory's lowered counts, and before
+//                                        launch the baseline migration
 //   npm run regen -- --from-run <id>     also online-table.txt and its captures, from what a red
 //                                        CI run of onlineTableSurvey.spec.ts measured at this tree
 //
 // It refuses, and exits 1, wherever the fix is a person's call: a hash changed under a version
 // origin/main already records (bump it), a wait no entry explains (say why), a run of another tree.
 import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PROTOCOL_VERSION } from "../shared/protocol.ts";
-import { atMain, withEntry } from "../tests/helpers/appendOnly.ts";
+import { atMain, LAUNCHED, withEntry } from "../tests/helpers/appendOnly.ts";
 import { PROTOCOL_HASHES, protocolHash } from "../tests/helpers/protocolHash.ts";
 import { DOCUMENTS, type Document, shapeHashes, STORED_SHAPES } from "../tests/helpers/storedShapes.ts";
 import { fixedWaits, lowered, readInventory, sources, WAIT_INVENTORY, widenedWindows } from "../tests/helpers/waitInventory.ts";
@@ -40,7 +42,7 @@ export type Output = { file: string; next: string | Buffer; dropped?: string[] }
 const NO_MAIN = "origin/main cannot be read: run `git fetch origin main`, so no entry it records is written over";
 
 function protocolHashes(): Output {
-  const main = atMain(PROTOCOL_HASHES) as Record<string, string> | undefined;
+  const main = (LAUNCHED ? atMain(PROTOCOL_HASHES) : {}) as Record<string, string> | undefined;
   if (!main) return { file: PROTOCOL_HASHES, refused: NO_MAIN };
   const entry = withEntry(main, JSON.parse(read(PROTOCOL_HASHES)), PROTOCOL_VERSION, protocolHash(read("shared/protocol.ts")));
   return "refused" in entry
@@ -49,7 +51,7 @@ function protocolHashes(): Output {
 }
 
 function storedShapes(): Output {
-  const main = atMain(STORED_SHAPES) as Partial<Record<Document, Record<string, string>>> | undefined;
+  const main = (LAUNCHED ? atMain(STORED_SHAPES) : {}) as Partial<Record<Document, Record<string, string>>> | undefined;
   if (!main) return { file: STORED_SHAPES, refused: NO_MAIN };
   const branch: Partial<Record<Document, Record<string, string>>> = JSON.parse(read(STORED_SHAPES));
   const hashes = shapeHashes();
@@ -79,9 +81,39 @@ function waitInventory(): Output {
     : { file: WAIT_INVENTORY, next: json({ waits: waits.inventory, windows: windows.inventory }) };
 }
 
+const BASELINE = "migrations/0000_baseline.sql";
+/** From this line on, the baseline is hand-written SQL that a regeneration carries over. */
+const CUSTOM = "-- custom:";
+
+/** Before launch the one migration is generated afresh from shared/schema.ts; after it, never. */
+function baseline(): Output[] {
+  if (LAUNCHED) return [];
+  const was = read(BASELINE);
+  const custom = was.indexOf(CUSTOM);
+  if (custom < 0) return [{ file: BASELINE, refused: `its "${CUSTOM}" line is gone, so the hand-written SQL cannot be told apart` }];
+  // drizzle-kit takes a relative --out only.
+  const dir = mkdtempSync(path.join(root, ".migrations-check-"));
+  try {
+    const kit = path.join(path.dirname(createRequire(import.meta.url).resolve("drizzle-kit")), "bin.cjs");
+    const args = ["generate", "--dialect=postgresql", "--schema=./shared/schema.ts", `--out=./${path.basename(dir)}`, "--name=baseline"];
+    execFileSync(process.execPath, [kit, ...args], { cwd: root, stdio: "pipe" });
+    const made = (file: string) => readFileSync(path.join(dir, file), "utf8");
+    // Every test run has a schema of its own, so no table may be qualified.
+    const sql = made("0000_baseline.sql").replaceAll('"public".', "").trimEnd();
+    const next = `${sql}\n--> statement-breakpoint\n${was.slice(custom)}`;
+    if (next === was) return [{ file: BASELINE, next }];
+    return [
+      { file: BASELINE, next },
+      ...["meta/_journal.json", "meta/0000_snapshot.json"].map((f) => ({ file: `migrations/${f}`, next: made(f) })),
+    ];
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /** Every output computed from this tree, none written. */
 export function outputs(): Output[] {
-  return [protocolHashes(), storedShapes(), timings(), waitInventory()];
+  return [protocolHashes(), storedShapes(), ...baseline(), timings(), waitInventory()];
 }
 
 /**

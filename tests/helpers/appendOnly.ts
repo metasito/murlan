@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
@@ -17,6 +18,12 @@ export function atMain(file: string): unknown {
     return undefined;
   }
 }
+
+/** The launch switch (docs/HOSTING.md § Before launch). */
+export const LAUNCHED: boolean = JSON.parse(readFileSync(path.join(repoRoot, "deploy/runtime.json"), "utf8")).launched;
+
+/** `file` as released clients and databases hold it: nothing before launch. */
+export const shippedAt = (file: string): unknown => (LAUNCHED ? atMain(file) : undefined);
 
 /** Every entry main records that `now` drops or rewrites: a version once recorded keeps its hash. */
 export function rewritten(main: Record<string, string>, now: Record<string, string>): string[] {

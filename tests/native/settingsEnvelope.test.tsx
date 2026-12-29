@@ -49,10 +49,10 @@ test("a newer build's settings are kept untouched, defaults in memory", async ()
   await view.unmount();
 });
 
-test("fields this build does not know survive its writes; legacy keys do not", async () => {
+test("fields this build does not know survive its writes", async () => {
   await AsyncStorage.setItem(
     SETTINGS_KEY,
-    encodeStoredSettings({ playOnLeft: true, futureField: "keep me", tableFelt: "notte" })
+    encodeStoredSettings({ playOnLeft: true, futureField: "keep me" })
   );
 
   const view = await mount();
@@ -66,7 +66,6 @@ test("fields this build does not know survive its writes; legacy keys do not", a
     expect(written.version).toBe(SETTINGS_VERSION);
     expect(written.settings.playOnLeft).toBe(false);
     expect(written.settings.futureField).toBe("keep me");
-    expect(written.settings.tableFelt).toBeUndefined();
   });
   await view.unmount();
 });

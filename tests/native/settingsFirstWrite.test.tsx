@@ -18,7 +18,7 @@ import { SETTINGS_KEY } from "@/lib/storageKeys";
 import { SETTINGS_VERSION } from "@/lib/settingsEnvelope";
 
 /** A stored install with the sound off — #414's case, and the one that hurts. */
-const MUTED = JSON.stringify({ soundVolume: 0, soundVolumeRestore: 0.8, hapticsEnabled: false });
+const MUTED = JSON.stringify({ soundVolume: 0, hapticsEnabled: false });
 
 function Probe() {
   const { hapticsEnabled, setHapticsEnabled } = useSettings();

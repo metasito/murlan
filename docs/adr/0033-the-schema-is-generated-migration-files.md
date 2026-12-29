@@ -26,6 +26,9 @@ deployed database, so no history has to be carried.
 5. **The roles** are ADR-0028 decision 5's. The migrator also needs `CREATE` on the database,
    which drizzle's migrator asks for.
 
+Until launch the baseline is the only file, custom SQL included, and is regenerated rather than
+added to (`docs/HOSTING.md` § Before launch).
+
 ## Consequences
 
 - A schema change is two files in one commit: the schema and its generated SQL.

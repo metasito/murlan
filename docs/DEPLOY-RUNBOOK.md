@@ -10,6 +10,9 @@ not yet record, at boot, under an advisory lock and in one transaction, before i
 database holding them all runs no DDL. A database ahead of the build boots too, so reverting code
 needs no database step.
 
+Before launch there is only the baseline, rebuilt by `npm run regen` (`HOSTING.md` § Before
+launch); the rest of this section is for after it.
+
 To change the schema, edit `shared/schema.ts`, run `npm run db:generate -- --name=<what>`, and
 commit both. Read the SQL before committing:
 
@@ -58,8 +61,8 @@ read `db` in the body, not the status.
 
 ## Changing schema or protocol once players exist
 
-Pre-launch there is nothing to be compatible with: reshape freely, one baseline, no
-compat columns, fields or version windows. From the first real player, every change is
+Pre-launch there is nothing to be compatible with (`HOSTING.md` § Before launch). From
+launch, every change is
 expand–contract, in separate deploys, so old and new code both work at each step:
 
 1. **Expand** — add the new column/field/table, nullable or defaulted, additive only

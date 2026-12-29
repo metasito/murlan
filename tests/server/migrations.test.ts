@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { LAUNCHED } from "../helpers/appendOnly.ts";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
 const migrations = path.join(root, "migrations");
@@ -25,7 +26,7 @@ test("`npm run db:generate` has nothing to add to migrations/", () => {
     assert.deepEqual(
       readdirSync(out).filter((f) => f.endsWith(".sql")),
       files,
-      `shared/schema.ts changed with no migration: run \`npm run db:generate\`\n${printed}`
+      `shared/schema.ts changed with no migration: run \`npm run ${LAUNCHED ? "db:generate" : "regen"}\`\n${printed}`
     );
     assert.match(printed, /No schema changes/, "drizzle-kit did not compare anything");
   } finally {

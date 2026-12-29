@@ -6,7 +6,7 @@ import { isMotionPreference, setMotionPreference, setReduceFlashes, type MotionP
 import { encodeStoredSettings, usableSettings } from "@/lib/settingsEnvelope";
 import { flushOnBackground, settingsSlot } from "@/lib/saveSlots";
 import { setScreenShakeEnabled } from "@/lib/screenShake";
-import { DEFAULT_MUSIC_VOLUME, migrateAudio } from "@/lib/audioLevel";
+import { DEFAULT_MUSIC_VOLUME, storedLevel } from "@/lib/audioLevel";
 import { clamp01 } from "@/lib/timeline/easing";
 import { isOfflineClock, type OfflineClock } from "@/lib/game/turnSchedule";
 import {
@@ -76,28 +76,21 @@ const defaults: Settings = {
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
 /**
- * Older builds wrote `tableFelt` on every install, chosen or not: their default under that name is
- * no sign of a choice, any other cloth is one.
- */
-const UNCHOSEN_TABLE_FELT: TableFeltId = "verde";
-function storedCloth(v: Record<string, unknown>): TableFeltId | null {
-  if ("cloth" in v) return isTableFeltId(v.cloth) ? v.cloth : null;
-  return isTableFeltId(v.tableFelt) && v.tableFelt !== UNCHOSEN_TABLE_FELT ? v.tableFelt : null;
-}
-
-/**
- * A stored value written by an older build can be any shape at all, and a bad
+ * A stored value can be any shape at all, and a bad
  * one here is silent: a string volume mutes the game, an unknown motion value
  * freezes every animation. Each field is validated rather than spread in.
  */
 function parseStored(v: Record<string, unknown>): Partial<Settings> {
-  const out: Partial<Settings> = migrateAudio(v, DEFAULT_SOUND_VOLUME, DEFAULT_MUSIC_VOLUME);
+  const out: Partial<Settings> = {
+    soundVolume: storedLevel(v.soundVolume, DEFAULT_SOUND_VOLUME),
+    musicVolume: storedLevel(v.musicVolume, DEFAULT_MUSIC_VOLUME),
+  };
   if (typeof v.hapticsEnabled === "boolean") out.hapticsEnabled = v.hapticsEnabled;
   if (typeof v.screenShake === "boolean") out.screenShake = v.screenShake;
   if (typeof v.reduceFlashes === "boolean") out.reduceFlashes = v.reduceFlashes;
   if (isMotionPreference(v.motion)) out.motion = v.motion;
   if (isCardBackId(v.cardBack)) out.cardBack = v.cardBack;
-  out.cloth = storedCloth(v);
+  out.cloth = isTableFeltId(v.cloth) ? v.cloth : null;
   if (typeof v.playOnLeft === "boolean") out.playOnLeft = v.playOnLeft;
   if (typeof v.focusMode === "boolean") out.focusMode = v.focusMode;
   if (isOfflineClock(v.offlineClock)) out.offlineClock = v.offlineClock;
@@ -108,8 +101,7 @@ function parseStored(v: Record<string, unknown>): Partial<Settings> {
 /**
  * Every key this build owns in the stored record. A
  * stored key outside this set belongs to a newer build and is carried
- * through writes untouched; a legacy key inside it is dropped once read, so
- * a migrated value cannot be re-migrated over the player's newer choice.
+ * through writes untouched.
  * The `Record` type is what keeps the list complete as fields are added.
  */
 const OWNED_KEYS: Record<keyof Settings, true> = {
@@ -126,11 +118,10 @@ const OWNED_KEYS: Record<keyof Settings, true> = {
   offlineClock: true,
   fourColourSuits: true,
 };
-const LEGACY_KEYS = new Set(["tableFelt", "soundsEnabled", "musicEnabled", "soundVolumeRestore", "musicVolumeRestore"]);
 
 function unknownFields(stored: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(stored).filter(([key]) => !(key in OWNED_KEYS) && !LEGACY_KEYS.has(key))
+    Object.entries(stored).filter(([key]) => !(key in OWNED_KEYS))
   );
 }
 

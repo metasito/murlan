@@ -250,3 +250,16 @@ CREATE INDEX "user_ratings_season_idx" ON "user_ratings" USING btree ("season","
 CREATE UNIQUE INDEX "users_username_lower_uq" ON "users" USING btree (lower("username"));--> statement-breakpoint
 CREATE UNIQUE INDEX "users_email_verified_lower_uq" ON "users" USING btree (lower("email")) WHERE "users"."email_verified_at" is not null;--> statement-breakpoint
 CREATE INDEX "users_email_lower_idx" ON "users" USING btree (lower("email"));
+--> statement-breakpoint
+-- custom: hand-written, and kept by `npm run regen`.
+-- connect-pg-simple's table, as its own table.sql ships it. It is not in shared/schema.ts, so
+-- drizzle-kit never gets to alter or drop it.
+CREATE TABLE "session" (
+	"sid" varchar NOT NULL COLLATE "default" PRIMARY KEY,
+	"sess" json NOT NULL,
+	"expire" timestamp(6) NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX "IDX_session_expire" ON "session" ("expire");--> statement-breakpoint
+-- Written as every by-account session query writes it, or the planner cannot match it.
+CREATE INDEX "session_user_id_idx" ON "session" (("sess"->>'userId'));

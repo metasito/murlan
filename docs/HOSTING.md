@@ -3,6 +3,22 @@
 The production design (ADR-0032). **Nothing here is running yet**: § Build order says what is left,
 `OPERATIONS.md` how to set it up. What holds on any host (secrets, health paths, the container) is `DEPLOY-RUNBOOK.md`.
 
+## Before launch
+
+`launched` in `deploy/runtime.json` is `false`: what exists is the first version, and nothing is
+carried over from it.
+
+- Every version (wire, minimum wire, stored match, instance messages, offline save, settings)
+  stays 1. A changed shape needs no bump: `npm run regen` pins it again under 1.
+- There is one migration, `migrations/0000_baseline.sql`. After editing `shared/schema.ts`,
+  `npm run regen` generates it again; hand-written SQL goes below its `-- custom:` line. A database
+  made from an earlier baseline, rehearsal servers included, is dropped and created again.
+- `tests/server/launch.test.ts` holds both, and fails while the switch is off if
+  `deploy/oldest-store-protocol` names a store build or `origin/main` is launched.
+
+From launch (`OPERATIONS.md` § Launching) every rule about bumps, upgrade steps, append-only
+records and new migration files applies, here, in `DEPLOY-RUNBOOK.md` and in the code's comments.
+
 ## The machine
 
 One VM in the EU: 4 vCPU, 8 GB, 80 GB or more. Candidates, excluding VAT, as read on 2026-12-29:

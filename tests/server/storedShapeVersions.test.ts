@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { DOCUMENTS, type Document, shapeHashes, shapes, STORED_SHAPES as SHAPES } from "../helpers/storedShapes.ts";
-import { atMain, rewritten } from "../helpers/appendOnly.ts";
+import { LAUNCHED, rewritten, shippedAt } from "../helpers/appendOnly.ts";
 import {
   ENVELOPE_UPGRADES,
   GAME_SCHEMA_VERSION,
@@ -24,7 +24,7 @@ let current: Record<Document, string> | undefined;
 
 for (const name of Object.keys(DOCUMENTS) as Document[]) {
   test(`the stored ${name} shape does not change without its version`, () => {
-    const atBase = atMain(SHAPES) as Partial<Record<Document, Record<string, string>>> | undefined;
+    const atBase = shippedAt(SHAPES) as Partial<Record<Document, Record<string, string>>> | undefined;
     const recorded: Record<Document, Record<string, string>> = JSON.parse(read(SHAPES));
     const { version, bump, golden } = DOCUMENTS[name];
     for (const at of Object.keys(recorded[name] ?? {})) {
@@ -39,7 +39,7 @@ for (const name of Object.keys(DOCUMENTS) as Document[]) {
     // generator's refusal to replace what origin/main records.
     assert.ok(
       current[name] === recorded[name]?.[String(version)],
-      recorded[name]?.[String(version)] !== undefined
+      LAUNCHED && recorded[name]?.[String(version)] !== undefined
         ? `the stored ${name} shape changed at version ${version}. Bump ${bump}, then run \`npm run regen\`.${golden}`
         : `no ${name} shape is recorded for version ${version}: run \`npm run regen\`.${golden}`
     );
@@ -47,7 +47,7 @@ for (const name of Object.keys(DOCUMENTS) as Document[]) {
 }
 
 // The first version a release may have to read back (ADR-0032). Raising it drops live matches.
-const FIRST_UPGRADABLE = 19;
+const FIRST_UPGRADABLE = 1;
 
 test("a row of every version since the chain began is upgraded and restored", () => {
   assert.equal(GAME_SCHEMA_VERSION, OLDEST_GAME_SCHEMA_VERSION + ENVELOPE_UPGRADES.length, "a version is bumped by adding its step");
@@ -56,7 +56,7 @@ test("a row of every version since the chain began is upgraded and restored", ()
     const row = JSON.parse(read(file));
     assert.equal(row.schemaVersion, version, file);
     // An old capture rewritten to the new shape would pass without its step doing anything.
-    const shipped = version < GAME_SCHEMA_VERSION ? atMain(file) : undefined;
+    const shipped = version < GAME_SCHEMA_VERSION ? shippedAt(file) : undefined;
     if (shipped) assert.deepEqual(row, shipped, `${file} is a row already written: it never changes`);
     const restored = unpackPersistedState(row);
     assert.ok(restored.ok, `${file}: ${restored.ok ? "" : restored.reason}`);

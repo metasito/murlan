@@ -143,10 +143,10 @@ export type EnvelopeUpgrade = (row: Record<string, unknown>) => Record<string, u
 export const ENVELOPE_UPGRADES: readonly EnvelopeUpgrade[] = [];
 
 /** A row below this is discarded. */
-export const OLDEST_GAME_SCHEMA_VERSION = 19;
+export const OLDEST_GAME_SCHEMA_VERSION = 1;
 
 /** A literal because tools/release/guards.mjs reads it as text; a test holds it to the chain. */
-export const GAME_SCHEMA_VERSION = 19;
+export const GAME_SCHEMA_VERSION = 1;
 
 /** A row that does not say, or says it unreadably, counts for nothing. */
 const ladderTerms = z
