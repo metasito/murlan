@@ -1,0 +1,170 @@
+# Operations
+
+Setting the server up, keeping it healthy, and what to do when it is not. The design and the
+reasons are `HOSTING.md`; releasing is there too.
+
+**Not yet run on a real server.** The scripts were checked with ShellCheck, the backup and restore
+against a local Postgres and S3, and the Coolify calls against its published API description only.
+Treat the first setup as the rehearsal and fix this file where it is wrong.
+
+## First-time setup
+
+### You do: accounts and purchases
+
+Keep every password and key in a password manager.
+
+- [ ] A VM: 4 vCPU, 8 GB, Debian stable, in the EU, **with your SSH public key added when you create it**.
+- [ ] A domain, with its DNS on Cloudflare.
+- [ ] A Tailscale account, with your own computer joined.
+- [ ] An S3-compatible bucket in the EU **at a different company from the VM**: versioning on, a
+      lifecycle rule that deletes after 30 days, and an access key that can list, read and write but
+      not delete.
+- [ ] A dead man's switch (e.g. healthchecks.io) with a 1 hour period, and an uptime monitor.
+- [ ] A mail-sending account (`RESEND_API_KEY`, `MAIL_FROM_ADDRESS`).
+- [ ] Expo, Apple Developer and Google Play accounts (for the apps).
+
+### You do, then the scripts do
+
+1. [ ] **Provider firewall:** allow inbound TCP 22 and nothing else. Do this before step 3, so
+       Coolify's sign-up page is never public. A firewall on the VM is not enough: ports Docker
+       publishes bypass it.
+2. [ ] Copy the scripts to the VM, from the repository:
+
+       ssh root@<public-ip> mkdir murlan
+       scp -r infra deploy scripts root@<public-ip>:murlan/
+
+3. [ ] `ssh root@<public-ip>`, then `bash murlan/infra/setup-vm.sh`. It turns off password logins,
+       turns on automatic security updates, and installs Tailscale (follow the sign-in link, or set
+       `TS_AUTHKEY`) and Coolify. **Then do the four steps it prints.** Do not close port 22 until
+       SSH over Tailscale has worked.
+4. [ ] In Coolify (`http://<tailscale-ip>:8000`): enable API access and create a token with
+       `read:sensitive`, `write` and `deploy`
+       ([how](https://coolify.io/docs/api/authorization)). Turn on notifications (e-mail or Telegram)
+       for failed deploys, high disk usage and server unreachable.
+5. [ ] If the image is private: `docker login ghcr.io` on the VM as root, with a GitHub token that
+       has only `read:packages`.
+6. [ ] On the VM, with `TAG` a tag the image workflow has published:
+
+       COOLIFY_URL=http://localhost:8000 COOLIFY_TOKEN=... DOMAIN=play.example.com \
+       IMAGE=ghcr.io/metasito/murlan TAG=... bash murlan/infra/coolify-resources.sh
+
+   It creates Postgres, Valkey (`noeviction`) and the app, and generates the app's secrets.
+7. [ ] In Coolify, check the Postgres volume is mounted at `/var/lib/postgresql` (Persistent
+       Storage), and that data survives a restart of the database.
+8. [ ] In Coolify, on the app, add `RESEND_API_KEY`, `MAIL_FROM_ADDRESS`, and for the store builds
+       `APPLE_TEAM_ID`, `ANDROID_CERT_SHA256` (`DEPLOY-RUNBOOK.md` says what each does).
+9. [ ] **Traefik must believe the tunnel.** Servers > your server > Proxy > Configuration: add under
+       `command:`, save and restart the proxy:
+
+       - '--entrypoints.http.forwardedHeaders.trustedIPs=127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,fd00::/8'
+
+   Without it every player's address is the tunnel's and session cookies are not set. It is safe
+   only while no port is open to the internet.
+10. [ ] **Tunnel.** In Cloudflare create a tunnel and copy its token. In Coolify add the
+        "Cloudflared" service, paste the token, deploy. In the tunnel, add a published application
+        route: your domain → `http://localhost:80`. In Cloudflare set Browser Cache TTL to "Respect
+        Existing Headers" (ADR-0030).
+11. [ ] Deploy the app from Coolify. Then check:
+    - `curl https://<domain>/health/ready` shows `db` and `redis` `connected`.
+    - `curl -sSI https://<domain>/` answers over HTTP/2.
+    - A forged address must not buy a fresh rate limit. This ends in `429`:
+
+          for i in $(seq 1 101); do curl -s -o /dev/null -w '%{http_code}\n' \
+            -H 'content-type: application/json' -H "x-forwarded-for: 203.0.113.$((i % 250))" \
+            -d "{\"username\":\"nobody$i\",\"password\":\"wrong-password\"}" \
+            https://<domain>/api/auth/login; done | tail -1
+
+    - While that limit holds (15 minutes), logging in from another network (a phone on mobile data)
+      must still work. If it is refused too, everyone shares one bucket: recheck step 9.
+12. [ ] **Backups.** On the VM: `bash murlan/infra/install-backups.sh`, fill in
+        `/etc/murlan/backup.env` as it says, run it again. Put `BACKUP_ENCRYPTION_KEY` in your
+        password manager. Then `touch /etc/murlan/tombstones.jsonl && murlan-db restore`, which must
+        end "Restored and verified".
+13. [ ] **Coolify's own backup.** Coolify > Settings > Backup: add the bucket as S3 storage and turn
+        it on. Save `APP_KEY` from `/data/coolify/source/.env` in your password manager: the backup
+        is useless without it ([Coolify's guide](https://coolify.io/docs/core/backup-and-recovery/instance-backup)).
+14. [ ] Point the uptime monitor at `https://<domain>/health/ready`, matching
+        `"db":"connected","redis":"connected"`, not the status code.
+15. [ ] GitHub: add the secrets the release workflow in `.github/workflows/` names.
+16. [ ] Before the first store submission: name Cloudflare and Expo in `PRIVACY.md`, set
+        `EXPO_PUBLIC_DOMAIN` in the EAS `preview` and `production` environments, and fill the
+        `submit` placeholders in `eas.json`.
+
+## Routine maintenance
+
+**Daily:** nothing, unless something alerts you (uptime, dead man's switch, Coolify).
+
+**Monthly, at a quiet hour** (a reboot drops every connection for about a minute):
+
+- [ ] `apt update && apt full-upgrade`, then `reboot`. Security fixes install themselves; this picks
+      up Docker, Tailscale and the kernel.
+- [ ] Update Coolify from its dashboard, and its proxy if it says it is outdated.
+- [ ] Glance at disk usage, and that the newest dump in the bucket is under an hour old.
+
+**Quarterly, restore drill:**
+
+- [ ] `murlan-db restore` (writes only to `murlan_restore_verify`). Note the time it took.
+- [ ] Check the password manager still holds `BACKUP_ENCRYPTION_KEY` and `APP_KEY`.
+
+**Yearly:** rebuild on a second, throwaway VM from nothing: this checklist, then "The server is gone".
+
+After a Postgres major change in `deploy/runtime.json`, run `install-backups.sh` again from an
+up-to-date checkout.
+
+## Publishing an app update without the stores
+
+`expo-updates` sends JavaScript and asset changes to installed store builds. Native changes (a new
+native module, an SDK upgrade, most `app.json` changes) need a store release: the `fingerprint`
+runtime version makes sure an update only reaches builds it fits.
+
+Publish only what the live server can serve (same `PROTOCOL_VERSION`), from a clean checkout of
+the released commit plus your fix:
+
+```bash
+npx eas-cli@latest login                 # once
+npx eas-cli@latest update --channel preview --environment preview --message "what changed"
+# try it on a preview build, then:
+npx eas-cli@latest update --channel production --environment production --message "what changed"
+```
+
+Players get it on the second launch: the first downloads it. To undo, run
+`npx eas-cli@latest update:rollback`. The web app is not affected; it ships with the server.
+
+## Incidents
+
+First look: the uptime monitor, then Coolify's logs for the resource, `df -h`, and the app's `/admin`.
+
+| What happened | Do |
+| --- | --- |
+| A release broke it | Release the previous digest (`HOSTING.md` § Releasing) |
+| App down, nothing released | Restart it in Coolify; read its logs |
+| Database or Valkey down | Restart that resource; check disk space first |
+| Site unreachable, app healthy | Restart cloudflared; check the tunnel in Cloudflare |
+| Disk full | `docker image prune -a`, then raise Coolify's cleanup frequency |
+| Locked out over Tailscale | The provider's web console |
+| A secret leaked | Replace it (`server/http/bootEnv.ts` describes `_PREVIOUS`), redeploy |
+| Data deleted or corrupted | "Restore the database" below |
+| The server is gone | "The server is gone" below |
+
+### Restore the database
+
+Stop the app in Coolify, then on the VM:
+
+```bash
+murlan-db restore                 # newest dump; or: murlan-db restore murlan-YYYYMMDD-HHMMSS.dump.enc
+murlan-db restore --promote       # same, then swaps it in; the old database is kept, renamed
+```
+
+Then start the app. Accounts deleted after the dump come back: put each in
+`/etc/murlan/tombstones.jsonl` first, one `{"userId":"<uuid>","deletedAt":"<ISO time>"}` per line.
+Nothing writes that file for you yet (`BACKEND-HARNESS.md` § Backups); take the ids from the old
+database if it still answers.
+
+### The server is gone
+
+1. New VM, firewall, `setup-vm.sh` (steps 1–3 above).
+2. Restore Coolify from its backup with the saved `APP_KEY`
+   ([guide](https://coolify.io/docs/core/backup-and-recovery/instance-restore)), then start Postgres,
+   Valkey, cloudflared and the proxy from it. Without that backup, do steps 4–10 again.
+3. `install-backups.sh`, with the same `BACKUP_ENCRYPTION_KEY`.
+4. "Restore the database", then deploy the app. The tunnel reconnects with the same token.

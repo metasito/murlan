@@ -28,6 +28,7 @@ shared/  what both sides parse: protocol, schemas, database tables
 | Card art | `scripts/art/cards/` | `docs/CARD-ART.md` | `tests/tooling/cardArt.test.ts` |
 | Sound, haptics | `lib/device/feedback.ts` | `docs/adr/0009-audio-and-haptics-libraries.md` | `tests/native/` |
 | Words on screen | `locales/en.ts`, then `it.ts`, `sq.ts` | `docs/LOCALE-GLOSSARY.md` | `tests/ui-rules/i18n.test.ts` |
+| The server, backups, app updates | `infra/` | `docs/OPERATIONS.md`; design: `docs/HOSTING.md` | `tests/tooling/infraScripts.test.ts` |
 | CI, the agent loop | `.github/workflows/`, `tools/` | `docs/agents/loop-harness.md` | `tests/tooling/`, `tools/loop/tests/` |
 
 **Search these, never read them whole:** `locales/*.ts`, `components/GameTable.tsx`,
