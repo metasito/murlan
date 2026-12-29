@@ -10,6 +10,10 @@ on:
         description: "Commit SHA of the image to release (an older one rolls back); latest = newest main"
         type: string
         default: latest
+      prelaunch:
+        description: "Rehearsal: release while deploy/runtime.json still says launched false"
+        type: boolean
+        default: false
       skip_side_by_side:
         description: "Skip running the live image beside this one (only when the live one is broken)"
         type: boolean
@@ -99,6 +103,10 @@ jobs:
             echo "live=$live"
             echo "live-image=$live_image"
           } >> "$GITHUB_OUTPUT"
+      - name: Not launched means rehearsal only
+        if: ${{ !inputs.prelaunch }}
+        run: |
+          [ "$(jq -r .launched deploy/runtime.json)" = true ] || { echo "::error::deploy/runtime.json says launched false: set it before real players (docs/HOSTING.md § Before launch), or tick prelaunch for a rehearsal"; exit 1; }
       - name: Guards
         env:
           CANDIDATE_LABELS: ${{ steps.images.outputs.candidate }}

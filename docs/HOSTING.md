@@ -16,6 +16,10 @@ carried over from it.
 - `tests/server/launch.test.ts` holds both, and fails while the switch is off if
   `deploy/oldest-store-protocol` names a store build or `origin/main` is launched.
 
+While it is off, the **Release** run needs `prelaunch` ticked (rehearsals) and a `production` EAS build is
+refused. A device that already ran the app may stop saving offline matches, because the save version went
+back to 1: clear the app's data there once.
+
 From launch (`OPERATIONS.md` § Launching) every rule about bumps, upgrade steps, append-only
 records and new migration files applies, here, in `DEPLOY-RUNBOOK.md` and in the code's comments.
 
