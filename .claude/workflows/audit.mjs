@@ -441,7 +441,7 @@ const GAPS = {
 const PROOF = {
   type: 'object',
   properties: {
-    runnable: { type: 'boolean', description: 'false when no node --test file can exercise the claim (layout, pixels, docs, infra)' },
+    runnable: { type: 'boolean', description: 'false when no node --test file can exercise the claim (layout, pixels, docs, infrastructure)' },
     test_path: { type: 'string' },
     reason: { type: 'string' },
   },

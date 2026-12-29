@@ -143,7 +143,7 @@ describe("runtime, tooling, tests, docs and agent files stay separated", () => {
   test("every top-level entry is classified, and the map names the classes", () => {
     const classified = new Set([
       ...RUNTIME, ...TOOLING, "tests", "docs", ".claude", ".githooks", ".github", ".maestro", ".impeccable",
-      "deploy", "patches", "plugins",
+      "deploy", "infra", "patches", "plugins",
     ]);
     // A top-level entry is a folder when a tracked file lives under it; root
     // files are the rest. Splitting on "/" alone cannot tell them apart.
