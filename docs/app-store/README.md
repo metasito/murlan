@@ -37,7 +37,7 @@ npm run store:site -- <folder>   writes the public site into its own repository
 | 10 | `npm run store:check -- --live` says the kit is complete | Agent | | #2400 | After 1, 2 and 8 |
 | 11 | Build: `eas build --platform ios --profile production`. It uses paid build credit | Owner | `eas.json` | #27 | After 9 |
 | 12 | Upload: `eas submit --platform ios --profile production` | Owner | `eas.json` | #27 | After 11 |
-| 13 | TestFlight on a real iPhone: the review notes step by step, one online match with a second person, sound, rotation, no network, account deletion | Owner | `metadata/review_information/notes.txt` | #44 | After 12 |
+| 13 | TestFlight on a real iPhone and on a real iPad, which [ADR-0034](../adr/0034-the-ios-app-runs-natively-on-ipad.md) still owes: the review notes step by step, one online match with a second person, sound, rotation, no network, account deletion | Owner | `metadata/review_information/notes.txt` | #44 | After 12 |
 | 14 | Make the demo account on the production server and confirm its email | Owner | App Store Connect only | #44 | After 4 |
 | 15 | Type in texts and answers, upload the pictures | Owner | [`app-store-connect.md`](app-store-connect.md) | #44 | After 8 |
 | 16 | Submit for review, with manual release | Owner | [§6](app-store-connect.md) | #44 | Last |
@@ -47,14 +47,14 @@ Push invitations (#32) can follow in a later version.
 
 ## Pictures
 
-`large-*` is 2868 x 1320 (6.9-inch) and `medium-*` is 2622 x 1206 (6.3-inch), landscape, JPEG. Albanian has the large
+`large-*` is 2868 x 1320 (iPhone 6.9-inch), `medium-*` is 2622 x 1206 (iPhone 6.3-inch) and `pad-*` is 2752 x 2064 (iPad 13-inch), landscape, JPEG. Albanian has the large
 size only: it is for the public site, since App Store Connect has no Albanian. The names and the ranking in them are invented, and the
 online table is a real one, played on a local server.
 
-Each is a poster: the app's own screen, untouched, in a phone, with a headline and the game's art round it, and in two of them a piece of that screen enlarged. `scripts/store/designs.ts` holds the six designs.
+Each is a poster: the app's own screen, untouched, in a phone or a tablet, with a headline and the game's art round it, and in two of the phone ones a piece of that screen enlarged. `scripts/store/designs.ts` holds the six designs, and `onPad` there turns each into the tablet's.
 
 `fastlane deliver` wants the images directly in `screenshots/<language>/` and refuses a language it does not know, so
-to use it copy the `en-US` and `it` pictures out of `iphone/` first, and the `en-US` ones into `en-GB/` too. By hand, drag them in number order.
+to use it copy the `en-US` and `it` pictures out of `iphone/` and `ipad/` first, and the `en-US` ones into `en-GB/` too. By hand, drag them in number order.
 
 From April 2027 an app built with the iOS 27.1 SDK or later also needs iPhone Duo pictures. Version 1.0.0 does not if it is sent before.
 

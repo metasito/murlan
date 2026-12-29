@@ -21,7 +21,7 @@ import { chromium } from "@playwright/test";
 import { PNG } from "pngjs";
 import { encodeStoredSettings } from "../../lib/settingsEnvelope.ts";
 import { ACTIVE_ROOM_KEY, AUTH_USER_KEY, OFFLINE_SAVE_KEY, SETTINGS_KEY, TUTORIAL_PROGRESS_KEY, TUTORIAL_SEEN_KEY } from "../../lib/storageKeys.ts";
-import { PICTURES } from "./designs.ts";
+import { onPad, PICTURES } from "./designs.ts";
 import { framed, type Size, type Words } from "./frame.ts";
 import { BOMB, FRIENDS_TABLE, TABLE, type Scene } from "./scenes.ts";
 import { writeAsyncStorage, writeCookie } from "./simStorage.ts";
@@ -34,16 +34,17 @@ const DAY_MS = 86_400_000;
 const RUNTIME = "com.apple.CoreSimulator.SimRuntime.iOS-27-2";
 const FLOW_TIMEOUT_MS = 480_000;
 
-type SizeName = "large" | "medium";
-/** The two display classes App Store Connect asks an iPhone app for. */
-const SIZES: Record<SizeName, Size & { device: string }> = {
-  large: { w: 2868, h: 1320, device: "iPhone-18-Pro-Max" },
-  medium: { w: 2622, h: 1206, device: "iPhone-18-Pro" },
+type SizeName = "large" | "medium" | "pad";
+/** The display classes App Store Connect asks an app for iPhone and iPad for. */
+const SIZES: Record<SizeName, Size & { device: string; folder: "iphone" | "ipad" }> = {
+  large: { w: 2868, h: 1320, device: "iPhone-18-Pro-Max", folder: "iphone" },
+  medium: { w: 2622, h: 1206, device: "iPhone-18-Pro", folder: "iphone" },
+  pad: { w: 2752, h: 2064, device: "iPad-Pro-13-inch-M5-12GB", folder: "ipad" },
 };
 
 const LANGS: Record<string, { apple: string; region: string; sizes: readonly SizeName[] }> = {
-  "en-US": { apple: "en-US", region: "en_US", sizes: ["large", "medium"] },
-  it: { apple: "it-IT", region: "it_IT", sizes: ["large", "medium"] },
+  "en-US": { apple: "en-US", region: "en_US", sizes: ["large", "medium", "pad"] },
+  it: { apple: "it-IT", region: "it_IT", sizes: ["large", "medium", "pad"] },
   // App Store Connect has no Albanian: this set is the public site's.
   sq: { apple: "sq-AL", region: "sq_AL", sizes: ["large"] },
 };
@@ -156,7 +157,7 @@ async function walk(table: StoreTable, udid: string, lang: string, size: SizeNam
       const file = path.join(work, `${lang}-${size}-${shot.id}.png`);
       for (let tries = 0; ; tries++) {
         simctl("io", udid, "screenshot", file);
-        if (!showsIsland(file)) return;
+        if (SIZES[size].folder === "ipad" || !showsIsland(file)) return;
         if (tries === 8) throw new Error(`${shot.id}: the Dynamic Island stays in the picture`);
         await delay(400);
       }
@@ -231,10 +232,10 @@ try {
     const udid = simulator(size, app);
     for (const lang of langs.filter((l) => LANGS[l].sizes.includes(size))) {
       await walk(table, udid, lang, size, shots, work);
-      const dir = path.join(SHOTS_DIR, lang, "iphone");
+      const dir = path.join(SHOTS_DIR, lang, SIZES[size].folder);
       mkdirSync(dir, { recursive: true });
       await Promise.all(shots.map((shot) =>
-        framed(browser, ROOT, PICTURES[shot.id], captions[shot.id][lang], SIZES[size], path.join(dir, `${size}-${shot.id}.jpg`), path.join(work, `${lang}-${size}-${shot.id}.png`))
+        framed(browser, ROOT, SIZES[size].folder === "ipad" ? onPad(PICTURES[shot.id]) : PICTURES[shot.id], captions[shot.id][lang], SIZES[size], path.join(dir, `${size}-${shot.id}.jpg`), path.join(work, `${lang}-${size}-${shot.id}.png`))
       ));
       console.log(`${lang} ${size}: done`);
     }
@@ -245,4 +246,4 @@ try {
   await browser.close();
 }
 
-console.log(`the pictures are in ${path.relative(ROOT, SHOTS_DIR)}/<language>/iphone; the bare screens in ${work}`);
+console.log(`the pictures are in ${path.relative(ROOT, SHOTS_DIR)}/<language>; the bare screens in ${work}`);

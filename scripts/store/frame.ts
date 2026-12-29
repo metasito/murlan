@@ -28,7 +28,8 @@ export type Layer =
   | { kind: "boom"; at: At; r: number; seed: number }
   | { kind: "sparks"; at: At; from: number; to: number; count: number; seed: number; clear?: Clear }
   | { kind: "pieces"; at: At; from: number; to: number; count: number; size: readonly [number, number]; seed: number; blur: number; clear?: Clear }
-  | { kind: "screen"; at: At; w: number; turn: string }
+  /** `round`: its corners, as a share of its height. */
+  | { kind: "screen"; at: At; w: number; turn: string; round?: number }
   /** A piece of the screen lifted out of it: left, top, width and height as shares of the screen, so any size of it works. */
   | { kind: "lift"; from: readonly [number, number, number, number]; at: At; w: number; turn?: string; round: number; ringed?: true }
   | { kind: "art"; file: string; at: At; h: number; turn?: string; look?: Look; lit?: true }
@@ -47,8 +48,8 @@ export interface Design {
 }
 
 const JPEG_QUALITY = 88;
-/** No line of a title is set smaller than this share of the stage's shorter side: it would not read as a thumbnail. */
-const LEAST_LINE = 0.1;
+/** No line of a title is set smaller than this share of the stage's width: it would not read as a thumbnail, which a lying picture is wider in. */
+const leastLine = ({ w, h }: Size) => w * (w > h ? 0.046 : 0.1);
 const SUITS = ["heart", "spade", "diamond", "club"] as const;
 const PIECE = [Colors.action, "#EE2A1F", "#FFFFFF", "#22242E"];
 const CARD_SHAPE = 585 / 416;
@@ -144,7 +145,8 @@ function drawn(layer: Layer, art: (file: string) => string, screen: Size | undef
     }
     case "screen": {
       const h = (layer.w * screen!.h) / screen!.w;
-      return `<b class="device" style="${centred(layer.at, layer.w, h, layer.turn)}border-radius:${h * 0.1}px"><u style="border-radius:${h * 0.1}px"></u></b>`;
+      const round = h * (layer.round ?? 0.1);
+      return `<b class="device" style="${centred(layer.at, layer.w, h, layer.turn)}border-radius:${round}px"><u style="border-radius:${round}px"></u></b>`;
     }
     case "lift": {
       const [x, y, w, h] = layer.from;
@@ -230,7 +232,7 @@ export async function framed(browser: Browser, root: string, design: Design, wor
       { w: box.w, h: box.h, short: Math.min(stage.w, stage.h) }
     );
     if (!faces) throw new Error("the title's fonts did not load");
-    if (least < LEAST_LINE * Math.min(stage.w, stage.h)) throw new Error(`"${words.title}" does not fit its box: its smallest line is ${Math.round(least)}px`);
+    if (least < leastLine(stage)) throw new Error(`"${words.title}" does not fit its box: its smallest line is ${Math.round(least)}px`);
     await page.screenshot({ path: out, type: "jpeg", quality: JPEG_QUALITY });
   } finally {
     await page.close();

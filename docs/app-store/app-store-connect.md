@@ -65,7 +65,7 @@ built app says `NSPrivacyTracking` false.
 
 | Field | Value |
 | --- | --- |
-| Screenshots | `screenshots/<language>/iphone/`: `large-*` under the 6.9-inch display, `medium-*` under the 6.3-inch, in number order. English (U.K.) takes the en-US pictures |
+| Screenshots | `screenshots/<language>/iphone/`: `large-*` under the 6.9-inch display, `medium-*` under the 6.3-inch. `screenshots/<language>/ipad/`: `pad-*` under the 13-inch iPad display. In number order. English (U.K.) takes the en-US pictures |
 | Promotional text, description, keywords | the files of each language |
 | Support and marketing URL | the files of each language |
 | Version | 1.0.0 |

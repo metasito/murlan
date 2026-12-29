@@ -7,11 +7,11 @@ Each point with its proof, read on 2026-12-29 at `2d4ae6647` and on a Release si
 
 | Point | State | Proof |
 | --- | --- | --- |
-| Name, version, bundle id | OK | `app.json:3`, `app.json:6`, `app.json:14` |
-| Landscape, iPhone only | OK | `app.json:7`, `app.json:13` |
-| Encryption declared exempt | OK | `app.json:16`: only HTTPS |
-| No arbitrary network loads | OK | `app.json:21` |
-| Local networking allowed | OK | `app.json:22`. Unused by a store build, and the local-network prompt text the Expo tools add is stripped from the Release build (its `Info.plist` has no usage description at all) |
+| Name, version, bundle id | OK | `app.json:3`, `app.json:6`, `app.json:17` |
+| iPhone and iPad, landscape only | OK | `app.json:7`, `app.json:15`, `app.json:16`; [ADR-0034](../adr/0034-the-ios-app-runs-natively-on-ipad.md) |
+| Encryption declared exempt | OK | `app.json:19`: only HTTPS |
+| No arbitrary network loads | OK | `app.json:26` |
+| Local networking allowed | OK | `app.json:27`. Unused by a store build, and the local-network prompt text the Expo tools add is stripped from the Release build (its `Info.plist` has no usage description at all) |
 | Icon 1024 x 1024, no alpha | OK | `assets/images/icon.png` |
 | Minimum iOS 16.4 | OK | the built `Info.plist`; Apple asks for 13 or later |
 | Built with Xcode 26 or later and its SDK | Check on EAS | Local build: Xcode 27.2, SDK 27.2. `eas.json` names no image, so read the version in the first build's log |
@@ -22,7 +22,7 @@ Each point with its proof, read on 2026-12-29 at `2d4ae6647` and on a Release si
 
 | Point | State | Proof |
 | --- | --- | --- |
-| App privacy manifest: file timestamp, boot time, user defaults | OK | `app.json:25` |
+| App privacy manifest: file timestamp, boot time, user defaults | OK | `app.json:30` |
 | SDK manifests | OK | The built app carries 15 `PrivacyInfo.xcprivacy` files, none tracking |
 | Permission prompts | OK | One, for notifications, from Friends or Settings: `components/screens/FriendsScreen.tsx:313`, `components/SettingsControls.tsx:94`, `lib/device/pushRegistration.ts:67`. No camera, photos, microphone, contacts, location or tracking |
 | Privacy policy reachable in the app | OK, once a server exists | `server/http/legalPages.ts`, opened from Settings and sign-up |
@@ -46,7 +46,7 @@ Each point with its proof, read on 2026-12-29 at `2d4ae6647` and on a Release si
 | --- | --- | --- |
 | No test screens | OK | `lib/captureRoute.ts:4`, `app/_layout.tsx:96`, `app/_layout.tsx:99`; `tests/tooling/appVersions.test.ts` keeps the flags out of `eas.json`. Nothing can read the EAS environment variables: never set a test flag there |
 | Plays with no server and no network | OK | The Release build was started with nothing listening at its server address: the tutorial, the home screen and a table of bots opened and played |
-| Tested on a real iPhone | **To fix** | Not done for this kit: simulator only. Apple expects it (Guideline 2.1(a)); it is the TestFlight step of [`README.md`](README.md) |
+| Tested on a real iPhone and a real iPad | **To fix** | Not done for this kit: simulator only. Apple expects it (Guideline 2.1(a)); it is the TestFlight step of [`README.md`](README.md) |
 
 ## Without a production server (#1107)
 
