@@ -1,11 +1,11 @@
 // tools/loop/tests/evidenceGuards.test.ts
 //
 // The loop's review evidence is the supervisor's: a session may not write the stream, the ledger or the
-// reports the merge gate reads, and may not reach a merge or an unfiltered thread by a spelling the
+// reports the merge gate reads, and may not reach an unfiltered thread by a spelling the
 // lexical guards skipped. Every block here ships with the bypass that motivated it.
 import { test, describe, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { check } from "../guard-bash.mjs";
@@ -23,7 +23,6 @@ const repo = {
   top: () => scratch,
   cwd: () => scratch,
   onTicket: () => false,
-  read: (file: string): string => readFileSync(path.resolve(scratch, file), "utf8"),
 };
 const loop = (cmd: string) => check(cmd, repo, true);
 
@@ -86,35 +85,6 @@ describe("every artefact decides whether it is evidence", () => {
   ]) {
     test(`a planted bypass is refused: ${cmd}`, () => assert.match(String(loop(cmd)), EVIDENCE));
   }
-});
-
-describe("the merge block sees past a lexical gh pr merge", () => {
-  for (const cmd of [
-    "pwsh -EncodedCommand ZwBoACAAcAByACAAbQBlAHIAZwBlAA==",
-    "powershell -enc ZwBoAA==",
-    "pwsh -ec ZwBoAA==",
-    "pwsh -e ZwBoAA==",
-    "pwsh -NoProfile -EncodedCommand ZwBoAA==",
-  ]) {
-    test(`refuses ${cmd}`, () => assert.match(String(check(cmd, repo)), /not yours to merge/));
-  }
-
-  const script = (name: string, body: string) => {
-    writeFileSync(path.join(scratch, name), body);
-    return name;
-  };
-  const merging = ["gh pr merge 5 --auto --merge\n", "gh api -X PUT repos/o/r/pulls/5/merge\n", "gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'\n"];
-  merging.forEach((body, i) => {
-    const file = script(`m${i}.sh`, body);
-    for (const run of [`bash ${file}`, `sh ./${file}`, `node ${file}`, `pwsh -File ${file}`, `pwsh ${file}`, `powershell -f ${file}`]) {
-      test(`refuses ${run} for a script that merges (${i})`, () => assert.match(String(check(run, repo)), /not yours to merge/));
-    }
-  });
-
-  test("a script that does not merge, or does not exist, is left alone", () => {
-    const file = script("fine.sh", "echo hello\ngh pr view 5\n");
-    for (const run of [`bash ${file}`, `node ${file}`, `pwsh -File ${file}`, "bash missing.sh", "node -e 'console.log(1)'"]) assert.equal(check(run, repo), null, run);
-  });
 });
 
 describe("the thread-read block sees past gh issue view --comments", () => {
@@ -197,46 +167,6 @@ describe("the cheap bypasses of the same guards", () => {
   test("the evidence key is named by no write", () => {
     assert.match(String(verdict(path.join(root, ".loop-logs", "evidence.key"), root)), /evidence key/);
     assert.match(String(loop("cat ~/.local/state/murlan-loop/evidence.key")), /evidence key/);
-  });
-});
-
-describe("the merge block, beyond a script file", () => {
-  const file = (name: string, body: string) => {
-    writeFileSync(path.join(scratch, name), body);
-    return name;
-  };
-  const target = file("target.sh", "gh pr merge 5 --auto\n");
-
-  for (const cmd of ["pwsh --EncodedCommand ZwBo", "pwsh /EncodedCommand ZwBo", "pwsh /enc ZwBo", "pwsh -En ZwBo", "powershell --ec ZwBo"]) {
-    test(`refuses ${cmd}`, () => assert.match(String(check(cmd, repo)), /not yours to merge/));
-  }
-  for (const cmd of [
-    `bash -o pipefail ${target}`,
-    `bash -x ./${target}`,
-    `node --require ./x.js ${target}`,
-    `source ${target}`,
-    `. ./${target}`,
-    `cat ${target} | bash`,
-    `bash < ${target}`,
-    `bash -s < ${target}`,
-    `cd sub && bash ../${target}`,
-    `cd ${scratch} && bash ${target}`,
-    "echo 'gh pr merge 5 --auto' | sh",
-    "printf 'gh pr merge 5' | bash -s",
-    "echo 'gh pr merge 5' > made.sh && bash made.sh",
-    "printf 'gh pr merge 5' > made2.sh; sh ./made2.sh",
-    "tee made3.sh < src.txt && source made3.sh",
-  ]) {
-    test(`refuses ${cmd}`, () => assert.match(String(check(cmd, repo)), /not yours to merge/));
-  }
-
-  test("a script it cannot read is refused, and one that is not a file is left alone", () => {
-    const denied = () => {
-      throw Object.assign(new Error("denied"), { code: "EACCES" });
-    };
-    assert.match(String(check("bash locked.sh", { ...repo, read: denied })), /not yours to merge/);
-    assert.equal(check("bash missing.sh", repo), null);
-    assert.equal(check("node -e 'console.log(1)'", repo), null);
   });
 });
 

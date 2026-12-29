@@ -1,13 +1,14 @@
 {
   "env": {
     "DO_NOT_TRACK": "1",
-    "IMPECCABLE_NO_UPDATE_CHECK": "1"
+    "IMPECCABLE_NO_UPDATE_CHECK": "1",
+    "PONYTAIL_MAP": "0"
   },
   "enabledMcpjsonServers": ["context7"],
   "enabledPlugins": {
     "mattpocock-skills@claude-plugins-official": true,
     "ponytail@ponytail": true,
-    "superpowers@claude-plugins-official": true
+    "superpowers@claude-plugins-official": false
   },
   "extraKnownMarketplaces": {
     "ponytail": { "source": { "source": "github", "repo": "DietrichGebert/ponytail" } }
@@ -30,6 +31,9 @@
       }
     ],
     "SessionStart": [
+      {
+        "hooks": [{ "type": "command", "command": "node", "args": ["${CLAUDE_PROJECT_DIR}/scripts/cloud-session.mjs"] }]
+      },
       {
         "matcher": "compact|resume|clear",
         "hooks": [
