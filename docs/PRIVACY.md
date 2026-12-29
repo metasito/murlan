@@ -233,4 +233,4 @@ it.
 ## Contact
 
 Questions about this policy, or a request for a copy of your data:
-**[info@metasito.ch](mailto:info@metasito.ch)**
+**[info@ylbermeta.ch](mailto:info@ylbermeta.ch)**

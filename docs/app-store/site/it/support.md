@@ -1,6 +1,6 @@
 # Assistenza
 
-Qualcosa non va? Scrivi a **[info@metasito.ch](mailto:info@metasito.ch)**. Dicci che telefono hai e che cosa stavi facendo quando è successo. Se riguarda il tuo account, scrivi il nome utente, e non mandarci mai la password.
+Qualcosa non va? Scrivi a **[info@ylbermeta.ch](mailto:info@ylbermeta.ch)**. Dicci che telefono hai e che cosa stavi facendo quando è successo. Se riguarda il tuo account, scrivi il nome utente, e non mandarci mai la password.
 
 Con l'accesso effettuato puoi anche usare Impostazioni → "Segnala un problema" nell'app.
 

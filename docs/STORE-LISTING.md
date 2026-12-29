@@ -248,7 +248,7 @@ Reasoning for the contentious items:
 
 Privacy policy URL, for both stores: `https://$PUBLIC_HOST/privacy`. The server serves
 `docs/PRIVACY.md` there (`server/http/legalPages.ts`), and the terms at `/terms`; the app links
-both from Settings and the sign-up form. The contact address in it is info@metasito.ch.
+both from Settings and the sign-up form. The contact address in it is info@ylbermeta.ch.
 
 ---
 
@@ -353,7 +353,7 @@ Apple asks about Guideline 1.2, the note under section 2.2 names where each safe
   all ages.
 - Mail in production (#875), so a player can confirm an address and reset a password.
 - FCM credentials for the Android build, without which no push reaches an Android phone.
-- A contact phone number for App Review and Play. The email is info@metasito.ch.
+- A contact phone number for App Review and Play. The email is info@ylbermeta.ch.
 - Demo account credentials for App Review (section 5), created on the production server before
   submission, with email confirmed.
 - Screenshots for Google Play: phone, plus a feature graphic (1024 x 500). The App Store's are made by

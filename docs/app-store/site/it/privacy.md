@@ -1,4 +1,4 @@
-<!-- translates docs/PRIVACY.md at 58308a10b93a -->
+<!-- translates docs/PRIVACY.md at c612424d9e96 -->
 
 # Murlan — Informativa sulla privacy
 
@@ -106,4 +106,4 @@ Se questa informativa cambia, il nuovo testo viene pubblicato in questa pagina e
 ## Contatti
 
 Domande su questa informativa, o richiesta di una copia dei tuoi dati:
-**[info@metasito.ch](mailto:info@metasito.ch)**
+**[info@ylbermeta.ch](mailto:info@ylbermeta.ch)**
