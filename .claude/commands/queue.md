@@ -129,7 +129,7 @@ then leave through **Leaving C**.
 
 - **Read ranges, not files.** Read the ranges phase B or the newest `HANDOFF` named. A question
   spanning many files, a long log or a long file you will not edit goes to one `sonnet` subagent
-  at `medium` effort that answers in a few lines; a few reads you do yourself. A failing check: its summary first,
+  at `low` effort that answers in a few lines; a few reads you do yourself. A failing check: its summary first,
   then only the failure you fix.
 - **Watch the check fail first, for the reason you claim** (rule 6).
 - **A native timing budget is judged only from CI's run**: time a file locally at most once; shrink

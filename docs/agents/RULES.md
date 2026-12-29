@@ -57,7 +57,7 @@ The *why* lives in `CLAUDE.md` and `docs/agents/`. A prompt disagreeing with a r
     through `/wayfinder`.
 28. **An item needing an owner decision gets `ready-for-human`, not closed** — and `ready-for-agent` comes off at the same time.
 29. **Every sub-agent runs on a named model and effort, under a label.** Implementing: opus. Independent review: one opus reviewer
-    at `medium`, and only a Blocking finding holds. Recon and verification: sonnet at `medium`. Mechanical: haiku, outside the loop (ADR 0010 decision 5).
+    at `medium`, and only a Blocking finding holds. Recon: sonnet at `low`; verification: sonnet at `medium`. Mechanical: haiku, outside the loop (ADR 0010 decision 5).
     A scope, completeness, review or fix check runs only as its `loop-<kind>` agent (`.claude/agents/`), which names both: prompt it with `node tools/loop/brief.mjs <kind>`'s output and pass no model or effort.
 
 ## Finishing

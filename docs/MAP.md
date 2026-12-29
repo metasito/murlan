@@ -32,3 +32,9 @@ shared/  what both sides parse: protocol, schemas, database tables
 **Search these, never read them whole:** `locales/*.ts`, `components/GameTable.tsx`,
 `context/OnlineGameContext.tsx`, `lib/game/gameEngine.ts`, `eslint.guards.cjs`,
 `.github/workflows/ci.yml`, `docs/GAME-DECISIONS.md`, `docs/WEB-PERF.md`, `tests/fixtures/`.
+
+**Ready commands — use these rather than hand-rolling the same thing:**
+- `npm run agent:check` — typecheck, lint and tests before a push.
+- `node scripts/ci.mjs [pr|branch|sha] [--wait]` — a head's CI: counts, failed jobs, first failing
+  test, saved log. Never poll check-runs or sleep by hand.
+- `node scripts/shot.mjs <screen|state…> [--phone|--desktop] [--motion]` — screenshots; `--list`.
