@@ -15,7 +15,7 @@ Luaj si të pëlqen
 Arsye për t'u kthyer
 - Renditje e lojtarëve dhe tabelë klasifikimi, edhe vetëm mes shokëve.
 - Historiku i ndeshjeve, me përsëritje të duarve të fundit.
-- Arritje dhe seri ditore.
+- Arritje dhe seri fitoresh.
 - Shokë që mund t'i ftosh drejt e në tavolinën tënde.
 - Tetë reagime me emoji dhe tetë fraza të gatshme në tavolinë, si dhe kurriz letrash e cohë tavoline falas.
 - Në tri gjuhë.

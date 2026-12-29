@@ -13,7 +13,7 @@ The marketing names no country. It sells the moment: the bomb, the last card, th
 ## Posts (short vertical video, 7 to 15 seconds)
 
 1. **The comeback:** one player holds a single card, the other drops a bomb. Text: "Not so fast."
-2. **The dare:** screen-record a room code. "First friend to beat me picks the next forfeit."
+2. **The dare:** screen-record a room code. "First friend to beat me picks the next dare."
 3. **The exchange:** the loser hands over their best card. "Losing has a price."
 4. **No catch:** "No ads. No purchases. No coins. Just cards."
 5. **Weekly crown:** post the friends leaderboard. "Who takes it off them?"
