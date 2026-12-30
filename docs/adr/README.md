@@ -42,6 +42,7 @@ An ADR is history and is never rewritten. A decision that no longer holds gets
 | [0034](0034-the-ios-app-runs-natively-on-ipad.md) | The iOS app runs natively on iPad, in landscape | Accepted | `supportsTablet` and `requireFullScreen` on: landscape however the iPad is held; a real-iPad pass is owed before release. |
 | [0035](0035-a-fast-pull-request-lane.md) | A fast pull request lane, and the slow tests after the merge | Accepted | A pull request runs what its change can break; device compiles and the audit run on main. |
 | [0036](0036-one-place-for-each-kind-of-thing.md) | One place for each kind of thing | Accepted | `store/`, `website/`, `legal/` and `config/` beside the code; `docs/` and `scripts/` in folders; the README is the front door. |
+| [0037](0037-every-touch-screen-is-landscape.md) | The app is landscape everywhere, its browser too | Accepted | A browser window taller than wide has its `body` turned by CSS, pointers and insets with it, computers included. |
 | [0038](0038-the-ticket-loop-is-retired.md) | The ticket loop is retired | Accepted | No supervisor works the queue: its good parts are `tools/agent/`, `/ticket` and one reviewer |
 
 Number 0027 is reserved by work not yet in this tree (Skia): never reuse it, nor cite it before its

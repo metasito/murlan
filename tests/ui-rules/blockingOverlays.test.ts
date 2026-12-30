@@ -88,7 +88,7 @@ const NON_MODAL_OVERLAYS: [string, number, string, string, [string, RegExp][]][]
       "the table veils itself behind the cover (`tests/native/tableRelocksAfterEntry.test.tsx`)",
     [
       ["hides its siblings from VoiceOver", /portraitOverlayStyles\.overlay\b[^>]* accessibilityViewIsModal=\{up\}/],
-      ["names itself", /a11yGroup\(\[`\$\{title\}/],
+      ["names itself", /a11yGroup\(`\$\{title\}/],
     ],
   ],
   [

@@ -21,11 +21,6 @@ import { atRest } from "./helpers/settle";
 
 type Phone = { name: string; width: number; height: number };
 const LANDSCAPE: Phone[] = [...PHONES, { name: "iPhone SE 2nd gen", width: 667, height: 375 }];
-const PORTRAIT = [
-  { name: "iPhone SE portrait", width: 320, height: 568 },
-  { name: "iPhone SE 2nd gen portrait", width: 375, height: 667 },
-  { name: "iPhone 12 portrait", width: 390, height: 844 },
-];
 /** A four-seat deal gives 13 or 14; three seats give 18, the most a hand holds and the one that may scroll. */
 const DEALS = [
   { seats: 4, n: 13 },
@@ -249,31 +244,4 @@ test("every card is readable and reachable mid-exchange, on every phone", async 
     await turnTo(page, phone);
     await expectReadable(page, n, `${phone.name}, mid-exchange`);
   }
-});
-
-test("the table asks to be turned rather than fitting a hand, on every upright phone", async ({ page, baseURL }) => {
-  test.setTimeout(90_000);
-  await page.setViewportSize({ width: LANDSCAPE[0].width, height: LANDSCAPE[0].height });
-  await openSeededGame(page, baseURL!, 4, 13);
-  const overlay = page.getByTestId("rotate-overlay");
-  for (const phone of PORTRAIT) {
-    await page.setViewportSize({ width: LANDSCAPE[0].width, height: LANDSCAPE[0].height });
-    await expect(overlay, `before ${phone.name}`).toBeHidden();
-    await page.setViewportSize({ width: phone.width, height: phone.height });
-    await soft(overlay, phone.name).toBeVisible();
-  }
-});
-
-test("a table opened upright asks to be turned from its first picture, and is there once it is", async ({ page, baseURL }) => {
-  test.setTimeout(90_000);
-  const [upright, lying] = [PORTRAIT[2], LANDSCAPE[0]];
-  await page.setViewportSize({ width: upright.width, height: upright.height });
-  await openSeededGame(page, baseURL!, 4, 13);
-  const overlay = page.getByTestId("rotate-overlay");
-  await expect(overlay).toBeVisible();
-  const box = (await overlay.boundingBox())!;
-  expect([box.x, box.y, box.width, box.height], "the table shows beside it").toEqual([0, 0, upright.width, upright.height]);
-  await page.setViewportSize({ width: lying.width, height: lying.height });
-  await expect(overlay).toBeHidden();
-  await expectReadable(page, 13, `${lying.name}, opened upright`);
 });

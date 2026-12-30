@@ -59,11 +59,6 @@ const BADGE_OUT = { up: 5, right: 5, clear: 6 };
 const BADGE_MAX = 9;
 const TEXT_MIN = 14;
 const TEXT = 15;
-/** Upright, every link is a glyph over its word. */
-const UPRIGHT_TEXT = 12;
-const UPRIGHT_GLYPH = 20;
-/** Narrower than this five words do not stand side by side upright: the rules are then one tap further, in the settings. */
-const FIVE_FROM = 350;
 
 interface LinkProps {
   text: string;
@@ -80,13 +75,13 @@ interface LinkProps {
   onPress: () => void;
 }
 
-function HomeLink({ text, label = text, testID, glyph, face, badge, offReason, strong = false, onPress, layout, beside }: LinkProps & { layout: HomeLayout; /** Its word beside the glyph, not under it. */ beside: boolean }) {
+function HomeLink({ text, label = text, testID, glyph, face, badge, offReason, strong = false, onPress, layout }: LinkProps & { layout: HomeLayout }) {
   const { k } = layout;
   const off = offReason !== undefined;
   // The room for a number is there before the number is, so that nothing moves as it comes.
   const counted = badge !== undefined;
   const { sunk, sink } = useSink(SINK.travel, SINK.shrink);
-  const size = beside ? linkTall(k) : UPRIGHT_GLYPH;
+  const size = linkTall(k);
   return (
     <Pressable
       testID={testID}
@@ -99,9 +94,9 @@ function HomeLink({ text, label = text, testID, glyph, face, badge, offReason, s
       disabled={off}
       accessibilityLabel={off ? `${label}. ${offReason}` : label}
       {...a11yState({ role: "button", disabled: off })}
-      style={[beside ? styles.link : styles.uprightLink, off && styles.off]}
+      style={[styles.link, off && styles.off]}
     >
-      <Animated.View style={[beside ? [styles.linkInner, { gap: Math.max(GLYPH_GAP * k, counted ? BADGE_OUT.right + BADGE_OUT.clear : 0) }] : styles.uprightInner, sunk]}>
+      <Animated.View style={[styles.linkInner, { gap: Math.max(GLYPH_GAP * k, counted ? BADGE_OUT.right + BADGE_OUT.clear : 0) }, sunk]}>
       <View {...a11yHidden()}>
         {face ?? (
           <Svg width={size} height={size} viewBox={GLYPH_BOX} preserveAspectRatio="xMidYMid meet" fill="none" stroke={Menu.words} strokeWidth={GLYPH_STROKE} strokeLinecap="round" strokeLinejoin="round">
@@ -119,7 +114,7 @@ function HomeLink({ text, label = text, testID, glyph, face, badge, offReason, s
       <Text
         {...a11yHidden()}
         numberOfLines={1}
-        style={[styles.text, strong && styles.strong, { fontSize: beside ? Math.max(TEXT_MIN, TEXT * k) : UPRIGHT_TEXT }, strong && beside && { maxWidth: NAME_MAX * k }]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>
+        style={[styles.text, strong && styles.strong, { fontSize: Math.max(TEXT_MIN, TEXT * k) }, strong && { maxWidth: NAME_MAX * k }]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>
         {text}
       </Text>
       </Animated.View>
@@ -162,16 +157,16 @@ export function HomeLinks({
   onTall: (height: number) => void;
 }) {
   const { t, tn } = useTranslation();
-  const { landscape, k, links } = layout;
+  const { k, links } = layout;
   const signedIn = username !== undefined;
-  const link = (props: LinkProps) => <HomeLink {...props} beside={landscape || tall} layout={layout} />;
+  const link = (props: LinkProps) => <HomeLink {...props} layout={layout} />;
 
   const profile = signedIn
     ? link({
         text: username,
         label: `${username}, ${t("profile.title")}`,
-        testID: landscape ? "home-account-avatar" : "home-account-profile",
-        face: <Avatar name={username} size={landscape ? "md" : "sm"} ring />,
+        testID: "home-account-avatar",
+        face: <Avatar name={username} size="md" ring />,
         strong: true,
         onPress: onProfile,
       })
@@ -203,37 +198,19 @@ export function HomeLinks({
         {settings}
       </View>
     );
-  const place = boxStyle(links);
-  if (landscape) {
-    const gap = { gap: GAP * k };
-    return (
-      <View style={[styles.row, place]}>
-        <View style={[styles.group, gap]}>
-          {profile}
-          {signIn}
-          {friends}
-        </View>
-        <View style={[styles.group, gap]}>
-          {ranking}
-          {rules}
-          {settings}
-        </View>
-      </View>
-    );
-  }
+  const gap = { gap: GAP * k };
   return (
-    <View style={[styles.row, place]}>
-      <View style={styles.column}>{profile}</View>
-      {signedIn ? (
-        <>
-          <View style={styles.column}>{friends}</View>
-          <View style={styles.column}>{ranking}</View>
-        </>
-      ) : (
-        <View style={styles.columns}>{signIn}</View>
-      )}
-      {links.w >= FIVE_FROM ? <View style={styles.column}>{rules}</View> : null}
-      <View style={styles.column}>{settings}</View>
+    <View style={[styles.row, boxStyle(links)]}>
+      <View style={[styles.group, gap]}>
+        {profile}
+        {signIn}
+        {friends}
+      </View>
+      <View style={[styles.group, gap]}>
+        {ranking}
+        {rules}
+        {settings}
+      </View>
     </View>
   );
 }
@@ -243,12 +220,7 @@ const styles = StyleSheet.create({
   wrapped: { position: "absolute", flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
   group: { flexDirection: "row", alignItems: "center" },
   link: { justifyContent: "center", minHeight: TOUCH_TARGET_MIN, minWidth: TOUCH_TARGET_MIN },
-  column: { flex: 1 },
-  /** The room of the friends and the ranking, so nothing moves once the server says who is playing. */
-  columns: { flex: 2 },
-  uprightLink: { alignItems: "center", justifyContent: "center", minHeight: TOUCH_TARGET_MIN },
   linkInner: { flexDirection: "row", alignItems: "center" },
-  uprightInner: { alignItems: "center", gap: Spacing.xs, maxWidth: "100%" },
   off: { opacity: Opacity.disabled },
   text: { fontFamily: Font.textStrong, color: Menu.words },
   strong: { fontFamily: Font.small },
