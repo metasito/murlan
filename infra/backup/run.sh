@@ -14,9 +14,15 @@ remote="backup:${BACKUP_BUCKET:?}/postgres/"
 
 case "${1:-backup}" in
 backup)
-  node scripts/database/backup-encrypted.mjs
-  rclone copy backups "$remote" --s3-no-check-bucket
-  [ -z "${BACKUP_PING_URL:-}" ] || wget -q -O /dev/null "$BACKUP_PING_URL"
+  ping_url=${BACKUP_PING_URL:-}
+  [ -n "$ping_url" ] || echo "WARNING: BACKUP_PING_URL is empty: nobody is told when backups fail or stop" >&2
+  if node scripts/database/backup-encrypted.mjs && rclone copy backups "$remote" --s3-no-check-bucket; then
+    [ -z "$ping_url" ] || wget -q -O /dev/null "$ping_url"
+  else
+    status=$?
+    [ -z "$ping_url" ] || wget -q -O /dev/null "${ping_url%/}/fail" || true
+    exit "$status"
+  fi
   ;;
 list)
   rclone lsf "$remote" --include '*.dump.enc' | sort
@@ -34,14 +40,20 @@ restore)
     esac
   done
   # Names carry the dump's UTC time, so the last in order is the newest.
-  [ -n "$dump" ] || dump=$(rclone lsf "$remote" --include '*.dump.enc' | sort | tail -n 1)
+  newest=$(rclone lsf "$remote" --include '*.dump.enc' | sort | tail -n 1)
+  [ -n "$dump" ] || dump=$newest
   [ -n "$dump" ] || { echo "no dump in $remote" >&2; exit 1; }
   [ -f "$ledger" ] || {
     echo "no /etc/murlan/tombstones.jsonl: create it, empty if no account was deleted since the dump" >&2
     exit 1
   }
   mkdir -p restore
-  rclone copy "$remote" restore --include "$dump*"
+  rclone copy "$remote" restore --include "$dump*" --include "$newest*"
+  # The live database, while it still answers, knows of deletions later than any dump.
+  { cat "$ledger"; echo; } >restore/tombstones.jsonl
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "SELECT json_build_object('userId', user_id, 'deletedAt', to_char(deleted_at, 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')) FROM account_deletions" \
+    >>restore/tombstones.jsonl ||
+    echo "WARNING: the live database does not answer: accounts deleted since $newest come back unless they are in /etc/murlan/tombstones.jsonl" >&2
 
   live=$(node -p 'new URL(process.env.DATABASE_URL).pathname.slice(1)')
   scratch="${live}_restore_verify"
@@ -49,7 +61,7 @@ restore)
   admin=$(url_of postgres)
   psql "$admin" -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS \"$scratch\"" -c "CREATE DATABASE \"$scratch\""
   node scripts/database/restore-verify.mjs --dump "restore/$dump" --scratch-url "$(url_of "$scratch")" \
-    --tombstones "$ledger"
+    --tombstones restore/tombstones.jsonl --newest-dump "restore/$newest"
 
   [ -n "$promote" ] || { echo "Restored and verified in $scratch. $live was not touched."; exit 0; }
   # An empty new database's own dump is the newest one right after a rebuild.

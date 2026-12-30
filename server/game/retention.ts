@@ -6,6 +6,7 @@ import { db, pool, transaction } from "../store/db.ts";
 import { roomStore } from "../store/roomStore.ts";
 import { now } from "../http/clock.ts";
 import {
+  accountDeletions,
   activeGames,
   activeGameSettled,
   clientErrors,
@@ -58,6 +59,9 @@ export const ABANDONED_GAME_MAX_AGE_MS = 24 * 60 * 60_000;
  * ones.
  */
 export const STALE_ROOM_MAX_AGE_MS = 24 * 60 * 60_000;
+
+/** Longer than any backup lives: 14 days, and as long again as an old version in the versioned bucket. */
+export const ACCOUNT_DELETION_RETENTION_DAYS = 30;
 
 const BATCH = 5_000;
 const MAX_BATCHES = 20;
@@ -263,6 +267,9 @@ async function sweepRetentionRules(): Promise<void> {
   );
   await pruneOlderThan("player_reports", () =>
     deleteInBatches(playerReports, lt(playerReports.createdAt, daysAgo(PLAYER_REPORT_RETENTION_DAYS)))
+  );
+  await pruneOlderThan("account_deletions", () =>
+    deleteInBatches(accountDeletions, lt(accountDeletions.deletedAt, daysAgo(ACCOUNT_DELETION_RETENTION_DAYS)))
   );
   await pruneOlderThan("socket_ticket_nonces", () =>
     deleteInBatches(socketTicketNonces, lt(socketTicketNonces.expiresAt, new Date(now() - TICKET_TTL_MS)))

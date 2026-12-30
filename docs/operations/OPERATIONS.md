@@ -197,10 +197,10 @@ murlan-db restore --promote       # same, then swaps it in; the old database is 
 
 `--promote` refuses a dump with no users unless you add `--force`.
 
-Then start the app. Accounts deleted after the dump come back: put each in
-`/etc/murlan/tombstones.jsonl` first, one `{"userId":"<uuid>","deletedAt":"<ISO time>"}` per line.
-Nothing writes that file for you yet (`BACKEND-HARNESS.md` § Backups); take the ids from the old
-database if it still answers.
+Then start the app. Accounts deleted after the dump are deleted again, read from the live database
+if it still answers and from the newest dump. If it does not answer the run warns you: a deletion
+newer than the newest dump is then known only from `/etc/murlan/tombstones.jsonl`, one
+`{"userId":"<uuid>","deletedAt":"<ISO time>"}` per line, which you fill by hand.
 
 ### The server is gone
 

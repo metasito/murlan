@@ -3,7 +3,7 @@
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
-import { sweepRetention, deleteInBatches } from "../../server/game/retention.ts";
+import { ACCOUNT_DELETION_RETENTION_DAYS, sweepRetention, deleteInBatches } from "../../server/game/retention.ts";
 import { CLIENT_ERROR_RETENTION_DAYS } from "../../server/http/clientErrors.ts";
 import { USAGE_RETENTION_DAYS } from "../../server/shared/usage.ts";
 import { BUG_REPORT_RETENTION_DAYS } from "../../server/http/bugReports.ts";
@@ -113,10 +113,21 @@ describe("retention sweep batches", { skip: hasDatabase() ? false : skipMessage(
     assert.deepEqual(
       error.mock.calls.map((c) => (c.arguments[0] as unknown as { table: string }).table).sort(),
       [
-        "active_games", "auth_tokens", "bug_reports", "client_errors", "error_groups",
+        "account_deletions", "active_games", "auth_tokens", "bug_reports", "client_errors", "error_groups",
         "player_reports", "rooms", "round_replays", "session", "socket_ticket_nonces", "usage_daily",
       ]
     );
+  });
+
+  test("a deletion record is pruned once no backup can predate it", async () => {
+    await server.query(
+      `INSERT INTO account_deletions VALUES
+       ('00000000-0000-4000-8000-000000000001', now() - make_interval(days => $1)), ('00000000-0000-4000-8000-000000000002', now() - make_interval(days => $2))`,
+      [ACCOUNT_DELETION_RETENTION_DAYS + 1, ACCOUNT_DELETION_RETENTION_DAYS - 1]
+    );
+    await sweepRetention();
+    const rows = await server.query<{ user_id: string }>("SELECT user_id FROM account_deletions");
+    assert.deepEqual(rows.map((r) => r.user_id), ["00000000-0000-4000-8000-000000000002"]);
   });
 
   test("expired socket-ticket nonces are pruned by the sweep", async () => {

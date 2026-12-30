@@ -10,6 +10,7 @@ import {
   resolveMaxClusterMessagesPerSecond,
   streamBudgetBytes,
 } from "../../server/store/clusterPeak.ts";
+import runtime from "../../deploy/runtime.json" with { type: "json" };
 import { streamMaxLen } from "../../server/store/redis.ts";
 
 const MiB = 1024 * 1024;
@@ -75,6 +76,10 @@ test("at the launch shape the derived stream budget fits the 1 GB tier with head
   const budget = streamBudgetBytes(2, 200);
   assert.ok(budget <= 275 * MiB, `2 instances at the launch peak need ${(budget / MiB).toFixed(0)} MiB`);
   assert.ok(budget < 1024 * MiB / 2, "half the tier is still spare for fragmentation and small keys");
+});
+
+test("the store's maxmemory holds the launch budget without setting off the 85% memory alert", () => {
+  assert.ok(streamBudgetBytes(2, runtime.maxClusterMessagesPerSecond) < 0.85 * runtime.keyValue.maxmemoryMb * MiB);
 });
 
 test("the old design peak does not fit that tier, which is why raising follows a resize", () => {

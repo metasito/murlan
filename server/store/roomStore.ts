@@ -9,6 +9,7 @@ import type { SeatHold, SeatInvite, SeatedPlayer, SeatingRoom } from "../game/se
 import { generateRoomCode } from "./codes.ts";
 import { friendStore } from "./friendStore.ts";
 import { lockUsers } from "./userLock.ts";
+import { uniqueViolation } from "./userStore.ts";
 
 /** What giving up a seat left behind. */
 export interface ReleasedSeat {
@@ -202,8 +203,7 @@ export const roomStore = {
           return { ok: true, room, released: await seat.releaseOthers() };
         });
       } catch (err) {
-        const constraint = (err as { constraint?: string })?.constraint;
-        if (constraint?.includes("code") && attempt < 9) continue;
+        if (uniqueViolation(err)?.includes("code") && attempt < 9) continue;
         throw err;
       }
     }

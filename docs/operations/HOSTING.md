@@ -69,7 +69,7 @@ publishes bypass it.
 | --- | --- |
 | App: "Docker Image" application | no published host port, no custom container name, no custom IP (each stops the old container first); health check on, type command, `node /app/scripts/health.mjs` (with it off Coolify stops the old container at once, whatever the image says); stop grace at least `deploy/runtime.json`'s `sigtermGraceMs` |
 | Postgres, image per `deploy/runtime.json` | not in Coolify's version list, so set the image field; from 18 the data directory is under `/var/lib/postgresql`: check the volume mounts there and survives a recreate |
-| Valkey, per `deploy/runtime.json` | `maxmemory-policy noeviction` |
+| Valkey, per `deploy/runtime.json` | `maxmemory-policy noeviction` and `maxmemory`, both from `keyValue` there (sizing: `DEPLOY-RUNBOOK.md` § Key-value store memory). `coolify-resources.sh` sets them only on a store it creates: an older one is edited in Coolify and restarted |
 | cloudflared | the tunnel's only route is Traefik |
 
 The stores sit on the private Docker network: `*_ALLOW_PLAINTEXT_PRIVATE_NETWORK=1` with
@@ -210,14 +210,16 @@ Schema and wire changes are expand, then migrate, then contract, in separate rel
 - Valkey is not backed up.
 - Replays are secondary (owner, 2026-12-29): if round_replays makes the database or backups heavy,
   prune it sooner or leave it out of the dumps; accounts and results are what must survive.
-- After a restore, re-run account deletions made since the dump.
+- A restore deletes again every account deleted since the dump (`BACKEND-HARNESS.md` § Backups).
 - Restore is new VM, setup script, Coolify restore, database restore (`OPERATIONS.md`). Rehearse
   before launch and quarterly.
 
 ## Watching it
 
 `.github/workflows/uptime.yml` asks `/health/ready` (`db` and `redis` in the body) and the website
-about every 15 minutes; GitHub's failed-run email is the alarm. Coolify
+on a 15-minute schedule, but GitHub starts it only every few hours in practice: its failed-run email is
+a second look, not the alarm. The alarm is the external monitor on `/health/ready`, matching
+`"db":"connected","redis":"connected"` (`OPERATIONS.md` § First-time setup). Coolify
 notifications for disk, failed backups and failed deploys. The app's `/admin` for errors. No
 metrics server until something needs it.
 

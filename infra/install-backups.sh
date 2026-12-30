@@ -23,6 +23,10 @@ fi
 for name in DATABASE_URL BACKUP_ENCRYPTION_KEY BACKUP_BUCKET; do
   grep -q "^$name=." "$env_file" || { echo "$name is empty in $env_file" >&2; exit 1; }
 done
+if ! grep -q "^BACKUP_PING_URL=." "$env_file"; then
+  # On exit, so that it is the last line and not lost above the build's.
+  trap 'echo "WARNING: BACKUP_PING_URL is empty in $env_file: nobody is told when backups fail or stop." >&2' EXIT
+fi
 
 docker build -t murlan-backup \
   --build-arg POSTGRES_IMAGE="$(jq -r .postgresImage "$repo/deploy/runtime.json")" \

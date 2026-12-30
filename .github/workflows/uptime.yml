@@ -1,4 +1,4 @@
-# Production asked from outside; GitHub's failed-run email is the alarm (docs/operations/HOSTING.md "Watching it").
+# Production asked from outside, every few hours in practice; the external monitor is the alarm (docs/operations/HOSTING.md "Watching it").
 name: Uptime
 
 on:

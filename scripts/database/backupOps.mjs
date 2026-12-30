@@ -183,7 +183,7 @@ export function childEnv(sourceEnv, explicit = {}) {
 
 /**
  * Why a restore pass is refused, or null: the sealed bytes a pass actually
- * read (the --list pass, then the pass fed to pg_restore --clean) must hash
+ * read (the archive-read pass, then the pass fed to pg_restore --clean) must hash
  * to the manifest's sha256 — the hash that was HMAC-verified. Verifying one
  * read of the path and restoring a later read binds the verdict to whatever
  * the path names by then; a swapped artefact (an older dump, say, whose
@@ -312,6 +312,27 @@ export function parseTombstones(text) {
     } else entries.push({ userId: parsed.userId.toLowerCase(), deletedAt: new Date(parsed.deletedAt).toISOString() });
   }
   return { entries, errors };
+}
+
+/**
+ * Picks the `account_deletions` rows out of pg_restore's --data-only script, line by line, as ledger
+ * lines for parseTombstones. Every table's COPY block is tracked to its end marker, which no value can
+ * forge, so text a player stored cannot pose as a block of its own.
+ */
+export function copiedTombstones() {
+  let table = null;
+  let ledger = "";
+  return {
+    line(line) {
+      if (table === null) table = /^COPY (\S+) \(.*\) FROM stdin;$/.exec(line)?.[1] ?? null;
+      else if (line === "\\.") table = null;
+      else if (table === "public.account_deletions") {
+        const [userId, deletedAt] = line.split("\t");
+        ledger += `${JSON.stringify({ userId, deletedAt: `${deletedAt?.replace(" ", "T")}Z` })}\n`;
+      }
+    },
+    ledger: () => ledger,
+  };
 }
 
 /**
