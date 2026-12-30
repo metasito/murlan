@@ -25,7 +25,7 @@ backups, Coolify notifications, and the GitHub settings the Release button needs
 
 | To | Do |
 | --- | --- |
-| Release the game, web included | GitHub → Actions → **Release** → Run workflow (§ Releasing) |
+| Release the game, web included | GitHub → Actions → **Release** → Run workflow, or `npm run release -- game` (§ Releasing) |
 | Change the website or a legal text | edit here, then `npm run store:site -- <site repository>` and push it |
 | See whether the game is up | `https://game.murlanroyale.com/health/ready`; a failed **Uptime** run emails you |
 | See errors | `https://game.murlanroyale.com/admin`, then the app's logs in Coolify |
@@ -87,7 +87,7 @@ Every commit of `main` that passes CI is published as `ghcr.io/metasito/murlan:<
 `GAME_SCHEMA_VERSION` (`.github/workflows/publish-image.yml`). Nothing deploys.
 
 **To release:** GitHub → Actions → **Release** → Run workflow. `version` is `latest` or a full commit
-SHA. The run (`.github/workflows/release.yml`):
+SHA. The run (`.github/workflows/release.yml`) is `tools/release/release.mjs`, which:
 
 1. **Refuses** on the guards (§ Guards), and runs the live image beside the candidate.
 2. Joins Tailscale, sets the app to the image digest, calls Coolify's deploy API and waits.
@@ -96,13 +96,36 @@ SHA. The run (`.github/workflows/release.yml`):
 4. Tags the image `:live` and names the released commit in the run's summary.
 
 The server applies database migrations when it boots; take no separate step. A run that fails after
-the deploy started leaves Coolify on the candidate: roll back.
+the deploy started rolls back to the previous image, unless the database was recreated or
+`GAME_SCHEMA_VERSION` changed: then it says so and leaves Coolify on the candidate.
 
 Coolify starts the new container, waits for it to be healthy, then stops the old one, which hands
 its tables over through Valkey. **Matches survive; connections still drop once** and reconnect
 within about 10 s.
 
-**To roll back:** the same button with the previous release's commit (in the summary of an earlier Release run), under
+### By hand
+
+From a clean checkout of `main`, with Docker running (the side-by-side step), `gh` signed in, and
+for `:live` a ghcr.io login that may write packages:
+
+    npm run release -- status --prelaunch     # what runs, and whether the database fits it
+    npm run release -- game --prelaunch       # web, API and live matches (`backend` is the same)
+    npm run release -- db                     # dump the database on the server
+    npm run release -- redis [--restart]
+    npm run release -- site                   # the website, pushed to its repository
+    npm run release -- all --prelaunch
+
+`--dry-run` changes nothing, `--version=<sha>` picks a commit, and `--prelaunch` is needed only while
+`launched` is false. Before launch a new baseline needs the database recreated: the run refuses, and
+says which `--drop-accounts=N` accepts it (it dumps first). `--skip-side-by-side` is for a broken live
+image or a new baseline.
+
+Settings come from the environment or `~/.murlan-deploy.env`, one `NAME=value` a line:
+`COOLIFY_URL`, `COOLIFY_TOKEN`, `PUBLIC_URL` and `MURLAN_SSH` (`user@host` on the tailnet). The app's
+own secrets are not among them: change those in Coolify (the application → Environment Variables),
+then redeploy.
+
+**To roll back:** the same button, or `--version=<sha>`, with the previous release's commit (in the summary of an earlier Release run), under
 the same guards and the exceptions in `DEPLOY-RUNBOOK.md` § Rolling back. After a
 `GAME_SCHEMA_VERSION` bump the guard refuses: `OPERATIONS.md` § Roll back by hand. If the broken live
 image fails the side-by-side step, tick `skip_side_by_side`.
@@ -120,7 +143,6 @@ want a second click). The workflow fails, naming the setting, while one is missi
 | `COOLIFY_TOKEN` | secret | Coolify API token with `read`, `write` and `deploy` only, not the setup token (and the API enabled in Coolify) |
 | `METRICS_TOKEN` | secret | the app's `METRICS_TOKEN` |
 | `COOLIFY_URL` | variable | Coolify on the tailnet, e.g. `http://<machine>:8000` |
-| `COOLIFY_APP_UUID` | variable | the application's UUID |
 | `PUBLIC_URL` | variable | the game's public `https://` address, no trailing slash |
 
 The GHCR package is public, so the server pulls it without a login. Before the first release, create
