@@ -60,7 +60,7 @@ const RoomScreen = (require('@/app/(online)/room') as { default: React.Component
 
 
 const START = locale['lobby.start'];
-const MATCHMAKING = locale['room.fillWithMatchmakingA11yLabel'];
+const ANYONE = locale['room.seatsAnyone'];
 
 let accounts = 0;
 /** The host of a two-seat lobby, on an account of its own so its socket starts never connected. */
@@ -99,14 +99,14 @@ beforeEach(() => {
 });
 
 describe('the waiting room without a connection', () => {
-  it('says it is connecting and holds Start and the visibility switch', async () => {
+  it('says it is connecting and holds Start and the seat choice', async () => {
     const view = await mount({ connected: false });
 
     expect(screen.getByText(locale['onlineLobby.connecting'])).toBeTruthy();
     expect(screen.getByRole('button', { name: START })).toBeDisabled();
     await fireEvent.press(screen.getByRole('button', { name: START }));
-    await openPlaces();
-    expect(screen.getByRole('switch', { name: MATCHMAKING })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('radio', { name: ANYONE }));
+    expect(view.socket().sentAs('room:setVisibility')).toEqual([]);
     expect(view.socket().sentAs('room:start')).toEqual([]);
     await view.unmount();
   });
@@ -116,8 +116,8 @@ describe('the waiting room without a connection', () => {
 
     expect(screen.queryByText(locale['onlineLobby.connecting'])).toBeNull();
     expect(screen.getByRole('button', { name: START })).not.toBeDisabled();
-    await openPlaces();
-    expect(screen.getByRole('switch', { name: MATCHMAKING })).not.toBeDisabled();
+    await fireEvent.press(screen.getByRole('radio', { name: ANYONE }));
+    expect(view.socket().sentAs('room:setVisibility')).toHaveLength(1);
     await view.unmount();
   });
 });

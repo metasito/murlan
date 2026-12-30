@@ -944,9 +944,10 @@ export const it: Record<keyof typeof en, string> = {
   "room.botsUnrecordedNote": "Troppi bot: il risultato non verrà registrato.",
   "room.fillWithBotsA11yLabel": "Riempi i posti liberi con bot",
   "room.fillWithBotsA11yHint": "Attiva per far occupare ai bot i posti liberi quando la partita inizia",
-  "room.fillWithMatchmakingLabel": "Apri a tutti",
-  "room.fillWithMatchmakingA11yLabel": "Apri a tutti: riempi i posti liberi con altri giocatori",
-  "room.fillWithMatchmakingA11yHint": "Attiva per aprire la stanza a giocatori che non conosci. Disattiva per richiuderla",
+  "room.seatsLabel": "Posti liberi",
+  "room.seatsFriends": "Amici",
+  "room.seatsAnyone": "Chiunque",
+  "room.seatsBots": "Bot",
 
   // ---------------------------------------------------------------- friends.*
   "friends.timeUnknown": "tempo fa",

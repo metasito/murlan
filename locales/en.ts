@@ -951,9 +951,10 @@ export const en = {
   "room.botsUnrecordedNote": "Too many bots: the result won't be recorded.",
   "room.fillWithBotsA11yLabel": "Fill empty seats with bots",
   "room.fillWithBotsA11yHint": "Turn on to have bots take the empty seats when the match starts",
-  "room.fillWithMatchmakingLabel": "Open to everyone",
-  "room.fillWithMatchmakingA11yLabel": "Fill empty seats with matchmaking",
-  "room.fillWithMatchmakingA11yHint": "Turn on to open the room so players you don't know can be seated. Turn off to close it again",
+  "room.seatsLabel": "Empty seats",
+  "room.seatsFriends": "Friends",
+  "room.seatsAnyone": "Anyone",
+  "room.seatsBots": "Bots",
 
   // ---------------------------------------------------------------- friends.*
   "friends.timeUnknown": "a while ago",

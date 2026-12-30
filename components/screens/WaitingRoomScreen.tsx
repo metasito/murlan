@@ -191,7 +191,15 @@ export function WaitingRoomScreen() {
   const hostIsWaiting = isHost && setting && hasEmptySeats;
   const showBotFillControls = hostIsWaiting && botsOffered;
   const dealsItself = room.autoStart === true;
-  const showMatchmakingToggle = hostIsWaiting && !dealsItself;
+  // A table of one's own says who takes its empty places; the matchmaker's only offers bots, after a wait.
+  const choosesSeats = hostIsWaiting && !dealsItself;
+  const openToAll = room.visibility === "public";
+  const seats: SeatFill = fillWithBots ? "bots" : openToAll ? "anyone" : "friends";
+  const chooseSeats = (next: SeatFill) => {
+    if (!connected) return;
+    setFillWithBots(next === "bots");
+    if ((next === "anyone") !== openToAll) setRoomVisibility(next === "anyone" ? "public" : "private");
+  };
   const modeName = modeLabel(room.gameMode, t);
   // A table the matchmaker made belongs to online play; one a player opened, to friends.
   const mode: HomeMode = dealsItself ? "online" : "friends";
@@ -276,7 +284,7 @@ export function WaitingRoomScreen() {
   // Nothing to press under the places, so what is waited for stands there, large.
   const alone = !action && !!waitingFor && !hostIsWaiting;
   // One sentence, whatever there is to say: what is in the way, what comes with a choice, what is waited for, and else what is played for.
-  const said = link.words ? "link" : unrecorded ? "unrecorded" : fillWithBots && hasEmptySeats ? "bots" : dealsItself && waitingFor && !alone && !counting ? "waiting" : "format";
+  const said = link.words ? "link" : unrecorded ? "unrecorded" : fillWithBots && hasEmptySeats ? "bots" : dealsItself && waitingFor && !alone && !counting ? "waiting" : choosesSeats ? "seats" : "format";
   const { k, format, code, share, bots } = layout;
   const strip = { ...layout.line, y: layout.action.y, h: layout.action.h };
   // Until somebody or a bot sits down there is no other way on.
@@ -297,9 +305,9 @@ export function WaitingRoomScreen() {
             hostUserId={room.hostUserId}
             myUserId={user?.id}
             seatHolds={room.seatHolds}
-            bots={isHost && hasEmptySeats && botsOffered && fillWithBots ? { personality: botPersonality, onChange: setBotPersonality } : null}
+            bots={isHost && hasEmptySeats && fillWithBots ? { personality: botPersonality, onChange: setBotPersonality } : null}
             onInvite={showInvitePanel ? () => setInviting(true) : undefined}
-            seeking={dealsItself && hasEmptySeats && !underway}
+            seeking={(dealsItself || (openToAll && !fillWithBots)) && hasEmptySeats && !underway}
             linked={!dealsItself}
             onlineIds={onlineIds}
             friendIds={new Set(friends?.map(({ id }) => id))}
@@ -334,7 +342,7 @@ export function WaitingRoomScreen() {
             ) : said === "waiting" && waitingFor ? (
               <RoomWords k={layout.lineK} testID="room-waiting-for">{waitingFor}</RoomWords>
             ) : (
-              <RoomWords k={layout.lineK}>{formatText}</RoomWords>
+              <RoomWords k={layout.lineK}>{said === "seats" ? `${formatText} · ${t(openToAll ? "room.kindPublicBody" : "room.kindPrivateBody")}` : formatText}</RoomWords>
             )}
           </RoomLine>
           {dealsItself ? (
@@ -351,7 +359,24 @@ export function WaitingRoomScreen() {
               </SlabKey>
             </>
           )}
-          {showBotFillControls ? (
+          {choosesSeats ? (
+            <View style={absoluteBox(bots)}>
+              <Track
+                byLabel
+                options={[
+                  { value: "friends", label: t("room.seatsFriends"), testID: "seats-friends" },
+                  { value: "anyone", label: t("room.seatsAnyone"), testID: "seats-anyone" },
+                  { value: "bots", label: t("room.seatsBots"), testID: "seats-bots" },
+                ]}
+                value={seats}
+                onChange={chooseSeats}
+                width={bots.w}
+                height={bots.h}
+                k={k}
+                a11yLabel={t("room.seatsLabel")}
+              />
+            </View>
+          ) : showBotFillControls ? (
             <SlabKey
               k={k}
               role="switch"
@@ -392,12 +417,13 @@ export function WaitingRoomScreen() {
         onClose={() => setInviting(false)}
         roomCode={room.code}
         playerUserIds={room.players.map((p) => p.userId)}
-        matchmaking={showMatchmakingToggle ? { open: room.visibility === "public", onChange: (open) => setRoomVisibility(open ? "public" : "private"), disabled: !connected } : null}
       />
       <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
     </RoomScreen>
   );
 }
+
+type SeatFill = "friends" | "anyone" | "bots";
 
 const WORDS = 15;
 const WORDS_FLOOR = 12.5;

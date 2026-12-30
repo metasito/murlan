@@ -337,15 +337,10 @@ test("the landscape host sees every match length without scrolling, whatever kin
       }
     }
   };
-  /** Who may take the empty places is asked behind one of them. */
-  const openPlaces = async (L: Catalogue, open: boolean) => {
-    await page.getByRole("button", { name: L["room.invite"], exact: true }).first().click();
-    const matchmaking = page.getByRole("switch", { name: L["room.fillWithMatchmakingA11yLabel"] });
-    await matchmaking.waitFor();
-    if ((await matchmaking.isChecked()) !== open) await matchmaking.click();
-    await expect(matchmaking).toBeChecked({ checked: open });
-    await page.keyboard.press("Escape");
-    await expect(matchmaking).toHaveCount(0);
+  const takenBy = async (L: Catalogue, who: "room.seatsFriends" | "room.seatsAnyone" | "room.seatsBots") => {
+    const choice = page.getByRole("radio", { name: L[who], exact: true });
+    await choice.click();
+    await expect(choice).toBeChecked();
   };
   /** Every key the room offers is whole on the screen, at each size. */
   const nothingBelowAFold = async () => {
@@ -360,18 +355,14 @@ test("the landscape host sees every match length without scrolling, whatever kin
     }
   };
   const isPrivate = async (L: Catalogue, name: string) => {
-    await openPlaces(L, false);
+    await takenBy(L, "room.seatsFriends");
     await read(L, `${name} private`);
   };
   const isPublic = async (L: Catalogue, name: string) => {
     await page.setViewportSize(SMALL_WINDOW);
-    // Past the wait for bots, and past the heartbeat with it: the socket drops, and every key waits for it to come back.
-    await page.clock.fastForward(BOTS_OFFERED_AFTER_MS);
-    await openPlaces(L, true);
-    const bots = page.getByRole("switch", { name: L["room.fillWithBotsA11yLabel"] });
-    await bots.waitFor();
+    await takenBy(L, "room.seatsAnyone");
     if (L === sq) await nothingBelowAFold();
-    await bots.click();
+    await takenBy(L, "room.seatsBots");
     await read(L, `${name} public with bots`);
   };
   for (const [name, L] of Object.entries({ en, it, sq }) as [string, Catalogue][]) {

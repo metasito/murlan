@@ -1,21 +1,19 @@
 import React, { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { AppModal } from "@/components/AppModal";
 import { ModalBanner } from "@/components/ModalBanner";
 import { DialogCard, DialogRow, dialogBackdrop } from "@/components/DialogCard";
 import { FIGURE_APART, figureWidth, FrameKey, FriendFigure } from "@/components/FriendFigure";
-import { RoomKindNote } from "@/components/RoomKindNote";
 import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/StateBlock";
-import { Toggle } from "@/components/Toggle";
 import { useInvites, usePresence } from "@/context/SocketContext";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { useTranslation } from "@/lib/i18n";
 import { queryKey, useApi } from "@/lib/queries";
-import { Enamel, Font, FontSize, Spacing } from "@/lib/theme";
+import { Spacing } from "@/lib/theme";
 import type { FriendInfo } from "@/shared/http";
 
 const SHEET_W = 560;
-/** Of the window's height, for the title and the switch: the friends have the rest. */
+/** Of the window's height, for the title: the friends have the rest. */
 const BESIDE_FRIENDS = 200;
 const FIGURE_W = 104;
 
@@ -96,20 +94,17 @@ function OnlineFriends({
   );
 }
 
-/** Who may sit in the empty places: a friend who is asked, or anybody. */
+/** The friends who can be asked to take an empty place. */
 export function InviteSheet({
   open,
   onClose,
   roomCode,
   playerUserIds,
-  matchmaking,
 }: {
   open: boolean;
   onClose: () => void;
   roomCode: string;
   playerUserIds: string[];
-  /** The host's to open and to close; for everybody else there is no switch. */
-  matchmaking: { open: boolean; onChange: (open: boolean) => void; disabled: boolean } | null;
 }) {
   const { t } = useTranslation();
   const { height } = useOrientedWindow();
@@ -120,21 +115,6 @@ export function InviteSheet({
         {open && (
           <DialogCard title={title} close={{ label: t("common.close"), onPress: onClose }} style={styles.card}>
             <OnlineFriends w={Math.min(FIGURE_W, figureWidth(height - BESIDE_FRIENDS, false))} roomCode={roomCode} playerUserIds={playerUserIds} />
-            {matchmaking && (
-              <View style={styles.row}>
-                <View style={styles.words}>
-                  <Text style={styles.label}>{t("room.fillWithMatchmakingLabel")}</Text>
-                  <RoomKindNote visibility={matchmaking.open ? "public" : "private"} />
-                </View>
-                <Toggle
-                  value={matchmaking.open}
-                  onValueChange={matchmaking.onChange}
-                  a11yLabel={t("room.fillWithMatchmakingA11yLabel")}
-                  a11yHint={t("room.fillWithMatchmakingA11yHint")}
-                  disabled={matchmaking.disabled}
-                />
-              </View>
-            )}
           </DialogCard>
         )}
       </View>
@@ -147,7 +127,4 @@ const styles = StyleSheet.create({
   card: { maxWidth: SHEET_W },
   toEdges: { marginHorizontal: -Spacing.lg },
   friends: { flexGrow: 1, justifyContent: "center", gap: FIGURE_APART, paddingHorizontal: Spacing.lg },
-  row: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
-  words: { flex: 1, alignItems: "flex-start", gap: Spacing.xxs },
-  label: { fontFamily: Font.title, fontSize: FontSize.md, color: Enamel.slab.ink },
 });
