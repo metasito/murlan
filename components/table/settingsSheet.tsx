@@ -4,8 +4,8 @@
 // knob has to stay tappable to close it, and a full-screen modal would take
 // the tap away from it along with everything else.
 
-import { useState, type ComponentProps, type ReactNode } from "react";
-import { ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
+import { useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from "react";
+import { AccessibilityInfo, Platform, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
 import { Pressable } from "@/components/parts/Pressable";
 import Animated, { type AnimatedStyle } from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -22,6 +22,7 @@ import { SettingsColumns, useSound } from "@/components/SettingsRows";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { TurnClockTrack } from "@/components/TurnClockRow";
 import { useMoreBelow } from "@/components/useMoreBelow";
+import { byTestId, enterFocus } from "@/lib/focus";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { nameStep } from "@/components/nameFit";
@@ -95,12 +96,12 @@ export function SheetSwitch({ scale, icon, ...choice }: Omit<ComponentProps<type
   );
 }
 
-function PersonKey({ username, scale, onPress }: { username: string; scale: number; onPress: () => void }) {
+function PersonKey({ username, scale, onPress, ref }: { username: string; scale: number; onPress: () => void; ref?: Ref<ComponentRef<typeof View>> }) {
   const { t } = useTranslation();
   const [w, setW] = useState(0);
   const full = tableFontSize(FontSize.md, scale);
   return (
-    <SlabKey testID="sheet-person" k={scale} label={t("playerMenu.openA11yLabel", { username })} onPress={onPress} style={[sheetStyles.person, { minHeight: physicalTouchTarget(scale), flexBasis: COLUMN_W * scale }]}>
+    <SlabKey ref={ref} testID="sheet-person" k={scale} label={t("playerMenu.openA11yLabel", { username })} onPress={onPress} style={[sheetStyles.person, { minHeight: physicalTouchTarget(scale), flexBasis: COLUMN_W * scale }]}>
       <View style={[sheetStyles.personRow, { gap: Spacing.sm * scale, paddingHorizontal: Spacing.cosy * scale }]}>
         <View style={sheetStyles.personName} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
           <SlabText size={w > 0 ? nameStep(username, w, full) : full} align="left">{username}</SlabText>
@@ -140,6 +141,14 @@ export function GameSettingsSheet({
   const titleSize = tableFontSize(FontSize.lg, scale);
   const target = physicalTouchTarget(scale);
   const exitSize = tableFontSize(FontSize.md, scale);
+  const list = useRef<ComponentRef<typeof ScrollView>>(null);
+  const firstPerson = useRef<ComponentRef<typeof View>>(null);
+  const others = people?.players.length ?? 0;
+  const showPeople = () => {
+    list.current?.scrollToEnd({ animated: !reduceMotion });
+    if (Platform.OS === "web") enterFocus(byTestId("sheet-person"));
+    else if (firstPerson.current) AccessibilityInfo.sendAccessibilityEvent(firstPerson.current, "focus");
+  };
 
   const rows = (
     <SettingsColumns least={COLUMN_W * scale} gap={Spacing.lg * scale}>
@@ -202,10 +211,18 @@ export function GameSettingsSheet({
           ]}
         >
           <View style={[sheetStyles.sheet, { borderRadius: Radius.lg * scale, padding: Spacing.wide * scale, gap: Spacing.sm * scale }]}>
-            <View style={[sheetStyles.head, { gap: Spacing.lg * scale }]}>
+            <View style={[sheetStyles.head, { gap: Spacing.sm * scale }]}>
               <TableText numberOfLines={1} style={[sheetStyles.title, { fontSize: titleSize, lineHeight: titleSize * TITLE_LEADING }]}>
                 {t("gameSettingsSheet.title")}
               </TableText>
+              {others > 0 && (
+                <SlabKey testID="settings-people" k={scale} label={t("gameSettingsSheet.people")} onPress={showPeople} style={{ minHeight: target }}>
+                  <View style={[sheetStyles.exit, { gap: Spacing.sm * scale, paddingHorizontal: Spacing.wide * scale }]}>
+                    <Ionicons name="flag-outline" size={tableFontSize(IconSize.m, scale)} color={Enamel.slab.ink} {...a11yHidden()} />
+                    <SlabText size={exitSize}>{t("playerMenu.report")}</SlabText>
+                  </View>
+                </SlabKey>
+              )}
               <SlabKey testID="settings-exit" k={scale} label={t("gameSettingsSheet.exit")} onPress={onExit} style={{ minHeight: target }}>
                 <View style={[sheetStyles.exit, { gap: Spacing.sm * scale, paddingHorizontal: Spacing.lg * scale }]}>
                   <Ionicons name="log-out-outline" size={tableFontSize(IconSize.m, scale)} color={Enamel.redOff.ink} {...a11yHidden()} />
@@ -221,6 +238,7 @@ export function GameSettingsSheet({
                 it has to. */}
             <View style={[sheetStyles.group, { marginHorizontal: -SIDE_AIR * scale }]}>
               <ScrollView
+                ref={list}
                 testID="settings-rows"
                 style={sheetStyles.rows}
                 contentContainerStyle={{ paddingHorizontal: SIDE_AIR * scale, paddingBottom: SIDE_AIR * scale }}
@@ -228,12 +246,14 @@ export function GameSettingsSheet({
                 {...scroller}
               >
                 {rows}
-                {!!people?.players.length && (
+                {people && others > 0 && (
                   <Named label={t("gameSettingsSheet.people")} k={scale} style={{ marginTop: Spacing.lg * scale }}>
                     <View style={[sheetStyles.people, { columnGap: Spacing.lg * scale }]}>
-                      {people.players.map((player) => (
-                        <PersonKey key={player.id} username={player.username} scale={scale} onPress={() => people.onOpen(player)} />
+                      {people.players.map((player, i) => (
+                        <PersonKey key={player.id} ref={i === 0 ? firstPerson : undefined} username={player.username} scale={scale} onPress={() => people.onOpen(player)} />
                       ))}
+                      {/* A third stands in one column, like the two over it. */}
+                      {others > 1 && others % 2 === 1 && <View style={[sheetStyles.person, { flexBasis: COLUMN_W * scale }]} />}
                     </View>
                   </Named>
                 )}
@@ -272,8 +292,8 @@ const sheetStyles = StyleSheet.create({
   sheetClip: { position: "absolute", top: 0, right: 0, bottom: 0, overflow: "hidden" },
   sheetPos: { position: "absolute", left: 0, pointerEvents: "box-none" },
   sheet: { flexShrink: 1, ...Surface.ground },
-  head: { flexShrink: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { flexShrink: 1, fontFamily: Font.title, color: Colors.text },
+  head: { flexShrink: 0, flexDirection: "row", alignItems: "center" },
+  title: { flexGrow: 1, flexShrink: 1, fontFamily: Font.title, color: Colors.text },
   group: {
     flexShrink: 1,
     minHeight: 0,

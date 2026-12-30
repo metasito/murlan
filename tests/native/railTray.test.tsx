@@ -3,7 +3,7 @@
 // the people the sheet offers to report or block.
 import { afterEach, beforeEach, describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
-import { BackHandler, Platform } from 'react-native';
+import { AccessibilityInfo, BackHandler, Platform } from 'react-native';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import type { Card, GameState, Player } from '@/lib/game/gameEngine';
 import { PlayerMenu } from '@/components/PlayerMenu';
@@ -298,13 +298,45 @@ describe('the people the settings sheet offers', () => {
     expect(send()).toBeTruthy();
   });
 
-  it('keep a report being written while the match ends under it, and can still be closed', async () => {
+  it('answer a block with the block, though the report before it is still being thanked for', async () => {
+    route('POST', '/api/player-reports/carl', () => ({ body: { ok: true } }));
+    route('POST', '/api/blocks/carl', () => ({ body: { ok: true } }));
     await seated();
     await openReport();
-    const over: GameState = { ...four, roundOver: true, finishingOrder: four.players.map((p) => p.id) };
-    await view.socket().deliver('game:state', wire(over, 0), () => {});
-    await view.socket().deliver('game:round_over', roundOver(over, { player_0: 21 }, { matchOver: true, matchContinues: false, matchWinnerIds: ['player_0'] }));
-    expect(send()).toBeTruthy();
+    await fireEvent.press(send()!);
+    await waitFor(() => expect(screen.getByText(locale['playerMenu.reportedTitle'], hidden)).toBeTruthy());
+    await pressMenuKnob();
+    await fireEvent.press(screen.getByLabelText(say('playerMenu.openA11yLabel', 'Carl')));
+    await fireEvent.press(screen.getByLabelText('Block Carl'));
+    expect(within(screen.getByTestId('modal-orientation-root', hidden)).queryByText(locale['playerMenu.reportedTitle'], hidden)).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Confirm blocking Carl'));
+    await waitFor(() => expect(screen.getByText(locale['playerMenu.blockedTitle'], hidden)).toBeTruthy());
+    expect(screen.queryByText(locale['playerMenu.reportedTitle'], hidden)).toBeNull();
+  });
+
+  it('are in reach of the sheet at rest: its header goes to the first of them, and has no such key with nobody to report', async () => {
+    const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+    await seated();
+    await fireEvent.press(screen.getByTestId('settings-people'));
+    expect(focus).toHaveBeenCalledWith(expect.anything(), 'focus');
+    await view.socket().deliver('room:state', room({ status: 'in_progress', players: [ALICE] }));
+    expect(screen.queryByTestId('settings-people', hidden)).toBeNull();
+  });
+
+  const details = () => screen.getByLabelText(locale['playerMenu.reportDetailsA11yLabel'], hidden);
+  it.each([
+    ['is won', async () => {
+      const over: GameState = { ...four, roundOver: true, finishingOrder: four.players.map((p) => p.id) };
+      await view.socket().deliver('game:state', wire(over, 0), () => {});
+      await view.socket().deliver('game:round_over', roundOver(over, { player_0: 21 }, { matchOver: true, matchContinues: false, matchWinnerIds: ['player_0'] }));
+    }],
+    ['stops before a round is counted', () => view.socket().deliver('game:player_left', CARL_SAT)],
+  ])('keep a report being written while the match %s under it, and can still be closed', async (_, end) => {
+    await seated();
+    await openReport();
+    await fireEvent.changeText(details(), 'half a sentence');
+    await end();
+    expect(details().props.value).toBe('half a sentence');
     await fireEvent.press(screen.getByTestId('modal-backdrop', hidden));
     await waitFor(() => expect(send()).toBeNull());
   });

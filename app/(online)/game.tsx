@@ -183,10 +183,15 @@ function OnlineGameScreen() {
     );
   }
 
+  // In the same place whichever is returned, so a report half written outlives the table, and before the table, whose own
+  // return of focus to the hand would otherwise be what the dialog goes back to.
+  const personSheet = person && <PlayerSheet key={person.id} player={person} step={personStep} onStep={setPersonStep} onDismiss={returnFocusToMenu} />;
+
   if (uncounted) {
     const gone = playerLeft?.seatIndex ?? null;
     return (
       <RoomModeProvider mode={mode}>
+        {personSheet}
         <MatchStopped
           seats={gameState.players.map(({ name, type }, seat) => ({ name, type, vacated: vacatedOf(gameState.players[seat]) }))}
           gone={gone}
@@ -239,6 +244,7 @@ function OnlineGameScreen() {
 
   return (
     <RoomModeProvider mode={mode}>
+    {personSheet}
     <GameTable
       gameState={gameState}
       matchOver={matchOver}
@@ -351,7 +357,6 @@ function OnlineGameScreen() {
               so the veil would take away the confirmation the sheet just
               asked for. */}
           <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
-          {person && <PlayerSheet key={person.id} player={person} step={personStep} onStep={setPersonStep} onDismiss={returnFocusToMenu} />}
 
           {/* One veil for the whole slot: these are siblings of the table, and
               a layer added here later is behind the sheet by construction
