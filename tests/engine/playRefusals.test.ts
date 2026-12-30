@@ -115,6 +115,12 @@ describe("a pass names its refusal", () => {
   });
 });
 
+test("a move that lands after the round ended names that, for a play and for a pass", () => {
+  const over = table([c("4", "diamonds")], { roundOver: true });
+  assert.deepEqual(applyMove(over, 0, { kind: "play", cardIds: ["4_clubs"] }), { ok: false, code: "roundOver" });
+  assert.deepEqual(pass(over), { ok: false, code: "roundOver" });
+});
+
 describe("while an exchange is open", () => {
   const open = (pile: Card[] | null) => table(pile, { exchangePhase: openExchange });
 
