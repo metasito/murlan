@@ -50,7 +50,7 @@ describe("what a password must be", () => {
       false
     );
     assert.equal(
-      ResetPasswordSchema.safeParse({ token: "t".repeat(32), newPassword: "1234567" }).success,
+      ResetPasswordSchema.safeParse({ email: "a@example.test", code: "123456", newPassword: "1234567" }).success,
       false
     );
     assert.equal(
@@ -58,7 +58,7 @@ describe("what a password must be", () => {
       false
     );
     assert.equal(
-      ResetPasswordSchema.safeParse({ token: "t".repeat(32), newPassword: "iloveyou" }).success,
+      ResetPasswordSchema.safeParse({ email: "a@example.test", code: "123456", newPassword: "iloveyou" }).success,
       false
     );
   });

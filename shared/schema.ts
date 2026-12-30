@@ -438,8 +438,8 @@ export const socketTicketNonces = pgTable("socket_ticket_nonces", {
  * reset, per
  * docs/adr/0007-account-recovery-email-verification-and-password-reset.md, Box 2,
  * and for the account export's download link.
- * `password_reset` and `account_export` mint a `randomBytes(32)` link token; `email_verify`
- * (#925) mints a 6-digit code — see server/http/authTokens.ts for how each is
+ * `account_export` mints a `randomBytes(32)` link token; `email_verify` (#925) and
+ * `password_reset` mint a 6-digit code — see server/http/authTokens.ts for how each is
  * hashed and redeemed. Neither raw value is ever persisted, only its
  * SHA-256 hash. `attempts` exists only for the code shape (`MAX_CODE_ATTEMPTS`).
  *

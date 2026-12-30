@@ -151,7 +151,7 @@ describe("a reply goes out before any token mint or mail send on its own path (#
   test("request-password-reset", () => {
     assertReplyBeforeMail(
       "POST /api/auth/request-password-reset",
-      new Set(["mintAuthToken", "sendPasswordResetEmail"])
+      new Set(["replaceAuthCode", "sendPasswordResetEmail"])
     );
   });
 

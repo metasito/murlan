@@ -76,7 +76,7 @@ test("rename, change and reset name the same refusals through the shared fields"
     { status: 400, code: "PASSWORD_TOO_COMMON" }
   );
   assert.deepEqual(
-    answer(ResetPasswordSchema, { token: "t".repeat(32), newPassword: "12345678" }),
+    answer(ResetPasswordSchema, { email: "a@example.test", code: "123456", newPassword: "12345678" }),
     { status: 400, code: "PASSWORD_TOO_COMMON" }
   );
 });
@@ -107,8 +107,8 @@ test("each rule a form can break has a code of its own, with the bound it names,
     [AddEmailSchema, { email: "" }, "email", "EMAIL_INVALID", {}],
     [RegisterSchema, { ...register, password: "abc" }, "password", "PASSWORD_TOO_SHORT", { min: PASSWORD_MIN }],
     [ChangePasswordSchema, { currentPassword: "x", newPassword: "abc" }, "newPassword", "PASSWORD_TOO_SHORT", { min: PASSWORD_MIN }],
-    [ResetPasswordSchema, { token: "t", newPassword: "x".repeat(PASSWORD_MAX + 1) }, "newPassword", "PASSWORD_TOO_LONG", { max: PASSWORD_MAX }],
-    [ResetPasswordSchema, { token: "t", newPassword: "12345678" }, "newPassword", "PASSWORD_TOO_COMMON", {}],
+    [ResetPasswordSchema, { email: "a@example.test", code: "123456", newPassword: "x".repeat(PASSWORD_MAX + 1) }, "newPassword", "PASSWORD_TOO_LONG", { max: PASSWORD_MAX }],
+    [ResetPasswordSchema, { email: "a@example.test", code: "123456", newPassword: "12345678" }, "newPassword", "PASSWORD_TOO_COMMON", {}],
     [RegisterSchema, { ...register, password: "TAVOLINA" }, "password", "PASSWORD_MATCHES_USERNAME", {}],
   ];
   for (const [schema, body, field, code, params] of cases) {

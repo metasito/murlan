@@ -207,6 +207,7 @@ export function AuthScreen() {
         onChangeText={(v) => { setUsername(v); errors.dismiss(); }}
         autoCapitalize="none"
         autoCorrect={false}
+        spellCheck={false}
         autoComplete="username"
         textContentType="username"
         {...usernameReturn}

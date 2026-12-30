@@ -25,8 +25,8 @@ export function RecoverScreen() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const errors = useFormErrors(["email", "token", "newPassword"]);
-  const under = (field: "email" | "token" | "newPassword") => ({ error: errors.fields[field], refused: errors.fields[field] });
+  const errors = useFormErrors(["email", "code", "newPassword"]);
+  const under = (field: "email" | "code" | "newPassword") => ({ error: errors.fields[field], refused: errors.fields[field] });
   const [unseen, setUnseen] = useState(false);
   const emailRef = useRef<TextInputInstance>(null);
   const codeRef = useRef<TextInputInstance>(null);
@@ -48,21 +48,31 @@ export function RecoverScreen() {
   });
 
   const reset = useGuardedSubmit(async () => {
-    const missing = [...(code.trim() ? [] : (["token"] as const)), ...(newPassword.trim() ? [] : (["newPassword"] as const))];
+    const missing = [...(code.trim() ? [] : (["code"] as const)), ...(newPassword.trim() ? [] : (["newPassword"] as const))];
     if (missing.length > 0) {
       errors.at(missing, t("recover.missingFields"));
       return;
     }
     errors.dismiss();
     try {
-      await api("POST auth/reset-password", { body: { token: code.trim(), newPassword } });
+      await api("POST auth/reset-password", { body: { email: email.trim(), code: code.trim(), newPassword } });
       // reset-password mints no session: the password just chosen is the
       // thing to prove, not this request.
       router.dismissTo({ pathname: "/auth", params: { notice: "passwordReset" } });
     } catch (e: unknown) {
-      errors.refuse(e, t("recover.resetFailed"), ["token"]);
+      errors.refuse(e, t("recover.resetFailed"), ["code"]);
     }
   });
+
+  // The code is redeemed against its address, so skipping the request still needs one.
+  const haveCode = () => {
+    if (!email.trim()) {
+      errors.at(["email"], t("recover.missingEmail"));
+      return;
+    }
+    errors.dismiss();
+    setStep("reset");
+  };
 
   const requesting = step === "request";
   const said: Said = errors.form ? { text: errors.form, of: "failed" } : { text: t(requesting ? "recover.requestIntro" : "recover.noticeBody") };
@@ -84,7 +94,7 @@ export function RecoverScreen() {
     </FormField>
   );
   const codeField = (
-    <FormField label={t("recover.codeLabel")} icon="key-outline" {...under("token")}>
+    <FormField label={t("recover.codeLabel")} icon="key-outline" {...under("code")}>
       <FieldInput
         ref={codeRef}
         value={code}
@@ -92,8 +102,12 @@ export function RecoverScreen() {
         placeholder={t("recover.codePlaceholder")}
         autoCapitalize="none"
         autoCorrect={false}
+        keyboardType="number-pad"
+        autoComplete="one-time-code"
+        textContentType="oneTimeCode"
+        maxLength={6}
         {...codeReturn}
-        {...a11yInvalid(errors.bad("token"))}
+        {...a11yInvalid(errors.bad("code"))}
         accessibilityLabel={t("recover.codeA11yLabel")}
         testID="input-recover-code"
       />
@@ -128,14 +142,14 @@ export function RecoverScreen() {
               fields: [{ name: "email", ref: emailRef, node: emailField, error: errors.fields.email }],
               refused: errors.first,
               submit: { label: request.busy ? t("recover.requestSaving") : t("recover.requestSubmit"), a11yLabel: t("recover.requestSubmit"), onPress: request.submit, loading: request.busy },
-              link: <FormLink label={t("recover.haveCodeAlready")} onPress={() => { errors.dismiss(); setStep("reset"); }} />,
+              link: <FormLink label={t("recover.haveCodeAlready")} onPress={haveCode} />,
             }
           : {
               fields: [
-                { name: "code", ref: codeRef, node: codeField, error: errors.fields.token },
+                { name: "code", ref: codeRef, node: codeField, error: errors.fields.code },
                 { name: "newPassword", ref: passwordRef, node: passwordField, error: errors.fields.newPassword },
               ],
-              refused: errors.first === "token" ? "code" : errors.first,
+              refused: errors.first,
               submit: { label: reset.busy ? t("recover.resetSaving") : t("common.save"), a11yLabel: t("common.save"), onPress: reset.submit, loading: reset.busy },
               link: <FormLink label={t("recover.backToEmail")} onPress={() => { errors.dismiss(); setCode(""); setStep("request"); }} />,
             }
