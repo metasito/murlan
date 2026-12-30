@@ -6,9 +6,10 @@
 // forbids.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
-import { REPO_ROOT, areasOf, runStrictIndexedCheck } from "../../tools/ci/checkStrictIndexed.mjs";
+import { DEFAULT_CONFIG, REPO_ROOT, areasOf, runStrictIndexedCheck } from "../../tools/ci/checkStrictIndexed.mjs";
 
 // tsconfig `include` globs resolve relative to the config file's own
 // directory, so a scratch config has to live inside the repo — an OS temp
@@ -66,7 +67,21 @@ describe("noUncheckedIndexedAccess ratchet", () => {
 
   // Floor, part two: a deliberately-added unchecked index in a ratcheted
   // area must fail the check, not slip past it.
-  test("fails on a fresh unchecked index in an area it covers", () => {
+  test("a compiler that dies without a diagnostic is an error, not a clean area", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "strict-crash-"));
+    try {
+      const tsc = path.join(dir, "tsc.js");
+      writeFileSync(tsc, 'if (process.argv.includes("--showConfig")) console.log(JSON.stringify({ files: ["../server/app.ts", "../context/x.tsx"] })); else { console.error("panic: nil"); process.exit(2); }');
+      assert.throws(() => runStrictIndexedCheck(DEFAULT_CONFIG, REPO_ROOT, tsc), /panic: nil/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("fails on a fresh unchecked index in an area it covers, coloured output or not", (t) => {
+    const before = process.env.FORCE_COLOR;
+    process.env.FORCE_COLOR = "1";
+    t.after(() => (before === undefined ? delete process.env.FORCE_COLOR : (process.env.FORCE_COLOR = before)));
     // Dot-prefixed: `node --test` runs test files concurrently, and the two
     // suites that walk the repo root (this one's neighbour typeSuppressions,
     // and handBuiltNodeModulesPaths) skip dot directories. Under any other

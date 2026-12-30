@@ -1,4 +1,4 @@
-# 0039. TypeScript 7 does every type check
+# 0040. TypeScript 7 does every type check
 
 **Status:** Accepted
 **Date:** 2026-12-30
