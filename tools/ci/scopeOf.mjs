@@ -28,7 +28,7 @@ export const QUEUE_LOOP_TESTS = /^tools\/loop\/tests\//;
  * names `check-steps.mjs` pins each delegated step to. Derived by `tests/tooling/ciScope.test.ts`.
  */
 export const HARNESS =
-  /^(tools\/loop\/|scripts\/lib\/(entry|proc|blockingStdout|pathMappings)\.mjs$|scripts\/nodeTest\.mjs$|tools\/ci\/(preflightMemory|native-budget|results-writer|results-node-reporter|results-failures-reporter|e2e-budget|e2e-shard|e2ePortRange|e2eOwner)\.mjs$|tests\/helpers\/(importShellGuard\.ts|processWorlds\.ts|filesRunReporter\.mjs|fileDeadline\.mjs|runWatch\.mjs|exitGuard\.mjs|exitWatch\.mjs|timeoutHeadroom\.mjs|timeoutHeadroomReporter\.mjs)$|docs\/agents\/|\.claude\/|CLAUDE\.md$|package\.json$|jest\.config\.js$|\.github\/workflows\/ci\.yml$)/;
+  /^(tools\/loop\/|scripts\/lib\/(entry|proc|blockingStdout|pathMappings)\.mjs$|scripts\/nodeTest\.mjs$|tools\/ci\/(preflightMemory|native-budget|results-writer|results-node-reporter|results-failures-reporter|e2e-budget|e2e-shard|e2ePortRange|e2eOwner)\.mjs$|tests\/helpers\/(importShellGuard\.ts|specifiers\.ts|processWorlds\.ts|filesRunReporter\.mjs|fileDeadline\.mjs|runWatch\.mjs|exitGuard\.mjs|exitWatch\.mjs|timeoutHeadroom\.mjs|timeoutHeadroomReporter\.mjs)$|docs\/agents\/|\.claude\/|CLAUDE\.md$|package\.json$|jest\.config\.js$|\.github\/workflows\/ci\.yml$)/;
 
 /**
  * Read by no screen, no bundle and no server a browser meets: a change to these alone runs neither the

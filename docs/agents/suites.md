@@ -47,7 +47,7 @@ whose mutants no test ran is red in its own job: add the test that runs those li
 ## The nightly pixel specs
 
 No spec compares the game with a committed picture (ADR-0031): a change of look is read on its
-captures, by `ui-review` (rule 55). The pixel specs (every `*.nightly.spec.ts`; `tests/e2e/tiers.mjs` holds the tiers, and the suffix is
+captures (rule 55). The pixel specs (every `*.nightly.spec.ts`; `tests/e2e/tiers.mjs` holds the tiers, and the suffix is
 the tier) are out of pull-request CI: `.github/workflows/parity-nightly.yml` runs them nightly,
 report-only, and files a red run under `parity`. Locally,
 `npx playwright test --config tests/e2e/playwright.parity.config.ts` runs them all, or one file

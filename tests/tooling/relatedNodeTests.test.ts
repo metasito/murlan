@@ -33,6 +33,14 @@ describe("the node tests that can see a change", () => {
     const files = trackedFiles(repoRoot).filter((f) => existsSync(path.join(repoRoot, f)));
     const real = nodeTestsFor({ changed: ["lib/game/bot.ts"], files, source: (f) => readFileSync(path.join(repoRoot, f), "utf8") });
     assert.ok(real.near.slice(0, NEAR_CAP).includes("tests/bots/botCardMemory.test.ts"));
-    assert.ok(real.scans.length > 0);
+  });
+
+  test("a scan that lists files through a helper, or lists the whole repository", () => {
+    const files = trackedFiles(repoRoot).filter((f) => existsSync(path.join(repoRoot, f)));
+    const scans = (f: string) => nodeTestsFor({ changed: [f], files, source: (p) => readFileSync(path.join(repoRoot, p), "utf8") }).scans.map((p) => path.basename(p, ".test.ts"));
+    for (const [changed, want] of Object.entries({ "server/game/gameTurn.ts": ["transactionScan", "docReferences"], "lib/game/bot.ts": ["libGameBoundary", "turnScheduleCallers"], "components/GameTable.tsx": ["a11yLabels", "noFeather", "touchTargets", "docReferences"] })) {
+      const got = scans(changed);
+      assert.deepEqual(want.filter((name) => !got.includes(name)), [], changed);
+    }
   });
 });

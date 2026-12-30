@@ -11,7 +11,10 @@ import { CODE, RELATED_CHANGES } from "./related-tests.mjs";
 export const NODE_TEST = /^tests\/(?!native\/).+\.test\.ts$/;
 /** tests/integration needs a Postgres this machine may not have. */
 const LEFT_TO_CI = /^tests\/integration\//;
-const LISTS_FILES = /\b(?:trackedFiles|readdirSync|globSync|ls-files|sourceFiles)\b/;
+const LISTS_FILES = /\b(?:trackedFiles|readdirSync|globSync|ls-files)\b/;
+/** Scans that bake, compile or start processes: run here only when the change is near them. */
+const SLOW = /^tests\/(tooling\/(cardArt|checkStrictIndexed|e2eRunnableImports|importShellGuard|lintGuards|mutationRun|parentWatch|proc|relatedTests|testHangs|testVerdict|timeoutHeadroom)|ui-rules\/(phrasePlaces|tableRects|workletCallees|workletHoisting))\.test\.ts$/;
+const LISTS_THE_REPOSITORY = /\btrackedFiles\(\w*\)|["']ls-files["']\]/;
 const EXTENSIONS = ["", ".ts", ".tsx", ".mjs", ".js", "/index.ts", "/index.tsx"];
 
 /**
@@ -24,11 +27,15 @@ export function nodeTestsFor({ changed, files, source }) {
   const known = new Set(files);
   /** @type {Map<string, string[]>} */
   const importers = new Map();
+  /** @type {Map<string, string[]>} */
+  const helpers = new Map();
   for (const f of files.filter((f) => CODE.test(f))) {
     for (const { fileName } of ts.preProcessFile(source(f), true, true).importedFiles) {
       const base = localPath(f, fileName, false);
       const to = base === null ? undefined : EXTENSIONS.map((e) => base + e).find((p) => known.has(p));
-      if (to) importers.set(to, [...(importers.get(to) ?? []), f]);
+      if (!to) continue;
+      importers.set(to, [...(importers.get(to) ?? []), f]);
+      if (to.startsWith("tests/helpers/")) helpers.set(f, [...(helpers.get(f) ?? []), to]);
     }
   }
   const reached = new Set(changed);
@@ -38,10 +45,16 @@ export function nodeTestsFor({ changed, files, source }) {
   const names = (/** @type {string} */ t) => changed.some((f) => source(t).includes(f) || source(t).includes(`"${path.posix.basename(f)}"`));
   const near = [...reached].filter((f) => tests.includes(f));
   const folders = [...new Set(changed.map((f) => f.split("/")[0]))];
-  const lists = (/** @type {string} */ t) => LISTS_FILES.test(source(t)) && folders.some((d) => source(t).includes(`"${d}"`) || source(t).includes(`${d}/`));
+  // A scan may list files through a helper, which then names the folders too.
+  const lists = (/** @type {string} */ t) => {
+    const read = new Set([t]);
+    for (const f of read) for (const h of helpers.get(f) ?? []) read.add(h);
+    const text = [...read].filter((f) => !f.endsWith("/trackedFiles.ts")).map(source).join("\n");
+    return LISTS_FILES.test(text) && folders.some((d) => LISTS_THE_REPOSITORY.test(source(t)) || text.includes(`"${d}"`) || text.includes(`${d}/`));
+  };
   return {
     near: [...new Set([...near.filter((f) => changed.includes(f)), ...tests.filter(names), ...near])],
-    scans: tests.filter(lists),
+    scans: tests.filter((t) => !SLOW.test(t) && lists(t)),
   };
 }
 
