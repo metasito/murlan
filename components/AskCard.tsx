@@ -13,6 +13,8 @@ import { Hold, Spacing } from "@/lib/theme";
 
 /** Narrower than this a leaf cuts a long word of what its figure says. */
 const SAYS_ON_LEAF = 150;
+/** Narrower than this it breaks what came of the form into a word or two a line beside its mark. */
+const MARK_BESIDE = 200;
 
 /** Where a page's one card lies: `rows` for one that is typed in, which moves over the keyboard; `headed` where the page keeps its title row, `tabbed` with a track of views in it; `foot` where a view of it has words under its key, and whether this is the one. */
 export function useCardPlace({ rows = 0, abreast, headed = false, tabbed = false, foot }: { rows?: number; abreast?: number; headed?: boolean; tabbed?: boolean; foot?: "here" | "elsewhere" } = {}): CardPlace {
@@ -47,7 +49,7 @@ export function AskCard({ place, title, tabs, name = "", mood, said, form }: { p
   const titled = onLeaf && !!tabs && !said;
   const heading = tabs ? <>{!titled && <A11yHeading>{title}</A11yHeading>}{tabs}</> : <CardHeading>{title}</CardHeading>;
   return (
-    <OneCard place={place} name={settled} mood={mood} says={onLeaf && said ? <Says {...said} /> : titled ? <Says text={title} heading /> : undefined}>
+    <OneCard place={place} name={settled} mood={mood} says={onLeaf && said ? <Says {...said} narrow={place.leaf!.w < MARK_BESIDE} /> : titled ? <Says text={title} heading /> : undefined}>
       <CardForm
         {...form}
         place={place}

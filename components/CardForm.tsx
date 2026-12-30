@@ -99,7 +99,8 @@ export function CardForm({ place, head, headH: headed = FORM.head, title, told =
   const stripH = KEY.sm * Math.max(1, text);
   const last = at === fields.length - 1;
   const besideKey = fields.length > 2 ? KEY_LEAST : column.w * BESIDE_KEY;
-  const beside = strip && fields.length > 1 && (column.w - besideKey - fields.length * Spacing.cosy) / fields.length >= BESIDE_LEAST;
+  const besideW = (column.w - besideKey - fields.length * Spacing.cosy) / fields.length;
+  const beside = strip && fields.length > 1 && besideW >= BESIDE_LEAST;
   const oneAtATime = strip && !beside;
   const goesOn = oneAtATime && !last;
   const inside = text <= 1 && column.w >= SAYS_INSIDE;
@@ -115,9 +116,10 @@ export function CardForm({ place, head, headH: headed = FORM.head, title, told =
   const underKey = under && footed ? footGap + footed.h : 0;
   const headH = clear ? Math.max(headed, CLEAR.head) : headed;
   const room = clear ? column.h - 2 * Spacing.sm : column.h;
-  const overKey = clear && inside && !strip ? Spacing.sm : 0;
+  const overKey = clear && !strip ? Spacing.sm : 0;
   const spared = clear ? Math.max(underKey, footGap + CLEAR.foot) : underKey;
-  const small = strip || (clear && !inside) || room < headH + KEY.md + spared + overKey + rows * KEY.sm + (rows + 1) * Spacing.sm;
+  const lines = clear ? Math.max(rows, 3) : rows;
+  const small = strip || (clear && !inside) || room < headH + KEY.md + spared + overKey + lines * KEY.sm + (lines + 1) * Spacing.sm;
   const keyH = small ? KEY.sm : KEY.md;
   const footH = under ? keyH + underKey : Math.max(keyH, footed?.h ?? 0);
   const { row, gap } = formRows(rows, room, clear ? headH * text : headH, footH + overKey + (clear ? fields.length * fieldH(text, 0) : 0), clear && inside ? Spacing.sm : undefined);
@@ -132,7 +134,7 @@ export function CardForm({ place, head, headH: headed = FORM.head, title, told =
   }, [refused, strip]);
 
   const key = (
-    <View {...(strip ? KEEPS_FOCUS : null)} style={strip ? { width: beside ? besideKey : column.w * STRIP_KEY } : footed || other ? { width: keyW } : styles.whole}>
+    <View {...(strip ? KEEPS_FOCUS : null)} style={strip ? { width: beside ? besideKey : column.w * STRIP_KEY } : footed || other ? { width: keyW } : styles.keyWhole}>
       <MenuButton
         label={goesOn ? t("result.nextRound") : submit.label}
         accessibilityLabel={goesOn ? undefined : submit.a11yLabel}
@@ -148,39 +150,51 @@ export function CardForm({ place, head, headH: headed = FORM.head, title, told =
   const [first] = useState(() => fields.map(({ name }) => name));
   const h = !slots || beside ? undefined : strip ? stripH : row;
   return (
-    <ScrollView style={styles.scroller} contentContainerStyle={[styles.form, { gap: strip ? Spacing.sm : gap }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} bounces={false} testID="card-form">
-      <View style={strip ? [styles.stripHead, beside && fields.some((field) => field.rule) && styles.stripRules] : { minHeight: headH, justifyContent: "center" }}>
-        {!strip ? head : why && (beside || !fields[at].error) ? <Says text={why} of="failed" bare /> : beside && rule && !told ? <RuleLine {...rule} /> : title}
-        {oneAtATime && fields.length > 1 && <Text style={styles.count} {...a11yHidden()}>{`${at + 1}/${fields.length}`}</Text>}
-      </View>
-      <View style={strip ? styles.stripRow : { gap }}>
-        <View testID="card-fields" style={[strip && styles.share, beside && styles.sideBySide, slots ? { height: strip ? stripH : rows * row + (rows - 1) * gap } : { gap }]}>
-          {fields.map(({ name, node }, i) => (
-            <Slot key={name} at={strip ? 0 : i} step={step} h={h} shares={beside} away={oneAtATime && i !== at} enters={!first.includes(name)}>
-              <FieldsLaid value={{ tall: strip ? stripH : (h ?? (clear ? row : undefined)), inside: slots, away: beside || (oneAtATime && i !== at), onTyping: () => setTyped(name) }}>{node}</FieldsLaid>
-            </Slot>
-          ))}
-          {link && !strip && <Slot key="link" at={fields.length} step={step} h={h}><View style={styles.link}>{link}</View></Slot>}
+    <View style={styles.whole}>
+      <ScrollView style={styles.scroller} contentContainerStyle={[styles.form, { gap: strip ? Spacing.sm : gap }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} bounces={false} testID="card-form">
+        <View style={strip ? [styles.stripHead, beside && fields.some((field) => field.rule) && styles.stripRules] : { minHeight: headH, justifyContent: "center" }}>
+          {!strip ? head : why && (beside || !fields[at].error) ? <Says text={why} of="failed" bare /> : beside && rule && !told ? <View style={{ marginLeft: at * (besideW + Spacing.cosy) }}><RuleLine {...rule} /></View> : title}
+          {oneAtATime && fields.length > 1 && <Text style={styles.count} {...a11yHidden()}>{`${at + 1}/${fields.length}`}</Text>}
         </View>
-        <View style={strip ? undefined : [styles.foot, under && styles.footUnder, under && { gap: footGap, marginTop: overKey }, { minHeight: slots ? footH : undefined }]}>
-          {other && !strip ? <View style={styles.ways}>{key}<View style={{ width: otherW }}>{other}</View></View> : key}
-          {footed && !strip && <View style={!under && styles.share}>{footed.node}</View>}
+        <View style={strip ? styles.stripRow : { gap }}>
+          <View testID="card-fields" style={[strip && styles.share, beside && styles.sideBySide, slots ? { height: strip ? stripH : rows * row + (rows - 1) * gap } : { gap }]}>
+            {fields.map(({ name, node }, i) => (
+              <Slot key={name} at={strip ? 0 : i} step={step} h={h} shares={beside} away={oneAtATime && i !== at} enters={!first.includes(name)}>
+                <FieldsLaid value={{ tall: strip ? stripH : (h ?? (clear ? row : undefined)), inside: slots, spares: clear, away: beside || (oneAtATime && i !== at), onTyping: () => setTyped(name) }}>{node}</FieldsLaid>
+              </Slot>
+            ))}
+            {link && !strip && <Slot key="link" at={fields.length} step={step} h={h}><View style={styles.link}>{link}</View></Slot>}
+          </View>
+          {strip && key}
         </View>
-      </View>
-    </ScrollView>
+      </ScrollView>
+      {!strip && (
+        <View testID="card-foot" style={[styles.foot, under && styles.footUnder, under && { gap: footGap }, { marginTop: gap + overKey - Spacing.xs, minHeight: slots ? footH : undefined }]}>
+          {other ? <View style={styles.ways}>{key}<View style={{ width: otherW }}>{other}</View></View> : key}
+          {footed && <View style={!under && styles.share}>{footed.node}</View>}
+        </View>
+      )}
+      {!strip && <View style={[styles.low, !clear && styles.lowGives]} />}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   /** Its rings and the keys' sides reach past the column, and a scroller cuts what does. */
-  scroller: { flex: 1, margin: -Spacing.xs },
-  form: { flexGrow: 1, justifyContent: "center", padding: Spacing.xs },
+  whole: { flex: 1, justifyContent: "center", marginVertical: -Spacing.xs },
+  /** No taller than the fields, and shorter where they do not fit: the keys and what stands under them are always seen. */
+  scroller: { flexGrow: 0, marginHorizontal: -Spacing.xs },
+  form: { padding: Spacing.xs },
   slot: { position: "absolute", left: 0, right: 0, top: 0 },
   link: { flex: 1, alignItems: "flex-end", justifyContent: "center" },
-  whole: { flexGrow: 1 },
+  keyWhole: { flexGrow: 1 },
   sideBySide: { flexDirection: "row", gap: Spacing.cosy },
   share: { flex: 1 },
-  foot: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
+  foot: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy, flexShrink: 0 },
+  /** As much as there is over the head. */
+  low: { height: Spacing.xs, flexShrink: 0 },
+  /** Where a point or two is missing it goes before any of the fields do. */
+  lowGives: { flexShrink: 1_000_000 },
   footUnder: { flexDirection: "column", alignItems: "stretch" },
   ways: { flexDirection: "row", gap: Spacing.cosy },
   stripHead: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },

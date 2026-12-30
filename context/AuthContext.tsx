@@ -31,8 +31,8 @@ interface AuthContextValue {
   /** The server did not say who this is when the app asked, and is being asked again. */
   unanswered: boolean;
   login: (username: string, password: string) => Promise<void>;
-  /** `more` answers what the last outcome asked for, with the same proof. Throws `ApiError` for any other refusal. */
-  loginWithApple: (proof: AppleProof, more?: { username?: string; password?: string }) => Promise<AppleOutcome>;
+  /** `more` answers what the last outcome asked for, with the same proof; `signal` calls it off. Throws `ApiError` for any other refusal. */
+  loginWithApple: (proof: AppleProof, signal: AbortSignal, more?: { username?: string; password?: string }) => Promise<AppleOutcome>;
   /**
    * Resolves to the signed-in account, null when the follow-up
    * `GET auth/me` confirmed no session, or undefined when that
@@ -200,10 +200,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await cacheUser(data);
   }, []);
 
-  const loginWithApple = useCallback(async (proof: AppleProof, more?: { username?: string; password?: string }): Promise<AppleOutcome> => {
+  const loginWithApple = useCallback(async (proof: AppleProof, signal: AbortSignal, more?: { username?: string; password?: string }): Promise<AppleOutcome> => {
     let data;
     try {
-      data = await api("POST auth/apple", { body: { ...proof, ...more } });
+      data = await api("POST auth/apple", { body: { ...proof, ...more }, signal });
     } catch (e: unknown) {
       const outcome = e instanceof ApiError ? APPLE_OUTCOMES[e.payload?.code ?? ""] : undefined;
       if (outcome) return outcome;

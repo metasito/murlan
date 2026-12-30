@@ -143,7 +143,7 @@ export function RecoverScreen() {
         requesting
           ? {
               clear,
-              rows: clear ? 3 : 2,
+              rows: 2,
               fields: [{ name: "email", ref: emailRef, node: emailField, error: errors.fields.email }],
               refused: errors.first,
               submit: { label: request.busy ? t("recover.requestSaving") : t("recover.requestSubmit"), a11yLabel: t("recover.requestSubmit"), onPress: request.submit, loading: request.busy },

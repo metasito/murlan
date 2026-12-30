@@ -42,18 +42,20 @@ export interface Said {
 export const saidTall = (text: string, w: number) => Math.ceil((text.length * LETTER * FontSize.sm) / w) * SAID_H;
 
 /** What the figure says, on the foot of its leaf or in the strip a keyboard leaves: said to a reader as it comes. */
-export function Says({ text, of, bare = false, heading = false }: Said & { bare?: boolean; heading?: boolean }) {
+export function Says({ text, of, bare = false, narrow = false, heading = false }: Said & { bare?: boolean; /** What came of the form goes over its words, for them to have the whole width. */ narrow?: boolean; heading?: boolean }) {
   const failed = of === "failed";
   return (
-    <View style={[styles.says, !bare && styles.boxed]}>
+    <View style={[styles.says, narrow && of && styles.stacked, !bare && styles.boxed]}>
       {of && <Mark of={of} />}
-      <Text testID={failed ? "form-error" : undefined} style={styles.saysWords} accessibilityRole={failed ? "alert" : heading ? "header" : undefined} accessibilityLiveRegion={of ? "polite" : undefined}>{text}</Text>
+      <Text testID={failed ? "form-error" : undefined} style={[styles.saysWords, narrow && of && styles.stackedWords]} accessibilityRole={failed ? "alert" : heading ? "header" : undefined} accessibilityLiveRegion={of ? "polite" : undefined}>{text}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   says: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
+  stacked: { flexDirection: "column", alignItems: "flex-start", gap: Spacing.xs },
+  stackedWords: { flexGrow: 0 },
   boxed: { padding: Spacing.sm, backgroundColor: Colors.overlayStrong },
   saysWords: { flexShrink: 1, flexGrow: 1, fontFamily: Font.text, fontSize: FontSize.sm, lineHeight: SAID_H, color: Menu.words },
   scroller: { flex: 1, margin: -Spacing.xs },

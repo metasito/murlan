@@ -27,10 +27,12 @@ export { REQUEST_TIMEOUT_MS };
 
 /**
  * Runs one request, its body read included, with a signal that aborts it after REQUEST_TIMEOUT_MS:
- * a captive portal never answers, and the abort fails the request as a dropped connection does.
+ * a captive portal never answers, and the abort fails the request as a dropped connection does. `off` calls it off sooner.
  */
-export async function withTimeout<T>(request: (signal: AbortSignal) => Promise<T>): Promise<T> {
+export async function withTimeout<T>(request: (signal: AbortSignal) => Promise<T>, off?: AbortSignal): Promise<T> {
   const controller = new AbortController();
+  if (off?.aborted) controller.abort();
+  off?.addEventListener("abort", () => controller.abort());
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
     return await request(controller.signal);
@@ -57,7 +59,7 @@ export type Sent<C extends Call> = BodyOf<RouteOf<C>>;
 type ParamsField<K extends Route> = keyof ParamsOf<K> extends never ? unknown : { params: ParamsOf<K> };
 type Fields<K extends Route> = (undefined extends BodyOf<K> ? { body?: Exclude<BodyOf<K>, undefined> } : { body: BodyOf<K> }) &
   ParamsField<K> &
-  (QueryOf<K> extends undefined ? unknown : { query: QueryOf<K> });
+  (QueryOf<K> extends undefined ? unknown : { query: QueryOf<K> }) & { signal?: AbortSignal };
 type Optional<I> = object extends I ? [input?: I] : [input: I];
 type Args<C extends Call> = Optional<Fields<RouteOf<C>>>;
 
@@ -88,7 +90,7 @@ export function requestOf<C extends Call>(call: C, ...[input]: Optional<ParamsFi
  */
 export function api<P extends Read>(key: ApiKey<P>): Promise<Answer<P>>;
 export function api<C extends Call>(call: C, ...input: Args<C>): Promise<Reply<C>>;
-export async function api(target: string | ApiKey, input: { body?: unknown; params?: Record<string, string>; query?: Record<string, string> } = {}): Promise<unknown> {
+export async function api(target: string | ApiKey, input: { body?: unknown; params?: Record<string, string>; query?: Record<string, string>; signal?: AbortSignal } = {}): Promise<unknown> {
   const [method, path] = typeof target === "string" ? split(target) : ["GET", null];
   const url = urlFor(path === null ? target[0] : apiPath(path, input.params));
   if (input.query) url.search = new URLSearchParams(input.query).toString();
@@ -108,7 +110,7 @@ export async function api(target: string | ApiKey, input: { body?: unknown; para
     } catch {
       throw new ApiError(res.status, null, text);
     }
-  });
+  }, input.signal);
 }
 
 // The library hears the browser's own events and nothing on a phone. `null` is unknown, not offline.

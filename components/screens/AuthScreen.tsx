@@ -43,14 +43,14 @@ function useConsent(): (w: number, alone?: boolean) => { h: number; node: ReactN
   const short = said(t("legal.agreeOnRegisterShort"), t("legal.termsShort"), t("legal.privacyShort"));
   return (w, alone = false) => {
     const inOne = alone ? [whole, short].find(({ line }) => line <= w) : undefined;
-    const { before, terms, between, privacy, after } = inOne ?? (whole.wide <= w ? whole : short);
+    const { before, terms, between, privacy, after } = inOne ?? (whole.wide * (alone ? text : 1) <= w ? whole : short);
     const link = (page: "terms" | "privacy", name: string) => (
       <Pressable onPress={() => void openLegalPage(page)} accessibilityRole="link" accessibilityLabel={t(page === "terms" ? "legal.terms" : "legal.privacyPolicy")} style={pressDim(styles.link)}>
         <Text style={[styles.consentWords, styles.linkWords]} {...a11yHidden()}>{name}</Text>
       </Pressable>
     );
     return {
-      h: alone ? (inOne ? 1 : 2) * CONSENT.line : 2 * CONSENT.line + REACH,
+      h: alone ? (inOne ? 1 : 2) * CONSENT.line * text : 2 * CONSENT.line + REACH,
       node: (
         <View testID="consent" style={inOne && styles.inOne}>
           <Text style={styles.consentWords}>{before}</Text>
@@ -114,6 +114,8 @@ export function AuthScreen() {
   const emailReturn = useReturnFocuses(pwdRef);
 
   const { busy: loading, submit: handleSubmit, field: submitField } = useGuardedSubmit(async () => {
+    // The keyboard's return key reaches this past the key that is out of use.
+    if (apple.busy) return;
     errors.dismiss();
     setNotice(null);
     const missing = [

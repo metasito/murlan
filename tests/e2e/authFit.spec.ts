@@ -127,6 +127,21 @@ for (const locale of ["en", "it", "sq"] as const satisfies readonly Locale[]) {
         await submitFits(page, t("auth.submitRegister"), `${size}: the refused sign-up button`);
       });
 
+      // A browser has no larger text of its own: fields as tall as it makes them are too tall for the card.
+      await page.setViewportSize(PHONES[0]!);
+      await page.addStyleTag({ content: '[data-testid="field-row"] { min-height: 90px !important; }' });
+      await laidOut(page);
+      const form = page.getByTestId("card-form").last();
+      expect(await form.evaluate((el) => el.scrollHeight - el.clientHeight), `${locale}: the fields fit after all`).toBeGreaterThan(0);
+      const card = (await page.getByTestId("one-card").last().boundingBox())!;
+      for (const top of [0, 1000]) {
+        await form.evaluate((el, to) => void (el.scrollTop = to), top);
+        for (const seen of [page.getByRole("button", { name: t("auth.submitRegister"), exact: true }).last(), page.getByTestId("consent").last()]) {
+          const { y, height } = (await seen.boundingBox())!;
+          expect(y + height, `${locale}: ${seen} is out of the card`).toBeLessThanOrEqual(card.y + card.height);
+        }
+      }
+
       // The refused sign-up is the one console error this test provokes.
       expect(browserErrors.entries).toHaveLength(1);
       expect(browserErrors.entries[0]).toContain("400");
