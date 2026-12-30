@@ -78,7 +78,7 @@ password hashes, emails and live sessions.
   manifest are both required, dry run included (an empty ledger file is
   how "no deletions" is said). Checksum and manifest HMAC, a full
   decrypt-to-discard pass so the GCM tag verifies before any byte
-  reaches a database, `pg_restore --list`, then `pg_restore --clean`
+  reaches a database, a `pg_restore` of the whole archive to nowhere, then `pg_restore --clean`
   fed from the decrypt pipe into a scratch database — name ending
   `_scratch`/`_restore_verify`/`_verify`, libpq query parameters that
   could redirect the connection refused, never `DATABASE_URL` under any

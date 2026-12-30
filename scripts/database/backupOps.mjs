@@ -183,7 +183,7 @@ export function childEnv(sourceEnv, explicit = {}) {
 
 /**
  * Why a restore pass is refused, or null: the sealed bytes a pass actually
- * read (the --list pass, then the pass fed to pg_restore --clean) must hash
+ * read (the archive-read pass, then the pass fed to pg_restore --clean) must hash
  * to the manifest's sha256 — the hash that was HMAC-verified. Verifying one
  * read of the path and restoring a later read binds the verdict to whatever
  * the path names by then; a swapped artefact (an older dump, say, whose

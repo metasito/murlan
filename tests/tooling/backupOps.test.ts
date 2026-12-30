@@ -303,16 +303,16 @@ test("a restore pass fed different bytes than the manifest describes is refused"
     ops.artefactHashRefusal(manifestSha, swappedSha, "pg_restore --clean"),
     /changed after it was verified.*discarded, not served/
   );
-  refusalMatch(ops.artefactHashRefusal(manifestSha, swappedSha, "pg_restore --list"), /pg_restore --list/);
+  refusalMatch(ops.artefactHashRefusal(manifestSha, swappedSha, "pg_restore --file"), /pg_restore --file/);
   assert.equal(ops.artefactHashRefusal(manifestSha, manifestSha, "pg_restore --clean"), null);
 });
 
 test("restore-verify binds every pass to the manifest hash over one open fd", async () => {
   const { readFileSync } = await import("node:fs");
   const source = readFileSync(new URL("../../scripts/database/restore-verify.mjs", import.meta.url), "utf8");
-  // The --list and --clean passes are each held to the manifest, not just
+  // The archive-read and --clean passes are each held to the manifest, not just
   // the proof pass; re-reading the path per pass would reopen the swap gap.
-  assert.match(source, /artefactHashRefusal\(manifest\.sha256, list\.sha256/);
+  assert.match(source, /artefactHashRefusal\(manifest\.sha256, readable\.sha256/);
   assert.match(source, /artefactHashRefusal\(manifest\.sha256, restored\.sha256/);
   assert.match(source, /createReadStream\(null, \{ fd: dumpFd/);
   assert.doesNotMatch(source, /createReadStream\(dumpPath/);

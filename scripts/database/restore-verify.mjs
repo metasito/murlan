@@ -15,7 +15,7 @@
  * ledger file is how "no deletions" is said out loud. The manifest is
  * required and HMAC-verified for the same reason — its taken-at is the
  * tombstone cutoff. Plaintext exists only in pipes into pg_restore, never
- * as a file. --dry-run verifies checksum/manifest/decrypt/TOC and prints
+ * as a file. --dry-run verifies checksum/manifest/decrypt/archive and prints
  * the plan; it writes to no database. The scratch database must name
  * itself scratch (backupOps.mjs refuses otherwise, query-parameter
  * redirects included) and must not be DATABASE_URL. A real restore for
@@ -64,7 +64,7 @@ const flag = (name) => {
  * Every pass reads the same open fd, never the path again: renaming another
  * artefact over the path after the proof pass cannot redirect the restore
  * to bytes the manifest never described. Each pass returns the hash of the
- * sealed bytes it actually read, and the caller holds the --list and
+ * sealed bytes it actually read, and the caller holds the archive-read and
  * --clean passes to the manifest's hash (artefactHashRefusal) — the one
  * gap an fd cannot close, in-place mutation of the same inode mid-restore,
  * is caught there and fails the verdict, scratch to be discarded.
@@ -106,18 +106,16 @@ const discard = () =>
     },
   });
 
-/** Feed one decrypt pass into pg_restore's stdin; collect stdout when asked. */
-async function pgRestore(dumpFd, header, key, argv, env, collect) {
+/** Feed one decrypt pass into pg_restore's stdin. */
+async function pgRestore(dumpFd, header, key, argv, env) {
   const child = spawn("pg_restore", argv, {
-    stdio: ["pipe", collect ? "pipe" : "inherit", "inherit"],
+    stdio: ["pipe", "inherit", "inherit"],
     env,
   });
   const exited = new Promise((resolve) => {
     child.once("error", (error) => resolve({ error }));
     child.once("close", (status) => resolve({ status }));
   });
-  let stdout = "";
-  if (collect) child.stdout.setEncoding("utf8").on("data", (chunk) => (stdout += chunk));
   let pass;
   try {
     pass = await decryptPass(dumpFd, header, key, child.stdin);
@@ -136,7 +134,7 @@ async function pgRestore(dumpFd, header, key, argv, env, collect) {
     refuse("pg_restore is not on PATH. Install the Postgres client deploy/runtime.json names.");
   }
   if (error || status !== 0) refuse(`pg_restore ${argv[0]} failed (${error?.message ?? `exit ${status}`}).`);
-  return { ...pass, stdout };
+  return pass;
 }
 
 async function main() {
@@ -207,12 +205,12 @@ async function main() {
 
   const scratch = withoutPassword(scratchUrl);
   const env = childEnv(process.env, scratch.env);
-  const list = await pgRestore(fd, header, key, ["--list"], env, true);
-  const listProblem = artefactHashRefusal(manifest.sha256, list.sha256, "pg_restore --list");
-  if (listProblem) refuse(`Refusing this dump: ${listProblem}.`);
-  const tocEntries = list.stdout.split("\n").filter((line) => line && !line.startsWith(";")).length;
+  // Not --list: it exits after the table of contents and breaks the pipe on any dump bigger than the pipe's buffers.
+  const readable = await pgRestore(fd, header, key, ["--file=/dev/null"], env);
+  const readProblem = artefactHashRefusal(manifest.sha256, readable.sha256, "pg_restore --file");
+  if (readProblem) refuse(`Refusing this dump: ${readProblem}.`);
   console.log(
-    `restore-verify: checksum and manifest ok, decrypted ${(proof.plainBytes / 1024).toFixed(0)} KB, ${tocEntries} TOC entries, ` +
+    `restore-verify: checksum and manifest ok, decrypted ${(proof.plainBytes / 1024).toFixed(0)} KB, archive readable, ` +
       `${replay.length} tombstone(s) to replay (dump taken ${manifest.takenAt})`
   );
   if (dryRun) {
@@ -232,8 +230,7 @@ async function main() {
     header,
     key,
     ["--clean", "--if-exists", "--no-owner", "--no-privileges", "-d", scratch.url],
-    env,
-    false
+    env
   );
   closeSync(fd);
   // The binding that matters: the bytes pg_restore --clean actually consumed
