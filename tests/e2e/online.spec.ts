@@ -257,8 +257,13 @@ test("online — an offline friend is listed, found by name and sent the room's 
   await search.fill(friend);
 
   // No browser of theirs ever asked for notifications: only the link can reach them.
-  await sheet.getByRole("button", { name: it["room.sendLinkA11yLabel"].replace("{{username}}", friend) }).click();
-  await expect(sheet.getByRole("button", { name: it["room.inviteSentA11yLabel"].replace("{{username}}", friend) })).toBeDisabled();
+  // A headless browser has no share sheet: the link is copied.
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const link = sheet.getByRole("button", { name: it["room.sendLinkA11yLabel"].replace("{{username}}", friend) });
+  await link.click();
+  await expect(sheet.getByText(it["common.copied"], { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("/join/");
+  await expect(link).toBeEnabled();
 });
 
 test("online — a link to a room that is gone says why it cannot be joined", async ({ page, baseURL }) => {
