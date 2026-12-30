@@ -1,5 +1,6 @@
 // What the server refuses about a field is said in that field, once, and only until it is edited; its rule stands there
-// before anything is sent, and says when it is kept. In the strip a keyboard leaves, one field is seen at a time.
+// before anything is sent, and says when it is kept. In the strip a keyboard leaves,
+// the rule of the field in use is over them, or one field is seen at a time where they do not fit side by side.
 import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 import React from 'react';
 import { Keyboard, StyleSheet } from 'react-native';
@@ -35,6 +36,17 @@ const refused = (fields: Record<string, { code: string; params: object }>) => ({
   status: 400,
   body: { ...Object.values(fields)[0], fields },
 });
+
+/** The keyboard, brought up and put away by hand. */
+function hearsKeyboard() {
+  const heard: Record<string, (e: { endCoordinates: { height: number } }) => void> = {};
+  const listens = jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, on: (typeof heard)[string]) => {
+    heard[name] = on;
+    return { remove: () => {} };
+  }) as unknown as typeof Keyboard.addListener);
+  const keyboard = (does: 'Show' | 'Hide', height: number) => act(async () => Object.entries(heard).forEach(([name, on]) => name.endsWith(does) && on({ endCoordinates: { height } })));
+  return { keyboard, listens };
+}
 
 async function register() {
   await press('tab', en('auth.tabRegister'));
@@ -95,13 +107,32 @@ describe('a refused form', () => {
     await view.unmount();
   });
 
-  it('shows one field at a time over a keyboard, loses nothing typed, and says there why it was refused', async () => {
-    const heard: Record<string, (e: { endCoordinates: { height: number } }) => void> = {};
-    const listens = jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, on: (typeof heard)[string]) => {
-      heard[name] = on;
-      return { remove: () => {} };
-    }) as unknown as typeof Keyboard.addListener);
+  it('says over fields side by side the rule of the one in use, and what came of the form before it', async () => {
+    const { keyboard, listens } = hearsKeyboard();
     await setWindow({ width: 852, height: 393, fontScale: 1 });
+    const view = await app(<AuthScreen />);
+    await press('tab', en('auth.tabRegister'));
+    const rules = [en('auth.usernameRuleShort', { min: USERNAME_MIN, max: USERNAME_MAX }), en('auth.passwordRuleShort', { min: PASSWORD_MIN })];
+    const shown = () => rules.filter((rule) => screen.queryByText(rule, { includeHiddenElements: true }));
+    const focus = (label: string) => act(async () => void fireEvent(screen.getByLabelText(label), 'focus'));
+    await focus(en('auth.usernameLabel'));
+    await keyboard('Show', 209);
+    expect(shown()).toEqual([rules[0]]);
+    await focus(en('auth.passwordLabel'));
+    expect(shown()).toEqual([rules[1]]);
+    expect(screen.queryByTestId('rule-kept', { includeHiddenElements: true })).toBeNull();
+    await type(en('auth.passwordLabel'), 'a'.repeat(PASSWORD_MIN));
+    expect(screen.getByTestId('rule-kept', { includeHiddenElements: true })).toBeTruthy();
+    await press('button', en('auth.submitRegister'));
+    expect(shown()).toEqual([]);
+    expect(screen.getByRole('alert')).toHaveTextContent(en('auth.missingFieldsRegister'));
+    listens.mockRestore();
+    await view.unmount();
+  });
+
+  it('shows one field at a time over a keyboard, loses nothing typed, and says there why it was refused', async () => {
+    const { keyboard, listens } = hearsKeyboard();
+    await setWindow({ width: 667, height: 375, fontScale: 1 });
     const view = await app(<AuthScreen />);
     await press('tab', en('auth.tabRegister'));
     const labels = [en('auth.usernameLabel'), en('auth.emailLabel'), en('auth.passwordLabel')];
@@ -113,7 +144,7 @@ describe('a refused form', () => {
     expect(inUse()).toEqual(labels);
 
     await focus(labels[0]);
-    await act(async () => Object.entries(heard).forEach(([name, on]) => name.endsWith('Show') && on({ endCoordinates: { height: 243 } })));
+    await keyboard('Show', 200);
     expect(inUse()).toEqual([labels[0]]);
     expect(screen.queryByRole('button', { name: en('auth.submitRegister') })).toBeNull();
     expect(screen.getByRole('button', { name: en('result.nextRound') })).toBeTruthy();
@@ -131,7 +162,7 @@ describe('a refused form', () => {
     await focus(labels[0]);
     expect(screen.getByRole('alert')).toHaveTextContent(en('auth.missingFieldsRegister'));
 
-    await act(async () => Object.entries(heard).forEach(([name, on]) => name.endsWith('Hide') && on({ endCoordinates: { height: 0 } })));
+    await keyboard('Hide', 0);
     expect(inUse()).toEqual(labels);
     listens.mockRestore();
     await view.unmount();

@@ -1,4 +1,4 @@
-import React, { useRef, useState, type ComponentProps, type ReactNode } from "react";
+import React, { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { StyleSheet, View, type TextInputInstance } from "react-native";
 import { router } from "expo-router";
 import { AccountPage, PasswordField } from "@/components/AccountPage";
@@ -18,11 +18,19 @@ export interface AppleAsk {
   asks: "username" | "password";
 }
 
+/** A signal for each request, which is called off as what asked is left: its answer would sign the player in behind them. */
+function useCallOff(): () => AbortSignal {
+  const last = useRef<AbortController>(null);
+  useEffect(() => () => last.current?.abort(), []);
+  return () => (last.current = new AbortController()).signal;
+}
+
 /** The way in with Apple, up to where the player is in or `ask` stands. `errors` are the form's the button is on. */
 export function useAppleSignIn(errors: { say: (text: string) => void; refuse: (e: unknown, fallback: string) => void }, onIn: () => void) {
   const { t } = useTranslation();
   const { loginWithApple } = useAuth();
   const available = useAppleAvailable();
+  const signal = useCallOff();
   const [ask, setAsk] = useState<AppleAsk | null>(null);
 
   const settle = (proof: AppleProof, outcome: AppleOutcome) => {
@@ -32,6 +40,7 @@ export function useAppleSignIn(errors: { say: (text: string) => void; refuse: (e
     else errors.say(t("auth.appleExpired"));
   };
   const { busy, submit: start } = useGuardedSubmit(async () => {
+    const off = signal();
     let proof: AppleProof | null;
     try {
       proof = await askApple();
@@ -40,7 +49,7 @@ export function useAppleSignIn(errors: { say: (text: string) => void; refuse: (e
     }
     if (!proof) return;
     try {
-      settle(proof, await loginWithApple(proof));
+      settle(proof, await loginWithApple(proof, off));
     } catch (e: unknown) {
       errors.refuse(e, t("auth.unknownError"));
     }
@@ -49,11 +58,12 @@ export function useAppleSignIn(errors: { say: (text: string) => void; refuse: (e
 }
 
 /** The one thing more: a name for a new account, or the password of the one that has this address already. */
-export function AppleStep({ ask: { proof, asks }, room, consent, onOutcome, onBack }: { ask: AppleAsk; room: ComponentProps<typeof AccountPage>["room"]; consent: (w: number) => { h: number; node: ReactNode }; onOutcome: (proof: AppleProof, outcome: AppleOutcome) => void; onBack: () => void }) {
+export function AppleStep({ ask: { proof, asks }, room, consent, onOutcome, onBack }: { ask: AppleAsk; room: ComponentProps<typeof AccountPage>["room"]; consent: (w: number, alone?: boolean) => { h: number; node: ReactNode }; onOutcome: (proof: AppleProof, outcome: AppleOutcome) => void; onBack: () => void }) {
   const { t } = useTranslation();
   const { loginWithApple } = useAuth();
   const [value, setValue] = useState("");
   const [unseen, setUnseen] = useState(false);
+  const signal = useCallOff();
   const errors = useFormErrors(["username", "password"]);
   const ref = useRef<TextInputInstance>(null);
   const names = asks === "username";
@@ -65,7 +75,7 @@ export function AppleStep({ ask: { proof, asks }, room, consent, onOutcome, onBa
     if (!typed.trim()) return errors.at([asks], t(names ? "auth.missingUsername" : "auth.missingPassword"));
     errors.dismiss();
     try {
-      onOutcome(proof, await loginWithApple(proof, { [asks]: typed }));
+      onOutcome(proof, await loginWithApple(proof, signal(), { [asks]: typed }));
     } catch (e: unknown) {
       errors.refuse(e, t("auth.unknownError"));
     }
@@ -77,11 +87,13 @@ export function AppleStep({ ask: { proof, asks }, room, consent, onOutcome, onBa
     <AccountPage
       title={t(names ? "auth.appleNameTitle" : "auth.appleLinkTitle")}
       room={room}
+      onBack={onBack}
       name={names ? value.trim() : ""}
       mood={unseen ? "shut" : errors.any ? "sour" : undefined}
       said={errors.form ? { text: errors.form, of: "failed" } : { text: t(names ? "auth.appleNameBody" : "auth.appleLinkBody") }}
       foot={names ? "here" : undefined}
       form={{
+        clear: true,
         rows: 2,
         fields: [{
           name: asks,

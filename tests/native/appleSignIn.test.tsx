@@ -87,6 +87,39 @@ describe('Apple’s button', () => {
   });
 });
 
+it('waits in its own place while Apple answers, and takes no second press, nor the gold key one', async () => {
+  let answer: (proof: typeof PROOF) => void = () => {};
+  mockSignIn.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+  answers({ status: 200, body: ANA });
+  const view = await onForm();
+  await pressApple();
+  // A reader who pressed it is still on it, and hears what it does.
+  expect(screen.getByTestId('apple')).toBeTruthy();
+  expect(await screen.findByText(en['auth.appleWaiting'])).toBeTruthy();
+  await pressApple();
+  const password = screen.getByLabelText(en['auth.passwordLabel']);
+  await act(async () => void fireEvent.changeText(screen.getByLabelText(en['auth.usernameLabel']), 'ana'));
+  await act(async () => void fireEvent.changeText(password, 'e2e-test-pw'));
+  await act(async () => void fireEvent(password, 'submitEditing'));
+  expect(httpRequests().map(({ path }) => path)).not.toContain('/api/auth/login');
+  expect(screen.getByRole('button', { name: en['auth.submitLogin'] })).toBeDisabled();
+  await act(async () => answer(PROOF));
+  await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+  expect(mockSignIn).toHaveBeenCalledTimes(1);
+  await view.unmount();
+});
+
+it('takes no press while the gold key waits', async () => {
+  route('POST', '/api/auth/login', () => new Promise<HttpReply>(() => {}));
+  const view = await onForm();
+  await act(async () => void fireEvent.changeText(screen.getByLabelText(en['auth.usernameLabel']), 'ana'));
+  await act(async () => void fireEvent.changeText(screen.getByLabelText(en['auth.passwordLabel']), 'e2e-test-pw'));
+  await press(en['auth.submitLogin']);
+  await act(async () => void fireEvent.press(screen.getByTestId('apple', { includeHiddenElements: true })));
+  expect(mockSignIn).not.toHaveBeenCalled();
+  await view.unmount();
+});
+
 it('signs a known player in, asking Apple for the address and nothing else', async () => {
   answers({ body: ANA });
   const view = await onForm();
@@ -107,6 +140,31 @@ it('says nothing when the player closes Apple’s sheet, and says so when Apple 
   await pressApple();
   expect(screen.getByTestId('form-error')).toHaveTextContent(en['auth.appleFailed']);
   expect(sent()).toEqual([]);
+  await view.unmount();
+});
+
+it('is on an iPhone’s form from the first frame', async () => {
+  if (Platform.OS !== 'ios') return;
+  mockAvailable.mockReturnValue(new Promise(() => {}));
+  const view = await renderApp(<AuthScreen />);
+  expect(screen.getByTestId('apple')).toBeTruthy();
+  await view.unmount();
+});
+
+it('goes back from a step to signing in by the page’s own way back, and an answer still on its way signs nobody in', async () => {
+  let answer: (reply: HttpReply) => void = () => {};
+  const replies: (HttpReply | Promise<HttpReply>)[] = [refused(409, 'APPLE_USERNAME_REQUIRED'), new Promise((resolve) => (answer = resolve))];
+  route('POST', '/api/auth/apple', () => replies.shift()!);
+  const view = await onForm();
+  await pressApple();
+  await act(async () => void fireEvent.changeText(await screen.findByLabelText(en['auth.usernameLabel']), 'ana'));
+  await press(en['auth.submitRegister']);
+  expect(sent()).toHaveLength(2);
+  await press(en['common.back']);
+  expect(screen.getByLabelText(en['auth.passwordLabel'])).toBeTruthy();
+  await act(async () => answer({ body: ANA }));
+  expect(mockReplace).not.toHaveBeenCalled();
+  expect(screen.getByTestId('apple')).toBeTruthy();
   await view.unmount();
 });
 

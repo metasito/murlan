@@ -64,6 +64,14 @@ test("rows are a finger tall where they stand over each other, and a strip holds
   }
 });
 
+test("a strip gives up its figure for three fields side by side where two leave it standing", () => {
+  const across = { ...pageOf(932, 430, IPHONE), w: 814, across: 814 };
+  const strip = (abreast: number) => cardPlace(across, { needs: FORM_NEEDS, rows: FORM_ROWS, abreast, left: { from: 0, to: 210 } });
+  assert.ok(strip(2).leaf);
+  assert.equal(strip(3).leaf, null);
+  assert.ok(strip(3).column.w > strip(2).column.w);
+});
+
 test("shut, the card on a phone lying down is a menu card's shape, as tall as the card", () => {
   const place = cardPlace(pageOf(852, 343, IPHONE), { needs: FORM_NEEDS, rows: FORM_ROWS });
   const leaf = place.leaf!;

@@ -28,29 +28,31 @@ const consentWide = (words: string) => words.length * CONSENT.letter * FontSize.
 /** What a line of the sentence lacks of a finger's height on either side, taken back from what is there. */
 const REACH = (TOUCH_TARGET_MIN - CONSENT.line) / 2;
 
-/** What creating an account agrees to, over the two pages its sentence names, in fewer words where the room is narrow: each opens from its own name, and is a finger tall. */
-function useConsent(): (w: number) => { h: number; node: ReactNode } {
+/** What creating an account agrees to, over the two pages its sentence names, in fewer words where the room is narrow: each opens from its own name, and is a finger tall. `alone` it goes in one line where it can. */
+function useConsent(): (w: number, alone?: boolean) => { h: number; node: ReactNode } {
   const { t } = useTranslation();
   const openLegalPage = useOpenLegalPage();
-  const large = useFontScale() > 1;
+  const text = useFontScale();
+  const large = text > 1;
   const said = (sentence: string, terms: string, privacy: string) => {
     const [before = "", rest = ""] = sentence.split(terms);
     const [between = "", after = ""] = rest.split(privacy);
-    return { before, terms, between, privacy, after, wide: Math.max(consentWide(before.trim()), consentWide(rest) + consentWide(terms)) };
+    return { before, terms, between, privacy, after, line: consentWide(sentence) * text, wide: Math.max(consentWide(before.trim()), consentWide(rest) + consentWide(terms)) };
   };
   const whole = said(t("legal.agreeOnRegister"), t("legal.terms"), t("legal.privacyPolicy"));
   const short = said(t("legal.agreeOnRegisterShort"), t("legal.termsShort"), t("legal.privacyShort"));
-  return (w) => {
-    const { before, terms, between, privacy, after } = whole.wide <= w ? whole : short;
+  return (w, alone = false) => {
+    const inOne = alone ? [whole, short].find(({ line }) => line <= w) : undefined;
+    const { before, terms, between, privacy, after } = inOne ?? (whole.wide * (alone ? text : 1) <= w ? whole : short);
     const link = (page: "terms" | "privacy", name: string) => (
       <Pressable onPress={() => void openLegalPage(page)} accessibilityRole="link" accessibilityLabel={t(page === "terms" ? "legal.terms" : "legal.privacyPolicy")} style={pressDim(styles.link)}>
         <Text style={[styles.consentWords, styles.linkWords]} {...a11yHidden()}>{name}</Text>
       </Pressable>
     );
     return {
-      h: 2 * CONSENT.line + REACH,
+      h: alone ? (inOne ? 1 : 2) * CONSENT.line * text : 2 * CONSENT.line + REACH,
       node: (
-        <View testID="consent">
+        <View testID="consent" style={inOne && styles.inOne}>
           <Text style={styles.consentWords}>{before}</Text>
           <View style={[styles.pages, large && styles.wraps]}>
             {link("terms", terms)}
@@ -112,6 +114,8 @@ export function AuthScreen() {
   const emailReturn = useReturnFocuses(pwdRef);
 
   const { busy: loading, submit: handleSubmit, field: submitField } = useGuardedSubmit(async () => {
+    // The keyboard's return key reaches this past the key that is out of use.
+    if (apple.busy) return;
     errors.dismiss();
     setNotice(null);
     const missing = [
@@ -204,8 +208,10 @@ export function AuthScreen() {
 
   const said: Said | null = errors.form ? { text: errors.form, of: "failed" } : notice ? { text: notice, of: "done" } : reason ? { text: reason.key === "auth.joinCodeKept" ? t(reason.key, reason.params) : t(reason.key) } : null;
   const under = (field: "username" | "email" | "password") => ({ error: errors.fields[field], refused: errors.fields[field] });
+  const nameRule = registers && naming ? { text: t("auth.usernameRuleShort", { min: USERNAME_MIN, max: USERNAME_MAX }), kept: usernameProblem(username.trim()) === null } : undefined;
+  const passwordRule = registers ? { text: t("auth.passwordRuleShort", { min: PASSWORD_MIN }), kept: password.length >= PASSWORD_MIN } : undefined;
   const usernameField = (
-    <FormField label={t("auth.usernameLabel")} icon="person-outline" rule={registers && naming ? { text: t("auth.usernameRuleShort", { min: USERNAME_MIN, max: USERNAME_MAX }), kept: usernameProblem(username.trim()) === null } : undefined} {...under("username")}>
+    <FormField label={t("auth.usernameLabel")} icon="person-outline" rule={nameRule} {...under("username")}>
       <FieldInput
         ref={usernameRef}
         value={username}
@@ -245,7 +251,7 @@ export function AuthScreen() {
       ref={pwdRef}
       label={t("auth.passwordLabel")}
       hint={errors.fields.password || (registers ? t("auth.passwordRule", { min: PASSWORD_MIN }) : t("auth.passwordA11yHint"))}
-      rule={registers ? { text: t("auth.passwordRuleShort", { min: PASSWORD_MIN }), kept: password.length >= PASSWORD_MIN } : undefined}
+      rule={passwordRule}
       {...under("password")}
       invalid={errors.bad("password")}
       value={password}
@@ -267,15 +273,16 @@ export function AuthScreen() {
       foot={registers ? "here" : "elsewhere"}
       form={{
         fields: [
-          { name: "username", ref: usernameRef, node: usernameField, error: errors.fields.username },
+          { name: "username", ref: usernameRef, node: usernameField, error: errors.fields.username, rule: nameRule },
           ...(registers ? [{ name: "email", ref: emailRef, node: emailField, error: errors.fields.email }] : []),
-          { name: "password", ref: pwdRef, node: passwordField, error: errors.fields.password },
+          { name: "password", ref: pwdRef, node: passwordField, error: errors.fields.password, rule: passwordRule },
         ],
         refused: errors.first,
-        submit: { label: t(registers ? "auth.submitRegister" : "auth.submitLogin"), onPress: handleSubmit, loading: loading || apple.busy },
+        submit: { label: t(registers ? "auth.submitRegister" : "auth.submitLogin"), onPress: handleSubmit, loading, disabled: apple.busy },
         link: registers ? undefined : <FormLink label={t("auth.forgotPassword")} onPress={() => router.push("/recover")} />,
         foot: registers ? consent : undefined,
-        other: apple.available && <AppleButton onPress={() => { if (loading) return; errors.dismiss(); setNotice(null); void apple.start(); }} />,
+        other: apple.available && <AppleButton waits={apple.busy} disabled={loading} onPress={() => { errors.dismiss(); setNotice(null); void apple.start(); }} />,
+        clear: apple.available,
       }}
     />
   );
@@ -283,6 +290,7 @@ export function AuthScreen() {
 
 const styles = StyleSheet.create({
   pages: { flexDirection: "row", alignItems: "center", marginVertical: -REACH },
+  inOne: { flexDirection: "row", alignItems: "center" },
   wraps: { flexWrap: "wrap" },
   consentWords: { flexShrink: 0, ...Type.body, lineHeight: CONSENT.line, color: Menu.line },
   /** Pressed a little beside its words too, which stand where the sentence has them. */

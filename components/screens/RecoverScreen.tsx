@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { AccountPage, PasswordField } from "@/components/AccountPage";
 import type { Said } from "@/components/CardTold";
 import { EmailInput, FieldInput, FormField, FormLink } from "@/components/FormField";
+import { useAppleAvailable } from "@/lib/device/appleSignIn";
 import { getLocale, useTranslation } from "@/lib/i18n";
 import { api } from "@/lib/query-client";
 import { a11yInvalid } from "@/lib/a11y";
@@ -74,6 +75,9 @@ export function RecoverScreen() {
     setStep("reset");
   };
 
+  /** Laid as the form it is come to from is. */
+  const clear = useAppleAvailable();
+  const passwordRule = { text: t("auth.passwordRuleShort", { min: PASSWORD_MIN }), kept: newPassword.length >= PASSWORD_MIN };
   const requesting = step === "request";
   const said: Said = errors.form ? { text: errors.form, of: "failed" } : { text: t(requesting ? "recover.requestIntro" : "recover.noticeBody") };
   const emailField = (
@@ -118,7 +122,7 @@ export function RecoverScreen() {
       ref={passwordRef}
       label={t("recover.newPasswordLabel")}
       hint={t("auth.passwordRule", { min: PASSWORD_MIN })}
-      rule={{ text: t("auth.passwordRuleShort", { min: PASSWORD_MIN }), kept: newPassword.length >= PASSWORD_MIN }}
+      rule={passwordRule}
       {...under("newPassword")}
       invalid={errors.bad("newPassword")}
       value={newPassword}
@@ -138,6 +142,7 @@ export function RecoverScreen() {
       form={
         requesting
           ? {
+              clear,
               rows: 2,
               fields: [{ name: "email", ref: emailRef, node: emailField, error: errors.fields.email }],
               refused: errors.first,
@@ -145,9 +150,10 @@ export function RecoverScreen() {
               link: <FormLink label={t("recover.haveCodeAlready")} onPress={haveCode} />,
             }
           : {
+              clear,
               fields: [
                 { name: "code", ref: codeRef, node: codeField, error: errors.fields.code },
-                { name: "newPassword", ref: passwordRef, node: passwordField, error: errors.fields.newPassword },
+                { name: "newPassword", ref: passwordRef, node: passwordField, error: errors.fields.newPassword, rule: passwordRule },
               ],
               refused: errors.first,
               submit: { label: reset.busy ? t("recover.resetSaving") : t("common.save"), a11yLabel: t("common.save"), onPress: reset.submit, loading: reset.busy },
