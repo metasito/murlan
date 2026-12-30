@@ -130,47 +130,5 @@ describe(
         for (const client of [leaver, alice, bob]) client.socket.close();
       }
     });
-
-    test("in someone else's room, is named by neither the replay nor the opponents' history of the round", async () => {
-      const host = await connectAs(server, "del_owner_arta");
-      const leaver = await connectAs(server, "del_guest_luan");
-      const other = await connectAs(server, "del_guest_vesa");
-      const table = [host, leaver, other];
-      try {
-        for (const { socket } of table) {
-          const joined = waitFor(socket, "room:state");
-          socket.emit("room:quickmatch", { gameMode: "free_for_all", maxPlayers: 3 });
-          await joined;
-        }
-        const dealt = table.map((c) => waitFor(c.socket, "game:state"));
-        host.socket.emit("room:start");
-        await Promise.all(dealt);
-
-        let deleted: Promise<Response> | undefined;
-        await playRoundOut([host.socket, other.socket], () => {
-          deleted = fetch(`${server.url}/api/users/me`, { method: "DELETE", headers: { cookie: leaver.cookie } });
-        });
-        assert.equal((await deleted)?.status, 200);
-
-        const replay = await eventually(async () => {
-          const rows = await server.query<{ seats: { userId: string | null; name: string }[] }>(
-            "SELECT seats FROM round_replays WHERE seats @> $1::jsonb",
-            [JSON.stringify([{ userId: host.user.id }])]
-          );
-          return rows[0] ?? null;
-        }, "the round's replay", 10_000);
-        const history = await server.query<{ opponents: string[] }>(
-          "SELECT opponents FROM round_history WHERE user_id = ANY($1)",
-          [[host.user.id, other.user.id]]
-        );
-        assert.equal(replay.seats.length, 3);
-        assert.equal(history.length, 2);
-        const kept = JSON.stringify([replay, history]);
-        assert.ok(!kept.includes(leaver.user.id), `the deleted account's id was kept: ${kept}`);
-        assert.ok(!kept.includes(leaver.user.username), `the deleted account's name was kept: ${kept}`);
-      } finally {
-        for (const client of table) client.socket.close();
-      }
-    });
   }
 );

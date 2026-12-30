@@ -160,7 +160,7 @@ describe("blocking and reporting a player", { skip: hasDatabase() ? false : skip
       const lines = existsSync(mailSink) ? readFileSync(mailSink, "utf8").split("\n").filter(Boolean) : [];
       return lines
         .map((line) => JSON.parse(line) as { to: string; subject: string; text: string })
-        .filter((mail) => mail.subject.startsWith("Player reported"));
+        .filter((mail) => mail.subject === "A player report is waiting");
     };
     const report = async (who: Account, details?: string) =>
       assert.equal((await call(from!, "POST", `/api/player-reports/${who.user.id}`, { reason: "harassment", details })).status, 201);
@@ -169,7 +169,8 @@ describe("blocking and reporting a player", { skip: hasDatabase() ? false : skip
     const [first, ...more] = await reportMails();
     assert.deepEqual(more, []);
     assert.equal(first?.to, owner!.user.email);
-    for (const said of ["mail_about", "harassment", "said awful things", "/admin"]) assert.ok(first!.text.includes(said), first!.text);
+    assert.ok(first!.text.includes("/admin"), first!.text);
+    for (const said of ["mail_about", "mail_from", "harassment", "said awful things"]) assert.ok(!first!.text.includes(said), first!.text);
 
     await report(other!);
     assert.equal((await reportMails()).length, 2, "a report about another player was held back");
@@ -190,10 +191,12 @@ describe("blocking and reporting a player", { skip: hasDatabase() ? false : skip
   test("a report whose email failed does not silence the next one", async () => {
     const [from, about, owner] = await Promise.all(["fail_from", "fail_about", "fail_owner"].map((name) => register(server, name)));
     await db().update(users).set({ isAdmin: true, emailVerifiedAt: new Date() }).where(eq(users.id, owner!.user.id));
+    const sent = () => (existsSync(mailSink) ? readFileSync(mailSink, "utf8").split("A player report is waiting\"").length - 1 : 0);
+    const before = sent();
     const report = async () => {
       assert.equal((await call(from!, "POST", `/api/player-reports/${about!.user.id}`, { reason: "cheating" })).status, 201);
       await settleInFlight(5_000);
-      return existsSync(mailSink) ? readFileSync(mailSink, "utf8").split("Player reported: fail_about").length - 1 : 0;
+      return sent() - before;
     };
     delete process.env.MURLAN_MAIL_SINK;
     try {

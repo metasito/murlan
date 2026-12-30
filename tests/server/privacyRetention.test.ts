@@ -63,6 +63,20 @@ describe("legal/PRIVACY.md states the retention the code enforces", () => {
     );
   });
 
+  test("the delete-account pages, for what outlives an account", () => {
+    const backups = readFileSync("scripts/database/prune-backups.mjs", "utf8").match(/BACKUP_RETENTION_DAYS \?\? "(\d+)"/)?.[1];
+    const counts = hours(limiterRetentionMs().local);
+    const stated = {
+      en: [`${REPLAY_RETENTION_DAYS} days after the round`, `${PLAYER_REPORT_RETENTION_DAYS} days after the report`, `${backups} days after each was made`, `${counts} hours at most`],
+      it: [`${REPLAY_RETENTION_DAYS} giorni dopo la smazzata`, `${PLAYER_REPORT_RETENTION_DAYS} giorni dopo la segnalazione`, `${backups} giorni dopo che ciascuna`, `Al massimo ${counts} ore`],
+      sq: [`${REPLAY_RETENTION_DAYS} ditë pas dorës`, `${PLAYER_REPORT_RETENTION_DAYS} ditë pas raportimit`, `${backups} ditë pasi u bë secila`, `E shumta ${counts} orë`],
+    };
+    for (const [lang, figures] of Object.entries(stated)) {
+      const page = readFileSync(`website/${lang}/delete-account.md`, "utf8");
+      for (const figure of figures) assert.ok(page.includes(`| ${figure}`), `website/${lang}/delete-account.md no longer says "${figure}"`);
+    }
+  });
+
   test("the device cap is spelled out", () => {
     const cap = MAX_DEVICES_PER_USER;
     const spelled = ["zero", "one", "two", "three", "four", "five", "six"][cap];
