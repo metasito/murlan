@@ -58,6 +58,7 @@
     "store:shots": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/shots.ts",
     "store:posters": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/posters.ts",
     "store:screens": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/screens.ts",
+    "store:play": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/play.ts",
     "store:site": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/site.ts",
     "store:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/check.ts"
   },

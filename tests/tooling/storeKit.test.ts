@@ -27,7 +27,10 @@ function png(w: number, h: number, colourType: number): Buffer {
   return file;
 }
 
-describe("the App Store kit's check", () => {
+const PLAY = ["en-US", "it-IT", "sq"];
+const SHOTS = ["1-table", "2-bots", "3-friends", "4-formats"];
+
+describe("the store kit's check", () => {
   let dir: string;
   let kit: string;
   before(() => (dir = mkdtempSync(path.join(tmpdir(), "store-kit-"))));
@@ -38,10 +41,19 @@ describe("the App Store kit's check", () => {
     for (const lang of ["en-US", "en-GB", "it"]) {
       for (const field of ["support_url", "marketing_url", "privacy_url"]) put(`metadata/${lang}/${field}.txt`, "https://murlan.test/");
     }
-    put("screenshots/captions.json", JSON.stringify({ "1-table": Object.fromEntries(["en-US", "it", "sq"].map((lang) => [lang, { kicker: "One", title: "Two\nthree" }])) }));
-    for (const lang of ["en-US", "it", "sq"]) put(`screenshots/${lang}/iphone/large-1-table.jpg`, jpeg(2868, 1320));
-    for (const lang of ["en-US", "it"]) put(`screenshots/${lang}/iphone/medium-1-table.jpg`, jpeg(2622, 1206));
-    for (const lang of ["en-US", "it"]) put(`screenshots/${lang}/ipad/pad-1-table.jpg`, jpeg(2752, 2064));
+    put("screenshots/captions.json", JSON.stringify(Object.fromEntries(SHOTS.map((id) => [id, Object.fromEntries(["en-US", "it", "sq"].map((lang) => [lang, { kicker: "One", title: "Two\nthree" }]))]))));
+    for (const id of SHOTS) {
+      for (const lang of ["en-US", "it", "sq"]) put(`screenshots/${lang}/iphone/large-${id}.jpg`, jpeg(2868, 1320));
+      for (const lang of ["en-US", "it"]) put(`screenshots/${lang}/iphone/medium-${id}.jpg`, jpeg(2622, 1206));
+      for (const lang of ["en-US", "it"]) put(`screenshots/${lang}/ipad/pad-${id}.jpg`, jpeg(2752, 2064));
+      for (const lang of PLAY) for (const device of ["phone", "tablet"]) put(`play/${lang}/${device}/${id}.jpg`, jpeg(1920, 1080));
+    }
+    put("play/alt.json", JSON.stringify(Object.fromEntries(["feature-graphic", ...SHOTS].map((id) => [id, Object.fromEntries(PLAY.map((lang) => [lang, "Cards"]))]))));
+    put("play/icon.png", png(512, 512, 6));
+    for (const lang of PLAY) {
+      put(`play/${lang}/feature-graphic.jpg`, jpeg(1024, 500));
+      for (const field of ["short_description", "release_notes"]) cpSync(path.join(REPO_KIT, `play/${lang}/${field}.txt`), path.join(kit, `play/${lang}/${field}.txt`));
+    }
   });
   const put = (file: string, what: string | Buffer) => {
     mkdirSync(path.dirname(path.join(kit, file)), { recursive: true });
@@ -53,7 +65,7 @@ describe("the App Store kit's check", () => {
   });
 
   const DEFECTS: [name: string, file: string, what: string | Buffer | null, says: RegExp][] = [
-    ["a missing file", "metadata/it/description.txt", null, /it\/description\.txt is missing/],
+    ["a missing file", "metadata/it/promotional_text.txt", null, /it\/promotional_text\.txt is missing/],
     ["a long subtitle", "metadata/it/subtitle.txt", "x".repeat(31), /it\/subtitle\.txt is 31 characters/],
     ["keywords counted in bytes", "metadata/en-GB/keywords.txt", `${"ë".repeat(49)},abc`, /is 102 bytes/],
     ["a keyword of the name", "metadata/en-US/keywords.txt", "murlan,joker", /repeats a word of the name or subtitle: murlan/],
@@ -71,8 +83,22 @@ describe("the App Store kit's check", () => {
     ["a picture of the wrong size", "screenshots/it/iphone/large-1-table.jpg", jpeg(1320, 2868), /is 1320 x 2868, not 2868 x 1320/],
     ["a picture that is not one", "screenshots/it/iphone/large-1-table.jpg", "text", /neither a JPEG nor a PNG/],
     ["a picture with alpha", "screenshots/it/iphone/large-1-table.jpg", png(2868, 1320, 6), /has an alpha channel/],
-    ["a picture without its kicker", "screenshots/captions.json", JSON.stringify({ "1-table": { "en-US": { title: "One" }, it: { kicker: "Uno", title: "Due" }, sq: { kicker: "Një", title: "Dy" } } }), /has no en-US kicker/],
+    ["a picture without its kicker", "screenshots/captions.json", JSON.stringify(Object.fromEntries(SHOTS.map((id) => [id, { "en-US": { title: "One", ...(id !== "1-table" && { kicker: "One" }) }, it: { kicker: "Uno", title: "Due" }, sq: { kicker: "Një", title: "Dy" } }]))), /has no en-US kicker/],
     ["a picture nobody titled", "screenshots/it/iphone/large-7-old.jpg", jpeg(2868, 1320), /large-7-old\.jpg has no title/],
+    ["an App Store picture over Google Play's 8 MB", "screenshots/sq/iphone/large-1-table.jpg", Buffer.concat([jpeg(2868, 1320), Buffer.alloc(8 * 1024 * 1024)]), /is \d+ bytes, and Google Play takes 8388608/],
+    ["a missing Play screenshot", "play/sq/phone/2-bots.jpg", null, /play\/sq\/phone\/2-bots\.jpg is missing/],
+    ["a missing Play tablet picture", "play/it-IT/tablet/2-bots.jpg", null, /play\/it-IT\/tablet\/2-bots\.jpg is missing/],
+    ["a Play screenshot that is not 16:9", "play/en-US/phone/1-table.jpg", jpeg(2868, 1320), /is 2868 x 1320, not 1920 x 1080/],
+    ["a Play screenshot nobody titled", "play/en-US/phone/7-old.jpg", jpeg(1920, 1080), /phone\/7-old\.jpg has no title/],
+    ["a missing feature graphic", "play/it-IT/feature-graphic.jpg", null, /it-IT\/feature-graphic\.jpg is missing/],
+    ["a feature graphic of the wrong size", "play/sq/feature-graphic.jpg", jpeg(1200, 630), /is 1200 x 630, not 1024 x 500/],
+    ["a feature graphic with alpha", "play/sq/feature-graphic.jpg", png(1024, 500, 6), /feature-graphic\.jpg has an alpha channel/],
+    ["a Play icon of the wrong size", "play/icon.png", png(1024, 1024, 6), /icon\.png is 1024 x 1024, not 512 x 512/],
+    ["a Play icon of 24 bits", "play/icon.png", png(512, 512, 2), /icon\.png has no alpha channel/],
+    ["a Play icon over a megabyte", "play/icon.png", Buffer.concat([png(512, 512, 6), Buffer.alloc(1024 * 1024)]), /icon\.png is \d+ bytes/],
+    ["a long short description", "play/it-IT/short_description.txt", "x".repeat(81), /short_description\.txt is 81 characters/],
+    ["a missing Albanian name", "sq/name.txt", null, /sq\/name\.txt is missing or empty/],
+    ["an iPhone on Google Play", "metadata/it/description.txt", "Anche su iPhone", /names another platform: iPhone/],
   ];
   for (const [name, file, what, says] of DEFECTS) {
     test(`refuses ${name}, and nothing else`, () => {
@@ -84,8 +110,15 @@ describe("the App Store kit's check", () => {
     });
   }
 
+  test("refuses App Store pictures whose sides Google Play does not take", () => {
+    put("screenshots/it/iphone/large-1-table.jpg", jpeg(3000, 1300));
+    put("screenshots/it/ipad/pad-1-table.jpg", jpeg(1400, 1050));
+    const refused = kitProblems(kit).filter((p) => p.includes("Google Play takes sides"));
+    assert.deepEqual(refused.map((p) => p.split(" ")[0]), ["screenshots/it/iphone/large-1-table.jpg", "screenshots/it/ipad/pad-1-table.jpg"]);
+  });
+
   test("the committed pictures are complete and the right size", () => {
-    assert.deepEqual(kitProblems(REPO_KIT).filter((p) => /screenshots|captions/.test(p)), []);
+    assert.deepEqual(kitProblems(REPO_KIT).filter((p) => /screenshots|captions|play\//.test(p)), []);
   });
 
   test("the translated legal pages follow the English ones", () => {

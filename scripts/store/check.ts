@@ -1,5 +1,5 @@
 /**
- * `npm run store:check`: whether docs/app-store/ is ready to type into App Store Connect. Exit 1 on
+ * `npm run store:check`: whether docs/app-store/ is ready to type into App Store Connect and Google Play. Exit 1 on
  * anything missing, over a limit or left as a placeholder. `-- --live` also opens every address.
  */
 import { readFileSync } from "node:fs";
@@ -32,5 +32,5 @@ if (process.argv.includes("--live")) {
   }));
 }
 for (const problem of problems) console.error(`✗ ${problem}`);
-console.log(problems.length === 0 ? "the App Store kit is complete" : `${problems.length} to fix before submission`);
+console.log(problems.length === 0 ? "the store kit is complete" : `${problems.length} to fix before submission`);
 process.exitCode = problems.length === 0 ? 0 : 1;

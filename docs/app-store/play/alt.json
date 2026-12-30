@@ -1,0 +1,37 @@
+{
+  "feature-graphic": {
+    "en-US": "Four tens fanned out over an explosion, with a round white bomb in front of them.",
+    "it-IT": "Quattro dieci a ventaglio sopra un'esplosione, con una bomba bianca e rotonda davanti.",
+    "sq": "Katër dhjeta të hapura mbi një shpërthim, me një bombë të bardhë e të rrumbullakët përpara."
+  },
+  "1-table": {
+    "en-US": "A table with three bots: a pair of nines to beat, and a pair of queens raised from your hand.",
+    "it-IT": "Un tavolo con tre bot: una coppia di nove da battere e una coppia di donne alzata dalla tua mano.",
+    "sq": "Një tavolinë me tre bot-ë: një dyshe me nënta për t'u mundur dhe një dyshe me çupa e ngritur nga dora jote."
+  },
+  "2-bots": {
+    "en-US": "Four tens raised from your hand, a bomb, against the straight a bot has played.",
+    "it-IT": "Quattro dieci alzati dalla tua mano, una bomba, contro la scala giocata da un bot.",
+    "sq": "Katër dhjeta të ngritura nga dora jote, një katërshe, kundër shkallës që hodhi një bot."
+  },
+  "3-friends": {
+    "en-US": "An online table with three friends. One says \"Good luck!\", another applauds, and it is your turn.",
+    "it-IT": "Un tavolo online con tre amici. Uno dice \"Buona fortuna!\", un altro applaude, e tocca a te.",
+    "sq": "Një tavolinë online me tre shokë. Njëri thotë \"Fat të mbarë!\", tjetri duartroket, dhe është radha jote."
+  },
+  "4-formats": {
+    "en-US": "Choosing a match against bots: two, three or four players or teams, and how long it lasts.",
+    "it-IT": "La scelta di una partita contro i bot: due, tre, quattro giocatori o squadre, e quanto dura.",
+    "sq": "Zgjedhja e një ndeshjeje kundër bot-ëve: dy, tre, katër lojtarë ose çifte, dhe sa zgjat."
+  },
+  "5-tutorial": {
+    "en-US": "The tutorial asks for a straight from five to nine, and the five cards are raised.",
+    "it-IT": "Il tutorial chiede una scala dal cinque al nove, e le cinque carte sono alzate.",
+    "sq": "Udhëzuesi kërkon një shkallë nga pesa te nënta, dhe pesë letrat janë ngritur."
+  },
+  "6-ranking": {
+    "en-US": "The season's ranking: three players on the podium, and the next four with their ratings.",
+    "it-IT": "La classifica della stagione: tre giocatori sul podio e i quattro successivi con il punteggio.",
+    "sq": "Renditja e sezonit: tre lojtarë në podium dhe katër të tjerët me vlerësimin e tyre."
+  }
+}

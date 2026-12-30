@@ -25,7 +25,7 @@ import { onPad, PICTURES } from "./designs.ts";
 import { framed, type Size, type Words } from "./frame.ts";
 import { BOMB, FRIENDS_TABLE, TABLE, TUTORIAL_STRAIGHT, type Scene } from "./scenes.ts";
 import { writeAsyncStorage, writeCookie } from "./simStorage.ts";
-import { APP_PORT, offlineSaveOf, openTable, type StoreTable } from "./table.ts";
+import { APP_PORT, databaseEnv, offlineSaveOf, openTable, type StoreTable } from "./table.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SHOTS_DIR = path.join(ROOT, "docs/app-store/screenshots");
@@ -123,15 +123,6 @@ function simulator(size: SizeName, app: string): string {
   return udid;
 }
 
-function databaseEnv(): void {
-  if (process.env.DATABASE_URL && process.env.REDIS_URL) return;
-  run(process.execPath, ["scripts/dev-stack.mjs", "up"]);
-  for (const line of run(process.execPath, ["scripts/dev-stack.mjs", "env"]).split("\n")) {
-    const [, key, value] = /^(?:export )?(DATABASE_URL|REDIS_URL)=["']?([^"'\s]+)/.exec(line) ?? [];
-    if (key) process.env[key] = value;
-  }
-}
-
 async function walk(table: StoreTable, udid: string, lang: string, size: SizeName, shots: readonly Shot[], work: string): Promise<void> {
   const { apple, region } = LANGS[lang];
 
@@ -219,7 +210,7 @@ const captions = JSON.parse(readFileSync(path.join(SHOTS_DIR, "captions.json"), 
 
 const app = flags.app ?? buildApp();
 if (!existsSync(app)) throw new Error(`no app at ${app}`);
-databaseEnv();
+databaseEnv(ROOT);
 
 const work = mkdtempSync(path.join(tmpdir(), "murlan-store-"));
 const browser = await chromium.launch();
