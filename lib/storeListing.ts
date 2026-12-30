@@ -7,9 +7,8 @@ const androidPackage = () => (Platform.OS === "android" ? Constants.expoConfig?.
 
 /**
  * What updating means here. Web reloads the bundle the server serves; a native build is only
- * updated through its store. Android is derived from the package in app.json; iOS has none until
- * `ascAppId` in eas.json is a real App Store Connect id, so iOS native offers no button rather
- * than a reload that loads the same bundle.
+ * updated through its store. Android is derived from the package in app.json; iOS has no store
+ * link here yet, so iOS native offers no button rather than a reload that loads the same bundle.
  */
 export function updateAction(): UpdateAction {
   if (Platform.OS === "web") return "reload";
