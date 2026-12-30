@@ -1,8 +1,8 @@
-<!-- translates docs/PRIVACY.md at 579d8de8dccd -->
+<!-- translates docs/PRIVACY.md at 5f2e742f1142 -->
 
 # Murlan — Informativa sulla privacy
 
-*Ultimo aggiornamento: 2026-12-29*
+*Ultimo aggiornamento: 2026-12-30*
 
 Murlan è un gioco di carte. Questa informativa descrive che cosa raccolgono l'app e il suo server, perché, per quanto tempo lo conservano e come farlo cancellare. Corrisponde al codice che fa funzionare il servizio alla data indicata sopra. È pubblicata a `/privacy` all'indirizzo del servizio stesso, quello a cui si collega l'app, con accanto le condizioni d'uso a `/terms`; entrambe si aprono dalle Impostazioni dell'app e dal modulo di registrazione.
 
@@ -12,7 +12,7 @@ Il titolare del trattamento dei dati descritti qui è lo sviluppatore di Murlan 
 
 ## Che cosa raccogliamo
 
-**Il tuo account.** Per creare un account servono un nome utente, una password e un indirizzo email. La password è conservata solo come hash con salt: la password vera e propria non la abbiamo mai. Insieme a questi conserviamo se l'email è stata confermata, la data di registrazione, l'ultima volta che eri online, se ti è già stato proposto il tutorial, se l'account è amministratore del servizio e un codice amico di sei caratteri generato alla registrazione, che per ora nessuna funzione usa.
+**Il tuo account.** Per creare un account servono un nome utente, una password e un indirizzo email. La password è conservata solo come hash con salt: la password vera e propria non la abbiamo mai. Insieme a questi conserviamo se l'email è stata confermata, la data di registrazione, l'ultima volta che eri online, se ti è già stato proposto il tutorial, se l'account è amministratore del servizio, la data in cui è stato sospeso, se lo è, e un codice amico di sei caratteri generato alla registrazione, che per ora nessuna funzione usa.
 
 **Email.** Il tuo indirizzo serve esattamente a due cose: confermare che è tuo e reimpostare la password se la dimentichi. Non mandiamo newsletter, pubblicità o notifiche di gioco per email, e non vendiamo né condividiamo mai il tuo indirizzo. Finché una conferma o una reimpostazione è in corso conserviamo l'hash del codice monouso. Quando usi il codice viene segnato come usato; l'hash viene cancellato alla scadenza, pochi minuti dopo.
 
@@ -24,7 +24,7 @@ Quando il servizio gira su più di un server e tu sei collegato a un server dive
 
 **Dati sociali e partite finite.** L'elenco degli amici, gli inviti in sospeso, lo storico, i punteggi, le statistiche e gli obiettivi sono conservati nel tuo account perché il gioco funzioni e tu possa vedere i tuoi progressi. Ogni smazzata finita è conservata anche come replay per 14 giorni, perché chi l'ha giocata possa rivederla (una partita di più smazzate lascia più replay); poi viene cancellata automaticamente.
 
-**Blocchi e segnalazioni.** Se blocchi un giocatore, teniamo traccia del blocco finché non lo togli o finché uno dei due account non viene eliminato. Se segnali un giocatore, conserviamo il motivo scelto, le parole che aggiungi e l'account segnalato con il nome utente che aveva in quel momento, perché un amministratore del servizio possa esaminare la segnalazione e agire. Le segnalazioni sono cancellate dopo 90 giorni, o prima se elimini il tuo account. Una segnalazione su un account eliminato nel frattempo resta, con il nome utente contro cui era rivolta, fino alla fine dei suoi 90 giorni.
+**Blocchi e segnalazioni.** Se blocchi un giocatore, teniamo traccia del blocco finché non lo togli o finché uno dei due account non viene eliminato. Se segnali un giocatore, conserviamo il motivo scelto, le parole che aggiungi e l'account segnalato con il nome utente che aveva in quel momento, perché un amministratore del servizio possa esaminare la segnalazione e agire. Il motivo della segnalazione, le tue parole e il nome utente segnalato, ma non chi sei tu, sono anche inviati per email agli amministratori. Un amministratore può sostituire un nome utente offensivo con uno neutro, oppure sospendere l'account: la sospensione chiude le sue sessioni, libera il suo posto, cancella i suoi token push e rifiuta ogni accesso finché non viene revocata. Le segnalazioni sono cancellate dopo 90 giorni, o prima se elimini il tuo account. Una segnalazione su un account eliminato nel frattempo resta, con il nome utente contro cui era rivolta, fino alla fine dei suoi 90 giorni.
 
 **Segnalazioni di errori e problemi.** Quando l'app va in errore, o perde la connessione in un modo che solo il tuo dispositivo può vedere, ci manda un rapporto con il messaggio di errore, la traccia dello stack (compresi i componenti che erano sullo schermo), la versione dell'app, la piattaforma e la schermata in cui eri: mai le tue carte o lo stato della partita. L'invio avviene solo se hai effettuato l'accesso, quindi questi rapporti sono collegati al tuo account. Il modulo dell'app per segnalare un problema manda solo quello che scrivi, più la schermata in cui eri, la versione dell'app, la piattaforma e la lingua: nessun messaggio di errore e nessuna traccia. Entrambi sono conservati per 90 giorni, poi cancellati automaticamente.
 
@@ -45,7 +45,7 @@ Altre righe dello stesso log nominano invece un account: ogni messaggio di gioco
 
 ## Terze parti
 
-- **Resend** consegna le nostre email di verifica e di reimpostazione della password. Il tuo indirizzo e il contenuto di quel messaggio passano da Resend per poter essere inviati. Resend non riceve altro su di te.
+- **Resend** consegna le nostre email di verifica e di reimpostazione della password. Il tuo indirizzo e il contenuto di quel messaggio passano da Resend per poter essere inviati. Consegna anche l'email che avvisa i nostri amministratori di una segnalazione: il nome utente segnalato, il motivo e le parole di chi segnala. Resend non riceve altro su di te.
 - **Expo** consegna le notifiche push. Il tuo token push e il testo della notifica passano dal servizio push di Expo, che li affida al servizio push di Apple su iPhone o a Firebase Cloud Messaging di Google su Android per raggiungere il tuo dispositivo. Nessuno di loro riceve indirizzo email, password o dati di gioco. Expo consegna anche gli aggiornamenti dell'app e riceve quanto elencato sopra in Aggiornamenti dell'app. Svolge entrambi i compiti per conto nostro, come descrive [la sua informativa sulla privacy](https://expo.dev/privacy).
 - **Cloudflare** trasporta, per conto nostro, il traffico tra te e il nostro server. Vede il tuo indirizzo IP e tutto ciò che passa, compresa la password quando accedi.
 - **Una società di archiviazione nell'UE**, diversa dal nostro fornitore di hosting, conserva copie cifrate delle copie di sicurezza del database. Non ha la chiave per leggerle.
@@ -61,7 +61,7 @@ Una cosa è resa anonima anziché cancellata. Un replay appartiene a tutti quell
 
 I conteggi d'uso e il registro degli errori del server non sono rimossi eliminando l'account, perché nessuno dei due dice di quale account si trattasse.
 
-Puoi scaricare una copia dei tuoi dati in qualsiasi momento, dopo aver effettuato l'accesso, da Impostazioni → "Scarica i miei dati": un file con i dati dell'account (mai la password), amici e inviti, le stanze che ospiti e i tuoi posti, statistiche, punteggi, obiettivi, storico, i replay delle smazzate che hai giocato, token push, rapporti di errore e di problemi, i giocatori che hai bloccato e le segnalazioni che hai fatto. Sul telefono l'app apre il file nel browser con un link che funziona una sola volta e per cinque minuti. Gli altri giocatori vi compaiono solo con il nome utente. Sono esclusi i codici email in sospeso e i link di download: di ciascuno è conservato solo un hash, da cui non si può risalire al codice. È escluso anche un blocco o una segnalazione che un altro giocatore ha fatto contro di te: è suo, e consegnartelo ti direbbe chi ti ha bloccato o segnalato. Se non riesci ad accedere, scrivici all'indirizzo qui sotto e ti manderemo la stessa copia.
+Puoi scaricare una copia dei tuoi dati in qualsiasi momento, dopo aver effettuato l'accesso, da Impostazioni → "Scarica i miei dati": un file con i dati dell'account (mai la password), amici e inviti, le stanze che ospiti e i tuoi posti, statistiche, punteggi, obiettivi, storico, i replay delle smazzate che hai giocato, token push, rapporti di errore e di problemi, i giocatori che hai bloccato e le segnalazioni che hai fatto. Sul telefono l'app apre il file nel browser con un link che funziona una sola volta e per cinque minuti. Gli altri giocatori vi compaiono solo con il nome utente. Sono esclusi i codici email in sospeso e i link di download: di ciascuno è conservato solo un hash, da cui non si può risalire al codice. È escluso anche un blocco o una segnalazione che un altro giocatore ha fatto contro di te: è suo, e consegnartelo ti direbbe chi ti ha bloccato o segnalato. Se non riesci ad accedere, perché il tuo account è sospeso o per qualsiasi altro motivo, scrivici all'indirizzo qui sotto: ti manderemo la stessa copia o elimineremo l'account.
 
 ## Perché possiamo usarli
 

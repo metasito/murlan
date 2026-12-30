@@ -191,6 +191,7 @@ CREATE TABLE "users" (
 	"last_seen" timestamp,
 	"tutorial_seen_at" timestamp,
 	"is_admin" boolean DEFAULT false NOT NULL,
+	"suspended_at" timestamp,
 	"email" text,
 	"email_verified_at" timestamp,
 	CONSTRAINT "users_username_unique" UNIQUE("username"),

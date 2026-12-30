@@ -75,6 +75,7 @@ export const sq: Record<keyof typeof en, string> = {
   "server.INVALID_CREDENTIALS": "Emër ose fjalëkalim i gabuar",
   "server.WRONG_CURRENT_PASSWORD": "Ky nuk është fjalëkalimi yt aktual.",
   "server.USER_NOT_FOUND": "Përdoruesi nuk u gjet",
+  "server.ACCOUNT_SUSPENDED": "Kjo llogari është pezulluar. Për të pyetur, shkruaj te support@murlanroyale.com.",
   "server.ACCOUNT_DELETED": "Llogaria u fshi me sukses",
   "server.ACCOUNT_DELETE_FAILED": "Fshirja dështoi",
   "server.INVALID_USERNAME": "Emër përdoruesi i pavlefshëm",

@@ -57,6 +57,7 @@ export const it: Record<keyof typeof en, string> = {
   "server.INVALID_CREDENTIALS": "Nome utente o password errati",
   "server.WRONG_CURRENT_PASSWORD": "Questa non è la tua password attuale.",
   "server.USER_NOT_FOUND": "Utente non trovato",
+  "server.ACCOUNT_SUSPENDED": "Questo account è sospeso. Per informazioni scrivi a support@murlanroyale.com.",
   "server.ACCOUNT_DELETED": "Account eliminato con successo",
   "server.ACCOUNT_DELETE_FAILED": "Eliminazione non riuscita",
   "server.INVALID_USERNAME": "Nome utente non valido",

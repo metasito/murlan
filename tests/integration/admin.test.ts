@@ -13,7 +13,9 @@ import {
   skipMessage,
   type TestServer,
 } from "../helpers/testServer.ts";
-import { eventually, register } from "../helpers/client.ts";
+import { eventually, openSocket, reconnectWith, register, waitFor } from "../helpers/client.ts";
+import { mintAuthToken } from "../../server/http/authTokens.ts";
+import { usernameProblem } from "../../shared/username.ts";
 import { CLIENT_ERROR_RETENTION_DAYS as retentionDays } from "../../server/http/clientErrors.ts";
 import { sweepRetention } from "../../server/game/retention.ts";
 
@@ -277,6 +279,81 @@ describe("the admin dashboard", { skip: hasDatabase() ? false : skipMessage() },
     assert.ok(panel.includes("a_player"), "the reporter is not named");
     assert.ok(panel.includes("reported_gone (account deleted)"), "a report about a deleted account does not say so");
     assert.ok(!body.includes("<img src=x"), "a player's markup reached the admin page raw");
+  });
+
+  const post = (path: string, cookie?: string, body?: unknown) =>
+    fetch(`${server.url}${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      redirect: "manual",
+    });
+  const act = (id: string, action: string, cookie?: string) => post(`/admin/users/${id}/${action}`, cookie);
+  const login = (username: string) => post("/api/auth/login", undefined, { username, password: "murlan-test-pw" });
+  const refusedAsSuspended = async (res: Response) => {
+    assert.equal(res.status, 401);
+    assert.equal(((await res.json()) as { code: string }).code, "ACCOUNT_SUSPENDED");
+  };
+  const report = (id: string) => post(`/api/player-reports/${id}`, playerCookie, { reason: "harassment" });
+
+  test("a suspended account is signed out, refused on every way in, and let back by Restore", async () => {
+    const { user, cookie } = await register(server, "to_suspend");
+    assert.equal((await report(user.id)).status, 201);
+    await server.query(`UPDATE users SET email_verified_at = now() WHERE id = $1`, [user.id]);
+    await server.query(`INSERT INTO push_tokens (token, user_id, platform, locale) VALUES ('ExponentPushToken[sus]', $1, 'ios', 'en')`, [user.id]);
+    const resetToken = await mintAuthToken(user.id, "password_reset", 60_000);
+    const [session] = await server.query<{ sid: string }>(`SELECT sid FROM session WHERE sess->>'userId' = $1`, [user.id]);
+    const saved = await server.query<{ sess: object; expire: string }>(`SELECT sess, expire FROM session WHERE sid = $1`, [session!.sid]);
+    const socket = await reconnectWith(server, cookie);
+    const told = waitFor(socket, "socket:error");
+    const cut = waitFor(socket, "disconnect");
+    assert.ok((await (await get(ownerCookie)).text()).includes(`action="/admin/users/${user.id}/suspend"`));
+
+    const suspended = await act(user.id, "suspend", ownerCookie);
+    assert.equal(suspended.status, 303, await suspended.text());
+    assert.equal(suspended.headers.get("location"), "/admin");
+
+    assert.equal((await told).code, "SESSION_REVOKED");
+    await cut;
+    assert.equal((await fetch(`${server.url}/api/auth/me`, { headers: { cookie } })).status, 401);
+    await refusedAsSuspended(await login("to_suspend"));
+    assert.deepEqual(await server.query(`SELECT 1 FROM session WHERE sess->>'userId' = $1`, [user.id]), [], "a refused sign-in left a session");
+    await refusedAsSuspended(await post("/api/auth/reset-password", undefined, { token: resetToken, newPassword: "another-pw-77" }));
+    assert.deepEqual(await server.query(`SELECT 1 FROM push_tokens WHERE user_id = $1`, [user.id]), []);
+
+    // A session written back by a request that was in flight when the suspension deleted it.
+    await server.query(`INSERT INTO session (sid, sess, expire) VALUES ($1, $2, $3)`, [session!.sid, saved[0]!.sess, saved[0]!.expire]);
+    await refusedAsSuspended(await post("/api/auth/socket-ticket", cookie));
+    assert.deepEqual(await openSocket(server, { cookie }), { ok: false, err: "Not authenticated" });
+
+    const page = await (await get(ownerCookie)).text();
+    assert.ok(page.includes("to_suspend (suspended)"));
+    assert.ok(page.includes(`action="/admin/users/${user.id}/restore"`) && !page.includes(`action="/admin/users/${user.id}/suspend"`));
+    assert.equal((await act(user.id, "restore", ownerCookie)).status, 303);
+    assert.equal((await login("to_suspend")).status, 200);
+  });
+
+  test("nobody but the owner may act on an account, and an administrator's cannot be suspended", async () => {
+    const { user } = await register(server, "left_alone");
+    for (const action of ["suspend", "restore", "reset-name"]) {
+      for (const cookie of [undefined, playerCookie]) assert.equal((await act(user.id, action, cookie)).status, 404, action);
+    }
+    const [owner] = await server.query<{ id: string }>(`SELECT id FROM users WHERE username = 'the_owner'`);
+    assert.equal((await act(owner!.id, "suspend", ownerCookie)).status, 409);
+    assert.deepEqual(
+      await server.query(`SELECT username, suspended_at FROM users WHERE id = ANY($1) ORDER BY username`, [[user.id, owner!.id]]),
+      [{ username: "left_alone", suspended_at: null }, { username: "the_owner", suspended_at: null }]
+    );
+  });
+
+  test("Reset name replaces the name with a neutral one and leaves the account signed in", async () => {
+    const { user, cookie } = await register(server, "rude_name");
+    assert.equal((await report(user.id)).status, 201);
+    assert.equal((await act(user.id, "reset-name", ownerCookie)).status, 303);
+    const me = (await (await fetch(`${server.url}/api/auth/me`, { headers: { cookie } })).json()) as { username: string };
+    assert.match(me.username, /^player_\w{8}$/);
+    assert.equal(usernameProblem(me.username), null);
+    assert.ok((await (await get(ownerCookie)).text()).includes(`rude_name (now ${me.username})`));
   });
 
 });

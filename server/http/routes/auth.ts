@@ -13,7 +13,7 @@ import {
 import { routeLimiter } from "../rateLimit.ts";
 import { on, onSignedIn } from "../mount.ts";
 import { validate } from "../validate.ts";
-import { loadUser } from "../access.ts";
+import { loadUser, refuseSuspended } from "../access.ts";
 import { sessionUser, signIn, SignInError } from "../accountSession.ts";
 import {
   argon2QueueFull,
@@ -296,13 +296,17 @@ async function rollbackRegistration(req: Request, userId: string, res: Response)
   );
   // express-session retries the save at `res.end` for as long as a session is
   // attached, and the save is what just failed.
-  await new Promise<void>((resolve) =>
-    req.session.destroy((destroyErr) => {
-      if (destroyErr) logger.error({ err: destroyErr, userId }, "Failed to drop the session after a failed registration");
+  await dropSession(req, userId);
+  res.status(500).json({ ...payload("INTERNAL_SERVER_ERROR") });
+}
+
+function dropSession(req: Request, userId: string): Promise<void> {
+  return new Promise((resolve) =>
+    req.session.destroy((err) => {
+      if (err) logger.error({ err, userId }, "Failed to drop the session of a refused sign-in");
       resolve();
     })
   );
-  res.status(500).json({ ...payload("INTERNAL_SERVER_ERROR") });
 }
 
 export function mountAuth(app: Express): void {
@@ -378,6 +382,13 @@ export function mountAuth(app: Express): void {
       if (!(err instanceof SignInError)) throw err;
       logger.error({ err: err.cause }, `Session ${err.stage} failed on login`);
       res.status(500).json({ ...payload("INTERNAL_SERVER_ERROR") });
+      return;
+    }
+    // Read only once the session is stored: a suspension committed while the password was being
+    // checked could not delete a session that did not exist yet.
+    if ((await userStore.getUser(user.id))?.suspendedAt) {
+      await dropSession(req, user.id);
+      refuseSuspended(res);
       return;
     }
     logger.info({ userId: user.id, username }, "User logged in");
@@ -569,6 +580,10 @@ export function mountAuth(app: Express): void {
       const { token, newPassword } = req.body;
       const ownerId = await authTokenOwner(token, "password_reset");
       const owner = ownerId ? await userStore.getUser(ownerId) : undefined;
+      if (owner?.suspendedAt) {
+        refuseSuspended(res);
+        return;
+      }
       if (owner && passwordProblem(newPassword, owner.username) === "matchesUsername") {
         res.status(400).json({ ...fieldPayloads({ newPassword: payload("PASSWORD_MATCHES_USERNAME") }) });
         return;
@@ -598,7 +613,8 @@ export function mountAuth(app: Express): void {
 
   // Mints the short-lived, single-use ticket the socket handshake accepts in
   // place of a session cookie (native clients do not send cookies on upgrade).
-  onSignedIn(app, "POST /api/auth/socket-ticket", ticketLimiter, (req, res, userId) => {
+  onSignedIn(app, "POST /api/auth/socket-ticket", ticketLimiter, async (req, res, userId) => {
+    if (!(await loadUser(res, userId))) return;
     const { ticket, expiresAt } = mintSocketTicket(userId, req.sessionID);
     res.json({ ticket, expiresAt });
   });

@@ -2,16 +2,23 @@
 // name: what each route answers, and what the database holds after it.
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
 import { connectAs, leaveRooms, register, waitFor } from "../helpers/client.ts";
 import { db } from "../../server/store/db.ts";
-import { playerReports, userBlocks } from "../../shared/schema.ts";
+import { playerReports, userBlocks, users } from "../../shared/schema.ts";
 import { userStore } from "../../server/store/userStore.ts";
 import { mintAuthToken } from "../../server/http/authTokens.ts";
 import { sweepRetention } from "../../server/game/retention.ts";
 import { PLAYER_REPORT_RETENTION_DAYS } from "../../server/store/playerReports.ts";
 import { randomUUID } from "node:crypto";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { settleInFlight } from "../../server/shared/inFlight.ts";
+
+const mailSink = path.join(mkdtempSync(path.join(tmpdir(), "murlan-mail-")), "sink.jsonl");
+process.env.MURLAN_MAIL_SINK = mailSink;
 
 type Account = Awaited<ReturnType<typeof register>>;
 
@@ -140,6 +147,37 @@ describe("blocking and reporting a player", { skip: hasDatabase() ? false : skip
     const odd = await call(reporter, "POST", `/api/player-reports/${reported.user.id}`, { reason: "bad_vibes" });
     assert.equal(odd.status, 400);
     assert.equal((await call(null, "POST", `/api/player-reports/${reported.user.id}`, { reason: "other" })).status, 401);
+  });
+
+  test("a report mails each administrator with a verified address, at most once an hour for one player", async () => {
+    const [from, about, other, owner, unverified] = await Promise.all(
+      ["mail_from", "mail_about", "mail_other", "mail_owner", "mail_unverified"].map((name) => register(server, name))
+    );
+    await db().update(users).set({ isAdmin: true }).where(inArray(users.id, [owner!.user.id, unverified!.user.id]));
+    await db().update(users).set({ emailVerifiedAt: new Date() }).where(inArray(users.id, [owner!.user.id, about!.user.id]));
+    const reportMails = async () => {
+      await settleInFlight(5_000);
+      const lines = existsSync(mailSink) ? readFileSync(mailSink, "utf8").split("\n").filter(Boolean) : [];
+      return lines
+        .map((line) => JSON.parse(line) as { to: string; subject: string; text: string })
+        .filter((mail) => mail.subject.startsWith("Player reported"));
+    };
+    const report = async (who: Account, details?: string) =>
+      assert.equal((await call(from!, "POST", `/api/player-reports/${who.user.id}`, { reason: "harassment", details })).status, 201);
+
+    await report(about!, "said awful things");
+    const [first, ...more] = await reportMails();
+    assert.deepEqual(more, []);
+    assert.equal(first?.to, owner!.user.email);
+    for (const said of ["mail_about", "harassment", "said awful things", "/admin"]) assert.ok(first!.text.includes(said), first!.text);
+
+    await report(about!);
+    assert.equal((await reportMails()).length, 1, "a second report within the hour sent another email");
+    await report(other!);
+    assert.equal((await reportMails()).length, 2, "a report about another player was held back");
+    await db().update(playerReports).set({ createdAt: sql`now() - interval '61 minutes'` }).where(eq(playerReports.reportedId, about!.user.id));
+    await report(about!);
+    assert.equal((await reportMails()).length, 3, "a report an hour later sent nothing");
   });
 
   test("a report outlives the account it is about, and goes with the account that filed it", async () => {

@@ -140,11 +140,11 @@ function cutHere(rt: TableRuntime, { userId, at, only, except }: Revocation): vo
 }
 
 /**
- * Throws an account off the server once its `users` row is gone, and gives up
- * every seat it held. `seatedRoomIds` comes from the delete itself: the socket
+ * Throws an account off the server once it is deleted or suspended, and gives up
+ * every seat it held. `seatedRoomIds` comes from that write itself: the socket
  * may be on another instance, where this process cannot read its room.
  *
- * Call only after the delete has committed — releasing the seat can end the
+ * Call only after the write has committed — releasing the seat can end the
  * round, and the round's writes must not race the transaction. Never throws.
  */
 export async function evictUser(userId: string, seatedRoomIds: readonly string[]): Promise<void> {
@@ -166,19 +166,9 @@ export async function evictUser(userId: string, seatedRoomIds: readonly string[]
 
   for (const roomId of roomIds) {
     try {
-      // Not handleSeatRelease when a game is live: deleting an account also
-      // deletes the rooms rows it hosted, and that path reads the room back and
-      // returns when it is gone — leaving the seat live in a round still being
-      // played. Routed, because the game may be held by another instance.
-      const vacated = await rt.route({ kind: "vacate", roomId, userId });
-      if (!vacated.ok) {
-        await handleSeatRelease(rt, roomId, userId, { socket, source: "leave" });
-      }
+      await handleSeatRelease(rt, roomId, userId, { socket, source: "leave" });
     } catch (err) {
-      logger.error(
-        { err, userId, roomId },
-        "Failed to release the seat of a deleted account"
-      );
+      logger.error({ err, userId, roomId }, "Failed to release the seat of an evicted account");
     }
   }
 

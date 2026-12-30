@@ -17,6 +17,9 @@ const NON_API = new Set([
   "GET /.well-known/assetlinks.json",
   ...Object.values(LEGAL_PAGES).map((path) => `GET ${path}`),
   "GET /admin",
+  "POST /admin/users/:userId/suspend",
+  "POST /admin/users/:userId/restore",
+  "POST /admin/users/:userId/reset-name",
   "GET /api/admin/version",
   // configureWebBuild mounts one or the other, as dist/ exists or not.
   "GET *path",
