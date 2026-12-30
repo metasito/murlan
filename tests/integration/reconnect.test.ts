@@ -351,11 +351,15 @@ describe("reconnect", { skip: hasDatabase() ? false : skipMessage() }, () => {
         const actor = clientOnTurn(table, states);
         const others = table.filter((c) => c !== actor);
         const looper = who === "a bystander" ? others[0] : actor;
-        const passes = collectAfkPasses(others[1].socket);
+        // The turn itself, not its notice: a room that sees the seat offline is not told of its timeout.
+        let movedOn = false;
+        others[1].socket.on("game:state", (state: WireGameState) => {
+          if (state.players[state.currentTurnIndex].name !== actor.user.username) movedOn = true;
+        });
         const stop = reconnectOnALoop(looper, room.roomId);
         try {
           await eventually(
-            () => passes.includes(actor.user.username),
+            () => movedOn,
             `${who}'s dropped sockets re-armed the acting seat's AFK window`,
             AFK_MS * 2.5 + OPENING_GRACE_MS
           );
