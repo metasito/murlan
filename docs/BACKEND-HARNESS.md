@@ -137,26 +137,16 @@ ticket until then so it cannot page before launch.
 
 ## Dependency audit
 
-The gate existed (`tools/ci/audit-gate.mjs`, red on a high/critical
-production advisory with a non-major fix, PR-scoped to touched
-packages); what was missing was it running against the redesign branch
-on a schedule — `ci.yml`'s schedule audits the default branch.
-`.github/workflows/audit.yml` is that gate named for redesign: its
-pull-request trigger is live in any PR into `redesign/murlan-royale`
-carrying the file, but its weekly schedule is not. `.github/dependabot.yml`
-is likewise written and inert: once active it raises patch/minor updates
-grouped per ecosystem — npm, github-actions, docker for the Dockerfile's
-digest-pinned base image — into redesign, majors ungrouped, nothing
-auto-merges. The Docker build's `npm ci --no-audit` stands: the PR audit
-is the audit.
+`.github/workflows/audit.yml` runs `tools/ci/audit-gate.mjs` (red on a
+high/critical production advisory with a non-major fix) daily on main,
+where `workflow-watch.yml` files a red, and on a pull request that
+changes `package-lock.json`, scoped to the packages it touches. CI does
+not run it: an advisory published today stops no unrelated merge. The
+Docker build's `npm ci --no-audit` stands: this audit is the audit.
 
-That inertness is the current state: GitHub runs scheduled (and manually
-dispatched) workflows only from the default branch and reads
-`dependabot.yml` only from there, so while both files exist only on
-`redesign/murlan-royale` there is **no weekly scheduled audit of
-redesign and no Dependabot coverage at all**. Both start when these
-files reach `main` — the redesign merge, or a cherry-pick ahead of it;
-their branch targeting already points back at redesign.
+`.github/dependabot.yml` raises nothing: it targets
+`redesign/murlan-royale`, which no longer exists. Pointing it at main is
+the owner's choice, since it opens pull requests every week.
 
 ## perMessageDeflate
 

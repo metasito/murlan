@@ -15,7 +15,7 @@ other two are translations of it. The game itself is Albanian in origin. The sta
 
 Runtime, tooling, tests, docs and agent files are kept apart, and only runtime ships
 (the Docker and EAS builds are allowlists; `tests/tooling/repoLayout.test.ts` holds
-the separation):
+those):
 
 | Folder | Holds |
 |---|---|

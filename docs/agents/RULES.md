@@ -5,7 +5,7 @@ The *why* lives in `CLAUDE.md` and `docs/agents/`. A prompt disagreeing with a r
 
 ## Checking your work
 
-1. **Run `npm run agent:check` before you push.** `tools/loop/check-steps.mjs` is the list of what runs there and what `ci.yml` carries; the check prints both and replays on an unchanged, committed HEAD.
+1. **Run `npm run agent:check` before you push.** `tools/loop/check-steps.mjs` is the list of what runs there and what `ci.yml` carries; the check prints both and replays on an unchanged, committed HEAD. **Push finished work, once**: review it first (rule 54), then push. When CI is red, read every failure of the run and fix them all in one push, never one push per failure.
 2. **Never run a whole suite by hand** — not `npm run verify`, `npm test`, `npm run loop:test`, `npm run test:native`, `npm run test:e2e`: `ci.yml` runs them on your push.
 3. **Before you push, run every test your change adds or edits, one file at a time**, which is where rule 6's red-then-green is watched: `node --test --test-reporter=dot tests/x.test.ts`, which prints only failures (`node --import ./tools/loop/tests/helpers/clearLoopEnv.mjs --test --test-reporter=dot tools/loop/tests/x.test.ts` for the loop's own, so it runs without the caller's `LOOP_*`), `npx jest tests/native/a.test.tsx`, a browser spec alone with `npx playwright test --config tests/e2e/playwright.config.ts one.spec.ts`. The tests covering the code it changed are CI's: `npm run agent:check` runs the nearest ten native ones, and the pull request runs the rest. A test you add and push unrun is named in the PR body with the reason.
 4. *(retired)*
@@ -29,7 +29,7 @@ The *why* lives in `CLAUDE.md` and `docs/agents/`. A prompt disagreeing with a r
 13. **`Closes #NN` goes in the pull request body, never in a commit message.**
 14. **Merge only once `CI gate` is green, with `--merge --delete-branch`, never `--squash`, and confirm the remote branch is actually gone** (`git ls-remote origin <branch>` returns nothing).
     In the loop the supervisor arms auto-merge with `--merge`, then deletes the merged branch and checks it is gone.
-15. **Bring a stale branch up to date before merging** (the supervisor's update-branch, `PUT pulls/<n>/update-branch`), not after.
+15. **Update a branch from main only when it conflicts.** A branch that is merely behind merges as it is: updating it buys a second CI run, and main's own run tests the merged tree.
 
 ## Reading and writing code
 
@@ -93,7 +93,7 @@ Another agent may be working in this repository, on this machine, right now.
     `tests/tooling/docReferences.test.ts` fails on the path a rename left behind.
 44. **Change a file with Edit or Write; Bash runs commands.** A rewrite script skips the `Write|Edit` hooks and, failing partway, drops every edit before it.
 45. *(retired)*
-46. **The whole CI run stays under 5 minutes, first job to last, as a target to aim for: `TARGET_RUN_SECONDS` in `tools/ci/e2e-shard.mjs` is 300.** The device compiles have budgets of their own: `Android compiles` `timeout-minutes: 35` and `iOS compiles` `timeout-minutes: 45`. Time turns a check red only at a job's timeout or past `HARD_FACTOR` (`tools/ci/e2e-budget.mjs`) times a file's budget; under that it warns and still lands (the owner decided, 2026-12-29). Only the owner changes these: make specs faster or split them, never raise the target.
+46. **A pull request's CI stays under 5 minutes, first job to last, as a target to aim for: `TARGET_RUN_SECONDS` in `tools/ci/e2e-shard.mjs` is 300.** What does not fit runs on main after the merge: the browser specs outside `SMOKE` (`tests/e2e/tiers.mjs`) and the device compiles (`native.yml`), whose budgets are `Android compiles` `timeout-minutes: 35` and `iOS compiles` `timeout-minutes: 45`. Time turns a check red only at a job's timeout or past `HARD_FACTOR` (`tools/ci/e2e-budget.mjs`) times a file's budget; under that it warns and still lands (the owner decided, 2026-12-29). Only the owner changes these: make specs faster or split them, never raise the target.
 
 ## Design
 
@@ -103,13 +103,13 @@ Another agent may be working in this repository, on this machine, right now.
 50. **No seam, interface or adapter layer until a second adapter exists.**
 51. **The table costs nothing at rest, and its speed is measured as it is played.** A frame loop, mapper or canvas that redraws when what it draws has not changed is a defect, and so is a full-screen canvas sized above DPR 1 that does not need the detail. A speed number taken under reduced motion, or only at full CPU speed, measures nothing: measure with motion on and at 4x CPU throttle, before and after, in the PR body (`docs/research/2026-11-03-table-perf/REPORT.md`). A table change puts in its PR body and `DOD-CHECK` before/after captures and frame numbers. Owner's rulings 2026-11-03, -07.
 52. **A target is never loosened to pass the change it judges.** A target is a budget, threshold or tolerance a test holds. A change that moves one cites the decision moving it (a `docs/GAME-RULES.md` decision, an ADR, or an owner ruling); review enforces it.
-53. **A flake is fixed at its source the day it is seen.** No retry, and no test skipped, left todo or filtered out of a run unless it passed elsewhere in that run; CI gate judges it from the runners' own results with the base's `tools/ci/test-verdict.mjs`, which also bounds `tools/ci/quarantine.json`, the only wait for a flake not fixed that day (`docs/agents/suites.md` § A flake is fixed, never retried or quietly skipped).
+53. **A flake stops no merge and is not forgotten.** CI gives a browser or native test one second try, and CI gate names each test that needed it in a `Flaky test` warning: fix it at its source in a change of its own, or drop it from `SMOKE`. A test that fails twice is a break: fix it, never rerun it. A job that died of its runner, not of a test, may be rerun once (`rerun-failed-jobs`), except in a loop session. No test is skipped, left todo or filtered out of a run unless it passed elsewhere in it, or `tools/ci/quarantine.json` holds it; `tools/ci/test-verdict.mjs` judges all of it from the runners' own results (`docs/agents/suites.md` § A flake gets one retry, and is named).
 
 ## How every change is made
 
 The owner's standing instructions, 2026-12-25, for the loop and every other session.
 
-54. **An agent that did not write a code change reviews it before its pull request is ready**: `loop-review` in the loop, `/code-review medium` elsewhere. Fix each confirmed bug, then review the fix. A change to prose alone is read by its author.
+54. **An agent that did not write a code change reviews it before its first push**: `loop-review` in the loop, `/code-review medium` elsewhere, once. Fix each confirmed bug; only a fix that adds new logic is reviewed again. A change to prose alone is read by its author.
 55. **A change a player can see also passes `ui-review`** (`.claude/agents/ui-review.md`, the Impeccable critique and audit) before it is pushed, on captures of each changed screen at rest, in motion and interrupted. Its P0 and P1 findings are fixed; the rest go in the PR body.
 56. **Plan a large job whole, then split its independent parts across sub-agents that run at once**, each in its own worktree, briefed with goal, files, limits and report length. The main session keeps its context for deciding, reads each result before merging it and never redoes the work. A job of a few calls is done directly.
 57. **Spend tokens on the decision, not on finding it**: start from `docs/MAP.md`, search before opening, read ranges, print only failures. Write down what the next session would have to work out again, in the one doc that owns it.

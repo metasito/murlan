@@ -94,9 +94,9 @@ test("CI runs the budget", () => {
   assert.match(config, /process\.env\.CI\s*\?\s*\[[^\n]*tools\/ci\/e2e-budget\.mjs/);
 });
 
-test("a blocking spec is never retried, and its failure keeps its trace", () => {
+test("a blocking spec is retried once in CI and never here, and its failure keeps its trace", () => {
   const config = readFileSync(path.join(testDir, "playwright.config.ts"), "utf8");
-  assert.match(config, /^ {2}retries: 0,$/m);
+  assert.match(config, /^ {2}retries: process\.env\.CI \? 1 : 0,$/m);
   assert.match(config, /^ {4}trace: "retain-on-failure",$/m);
 });
 

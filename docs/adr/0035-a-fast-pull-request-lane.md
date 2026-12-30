@@ -1,0 +1,37 @@
+# 0035. A fast pull request lane, and the slow tests after the merge
+
+**Status:** Accepted
+**Date:** 2026-12-30
+
+## Context
+
+The owner, 2026-12-30: CI slows everything down, is flaky and is rerun all the time; old decisions may
+be changed. The measurements are in
+[docs/research/2026-12-30-delivery-speed.md](../research/2026-12-30-delivery-speed.md): half of all pull
+request runs were red, a branch took 5.7 runs, and one run took 34 jobs and 98 minutes of runners.
+
+## Decision
+
+1. **A pull request runs the fast, reliable tests.** Of the browser suite it runs `SMOKE` and the specs
+   it touches (`tests/e2e/tiers.mjs`), and a change that cannot reach the app skips the native suite, the
+   browser and the build (`tools/ci/scopeOf.mjs`).
+2. **main runs everything else, after the merge.** Every push that reaches the app runs the whole browser
+   suite; the device compiles are `native.yml`'s. A red main files an issue as its run ends, and is
+   fixed forward. No image is published from a red main.
+3. **CI retries a browser or native test once.** The flake is named on the run and stops nothing.
+   Before, one flake cost a commit and a whole run. Failed jobs can be rerun on their own.
+4. **The gate judges with the branch's own copy of `test-verdict.mjs`.** The base's copy and the
+   `Test verdict` check guarded against a forged result, in a repository where the owner merges
+   everything.
+5. **An advisory stops no merge.** `audit.yml` runs daily and on lockfile changes.
+6. **Bookkeeping tests go**: folder layout, a count of timing constants, icon weights and a scan for
+   unmeasured phrases. A new test of that kind is refused by `tests/CLAUDE.md`.
+
+## Consequences
+
+- A layout bug outside `SMOKE` can reach main, though not a published image. `gh workflow run ci.yml
+  --ref <branch>` runs everything before a risky merge.
+- A dependency that breaks a native build is found after the merge. The same goes for
+  `native.yml`.
+- A test that passes only on its second try can hide a real race. The warning is what is left; the
+  tests that need it most leave `SMOKE`.
