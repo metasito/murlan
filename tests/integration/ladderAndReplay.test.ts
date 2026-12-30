@@ -202,6 +202,8 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
           const medals = await server.query("SELECT 1 FROM user_achievements WHERE user_id = ANY($1)", [[quitter.user.id, survivor.user.id]]);
           assert.deepEqual(medals, [], "a round nobody played out earns no medal");
           const stats = await server.query("SELECT rounds_won, matches_won, current_streak FROM user_stats WHERE user_id = ANY($1) ORDER BY current_streak", [both]);
+          const history = await server.query("SELECT points FROM round_history WHERE user_id = ANY($1)", [both]);
+          assert.deepEqual(history, [{ points: 0 }, { points: 0 }], "history shows points the table never gave");
           assert.deepEqual(
             stats,
             [{ rounds_won: 0, matches_won: 0, current_streak: 0 }, { rounds_won: 0, matches_won: 0, current_streak: 3 }],

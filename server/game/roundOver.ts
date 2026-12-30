@@ -8,7 +8,8 @@ import { serveState } from "./gamePersistence.ts";
 import { closeMatch, applyRoundFold, foldRatings, rollForward } from "./matchLedger.ts";
 import { clearEndMatchVotes, restartAway } from "./seatLedger.ts";
 import { replaySeatsOf } from "./replayShape.ts";
-import { firstTargetFor } from "../../lib/game/gameEngine.ts";
+import { isContestedTable } from "../../lib/game/contestedTable.ts";
+import { firstTargetFor, placementPoints } from "../../lib/game/gameEngine.ts";
 import { walkoutTerms } from "../../lib/game/rating.ts";
 import { activeGames } from "./gameRoom.ts";
 import { isTransientDbError, type CommittedRatings, type UnlockedAchievements } from "./roundResults.ts";
@@ -313,16 +314,23 @@ export async function voidAbandonedMatch(rt: TableRuntime, roomId: string, game:
 export function endMatchBetweenRounds(rt: TableRuntime, roomId: string, game: OnlineGameState, winners: number[]): void {
   const players = game.gameState.players;
   const landing = game.pendingResults.find((entry) => entry.round === game.roundOverDue);
+  const { finishingOrder } = game.gameState;
+  // Whoever just left was a person for that round, as in resolveRoundEnd.
+  const people = Object.keys(game.playerMap).length + 1 + game.abandonedSeats.size;
+  const closed = closedMatchPayload(game, false);
+  // A restart keeps the finished round and not its payload.
   const last = game.lastRoundOverPayload ?? {
-    ...closedMatchPayload(game, false),
-    finishingOrder: game.gameState.finishingOrder,
+    ...closed,
+    finishingOrder,
+    scores: closed.scores.map((line) => ({ ...line, points: placementPoints(finishingOrder.indexOf(line.engineId), players.length) })),
+    recorded: isContestedTable(people, Math.max(players.length - people, 0)),
     ...landing?.outcome,
   };
   // A finished round whose results are still landing must not announce itself over this close.
   game.roundOverDue = undefined;
   closeMatch(game, { endedByVote: false });
   // A row still owing its results outlives the table, and must not be resumed as a match in play.
-  if (landing) void track(rt.writers.persistFinalState(roomId, game));
+  if (game.pendingResults.length > 0) void track(rt.writers.persistFinalState(roomId, game));
   if (last.recorded) void track(rt.writers.creditMatchWin(roomId, winners.flatMap((seat) => game.playerMap[seat] ?? [])));
   rt.out.room(roomId).emit("game:round_over", {
     ...last,

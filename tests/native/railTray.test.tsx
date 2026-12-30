@@ -335,6 +335,21 @@ describe('the people whose seats can be pressed', () => {
     expect(httpRequests().some((r) => r.path === '/api/friends/add')).toBe(false);
   });
 
+  it('are not asked twice, and not at all once blocked', async () => {
+    blocks = () => ({ body: [{ id: 'dora', username: 'Dora' }] });
+    route('GET', '/api/friends/sent', () => ({ body: [{ id: 'r2', userId: 'carl', username: 'Carl', createdAt: new Date(0).toISOString() }] }));
+    await seated();
+    const press = (username: string) => fireEvent.press(screen.queryAllByTestId(/^seat-key-/, hidden).find((key) => key.props.accessibilityLabel === say('playerMenu.openA11yLabel', username))!);
+    const add = (username: string) => screen.queryByLabelText(locale['friends.sendRequestA11yLabel'].replace('{{username}}', username), hidden);
+    await press('Carl');
+    await waitFor(() => expect(screen.getByText(locale['friends.requestSentTitle'], hidden)).toBeTruthy());
+    expect(add('Carl')).toBeNull();
+    await fireEvent.press(screen.getByTestId('modal-backdrop', hidden));
+    await press('Dora');
+    expect(screen.queryByText(locale['friends.requestSentTitle'], hidden)).toBeNull();
+    expect(add('Dora')).toBeNull();
+  });
+
   it('are reported by their account from a dialog over the table, and the match goes on', async () => {
     route('POST', '/api/player-reports/carl', () => ({ body: { ok: true } }));
     await seated();

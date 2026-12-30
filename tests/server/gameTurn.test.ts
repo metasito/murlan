@@ -581,6 +581,25 @@ describe("vacateSeat", () => {
       assert.deepEqual(writes("creditMatchWin").map((w) => w.args), [[ROOM, ["ben"]]]);
     });
 
+    test("between rounds with the round told but its results not committed, the row is still written as over", async () => {
+      const { rt, events, writes } = setup();
+      const game = table({ cumulativeScores: { ana: 4, ben: 9, cai: 6, dee: 2 } }, { roundOver: true, finishingOrder: ["player_1", "player_0", "player_2", "player_3"] });
+      game.pendingResults.push({ round: 7, outcome: { recorded: true } } as never);
+      await vacateSeat(rt, ROOM, "ana", LEFT);
+      told(events);
+      assert.equal(game.matchOver, true);
+      assert.equal(writes("persistFinalState").length, 1);
+    });
+
+    test("between rounds after a restart, which keeps no payload, the win still counts and the round's points are shown", async () => {
+      const { rt, events, writes } = setup();
+      table({ cumulativeScores: { ana: 4, ben: 9, cai: 6, dee: 2 } }, { roundOver: true, finishingOrder: ["player_1", "player_0", "player_2", "player_3"] });
+      await vacateSeat(rt, ROOM, "ana", LEFT);
+      const over = told(events);
+      assert.deepEqual([over.recorded, over.scores.map((s) => s.points)], [true, [2, 3, 1, 0]]);
+      assert.deepEqual(writes("creditMatchWin").map((w) => w.args), [[ROOM, ["ben"]]]);
+    });
+
     test("in teams, the side with the most points, whose leaver is not named", async () => {
       const { rt, events } = setup();
       const state = afterOpening(dealt([0, 1, 2, 3]));

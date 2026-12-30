@@ -14,7 +14,7 @@ import { useNotification, useOverTable, type NotificationData } from "@/context/
 import { serverErrorMessage } from "@/lib/apiError";
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import { useTranslation } from "@/lib/i18n";
-import { markBlocked, markStale, queryKey, stale, useApi, type Answer } from "@/lib/queries";
+import { markBlocked, markStale, queryKey, stale, useApi, useBlockedIds, type Answer } from "@/lib/queries";
 import { api } from "@/lib/query-client";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import { Colors, Font, FontSize, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
@@ -184,7 +184,7 @@ export function PlayerSheet({
         >
           {step === "menu" && (
             <>
-              {!onRemoveFriend && <AddFriend username={username} loading={adding} onPress={add} />}
+              {!onRemoveFriend && <AddFriend player={player} loading={adding} onPress={add} />}
               <MenuButton
                 size="sm"
                 label={t("playerMenu.report")}
@@ -330,13 +330,16 @@ export function PlayerSheet({
   );
 }
 
-/** Nothing for who is a friend already, and a yes for who has asked. Its own component, so that only an open menu reads the list. */
-function AddFriend({ username, loading, onPress }: { username: string; loading: boolean; onPress: () => void }) {
+/** Nothing for who is a friend already or blocked, a yes for who has asked, and no second request. Its own component, so that only an open menu reads the list. */
+function AddFriend({ player: { id, username }, loading, onPress }: { player: Player; loading: boolean; onPress: () => void }) {
   const { t } = useTranslation();
   const { data } = useApi(queryKey("friends"));
   const { data: requests } = useApi(queryKey("friends/requests"));
-  if (data?.some((friend) => friend.username === username)) return null;
+  const { data: sent } = useApi(queryKey("friends/sent"));
+  const blocked = useBlockedIds();
+  if (blocked?.has(id) || data?.some((friend) => friend.username === username)) return null;
   const asked = requests?.some((r) => r.username === username);
+  if (!asked && sent?.some((r) => r.username === username)) return <MenuButton size="sm" label={t("friends.requestSentTitle")} onPress={onPress} disabled />;
   return (
     <MenuButton
       size="sm"

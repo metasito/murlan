@@ -129,7 +129,7 @@ export async function commitRoundResults(
             gameMode: entry.gameMode,
             placement: r.placement,
             playerCount: r.playerCount,
-            points: placementPoints(r.placement - 1, r.playerCount),
+            points: r.cutShort ? 0 : placementPoints(r.placement - 1, r.playerCount),
             opponents: opponentIds.filter((id) => id !== r.userId),
             ratingDelta: deltas.get(r.userId) ?? null,
             abandoned: r.abandoned ?? false,
