@@ -145,7 +145,7 @@ not run it: an advisory published today stops no unrelated merge. The
 Docker build's `npm ci --no-audit` stands: this audit is the audit.
 
 `.github/dependabot.yml` opens the update pull requests, on Mondays: patch and minor
-together, a major alone.
+together, a major alone, and none that the Expo SDK sets the version of.
 
 ## perMessageDeflate
 

@@ -17,7 +17,7 @@
  *
  * Run with: node tools/ci/checkStrictIndexed.mjs [path/to/tsconfig.json]
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -32,8 +32,7 @@ export const DEFAULT_CONFIG = path.join(REPO_ROOT, "config/tsconfig.strictIndexe
 // EINVAL under Node's execFileSync without one; running its JS entry point
 // through this process's own `node` sidesteps that on every platform.
 const requireFromHere = createRequire(import.meta.url);
-const tscBin = requireFromHere.resolve("typescript/bin/tsc");
-const ts = requireFromHere("typescript");
+const tscBin = path.join(path.dirname(requireFromHere.resolve("typescript7/package.json")), "bin", "tsc");
 
 /** The top-level directory each include glob is rooted at, deduped. */
 export function areasOf(config) {
@@ -46,23 +45,15 @@ export function areasOf(config) {
  * out — an empty root list says the same thing in the area's own terms.
  */
 function resolveConfig(configPath, repoRoot) {
-  const { config, error } = ts.readConfigFile(configPath, ts.sys.readFile);
-  if (error) {
-    return { errors: [ts.flattenDiagnosticMessageText(error.messageText, " ")], rootFiles: [] };
+  const run = spawnSync(process.execPath, [tscBin, "--showConfig", "-p", configPath], { cwd: repoRoot, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  if (run.status === 0) {
+    const files = JSON.parse(run.stdout).files ?? [];
+    return { errors: [], rootFiles: files.map((f) => path.relative(repoRoot, path.resolve(path.dirname(configPath), f)).split(path.sep).join("/")) };
   }
-  const parsed = ts.parseJsonConfigFileContent(
-    config,
-    ts.sys,
-    path.dirname(configPath),
-    undefined,
-    configPath
-  );
-  return {
-    errors: parsed.errors
-      .filter((d) => d.code !== 18003)
-      .map((d) => `TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, " ")}`),
-    rootFiles: parsed.fileNames.map((f) => path.relative(repoRoot, f).split(path.sep).join("/")),
-  };
+  const said = `${run.stdout ?? ""}${run.stderr ?? ""}`.trim();
+  const complaints = said.split(/\r?\n/).filter((line) => /error TS\d+:/.test(line));
+  if (complaints.length === 0) throw new Error(`Failed to run tsc: ${run.error?.message ?? (said || `exit ${run.status}`)}`);
+  return { errors: complaints.filter((line) => !line.includes("error TS18003:")), rootFiles: [] };
 }
 
 /**
