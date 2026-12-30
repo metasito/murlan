@@ -67,8 +67,8 @@ interface LinkProps {
   glyph?: keyof typeof GLYPHS;
   /** Stands where the glyph would. */
   face?: ReactNode;
-  /** Left out where nothing is counted. */
-  badge?: number;
+  /** Left out where nothing is counted; "!" where something is asked of the player. */
+  badge?: number | "!";
   /** Why it is off, when it is. */
   offReason?: string;
   strong?: boolean;
@@ -106,7 +106,7 @@ function HomeLink({ text, label = text, testID, glyph, face, badge, offReason, s
         {badge ? (
           <View style={styles.badge}>
             <Text style={styles.badgeText}>
-              {badge > BADGE_MAX ? `${BADGE_MAX}+` : String(badge)}
+              {typeof badge === "number" && badge > BADGE_MAX ? `${BADGE_MAX}+` : String(badge)}
             </Text>
           </View>
         ) : null}
@@ -126,6 +126,7 @@ function HomeLink({ text, label = text, testID, glyph, face, badge, offReason, s
 export function HomeLinks({
   layout,
   username,
+  todo,
   asks,
   friendRequests,
   offReason,
@@ -141,6 +142,8 @@ export function HomeLinks({
   layout: HomeLayout;
   /** Absent with nobody signed in. */
   username?: string;
+  /** What is asked of their account, marked on their picture. */
+  todo?: string;
   /** Whether to sign in is offered here: not before the server has said who is playing, nor where the button says it. */
   asks: boolean;
   friendRequests: number;
@@ -164,7 +167,8 @@ export function HomeLinks({
   const profile = signedIn
     ? link({
         text: username,
-        label: `${username}, ${t("profile.title")}`,
+        label: [`${username}, ${t("profile.title")}`, todo].filter(Boolean).join(". "),
+        badge: todo ? "!" : undefined,
         testID: "home-account-avatar",
         face: <Avatar name={username} size="md" ring />,
         strong: true,

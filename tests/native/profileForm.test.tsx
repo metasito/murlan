@@ -69,7 +69,7 @@ const match = (id: string, daysAgo: number, placement: number, playerCount = 4, 
 
 type View = Awaited<ReturnType<typeof renderApp>>;
 /** The account is looked after in the settings, which the profile leads to. */
-const openAccount = async (view: View, door: 'profile.accountDoor' | 'profile.verifyEmailTitle' | 'profile.addEmailTitle' = 'profile.accountDoor') => {
+const openAccount = async (view: View, door: 'profile.accountDoor' | 'profile.addEmailTitle' = 'profile.accountDoor') => {
   if (door === 'profile.accountDoor') await fireEvent.press(view.getByTestId('btn-rename'));
   await fireEvent.press(view.getByLabelText(t(door)));
 };
@@ -302,7 +302,7 @@ describe('the account controls', () => {
     user = { id: 'u1', username: 'Ana', email: 'ana@example.test', emailVerified: false };
     jest.spyOn(i18n, 'getLocale').mockReturnValue('it');
     const view = await show([]);
-    await openAccount(view, 'profile.verifyEmailTitle');
+    await openAccount(view);
     await fireEvent.press(within(view.getByTestId('settings-scroll')).getByRole('button', { name: t('profile.verifyEmailTitle') }));
     await act(async () => {
       fireEvent.press(view.getByLabelText(t('profile.verifyEmailResend')));
@@ -316,6 +316,15 @@ describe('the account controls', () => {
 });
 
 describe('a new player with an address to verify', () => {
+  it('is told why, and taken from the profile straight to where the code is typed', async () => {
+    user = { id: 'u1', username: 'Ana', email: 'ana@example.test', emailVerified: false };
+    const view = await show([], 0);
+    expect(view.getByText(t('profile.verifyEmailNote'))).toBeTruthy();
+    await fireEvent.press(view.getByLabelText(t('profile.verifyEmailTitle')));
+    expect(mockPush).toHaveBeenLastCalledWith('/verify-email', { inTransition: true });
+    await view.unmount();
+  });
+
   it('has the figure beside the words where the strips over them have taken the height', async () => {
     user = { id: 'u1', username: 'Ana', email: 'ana@example.test', emailVerified: false };
     const view = await show([], 0);

@@ -20,3 +20,10 @@ export function shouldShowAddEmailCard(user: { email?: string | null }): boolean
 export function shouldShowVerifyEmailCard(user: { email?: string | null; emailVerified?: boolean }): boolean {
   return Boolean(user.email) && user.emailVerified === false;
 }
+
+/** What is still wanted of an account's e-mail address: the profile and home both say it. */
+export function emailTodo(user: { email?: string | null; emailVerified?: boolean }) {
+  if (shouldShowVerifyEmailCard(user)) return "profile.verifyEmailTitle";
+  if (shouldShowAddEmailCard(user)) return "profile.addEmailTitle";
+  return undefined;
+}

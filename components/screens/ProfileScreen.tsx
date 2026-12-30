@@ -19,7 +19,7 @@ import { Track } from "@/components/parts/Track";
 import { Placing } from "@/components/PlaceMedal";
 import { useOpenPage } from "@/components/pageFlight";
 import { Strip, useStripH } from "@/components/parts/Strip";
-import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
+import { emailTodo } from "@/lib/emailNudge";
 import { MedalWall } from "@/components/profile/MedalWall";
 import { ABREAST_UP_TO, Figured, NoRounds, Statistics } from "@/components/profile/Statistics";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -280,7 +280,9 @@ function Profile() {
   const openPage = useOpenPage();
   const openAccount = () => openPage({ pathname: "/settings", params: { view: "account" } });
   /** What is still wanted of the player's e-mail address. */
-  const unproved = user && (shouldShowVerifyEmailCard(user) ? t("profile.verifyEmailTitle") : shouldShowAddEmailCard(user) ? t("profile.addEmailTitle") : undefined);
+  const unproved = user ? emailTodo(user) : undefined;
+  // A code is redeemed on its own screen; an address is given among the account's settings.
+  const prove = unproved === "profile.verifyEmailTitle" ? () => openPage("/verify-email") : openAccount;
 
   const signedIn = !!user;
   const signedOut = !user && !loading;
@@ -302,7 +304,7 @@ function Profile() {
   const { lying, h } = laid;
   const w = lying ? page.slab : page.across;
   // Beside the card the three have its height, as far as that suits them; what else stands there takes from it.
-  const accountH = unproved ? stripH + Spacing.sm : 0;
+  const accountH = unproved ? NOTE_H * text + stripH + 2 * Spacing.sm : 0;
   const beside = h - LIP - 2 * Spacing.sm - accountH;
   const grown = lying ? Math.max(unproved ? GROWN.least : 1, Math.min(GROWN.most, beside / ((BESIDE_H - 2 * Spacing.sm) * text))) : 1;
   const entering = reduceMotion ? undefined : FadeIn.duration(Motion.duration.travel);
@@ -363,7 +365,14 @@ function Profile() {
             </View>
           ) : (
             <Animated.View entering={entering} style={[styles.board, lying && { width: w }]}>
-              {unproved && <AccountKey word={unproved} onPress={openAccount} />}
+              {unproved && (
+                <>
+                  <Text numberOfLines={1} style={[styles.label, styles.note, { height: NOTE_H * text }]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>
+                    {t(unproved === "profile.verifyEmailTitle" ? "profile.verifyEmailNote" : "profile.addEmailNote")}
+                  </Text>
+                  <AccountKey word={t(unproved)} onPress={prove} />
+                </>
+              )}
               {standing}
             </Animated.View>
           )}
@@ -381,6 +390,8 @@ function Profile() {
   );
 }
 
+/** The line over the key that says why it is there. */
+const NOTE_H = 20;
 /** What a new name takes with its air. */
 const RENAME_AIRY_H = 252;
 
@@ -389,6 +400,7 @@ const styles = StyleSheet.create({
   under: { gap: Spacing.md },
   earned: { justifyContent: "center" },
   board: { gap: Spacing.sm, paddingBottom: LIP },
+  note: { textAlign: "center" },
   own: { alignItems: "center" },
   named: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, maxWidth: "100%", height: NAME_H },
   name: { flexShrink: 1 },
