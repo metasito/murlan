@@ -144,6 +144,14 @@ export const it: Record<keyof typeof en, string> = {
   "auth.checkEmailVerifyNow": "Inserisci il codice ora",
   "auth.forgotPassword": "Password dimenticata?",
   "auth.passwordResetNotice": "Password reimpostata. Accedi con la nuova password.",
+  "auth.appleNameTitle": "Scegli il nome utente",
+  "auth.appleNameBody": "È il nome che vedranno gli altri giocatori.",
+  "auth.appleLinkTitle": "Hai già un account",
+  "auth.appleLinkBody": "Usa la stessa email. Inserisci la sua password per collegarlo ad Apple.",
+  "auth.missingUsername": "Inserisci un nome utente",
+  "auth.missingPassword": "Inserisci la password",
+  "auth.appleExpired": "È passato troppo tempo. Continua di nuovo con Apple.",
+  "auth.appleFailed": "L'accesso con Apple non è riuscito. Riprova o usa il nome utente.",
 
   // -------------------------------------------------------- verifyEmail.*
   "verifyEmail.title": "Verifica email",
@@ -181,7 +189,7 @@ export const it: Record<keyof typeof en, string> = {
   "recover.backToEmail": "Usa un'altra email",
   "recover.noticeBody": "Se quell'indirizzo ha un account verificato, un codice è in arrivo.",
   "recover.codeLabel": "Codice",
-  "recover.codePlaceholder": "Incolla qui il codice",
+  "recover.codePlaceholder": "Codice di 6 cifre",
   "recover.codeA11yLabel": "Codice di reimpostazione",
   "recover.newPasswordLabel": "Nuova password",
   "recover.resetSaving": "Salvataggio…",

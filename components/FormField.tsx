@@ -98,7 +98,7 @@ export function FormField({
 /** The input of a labelled field: its label stands where the words will, and goes over them once there are any or it is typed in. */
 export function FieldInput({ value, placeholder, style, ref, onFocus, onBlur, ...input }: Omit<TextInputProps, "value"> & { value: string; ref?: Ref<TextInputInstance> }) {
   const label = use(Label);
-  const { tall, inside, onTyping } = use(Lay);
+  const { tall, inside, away, onTyping } = use(Lay);
   const reduceMotion = usePrefersReducedMotion();
   const text = useFontScale();
   const [typing, setTyping] = useState(false);
@@ -121,7 +121,7 @@ export function FieldInput({ value, placeholder, style, ref, onFocus, onBlur, ..
         ref={ref}
         value={value}
         placeholder={typing ? placeholder : undefined}
-        style={[fieldStyles.input, { paddingTop: wordsTop(text) }, inside && label !== undefined && { minWidth: TEXT_INSET + nameWidth(label, FontSize.sm) * (over ? 1 : AT_REST) * text + Spacing.sm }, style]}
+        style={[fieldStyles.input, { paddingTop: wordsTop(text) }, inside && !away && label !== undefined && { minWidth: TEXT_INSET + nameWidth(label, FontSize.sm) * (over ? 1 : AT_REST) * text + Spacing.sm }, style]}
         onFocus={(e) => {
           setTyping(true);
           onTyping?.();

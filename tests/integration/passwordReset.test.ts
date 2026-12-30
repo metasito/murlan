@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
 import { dropped, eventually, reconnectWith, register } from "../helpers/client.ts";
-import { mintAuthToken, redeemAuthToken } from "../../server/http/authTokens.ts";
+import { MAX_CODE_ATTEMPTS, mintAuthToken, redeemAuthCode, redeemAuthToken, replaceAuthCode } from "../../server/http/authTokens.ts";
 import { userStore } from "../../server/store/userStore.ts";
 import { db } from "../../server/store/db.ts";
 import { authTokens } from "../../shared/schema.ts";
@@ -108,11 +108,11 @@ describe("password reset", { skip: hasDatabase() ? false : skipMessage() }, () =
     });
   }
 
-  function submitReset(token: string, newPassword: string) {
+  async function submitReset(to: { email: string; code: string }, newPassword: string) {
     return fetch(`${server.url}/api/auth/reset-password`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token, newPassword }),
+      body: JSON.stringify({ ...to, newPassword }),
     });
   }
 
@@ -134,6 +134,12 @@ describe("password reset", { skip: hasDatabase() ? false : skipMessage() }, () =
     await userStore.markEmailVerified(user.id, user.email!);
     return { user, cookie, email: `${username.toLowerCase()}@example.test` };
   }
+
+  async function codeFor(userId: string, email: string, ttlMs = 60_000) {
+    return { email, code: await replaceAuthCode({ userId, email, purpose: "password_reset", ttlMs }) };
+  }
+  const redeem = (to: { email: string; code: string }) => redeemAuthCode({ ...to, purpose: "password_reset" });
+  const wrong = (to: { email: string; code: string }) => ({ ...to, code: to.code === "000000" ? "000001" : "000000" });
 
   test("an unverified account's reset request mints no token and answers like any other", async () => {
     const { user } = await register(server, "reset_unverified");
@@ -265,8 +271,8 @@ describe("password reset", { skip: hasDatabase() ? false : skipMessage() }, () =
   });
 
   test("a used token cannot be redeemed twice", async () => {
-    const { user } = await verifiedUser("reset_used_twice");
-    const token = await mintAuthToken(user.id, "password_reset", 60_000);
+    const { user, email } = await verifiedUser("reset_used_twice");
+    const token = await codeFor(user.id, email);
 
     const first = await submitReset(token, "brand-new-pw-1");
     assert.equal(first.status, 200, await first.text());
@@ -280,8 +286,8 @@ describe("password reset", { skip: hasDatabase() ? false : skipMessage() }, () =
     assert.equal(JSON.parse(secondText).code, "INVALID_RESET_TOKEN");
 
     // Same guard the route uses, exercised directly.
-    const direct = await redeemAuthToken(token, "password_reset");
-    assert.equal(direct, null, "redeemAuthToken must refuse an already-used password_reset token");
+    const direct = await redeem(token);
+    assert.equal(direct, null, "redeemAuthCode must refuse an already-used password_reset token");
 
     // The rejected second attempt did not overwrite the first password.
     const stillNew = await login(user.username, "brand-new-pw-1");
@@ -289,18 +295,18 @@ describe("password reset", { skip: hasDatabase() ? false : skipMessage() }, () =
   });
 
   test("an expired token fails to redeem and changes nothing", async () => {
-    const { user } = await verifiedUser("reset_expired");
+    const { user, email } = await verifiedUser("reset_expired");
     // A full minute in the past, not -1ms: under a loaded machine the redeem
     // query's `now()` runs in Postgres, not Node, and a margin of a
     // millisecond is inside plausible clock skew between the two processes.
-    const token = await mintAuthToken(user.id, "password_reset", -60_000);
+    const token = await codeFor(user.id, email, -60_000);
 
     const res = await submitReset(token, "should-not-apply-1");
     const text = await res.text();
     assert.equal(res.status, 400, text);
     assert.equal(JSON.parse(text).code, "INVALID_RESET_TOKEN");
 
-    const direct = await redeemAuthToken(token, "password_reset");
+    const direct = await redeem(token);
     assert.equal(direct, null, "an expired token must not redeem via the module either");
 
     const stillOld = await login(user.username, "murlan-test-pw");
@@ -308,20 +314,20 @@ describe("password reset", { skip: hasDatabase() ? false : skipMessage() }, () =
   });
 
   test("an unknown token is rejected with the same generic error", async () => {
-    const res = await submitReset("not-a-real-token-at-all", "whatever-pw-1");
+    const res = await submitReset({ email: "nobody_reset_at_all@example.test", code: "000000" }, "whatever-pw-1");
     const text = await res.text();
     assert.equal(res.status, 400, text);
     assert.equal(JSON.parse(text).code, "INVALID_RESET_TOKEN");
   });
 
   test("a successful reset clears every session for that user, but not another user's", async () => {
-    const { user, cookie: deviceA } = await verifiedUser("reset_clears_sessions");
+    const { user, email, cookie: deviceA } = await verifiedUser("reset_clears_sessions");
     const loginRes = await login("reset_clears_sessions", "murlan-test-pw");
     const deviceB = loginRes.headers.get("set-cookie");
     assert.ok(deviceB, "second login must set its own session cookie");
 
     const bystander = await verifiedUser("reset_bystander");
-    const token = await mintAuthToken(user.id, "password_reset", 60_000);
+    const token = await codeFor(user.id, email);
     const res = await submitReset(token, "post-reset-pw-1");
     assert.equal(res.status, 200, await res.text());
 
@@ -331,24 +337,29 @@ describe("password reset", { skip: hasDatabase() ? false : skipMessage() }, () =
   });
 
   test("a successful reset cuts the account's socket", async () => {
-    const { user, cookie } = await verifiedUser("reset_cuts_socket");
+    const { user, email, cookie } = await verifiedUser("reset_cuts_socket");
     const socket = await reconnectWith(server, cookie);
     const cut = dropped(socket);
-    const token = await mintAuthToken(user.id, "password_reset", 60_000);
+    const token = await codeFor(user.id, email);
     assert.equal((await submitReset(token, "post-reset-pw-2")).status, 200);
     assert.equal(await cut, true, "a socket opened before the reset must not outlive it");
   });
 
-  test("a completed reset makes a second outstanding token for that user unredeemable", async () => {
-    const { user } = await verifiedUser("reset_sibling_invalidated");
-    const first = await mintAuthToken(user.id, "password_reset", 60_000);
-    const second = await mintAuthToken(user.id, "password_reset", 60_000);
+  test("a second request replaces the first code", async () => {
+    const { user, email } = await verifiedUser("reset_replaced_code");
+    const first = await codeFor(user.id, email);
+    const second = await codeFor(user.id, email);
 
-    const res = await submitReset(first, "sibling-test-pw-1");
-    assert.equal(res.status, 200, await res.text());
+    if (first.code !== second.code) assert.equal((await submitReset(first, "sibling-test-pw-1")).status, 400);
+    assert.equal((await submitReset(second, "sibling-test-pw-1")).status, 200);
+  });
 
-    const direct = await redeemAuthToken(second, "password_reset");
-    assert.equal(direct, null, "an outstanding sibling token must be invalidated by a completed reset");
+  test("wrong guesses use the code up, so six digits cannot be walked through", async () => {
+    const { user, email } = await verifiedUser("reset_guessed");
+    const right = await codeFor(user.id, email);
+    for (let i = 0; i < MAX_CODE_ATTEMPTS; i++) assert.equal((await submitReset(wrong(right), "guessed-pw-123")).status, 400);
+    assert.equal((await submitReset(right, "guessed-pw-123")).status, 400);
+    assert.equal((await login(user.username, "murlan-test-pw")).status, 200);
   });
 
   test("a shared IP hammering one address does not lock a different address out of its own reset request", async () => {

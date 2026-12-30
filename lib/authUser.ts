@@ -6,6 +6,8 @@ export interface AuthUser {
   /** Null while the account holds no address (#861) — see lib/emailNudge.ts. */
   email?: string | null;
   emailVerified?: boolean;
+  /** False for an account that has only ever signed in with Apple; absent means true. */
+  hasPassword?: boolean;
 }
 
 const isStringOrNull = (v: unknown): v is string | null => v === null || typeof v === "string";
@@ -30,5 +32,6 @@ export function parseCachedUser(raw: string | null): AuthUser | null {
   if (isStringOrNull(v.tutorialSeenAt)) user.tutorialSeenAt = v.tutorialSeenAt;
   if (isStringOrNull(v.email)) user.email = v.email;
   if (typeof v.emailVerified === "boolean") user.emailVerified = v.emailVerified;
+  if (typeof v.hasPassword === "boolean") user.hasPassword = v.hasPassword;
   return user;
 }

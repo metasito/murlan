@@ -151,6 +151,14 @@ export const en = {
   "auth.checkEmailVerifyNow": "Enter code now",
   "auth.forgotPassword": "Forgot password?",
   "auth.passwordResetNotice": "Password reset. Sign in with your new password.",
+  "auth.appleNameTitle": "Choose your username",
+  "auth.appleNameBody": "It's the name other players will see.",
+  "auth.appleLinkTitle": "You already have an account",
+  "auth.appleLinkBody": "It uses the same email. Enter its password to link it to Apple.",
+  "auth.missingUsername": "Enter a username",
+  "auth.missingPassword": "Enter your password",
+  "auth.appleExpired": "Too much time has passed. Continue with Apple again.",
+  "auth.appleFailed": "Signing in with Apple didn't work. Try again, or use your username.",
 
   // -------------------------------------------------------- verifyEmail.*
   "verifyEmail.title": "Verify email",
@@ -188,7 +196,7 @@ export const en = {
   "recover.backToEmail": "Use a different email",
   "recover.noticeBody": "If that address has a verified account, a code is on its way.",
   "recover.codeLabel": "Code",
-  "recover.codePlaceholder": "Paste the code here",
+  "recover.codePlaceholder": "6-digit code",
   "recover.codeA11yLabel": "Reset code",
   "recover.newPasswordLabel": "New password",
   "recover.resetSaving": "Saving…",

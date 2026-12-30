@@ -162,6 +162,14 @@ export const sq: Record<keyof typeof en, string> = {
   "auth.checkEmailVerifyNow": "Shkruaj kodin tani",
   "auth.forgotPassword": "Harrove fjalëkalimin?",
   "auth.passwordResetNotice": "Fjalëkalimi u rivendos. Hyr me fjalëkalimin e ri.",
+  "auth.appleNameTitle": "Zgjidh emrin e përdoruesit",
+  "auth.appleNameBody": "Është emri që do të shohin lojtarët e tjerë.",
+  "auth.appleLinkTitle": "Ke tashmë një llogari",
+  "auth.appleLinkBody": "Përdor të njëjtin email. Shkruaj fjalëkalimin e saj për ta lidhur me Apple.",
+  "auth.missingUsername": "Shkruaj një emër përdoruesi",
+  "auth.missingPassword": "Shkruaj fjalëkalimin",
+  "auth.appleExpired": "Koha mbaroi. Vazhdo përsëri me Apple.",
+  "auth.appleFailed": "Hyrja me Apple nuk funksionoi. Provo përsëri ose përdor emrin e përdoruesit.",
 
   // -------------------------------------------------------- verifyEmail.*
   "verifyEmail.title": "Verifiko email-in",
@@ -199,7 +207,7 @@ export const sq: Record<keyof typeof en, string> = {
   "recover.backToEmail": "Përdor një email tjetër",
   "recover.noticeBody": "Nëse ajo adresë ka një llogari të verifikuar, kodi është rrugës.",
   "recover.codeLabel": "Kodi",
-  "recover.codePlaceholder": "Ngjit kodin këtu",
+  "recover.codePlaceholder": "Kodi me 6 shifra",
   "recover.codeA11yLabel": "Kodi i rivendosjes",
   "recover.newPasswordLabel": "Fjalëkalimi i ri",
   "recover.resetSaving": "Po ruhet…",

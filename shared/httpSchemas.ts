@@ -104,9 +104,10 @@ export const AddEmailSchema = z.object({
   locale: RegisterSchema.shape.locale,
 });
 
-/** `token` is a `randomBytes(32)` base64url value — see server/http/authTokens.ts. */
+/** `code` is the 6-digit value mailed by replaceAuthCode — see server/http/authTokens.ts. */
 export const ResetPasswordSchema = z.object({
-  token: text().min(1).max(128),
+  email: RegisterSchema.shape.email,
+  code: VerifyEmailSchema.shape.code,
   newPassword: RegisterSchema.shape.password,
 });
 
@@ -121,6 +122,14 @@ export const RenameSchema = z.object({ username: RegisterSchema.shape.username }
 export const LoginSchema = z.object({
   username: text().min(1).max(USERNAME_MAX),
   password: text().min(1).max(PASSWORD_MAX),
+});
+
+export const AppleSignInSchema = z.object({
+  identityToken: text().min(1).max(4096),
+  authorizationCode: text().min(1).max(1024).optional(),
+  username: RegisterSchema.shape.username.optional(),
+  password: LoginSchema.shape.password.optional(),
+  locale: RegisterSchema.shape.locale,
 });
 
 // currentPassword is bounded but not shape-validated, like LoginSchema's
