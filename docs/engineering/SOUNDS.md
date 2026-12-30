@@ -83,9 +83,9 @@ engine's 48 kHz, 10.08 MiB if a decoder upmixes to stereo. Both engines hold the
 byte-capped LRU cache (`EffectCache` in `lib/device/audioShared.ts`, cap 12 MiB, the
 repeating takes plus `deal` and `turn` pinned), so today's inventory never evicts and no
 play waits on a re-decode, and growth past the cap evicts the least recently played idle
-effect instead of taking the memory silently. The music loops are the large resident —
-14.65 MiB (`menu`) and 21.97 MiB (`hand`) decoded stereo — and the engines hold only the
-playing one, plus a fading one through a crossfade; they are never in the effects cache.
+effect instead of taking the memory silently. The music loops are never in the effects
+cache: web holds the playing one decoded (14.65 MiB `menu`, 21.97 MiB `hand`, stereo),
+plus a fading one through a crossfade, and native streams them from their files.
 
 ## What the test holds
 

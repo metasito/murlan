@@ -37,6 +37,8 @@ export interface MockNode {
   offset?: number;
   startedWith?: MockBuffer | null;
   stoppedAt?: number;
+  /** A streamed loop whose `<Audio>` has gone: it is silent. */
+  unmounted?: boolean;
   onEnded?: unknown;
   connect(to: MockNode): MockNode;
   disconnect(): void;
@@ -54,8 +56,12 @@ interface AudioApiState {
   failResumes: number;
   failDecode: boolean;
   failSession: boolean;
-  /** A streamed loop that cannot be opened. */
+  /** A streamed file that cannot be opened: natively its `<Audio>` still loads, with no length. */
   failOpen: boolean;
+  /** Files of streamed loops that connected themselves to the speaker, past every gain. */
+  speaker: string[];
+  /** Holds every decode back until it settles. */
+  holdDecode: Promise<void> | null;
   durationS: number;
   /** The decoded samples of the effect at `path`; by default sound from the first sample. */
   pcm: ((path: string) => Float32Array) | null;
@@ -63,7 +69,7 @@ interface AudioApiState {
 
 export function audioApiState(): AudioApiState {
   const g = globalThis as { __audioApi?: AudioApiState };
-  g.__audioApi ??= { log: [], session: [], contexts: [], decoded: [], nextId: 0, epoch: 0, failResumes: 0, failDecode: false, failSession: false, failOpen: false, durationS: 1, pcm: null };
+  g.__audioApi ??= { log: [], session: [], contexts: [], decoded: [], nextId: 0, epoch: 0, failResumes: 0, failDecode: false, failSession: false, failOpen: false, speaker: [], holdDecode: null, durationS: 1, pcm: null };
   return g.__audioApi;
 }
 
@@ -183,6 +189,15 @@ export class MockContext {
     n.loop = true;
     n.buffer = buffer(element.uri, this.sampleRate);
     element.routed = { node: n, context: this };
+    // As the library: a media source left with no output hands a file still playing to the speaker.
+    n.disconnect = () => {
+      n.disconnected = true;
+      if (element.paused) n.outputs = [];
+      else {
+        audioApiState().speaker.push(element.uri);
+        n.outputs = [this.destination];
+      }
+    };
     return n;
   }
 }
@@ -190,26 +205,45 @@ export class MockContext {
 /** What `<Audio>` hands out: a looping file that sounds once routed and played. */
 export interface MockElement {
   uri: string;
+  paused: boolean;
   routed?: { node: MockNode; context: MockContext };
   play(): void;
 }
 
 export function mediaElement(uri: string): MockElement {
-  const element: MockElement = { uri, play: () => element.routed!.node.start(element.routed!.context.currentTime) };
+  const element: MockElement = {
+    uri,
+    paused: true,
+    play: () => {
+      element.paused = false;
+      element.routed!.node.start(element.routed!.context.currentTime);
+    },
+  };
   return element;
 }
 
 function mockAudio() {
   const React = require("react") as typeof import("react");
-  return React.forwardRef<MockElement, { source: string; onLoad(): void; onError(): void }>(function Audio({ source, onLoad, onError }, ref) {
-    React.useImperativeHandle(ref, () => mediaElement(source), [source]);
+  const Tag = React.createContext({ duration: 0 });
+  const Audio = React.forwardRef<MockElement, { source?: string; onLoad(): void; children?: React.ReactNode }>(function Audio({ source, onLoad, children }, ref) {
+    const element = React.useRef(mediaElement(source!));
+    const [duration, setDuration] = React.useState(0);
+    React.useImperativeHandle(ref, () => element.current, []);
     React.useEffect(() => {
-      if (audioApiState().failOpen) onError();
-      else onLoad();
-      // Once per mount, as the library loads a source once.
+      const mine = element.current;
+      // With no source the library neither loads nor errs. Once per mount otherwise.
+      if (source) {
+        setDuration(audioApiState().failOpen ? 0 : 60);
+        onLoad();
+      }
+      return () => {
+        mine.paused = true;
+        if (mine.routed) mine.routed.node.unmounted = true;
+      };
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
-    return null;
+    return React.createElement(Tag.Provider, { value: { duration } }, children);
   });
+  return { Audio, useAudioTagContext: () => React.useContext(Tag) };
 }
 
 export function newEpoch(): void {
@@ -219,6 +253,8 @@ export function newEpoch(): void {
   s.failDecode = false;
   s.failSession = false;
   s.failOpen = false;
+  s.speaker.length = 0;
+  s.holdDecode = null;
   s.durationS = 1;
   s.pcm = null;
   s.log.length = 0;
@@ -238,7 +274,7 @@ export function audioApiModule() {
   return {
     __esModule: true,
     AudioContext: MockContext,
-    Audio: mockAudio(),
+    ...mockAudio(),
     AudioManager: {
       setAudioSessionOptions: (o: unknown) => {
         if (s.failSession) throw new Error("session busy");
@@ -249,6 +285,7 @@ export function audioApiModule() {
       observeAudioInterruptions: () => s.log.push("observeAudioInterruptions"),
     },
     decodeAudioData: async (input: string, sampleRate?: number): Promise<MockBuffer> => {
+      await s.holdDecode;
       if (s.failDecode) throw new Error("decode failed");
       const b = buffer(input, sampleRate ?? 48000);
       s.decoded.push(b);

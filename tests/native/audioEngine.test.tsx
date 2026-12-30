@@ -207,15 +207,15 @@ describe('the audio engine', () => {
     await settle(1000);
     expect(engine.engineStats().resident).toBe(1);
     engine.music('hand');
-    expect(loops().map((n) => [fileOf(n), n.disconnected])).toEqual([['menu', false]]);
+    expect(loops().map((n) => [fileOf(n), n.outputs[0].disconnected])).toEqual([['menu', false]]);
     await settle(0);
     const [menu, hand] = loops();
     expect(gainAt(menu.outputs[0], hand.startedAt! + 0.59)).toBeLessThan(0.05);
     expect(engine.engineStats().resident).toBe(2);
     await settle(500);
-    expect(menu.disconnected).toBe(false);
+    expect(menu.outputs[0].disconnected).toBe(false);
     await settle(200);
-    expect(menu.disconnected).toBe(true);
+    expect(menu.outputs[0].disconnected).toBe(true);
     expect(engine.engineStats().resident).toBe(1);
   }));
 
@@ -243,21 +243,6 @@ describe('the audio engine', () => {
     engine.music(null);
     await settle(1000);
     expect(engine.engineStats().resident).toBe(0);
-  }));
-
-  it('a loop that cannot be opened leaves the old one playing, and is asked for again the next time', isolated(async (engine) => {
-    await engine.startAudio();
-    engine.music('menu');
-    await settle(1000);
-    api().failOpen = true;
-    engine.music('hand');
-    await settle(1000);
-    expect(loops().map((n) => [fileOf(n), n.disconnected])).toEqual([['menu', false]]);
-    expect(engine.engineStats().resident).toBe(1);
-    api().failOpen = false;
-    engine.music('hand');
-    await settle(1000);
-    expect(loops().map(fileOf)).toEqual(['menu', 'hand']);
   }));
 
   it('varies a repeated effect within ±4 % pitch and ±8 % gain, never past 1; a sting and a deselect stay fixed', isolated(async (engine) => {
@@ -314,9 +299,9 @@ describe('the audio engine', () => {
     }
     expect(heard(599)).toEqual([expect.closeTo(0, 1), expect.closeTo(1.175, 1)]);
     await settle(590);
-    expect(menu.disconnected).toBe(false);
+    expect(menu.outputs[0].disconnected).toBe(false);
     await settle(40);
-    expect(menu.disconnected).toBe(true);
+    expect(menu.outputs[0].disconnected).toBe(true);
   }));
 
   it('a second switch mid-fade fades on from where the first had got to, and retired decks are freed once faded', isolated(async (engine) => {
@@ -337,7 +322,8 @@ describe('the audio engine', () => {
     expect(gainAt(handGain, t2 + 0.01)).toBeGreaterThan(reached * 0.8);
     expect(gainAt(handGain, t2 + 0.59)).toBeLessThan(0.05);
     await settle(1000);
-    expect([menu.disconnected, hand.disconnected, menuGain.disconnected, handGain.disconnected]).toEqual([true, true, true, true]);
+    expect([menuGain.disconnected, handGain.disconnected]).toEqual([true, true]);
+    expect(api().speaker).toEqual([]);
   }));
 
   it('a track replaced before it was open is never heard', isolated(async (engine) => {

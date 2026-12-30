@@ -3,7 +3,7 @@ import {
   backgroundMusic, clockRunningOut, event, setHapticsEnabled, setMusicVolume, setSoundVolume, silence, startLandingPulses, uiFeedback, withdraw,
 } from '@/lib/device/feedback';
 import {
-  appStateHandler, bootFeedback, ctxAt, ctxTime, effects, fileOf, gainAt, hapticCalls, haptics, loops, musicBus, settle, soundOf, sounds, startsOf,
+  appStateHandler, bootFeedback, ctxAt, ctxTime, effects, fileOf, gainAt, hapticCalls, haptics, loops, musicBus, settle, soundOf, sounds, sounding, startsOf,
 } from './helpers/feedback';
 
 const NINE_DB_DOWN = 10 ** (-9 / 20);
@@ -117,7 +117,7 @@ describe('feedback', () => {
     appStateHandler()('active');
     await settle(2000);
     const now = ctxTime(performance.now());
-    expect(loops().filter((n) => !n.disconnected && gainAt(n.outputs[0], now) > 0.01).map(fileOf)).toEqual(['menu']);
+    expect(sounding().filter((n) => gainAt(n.outputs[0], now) > 0.01).map(fileOf)).toEqual(['menu']);
   });
 
   it('a vote cue arriving over a sting starts when the sting ends, and over none starts at once', async () => {

@@ -1,5 +1,5 @@
 import { AppState } from "react-native";
-import { Audio, AudioContext, AudioManager, decodeAudioData, type AudioBuffer, type AudioBufferSourceNode, type GainNode } from "react-native-audio-api";
+import { Audio, AudioContext, AudioManager, decodeAudioData, useAudioTagContext, type AudioBuffer, type AudioBufferSourceNode, type GainNode } from "react-native-audio-api";
 import session from "@/modules/murlan-audio-session";
 import { DIAGNOSTICS, diag } from "@/lib/diagnostics";
 import { localFiles } from "./assetFiles";
@@ -105,7 +105,7 @@ function listen(): void {
 }
 
 function freeDeck(d: Deck): void {
-  d.media.disconnect();
+  // Cut below the media node, never at it: an element left with no output connects itself to the speaker.
   d.gain.disconnect();
   unmountDeck(d.key);
 }
@@ -136,6 +136,13 @@ function cancelPending(): void {
   pending = null;
 }
 
+function dropDecks(): void {
+  deck = null;
+  retired = [];
+  pending = null;
+  for (const d of mountedDecks()) unmountDeck(d.key);
+}
+
 /** Asks for `track` to be opened. The loop now playing plays on until it is, so the wait is never a silence. */
 function open(g: Graph, track: TrackId, fadeS: number): void {
   const key = ++lastKey;
@@ -143,13 +150,26 @@ function open(g: Graph, track: TrackId, fadeS: number): void {
   mountDeck({
     key,
     Tag: Audio,
+    useTag: useAudioTagContext,
     uri: trackUris.get(track)!,
     context: g.ctx,
-    ready: (element) => begin(g, key, track, element, fadeS),
-    failed: () => {
-      if (pending?.key === key) cancelPending();
+    // A file the library could not open still loads, as one of no length.
+    ready: (element, seconds) => {
+      if (!(seconds > 0)) return fail(key);
+      try {
+        begin(g, key, track, element, fadeS);
+      } catch {
+        unmountDeck(key);
+        pending = null;
+      }
     },
+    failed: () => fail(key),
   });
+}
+
+/** Leaves the playing loop on, so that asking again opens the file again. */
+function fail(key: number): void {
+  if (pending?.key === key) cancelPending();
 }
 
 function begin(g: Graph, key: number, track: TrackId, element: DeckElement, fadeS: number): void {
@@ -177,6 +197,7 @@ async function start(): Promise<void> {
     AudioManager.setAudioSessionOptions({ iosCategory: "playback", iosMode: "default", iosOptions: ["mixWithOthers"] });
     const old = graph;
     graph = null;
+    dropDecks();
     await old?.ctx.close().catch(() => {});
     const g = build();
     graph = g;
@@ -207,10 +228,7 @@ function rebuild(): Promise<void> {
   rebuilding ??= (async () => {
     const old = graph;
     graph = null;
-    deck = null;
-    retired = [];
-    pending = null;
-    for (const d of mountedDecks()) unmountDeck(d.key);
+    dropDecks();
     voices = [];
     sent = new SentVoices();
     // Android opens the new output stream only once the old one is closed.
@@ -376,7 +394,8 @@ export function music(track: TrackId | null, o: { crossfadeMs?: number } = {}): 
   wanted = track;
   const g = graph;
   if (pending && pending.track !== track) cancelPending();
-  if (!running(g) || (deck?.track ?? null) === track) return;
+  // Before the files are on disk there is nothing to open; `start` asks again once they are.
+  if (!running(g) || (track !== null && !trackUris.has(track)) || (deck?.track ?? null) === track) return;
   const fadeS = (o.crossfadeMs ?? MUSIC_CROSSFADE_MS) / 1000;
   if (track !== null) {
     if (!pending) open(g, track, fadeS);

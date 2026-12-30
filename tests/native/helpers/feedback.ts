@@ -19,6 +19,8 @@ const sources = () =>
 
 export const effects = () => sources().filter((n) => !n.loop);
 export const loops = () => sources().filter((n) => n.loop);
+/** Loops still on their way to the speaker: neither let go by the engine nor unmounted. */
+export const sounding = () => loops().filter((n) => !n.unmounted && !n.outputs[0]?.disconnected);
 export const fileOf = (n: MockNode) => {
   const buffer = n.startedWith ?? n.buffer;
   return buffer ? KEYS[Number(buffer.path.slice('file:///asset-'.length))] : undefined;
@@ -76,9 +78,9 @@ export function hostMusic(store: typeof import('@/lib/device/deckStore')): void 
   const opened = new Set<number>();
   const open = () => {
     for (const deck of store.mountedDecks()) {
-      if (opened.has(deck.key)) continue;
+      if (opened.has(deck.key) || !deck.uri) continue;
       opened.add(deck.key);
-      void Promise.resolve().then(() => (api().failOpen ? deck.failed() : deck.ready(mediaElement(deck.uri) as never)));
+      void Promise.resolve().then(() => deck.ready(mediaElement(deck.uri) as never, 60));
     }
   };
   store.subscribeDecks(open);

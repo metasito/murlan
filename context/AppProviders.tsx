@@ -10,6 +10,7 @@ import { SocketProvider } from "@/context/SocketContext";
 import { SettingsProvider } from "@/context/SettingsContext";
 import { NotificationProvider } from "@/context/NotificationContext";
 import { OrientationProvider, TurnedInsets } from "@/lib/device/orientation";
+import { MusicHost } from "@/lib/device/musicHost";
 
 function AccountNotifications({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
@@ -45,6 +46,8 @@ export function AppProviders({ children, random }: { children: React.ReactNode; 
           </ErrorBoundary>
           </TurnedInsets>
         </SafeAreaProvider>
+        {/* Outside the ErrorBoundary: a crash screen must not unmount the loop that is playing. */}
+        <MusicHost />
       </QueryClientProvider>
     </SettingsProvider>
   );
