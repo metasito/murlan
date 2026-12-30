@@ -2,7 +2,7 @@
  * Where a head's CI stands, in a few lines, for a pull request, branch or commit.
  * Exit 0: all green. 1: something failed. 2: unreadable or misused. 3: not answered yet, run it again.
  */
-import { writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { failingTestIds, markFromAnnotations } from "../tools/ci/ciVerdict.ts";
@@ -100,7 +100,7 @@ function describeFailures(/** @type {Check[]} */ failed) {
     const why = r.timedOut ? " (ran past its timeout)" : r.runnerShutDown ? " (GitHub shut its runner down, not the diff)" : "";
     try {
       const log = cleanLog(ghTimed(["api", `repos/${REPO}/actions/jobs/${r.id}/logs`]));
-      const file = path.join(tmpdir(), `murlan-ci-${r.id}.log`);
+      const file = path.join(mkdtempSync(path.join(tmpdir(), "murlan-ci-")), `${r.id}.log`);
       writeFileSync(file, log);
       const found = failuresIn(log);
       const more = found.length > MAX_TESTS ? [`  +${found.length - MAX_TESTS} more in the log`] : [];
