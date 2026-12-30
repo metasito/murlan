@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { AppState } from "react-native";
 import { Audio, AudioContext, AudioManager, decodeAudioData, useAudioTagContext, type AudioBuffer, type AudioBufferSourceNode, type GainNode } from "react-native-audio-api";
 import session from "@/modules/murlan-audio-session";
@@ -136,6 +137,13 @@ function cancelPending(): void {
   pending = null;
 }
 
+/** A child of the tag, which alone can read the length it loaded. */
+function LengthProbe({ report }: { report(seconds: number): void }): null {
+  const { duration } = useAudioTagContext();
+  useEffect(() => report(duration), [duration, report]);
+  return null;
+}
+
 function dropDecks(): void {
   deck = null;
   retired = [];
@@ -150,7 +158,7 @@ function open(g: Graph, track: TrackId, fadeS: number): void {
   mountDeck({
     key,
     Tag: Audio,
-    useTag: useAudioTagContext,
+    Probe: LengthProbe,
     uri: trackUris.get(track)!,
     context: g.ctx,
     // A file the library could not open still loads, as one of no length.
