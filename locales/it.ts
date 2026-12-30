@@ -557,11 +557,9 @@ export const it: Record<keyof typeof en, string> = {
   // ----------------------------------------------------- gameSettingsSheet.*
   "gameSettingsSheet.title": "Impostazioni",
   "gameSettingsSheet.focusMode": "Senza distrazioni",
-  "gameSettingsSheet.focusModeA11yHint": "Nascondi nomi, numeri ed etichette; restano le carte e l'anello del turno",
+  "gameSettingsSheet.focusModeA11yHint": "Nascondi nomi, numeri, etichette e le frasi degli altri; restano le carte e l'anello del turno",
   "gameSettingsSheet.playOnLeft": "Gioca a sinistra",
   "gameSettingsSheet.playOnLeftA11yHint": "Scambia PASSA e GIOCA in modo che GIOCA sia sotto il pollice sinistro",
-  "gameSettingsSheet.hidePhrases": "Nascondi le frasi",
-  "gameSettingsSheet.hidePhrasesA11yHint": "Le frasi e le reazioni degli altri restano nascoste fino alla fine della partita",
   "gameSettingsSheet.exit": "Lascia la partita",
 
   // ------------------------------------------------------------- offlineGame.*

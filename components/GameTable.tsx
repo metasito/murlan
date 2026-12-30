@@ -334,8 +334,6 @@ export interface GameTableProps {
   railExtra?: (knob: KnobSize, tray: RailTray) => React.ReactNode;
   /** The turn clock is the player's own to set, off included: the settings sheet offers it. */
   ownClock?: boolean;
-  /** A row the settings sheet shows at this table only, given the sheet's scale. */
-  sheetExtra?: (scale: number) => React.ReactNode;
   /** The other people at the table: a press on their seat opens what can be done about them (online only). */
   people?: { players: readonly TablePerson[]; onOpen: (player: TablePerson) => void };
   /** Transient strips under the top bar (the replay's transport). */
@@ -416,7 +414,6 @@ export function GameTable({
   exchangeAnnouncement,
   disconnectedSeats = NO_DISCONNECTS,
   railExtra,
-  sheetExtra,
   people,
   ownClock = false,
   banners,
@@ -1556,12 +1553,7 @@ export function GameTable({
           bottomPad={frame.bottomPad + CLEAR.edge}
           room={W - frame.rail - frame.tableRight}
           scale={keyScale(scale)}
-          extra={
-            <>
-              {endMatchVote && <EndMatchVote {...endMatchVote} scale={keyScale(scale)} onPress={() => { closeSettings(); endMatchVote.onPress(); }} />}
-              {sheetExtra?.(keyScale(scale))}
-            </>
-          }
+          extra={endMatchVote && <EndMatchVote {...endMatchVote} scale={keyScale(scale)} onPress={() => { closeSettings(); endMatchVote.onPress(); }} />}
           clock={ownClock}
           onClose={closeSettings}
           onExit={() => {

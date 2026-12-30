@@ -19,7 +19,7 @@ import { Colors, Enamel, Font, FontSize, IconSize, Layer, Radius, Scrim, Spacing
 import { LanguageTrack } from "@/components/LanguageTrack";
 import { SheetIn } from "@/components/sheetMotion";
 import { Named, SwitchKey, TRACK_H, Volume } from "@/components/SettingsParts";
-import { SettingsColumns, useSound } from "@/components/SettingsRows";
+import { SettingsGrid, useSound } from "@/components/SettingsRows";
 import { SlabKey } from "@/components/parts/Slab";
 import { TurnClockTrack } from "@/components/TurnClockRow";
 import { useMoreBelow } from "@/components/useMoreBelow";
@@ -74,10 +74,12 @@ function SheetHolds({ onClose }: { onClose: () => void }) {
 /** A key's lower edge and shadow, which the list would cut at its own sides. */
 const SIDE_AIR = 6;
 
-/** A switch of the sheet, at least as tall as a touch. */
+/** What a switch and the language stand at, side by side: at least a touch. */
+const controlHeight = (scale: number) => Math.max(TRACK_H * scale, physicalTouchTarget(scale));
+
 export function SheetSwitch({ scale, icon, ...choice }: Omit<ComponentProps<typeof SwitchKey>, "k"> & { scale: number }) {
   return (
-    <View style={{ minHeight: physicalTouchTarget(scale) }}>
+    <View style={{ height: controlHeight(scale) }}>
       <SwitchKey {...choice} icon={icon} k={scale} />
     </View>
   );
@@ -112,24 +114,22 @@ export function GameSettingsSheet({
   const target = physicalTouchTarget(scale);
   const exitSize = tableFontSize(FontSize.md, scale);
   const rows = (
-    <SettingsColumns least={COLUMN_W * scale} gap={Spacing.lg * scale}>
-      <>
+    <>
+      {extra}
+      <SettingsGrid least={COLUMN_W * scale} gap={Spacing.cosy * scale}>
         <Volume icon={sounds.value === 0 ? "volume-mute-outline" : "volume-high-outline"} {...sounds} k={scale} />
         <Volume icon="musical-notes-outline" {...music} k={scale} />
         {vibration && <SheetSwitch icon="phone-portrait-outline" {...vibration} scale={scale} />}
-        <LanguageTrack k={scale} height={Math.max(TRACK_H * scale, target)} ask={false} />
-      </>
-      <>
+        <SheetSwitch icon="hand-left-outline" label={t("gameSettingsSheet.playOnLeft")} a11yHint={t("gameSettingsSheet.playOnLeftA11yHint")} on={playOnLeft} onChange={setPlayOnLeft} scale={scale} />
+        <SheetSwitch icon="eye-outline" label={t("gameSettingsSheet.focusMode")} a11yHint={t("gameSettingsSheet.focusModeA11yHint")} on={focusMode} onChange={setFocusMode} scale={scale} />
         {clock && (
           <Named label={t("settings.turnClock")} k={scale}>
             <TurnClockTrack k={scale} height={CLOCK_H * scale} />
           </Named>
         )}
-        {extra}
-        <SheetSwitch icon="hand-left-outline" label={t("gameSettingsSheet.playOnLeft")} a11yHint={t("gameSettingsSheet.playOnLeftA11yHint")} on={playOnLeft} onChange={setPlayOnLeft} scale={scale} />
-        <SheetSwitch icon="eye-outline" label={t("gameSettingsSheet.focusMode")} a11yHint={t("gameSettingsSheet.focusModeA11yHint")} on={focusMode} onChange={setFocusMode} scale={scale} />
-      </>
-    </SettingsColumns>
+        <LanguageTrack k={scale} height={controlHeight(scale)} ask={false} />
+      </SettingsGrid>
+    </>
   );
 
   return (
@@ -194,7 +194,7 @@ export function GameSettingsSheet({
               <ScrollView
                 testID="settings-rows"
                 style={sheetStyles.rows}
-                contentContainerStyle={{ paddingHorizontal: SIDE_AIR * scale, paddingBottom: SIDE_AIR * scale }}
+                contentContainerStyle={{ gap: Spacing.cosy * scale, paddingHorizontal: SIDE_AIR * scale, paddingBottom: SIDE_AIR * scale }}
                 showsVerticalScrollIndicator={false}
                 {...scroller}
               >

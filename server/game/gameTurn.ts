@@ -308,7 +308,7 @@ export async function vacateSeat(
     }
 
     // Recorded rather than discarded, or leaving would be a way out of a lost round: concedeRound
-    // places every seat still holding cards behind the winner, the walkout last. Nobody wins when the
+    // places every seat still holding cards behind the winner, the walkout last. No walkout is told when the
     // departing seat was the only human — the remaining bots then place among themselves, and
     // isContestedTable drops every write for such a table anyway.
     const out = [...game.gameState.finishingOrder];
@@ -318,7 +318,7 @@ export async function vacateSeat(
     serveState(rt, game);
     // Sets rooms.status = "finished" and writes the row itself; the write is
     // awaited so the disposal below deletes a row that already exists.
-    await handleRoundOver(rt, roomId, game, winners.length > 0 ? { out, winners } : undefined);
+    await handleRoundOver(rt, roomId, game, remaining > 0 ? { out, winners } : undefined);
     disposeGame(rt, roomId);
     return;
   }

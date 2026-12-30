@@ -54,7 +54,7 @@ export function seatTotal(
 /**
  * The seats that win a match somebody has just walked out of, the one named first ahead of a partner: the most points held
  * so far, the cards of whoever is already out of the round in play among them. Only a seat a person still sits
- * at wins. Level points go to who went out first, then to who holds fewer cards.
+ * at wins. Level points go to who went out first, then to who holds fewer cards. Nobody wins a match nobody has scored in.
  */
 export function walkoutWinners(
   table: Parameters<typeof scoreLines>[0] & { players: readonly Player[] },
@@ -67,6 +67,7 @@ export function walkoutWinners(
     const place = out.indexOf(p.id);
     return seatTotal(cumulativeScores, playerMap, vacatedSeats, seat) + (place < 0 ? 0 : placementPoints(place, players.length));
   });
+  if (held.every((p) => p === 0)) return [];
   const sideOf = (seat: number) => (gameMode === "teams" ? players[seat]?.team : undefined) ?? seat;
   const points = (seat: number) => held.reduce((sum, p, other) => (sideOf(other) === sideOf(seat) ? sum + p : sum), 0);
   const placed = (seat: number) => players[seat]?.finishPosition ?? Infinity;
@@ -298,7 +299,7 @@ export interface ResolveRoundEndInput {
   walkout?: Walkout;
 }
 
-/** A round cut short by a walkout: only those already `out` of it score, and the match is over, won by `winners`. */
+/** A round cut short by a walkout: only those already `out` of it score, and the match is over, won by `winners`, or by nobody before the first point. */
 export interface Walkout {
   out: string[];
   winners: number[];

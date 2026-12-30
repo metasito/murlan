@@ -551,7 +551,7 @@ describe("vacateSeat", () => {
       const { rt, events } = setup();
       const state = afterOpening(dealt([0, 1, 2, 3]));
       const players = state.players.map((p, i) => (i === 1 ? { ...p, hand: p.hand.slice(0, 2) } : p));
-      table({ roundsPlayed: 0 }, { players });
+      table({ cumulativeScores: { ana: 4, ben: 4, cai: 4, dee: 4 } }, { players });
       await vacateSeat(rt, ROOM, "dee", LEFT);
       assert.deepEqual(told(events).matchWinnerIds, ["player_1"]);
     });

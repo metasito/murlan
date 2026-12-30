@@ -564,11 +564,9 @@ export const en = {
   // ----------------------------------------------------- gameSettingsSheet.*
   "gameSettingsSheet.title": "Settings",
   "gameSettingsSheet.focusMode": "Focus mode",
-  "gameSettingsSheet.focusModeA11yHint": "Hide names, counts and chips; keep the cards and the seat ring",
+  "gameSettingsSheet.focusModeA11yHint": "Hide names, counts, chips and what the others say; keep the cards and the seat ring",
   "gameSettingsSheet.playOnLeft": "Play on the left",
   "gameSettingsSheet.playOnLeftA11yHint": "Swap PASS and PLAY so PLAY falls under your left thumb",
-  "gameSettingsSheet.hidePhrases": "Hide phrases",
-  "gameSettingsSheet.hidePhrasesA11yHint": "The phrases and reactions of the others stay hidden until the match ends",
   "gameSettingsSheet.exit": "Leave the match",
 
   // ------------------------------------------------------------- offlineGame.*

@@ -41,11 +41,16 @@ describe("a match everybody left with no round yet decided is voided, not scored
     assert.equal(activeGames.has(ROOM), false);
   });
 
-  test("a walkout that leaves somebody there is their win, whatever has been played", async () => {
+  test("a walkout before anybody has a point has no winner, and is still recorded against the leaver", async () => {
     const over = await bobLeaves({ roundsPlayed: 0 });
     assert.equal(over.voided, false);
     assert.equal(over.matchOver, true);
-    assert.deepEqual(over.matchWinnerIds, ["p0"]);
+    assert.deepEqual(over.matchWinnerIds, []);
     assert.equal(over.recorded, true);
+  });
+
+  test("once somebody has a point, whoever stays wins, even with none of their own", async () => {
+    const over = await bobLeaves({ roundsPlayed: 1, cumulativeScores: { alice: 0, bob: 1 } });
+    assert.deepEqual(over.matchWinnerIds, ["p0"]);
   });
 });

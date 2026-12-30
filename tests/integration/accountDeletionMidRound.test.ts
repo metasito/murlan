@@ -56,9 +56,9 @@ describe(
         assert.equal(deleted.status, 200, "the delete itself must still answer 200");
         await socketClosed;
 
-        const { matchOver, matchWinnerIds, scores } = await over;
+        const { matchOver, matchWinnerIds } = await over;
         assert.equal(matchOver, true);
-        assert.deepEqual(matchWinnerIds.map((id) => [alice, bob].some((c) => scores.find((s) => s.engineId === id)?.userId === c.user.id)), [true]);
+        assert.deepEqual(matchWinnerIds, [], "nobody had a point");
         const me = await fetch(`${server.url}/api/auth/me`, { headers: { cookie: leaver.cookie } });
         assert.equal(me.status, 401, "the deleted account's cookie must sign nobody in");
 

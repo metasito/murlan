@@ -479,7 +479,7 @@ match with a departed seat — because a scoreboard that silently fails to add u
 11. **A match everybody abandoned before a single point is scored is voided and rated for nobody.**
     **If a player leaves by choice, or a vacated seat leaves one human at the table,** the match
     ends (#2459): the round in progress is conceded (`concedeRound`) to whoever still seated has
-    the most points (`walkoutWinners`, `server/game/onlineGameLogic.ts`), who wins the match; the other
+    the most points (`walkoutWinners`, `server/game/onlineGameLogic.ts`), who wins the match, or to nobody's win while nobody has a point; the other
     seats still holding cards are placed behind them, fewest cards first, and the round end
     then moves every abandoned seat to the very back, so the walkout finishes last. The round
     is scored as a normal round end and the table is disposed. On the ladder those who stayed exchange

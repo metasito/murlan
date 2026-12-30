@@ -566,11 +566,9 @@ export const sq: Record<keyof typeof en, string> = {
   // ----------------------------------------------------- gameSettingsSheet.*
   "gameSettingsSheet.title": "Cilësimet",
   "gameSettingsSheet.focusMode": "Pa shpërqendrime",
-  "gameSettingsSheet.focusModeA11yHint": "Fshih emrat, numrat dhe etiketat; mbeten letrat dhe unaza e radhës",
+  "gameSettingsSheet.focusModeA11yHint": "Fshih emrat, numrat, etiketat dhe frazat e të tjerëve; mbeten letrat dhe unaza e radhës",
   "gameSettingsSheet.playOnLeft": "Luaj majtas",
   "gameSettingsSheet.playOnLeftA11yHint": "Këmbe PAS dhe LUAJ që LUAJ të bjerë nën gishtin e madh të majtë",
-  "gameSettingsSheet.hidePhrases": "Fshih frazat",
-  "gameSettingsSheet.hidePhrasesA11yHint": "Frazat dhe reagimet e të tjerëve mbeten të fshehura deri në fund të ndeshjes",
   "gameSettingsSheet.exit": "Largohu nga ndeshja",
 
   // ------------------------------------------------------------- offlineGame.*

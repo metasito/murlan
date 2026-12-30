@@ -179,16 +179,17 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
         movesNothing("pals", "room:quickmatch", { friends: true }));
 
       // The cheapest exploit there once was: watch your hand, and when it is clearly lost, close the tab.
-      test("somebody drops out of before a point is scored is the other's win, and moves both", async () => {
+      test("somebody drops out of before a point is scored is nobody's win, and still costs them", async () => {
         const [quitter, survivor] = await makeClients(server, ["quit_qara", "quit_sten"]);
         try {
+          const both = [quitter.user.id, survivor.user.id];
+          await server.query("INSERT INTO user_stats (user_id, current_streak, best_streak) SELECT unnest($1::uuid[]), 3, 3", [both]);
           await setUpRoom([quitter, survivor], 2, "free_for_all", "room:quickmatch");
           await startGame([quitter, survivor]);
           const over = waitFor(survivor.socket, "game:round_over");
           quitter.socket.disconnect();
-          const { voided, matchOver, matchWinnerIds, scores } = await over;
-          const won = scores.find((s) => s.userId === survivor.user.id)!;
-          assert.deepEqual({ voided, matchOver, matchWinnerIds }, { voided: false, matchOver: true, matchWinnerIds: [won.engineId] });
+          const { voided, matchOver, matchWinnerIds } = await over;
+          assert.deepEqual({ voided, matchOver, matchWinnerIds }, { voided: false, matchOver: true, matchWinnerIds: [] });
 
           const ratings = await eventually(async () => {
             const rows = await server.query<{ user_id: string; rating: number }>(
@@ -200,6 +201,12 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
           assert.ok(ratings.get(quitter.user.id)! < START_RATING && ratings.get(survivor.user.id)! > START_RATING);
           const medals = await server.query("SELECT 1 FROM user_achievements WHERE user_id = ANY($1)", [[quitter.user.id, survivor.user.id]]);
           assert.deepEqual(medals, [], "a round nobody played out earns no medal");
+          const stats = await server.query("SELECT rounds_won, matches_won, current_streak FROM user_stats WHERE user_id = ANY($1) ORDER BY current_streak", [both]);
+          assert.deepEqual(
+            stats,
+            [{ rounds_won: 0, matches_won: 0, current_streak: 0 }, { rounds_won: 0, matches_won: 0, current_streak: 3 }],
+            "nor a win; the streak of whoever stayed stands"
+          );
         } finally {
           for (const c of [quitter, survivor]) c.socket.close();
         }

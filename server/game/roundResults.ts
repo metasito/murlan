@@ -90,6 +90,10 @@ export async function commitRoundResults(
 
       let unlocked: UnlockedAchievements = {};
       if (seated.length > 0) {
+        // First of a round somebody else cut short won nothing, and lost nothing either: a streak stands.
+        const wonRound = (r: (typeof seated)[number]) => (r.placement === 1 && !r.cutShort ? 1 : 0);
+        const held = seated.filter((r) => r.cutShort && !r.abandoned).map((r) => r.userId);
+        const streakStands = held.length > 0 ? inArray(userStats.userId, held) : sql`false`;
         // The inserted row is this round alone; the update folds it into the stored one.
         await tx
           .insert(userStats)
@@ -97,10 +101,10 @@ export async function commitRoundResults(
             seated.map((r) => ({
               userId: r.userId,
               roundsPlayed: 1,
-              roundsWon: r.placement === 1 ? 1 : 0,
+              roundsWon: wonRound(r),
               matchesWon: r.matchWon ? 1 : 0,
-              currentStreak: r.placement === 1 ? 1 : 0,
-              bestStreak: r.placement === 1 ? 1 : 0,
+              currentStreak: wonRound(r),
+              bestStreak: wonRound(r),
               bombsPlayed: r.playedBomb ? 1 : 0,
             }))
           )
@@ -110,7 +114,7 @@ export async function commitRoundResults(
               roundsPlayed: sql`${userStats.roundsPlayed} + 1`,
               roundsWon: sql`${userStats.roundsWon} + excluded.rounds_won`,
               matchesWon: sql`${userStats.matchesWon} + excluded.matches_won`,
-              currentStreak: sql`case when excluded.rounds_won = 1 then ${userStats.currentStreak} + 1 else 0 end`,
+              currentStreak: sql`case when excluded.rounds_won = 1 then ${userStats.currentStreak} + 1 when ${streakStands} then ${userStats.currentStreak} else 0 end`,
               bestStreak: sql`case when excluded.rounds_won = 1
                 then greatest(${userStats.bestStreak}, ${userStats.currentStreak} + 1)
                 else ${userStats.bestStreak} end`,

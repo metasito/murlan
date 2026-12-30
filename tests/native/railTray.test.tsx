@@ -235,6 +235,29 @@ describe('a player this one has blocked', () => {
   });
 });
 
+it('focus mode keeps what the others say off the table, until it is turned off', async () => {
+  const says = () => view.socket().deliver('game:phrase', { phrase: 'hello', ...CARL });
+  const bubble = () => screen.queryByTestId('phrase-from-1', hidden);
+  await mount();
+  await pressMenuKnob();
+  const focus = () => fireEvent.press(screen.getByTestId(`settings-row-${locale['gameSettingsSheet.focusMode']}`));
+  await focus();
+  await says();
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  expect(bubble()).toBeNull();
+  await focus();
+  await says();
+  await waitFor(() => expect(bubble()).toBeTruthy());
+});
+
+it('a match somebody leaves before anybody has a point stops with no result', async () => {
+  await mount();
+  const over: GameState = { ...table, roundOver: true, finishingOrder: ['player_0', 'player_1'] };
+  await view.socket().deliver('game:state', wire(over, 0), () => {});
+  await view.socket().deliver('game:round_over', roundOver(over, { player_0: 0, player_1: 0 }, { roundsPlayed: 1, matchOver: true, matchWinnerIds: [] }));
+  expect(screen.getByTestId('match-stopped', hidden)).toBeTruthy();
+});
+
 describe('the people whose seats can be pressed', () => {
   const four: GameState = {
     ...table,
