@@ -83,7 +83,8 @@ No run state is stored: `node tools/loop/loop-status.mjs` derives it from git an
 
 `PHASE B`
 
-1. `loop-scope` maps the change; its prompt is the output of
+1. A `size:XS` or `size:S` ticket is scoped by you, with a few searches: no agent. For any other,
+   `loop-scope` maps the change; its prompt is the output of
    `node tools/loop/brief.mjs scope <n> .worktrees/agent-<n>`.
 2. No file is off limits, and no file count is: the review decides what lands, and reads a diff
    that reaches a `CLAUDE.md` invariant harder. If the report names the schema, socket protocol, deploy runtime
@@ -137,8 +138,7 @@ then leave through **Leaving C**.
 - **Fix the root cause across every caller.** A diff that describes code is traced here, not in
   phase D (rule 20).
 - **A defect in the lines this diff changes is fixed here** (outside a HOLD round): add a
-  Definition-of-done box, name it in the PR body. A defect in your own tools, checks or worktree
-  is rule 34's. Anything else is not built here. A security, data-loss or player-visible defect gets
+  Definition-of-done box, name it in the PR body. Anything else is rule 34's. A security, data-loss or player-visible defect gets
   its own issue for the owner, never `ready-for-agent`:
   `node tools/loop/tracker.mjs create --title "<what>" --body-file <file> --label ready-for-human`. Anything smaller is
   one comment on the open issue labelled `noticed` (create it with that label if none is open).
@@ -151,14 +151,14 @@ then leave through **Leaving C**.
 
 `git rev-list --count origin/main..HEAD` must be non-zero. Then:
 
-1. **The completeness check, once per ticket**: skipped when a `DOD-CHECK` follows the issue's
+1. **The completeness check, once per ticket**: skipped for `size:XS` and `size:S`, and when a `DOD-CHECK` follows the issue's
    newest `Claimed by` comment (a HOLD or CI round). `loop-completeness`, its prompt the output of:
    ```sh
    node tools/loop/brief.mjs completeness <n> .worktrees/agent-<n>
    ```
    Build what it reports partial or missing, failing test first; post what you leave as
    `FIX-NOTES <sha>` under `Completeness left:`. Where wrong, check the code, not memory.
-2. Then run `ui-review` if a player can see the change (rule 55), commit the last slice, and run `npm run agent:check`.
+2. Then look at what a player will see (rule 55), commit the last slice, and run `npm run agent:check`.
 3. Write the Definition of done ticked against this head to `.loop-logs/dod-<n>.md`, first line
    `DOD-CHECK <sha>` (`git rev-parse --short HEAD`), then every box:
    `- [x] <box> — <path>:<line> · <test path>:<line> · red: <its failure line before the fix>`.

@@ -1,24 +1,23 @@
 /**
  * Which jobs a change runs, for ci.yml's scope job: `node tools/ci/scope.mjs <base>` prints a
- * `jobs=` line (scopeOf.mjs's JOBS, as JSON) and a `native=` line for `$GITHUB_OUTPUT`; with no
- * base it runs everything, and `--none` runs nothing. `native=` is false too once this pull request
- * passed both compiles on the same native inputs (tools/ci/scopeProven.mjs). It runs before any `npm ci`, so it imports
+ * `jobs=` line (scopeOf.mjs's JOBS, as JSON) for `$GITHUB_OUTPUT`; with no base it runs everything,
+ * and `--browser-only` after the base keeps the browser suite alone. `--native <base>` prints
+ * native.yml's `native=` line instead. It runs before any `npm ci`, so it imports
  * only `node:` modules and repository files that do the same. The decision itself is
  * tools/ci/scopeOf.mjs's.
  */
 import { readFileSync } from "node:fs";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
-import { changedFiles, gh, git } from "../loop/cli.mjs";
+import { changedFiles, git } from "../loop/cli.mjs";
 import { needsNative, patchReader } from "./nativeScope.mjs";
 import { jobsOf, scopeOf } from "./scopeOf.mjs";
-import { provenHead } from "./scopeProven.mjs";
 
 export { ASSERTED_PROSE, HARNESS, JOBS, jobsOf, PROSE, QUEUE_LOOP_TESTS, scopeOf } from "./scopeOf.mjs";
 
 /** From `base` itself, not the merge base: a push's `before` is the commit it replaced. */
 export const SCOPE_CHANGES = Object.freeze({ range: "..", worktree: false, untracked: false });
 
-const EVERYTHING = { app: true, harness: true, scans: true, native: true };
+const EVERYTHING = { app: true, served: true, screens: true, harness: true, scans: true, native: true };
 
 /** @param {string} base */
 export function scopeAt(base, at = git()) {
@@ -34,29 +33,16 @@ export function scopeAt(base, at = git()) {
   }
 }
 
-/**
- * Whether the pull request this run is for already passed both device compiles on these native inputs.
- * @param {Record<string, string | undefined>} env
- */
-export function compilesProven(env, at = git(), hub = gh) {
-  if (env.GITHUB_EVENT_NAME !== "pull_request") return false;
-  try {
-    const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH ?? "", "utf8"));
-    const proven = provenHead(event.pull_request, event.repository.full_name, at, hub);
-    process.stderr.write(proven ? `Both device compiles passed at ${proven}, and nothing native differs since — not repeating them.\n` : "No earlier head of this pull request proves the device compiles.\n");
-    return proven !== null;
-  } catch (err) {
-    process.stderr.write(`Whether the device compiles are proven is unknown — compiling: ${err?.message ?? err}\n`);
-    return false;
-  }
+/** @param {string[]} argv @returns {string} the `$GITHUB_OUTPUT` line */
+export function output(argv, at = git()) {
+  const native = argv[0] === "--native";
+  const base = argv[native ? 1 : 0];
+  // No base is a dispatch or the schedule, and each asks for everything.
+  const scope = base ? scopeAt(base, at) : EVERYTHING;
+  if (native) return `native=${scope.native}`;
+  const jobs = jobsOf(scope);
+  if (argv.includes("--browser-only")) for (const job of Object.keys(jobs)) if (job !== "browser") jobs[job] = false;
+  return `jobs=${JSON.stringify(jobs)}`;
 }
 
-/** @param {string | undefined} arg @returns {string[]} the `$GITHUB_OUTPUT` lines */
-export function outputs(arg, at = git(), proven = () => compilesProven(process.env, at)) {
-  // A run with no base is a dispatch or the schedule, and each asks for the device builds itself.
-  const { native, ...scope } =
-    arg === "--none" ? { app: false, harness: false, scans: false, native: false } : arg ? scopeAt(arg, at) : { ...EVERYTHING, native: false };
-  return [`jobs=${JSON.stringify(jobsOf(scope))}`, `native=${native && !proven()}`];
-}
-
-if (isInvokedDirectly(process.argv[1], import.meta.url)) for (const line of outputs(process.argv[2])) console.log(line);
+if (isInvokedDirectly(process.argv[1], import.meta.url)) console.log(output(process.argv.slice(2)));

@@ -51,12 +51,11 @@ export const WINDOW = 10;
 /** How many of main's newest runs are searched for one that says something: a day of merges, each skipping its suite. */
 export const RUNS_BACK = 40;
 
-/** ci.yml's jobs that a run may skip while its suite ran: the device compiles are weekly. */
-export const DEVICE_JOBS = ["Android compiles", "iOS compiles"];
-
-/** A merge whose pull request already passed that tree skips its suite and still concludes success: evidence of nothing. */
-const ranTheSuite = (jobs: JobRow[]) =>
-  jobs.some((j) => j.conclusion !== "skipped") && !jobs.some((j) => j.conclusion === "skipped" && !DEVICE_JOBS.includes(j.name));
+/**
+ * The browser suite runs on every push to main but a docs-only one, whose green is evidence of nothing.
+ * The other jobs may skip beside it: the merged pull request passed them on the same tree.
+ */
+const ranTheSuite = (jobs: JobRow[]) => jobs.some((j) => j.name.startsWith("Browser tests") && j.conclusion !== "skipped");
 
 /** Whether a completed run answers for main at all, green or red. */
 function speaks(run: MainRun, jobs: JobRow[]): boolean {
@@ -153,25 +152,12 @@ function newestRun(t: Tracker): Reading {
 function readMain(t: Tracker): Reading {
   const runs: MainRun[] = t.ciRuns({ branch: "main", limit: RUNS_BACK });
   let newest: Reading | undefined;
-  for (const [i, run] of runs.entries()) {
+  for (const run of runs) {
     const reading = { run, jobs: run.status === "completed" ? jobRows(t, run.databaseId) : [] };
-    if (speaks(run, reading.jobs)) return run.conclusion === "success" ? (redDevice(t, reading.jobs, runs.slice(i + 1)) ?? reading) : reading;
+    if (speaks(run, reading.jobs)) return reading;
     newest ??= reading;
   }
   return newest ?? { jobs: [] };
-}
-
-/** The older run in which a device compile the green run skipped last ran, when it failed there. */
-function redDevice(t: Tracker, green: JobRow[], older: MainRun[]): Reading | undefined {
-  let skipped = green.filter((j) => DEVICE_JOBS.includes(j.name) && j.conclusion === "skipped").map((j) => j.name);
-  for (const run of older.filter((r) => r.event === "schedule" && r.status === "completed")) {
-    if (skipped.length === 0) return undefined;
-    const ran = jobRows(t, run.databaseId).filter((j) => skipped.includes(j.name) && (j.conclusion === "success" || j.conclusion === "failure" || j.timedOut));
-    const red = ran.filter((j) => j.conclusion !== "success");
-    if (red.length > 0 && speaks(run, red)) return { run, jobs: red };
-    skipped = skipped.filter((name) => !ran.some((j) => j.name === name));
-  }
-  return undefined;
 }
 
 /**

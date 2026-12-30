@@ -58,18 +58,18 @@ holds both to it). Reproducing locally needs the same pin: `export MAESTRO_VERSI
 `curl -Ls https://get.maestro.mobile.dev | bash` — read from the installer's own environment, so
 it must be exported above the pipe.
 
-CI compiles the Android and iOS projects on a pull request that changes `package.json`'s
-`dependencies`, the app config, or a patch whose own diff touches native sources
-(`tools/ci/nativeScope.mjs`), and weekly. A later push to that pull request skips them while nothing
-native differs from the last head both passed on (`tools/ci/scopeProven.mjs`); the scope job's log
-names that head. When a ticket asks for a native build otherwise, request one: `gh workflow run ci.yml --ref agent/<n>-<slug> -f
-native=true`, then wait on it with `await-run.mjs`.
+`native.yml` compiles the Android and iOS projects after a merge to main that changes
+`package.json`'s `dependencies`, the app config, or a patch whose own diff touches native sources
+(`tools/ci/nativeScope.mjs`), and weekly; a red one files an issue. No pull request waits for it.
+Before merging a change likely to break a native build (an Expo or React Native upgrade, a native
+patch), request one: `gh workflow run native.yml --ref <branch>`, then wait on it with
+`await-run.mjs`.
 
 One `ios.yml` shard also runs `.maestro/felt-opaque.yaml`: it photographs the table as it appears and
 settled, both after the landscape lock resized it, and uploads them as `felt-ios`.
 `tools/ci/edgePixels.mjs` fails the settled one where the rotated cards' edges against the cloth are a
 staircase rather than anti-aliased. Nothing reads them for a felt layer showing black (ADR-0025).
-`ci.yml`'s `ios-build` fails when `patches/@shopify+react-native-skia+2.14.0.patch` did not apply.
+`native.yml`'s `ios-build` fails when `patches/@shopify+react-native-skia+2.14.0.patch` did not apply.
 
 A device job proves the flows still run and the app renders *something* — it does not replace
 looking at the device (rule 36); a green Chromium run closed #602 while the owner still saw the

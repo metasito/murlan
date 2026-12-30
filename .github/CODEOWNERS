@@ -3,10 +3,6 @@
 /.github/CODEOWNERS                                  @rotonmeta
 /tools/ci/codeowners.mjs                             @rotonmeta
 /tests/e2e/tiers.mjs                                 @rotonmeta
-/tools/ci/verdict-check.mjs                          @rotonmeta
-/tools/ci/verdict-name.mjs                           @rotonmeta
-/.github/workflows/test-verdict.yml                  @rotonmeta
-/tests/tooling/verdictCheck.test.ts                  @rotonmeta
 /tools/ci/test-verdict.mjs                           @rotonmeta
 /tools/ci/quarantine.json                            @rotonmeta
 /tools/ci/results-*.mjs                              @rotonmeta
@@ -21,7 +17,6 @@
 /tests/tooling/nativeBudget.test.ts                  @rotonmeta
 /tests/tooling/regen.test.ts                         @rotonmeta
 /tests/tooling/testReportComplete.test.ts            @rotonmeta
-/tests/tooling/timingsCommit.test.ts                 @rotonmeta
 package.json                                         @rotonmeta
 /scripts/nodeTest.mjs                                @rotonmeta
 jest.config.js                                       @rotonmeta

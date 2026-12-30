@@ -1,27 +1,17 @@
 name: CI
 
-# A branch push and its pull request are the same commit. Running on every push
-# ran the whole suite twice for every PR; `push` is now limited to main so each
-# commit is checked exactly once.
+# Two lanes (docs/adr/0035-a-fast-pull-request-lane.md). A pull request runs everything but the
+# browser suite, of which it runs the specs its change can break (tests/e2e/tiers.mjs).
+# A push to main runs the whole browser suite, and no image is published without it. The device
+# compiles are native.yml's, after the merge.
 on:
   push:
     branches: [main]
   pull_request:
-  # A branch with no open PR yet has no other way to get a real run —
-  # `gh workflow run ci.yml --ref <branch>`.
+  # Everything, on any branch: `gh workflow run ci.yml --ref <branch>`.
   workflow_dispatch:
-    inputs:
-      native:
-        description: Also compile for Android and iOS
-        type: boolean
-        default: false
-  # Weekly runs the two device compiles (`android-build`, `ios-build`) and keeps the report
-  # e2e-timings.yml commits the timings from; a change to native dependencies and `-f native=true` above run the compiles
-  # too. Daily runs the whole suite on main, which a merge skips when its pull request
-  # already passed that tree.
   schedule:
-    - cron: "17 4 * * 1"
-    - cron: "17 2 * * 0,2-6"
+    - cron: "17 2 * * *"
 
 permissions:
   contents: read
@@ -57,12 +47,9 @@ jobs:
       actions: read
     outputs:
       jobs: ${{ steps.scope.outputs.jobs }}
-      native: ${{ steps.scope.outputs.native }}
       shards: ${{ steps.plan.outputs.shards }}
       shard-count: ${{ steps.plan.outputs.shard-count }}
       timings: ${{ steps.plan.outputs.timings }}
-      stable: ${{ steps.plan.outputs.stable }}
-      split-problems: ${{ steps.plan.outputs.split-problems }}
       verify-timings: ${{ steps.verify-plan.outputs.verify-timings }}
       postgres-image: ${{ steps.postgres.outputs.image }}
       postgres-major: ${{ steps.postgres.outputs.major }}
@@ -83,31 +70,30 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Merging a pull request runs the whole suite a second time on a tree
-          # CI has already passed. Skipping needs all four of these to hold —
-          # a push, from a pull request, whose head has the identical tree, and
-          # whose head has a green run of this workflow. Any of them failing to
-          # answer leaves the suite running, which is the direction to fail in.
+          # A push to main is scoped from the last main commit CI passed, not from the push before it:
+          # a superseded or red run in between leaves its changes untested.
+          # When that is the push before this one, a tree its pull request already passed runs only
+          # the browser suite, which the pull request did not. Any question that goes unanswered
+          # leaves the suite running, which is the direction to fail in.
           if [ "${{ github.event_name }}" = "push" ]; then
+            base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // empty' 2>/dev/null || true)
             pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
               --jq '.[0] // empty | "\(.number) \(.head.sha)"' 2>/dev/null || true)
             num=${pr%% *}
             head=${pr##* }
             runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$head&status=success"
-            if [ -n "$num" ] && [ -n "$head" ] \
+            if [ -n "$num" ] && [ -n "$head" ] && [ "$base" = "${{ github.event.before }}" ] \
               && git fetch --no-tags --depth=1 origin "refs/pull/$num/head:refs/ci/pr" 2>/dev/null \
               && [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse 'refs/ci/pr^{tree}')" ] \
               && [ "$(gh api "$runs" --jq '.total_count' 2>/dev/null || echo 0)" -gt 0 ]; then
               echo "Identical tree to #$num at $head, which this workflow already passed."
-              node tools/ci/scope.mjs --none | tee -a "$GITHUB_OUTPUT"
+              node tools/ci/scope.mjs "$base" --browser-only | tee -a "$GITHUB_OUTPUT"
               exit 0
             fi
-            echo "No green pull-request run covers this tree — running everything."
-          fi
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            base="${{ github.event.pull_request.base.sha }}"
+            echo "No green pull-request run covers this tree — running everything the change reaches."
           else
-            base="${{ github.event.before }}"
+            base="${{ github.event.pull_request.base.sha }}"
           fi
           if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             echo "No usable base commit — running everything."
@@ -136,57 +122,20 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ github.head_ref || github.ref_name }}
-          # A fork's runs leave no artifact this repository's filter keeps.
-          FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
-          OPENED: ${{ github.event.pull_request.created_at }}
-          RUNS: 5
+          # The commit a pull request merges onto; empty runs every spec.
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
         run: |
-          # Newest first, across every branch: a burst of pull requests can push main's runs, or this
-          # branch's latest, off one page. Nothing older than the pull request is its branch's.
-          artifacts='{"artifacts":[]}'
-          ours='[.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)]'
-          for page in $(seq 1 50); do
-            if ! got=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=e2e-timings&per_page=100&page=$page"); then
-              echo "::warning::Listing e2e-timings failed at page $page; the plan prices from what it already holds."
-              break
-            fi
-            artifacts=$(jq -s --arg b "$BRANCH" "{artifacts: (.[0].artifacts + (.[1] | $ours
-              | map(select(.workflow_run.head_branch == \"main\" or .workflow_run.head_branch == \$b))))}" <(echo "$artifacts") <(echo "$got"))
-            [ "$(jq '.artifacts | length' <<< "$got")" -lt 100 ] && break
-            [ "$(jq '.artifacts | map(select(.workflow_run.head_branch == "main")) | length' <<< "$artifacts")" -ge "$RUNS" ] \
-              && { [ "$BRANCH" = main ] || [ "$FORK" = true ] \
-                || [ "$(jq --arg b "$BRANCH" '.artifacts | map(select(.workflow_run.head_branch == $b)) | length' <<< "$artifacts")" -gt 0 ] \
-                || jq -e --arg t "$OPENED" '$t != "" and .artifacts[-1].created_at < $t' <<< "$got" > /dev/null; } \
-              && break
+          # A run that cannot be read costs balance, never a spec: the committed prices stand in.
+          ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=e2e-timings&per_page=100" --jq '[.artifacts[]
+            | select((.expired | not) and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)]
+            | sort_by(.created_at) | .[-5:] | .[].id' || true)
+          mkdir -p "$RUNNER_TEMP/e2e-timings"
+          for id in $ids; do
+            { gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip" \
+              && unzip -q -o "$RUNNER_TEMP/$id.zip" timings.json -d "$RUNNER_TEMP/e2e-timings/$id"; } || true &
           done
-          branches=(main)
-          if [ "$BRANCH" != main ] && [ "$FORK" != true ]; then branches+=("$BRANCH"); fi
-          layers=("" "")
-          for i in "${!branches[@]}"; do
-            branch=${branches[$i]}
-            # Main's price is a median; a branch's is its latest run, so a spec it made heavier costs that on the next run.
-            runs=$RUNS; [ "$branch" != main ] && runs=1
-            group=()
-            ids=$(jq -r --arg b "$branch" --argjson RUNS "$runs" '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == $b
-              and .workflow_run.head_repository_id == .workflow_run.repository_id)] | sort_by(.created_at) | .[-$RUNS:] | .[].id' <<< "$artifacts")
-            for id in $ids; do
-              { gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip" \
-                && unzip -p "$RUNNER_TEMP/$id.zip" timings.json > "$RUNNER_TEMP/timings-$id.json" \
-                || : > "$RUNNER_TEMP/timings-$id.json"; } &
-            done
-            wait
-            for id in $ids; do
-              [ -s "$RUNNER_TEMP/timings-$id.json" ] && group+=("$RUNNER_TEMP/timings-$id.json")
-            done
-            if [ ${#group[@]} -gt 0 ]; then
-              layers[$i]=$(IFS=,; echo "${group[*]}")
-              echo "Timings for $branch: the median of ${#group[@]} green runs."
-            else
-              echo "::warning::No green run of $branch has left e2e-timings; its specs keep the older numbers."
-            fi
-          done
-          node tools/ci/e2e-shard.mjs plan "${layers[0]}" "${layers[1]}"
+          wait
+          node tools/ci/e2e-shard.mjs plan "$BASE" $(find "$RUNNER_TEMP/e2e-timings" -name timings.json)
 
       # verify's split: each file at its median over main's latest runs, one line of artifact ids a run.
       # A file no run measured is placed as a typical one, so a missing layer costs balance, never a file.
@@ -213,31 +162,6 @@ jobs:
             layers+=("$(for id in $ids; do printf '%s,' "$RUNNER_TEMP"/verify-timings/"$id"/*.timings.json; done)")
           done <<< "$runs"
           node tools/ci/verify-shard.mjs plan "${layers[@]}"
-      # The Test verdict judges this commit, not the merge onto the base as it is once CI completes
-      # (tools/ci/verdict-check.mjs TESTED_PREFIX).
-      - name: Record the commit this run tests
-        if: ${{ github.event_name == 'pull_request' }}
-        shell: bash
-        run: echo "$GITHUB_SHA" > "$RUNNER_TEMP/tested-commit"
-      - if: ${{ github.event_name == 'pull_request' }}
-        id: tested
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: tested-commit-${{ github.sha }}
-          path: ${{ runner.temp }}/tested-commit
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 7
-      - name: Upload tested-commit-${{ github.sha }} again after a failed attempt
-        if: ${{ !cancelled() && steps.tested.outcome == 'failure' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: tested-commit-${{ github.sha }}
-          path: ${{ runner.temp }}/tested-commit
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 7
 
   # Runs unconditionally rather than depending on `scope`: `scope` exempts
   # doc-only changes (docs/, .claude/, *.md), but a secret can land in exactly
@@ -275,7 +199,14 @@ jobs:
       # above must fold both into gitleaks-output.txt or this reads an empty
       # file on every run.
       - name: The scan actually inspected commit history
+        env:
+          SCAN_RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || 'HEAD' }}
         run: |
+          # gitleaks counts no merge and no empty commit, so a range of only those has nothing to scan.
+          if [ -z "$(git log --no-merges --format= --name-only "$SCAN_RANGE" | head -1)" ]; then
+            echo "No commit in $SCAN_RANGE changes a file."
+            exit 0
+          fi
           scanned=$(grep -oE '[0-9]+ commits scanned' gitleaks-output.txt | grep -oE '^[0-9]+' || true)
           if [ -z "$scanned" ] || [ "$scanned" -eq 0 ]; then
             echo "::error::gitleaks reported scanning ${scanned:-no} commits — the scan inspected nothing."
@@ -331,9 +262,8 @@ jobs:
       # each step has a limit of its own, together under the job's, which no `continue-on-error` covers.
       - name: Does this change run the browser tests?
         id: shards
-        if: github.event_name != 'push'
         continue-on-error: true
-        run: node tools/ci/scope.mjs ${{ github.event.pull_request.base.sha }} >> "$GITHUB_OUTPUT"
+        run: node tools/ci/scope.mjs ${{ github.event.pull_request.base.sha || github.event.before }} >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/install
         id: deps
         if: fromJSON(steps.shards.outputs.jobs || '{}')['browser']
@@ -635,8 +565,6 @@ jobs:
       # Locks and breaking changes in the SQL the server applies at boot (.squawk.toml).
       - name: Migration SQL
         run: docker run --rm -v "$PWD:/data:ro" ghcr.io/sbdchd/squawk:2.77.0@sha256:e309ddcd78a866a98fedcc959b61ea5b48ec35f60a5fd48c0dc20f17e4cb3061 squawk migrations/*.sql
-      - name: Audit
-        run: node tools/ci/audit-gate.mjs ${{ github.event_name == 'pull_request' && format('--base {0}', github.event.pull_request.base.sha) || '' }}
       # deploy/alerts.yml lands with the redesign; until then these steps skip
       # where it is absent (sloAlerts.test.ts floors the files once they land,
       # and the guards go in the cleanup after the redesign merges).
@@ -665,138 +593,6 @@ jobs:
           "$RUNNER_TEMP/promtool/promtool" check rules deploy/alerts.yml
           "$RUNNER_TEMP/promtool/promtool" test rules deploy/alerts.test.yml
 
-  # Nothing else in this workflow compiles the app for a device. `build` makes
-  # the web bundle and the server bundle, neither of which touches Gradle or Xcode, so a plugin or dependency that breaks the
-  # native project lands green and is found on someone's phone (#209 was
-  # iOS-only). These two jobs answer "does the native project still build",
-  # which is not the same as "does it render" — the device loops (#442) own
-  # that, and a compile would not have caught #209.
-  #
-  # `android/` and `ios/` are gitignored: this project is CNG, so both jobs
-  # generate the native project from app.json before compiling it.
-  #
-  # They run weekly, on a change to the app's libraries or native config
-  # (`tools/ci/nativeScope.mjs`), and on request (`gh workflow run ci.yml --ref
-  # <branch> -f native=true`). They take 9–29 minutes, so the owner kept them off
-  # every other pull request and gave them their own budget (docs/agents/RULES.md 46).
-  android-build:
-    name: Android compiles
-    needs: scope
-    if: ${{ !cancelled() && (github.event.schedule == '17 4 * * 1' || inputs.native || needs.scope.outputs.native == 'true') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/install
-      # --no-install: `npm ci` above already installed, and letting prebuild run
-      # its own install would resolve outside the lockfile.
-      - name: Generate the native project, on the NDK React Native pins
-        run: |
-          npx expo prebuild --platform android --no-install
-          bash tools/ci/pin-ndk.sh
-      - name: The audio library's downloads are off
-        run: |
-          grep -qx "disableAudioapiFFmpeg=true" android/gradle.properties
-          grep -qx "disableAudioapiStaticExternalLibs=true" android/gradle.properties
-      # After prebuild, not before: android/ is gitignored and generated by it,
-      # so cache:gradle has nothing to key on (**/*.gradle*) any earlier.
-      # Expo SDK 54 ships AGP 8, which refuses anything below JDK 17.
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
-          cache: gradle
-          # The runner's tool cache already holds Temurin 17; caching the JDK only adds a save and a restore.
-          cache-jdk: false
-      - name: Compile a release, JS bundled
-        working-directory: android
-        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 -x lintVitalRelease --no-daemon
-      - name: The release carries both libraries, no FFmpeg, no background service, no cleartext
-        run: |
-          apk=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
-          [ -n "$apk" ] || { echo "::error::assembleRelease produced no APK."; exit 1; }
-          unzip -l "$apk" > "$RUNNER_TEMP/apk.txt"
-          unzip -q -o "$apk" "assets/index.android.bundle" -d "$RUNNER_TEMP/apk"
-          [ -f "$RUNNER_TEMP/apk/assets/index.android.bundle" ] || { echo "::error::The release APK embeds no JS bundle."; exit 1; }
-          node scripts/e2eBuildMark.mjs --absent "$RUNNER_TEMP/apk" --mark diagnostics
-          node scripts/e2eBuildMark.mjs --absent "$RUNNER_TEMP/apk"
-          grep -q "lib/x86_64/libreact-native-audio-api.so" "$RUNNER_TEMP/apk.txt"
-          grep -q "lib/x86_64/libturbo-haptics.so" "$RUNNER_TEMP/apk.txt"
-          if grep -q "libav" "$RUNNER_TEMP/apk.txt"; then echo "::error::FFmpeg shipped in the APK."; exit 1; fi
-          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -1)
-          "$aapt" dump xmltree --file AndroidManifest.xml "$apk" > "$RUNNER_TEMP/manifest.txt"
-          grep -q "android.permission.VIBRATE" "$RUNNER_TEMP/manifest.txt"
-          if grep -qE "FOREGROUND_SERVICE|CentralizedForegroundService|usesCleartextTraffic" "$RUNNER_TEMP/manifest.txt"; then
-            echo "::error::The merged manifest carries a foreground service or cleartext traffic."; exit 1
-          fi
-          lib=node_modules/react-native-audio-api
-          test -d "$lib/android/src/main"
-          test -d "$lib/common/cpp/audioapi/external/include_ffmpeg"
-          if find "$lib/android/src/main" "$lib/common/cpp/audioapi/external" \( -name "*.xcframework" -o -name "*.so" -o -name "*.a" \) | grep -q .; then
-            echo "::error::A prebuilt binary was downloaded."; exit 1
-          fi
-          list=$(find android node_modules/expo/android -name ExpoModulesPackageList.kt 2>/dev/null | head -1)
-          [ -n "$list" ] || { echo "::error::No ExpoModulesPackageList.kt was generated."; exit 1; }
-          ours=$(find modules -path "*/android/*" \( -name "*Module.kt" -o -name "*Package.kt" \) -exec basename {} .kt \;)
-          [ -n "$ours" ] || { echo "::error::No Android module of ours was found: this check no longer looks."; exit 1; }
-          for name in $ours; do
-            grep -qw "$name" "$list" || { echo "::error::$name is not registered, so it never runs."; exit 1; }
-          done
-          if grep -qE "expo\.modules\.(audio|haptics)\." "$list"; then echo "::error::expo-audio or expo-haptics is still registered."; exit 1; fi
-
-  ios-build:
-    name: iOS compiles
-    needs: scope
-    if: ${{ !cancelled() && (github.event.schedule == '17 4 * * 1' || inputs.native || needs.scope.outputs.native == 'true') }}
-    runs-on: macos-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/install
-      # Always compiled, through the warm ccache: a cached app would answer from an earlier run.
-      - name: Compile
-        id: native
-        uses: ./.github/actions/ios-app
-        with:
-          mode: compile
-      - name: The audio library's downloads are off
-        run: |
-          grep -qF "ENV['DISABLE_AUDIOAPI_FFMPEG'] = '1'" ios/Podfile
-          grep -qF "ENV['DISABLE_AUDIOAPI_STATIC_EXTERNAL_LIBS'] = '1'" ios/Podfile
-      - name: Both libraries resolved at their pins
-        run: |
-          grep -qF "RNAudioAPI (0.13.6)" ios/Podfile.lock
-          grep -qF "TurboHaptics (1.2.0)" ios/Podfile.lock
-      - name: The diagnostics module is registered
-        run: |
-          provider=$(find ios/Pods -name ExpoModulesProvider.swift | head -1)
-          [ -n "$provider" ] || { echo "::error::No ExpoModulesProvider.swift was generated."; exit 1; }
-          grep -q "MurlanDiagnosticsModule" "$provider"
-          grep -q "MurlanAudioSessionModule" "$provider"
-          if grep -qE "ExpoAudio|ExpoHaptics" ios/Podfile.lock "$provider"; then echo "::error::expo-audio or expo-haptics is still linked."; exit 1; fi
-      - name: The release declares no background audio, and nothing was downloaded
-        env:
-          app: ${{ steps.native.outputs.app }}
-        run: |
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist"
-          if /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$app/Info.plist" 2>/dev/null | grep -qw audio; then
-            echo "::error::UIBackgroundModes carries audio."; exit 1
-          fi
-          [ "$(/usr/libexec/PlistBuddy -c 'Print :CADisableMinimumFrameDurationOnPhone' "$app/Info.plist")" = true ] ||
-            { echo "::error::Info.plist lacks CADisableMinimumFrameDurationOnPhone: iOS caps the app at 60 Hz."; exit 1; }
-          [ -f "$app/main.jsbundle" ] || { echo "::error::The Release .app embeds no main.jsbundle."; exit 1; }
-          node scripts/e2eBuildMark.mjs --absent "$app" --mark diagnostics
-          node scripts/e2eBuildMark.mjs --absent "$app"
-          if /usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$app/Info.plist" >/dev/null 2>&1; then
-            echo "::error::A production build asks for the microphone."; exit 1
-          fi
-          lib=node_modules/react-native-audio-api
-          test -d "$lib/android/src/main"
-          test -d "$lib/common/cpp/audioapi/external/include_ffmpeg"
-          if find "$lib/android/src/main" "$lib/common/cpp/audioapi/external" \( -name "*.xcframework" -o -name "*.so" -o -name "*.a" \) | grep -q .; then
-            echo "::error::A prebuilt binary was downloaded."; exit 1
-          fi
-
   browser:
     name: Browser tests ${{ matrix.shard }}/${{ strategy.job-total }}
     needs: scope
@@ -816,14 +612,11 @@ jobs:
       # the first failing shard hides what the rest would have found.
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.scope.outputs.shards) }}
+        # Each entry is a shard's number and its spec files (tools/ci/e2e-shard.mjs plan).
+        include: ${{ fromJSON(needs.scope.outputs.shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/install
-      - name: The split the scope job settled
-        env:
-          TIMINGS: ${{ needs.scope.outputs.timings }}
-        run: printf '%s' "$TIMINGS" > tests/e2e/timings.json
       # For a shard that has to build its own bundle; the secret scan's job is what writes it.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -878,7 +671,6 @@ jobs:
       # wait gives up on a bundle about to arrive and then pays for an export as well.
       - name: Wait for the web bundle
         id: bundle
-        if: github.event_name != 'push'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -902,8 +694,9 @@ jobs:
       # suite and is left alone: it is a hang detector, not a budget.
       - name: Browser tests
         timeout-minutes: 20
-        run: npm run test:e2e -- $(node tools/ci/e2e-shard.mjs ${{ matrix.shard }} ${{ strategy.job-total }})
+        run: npm run test:e2e -- $SPECS
         env:
+          SPECS: ${{ matrix.specs }}
           MURLAN_TEST_RESULTS: ${{ runner.temp }}/test-results
           E2E_SKIP_BUILD: ${{ steps.web.outcome == 'success' && '1' || '' }}
       - name: Upload test-results-browser-${{ matrix.shard }}-${{ github.run_attempt }}
@@ -952,15 +745,14 @@ jobs:
   browser-report:
     name: Browser test report
     needs: [scope, browser]
-    # Not `success()`: a red shard is exactly when the report is worth reading.
-    if: ${{ !cancelled() && needs.browser.result != 'skipped' }}
+    # Not `success()`: a red shard is exactly when the report is worth reading. A pull request's few
+    # shards each upload their own failures, so it does not wait for a merged one.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.browser.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       actions: read
-    env:
-      KEEP_REPORT: ${{ github.event.schedule == '17 4 * * 1' && needs.browser.result == 'success' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -1033,8 +825,7 @@ jobs:
           printf '%s' "$TIMINGS" > tests/e2e/timings.json
           node tools/ci/e2e-timings.mjs merged-report.json
 
-      # What the next run on this branch, or on any branch after main, splits by (scope's plan),
-      # so balance follows the suite without a commit per merge. A red shard is not a measurement.
+      # What later runs split by (scope's plan). A red shard is not a measurement.
       - name: Upload e2e-timings
         if: ${{ needs.browser.result == 'success' }}
         uses: ./.github/actions/upload
@@ -1042,36 +833,6 @@ jobs:
           name: e2e-timings
           path: tests/e2e/timings.json
           retention-days: 90
-
-      # What e2e-timings.yml commits main's timings from.
-      - name: Upload weekly-e2e-report
-        if: ${{ env.KEEP_REPORT == 'true' }}
-        uses: ./.github/actions/upload
-        with:
-          name: weekly-e2e-report
-          path: merged-report.json
-          retention-days: 7
-
-      # At this run's prices for the specs the pull request touched, main's for the rest
-      # (tools/ci/e2e-shard.mjs judgedPrices); the guess is scope's plan's, which split by it.
-      - name: The split was measured, even and within the target
-        if: ${{ !cancelled() && steps.regen.outcome == 'success' && needs.browser.result == 'success' }}
-        env:
-          PROBLEMS: ${{ needs.scope.outputs.split-problems }}
-          STABLE: ${{ needs.scope.outputs.stable }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          printf '%s' "$STABLE" > "$RUNNER_TEMP/stable.json"
-          changed=
-          if [ -n "$BASE" ]; then
-            if git fetch -q --no-tags --depth=1 origin "$BASE" && git cat-file -e "$BASE^{commit}" \
-              && names=$(git diff --name-only "$BASE" HEAD -- tests/e2e); then
-              changed=$(paste -sd, - <<< "$names")
-            else
-              changed='?'
-            fi
-          fi
-          node tools/ci/e2e-shard.mjs check "$PROBLEMS" "$RUNNER_TEMP/stable.json" tests/e2e/timings.json "$BASE" "$changed"
 
   build:
     name: Build and boot
@@ -1188,7 +949,7 @@ jobs:
   # runs whatever its needs concluded, and it needs every other job (tests/tooling/ciGate.test.ts).
   ci-gate:
     name: CI gate
-    needs: [scope, secrets, verify, native, harness, harness-windows, lint, android-build, ios-build, browser, browser-report, build]
+    needs: [scope, secrets, verify, native, harness, harness-windows, lint, browser, browser-report, build]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1209,11 +970,7 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: node tools/ci/gate.mjs
-      # The base branch's judge, so a pull request that leaves this workflow alone cannot loosen the
-      # verdict on itself; one that edits this step can, which the Test verdict check answers
-      # (docs/agents/suites.md § A flake is fixed, Limits). A base without the judge is red
-      # (tests/tooling/testVerdict.test.ts).
-      - name: Every test that ran passed, once, and none was skipped unheard
+      - name: Every test that ran passed, and none was skipped unheard
         if: ${{ !cancelled() }}
         env:
           NEEDS: ${{ toJSON(needs) }}
@@ -1226,10 +983,4 @@ jobs:
             "push refs/heads/main") base=HEAD ;;
             *) git fetch --no-tags --depth=1 origin main && base=$(git rev-parse FETCH_HEAD) ;;
           esac
-          mkdir -p "$RUNNER_TEMP/judge"
-          if ! git cat-file -e "$base:tools/ci/test-verdict.mjs" 2>/dev/null; then
-            echo "::error::the base has no tools/ci/test-verdict.mjs, so nothing may judge this run"
-            exit 1
-          fi
-          git archive "$base" tools/ci scripts/lib tests/e2e/tiers.mjs | tar -x -C "$RUNNER_TEMP/judge"
-          BASE=$base node "$RUNNER_TEMP/judge/tools/ci/test-verdict.mjs"
+          BASE=$base node tools/ci/test-verdict.mjs

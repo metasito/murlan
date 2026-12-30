@@ -1,5 +1,5 @@
 #!/bin/sh
-# Typecheck and the source scans, the usual reds of CI's `verify` job. It judges the working tree.
+# Typecheck and the node tests the change can break, for a push `agent:check` has not passed. It judges the working tree.
 # scripts/setup.mjs and scripts/cloud-session.mjs turn it on.
 
 # Nothing pushed, or only deletions.
@@ -29,16 +29,7 @@ fi
 node "$tsc" --noEmit >&2 &
 typecheck=$!
 
-# Left to CI, for time: the slowest files, which bake, compile or start processes. A new file runs here.
-git ls-files 'tests/tooling/*.test.ts' 'tests/ui-rules/*.test.ts' \
-  ':!tests/tooling/cardArt.test.ts' ':!tests/tooling/checkStrictIndexed.test.ts' ':!tests/tooling/e2eRunnableImports.test.ts' \
-  ':!tests/tooling/importShellGuard.test.ts' ':!tests/tooling/lintGuards.test.ts' ':!tests/tooling/mutationRun.test.ts' \
-  ':!tests/tooling/parentWatch.test.ts' ':!tests/tooling/proc.test.ts' ':!tests/tooling/relatedTests.test.ts' \
-  ':!tests/tooling/testHangs.test.ts' ':!tests/tooling/testVerdict.test.ts' ':!tests/tooling/timeoutHeadroom.test.ts' \
-  ':!tests/tooling/verdictCheck.test.ts' ':!tests/ui-rules/phrasePlaces.test.ts' ':!tests/ui-rules/tableRects.test.ts' \
-  ':!tests/ui-rules/workletCallees.test.ts' ':!tests/ui-rules/workletHoisting.test.ts' |
-  xargs node scripts/nodeTest.mjs --import ./tests/helpers/fileDeadline.mjs --test --test-timeout=120000 \
-    --test-force-exit --test-reporter=./tools/ci/results-failures-reporter.mjs --test-reporter-destination=stdout >&2
+node tools/loop/related-node-tests.mjs >&2
 tests=$?
 
 wait "$typecheck" && [ "$tests" -eq 0 ] && exit 0
