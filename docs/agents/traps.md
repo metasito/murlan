@@ -183,8 +183,8 @@ holder (`reapWorktree` in `tools/agent/reap.mjs`).
   `rm -r` to follow. `tools/agent/guard-bash.mjs` blocks the raw `--force` and points at
   `worktrees:remove` (rule 39); `npm run worktrees:prune`
   (`-- --dry-run` to only list) clears the finished ones the same way: a clean, unlocked worktree under
-  `.worktrees/` whose pull request is merged or closed, and a directory there that git has no registration for. It
-  says why it kept each of the others.
+  `.worktrees/` still at the last commit of a merged or closed pull request, and a directory there that git has no
+  registration for and that holds no files. It says why it kept each of the others.
   Never hand-create the junction either — it is actively harmful: `node --test` fails every file
   with `Cannot find package 'typescript'` through one, while `tsc`/`eslint` keep working, which
   reads exactly like a broken branch.

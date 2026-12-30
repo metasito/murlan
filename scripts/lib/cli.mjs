@@ -1,5 +1,5 @@
 /**
- * Every `git` and `gh` the tools run, under one buffer, timeout and stderr policy. The Bash hook imports
+ * `git` and `gh` for the tools, under one buffer, timeout and stderr policy. The Bash hook imports
  * it too, so it stays free of anything heavier than `node:child_process`.
  */
 import { execFileSync } from "node:child_process";

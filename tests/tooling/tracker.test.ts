@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { ghTracker, isTrusted, OUTSIDER_BODY, runCli, TRUSTED_AUTHORS, trustedComments } from "../../tools/agent/tracker.mjs";
+import { ghTracker, issueText, isTrusted, OUTSIDER_BODY, runCli, TRUSTED_AUTHORS, trustedComments } from "../../tools/agent/tracker.mjs";
 
 type Seed = Record<number, { state?: string; labels?: string[]; title?: string }>;
 
@@ -99,7 +99,7 @@ describe("the tracker's CLI", () => {
       ["POST", `${repo}/issues/5/comments`, "-F", "body=@note.md"],
       ["PUT", `${repo}/issues/5/labels`, "-f", "labels[]=ready-for-human"],
       ["POST", `${repo}/issues`, "-f", "title=a thing", "-F", "body=@b.md", "-f", "labels[]=ready-for-human"],
-      ["POST", `${repo}/pulls`, "-f", "base=main", "-f", "head=5-x", "-f", "title=T", "-F", "body=@pr.md"],
+      ["POST", `${repo}/pulls`, "-f", "base=main", "-f", "head=5-x", "-f", "title=T", "-F", "body=@pr.md", "-F", "draft=true"],
       ["PATCH", `${repo}/pulls/1`, "-F", "body=@pr.md"],
       ["POST", `${repo}/issues/6/comments`, "-f", "body=done"],
       ["PATCH", `${repo}/issues/6`, "-f", "state=closed", "-f", "state_reason=completed"],
@@ -192,4 +192,32 @@ test("a pull request opens through REST and answers with its URL", () => {
   const gh = (args: string[]) => (asked.push(args), JSON.stringify({ html_url: "https://github.com/metasito/murlan/pull/9" }));
   assert.equal(ghTracker(gh).createPr({ head: "agent/5-x", title: "T", body: "Closes #5" }), "https://github.com/metasito/murlan/pull/9");
   assert.deepEqual(asked[0], ["api", "-X", "POST", "repos/metasito/murlan/pulls", "-f", "base=main", "-f", "head=agent/5-x", "-f", "title=T", "-f", "body=Closes #5"]);
+});
+
+describe("a merge", () => {
+  const merge = (draft: boolean, cloud = true) => {
+    const asked: string[] = [];
+    const gh = (args: string[]) => {
+      asked.push(args.filter((a) => a !== "api" && a !== "-f").join(" "));
+      if (!cloud && args.some((a) => a.includes("/ccr/"))) throw new Error("HTTP 404");
+      return JSON.stringify({ draft, head: { sha: "abc" }, sha: "merged" });
+    };
+    assert.equal(ghTracker(gh, "o/r").mergePr(9), "merged");
+    return asked.slice(1);
+  };
+  const PUT = "-X PUT repos/o/r/pulls/9/merge merge_method=merge sha=abc";
+  test("is of the head it read, and a draft is marked ready first, in the cloud and on a computer", () => {
+    assert.deepEqual(merge(false), [PUT]);
+    assert.deepEqual(merge(true), ["-X POST repos/o/r/pulls/9/ccr/ready_for_review", PUT]);
+    assert.deepEqual(merge(true, false).slice(1), ["pr ready 9 --repo o/r", PUT]);
+  });
+});
+
+test("an issue the repo's own automation filed is read whole, an outsider's is not", () => {
+  const read = (login: string) => {
+    const issue = { title: "T", body: "the red job", author_association: "CONTRIBUTOR", user: { login } };
+    return issueText(5, ghTracker((args) => JSON.stringify(args.includes("--slurp") ? [[]] : issue)));
+  };
+  assert.match(read("github-actions[bot]"), /the red job/);
+  assert.doesNotMatch(read("someone"), /the red job/);
 });

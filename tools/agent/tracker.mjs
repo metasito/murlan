@@ -13,6 +13,8 @@ export const TRUSTED_AUTHORS = ["OWNER", "COLLABORATOR"];
 export const isTrusted = (/** @type {{authorAssociation?: string, author_association?: string}} */ x) =>
   TRUSTED_AUTHORS.includes(x?.authorAssociation ?? x?.author_association ?? "");
 
+const AUTOMATION = "github-actions[bot]";
+
 /** @template {{authorAssociation?: string, author_association?: string}} T @param {T[]} comments */
 export const trustedComments = (comments) => comments.filter(isTrusted);
 
@@ -21,10 +23,10 @@ export const readIssue = (n) => `node tools/agent/tracker.mjs read ${n}`;
 
 export const OUTSIDER_BODY = "(opened from outside the repo, body not shown)";
 
-/** What rule 25's read prints: the title, the body (an outsider's is withheld), then each trusted comment as `--- login: body`. */
+/** What rule 25's read prints: the title, the body (an outsider's is withheld, the repo's own automation's is not), then each trusted comment as `--- login: body`. */
 export function issueText(n, tracker = ghTracker()) {
   const issue = tracker.read(n);
-  return [issue.title, isTrusted(issue) ? (issue.body ?? "") : OUTSIDER_BODY, ...tracker.comments(n).map((c) => `--- ${c.author.login}: ${c.body}`)].join("\n");
+  return [issue.title, isTrusted(issue) || issue.user?.login === AUTOMATION ? (issue.body ?? "") : OUTSIDER_BODY, ...tracker.comments(n).map((c) => `--- ${c.author.login}: ${c.body}`)].join("\n");
 }
 
 const upper = (s) => (s ? String(s).toUpperCase() : null);
@@ -104,12 +106,27 @@ export function ghTracker(gh = ghCli, repo = REPO) {
     /** Every state, newest first: with a branch, its own; without, the newest hundred. @returns {Pr[]} */
     prsFor: ({ branch }, opts) =>
       get(branch ? `${pulls}?state=all&head=${headOf(branch)}&per_page=20` : `${pulls}?state=all&per_page=100`, opts).map(prOf),
-    /** @type {(o: {head: string, title: string, body?: string, bodyFile?: string}, opts?: import("../../scripts/lib/cli.mjs").RunOptions) => string} the new pull request's URL */
-    createPr: ({ head, title, body, bodyFile }, opts) =>
+    /** @type {(o: {head: string, title: string, body?: string, bodyFile?: string, draft?: boolean}, opts?: import("../../scripts/lib/cli.mjs").RunOptions) => string} the new pull request's URL */
+    createPr: ({ head, title, body, bodyFile, draft = false }, opts) =>
       JSON.parse(
-        gh(["api", "-X", "POST", pulls, "-f", "base=main", "-f", `head=${head}`, "-f", `title=${title}`, ...(body === undefined ? ["-F", `body=@${bodyFile}`] : ["-f", `body=${body}`])], opts),
+        gh(["api", "-X", "POST", pulls, "-f", "base=main", "-f", `head=${head}`, "-f", `title=${title}`, ...(body === undefined ? ["-F", `body=@${bodyFile}`] : ["-f", `body=${body}`]), ...(draft ? ["-F", "draft=true"] : [])], opts),
       ).html_url,
     editPr: (n, bodyFile, opts) => void gh(["api", "-X", "PATCH", `${pulls}/${n}`, "-F", `body=@${bodyFile}`], opts),
+    /**
+     * Rule 14's merge of the head read here, a draft marked ready first. GitHub refuses it until `CI gate`
+     * is green, and deletes the branch. Marking ready is GraphQL: a cloud session has a REST route of its own.
+     */
+    mergePr: (n, opts) => {
+      const pr = get(`${pulls}/${n}`, opts);
+      if (pr.draft) {
+        try {
+          gh(["api", "-X", "POST", `${pulls}/${n}/ccr/ready_for_review`], opts);
+        } catch {
+          gh(["pr", "ready", String(n), "--repo", repo], opts);
+        }
+      }
+      return JSON.parse(gh(["api", "-X", "PUT", `${pulls}/${n}/merge`, "-f", "merge_method=merge", "-f", `sha=${pr.head.sha}`], opts)).sha;
+    },
     /** @returns {OpenIssue[]} */
     openIssues: (opts) => all(`${issues}?state=open&per_page=100`, opts).filter((i) => !i.pull_request).map(openIssueOf),
     /** @type {(o: {title: string, bodyFile?: string, body?: string, labels?: string[]}, opts?: import("../../scripts/lib/cli.mjs").RunOptions) => string} the new issue's URL */
@@ -162,7 +179,7 @@ export function ghTracker(gh = ghCli, repo = REPO) {
     writtenSince: (since, opts) =>
       [`${issues}?state=all&since=${since}&per_page=100`, `${issues}/comments?since=${since}&per_page=100`]
         .flatMap((path) => all(path, opts))
-        .filter((w) => isTrusted(w) || w.user?.login === "github-actions[bot]")
+        .filter((w) => isTrusted(w) || w.user?.login === AUTOMATION)
         .map((w) => w.body ?? ""),
     /** Closed as completed, with `why`, when given, as its last comment. */
     closeIssue: (n, why, opts) => {
@@ -198,8 +215,9 @@ const USAGE = `usage: node tools/agent/tracker.mjs <verb> …
   create --title <title> --body-file <file> [--label <label>]…   prints the issue's URL
   close <n> [--comment <why>]                    closed as completed
   list [--label <label>] [--state open|closed|all]   open issues as JSON
-  pr-create --head <branch> --title <title> --body-file <file>  prints the pull request's URL
-  pr-edit <pr> --body-file <file>`;
+  pr-create --head <branch> --title <title> --body-file <file>  a draft; prints its URL
+  pr-edit <pr> --body-file <file>
+  pr-merge <pr>                                  marks it ready and merges it; prints the merge commit`;
 
 /**
  * The tracker as a session's commands: every write a session makes on an issue or pull request,
@@ -236,11 +254,14 @@ export function runCli(argv, tracker = ghTracker(), say = console.log) {
     case "list": {
       const state = /** @type {"open"|"closed"|"all"} */ (one("state") ?? "open");
       const rows = one("label") ? tracker.labelled(one("label"), { state }) : tracker.openIssues();
-      return say(JSON.stringify(rows.map((i) => ({ number: i.number, title: i.title, ...("labels" in i ? { labels: i.labels.map((l) => l.name), milestone: i.milestone?.title, blocked: i.blocked } : {}) }))));
+      return say(JSON.stringify(rows.map((i) => ({ number: i.number, title: i.title, ...("labels" in i ? { author: i.author_association, labels: i.labels.map((l) => l.name), milestone: i.milestone?.title, blocked: i.blocked } : {}) }))));
     }
     case "pr-create":
       need("head", "title", "body-file");
-      return say(tracker.createPr({ head: one("head"), title: one("title"), bodyFile: one("body-file") }));
+      return say(tracker.createPr({ head: one("head"), title: one("title"), bodyFile: one("body-file"), draft: true }));
+    case "pr-merge":
+      numbered();
+      return say(tracker.mergePr(n));
     case "pr-edit":
       numbered();
       need("body-file");

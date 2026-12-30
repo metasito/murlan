@@ -12,7 +12,7 @@ import { ghTracker } from "./tracker.mjs";
 
 /**
  * In git's order: the first is always the primary worktree, never a linked one.
- * @returns {{ path: string, branch: string | null, locked: boolean }[]}
+ * @returns {{ path: string, branch: string | null, locked: boolean, head: string | null }[]}
  */
 export function parseWorktreeList(porcelain) {
   const entries = [];
@@ -20,9 +20,11 @@ export function parseWorktreeList(porcelain) {
   for (const line of porcelain.split("\n")) {
     if (line.startsWith("worktree ")) {
       if (current) entries.push(current);
-      current = { path: line.slice("worktree ".length).trim(), branch: null, locked: false };
+      current = { path: line.slice("worktree ".length).trim(), branch: null, locked: false, head: null };
     } else if (!current) {
       continue;
+    } else if (line.startsWith("HEAD ")) {
+      current.head = line.slice("HEAD ".length).trim();
     } else if (line.startsWith("branch refs/heads/")) {
       current.branch = line.slice("branch refs/heads/".length).trim();
     } else if (line === "detached") {
@@ -186,13 +188,9 @@ export function removeWorktree(target, { force = false, dryRun = false, git = /*
 }
 
 /**
- * @typedef {null | { state: "done"|"warned"|"failed", detail?: string, note?: string }} Result
- *   what a step found, or `null` for nothing worth a row.
- */
-
-/**
- * Why one worktree stays, or null to remove it. Only a branch whose pull request is merged or closed
- * goes: anything else may be somebody's work in progress. The branch itself survives.
+ * Why one worktree stays, or null to remove it. Only one that stands at the last commit of a merged or
+ * closed pull request goes: a branch name is used again, and anything else may be somebody's work in
+ * progress. The branch itself survives.
  */
 function keptBecause(entry, git, tracker) {
   if (entry.locked) return "locked";
@@ -201,15 +199,19 @@ function keptBecause(entry, git, tracker) {
   if (entry.branch === null) return "detached HEAD: a rebase in progress, or commits only it reaches";
   const [pr] = tracker.prsFor({ branch: entry.branch }, { timeout: 30_000 });
   if (!pr) return "no pull request";
-  return pr.state === "OPEN" ? "its pull request is open" : null;
+  if (pr.state === "OPEN") return "its pull request is open";
+  return pr.headRefOid === entry.head ? null : "it is not at its finished pull request's last commit";
 }
 
+/** What is left once git has unregistered a worktree and deleted its files: links, an install, or nothing. */
+const isShell = (dir) => fs.readdirSync(dir, { withFileTypes: true }).every((e) => e.isSymbolicLink() || e.name === "node_modules");
+
 /**
- * Removes the finished worktrees under `.worktrees/`, then the directories there git has no
- * registration for. Never forced. Returns one line for each it looked at.
+ * Removes the finished worktrees under `.worktrees/`, then the empty shells there git has no
+ * registration for. Never forced. Returns one line for each it looked at. No `git worktree prune`:
+ * after the checkout is moved, it would unregister every worktree and lose their detached commits.
  */
 export function sweep({ dryRun = false, git = /** @type {(args: string[]) => string} */ (gitAt(process.cwd())), gh = ghCli } = {}) {
-  git(["worktree", "prune"]);
   const entries = parseWorktreeList(git(["worktree", "list", "--porcelain"]));
   const dir = path.join(entries[0]?.path ?? process.cwd(), WORKTREE_DIR);
   const tracker = ghTracker(gh);
@@ -219,6 +221,11 @@ export function sweep({ dryRun = false, git = /** @type {(args: string[]) => str
     if (!samePath(path.dirname(entry.path), dir) || isAtOrUnder(process.cwd(), entry.path)) continue;
     const name = path.basename(entry.path);
     try {
+      if (!entry.locked && !fs.existsSync(entry.path)) {
+        const out = dryRun ? { removed: true, why: "" } : removeWorktree(entry.path, { git });
+        said.push(out.removed ? `${name}: ${verb} from git's list, its directory is gone` : `${name}: kept, ${out.why}`);
+        continue;
+      }
       const kept = keptBecause(entry, git, tracker);
       const out = kept || dryRun ? { removed: !kept, why: kept } : removeWorktree(entry.path, { git });
       said.push(out.removed ? `${name}: ${verb}, its pull request is finished` : `${name}: kept, ${out.why}`);
@@ -231,6 +238,10 @@ export function sweep({ dryRun = false, git = /** @type {(args: string[]) => str
   for (const name of findOrphanedWorktreeDirs(listWorktreeDirNames(dir), registered)) {
     try {
       const orphan = path.join(dir, name);
+      if (!isShell(orphan)) {
+        said.push(`${name}: kept, git has no registration for it and it holds files`);
+        continue;
+      }
       if (!dryRun) {
         detachLinks(orphan);
         fs.rmSync(orphan, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });

@@ -27,37 +27,59 @@ function repoWith(names: string[]) {
   sh(repo, "add", ".gitignore");
   sh(repo, "commit", "-qm", "x");
   for (const name of names) sh(repo, "worktree", "add", "-q", "-b", name, path.join(".worktrees", name));
-  return { repo, at: (name: string) => path.join(repo, ".worktrees", name), left: () => fs.readdirSync(path.join(repo, ".worktrees")).sort() };
+  const head = { sha: sh(repo, "rev-parse", "HEAD").trim() };
+  return { repo, merged: { state: "closed", merged_at: "2026-01-01T00:00:00Z", head }, closed: { state: "closed", head }, at: (name: string) => path.join(repo, ".worktrees", name), left: () => fs.readdirSync(path.join(repo, ".worktrees")).sort() };
 }
 
 /** GitHub's answer for each branch: its pull requests as REST lists them, or a throw. */
-const ghWith = (prs: Record<string, { state: string; merged_at?: string } | "down">) => (args: string[]) => {
+const ghWith = (prs: Record<string, { state: string; merged_at?: string; head?: { sha: string } } | "down">) => (args: string[]) => {
   const branch = /head=[^&]*%3A([^&]+)/.exec(String(args.at(-1)))?.[1] ?? "";
   const pr = prs[branch];
   if (pr === "down") throw Object.assign(new Error("gh failed"), { stderr: "HTTP 502\n" });
   return JSON.stringify(pr ? [{ number: 1, ...pr }] : []);
 };
-const MERGED = { state: "closed", merged_at: "2026-01-01T00:00:00Z" };
 
 describe("the sweep", () => {
   test("removes only a clean worktree whose pull request is finished, and keeps its branch", () => {
-    const r = repoWith(["merged", "closed", "open", "none", "unread", "dirty", "locked", "detached"]);
+    const r = repoWith(["merged", "closed", "open", "none", "unread", "dirty", "locked", "detached", "reused", "gone"]);
     fs.writeFileSync(path.join(r.at("dirty"), "new.txt"), "work");
     sh(r.repo, "worktree", "lock", r.at("locked"));
     sh(r.at("detached"), "checkout", "-q", "--detach");
-    const gh = ghWith({ merged: MERGED, closed: { state: "closed" }, open: { state: "open" }, unread: "down", dirty: MERGED, locked: MERGED, detached: MERGED });
+    sh(r.at("reused"), "commit", "-q", "--allow-empty", "-m", "new work on an old name");
+    fs.rmSync(r.at("gone"), { recursive: true });
+    const { merged, closed } = r;
+    const gh = ghWith({ merged, closed, open: { state: "open" }, unread: "down", dirty: merged, locked: merged, detached: merged, reused: merged });
 
     const planned = sweep({ dryRun: true, git: gitAt(r.repo), gh });
-    assert.equal(r.left().length, 8, "a dry run removes nothing");
+    assert.equal(r.left().length, 9, "a dry run removes nothing");
     assert.match(planned.join("\n"), /^merged: would remove/m);
 
     const said = sweep({ git: gitAt(r.repo), gh }).join("\n");
-    assert.deepEqual(r.left(), ["detached", "dirty", "locked", "none", "open", "unread"], said);
+    assert.deepEqual(r.left(), ["detached", "dirty", "locked", "none", "open", "reused", "unread"], said);
+    assert.doesNotMatch(sh(r.repo, "worktree", "list"), /gone/);
     assert.match(said, /^unread: kept, HTTP 502$/m);
     assert.match(sh(r.repo, "branch", "--list", "merged"), /merged/);
   });
 
-  test("a directory git has no registration for goes, and what a link in it points at does not", () => {
+  test("a directory git has no registration for is kept while it holds a file", () => {
+    const r = repoWith([]);
+    fs.mkdirSync(r.at("clone"), { recursive: true });
+    fs.writeFileSync(path.join(r.at("clone"), "work.txt"), "work");
+    assert.match(sweep({ git: gitAt(r.repo), gh: ghWith({}) }).join("\n"), /^clone: kept, .*holds files$/m);
+    assert.deepEqual(r.left(), ["clone"]);
+  });
+
+  test("a moved checkout loses no worktree", () => {
+    const r = repoWith(["open"]);
+    fs.writeFileSync(path.join(r.at("open"), "new.txt"), "work");
+    const moved = path.join(root!, "moved");
+    fs.renameSync(r.repo, moved);
+    sweep({ git: gitAt(moved), gh: ghWith({ open: r.merged }) });
+    assert.ok(fs.existsSync(path.join(moved, ".worktrees", "open", "new.txt")));
+    assert.match(sh(moved, "worktree", "list"), /\[open\]/);
+  });
+
+  test("an empty shell git has no registration for goes, and what a link in it points at does not", () => {
     const r = repoWith(["open"]);
     const install = path.join(root!, "install");
     fs.mkdirSync(install);

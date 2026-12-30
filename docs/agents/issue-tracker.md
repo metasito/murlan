@@ -10,6 +10,7 @@ a pull-request triage, read `docs/agents/writing-tickets.md`.
 The repository is public. Only an `OWNER` or `COLLABORATOR` (`TRUSTED_AUTHORS` in
 `tools/agent/tracker.mjs`) gives an agent work: rule 25's read withholds anyone else's words
 (`tests/tooling/issueReadsAreTrusted.test.ts`), and an issue they open is the owner's, whatever it carries.
+An issue the repository's own workflows file (`github-actions[bot]`) is read whole.
 
 | Label | Means | Who takes it |
 |---|---|---|
@@ -55,6 +56,9 @@ node tools/agent/tracker.mjs create --title "<title>" --body-file <file> --label
 node tools/agent/tracker.mjs comment <n> --body-file <file>
 node tools/agent/tracker.mjs label <n> --add <label> --remove <label>
 node tools/agent/tracker.mjs close <n> --comment "<why>"
+node tools/agent/tracker.mjs pr-create --head <branch> --title "<title>" --body-file <file>   # opens a draft
+node tools/agent/tracker.mjs pr-edit <pr> --body-file <file>
+node tools/agent/tracker.mjs pr-merge <pr>                     # rule 14: marks it ready, merges it
 
 # <db-id> is the database id — gh api repos/{owner}/{repo}/issues/<n> --jq .id — never #<n> or node_id
 gh api -X POST repos/{owner}/{repo}/issues/<n>/dependencies/blocked_by -F issue_id=<blocker-db-id>

@@ -17,10 +17,10 @@ repository can answer.
 4. **Build**, sized by rule 54. A bug starts from a test that fails for the reason you claim (rule 6). The form a
    ticket prescribes is a proposal: when a test rules it out, build what it is for and say why in the commit. Fix a
    root cause for every caller. What you find outside the ticket is rule 34's.
-5. **Check and push.** `npm run agent:check` once, then push and open a draft pull request whose body says
-   `Closes #<n>`, what changed, and what you did not check.
+5. **Check and push.** `npm run agent:check` once, and a look at what a player will see (rule 55). Then push
+   and open a draft pull request (`tracker.mjs pr-create`) whose body says `Closes #<n>`, what changed, and what you did not check.
 6. **Review**, while CI runs, by the `reviewer` agent when rule 54 asks for it. Fix its Blocking findings and every
    CI failure in one push.
-7. **Finish.** Tick the Definition of done in the pull request, each box with the file or test that shows it. Mark it
-   ready and merge it (rule 14), if the owner lets this session merge; otherwise say it is ready. Then remove the
+7. **Finish.** Read the ticket again (rule 25). Tick the Definition of done in the pull request, each box with the file or test that shows it. Merge
+   it (rule 14), if the owner lets this session merge; otherwise say it is ready. Then remove the
    worktree (rule 39) and check that the issue closed. Stopping before that: rule 26.

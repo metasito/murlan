@@ -10,7 +10,7 @@ const workflow = parse(readFileSync(path.join(root, ".github/workflows/parity-ni
 const steps: { if?: string; run?: string; env?: Record<string, string>; "continue-on-error"?: unknown }[] = Object.values(workflow.jobs as Record<string, { steps: [] }>).flatMap((j) => j.steps);
 const scheduled = (outcome: string) => steps.filter((s) => s.if?.includes(`${outcome}()`) && s.if.includes("schedule") && s.run);
 
-// loop-status and the run recap show an open `parity` issue to the owner; one nothing closes never clears.
+// The owner reads an open `parity` issue as a live fault; one nothing closes never clears.
 test("a scheduled green closes the issue a scheduled red opened", () => {
   const [filed] = scheduled("failure");
   const title = /title="([^"]+)"/.exec(filed?.run ?? "")?.[1];
