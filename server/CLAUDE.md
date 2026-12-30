@@ -5,7 +5,7 @@ are pinned by the test named on each line.
 
 ## Production — breaking any of these takes it down
 
-Host undecided (#1107). `deploy/runtime.json` is the contract any host must meet —
+One VM of our own runs it (ADR-0032). `deploy/runtime.json` is the contract any host must meet —
 Node/Postgres majors, Valkey + eviction policy, SIGTERM grace, proxy hops, connections
 per instance, cluster peak — read by server and tests.
 

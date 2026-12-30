@@ -31,14 +31,14 @@ npm run store:site -- <folder>   writes the public site into its own repository
 | 3 | Read-through by native speakers | Owner | § Sentences to read again | #44 | Open |
 | 4 | Choose the host, put the server on a domain of yours, HTTPS only. A rehearsal machine serves `game.murlanroyale.com` | Owner | `docs/HOSTING.md` § Addresses | #1107 | Production machine open |
 | 5 | Turn on mail | Owner | `docs/DEPLOY-RUNBOOK.md` | #875 | Open |
-| 6 | Decide who reads player reports, and how often | Owner | `/admin` on the server | #44 | Open |
+| 6 | Confirm the administrator account's email, so that reports reach it, and decide who else reads them | Owner | `/admin` on the server | #44 | After 5 |
 | 7 | Accept Apple's agreement and declare the EU trader status | Owner | [§1](app-store-connect.md) | #44 | Open |
 | 8 | Create the app record, and copy its Apple ID into `ascAppId`. `eas submit` reads your Apple account from `EXPO_APPLE_ID` in your terminal | Owner | [§2](app-store-connect.md), `eas.json` | #27 | Open |
 | 9 | Set `EXPO_PUBLIC_DOMAIN` in the EAS `preview` and `production` environments. Builds have it from `eas.json`; app updates read it only there | Owner | expo.dev | #1107 | Before the first update |
 | 10 | `npm run store:check -- --live` says the kit is complete | Agent | | #2400 | After 1, 2 and 8 |
 | 11 | Build: `eas build --platform ios --profile production`. It uses paid build credit | Owner | `eas.json` | #27 | After 4 and 8 |
 | 12 | Upload: `eas submit --platform ios --profile production` | Owner | `eas.json` | #27 | After 11 |
-| 13 | TestFlight on a real iPhone and on a real iPad, which [ADR-0034](../adr/0034-the-ios-app-runs-natively-on-ipad.md) still owes: the review notes step by step, one online match with a second person, sound, rotation, no network, account deletion | Owner | `metadata/review_information/notes.txt` | #44 | After 12 |
+| 13 | TestFlight on a real iPhone and on a real iPad, which [ADR-0034](../adr/0034-the-ios-app-runs-natively-on-ipad.md) still owes: the review notes step by step, one online match with a second person, sound, rotation, no network, account deletion | Owner | `metadata/review_information/notes.txt` | #44 | After 12. Up to 100 people of your own App Store Connect team test at once. Anyone else is an external tester: the first build then goes through Apple's beta review, which asks for a beta description and a feedback email |
 | 14 | Make the demo account on the production server and confirm its email | Owner | App Store Connect only | #44 | After 4 |
 | 15 | Type in texts and answers, upload the pictures | Owner | [`app-store-connect.md`](app-store-connect.md) | #44 | After 8 |
 | 16 | Submit for review, with manual release | Owner | [§6](app-store-connect.md) | #44 | Last |

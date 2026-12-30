@@ -387,7 +387,7 @@ Apple asks about Guideline 1.2, the note under section 2.2 names where each safe
   the online table's settings.
 - The Apple App Privacy "Device ID" classification of the Expo push token is a judgement, explained
   in section 3.
-- HTTPS-only on the production host is assumed, not verified: the host is undecided (#1107).
+- HTTPS-only is assumed of the production machine, which is not set up yet (#1107).
 - Whether a Swiss developer offering the service in the EU must appoint an EU representative
   (GDPR Article 27) is not settled here; ask the lawyer who reads the texts.
 - The claim that push permission is requested only from Friends and Settings is read from the call sites

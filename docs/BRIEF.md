@@ -31,8 +31,8 @@ Three pillars, in priority order:
 
 ## 2. Status
 
-Hosting is mid-migration off Replit (`docs/adr/0006-the-host-is-no-longer-replit.md`); the
-replacement is undecided (#1107) and `deploy/runtime.json` is the contract any host must meet.
+The host is one VM of our own (`docs/adr/0032-self-hosted-on-one-vm.md`): a rehearsal machine runs,
+the production one is not set up yet (#1107), and `deploy/runtime.json` is the contract any host must meet.
 
 **Shipped** — do not read any of these as outstanding: interactive tutorial (`app/tutorial.tsx`);
 IT/EN/SQ localization (`locales/`); rejoin-in-progress UX; ranked ladder (`lib/game/rating.ts`);
@@ -57,7 +57,7 @@ haptic choreography, every cue timed to the card's landing (the flight's contact
 | Decision | Choice |
 |---|---|
 | Scope | Harden and re-architect the broken parts. Not a rewrite — the animation and layout work is real and worth preserving. |
-| Deployment | Superseded 2026-09-21 — see `docs/adr/0006-the-host-is-no-longer-replit.md`. Replit is no longer the host; the replacement is undecided (#1107, under `wayfinder:map` #1105). EAS Cloud for iOS/Android binaries is unaffected, since it points at whichever API host is live. |
+| Deployment | Superseded 2026-09-21 — see `docs/adr/0006-the-host-is-no-longer-replit.md`. Replit is no longer the host; one VM of our own is (`docs/adr/0032-self-hosted-on-one-vm.md`). EAS Cloud for iOS/Android binaries is unaffected, since it points at whichever API host is live. |
 | Socket auth | Short-lived single-use signed ticket, minted by an authenticated REST endpoint, consumed in the handshake. No new dependencies. |
 | Game rules | Research Murlan rules from real sources, consolidate into one documented specification, reconcile code and UI against it. Escalate genuine ambiguities rather than guessing. |
 | Seating a friend in 2 v 2 | **A seat can be reserved, and the allocator knows about teams.** Invite a friend and their seat is held for them, on your own team; quick match fills what is left, seating each arrival on the team that needs a player. One rule at three reservation counts — one seat held for "bring one friend", three for "four friends", none for "four strangers". See below. |

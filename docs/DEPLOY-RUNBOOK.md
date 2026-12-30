@@ -585,8 +585,8 @@ reading. `version` stays local and moves when the product does.
 - `.github/workflows/eas-build.yml` waits for EAS to finish, so its run's outcome is the
   build's; the binary itself is on expo.dev.
 
-## Host-specific steps: pending #1107 (ADR-0006)
+## Host-specific steps
 
-Where `psql`/`pg_dump` run, what triggers deploy, live verification, previous-build
-rollback and the backup schedule are undecided until #1107. Rewrite then. What it runs
-is settled: § The container.
+Where `psql` and `pg_dump` run, what triggers a deploy, live verification, rollback and the
+backup schedule: [`HOSTING.md`](HOSTING.md) and [`OPERATIONS.md`](OPERATIONS.md). What it runs:
+§ The container.
