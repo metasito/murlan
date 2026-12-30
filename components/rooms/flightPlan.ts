@@ -133,6 +133,9 @@ const HANDED_OVER = Platform.OS === "ios" ? ({ animation: "fade", animationDurat
 /** What the navigator does with a room's screen: nothing of its own where the camera itself brings it in and out. */
 export const flownScreen = () => (flown ? HANDED_OVER : {});
 
+/** A table's screen: a finger sliding along the hand is never the system's way back, which is the table's own key. */
+export const tableScreen = () => ({ gestureEnabled: false, ...(comesFromRoom() ? ({ animation: "none" } as const) : {}) });
+
 /** Home, for as long as it lies under the room it flew into, puts the same room up and calls `ready` once it stands there. */
 export function awaitReturn(put: typeof home): () => void {
   home = put;

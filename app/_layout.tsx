@@ -22,7 +22,7 @@ import { installGlobalErrorHandlers, setCurrentScreen } from "@/lib/errorReporti
 import { backgroundMusic, startFeedback } from "@/lib/device/feedback";
 import { startServiceWorker } from "@/lib/device/serviceWorker";
 import type { TrackId } from "@/lib/device/musicTracks";
-import { comesFromRoom, flownScreen } from "@/components/rooms/flightPlan";
+import { flownScreen, tableScreen } from "@/components/rooms/flightPlan";
 import { UpdateRequired } from "@/components/UpdateRequired";
 import { DIAGNOSTICS } from "@/lib/diagnostics";
 import { captureEnabled } from "@/lib/captureRoute";
@@ -87,7 +87,7 @@ export function RootLayoutNav() {
         <Stack.Screen name="settings" />
         <Stack.Screen name="(online)" options={flownScreen} />
         <Stack.Screen name="join/[code]" />
-        <Stack.Screen name="game" options={() => (comesFromRoom() ? { animation: "none" } : {})} />
+        <Stack.Screen name="game" options={tableScreen} />
         {/* The iOS capture harness (app/capture.tsx). Registered only in a
             development or e2e build: the screen refuses to render in a production one
             either way, and a route a player can reach and be shown nothing on
