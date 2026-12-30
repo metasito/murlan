@@ -1,18 +1,20 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { ACTIVE_ROOM_KEY, WAITING_ROOM_KEY } from "@/lib/storageKeys";
+import { ACTIVE_ROOM_KEY, WAITING_ROOM_KEY, WATCHED_ROOM_KEY } from "@/lib/storageKeys";
 import type { HeldSeat, WireRoomState } from "@/shared/protocol";
 
 /**
  * What brings a player back to a table once the provider holding it is gone — a
- * cold start, or leaving the `(online)` group, which unmounts it. Two handles,
+ * cold start, or leaving the `(online)` group, which unmounts it. Three handles,
  * because they answer different questions: `roomId` asks `game:rejoin` for a live
  * game, `waitingCode` asks `room:rejoin` for a seat in a lobby. A waiting room has
  * no `active_games` row, so its id as `roomId` is a question the server can only
- * answer with a terminal rejoin failure.
+ * answer with a terminal rejoin failure. `watchedCode` asks `room:spectate`, and only with no seat to
+ * go back to: a watcher has none.
  */
 export interface TableHandles {
   roomId: string | null;
   waitingCode: string | null;
+  watchedCode: string | null;
 }
 
 /**
@@ -27,11 +29,12 @@ export function handlesFor(room: Pick<WireRoomState, "roomId" | "code" | "status
 }
 
 export async function readTableHandles(): Promise<TableHandles> {
-  const [roomId, waitingCode] = await Promise.all([
+  const [roomId, waitingCode, watchedCode] = await Promise.all([
     AsyncStorage.getItem(ACTIVE_ROOM_KEY),
     AsyncStorage.getItem(WAITING_ROOM_KEY),
+    AsyncStorage.getItem(WATCHED_ROOM_KEY),
   ]);
-  return { roomId, waitingCode };
+  return { roomId, waitingCode, watchedCode };
 }
 
 /** Writes only the handles named; a null removes one. */
@@ -40,7 +43,11 @@ export async function storeTableHandles(next: Partial<TableHandles>): Promise<vo
     if (value === undefined) return;
     return (value ? AsyncStorage.setItem(key, value) : AsyncStorage.removeItem(key)).catch(() => {});
   };
-  await Promise.all([write(ACTIVE_ROOM_KEY, next.roomId), write(WAITING_ROOM_KEY, next.waitingCode)]);
+  await Promise.all([
+    write(ACTIVE_ROOM_KEY, next.roomId),
+    write(WAITING_ROOM_KEY, next.waitingCode),
+    write(WATCHED_ROOM_KEY, next.watchedCode),
+  ]);
 }
 
 const seatListeners = new Set<() => void>();
@@ -57,9 +64,9 @@ export async function keepHeldSeat({ roomId, code, live }: HeldSeat): Promise<vo
   seatListeners.forEach((tell) => tell());
 }
 
-/** Both handles removed, resolved once storage has them gone. */
+/** Every handle removed, resolved once storage has them gone. */
 export async function forgetTableHandles(): Promise<void> {
-  await AsyncStorage.multiRemove([ACTIVE_ROOM_KEY, WAITING_ROOM_KEY]).catch(() => {});
+  await AsyncStorage.multiRemove([ACTIVE_ROOM_KEY, WAITING_ROOM_KEY, WATCHED_ROOM_KEY]).catch(() => {});
 }
 
 /** Whether a live game is waiting for this player — what home offers to resume. */

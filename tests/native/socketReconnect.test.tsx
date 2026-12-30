@@ -273,6 +273,69 @@ describe('the phone moving to another network, its socket still calling itself c
   });
 });
 
+describe('an attempt that hangs while the device changes under it', () => {
+  let registeredBefore = 0;
+  beforeEach(() => {
+    registeredBefore = jest.mocked(AppState.addEventListener).mock.calls.length;
+  });
+  const appState = (state: string) => {
+    const handlers = jest
+      .mocked(AppState.addEventListener)
+      .mock.calls.slice(registeredBefore)
+      .filter(([event]) => event === 'change')
+      .map(([, handler]) => handler as (state: string) => void);
+    return act(async () => handlers.forEach((handler) => handler(state)));
+  };
+  const network = (type: string, isConnected = true) => {
+    const state = { isConnected, type };
+    return act(async () => [...netInfoListeners()].forEach((listener) => listener(state)));
+  };
+  /** Mounted with its attempt neither open nor failed. */
+  async function attempting() {
+    const view = await connected();
+    await act(async () => lastSocket().drop('transport close'));
+    await advance(FIRST_RETRY_MS);
+    lastSocket().reset();
+    lastSocket().active = true;
+    lastSocket().io.engine!.readyState = 'opening';
+    return view;
+  }
+
+  it('is let go of for a new one when the phone moves to another network', async () => {
+    const view = await attempting();
+    await network('wifi');
+    await network('none', false);
+    expect(lastSocket().connect).not.toHaveBeenCalled();
+    const hung = lastSocket().io.engine!;
+    await network('cellular');
+    expect(lastSocket().connect).toHaveBeenCalledTimes(1);
+    expect(lastSocket().io.engine).not.toBe(hung);
+    await act(async () => lastSocket().open());
+    await unmount(view);
+  });
+
+  it('is let go of for a new one when the app comes back, and stands when it was only covered', async () => {
+    const view = await attempting();
+    await appState('inactive');
+    await appState('active');
+    expect(lastSocket().connect).not.toHaveBeenCalled();
+    await appState('background');
+    await appState('active');
+    expect(lastSocket().connect).toHaveBeenCalledTimes(1);
+    await act(async () => lastSocket().open());
+    await unmount(view);
+  });
+
+  it('is not made up for a socket the server refused for good', async () => {
+    const view = await attempting();
+    lastSocket().active = false;
+    await appState('background');
+    await appState('active');
+    expect(lastSocket().connect).not.toHaveBeenCalled();
+    await unmount(view);
+  });
+});
+
 describe('a draining server', () => {
   const DRAINING_MS = 7_000;
   const drain = (reconnectAfterMs: number) => act(async () => lastSocket().serverEmit('server:draining', { reconnectAfterMs }));

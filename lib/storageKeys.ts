@@ -8,6 +8,7 @@ export const SETTINGS_KEY = "@murlan_settings";
 export const SETTINGS_BACKUP_KEY = "@murlan_settings.bak";
 export const ACTIVE_ROOM_KEY = "@murlan_active_room";
 export const WAITING_ROOM_KEY = "@murlan_waiting_room";
+export const WATCHED_ROOM_KEY = "@murlan_watched_room";
 export const OFFLINE_SAVE_KEY = "@murlan_offline_game";
 /** The previous offline save, rotated in before each overwrite (lib/durableSlot.ts). */
 export const OFFLINE_SAVE_BACKUP_KEY = "@murlan_offline_game.bak";
@@ -24,7 +25,7 @@ export const E2E_NO_FLIGHT_KEY = "@murlan_e2e_no_flight";
 export const E2E_SERVICE_WORKER_KEY = "@murlan_e2e_service_worker";
 
 /** The signed-in account's keys: `forgetSession` removes every one (tests/engine/storageKeys). */
-export const ACCOUNT_KEYS = [AUTH_USER_KEY, ACTIVE_ROOM_KEY, WAITING_ROOM_KEY];
+export const ACCOUNT_KEYS = [AUTH_USER_KEY, ACTIVE_ROOM_KEY, WAITING_ROOM_KEY, WATCHED_ROOM_KEY];
 
 /** Keys that belong to the device and outlive any account on it. */
 export const DEVICE_KEYS = [

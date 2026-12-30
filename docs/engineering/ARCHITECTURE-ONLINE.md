@@ -129,6 +129,13 @@ room, and a server that sends none reads as a hosted room. The countdown to that
 process (`scheduleAutoStart`), so a restart loses it: the first player back at the full table arms it again.
 Quick match offers first the rooms whose match can still count for the ladder, then its other rooms,
 then the ones a player opened to anybody (`findQuickMatchCandidates`).
+A room is opened only when none is waiting: openings of one mode and size take turns on an advisory
+lock (`openQuickMatch`, `server/store/roomStore.ts`), so players pressing together meet in one room.
+Two quick matches can still both be short of players, when one was full as the other opened. Every
+few seconds each instance moves its own players from the later into the earlier by the claim an
+arrival makes (`mergeQuickMatches`, `server/socket/socketRooms.ts`), and they are told by the
+`room:state` of the room they are now in. Not moved: friends who met there by a code, a player who has
+just invited somebody, and anybody blocked by a player in the other room.
 
 **The server says whom a match counts for:** `rankedFor` on `room:state` and `game:match_state` lists
 the accounts the match counts for on the ladder (`server/game/ladderTerms.ts`). It is a list and not
@@ -155,8 +162,11 @@ pill names the format alone.
   outstanding one's place (`asked`, `server/socket/delivery.ts`). The room screen a returning player crosses
   meanwhile says they are being taken to the table, for any room that is no longer `waiting`.
 - A watcher holds no seat and no grace: their socket closing ends the watch, so the client repeats
-  `room:spectate` on the next connect and goes back to the lobby when that is refused.
-  At most eight watch a table at once (`SPECTATORS_FULL`).
+  `room:spectate` on the next connect and goes back to the lobby when that is refused. The watched room's
+  code is kept beside the seat's handles (`lib/tableHandles.ts`), so a page loaded again watches it again,
+  without a word if the match is gone. A match is watched from its deal to its end, between rounds
+  included: a watcher arriving is shown the table as a returning player is (`showTable`,
+  `server/socket/socketTable.ts`), without the room, a hand or a vote. At most eight watch a table at once (`SPECTATORS_FULL`).
 - If the grace period expires, `vacateSeat()` runs: the seat's player row is removed, the
   seat's `type` flips to `"bot"` so the engine's own bot plays it, and the room is told via
   `game:seat_bot_takeover` — **not** `game:player_left`, which is reserved for genuine

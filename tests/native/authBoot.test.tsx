@@ -26,7 +26,7 @@ const reportingAccount = (require('@/lib/errorReporting') as { setReportingAccou
 /** The pending crash reports are posted only for a signed-in account. */
 const flushes = () => reportingAccount.mock.calls.filter(([id]) => id !== null);
 
-import { ACCOUNT_KEYS, ACTIVE_ROOM_KEY, AUTH_USER_KEY as STORAGE_KEY, WAITING_ROOM_KEY } from '@/lib/storageKeys';
+import { ACCOUNT_KEYS, ACTIVE_ROOM_KEY, AUTH_USER_KEY as STORAGE_KEY, WAITING_ROOM_KEY, WATCHED_ROOM_KEY } from '@/lib/storageKeys';
 const CACHED = { id: 'u1', username: 'Ana' };
 
 function Probe() {
@@ -122,6 +122,7 @@ describe('every path that ends the session empties the account keys', () => {
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(CACHED));
     await AsyncStorage.setItem(ACTIVE_ROOM_KEY, 'room-1');
     await AsyncStorage.setItem(WAITING_ROOM_KEY, 'ABCD');
+    await AsyncStorage.setItem(WATCHED_ROOM_KEY, 'EFGH');
   };
   const leftOver = async () =>
     (await AsyncStorage.multiGet(ACCOUNT_KEYS)).filter(([, value]) => value !== null);

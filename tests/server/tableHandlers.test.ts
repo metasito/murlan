@@ -125,12 +125,12 @@ describe("watching a table", () => {
     const game = live();
     assert.deepEqual(await applyTableAction(rt, act({ kind: "spectate", userId: "guest" })), { ok: true });
     assert.deepEqual([...game.spectators], ["guest"]);
-    assert.deepEqual(sent.map((e) => [e.to, e.event]), [[{ user: "guest" }, "game:state"]]);
+    assert.deepEqual(sent.map((e) => [e.to, e.event]), ["game:state", "game:match_state", "game:end_match_vote_state"].map((event) => [{ user: "guest" }, event]));
   });
 
-  test("is refused between rounds, with no one added", async () => {
+  test("is refused once the match is over, with no one added", async () => {
     const { rt, sent } = recordingRuntime();
-    const game = live({}, between());
+    const game = live({ matchOver: true }, between());
     assert.deepEqual(await applyTableAction(rt, act({ kind: "spectate", userId: "guest" })), {
       ok: false,
       code: "GAME_NOT_FOUND",

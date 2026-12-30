@@ -4,7 +4,7 @@
 // TableAction: those route to the instance holding a live game, and a lobby has
 // no game to hold.
 import type { Room } from "../../shared/schema.ts";
-import type { ReleasedSeat, roomStore, SeatClaim, SeatedLive, SeatedUser } from "../store/roomStore.ts";
+import type { ReleasedSeat, RoomOpening, roomStore, SeatClaim, SeatedLive, SeatedUser } from "../store/roomStore.ts";
 import type { announceIfFilled, scheduleAutoStart } from "./socketTable.ts";
 import type { TableActionDraft } from "../game/tableActions.ts";
 import type { WireRoomState } from "../../shared/protocol.ts";
@@ -27,6 +27,7 @@ export interface LobbyPort {
   store: Pick<
     typeof roomStore,
     | "createRoom"
+    | "openQuickMatch"
     | "getRoomPlayers"
     | "getRoomByCode"
     | "getRoomById"
@@ -74,6 +75,7 @@ const SEAT_CLAIM_REFUSAL = {
   not_public: "ROOM_NOT_FOUND",
   empty: "ROOM_NOT_FOUND",
   blocked: "ROOM_NOT_FOUND",
+  stays: "ROOM_NOT_FOUND",
   seated_live: "SEATED_ELSEWHERE",
 } as const satisfies Record<SeatClaimReason, ServerCode>;
 
@@ -124,23 +126,20 @@ export async function createRoomIntent(
   port: LobbyPort,
   p: z.infer<typeof RoomCreateSchema>
 ): Promise<Outcome> {
-  return teamsSizeRefusal(p.gameMode, p.maxPlayers) ?? openRoom(port, p);
+  const teams = teamsSizeRefusal(p.gameMode, p.maxPlayers);
+  if (teams) return teams;
+  const opened = await claimOnlySeat(port, () =>
+    port.store.createRoom(port.userId, { gameMode: p.gameMode, maxPlayers: p.maxPlayers })
+  );
+  return opened.ok ? takeOpenedRoom(port, opened) : refuseClaim(opened);
 }
 
-/** Opens a room the caller has already sized. */
-async function openRoom(
+async function takeOpenedRoom(
   port: LobbyPort,
-  { gameMode, maxPlayers }: z.infer<typeof RoomCreateSchema>,
-  opts?: { visibility: "public"; autoStart: true }
+  { room, released }: Extract<RoomOpening, { ok: true }>
 ): Promise<Outcome> {
-  const opened = await claimOnlySeat(port, () =>
-    port.store.createRoom(port.userId, { gameMode, maxPlayers, ...opts })
-  );
-  if (!opened.ok) return refuseClaim(opened);
-  const { room } = opened;
-
   await port.seat(room.id);
-  await port.releasedElsewhere(opened.released);
+  await port.releasedElsewhere(released);
 
   const players = await port.store.getRoomPlayers(room.id);
   port.sendState(await port.roomState(room, players));
@@ -264,18 +263,44 @@ export async function quickmatchIntent(
   const teams = teamsSizeRefusal(gameMode, maxPlayers);
   if (teams) return teams;
 
-  for await (const roomId of port.store.findQuickMatchCandidates({ userId: port.userId, gameMode, maxPlayers })) {
-    const claim = await claimOnlySeat(port, () =>
-      port.store.claimRoomSeat(roomId, port.userId, port.seatHoldMs(), { matchmaking: true })
-    );
-    if (!claim.ok) {
-      if (claim.reason === "seated_live") return refuseClaim(claim);
-      continue;
+  const tried = new Set<string>();
+  for (;;) {
+    for await (const roomId of port.store.findQuickMatchCandidates({ userId: port.userId, gameMode, maxPlayers })) {
+      if (tried.has(roomId)) continue;
+      tried.add(roomId);
+      const claim = await claimOnlySeat(port, () =>
+        port.store.claimRoomSeat(roomId, port.userId, port.seatHoldMs(), { matchmaking: true })
+      );
+      if (!claim.ok) {
+        if (claim.reason === "seated_live") return refuseClaim(claim);
+        continue;
+      }
+
+      await takeClaimedSeat(port, claim);
+      return OK;
     }
 
-    await takeClaimedSeat(port, claim);
-    return OK;
+    const opened = await claimOnlySeat(port, () =>
+      port.store.openQuickMatch(port.userId, { gameMode, maxPlayers }, tried)
+    );
+    if (opened.ok) return takeOpenedRoom(port, opened);
+    if (opened.reason === "seated_live") return refuseClaim(opened);
   }
+}
 
-  return openRoom(port, { gameMode, maxPlayers }, { visibility: "public", autoStart: true });
+/**
+ * Moves a player waiting in the quick match `from` to one that would have been offered before it,
+ * by the claim an arrival makes. Two rooms short of players are left whenever one of them was full,
+ * or held a seat, as the other opened.
+ */
+export async function joinEarlierQuickMatch(
+  port: LobbyPort,
+  from: Pick<Room, "id" | "gameMode" | "maxPlayers">
+): Promise<void> {
+  const { id, gameMode, maxPlayers } = from;
+  for await (const roomId of port.store.findQuickMatchCandidates({ userId: port.userId, gameMode, maxPlayers, aheadOf: id })) {
+    const claim = await port.store.claimRoomSeat(roomId, port.userId, port.seatHoldMs(), { matchmaking: true, from: id });
+    if (claim.ok) return takeClaimedSeat(port, claim);
+    if (claim.reason === "stays" || claim.reason === "seated_live") return;
+  }
 }
