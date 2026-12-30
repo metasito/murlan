@@ -22,7 +22,7 @@ import {
   announceReleasedElsewhere,
   announceRoomChanged,
 } from "./socketTable.ts";
-import { seatSocket, socketsSeatedHere, stopSpectating, takeSeatBack, unseatSocket } from "./seating.ts";
+import { seatAccount, seatSocket, socketsSeatedHere, stopSpectating, takeSeatBack, unseatSocket } from "./seating.ts";
 import { REJOIN_LIMIT } from "../../shared/rejoin.ts";
 import {
   type LobbyPort,
@@ -76,8 +76,12 @@ export async function mergeQuickMatches(rt: TableRuntime): Promise<void> {
   if (isShuttingDown() || socketRoomMap.size === 0) return;
   for (const room of await roomStore.roomsToMerge(seatHoldMs())) {
     for (const socket of socketsSeatedHere(rt, room.id)) {
-      await inTurn(socket, () => joinEarlierQuickMatch(lobbyPort({ rt, socket, userId: socket.data.userId as string }), room))
-        .catch((err: unknown) => logger.warn({ err, roomId: room.id }, "Could not move a player to an earlier quick match"));
+      const userId = socket.data.userId as string;
+      const port = { ...lobbyPort({ rt, socket, userId }), seat: (roomId: string) => seatAccount(rt, socket, userId, roomId) };
+      // Read again in its turn: it may have left, or been replaced, since the pass found it here.
+      await inTurn(socket, async () => {
+        if (socketRoomMap.get(socket.id) === room.id) await joinEarlierQuickMatch(port, room);
+      }).catch((err: unknown) => logger.warn({ err, roomId: room.id }, "Could not move a player to an earlier quick match"));
     }
   }
 }

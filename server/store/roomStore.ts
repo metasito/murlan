@@ -372,7 +372,7 @@ export const roomStore = {
       .select({ room: rooms })
       .from(roomPlayers)
       .innerJoin(rooms, eq(rooms.id, roomPlayers.roomId))
-      .where(and(eq(roomPlayers.userId, userId), or(eq(roomPlayers.roomId, roomId), eq(roomPlayers.movedFrom, roomId))))
+      .where(and(eq(roomPlayers.userId, userId), or(eq(roomPlayers.roomId, roomId), sql`${roomId} = any(${roomPlayers.movedFrom})`)))
       .orderBy(desc(eq(roomPlayers.roomId, roomId)))
       .limit(1);
     return seat?.room;
@@ -455,13 +455,15 @@ export const roomStore = {
       if (matchmaking && (await friendStore.blockedAmong(userId, seated.map((p) => p.userId), tx)))
         return { ok: false, reason: "blocked" };
 
+      let movedFrom: string[] | null = null;
       if (from !== undefined) {
         const [still] = await tx
-          .select({ id: rooms.id })
+          .select({ movedFrom: roomPlayers.movedFrom })
           .from(rooms)
           .innerJoin(roomPlayers, and(eq(roomPlayers.roomId, rooms.id), eq(roomPlayers.userId, userId)))
           .where(and(eq(rooms.id, from), mayMerge(holdMs)));
         if (!still) return { ok: false, reason: "stays" };
+        movedFrom = [...(still.movedFrom ?? []), from];
       }
 
       const invites = await tx
@@ -484,7 +486,7 @@ export const roomStore = {
       });
       if (seatIndex === null) return { ok: false, reason: "held" };
 
-      await tx.insert(roomPlayers).values({ roomId, userId, seatIndex, movedFrom: from });
+      await tx.insert(roomPlayers).values({ roomId, userId, seatIndex, movedFrom });
       const [marked] = !matchmaking && !room.joinedByCode
         ? await tx.update(rooms).set({ joinedByCode: true }).where(eq(rooms.id, roomId)).returning()
         : [room];

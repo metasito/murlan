@@ -1,5 +1,5 @@
 {
-  "id": "f8a0ef6c-366f-4f5d-a26c-ad919b8e117c",
+  "id": "d8864828-7aaf-4df2-b225-031fa6da9208",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1031,7 +1031,7 @@
         },
         "moved_from": {
           "name": "moved_from",
-          "type": "uuid",
+          "type": "uuid[]",
           "primaryKey": false,
           "notNull": false
         }

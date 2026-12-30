@@ -4,7 +4,7 @@
 // table as traffic from somewhere else.
 import type { GameSocket as Socket } from "./socketTypes.ts";
 import type { TableRuntime } from "../game/tableRuntime.ts";
-import { isShuttingDown, socketRoomMap, spectatorRoomMap, userRoom } from "../game/gameRoom.ts";
+import { isShuttingDown, socketRoomMap, spectatorRoomMap, userRoom, userSocketMap } from "../game/gameRoom.ts";
 import { roomStore } from "../store/roomStore.ts";
 import { lobbyGraceMs, openedRoomGraceMs } from "../game/gameTimers.ts";
 import { announceRoomChanged, armLobbyGrace } from "./socketTable.ts";
@@ -113,6 +113,11 @@ export function socketsSeatedHere(rt: TableRuntime, roomId: string): Socket[] {
     const socket = seated === roomId ? rt.transport.sockets.sockets.get(socketId) : undefined;
     return socket ? [socket] : [];
   });
+}
+
+/** Seats whichever socket is the account's by now: `socket` can have been replaced while its seat was being moved. */
+export function seatAccount(rt: TableRuntime, socket: Socket, userId: string, roomId: string): Promise<boolean> {
+  return seatSocket(rt, rt.transport.sockets.sockets.get(userSocketMap.get(userId) ?? "") ?? socket, userId, roomId);
 }
 
 const STOP_SPECTATING = "stop-spectating";

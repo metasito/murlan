@@ -94,8 +94,8 @@ export const roomPlayers = pgTable(
     roomId: uuid("room_id").references(() => rooms.id).notNull(),
     userId: uuid("user_id").references(() => users.id).notNull(),
     seatIndex: integer("seat_index").notNull(),
-    // The room a quick match merge moved this seat from: what a device not yet told of the move still names.
-    movedFrom: uuid("moved_from"),
+    // The rooms quick match merges moved this seat out of: a device not yet told of a move still names one.
+    movedFrom: uuid("moved_from").array(),
   },
   (t) => [
     // One row per user per room, and one user per seat: makes rejoin inserts

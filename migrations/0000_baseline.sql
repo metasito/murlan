@@ -101,7 +101,7 @@ CREATE TABLE "room_players" (
 	"room_id" uuid NOT NULL,
 	"user_id" uuid NOT NULL,
 	"seat_index" integer NOT NULL,
-	"moved_from" uuid,
+	"moved_from" uuid[],
 	CONSTRAINT "room_players_room_id_user_id_pk" PRIMARY KEY("room_id","user_id")
 );
 --> statement-breakpoint

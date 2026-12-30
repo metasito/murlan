@@ -103,13 +103,18 @@ describe("a matchmade table deals itself", { skip: hasDatabase() ? false : skipM
   });
 
   test("a leave or a rejoin that still names the room left behind reaches the seat it moved to", async () => {
-    const [first, last] = [await player("stale_a"), await player("stale_b")];
+    const [first, second, last] = [await player("stale_a"), await player("stale_b"), await player("stale_c")];
     const want = { gameMode: "free_for_all", maxPlayers: 3 } as const;
     const older = await roomStore.openQuickMatch(first.user.id, want, new Set());
     assert.ok(older.ok);
-    const newer = await roomStore.openQuickMatch(last.user.id, want, new Set([older.room.id]));
+    const middle = await roomStore.openQuickMatch(second.user.id, want, new Set([older.room.id]));
+    assert.ok(middle.ok);
+    const newer = await roomStore.openQuickMatch(last.user.id, want, new Set([older.room.id, middle.room.id]));
     assert.ok(newer.ok);
-    assert.ok((await roomStore.claimRoomSeat(older.room.id, last.user.id, 0, { matchmaking: true, from: newer.room.id })).ok);
+    // Moved twice before the device hears of either.
+    const move = (to: string, from: string) => roomStore.claimRoomSeat(to, last.user.id, 0, { matchmaking: true, from });
+    assert.ok((await move(middle.room.id, newer.room.id)).ok);
+    assert.ok((await move(older.room.id, middle.room.id)).ok);
 
     const back = waitForWhere(last.socket, "room:state", (state) => state.roomId === older.room.id);
     assert.deepEqual(await intent(last.socket, "room:rejoin", { code: newer.room.code }), { ok: true });
@@ -117,6 +122,7 @@ describe("a matchmade table deals itself", { skip: hasDatabase() ? false : skipM
     await intent(last.socket, "room:leave", { roomId: newer.room.id });
     assert.deepEqual((await roomStore.getRoomPlayers(older.room.id)).map((p) => p.userId), [first.user.id]);
     await roomStore.releaseSeat(older.room.id, first.user.id);
+    await roomStore.releaseSeat(middle.room.id, second.user.id);
   });
 
   test("but not when one player has blocked the other", async () => {
