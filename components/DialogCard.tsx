@@ -123,5 +123,6 @@ const styles = StyleSheet.create({
   bodyWithin: { gap: Spacing.cosy, padding: Spacing.xs },
   titleRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   titleRowClosable: { minHeight: TOUCH_TARGET_MIN, marginTop: -Spacing.sm, marginRight: -Spacing.sm },
-  title: { ...Type.heading, flex: 1 },
+  /** The web lets a long name push past the card without it. */
+  title: { ...Type.heading, flex: 1, minWidth: 0 },
 });

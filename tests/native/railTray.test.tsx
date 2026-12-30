@@ -1,9 +1,10 @@
 // tests/native/railTray.test.tsx — the online table's reactions tray beside what else can close, cover
-// or silence it: the settings sheet it is never open with, the match ending under it, and a block.
+// or silence it: the settings sheet it is never open with, the match ending under it, and a block. And
+// the people the sheet offers to report or block.
 import { afterEach, beforeEach, describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
 import { BackHandler, Platform } from 'react-native';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import type { Card, GameState, Player } from '@/lib/game/gameEngine';
 import { PlayerMenu } from '@/components/PlayerMenu';
 import { queryClient } from '@/lib/query-client';
@@ -13,7 +14,7 @@ import { aThreePlayed, state } from '../support/game';
 import { getAnimatedStyle } from './harness/animatedStyle';
 import { setStoredMotion } from './harness/env';
 import { renderApp } from './harness/renderApp';
-import { roundOver, wire } from './harness/wire';
+import { room, roundOver, wire } from './harness/wire';
 import { httpRequests, route, unreachable, type HttpReply } from './mocks/http';
 
 jest.mock('expo-router', () => ({ router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() } }));
@@ -230,5 +231,81 @@ describe('a player this one has blocked', () => {
     blocks = () => ({ body: [] });
     await act(async () => void queryClient.setQueryData(['/api/blocks'], []));
     await heard();
+  });
+});
+
+describe('the people the settings sheet offers', () => {
+  const four: GameState = {
+    ...table,
+    players: [seat('player_0', 'Alice'), seat('player_1', 'Carl'), seat('player_2', 'Dora'), { ...seat('player_3', 'Luan'), type: 'bot' }],
+  };
+  const ALICE = { seatIndex: 0, userId: 'alice', username: 'Alice' };
+  const CARL_SAT = { seatIndex: 1, userId: 'carl', username: 'Carl' };
+  const DORA = { seatIndex: 2, userId: 'dora', username: 'Dora' };
+  const say = (key: 'playerMenu.openA11yLabel' | 'playerMenu.reportTitle' | 'playerMenu.reportSendA11yLabel', username: string) => locale[key].replace('{{username}}', username);
+  const offered = () => screen.queryAllByTestId('sheet-person', hidden).map((key) => key.props.accessibilityLabel);
+  const dealt = async (vacated: number | null) => {
+    const state = wire(four, 0);
+    await view.socket().deliver('game:state', { ...state, players: state.players.map((p, i) => ({ ...p, vacated: i === vacated })) }, () => {});
+  };
+  const seated = async (players = [ALICE, CARL_SAT, DORA]) => {
+    await mount();
+    await view.socket().deliver('room:state', room({ status: 'in_progress', players }));
+    await dealt(null);
+    await pressMenuKnob();
+  };
+  const openReport = async () => {
+    await fireEvent.press(screen.getByLabelText(say('playerMenu.openA11yLabel', 'Carl')));
+    await fireEvent.press(screen.getByLabelText(say('playerMenu.reportTitle', 'Carl')));
+  };
+  const send = () => screen.queryByLabelText(say('playerMenu.reportSendA11yLabel', 'Carl'), hidden);
+
+  it('are the others with an account: not the player, a bot, or a seat a bot has taken over', async () => {
+    await seated();
+    expect(offered()).toEqual(['Carl', 'Dora'].map((name) => say('playerMenu.openA11yLabel', name)));
+    await dealt(2);
+    expect(offered()).toEqual([say('playerMenu.openA11yLabel', 'Carl')]);
+    await dealt(null);
+    expect(offered()).toHaveLength(2);
+  });
+
+  it('have back one whose seat a bot held when the roster was sent', async () => {
+    await seated([ALICE, CARL_SAT]);
+    expect(offered()).toHaveLength(1);
+    await view.socket().deliver('game:player_reconnected', { ...DORA, code: 'PLAYER_RECONNECTED', params: { username: 'Dora' }, message: 'Dora is back' });
+    expect(offered()).toEqual(['Carl', 'Dora'].map((name) => say('playerMenu.openA11yLabel', name)));
+  });
+
+  it('are reported by their account from a dialog that takes the place of the sheet, and the match goes on', async () => {
+    route('POST', '/api/player-reports/carl', () => ({ body: { ok: true } }));
+    await seated();
+    await openReport();
+    expect(sheet()).toBeNull();
+    await fireEvent.press(send()!);
+    await waitFor(() => expect(screen.getByText(locale['playerMenu.reportedTitle'], hidden)).toBeTruthy());
+    expect(httpRequests().some((r) => r.path === '/api/player-reports/carl')).toBe(true);
+    expect(send()).toBeNull();
+    expect(left()).toBe(0);
+  });
+
+  it('are told of a report that failed over the dialog, not on the table under it', async () => {
+    route('POST', '/api/player-reports/carl', unreachable);
+    await seated();
+    await openReport();
+    await fireEvent.press(send()!);
+    const said = () => within(screen.getByTestId('modal-orientation-root', hidden)).queryByText(locale['common.error'], hidden);
+    await waitFor(() => expect(said()).toBeTruthy());
+    expect(send()).toBeTruthy();
+  });
+
+  it('keep a report being written while the match ends under it, and can still be closed', async () => {
+    await seated();
+    await openReport();
+    const over: GameState = { ...four, roundOver: true, finishingOrder: four.players.map((p) => p.id) };
+    await view.socket().deliver('game:state', wire(over, 0), () => {});
+    await view.socket().deliver('game:round_over', roundOver(over, { player_0: 21 }, { matchOver: true, matchContinues: false, matchWinnerIds: ['player_0'] }));
+    expect(send()).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('modal-backdrop', hidden));
+    await waitFor(() => expect(send()).toBeNull());
   });
 });
