@@ -576,12 +576,9 @@ export const en = {
   // ----------------------------------------------------- gameSettingsSheet.*
   "gameSettingsSheet.title": "Settings",
   "gameSettingsSheet.focusMode": "Focus mode",
-  "gameSettingsSheet.focusModeA11yHint": "Hide names, counts and chips; keep the cards and the seat ring",
+  "gameSettingsSheet.focusModeA11yHint": "Hide names, counts, chips and what the others say; keep the cards and the seat ring",
   "gameSettingsSheet.playOnLeft": "Play on the left",
   "gameSettingsSheet.playOnLeftA11yHint": "Swap PASS and PLAY so PLAY falls under your left thumb",
-  "gameSettingsSheet.hidePhrases": "Hide phrases",
-  "gameSettingsSheet.hidePhrasesA11yHint": "The phrases and reactions of the others stay hidden until the match ends",
-  "gameSettingsSheet.people": "Report or block a player",
   "gameSettingsSheet.exit": "Leave the match",
 
   // ------------------------------------------------------------- offlineGame.*
@@ -620,10 +617,10 @@ export const en = {
   "onlineGame.awayPoints": "Points +{{points}}",
   "onlineGame.backToLobby": "Back to lobby",
   "onlineGame.quitConfirmTitle": "Leave the match?",
-  "onlineGame.quitConfirmBody": "Do you want to leave the match in progress?",
+  "onlineGame.quitConfirmBody": "The match ends for everyone, and the win goes to the player left with the most points.",
   "onlineGame.quitConfirmConfirm": "Leave",
   "onlineGame.seatElsewhereTitle": "You still have a seat",
-  "onlineGame.seatElsewhereBody": "Your match at another table is still running. Go back to it, or leave it before you take a new seat.",
+  "onlineGame.seatElsewhereBody": "Your match at another table is still running. Go back to it, or leave it before you take a new seat: leaving ends it for everyone.",
   "onlineGame.seatElsewhereLeave": "Leave that match",
 
   // ----------------------------------------------------------------- replay.*
@@ -979,7 +976,7 @@ export const en = {
   "friends.sectionBlocked": "Blocked",
   "friends.unblock": "Unblock",
   "friends.unblockA11yLabel": "Unblock {{username}}",
-  "playerMenu.openA11yLabel": "More for {{username}}: report, remove or block",
+  "playerMenu.openA11yLabel": "More for {{username}}: add, remove, report or block",
   "playerMenu.report": "Report",
   "playerMenu.block": "Block",
   "playerMenu.blockA11yLabel": "Block {{username}}",
@@ -987,6 +984,8 @@ export const en = {
   "playerMenu.blockConfirmBody": "{{username}} will be removed from your friends. Neither of you will find the other in search or be able to send friend requests or invites to play, and matchmaking won't seat you at the same table. You can unblock them from the Friends screen.",
   "playerMenu.blockConfirmA11yLabel": "Confirm blocking {{username}}",
   "playerMenu.blockedTitle": "Player blocked",
+  "playerMenu.acceptFriend": "Accept friend request",
+  "playerMenu.nowFriendsBody": "You and {{username}} are now friends.",
   "playerMenu.blockedBody": "You won't hear from {{username}} again.",
   "playerMenu.reportTitle": "Report {{username}}",
   "playerMenu.reportReasonLabel": "What's wrong?",

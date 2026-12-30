@@ -1,8 +1,6 @@
-// #850 clause 6: a match abandoned before a single point is scored is voided
-// for every seat — nothing earned, nothing taken, rated for nobody. This is
-// gated on `game.roundsPlayed === 0`, not on the walkout alone, so a table that
-// genuinely finished its first round and then loses its last human is scored
-// normally rather than wiped.
+// #850 clause 6, narrowed by #2459: a match everybody left before a single point is scored is voided
+// for every seat — nothing earned, nothing taken, rated for nobody. With somebody still at the table
+// it is a match won.
 import { test, describe, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
@@ -31,9 +29,9 @@ async function bobLeaves(over: Partial<OnlineGameState>) {
   return roundOverSchema.parse(events("game:round_over")[0]);
 }
 
-describe("a match abandoned with no round yet decided is voided, not scored (#850 clause 6)", () => {
-  test("the sole remaining seat leaving a still-0-round match voids it: no finishingOrder, no winners", async () => {
-    const over = await bobLeaves({ roundsPlayed: 0 });
+describe("a match everybody left with no round yet decided is voided, not scored (#850 clause 6)", () => {
+  test("the last person leaving a still-0-round match voids it: no finishingOrder, no winners", async () => {
+    const over = await bobLeaves({ roundsPlayed: 0, playerMap: { 1: "bob" } });
     assert.equal(over.voided, true);
     assert.deepEqual(over.finishingOrder, []);
     assert.deepEqual(over.scores.map((line) => [line.points, line.total]), [[0, 0], [0, 0]], "a voided match scored a seat");
@@ -43,8 +41,16 @@ describe("a match abandoned with no round yet decided is voided, not scored (#85
     assert.equal(activeGames.has(ROOM), false);
   });
 
-  test("the same walkout after a round has been decided is scored normally, not voided", async () => {
-    const over = await bobLeaves({ roundsPlayed: 1, cumulativeScores: { alice: 3, bob: 1 } });
-    assert.equal(over.voided, false, "a round was genuinely played — nothing here is voided");
+  test("a walkout before anybody has a point has no winner, and is still recorded against the leaver", async () => {
+    const over = await bobLeaves({ roundsPlayed: 0 });
+    assert.equal(over.voided, false);
+    assert.equal(over.matchOver, true);
+    assert.deepEqual(over.matchWinnerIds, []);
+    assert.equal(over.recorded, true);
+  });
+
+  test("once somebody has a point, whoever stays wins, even with none of their own", async () => {
+    const over = await bobLeaves({ roundsPlayed: 1, cumulativeScores: { alice: 0, bob: 1 } });
+    assert.deepEqual(over.matchWinnerIds, ["p0"]);
   });
 });

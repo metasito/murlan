@@ -1,1 +1,1 @@
-export { GameSettingsSheet, PlayerSheet, SheetSwitch } from "./settingsSheet";
+export { GameSettingsSheet, PlayerSheet } from "./settingsSheet";

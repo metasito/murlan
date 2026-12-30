@@ -578,12 +578,9 @@ export const sq: Record<keyof typeof en, string> = {
   // ----------------------------------------------------- gameSettingsSheet.*
   "gameSettingsSheet.title": "Cilësimet",
   "gameSettingsSheet.focusMode": "Pa shpërqendrime",
-  "gameSettingsSheet.focusModeA11yHint": "Fshih emrat, numrat dhe etiketat; mbeten letrat dhe unaza e radhës",
+  "gameSettingsSheet.focusModeA11yHint": "Fshih emrat, numrat, etiketat dhe frazat e të tjerëve; mbeten letrat dhe unaza e radhës",
   "gameSettingsSheet.playOnLeft": "Luaj majtas",
   "gameSettingsSheet.playOnLeftA11yHint": "Këmbe PAS dhe LUAJ që LUAJ të bjerë nën gishtin e madh të majtë",
-  "gameSettingsSheet.hidePhrases": "Fshih frazat",
-  "gameSettingsSheet.hidePhrasesA11yHint": "Frazat dhe reagimet e të tjerëve mbeten të fshehura deri në fund të ndeshjes",
-  "gameSettingsSheet.people": "Raporto ose blloko një lojtar",
   "gameSettingsSheet.exit": "Largohu nga ndeshja",
 
   // ------------------------------------------------------------- offlineGame.*
@@ -622,10 +619,10 @@ export const sq: Record<keyof typeof en, string> = {
   "onlineGame.awayPoints": "Pikë +{{points}}",
   "onlineGame.backToLobby": "Kthehu mbrapa",
   "onlineGame.quitConfirmTitle": "Të largohesh nga ndeshja?",
-  "onlineGame.quitConfirmBody": "Do të largohesh vërtet nga ndeshja në vazhdim?",
+  "onlineGame.quitConfirmBody": "Ndeshja mbaron për të gjithë dhe fitorja i shkon lojtarit të mbetur me më shumë pikë.",
   "onlineGame.quitConfirmConfirm": "Largohu",
   "onlineGame.seatElsewhereTitle": "Ke ende një vend",
-  "onlineGame.seatElsewhereBody": "Ndeshja jote në një tavolinë tjetër vazhdon ende. Kthehu te ajo, ose largohu para se të zësh një vend të ri.",
+  "onlineGame.seatElsewhereBody": "Ndeshja jote në një tavolinë tjetër vazhdon ende. Kthehu te ajo, ose largohu para se të zësh një vend të ri: nëse largohesh, ajo mbaron për të gjithë.",
   "onlineGame.seatElsewhereLeave": "Largohu nga ajo ndeshje",
 
   // ----------------------------------------------------------------- replay.*
@@ -980,7 +977,7 @@ export const sq: Record<keyof typeof en, string> = {
   "friends.sectionBlocked": "Të bllokuar",
   "friends.unblock": "Zhblloko",
   "friends.unblockA11yLabel": "Zhblloko {{username}}",
-  "playerMenu.openA11yLabel": "Më shumë për {{username}}: raporto, hiq ose blloko",
+  "playerMenu.openA11yLabel": "Më shumë për {{username}}: shto, hiq, raporto ose blloko",
   "playerMenu.report": "Raporto",
   "playerMenu.block": "Blloko",
   "playerMenu.blockA11yLabel": "Blloko {{username}}",
@@ -988,6 +985,8 @@ export const sq: Record<keyof typeof en, string> = {
   "playerMenu.blockConfirmBody": "{{username}} do të hiqet nga shokët e tu. Asnjëri nga ju nuk do ta gjejë tjetrin në kërkim dhe nuk do të mund ta shtojë te shokët apo ta ftojë në lojë, dhe loja online nuk do t'ju ulë në të njëjtën tavolinë. Mund ta zhbllokosh nga ekrani Shokët.",
   "playerMenu.blockConfirmA11yLabel": "Konfirmo: blloko {{username}}",
   "playerMenu.blockedTitle": "Lojtari u bllokua",
+  "playerMenu.acceptFriend": "Prano kërkesën",
+  "playerMenu.nowFriendsBody": "{{username}} tani është te shokët.",
   "playerMenu.blockedBody": "Nuk do të marrësh më asgjë nga {{username}}.",
   "playerMenu.reportTitle": "Raporto {{username}}",
   "playerMenu.reportReasonLabel": "Çfarë nuk shkon?",

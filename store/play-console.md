@@ -61,7 +61,7 @@ Only online play needs this account. On the home screen tap "Sign in".
 Alone? "With friends" opens a room, "Fill with bots" takes the empty seats.
 Offline: "Bots" on the home screen, no account.
 Delete account: Settings, "Delete account".
-Report or block: "..." beside a player in Friends, Ranking or a room, or the menu during an online match.
+Report or block: "..." beside a player in Friends, Ranking or a room, or a tap on their seat during an online match.
 Chat is 8 fixed pictures and 8 fixed phrases. No betting, purchases or ads.
 ```
 

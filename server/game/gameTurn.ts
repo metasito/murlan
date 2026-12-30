@@ -3,7 +3,7 @@ import { emitVoteState } from "./tableBroadcasts.ts";
 import { logger } from "../shared/logger.ts";
 import { trackStep } from "../shared/usage.ts";
 import { activeGames, seatName } from "./gameRoom.ts";
-import { seatOfUser } from "./onlineGameLogic.ts";
+import { seatOfUser, walkoutWinners } from "./onlineGameLogic.ts";
 import { vacate } from "./seatLedger.ts";
 import { withdrawRematchVote } from "./matchLedger.ts";
 import { payload } from "../shared/payload.ts";
@@ -20,7 +20,7 @@ import {
   turnDeadlineOf,
 } from "./gameTimers.ts";
 import { closeTable, disposeGame, publishState, safeTimer, serveState, tableOrderOf } from "./gamePersistence.ts";
-import { handleRoundOver, voidAbandonedMatch } from "./roundOver.ts";
+import { endMatchBetweenRounds, handleRoundOver, voidAbandonedMatch } from "./roundOver.ts";
 import { commitMove } from "./tableMoves.ts";
 import { autoMoveForSeat } from "../../lib/game/autoMove.ts";
 import { concedeRound, type GameState } from "../../lib/game/gameEngine.ts";
@@ -230,8 +230,9 @@ function startAfkTimer(
 
 /**
  * Frees a seat whose player is gone for good — grace period expired, or an
- * explicit leave, either mid-round or at the results screen — and hands it to a
- * bot. The round stays in play, so the table can always continue: the seat must
+ * explicit leave, either mid-round or at the results screen. A player who `left`
+ * a match not yet decided ends it for the table (docs/product/GAME-RULES.md § Decisions);
+ * any other seat goes to a bot and the round stays in play, so the seat must
  * be removed from `playerMap` *and* marked bot-controlled together, or the table
  * deadlocks as soon as the turn comes round to it.
  */
@@ -239,8 +240,14 @@ export async function vacateSeat(
   rt: TableRuntime,
   roomId: string,
   userId: string,
-  /** Whether one player left goes on against the bots mid-round, as between rounds, or the match is over. */
-  { playOn = false }: { playOn?: boolean } = {}
+  {
+    playOn = false,
+    left = false,
+  }: {
+    /** Whether one player left goes on against the bots mid-round, as between rounds, or the match is over. */
+    playOn?: boolean;
+    left?: boolean;
+  } = {}
 ) {
   const game = activeGames.get(roomId);
   if (!game) return;
@@ -255,6 +262,22 @@ export async function vacateSeat(
   clearAfkTimer(roomId, userId);
 
   const remaining = Object.keys(game.playerMap).length;
+  const tellWalkout = () => {
+    rt.out.room(roomId).emit("game:player_left", { userId, username, seatIndex: seat });
+    rt.out.room(roomId).emit("game:notification", {
+      type: "abandoned",
+      ...payload("PLAYER_LEFT_ABANDONED", { username }),
+    });
+  };
+  const winnersWith = (out: readonly string[]) =>
+    walkoutWinners({ ...game, players: game.gameState.players }, game.gameState.gameMode, out);
+
+  if (game.gameState.roundOver && left && remaining > 0 && !game.matchOver) {
+    tellWalkout();
+    endMatchBetweenRounds(rt, roomId, game, winnersWith([]));
+    disposeGame(rt, roomId);
+    return;
+  }
 
   if (game.gameState.roundOver) {
     // Between rounds the table is not interrupted — it is waiting to deal
@@ -275,38 +298,27 @@ export async function vacateSeat(
     return;
   }
 
-  if (remaining === 0 || (remaining === 1 && !playOn)) {
-    // Genuinely unplayable: no live player left to continue against.
-    rt.out.room(roomId).emit("game:player_left", { userId, username, seatIndex: seat });
-    rt.out.room(roomId).emit("game:notification", {
-      type: "abandoned",
-      ...payload("PLAYER_LEFT_ABANDONED", { username }),
-    });
+  if (left || remaining === 0 || (remaining === 1 && !playOn)) {
+    tellWalkout();
 
-    if (game.roundsPlayed === 0) {
-      // Nothing has been earned yet — no completed round behind this match —
-      // so nothing is taken away: voided and rated for nobody, the walkout
-      // included (docs/product/GAME-RULES.md § Decisions). A conceded round's forced placements
-      // are not a genuine finish, so scoring them as the match's own first
-      // round would defeat the point of the rule.
+    if (remaining === 0 && game.roundsPlayed === 0) {
       await voidAbandonedMatch(rt, roomId, game);
       disposeGame(rt, roomId);
       return;
     }
 
-    // The round is scored rather than discarded. The win goes to the last seat
-    // still held by a person; concedeRound places every seat still holding
-    // cards behind them, the walkout included as the last-place finish a
-    // abandonment is. `survivorSeat` is undefined when the departing seat was the
-    // only human — the remaining bots then place among themselves, and
+    // Recorded rather than discarded, or leaving would be a way out of a lost round: concedeRound
+    // places every seat still holding cards behind the winner, the walkout last. No walkout is told when the
+    // departing seat was the only human — the remaining bots then place among themselves, and
     // isContestedTable drops every write for such a table anyway.
-    const survivorSeat = Object.keys(game.playerMap).map(Number)[0];
+    const out = [...game.gameState.finishingOrder];
+    const winners = winnersWith(out);
     // A choice still owed went with the leaver: left open, every client draws it over the results.
-    game.gameState = { ...concedeRound(game.gameState, survivorSeat), exchangePhase: undefined };
+    game.gameState = { ...concedeRound(game.gameState, winners[0]), exchangePhase: undefined };
     serveState(rt, game);
     // Sets rooms.status = "finished" and writes the row itself; the write is
     // awaited so the disposal below deletes a row that already exists.
-    await handleRoundOver(rt, roomId, game);
+    await handleRoundOver(rt, roomId, game, remaining > 0 ? { out, winners } : undefined);
     disposeGame(rt, roomId);
     return;
   }

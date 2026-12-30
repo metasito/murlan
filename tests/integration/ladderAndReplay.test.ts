@@ -19,7 +19,7 @@ import {
 import { eventually, connectAs, waitFor, register } from "../helpers/client.ts";
 import { whileUserLocked } from "../helpers/userLock.ts";
 import { playRoundOut } from "../helpers/gameDriver.ts";
-import { makeClients, setUpRoom } from "../helpers/table.ts";
+import { makeClients, setUpRoom, startGame } from "../helpers/table.ts";
 import { befriend } from "../helpers/friends.ts";
 import { START_RATING, seasonKey } from "../../lib/game/rating.ts";
 import { isReadableReplay, type ReplayDto, type ReplaySeat } from "../../lib/game/replay.ts";
@@ -177,72 +177,42 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
 
       test("two friends met in moves no rating, and keeps its history and statistics", () =>
         movesNothing("pals", "room:quickmatch", { friends: true }));
-    });
 
-    /**
-     * The cheapest exploit there once was: watch your hand, and when it is
-     * clearly lost, close the tab. Nothing was written for the quitter, and
-     * heads-up the survivor lost their win with it — because a two-player
-     * table was disposed without ever reaching the scoring path.
-     *
-     * #850 clause 11 (docs/product/GAME-RULES.md § Decisions) carved a narrow exception into that
-     * fix: a match abandoned before its very first point is scored — this
-     * one, still mid-deal-one with nothing on the board — is voided and
-     * rated for nobody, not scored as an abandonment. Was pinned the other way
-     * (quitter rated down, survivor rated up); re-pinned to the decided rule,
-     * proved by the absence of a `user_ratings` row for either seat rather
-     * than by a rating value.
-     */
-    test("a match abandoned before its first point is voided, and rated for nobody", async () => {
-      const quitter = await connectAs(server, "quit_qara");
-      const survivor = await connectAs(server, "quit_sten");
-      try {
-        const created = waitFor(quitter.socket, "room:state");
-        quitter.socket.emit("room:create", { gameMode: "free_for_all", maxPlayers: 2 });
-        const room = await created;
+      // The cheapest exploit there once was: watch your hand, and when it is clearly lost, close the tab.
+      test("somebody drops out of before a point is scored is nobody's win, and still costs them", async () => {
+        const [quitter, survivor] = await makeClients(server, ["quit_qara", "quit_sten"]);
+        try {
+          const both = [quitter.user.id, survivor.user.id];
+          await server.query("INSERT INTO user_stats (user_id, current_streak, best_streak) SELECT unnest($1::uuid[]), 3, 3", [both]);
+          await setUpRoom([quitter, survivor], 2, "free_for_all", "room:quickmatch");
+          await startGame([quitter, survivor]);
+          const over = waitFor(survivor.socket, "game:round_over");
+          quitter.socket.disconnect();
+          const { voided, matchOver, matchWinnerIds } = await over;
+          assert.deepEqual({ voided, matchOver, matchWinnerIds }, { voided: false, matchOver: true, matchWinnerIds: [] });
 
-        const joined = waitFor(survivor.socket, "room:state");
-        survivor.socket.emit("room:join", { code: room.code });
-        await joined;
-
-        const dealt = [quitter, survivor].map((c) => waitFor(c.socket, "game:state"));
-        quitter.socket.emit("room:start");
-        await Promise.all(dealt);
-
-        // Mid-hand: neither seat has emptied a hand, and the match is nowhere
-        // near its target — the narrow window clause 11 covers.
-        const over = waitFor(
-          survivor.socket,
-          "game:round_over",
-          5_000
-        );
-        quitter.socket.disconnect();
-        const overPayload = await over;
-        assert.equal(overPayload.voided, true, "nothing earned yet, so nothing is taken away");
-        assert.equal(overPayload.recorded, false);
-
-        // The write has had its chance once the room itself is closed out —
-        // the last thing a voided match does.
-        await eventually(async () => {
-          const res = await server.query("SELECT status FROM rooms WHERE id = $1", [
-            room.roomId,
-          ]);
-          return res[0]?.status === "finished" ? res[0] : null;
-        });
-
-        const rows = await server.query(
-          "SELECT user_id FROM user_ratings WHERE user_id = ANY($1)",
-          [[quitter.user.id, survivor.user.id]]
-        );
-        assert.equal(
-          rows.length,
-          0,
-          "a match voided before its first point rates neither the quitter nor the survivor"
-        );
-      } finally {
-        quitter.socket.close();
-        survivor.socket.close();
-      }
+          const ratings = await eventually(async () => {
+            const rows = await server.query<{ user_id: string; rating: number }>(
+              "SELECT user_id, rating FROM user_ratings WHERE user_id = ANY($1)",
+              [[quitter.user.id, survivor.user.id]]
+            );
+            return rows.length === 2 ? new Map(rows.map((r) => [r.user_id, r.rating])) : null;
+          });
+          assert.ok(ratings.get(quitter.user.id)! < START_RATING && ratings.get(survivor.user.id)! > START_RATING);
+          const medals = await server.query("SELECT 1 FROM user_achievements WHERE user_id = ANY($1)", [[quitter.user.id, survivor.user.id]]);
+          assert.deepEqual(medals, [], "a round nobody played out earns no medal");
+          const stats = await server.query("SELECT rounds_won, matches_won, current_streak FROM user_stats WHERE user_id = ANY($1) ORDER BY current_streak", [both]);
+          const history = await server.query("SELECT points FROM round_history WHERE user_id = ANY($1)", [both]);
+          assert.deepEqual(history, [{ points: 0 }, { points: 0 }], "history shows points the table never gave");
+          assert.deepEqual(
+            stats,
+            [{ rounds_won: 0, matches_won: 0, current_streak: 0 }, { rounds_won: 0, matches_won: 0, current_streak: 3 }],
+            "nor a win; the streak of whoever stayed stands"
+          );
+        } finally {
+          for (const c of [quitter, survivor]) c.socket.close();
+        }
+      });
     });
 
     test("a player can read their own replay back, and cannot read a stranger's", async () => {

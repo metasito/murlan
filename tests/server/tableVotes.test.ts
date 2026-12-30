@@ -15,6 +15,7 @@ import {
   expireVoteDeadline,
   rematchVoteAction,
 } from "../../server/game/tableVotes.ts";
+import { vacateSeat } from "../../server/game/gameTurn.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 
@@ -52,6 +53,28 @@ test("everySeatedVoted agrees with both counts it replaced, on every table and e
     }
   }
   assert.ok(cases > 100, `only ${cases} tallies checked`);
+});
+
+test("a leave that ends the match while the last vote reads the room deals nothing over it", async () => {
+  const id = (i: number) => ({ id: `player_${i}`, name: `U${i}`, type: "human" as const });
+  const game = onlineTable({
+    roomId: "left-while-dealing",
+    playerMap: { 0: "u0", 1: "u1", 2: "u2" },
+    gameState: { ...startRound([id(0), id(1), id(2)], "free_for_all"), roundOver: true },
+    rematchVotes: new Set(["u0", "u1"]),
+    roundsPlayed: 1,
+  });
+  activeGames.set(game.roomId, game);
+  let answer!: (room: Room) => void;
+  const { rt, events, writes } = recordingRuntime({
+    store: { rooms: { getRoomById: () => new Promise<Room>((resolve) => (answer = resolve)) } as never },
+  });
+  const voted = rematchVoteAction(rt, game, { id: "v1", kind: "rematchVote", roomId: game.roomId, userId: "u2", wants: true });
+  await vacateSeat(rt, game.roomId, "u0", { left: true });
+  answer({ id: game.roomId, gameMode: "free_for_all", maxPlayers: 3 } as Room);
+  await voted;
+  assert.equal(events("game:round_over").length, 1);
+  assert.deepEqual([events("game:started"), writes("updateRoomStatus")], [[], []]);
 });
 
 describe("a tally holding an id no seat holds", () => {

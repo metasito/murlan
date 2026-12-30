@@ -44,6 +44,8 @@ export interface GameResult {
    * than played to its placement. Nothing is earned from one.
    */
   abandoned?: boolean;
+  /** Somebody's leaving ended the round while this player still held cards. Nothing is earned from one. */
+  cutShort?: boolean;
 }
 
 export interface AchievementDef {
@@ -129,10 +131,10 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = RULES;
 
 /**
  * Returns the ids of every achievement `result` qualifies for. An abandoned
- * round qualifies for none: the placement it carries was assigned when the
- * player left, not earned at the table.
+ * round, or one cut short, qualifies for none: the placement it carries was
+ * assigned when somebody left, not earned at the table.
  */
 export function evaluateAchievements(result: GameResult): string[] {
-  if (result.abandoned) return [];
+  if (result.abandoned || result.cutShort) return [];
   return RULES.filter((rule) => rule.isEarned(result)).map((rule) => rule.id);
 }

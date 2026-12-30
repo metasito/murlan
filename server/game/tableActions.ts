@@ -57,7 +57,11 @@ export type TableAction =
    */
   | (TableActionBase & { kind: "seatLost"; connectedAt?: number })
   /** The seat is given up for good: a leave, an expired grace, a deleted account. */
-  | (TableActionBase & { kind: "vacate" })
+  | (TableActionBase & {
+      kind: "vacate";
+      /** The player chose to go, which ends the match for the table. Absent from an older instance. */
+      left?: boolean;
+    })
   /** Whether `userId` still sits at the table, asked before a seat row is taken for stale. */
   | (TableActionBase & { kind: "seatHeld" })
   /** A sweep found the table ownerless while `userId`, one of its seats, is online. */

@@ -314,7 +314,7 @@ const roundOverFields = z.object({
    */
   recorded: z.boolean(),
   /**
-   * The match ended before its first point, on an abandonment
+   * Everybody left the match before its first point
    * (docs/product/GAME-RULES.md § Decisions) — nothing earned, nothing taken, rated for nobody.
    * `finishingOrder` and `scores` are empty and `recorded` is false alongside it;
    * false for every other round, voided or not.

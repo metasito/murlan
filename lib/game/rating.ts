@@ -17,6 +17,13 @@ function strangersOf<S extends { userId: string }>(userId: string, seats: readon
   return seats.filter((other) => other.userId !== userId && !befriended(other.userId));
 }
 
+/** The terms of a round a leaver cut short: those who `stayed` never finished against each other, so each plays the leaver alone. */
+export function walkoutTerms(terms: LadderTerms, stayed: readonly string[]): LadderTerms {
+  if (!terms) return null;
+  const pairs = stayed.flatMap((a, i) => stayed.slice(i + 1).map((b): FriendPair => [a, b]));
+  return { friends: [...terms.friends, ...pairs] };
+}
+
 /** Those of `userIds` with a stranger to play, the only ones `ratingDeltas` rates. */
 export function rankedAmong(userIds: readonly string[], friends: readonly FriendPair[]): string[] {
   const seats = userIds.map((userId) => ({ userId }));
