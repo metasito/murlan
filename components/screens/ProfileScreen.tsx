@@ -191,12 +191,15 @@ function Rename({ username, draft, tight, onDraft, onDone }: { username: string;
   );
 }
 
-/** The way to what is said of the account in the settings. */
-function AccountKey({ word, onPress }: { word: string; onPress: () => void }) {
+/** The way to what is said of the account in the settings, under the line that says why where there is one. */
+function AccountKey({ word, note, onPress }: { word: string; note?: string; onPress: () => void }) {
   return (
-    <Strip label={word} onPress={onPress}>
+    <Strip label={note ? `${word}. ${note}` : word} onPress={onPress}>
       <Ionicons name="mail-outline" size={IconSize.m} color={Colors.text} {...a11yHidden()} />
-      <Text numberOfLines={1} style={[styles.strong, styles.words]} {...a11yHidden()} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{word}</Text>
+      <View style={styles.words} {...a11yHidden()}>
+        {note && <Text numberOfLines={1} style={[styles.label, styles.close]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{note}</Text>}
+        <Text numberOfLines={1} style={styles.strong} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{word}</Text>
+      </View>
       <More />
     </Strip>
   );
@@ -304,12 +307,7 @@ function Profile() {
   const { lying, h } = laid;
   const w = lying ? page.slab : page.across;
   // Beside the card the three have its height, as far as that suits them; what else stands there takes from it.
-  const fresh = stats?.roundsPlayed === 0;
-  // With no round played the panel's one key needs the height: the rating gives it up, and where that is not enough the line does.
-  const cramped = fresh && lying && h < RENAME_AIRY_H;
-  const noted = unproved !== undefined && !cramped;
-  const rated = !(fresh && lying && (cramped || unproved !== undefined));
-  const accountH = unproved ? stripH + Spacing.sm + (noted ? NOTE_H * text + Spacing.sm : 0) : 0;
+  const accountH = unproved ? stripH + Spacing.sm : 0;
   const beside = h - LIP - 2 * Spacing.sm - accountH;
   const grown = lying ? Math.max(unproved ? GROWN.least : 1, Math.min(GROWN.most, beside / ((BESIDE_H - 2 * Spacing.sm) * text))) : 1;
   const entering = reduceMotion ? undefined : FadeIn.duration(Motion.duration.travel);
@@ -324,9 +322,11 @@ function Profile() {
     setView(next);
   };
 
+  const fresh = stats?.roundsPlayed === 0;
+
   const standing = (
     <Answered first={statsQuery} others={[ratingQuery, historyQuery]} has={stats !== undefined} says={{ loading: t("profile.statsLoadingA11yLabel"), title: t("profile.statsErrorTitle"), retry: t("profile.retryStatsA11yLabel") }}>
-      {rated && <RatingKey rating={ratingQuery.data} w={w} h={H.rating * text * grown} />}
+      {!(fresh && lying && h < RENAME_AIRY_H) && <RatingKey rating={ratingQuery.data} w={w} h={H.rating * text * grown} />}
       {fresh ? (
         <Panel style={lying && h < RENAME_AIRY_H ? styles.emptyTight : styles.empty}><NoRounds room={h - accountH - H.rating * text * grown} /></Panel>
       ) : (
@@ -368,16 +368,7 @@ function Profile() {
             </View>
           ) : (
             <Animated.View entering={entering} style={[styles.board, lying && { width: w }]}>
-              {unproved && (
-                <>
-                  {noted && (
-                    <Text numberOfLines={1} style={[styles.label, styles.note, { height: NOTE_H * text }]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>
-                      {t(unproved === "profile.verifyEmailTitle" ? "profile.verifyEmailNote" : "profile.addEmailNote")}
-                    </Text>
-                  )}
-                  <AccountKey word={t(unproved)} onPress={prove} />
-                </>
-              )}
+              {unproved && <AccountKey word={t(unproved)} note={t(unproved === "profile.verifyEmailTitle" ? "profile.verifyEmailNote" : "profile.addEmailNote")} onPress={prove} />}
               {standing}
             </Animated.View>
           )}
@@ -395,8 +386,6 @@ function Profile() {
   );
 }
 
-/** The line over the key that says why it is there. */
-const NOTE_H = 20;
 /** What a new name takes with its air. */
 const RENAME_AIRY_H = 252;
 
@@ -405,7 +394,6 @@ const styles = StyleSheet.create({
   under: { gap: Spacing.md },
   earned: { justifyContent: "center" },
   board: { gap: Spacing.sm, paddingBottom: LIP },
-  note: { textAlign: "center" },
   own: { alignItems: "center" },
   named: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, maxWidth: "100%", height: NAME_H },
   name: { flexShrink: 1 },
