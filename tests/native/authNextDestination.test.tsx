@@ -23,6 +23,7 @@ jest.mock('expo-router', () => ({
     canGoBack: () => mockOver,
   },
   useLocalSearchParams: () => mockParams,
+  useFocusEffect: (on: () => void) => (require('react') as typeof React).useEffect(on, [on]),
 }));
 
 import AuthScreen from '@/app/auth';

@@ -79,7 +79,8 @@ function HomeLink({ text, label = text, testID, glyph, face, badge, offReason, s
   const { k } = layout;
   const off = offReason !== undefined;
   // The room for a number is there before the number is, so that nothing moves as it comes.
-  const counted = badge !== undefined;
+  // "!" keeps to the picture: room made for it would widen a row that has none to spare.
+  const counted = typeof badge === "number";
   const { sunk, sink } = useSink(SINK.travel, SINK.shrink);
   const size = linkTall(k);
   return (
@@ -104,7 +105,7 @@ function HomeLink({ text, label = text, testID, glyph, face, badge, offReason, s
           </Svg>
         )}
         {badge ? (
-          <View style={styles.badge}>
+          <View style={[styles.badge, !counted && styles.asks]}>
             <Text style={styles.badgeText}>
               {typeof badge === "number" && badge > BADGE_MAX ? `${BADGE_MAX}+` : String(badge)}
             </Text>
@@ -240,5 +241,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: Spacing.xs,
   },
+  asks: { right: -Spacing.xxs },
   badgeText: { fontFamily: Font.small, fontSize: FontSize.xs, color: Colors.textPrimary },
 });

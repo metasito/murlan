@@ -64,6 +64,9 @@ function useConsent(): (w: number) => { h: number; node: ReactNode } {
 
 type Tab = "login" | "register";
 
+/** To what asked for an account, and otherwise back to where the player stood as they came to sign in. */
+const leaveFor = (to: string) => (to === "/" ? leaveScreen() : router.replace(to as Parameters<typeof router.replace>[0]));
+
 /** Whether registration signed this device in — see AuthContext.register. */
 interface CheckEmailState {
   signedIn: boolean;
@@ -74,8 +77,7 @@ export function AuthScreen() {
   const { login, register, user } = useAuth();
   const params = useLocalSearchParams<{ notice?: string; next?: string }>();
   const afterAuth = destinationAfterAuth(params.next);
-  /** To what asked for an account, and otherwise back to where the player stood as they came to sign in. */
-  const done = () => (afterAuth === "/" ? leaveScreen() : router.replace(afterAuth as Parameters<typeof router.replace>[0]));
+  const done = () => leaveFor(afterAuth);
   const reason = authReasonFor(params.next);
   const [tab, setTab] = useState<Tab>("login");
   const [username, setUsername] = useState("");
@@ -158,9 +160,8 @@ export function AuthScreen() {
   // Back from /verify-email with the code redeemed, its own "done" was the last thing to confirm.
   const proved = checkEmail !== null && user?.emailVerified === true;
   useFocusEffect(useCallback(() => {
-    if (proved) done();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `done` is new each render, and leaving is once
-  }, [proved]));
+    if (proved) leaveFor(afterAuth);
+  }, [proved, afterAuth]));
 
   if (under13) {
     return (

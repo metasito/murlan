@@ -18,6 +18,7 @@ jest.mock('@/modules/murlan-age-features', () => ({ __esModule: true, default: {
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => ({}),
+  useFocusEffect: (on: () => void) => (require('react') as typeof React).useEffect(on, [on]),
 }));
 
 import AuthScreen from '@/app/auth';
