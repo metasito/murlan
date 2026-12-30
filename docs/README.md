@@ -65,6 +65,7 @@ meant to stay, and each row says when to open it.
 
 | Document | Read it when… |
 |---|---|
+| [Invites and a full game](research/2026-12-29-invites-and-full-game/REPORT.md) | You're building friend invites or push (#2412 to #2415), or asking what the game still lacks. |
 | [Delivery speed](research/2026-12-30-delivery-speed.md) | CI or releases feel slow: what takes the time, and what was tried. |
 | [CI speed](research/2026-09-25-ci-speed.md) | You're changing how the browser suite is split. |
 | [Test audit](research/2026-09-25-test-audit.md) | A check stayed green on a real defect, or you're adding a guard. |

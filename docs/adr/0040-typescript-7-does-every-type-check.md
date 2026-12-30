@@ -16,7 +16,7 @@ which about fifty tests and tools import and which 7.1 does not ship: its `types
 1. `typecheck:strict` runs on 7 too, and reads its file list from `tsc --showConfig`. This replaces the part of
    ADR-0017 decision 3 that kept it on 6.
 2. `typescript` stays at 6 as a library, for the linter and the source scans. Nothing type-checks with it.
-3. Dependabot does not propose `typescript` 7, nor any package whose version the Expo SDK sets.
+3. Dependabot does not propose `typescript` 7, or any major version, nor any package whose version the Expo SDK sets.
 
 ## Consequences
 
