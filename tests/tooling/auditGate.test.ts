@@ -67,6 +67,7 @@ test("Dependabot updates main, groups patch/minor, leaves majors alone, and neve
   for (const update of updates) {
     assert.equal(update["target-branch"], undefined, "a branch that goes away stops every update, silently");
     assert.deepEqual(Object.values(update.groups).map((g) => g["update-types"]), [["patch", "minor"]], "a major in the group arrives without its own reading");
+    assert.ok(update.ignore!.some((i) => i["dependency-name"] === "*" && i["update-types"].includes("version-update:semver-major")), "a major is moved by hand");
   }
   const manifest = JSON.parse(read("package.json"));
   const expo = createRequire(import.meta.url)("expo/bundledNativeModules.json");
