@@ -132,16 +132,27 @@ function payloadSentences(sourceFile: ts.SourceFile): string[] {
 }
 
 /**
- * `payload()` (server/shared/payload.ts) moved most of a payload's own fallback
- * text out of server/ source — where payloadSentences() above can see it —
- * and into `locales/en.ts`'s `server.*` values, resolved at runtime through
- * a call this scan deliberately stops at. Both scans below that walk
- * payloadSentences() also need these, or the class of defect they exist to
- * catch (an Italian or gendered sentence shipped as the neutral English
- * fallback) can recur here unseen.
+ * Each fallback sentence a client too old to know the code renders, with where it is written.
+ * `payload()` (server/shared/payload.ts) takes most of them from `locales/en.ts`'s `server.*`
+ * values through a call the source scan stops at, so those are added here (#894).
  */
-function serverEnFallbackSentences(): [string, string][] {
-  return Object.entries(en).filter(([key]) => key.startsWith("server."));
+function fallbackSentences(): [string, string][] {
+  const found: [string, string][] = [];
+  for (const { file, source } of serverSources()) {
+    const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+    for (const text of payloadSentences(sourceFile)) found.push([file, text]);
+  }
+  for (const [key, text] of Object.entries(en)) if (key.startsWith("server.")) found.push([`locales/en.ts:${key}`, text]);
+  // Named sentences as well as a count, which can be answered by lowering it: "no join code" is
+  // reachable only by descending a schema's option key, "Invalid room code" only through a
+  // validator's trailing argument (isZodChain).
+  for (const known of ["no join code", "Invalid room code"])
+    assert.ok(
+      found.some(([, text]) => text === known),
+      `the scan no longer reaches "${known}": if that sentence was reworded, name the new one here rather than dropping the check`
+    );
+  assert.ok(found.length > 100, `expected server/'s payload sentences plus locales/en.ts's server.* values, got ${found.length} (114 when this floor was set)`);
+  return found;
 }
 
 describe("locale key parity", () => {
@@ -242,55 +253,8 @@ describe("no server string assumes the player's gender", () => {
   // fallback is exactly what a client too old to know the code renders.
   test("the server's own fallback sentences are neutral", () => {
     const all = [...PATTERNS.it, ...PATTERNS.sq];
-    const offenders: string[] = [];
-    const sentences: string[] = [];
-    for (const { file, source } of serverSources()) {
-      const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-      for (const text of payloadSentences(sourceFile)) {
-        sentences.push(text);
-        for (const label of offences(text, all)) {
-          offenders.push(`${file} (${label}): ${text}`);
-        }
-      }
-    }
-    // payload()'s own fallback text: not in server/ source at all (#894
-    // review, finding 7) — see serverEnFallbackSentences() above.
-    for (const [key, text] of serverEnFallbackSentences()) {
-      sentences.push(text);
-      for (const label of offences(text, all)) {
-        offenders.push(`locales/en.ts:${key} (${label}): ${text}`);
-      }
-    }
-    // The scan's own floor, and why it is a sentence and not only a number:
-    // this one exists nowhere but a schema's option key, so a scan that stops
-    // descending schemas fails here outright instead of merely counting lower,
-    // which is a thing that can be answered by lowering the count.
-    assert.ok(
-      sentences.includes("no join code"),
-      "the scan no longer reaches a schema's own refusal text (shared/persistedEnvelope.ts) — " +
-        "if that sentence was reworded, name the new one here rather than dropping the check"
-    );
-    // A floor of its own for the trailing-argument half of the scan
-    // (isZodChain): "no join code" above exists as a required_error /
-    // invalid_type_error property too, so it stayed true even with the whole
-    // isZodChain branch deleted — it was never really testing this half.
-    // "Invalid room code" (shared/socketSchemas.ts) has no options object on
-    // that field at all, so it is reachable only through the trailing-argument
-    // path.
-    assert.ok(
-      sentences.includes("Invalid room code"),
-      "the scan no longer reaches a validator's own trailing message " +
-        "(shared/socketSchemas.ts) — if that sentence was reworded, name the new one here"
-    );
-    // Restored after #896's payload() helper moved most hand-written
-    // { message, code } literals across server/ into locales/en.ts's
-    // server.* values, resolved at runtime through a call this scan stops
-    // at — dropping this floor from >120 to >35 (127 to 49) let the class of
-    // defect this test exists to catch recur inside en.ts unseen (#894
-    // review, finding 7). Restored by scanning en.ts's server.* values too.
-    assert.ok(
-      sentences.length > 100,
-      `expected server/'s payload sentences plus locales/en.ts's server.* values, got ${sentences.length} (114 when this floor was set)`
+    const offenders = fallbackSentences().flatMap(([where, text]) =>
+      offences(text, all).map((label) => `${where} (${label}): ${text}`)
     );
     assert.deepEqual(offenders, [], offenders.join(" | "));
   });
@@ -322,28 +286,9 @@ describe("the server writes its fallbacks in the source language", () => {
   });
 
   test("no payload sentence under server/ is written in Italian", () => {
-    const offenders: string[] = [];
-    let scanned = 0;
-    for (const { file, source } of serverSources()) {
-      const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-      for (const text of payloadSentences(sourceFile)) {
-        scanned++;
-        if (ITALIAN.test(text)) offenders.push(`${file}: ${text}`);
-      }
-    }
-    // payload()'s own fallback text: not in server/ source at all (#894
-    // review, finding 7) — see serverEnFallbackSentences() above.
-    for (const [key, text] of serverEnFallbackSentences()) {
-      scanned++;
-      if (ITALIAN.test(text)) offenders.push(`locales/en.ts:${key}: ${text}`);
-    }
-    // See the matching floor above: restored after payload() moved most of
-    // server/'s literals into locales/en.ts's server.* values (#894 review,
-    // finding 7) — scanning en.ts's server.* values too is what restores it.
-    assert.ok(
-      scanned > 100,
-      `expected server/'s payload sentences plus locales/en.ts's server.* values, got ${scanned} (114 when this floor was set)`
-    );
+    const offenders = fallbackSentences()
+      .filter(([, text]) => ITALIAN.test(text))
+      .map(([where, text]) => `${where}: ${text}`);
     assert.deepEqual(offenders, [], `these ship Italian to every locale: ${offenders.join(" | ")}`);
   });
 });
@@ -780,28 +725,9 @@ describe("no key outlives its last reader", () => {
     assert.deepEqual(orphansAmong(["x_one", "x_other"], new Set()), ["x_one", "x_other"]);
   });
 
-  /**
-   * Keys written ahead of their reader (the Impeccable batches B to F consume them). Each is
-   * exempt only while nothing reads it: the first reader fails the test below until the key
-   * leaves this list, so the list shrinks to empty and cannot shelter a key that stayed unread.
-   */
-  const AWAITING_READER: string[] = [
-  ];
-
   test("every key in en is named by something outside locales/", () => {
-    const orphans = orphansAmong(Object.keys(en), namedKeys()).filter((key) => !AWAITING_READER.includes(key));
+    const orphans = orphansAmong(Object.keys(en), namedKeys());
     assert.deepEqual(orphans, [], `nothing reads these keys: ${orphans.join(", ")}`);
-  });
-
-  test("the list of keys awaiting a reader only shrinks", () => {
-    assert.ok(AWAITING_READER.length <= 0, `${AWAITING_READER.length} keys await a reader: lower the bound as each is read`);
-  });
-
-  test("a key awaiting its reader exists and still has none", () => {
-    for (const key of AWAITING_READER) {
-      for (const name of LOCALE_NAMES) assert.ok(key in LOCALES[name], `${key} is not in ${name}`);
-      assert.ok(!namedKeys().has(key), `${key} is read now: delete it from AWAITING_READER`);
-    }
   });
 });
 
