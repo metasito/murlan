@@ -7,21 +7,14 @@ import {
   type TestServer,
 } from "../helpers/testServer.ts";
 import { eventually, connectAs, waitFor } from "../helpers/client.ts";
-import { playRoundOut } from "../helpers/gameDriver.ts";
 
 /**
  * SEC-03: deleting an account mid-round must not take the whole table's results
  * with it. A socket authenticates once at the handshake and is never
  * re-checked, so nothing but the eviction stops a deleted account from holding
- * its seat to the end of the round — and its stats insert has no `users` row to
+ * its seat — and its stats insert has no `users` row to
  * point at, so the failure has to stay inside that one seat's transaction.
- *
- * Its own file: `/api/auth/register` is limited per process and the suites
- * that already drive a table to game over sit at that ceiling.
  */
-
-process.env.MURLAN_AFK_TIMEOUT_MS = "300";
-process.env.MURLAN_DISCONNECT_GRACE_MS = "500";
 
 describe(
   "an account deleted mid-round",
@@ -37,7 +30,7 @@ describe(
       await server.stop();
     });
 
-    test("loses its seat and its socket, and the rest of the table still gets its results", async () => {
+    test("loses its seat and its socket, and ends the match with its results for the rest of the table", async () => {
       // The leaver hosts: deleting an account also deletes the rooms rows it
       // owns, which is the case where the seat is hardest to release.
       const leaver = await connectAs(server, "del_host_lek");
@@ -57,27 +50,15 @@ describe(
         leaver.socket.emit("room:start");
         await Promise.all(dealt);
 
-        const takeover = waitFor(alice.socket, "game:seat_bot_takeover", 5_000);
+        const over = waitFor(alice.socket, "game:round_over");
         const socketClosed = waitFor(leaver.socket, "disconnect");
-
-        let deleteStatus = 0;
-        const over = playRoundOut([alice.socket, bob.socket], () => {
-          void (async () => {
-            const res = await fetch(`${server.url}/api/users/me`, {
-              method: "DELETE",
-              headers: { cookie: leaver.cookie },
-            });
-            deleteStatus = res.status;
-          })();
-        });
-
-        const seat = await takeover;
-        assert.equal(seat.userId, leaver.user.id);
-        assert.equal(seat.code, "PLAYER_LEFT_BOT_TAKEOVER");
+        const deleted = await fetch(`${server.url}/api/users/me`, { method: "DELETE", headers: { cookie: leaver.cookie } });
+        assert.equal(deleted.status, 200, "the delete itself must still answer 200");
         await socketClosed;
 
-        await over;
-        assert.equal(deleteStatus, 200, "the delete itself must still answer 200");
+        const { matchOver, matchWinnerIds, scores } = await over;
+        assert.equal(matchOver, true);
+        assert.deepEqual(matchWinnerIds.map((id) => [alice, bob].some((c) => scores.find((s) => s.engineId === id)?.userId === c.user.id)), [true]);
         const me = await fetch(`${server.url}/api/auth/me`, { headers: { cookie: leaver.cookie } });
         assert.equal(me.status, 401, "the deleted account's cookie must sign nobody in");
 
@@ -92,7 +73,7 @@ describe(
           assert.equal(
             Number(stats.rounds_played),
             1,
-            `${user.username} played the round out and must be credited with it`
+            `${user.username} stayed to the end and must be credited with it`
           );
 
           const history = await eventually(async () => {

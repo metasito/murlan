@@ -442,62 +442,23 @@ describe("gameplay integrity", { skip: hasDatabase() ? false : skipMessage() }, 
     assert.equal(result.stoppedOn, "roundOver");
   }
 
-  /**
-   * `rooms.status` is set to "finished" after every round, not only at the end
-   * of a match, so it cannot tell a table that is waiting to deal again from
-   * one that is over. Nothing else removes a seat between hands and the
-   * unanimous ready gate counts seats, so the seat has to be freed here or one
-   * player tapping "Torna alla lobby" blocks the next round for everyone else.
-   */
-  test("a player leaving at the results screen frees the seat and the table plays on", async () => {
-    const [alice, bob, carol] = await makeClients([
-      "results_leave_alice",
-      "results_leave_bob",
-      "results_leave_carol",
-    ]);
-    await setUpRoom([alice, bob, carol], 3);
-    await playOpeningRound([alice, bob, carol]);
+  test("a player leaving at the results screen ends the match for the table, won by the most points left", async () => {
+    const clients = await makeClients(["results_leave_alice", "results_leave_bob", "results_leave_carol"]);
+    const room = await setUpRoom(clients, 3);
+    const told = waitFor(clients[0].socket, "game:round_over", 60_000);
+    await playOpeningRound(clients);
+    const { scores } = await told;
+    const [leaver, ...rest] = scores.toSorted((a, b) => b.total - a.total);
+    const [gone, stays] = [leaver, rest[0]].map((s) => clients.find((c) => c.user.id === s!.userId)!);
 
-    // The hazard this fix has to avoid: `game:player_left` drives the client's
-    // blocking "Match interrupted" teardown, which would eject both survivors
-    // from a table the server is about to restart.
-    const bobTeardowns = collect(bob, "game:player_left");
-    const carolTeardowns = collect(carol, "game:player_left");
+    const over = waitFor(stays!.socket, "game:round_over");
+    const left = waitFor(stays!.socket, "game:player_left");
+    gone!.socket.emit("room:leave");
 
-    const takeover = waitFor(
-      bob.socket,
-      "game:seat_bot_takeover"
-    );
-    const voteState = waitForWhere(
-      carol.socket,
-      "game:vote_state",
-      (v) => v.total < 3
-    );
-    alice.socket.emit("room:leave");
-
-    const seatFreed = await takeover;
-    assert.equal(seatFreed.userId, alice.user.id);
-    const votes = await voteState;
-    assert.equal(votes.total, 2, "the ready gate must only count the seats still held");
-    assert.deepEqual(votes.votes, []);
-    assert.deepEqual(
-      [...bobTeardowns, ...carolTeardowns],
-      [],
-      "a between-rounds leave must not fire the client's game-interrupted teardown"
-    );
-
-    const started = [bob, carol].map((c) =>
-      waitFor(c.socket, "game:started", 8_000)
-    );
-    const matchState = waitFor(
-      bob.socket,
-      "game:match_state",
-      8_000
-    );
-    bob.socket.emit("game:rematch_vote", { wants: true });
-    carol.socket.emit("game:rematch_vote", { wants: true });
-    await Promise.all(started);
-    assert.ok((await matchState).target > 0);
+    assert.equal((await left).userId, gone!.user.id);
+    const { matchOver, matchWinnerIds } = await over;
+    assert.deepEqual({ matchOver, matchWinnerIds }, { matchOver: true, matchWinnerIds: [rest[0]!.engineId] });
+    await eventually(() => !hasActiveGame(room.roomId), "the room's live game to go");
   });
 
   // ── Test 8 ──────────────────────────────────────────────────────────────
@@ -628,33 +589,6 @@ describe("gameplay integrity", { skip: hasDatabase() ? false : skipMessage() }, 
     assert.deepEqual([...samiSummaries, ...teaSummaries], [], "a rejoin of a seat still held, and the room's peers, are told nothing");
 
     back.close();
-  });
-
-  // ── Test 9 ──────────────────────────────────────────────────────────────
-
-  test("the last player leaving the results screen disposes the room", async () => {
-    const [gina, hugo] = await makeClients([
-      "results_dispose_gina",
-      "results_dispose_hugo",
-    ]);
-    const room = await setUpRoom([gina, hugo], 2);
-    await playOpeningRound([gina, hugo]);
-
-    assert.equal(hasActiveGame(room.roomId), true);
-
-    const takeover = waitFor(hugo.socket, "game:seat_bot_takeover");
-    gina.socket.emit("room:leave");
-    await takeover;
-    assert.equal(
-      hasActiveGame(room.roomId),
-      true,
-      "a table with a seat still held must survive"
-    );
-
-    // The last leaver's own socket has already left the room, so the disposal
-    // is announced to nobody — it is only observable on the server.
-    hugo.socket.emit("room:leave");
-    await eventually(() => !hasActiveGame(room.roomId), "the room's live game to go once its last seat emptied");
   });
 
   // ── Tests 10-12: the server-authority checks ────────────────────────────

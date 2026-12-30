@@ -3,7 +3,7 @@ import type { TableRuntime } from "./tableRuntime.ts";
 import { logger } from "../shared/logger.ts";
 import { arm, clearRoomTimers, clearRoomDisconnectTimers, voteDeadlineMs } from "./gameTimers.ts";
 import { voteStateOf, type OnlineGameState } from "./gameRoom.ts";
-import { resolveRoundEnd, scoreLines } from "./onlineGameLogic.ts";
+import { resolveRoundEnd, scoreLines, type Walkout } from "./onlineGameLogic.ts";
 import { serveState } from "./gamePersistence.ts";
 import { closeMatch, applyRoundFold, foldRatings, rollForward } from "./matchLedger.ts";
 import { clearEndMatchVotes, restartAway } from "./seatLedger.ts";
@@ -52,7 +52,7 @@ export function armVoteDeadline(rt: TableRuntime, roomId: string) {
  * Resolves a finished round and hands its results to the commit. Never rejects; settles once
  * `game:round_over` has gone out, or the commit was left to retry.
  */
-export function handleRoundOver(rt: TableRuntime, roomId: string, game: OnlineGameState): Promise<void> {
+export function handleRoundOver(rt: TableRuntime, roomId: string, game: OnlineGameState, walkout?: Walkout): Promise<void> {
   // Cleared here, synchronously: the caller already flipped `state.roundOver`
   // true in this same tick, so a rejoin reading `game.lastRoundOverPayload`
   // must never be able to observe that flag alongside the previous round's payload.
@@ -74,6 +74,7 @@ export function handleRoundOver(rt: TableRuntime, roomId: string, game: OnlineGa
     abandonedSeats: game.abandonedSeats,
     botSeatsAtStart: game.botSeatsAtStart,
     vacatedSeats: game.vacatedSeats,
+    walkout,
   });
   const { roundByKey, matchWinners, isDraw, detailed, winnerEngineIds } = result;
   applyRoundFold(game, result);
@@ -292,13 +293,30 @@ async function closeMatchWithoutScoring(
 }
 
 /**
- * A match abandoned before its first point (docs/product/GAME-RULES.md § Decisions): nothing
- * earned, nothing taken, rated for nobody — not even the seat that walked
- * out. The caller disposes the table; there is nobody left to show a
- * results screen to.
+ * A match everybody left before its first point (docs/product/GAME-RULES.md § Decisions): nothing
+ * earned, nothing taken, rated for nobody. The caller disposes the table; there is nobody left to
+ * show a results screen to.
  */
 export async function voidAbandonedMatch(rt: TableRuntime, roomId: string, game: OnlineGameState): Promise<void> {
   await closeMatchWithoutScoring(rt, roomId, game, true);
+}
+
+/**
+ * A walkout at the results, before the match was decided: the round there is already scored, so
+ * its own results are told again with the match over. The caller disposes the table.
+ */
+export function endMatchBetweenRounds(rt: TableRuntime, roomId: string, game: OnlineGameState, winners: number[]): void {
+  const players = game.gameState.players;
+  const last = game.lastRoundOverPayload ?? { ...closedMatchPayload(game, false), finishingOrder: game.gameState.finishingOrder };
+  // A finished round whose results are still landing must not announce itself over this close.
+  game.roundOverDue = undefined;
+  closeMatch(game, { endedByVote: false });
+  rt.out.room(roomId).emit("game:round_over", {
+    ...last,
+    matchOver: true,
+    matchWinnerIds: winners.flatMap((seat) => players[seat]?.id ?? []),
+    isDraw: false,
+  });
 }
 
 /**

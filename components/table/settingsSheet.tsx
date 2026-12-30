@@ -47,6 +47,7 @@ const ROWS_FADE_H = 32;
 interface Person {
   id: string;
   username: string;
+  seat: number;
 }
 
 export interface SheetPeople {

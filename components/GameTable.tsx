@@ -174,7 +174,10 @@ import {
   Motion,
   TableLook,
   TablePlain,
+  TOUCH_TARGET_MIN,
+  withAlpha,
 } from "@/lib/theme";
+import { Pressable } from "@/components/parts/Pressable";
 import { useTableChoices } from "@/context/SettingsContext";
 import { A11yStatus, A11yVeil, a11yGroup, a11yHidden, a11yVeiled } from "@/lib/a11y";
 import { useBenchHandle, useEffectsOff } from "@/lib/diagnostics";
@@ -325,7 +328,7 @@ export interface GameTableProps {
   ownClock?: boolean;
   /** A row the settings sheet shows at this table only, given the sheet's scale. */
   sheetExtra?: (scale: number) => React.ReactNode;
-  /** The other people at the table, whom the settings sheet offers to report or block (online only). */
+  /** The other people at the table: a press on their seat, or their row in the settings sheet, opens what can be done about them (online only). */
   people?: SheetPeople;
   /** Transient strips under the top bar (the replay's transport). */
   banners?: React.ReactNode;
@@ -652,6 +655,7 @@ export function GameTable({
       placementPoints,
       finishingOrder: gameState.finishingOrder,
       viewerId: ownId,
+      winners: matchOver ? matchWinners : undefined,
     });
   const fontScale = PixelRatio.getFontScale();
   const pillNeed = usePillNeeds(pillStandings);
@@ -1352,6 +1356,33 @@ export function GameTable({
         {/* Before the score in the tree, on its layer: the open standings lie over the players. */}
         {podium && <RoundPodium podium={podium} seats={layout.seats} watched={watched?.at} clock={roundEnding.clock} veil={behindVeil} />}
 
+        {people && !podium && !matchOnTable && !leaving && (
+          <View {...behindVeil} pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.seatKeys]}>
+            <A11yVeil veil={behindVeil}>
+              {people.players.map((player) => {
+                const place = OPPONENT_SIDES.find((side) => opponents[side]?.seat === player.seat);
+                if (!place) return null;
+                const { x, y, w, h } = layout.seats[place];
+                const target = Math.max(w, TOUCH_TARGET_MIN);
+                return (
+                  <Pressable
+                    key={player.id}
+                    testID={`seat-key-${place}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("playerMenu.openA11yLabel", { username: player.username })}
+                    onPress={() => people.onOpen(player)}
+                    style={({ pressed }) => [
+                      styles.seatKey,
+                      { left: x + (w - target) / 2, top: y + (h - target) / 2, width: target, height: target, borderRadius: target / 2 },
+                      pressed && styles.seatKeyPressed,
+                    ]}
+                  />
+                );
+              })}
+            </A11yVeil>
+          </View>
+        )}
+
         {pillStandings && matchScore && (pillDrawn || roomUp) && (
           <Animated.View {...behindVeil} testID="score-pill-layer" pointerEvents="box-none" style={[styles.pillLayer, greyStyle, standing]}>
             {pillDrawn && (
@@ -1827,6 +1858,9 @@ const styles = StyleSheet.create({
   matchLayer: { ...StyleSheet.absoluteFill, zIndex: Layer.matchBoard },
   handSlot: { position: "absolute", justifyContent: HAND_ZONE_ALIGN },
   handButton: { position: "absolute" },
+  seatKeys: { zIndex: Layer.moment },
+  seatKey: { position: "absolute" },
+  seatKeyPressed: { backgroundColor: withAlpha(TableLook.ivory, 0.22) },
 
 
   finishedRow: { alignItems: "center", justifyContent: "flex-end" },

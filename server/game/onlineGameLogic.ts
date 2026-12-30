@@ -4,9 +4,9 @@ import { botSeatKey, isBotSeatKey } from "../../lib/game/botSeat.ts";
 import type { ScoreLine, WireExchangePhase } from "../../shared/protocol.ts";
 import { botSeatNames, getBotPersonality } from "../../lib/game/botPersonalities.ts";
 import type { BotPersonalityId } from "../../lib/game/botPersonalities.ts";
-import { foldRound } from "../../lib/game/gameEngine.ts";
+import { foldRound, placementPoints } from "../../lib/game/gameEngine.ts";
 import { isContestedTable } from "../../lib/game/contestedTable.ts";
-import type { ExchangePhase, GameState, GameMode, MatchLength, SeatScoring } from "../../lib/game/gameEngine.ts";
+import type { ExchangePhase, GameState, GameMode, MatchLength, Player, SeatScoring } from "../../lib/game/gameEngine.ts";
 import type { GameResult } from "../../lib/achievements.ts";
 import { exchangeAnnounceMs } from "../../lib/timeline/exchangeTimeline.ts";
 
@@ -49,6 +49,32 @@ export function seatTotal(
   return vacated
     ? (cumulativeScores[vacated.userId] ?? 0) + (cumulativeScores[key] ?? 0)
     : (cumulativeScores[key] ?? 0);
+}
+
+/**
+ * The seats that win a match somebody has just walked out of, the one named first ahead of a partner: the most points held
+ * so far, the cards of whoever is already out of the round in play among them. Only a seat a person still sits
+ * at wins. Level points go to who went out first, then to who holds fewer cards.
+ */
+export function walkoutWinners(
+  table: Parameters<typeof scoreLines>[0] & { players: readonly Player[] },
+  gameMode: GameMode,
+  /** Who is already out of the round in play; nobody between rounds, whose points are in the totals. */
+  out: readonly string[]
+): number[] {
+  const { players, playerMap, vacatedSeats, cumulativeScores } = table;
+  const held = players.map((p, seat) => {
+    const place = out.indexOf(p.id);
+    return seatTotal(cumulativeScores, playerMap, vacatedSeats, seat) + (place < 0 ? 0 : placementPoints(place, players.length));
+  });
+  const sideOf = (seat: number) => (gameMode === "teams" ? players[seat]?.team : undefined) ?? seat;
+  const points = (seat: number) => held.reduce((sum, p, other) => (sideOf(other) === sideOf(seat) ? sum + p : sum), 0);
+  const placed = (seat: number) => players[seat]?.finishPosition ?? Infinity;
+  const cards = (seat: number) => players[seat]?.hand.length ?? 0;
+  const seats = Object.keys(playerMap)
+    .map(Number)
+    .sort((a, b) => points(b) - points(a) || (placed(a) === placed(b) ? cards(a) - cards(b) : placed(a) - placed(b)) || a - b);
+  return seats.filter((seat) => sideOf(seat) === sideOf(seats[0]!));
 }
 
 /** One line per seat, never keyed by name: two seats sharing one would collapse into a single entry. */
@@ -269,6 +295,13 @@ export interface ResolveRoundEndInput {
    * none.
    */
   vacatedSeats?: ReadonlyMap<number, { userId: string; username: string }>;
+  walkout?: Walkout;
+}
+
+/** A round cut short by a walkout: only those already `out` of it score, and the match is over, won by `winners`. */
+export interface Walkout {
+  out: string[];
+  winners: number[];
 }
 
 export interface ResolveRoundEndResult {
@@ -322,16 +355,10 @@ export function resolveRoundEnd(input: ResolveRoundEndInput): ResolveRoundEndRes
   const seatOfEngineId = new Map<string, number>();
   state.players.forEach((p, idx) => seatOfEngineId.set(p.id, idx));
 
-  const {
-    roundByKey,
-    cumulative: cumulativeScores,
-    over: matchOver,
-    target: matchTarget,
-    winners: matchWinners,
-    isDraw,
-  } = foldRound(
+  const { walkout } = input;
+  const fold = foldRound(
     {
-      finishingOrder: state.finishingOrder,
+      finishingOrder: walkout?.out ?? state.finishingOrder,
       playerCount: state.players.length,
       gameMode,
       length: matchLength,
@@ -339,6 +366,15 @@ export function resolveRoundEnd(input: ResolveRoundEndInput): ResolveRoundEndRes
     { cumulative: input.cumulativeScores, target: input.matchTarget },
     seatScoringOf(input)
   );
+  const { roundByKey, cumulative: cumulativeScores } = fold;
+  const {
+    over: matchOver,
+    target: matchTarget,
+    winners: matchWinners,
+    isDraw,
+  } = walkout
+    ? { over: true, target: input.matchTarget, winners: walkout.winners.map((seat) => scoreKeyForSeat(playerMap, seat)), isDraw: false }
+    : fold;
 
   const detailed = scoreLines({ players: state.players, playerMap, vacatedSeats, cumulativeScores }, roundByKey);
 

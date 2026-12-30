@@ -100,7 +100,7 @@ A seat the program plays, whether born one or taken over.
 _Avoid_: AI, CPU (that is the processor), computer (that is the device)
 
 **Vacated seat**:
-A human's seat whose player did not return within the grace period; a bot plays it on, and it is never named the winner.
+A human's seat whose player did not return within the grace period, or left a match already decided; a bot plays it on, and it is never named the winner.
 _Avoid_: dropped seat
 
 **Abandonment**:

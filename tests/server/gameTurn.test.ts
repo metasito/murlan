@@ -16,6 +16,7 @@ import { turnOf } from "../../lib/game/moves.ts";
 import { autoMoveForSeat } from "../../lib/game/autoMove.ts";
 import { BOT_THINK_MS, turnSchedule } from "../../lib/game/turnSchedule.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
+import type { RoundOverPayload } from "../../shared/protocol.ts";
 import { scraped } from "../helpers/scrape.ts";
 
 const ROOM = "game-turn-room";
@@ -512,7 +513,79 @@ describe("vacateSeat", () => {
     assert.equal(activeGames.has(ROOM), false);
   });
 
-  for (const [name, owed] of [["", false], [", though a card was still owed", true]] as const) {
+  describe("a player who chooses to leave ends the match for the most points left at the table", () => {
+    const LEFT = { left: true };
+    const table = (over: Partial<OnlineGameState>, state: Partial<GameState> = {}, humans = [0, 1, 2, 3]) =>
+      seat({ ...afterOpening(dealt(humans)), ...state }, humans, { roundsPlayed: 2, ...over });
+    const told = (events: (name: string) => unknown[]) => {
+      const over = events("game:round_over") as RoundOverPayload[];
+      assert.equal(over.length, 1);
+      assert.equal(over[0]!.matchOver, true);
+      assert.equal(events("game:player_left").length, 1);
+      assert.equal(activeGames.has(ROOM), false);
+      return over[0]!;
+    };
+
+    test("mid-round, whatever the leaver holds, and the round cut short scores nobody", async () => {
+      const { rt, events } = setup();
+      table({ cumulativeScores: { ana: 4, ben: 9, cai: 6, dee: 12 } });
+      await vacateSeat(rt, ROOM, "dee", LEFT);
+      const over = told(events);
+      assert.deepEqual(over.matchWinnerIds, ["player_1"]);
+      assert.deepEqual(over.scores.map((s) => [s.points, s.total]), [[0, 4], [0, 9], [0, 6], [0, 12]]);
+      assert.equal(over.finishingOrder[0], "player_1");
+    });
+
+    test("whoever is already out of the round has its points", async () => {
+      const { rt, events } = setup();
+      const state = afterOpening(dealt([0, 1, 2, 3]));
+      const players = state.players.map((p, i) => (i === 2 ? { ...p, hand: [], finishPosition: 1 } : p));
+      table({ cumulativeScores: { ana: 4, ben: 6, cai: 4, dee: 0 } }, { players, finishingOrder: ["player_2"] });
+      await vacateSeat(rt, ROOM, "dee", LEFT);
+      const over = told(events);
+      assert.deepEqual(over.matchWinnerIds, ["player_2"]);
+      assert.deepEqual(over.scores.map((s) => s.total), [4, 6, 7, 0]);
+    });
+
+    test("level points go to the fewest cards", async () => {
+      const { rt, events } = setup();
+      const state = afterOpening(dealt([0, 1, 2, 3]));
+      const players = state.players.map((p, i) => (i === 1 ? { ...p, hand: p.hand.slice(0, 2) } : p));
+      table({ roundsPlayed: 0 }, { players });
+      await vacateSeat(rt, ROOM, "dee", LEFT);
+      assert.deepEqual(told(events).matchWinnerIds, ["player_1"]);
+    });
+
+    test("between rounds, on the round's own results", async () => {
+      const { rt, events, writes } = setup();
+      const scores = { ana: 4, ben: 9, cai: 6, dee: 2 };
+      table({ cumulativeScores: scores }, { roundOver: true, finishingOrder: ["player_0", "player_1", "player_2", "player_3"] });
+      await vacateSeat(rt, ROOM, "ana", LEFT);
+      const over = told(events);
+      assert.deepEqual(over.matchWinnerIds, ["player_1"]);
+      assert.deepEqual(over.finishingOrder, ["player_0", "player_1", "player_2", "player_3"]);
+      assert.equal(writes("applyPendingResults").length, 0, "the round was recorded a second time");
+    });
+
+    test("in teams, the side with the most points, whose leaver is not named", async () => {
+      const { rt, events } = setup();
+      const state = afterOpening(dealt([0, 1, 2, 3]));
+      const players = state.players.map((p, i) => ({ ...p, team: i % 2 === 0 ? ("A" as const) : ("B" as const) }));
+      table({ cumulativeScores: { ana: 9, ben: 5, cai: 2, dee: 5 } }, { players, gameMode: "teams" });
+      await vacateSeat(rt, ROOM, "ana", LEFT);
+      assert.deepEqual(told(events).matchWinnerIds, ["player_2"]);
+    });
+
+    test("a match already decided stays as it was, its table waiting for the next", async () => {
+      const { rt, events } = setup();
+      table({ matchOver: true }, { roundOver: true });
+      await vacateSeat(rt, ROOM, "ana", LEFT);
+      assert.deepEqual(events("game:round_over"), []);
+      assert.equal(activeGames.has(ROOM), true);
+    });
+  });
+
+  for (const [name, owed] of [["", false],[", though a card was still owed", true]] as const) {
     test(`once a round has counted, that walkout sends the table its finished round before the scores${name}`, async () => {
       const { rt, sent } = setup();
       const state = afterOpening(dealt([0, 1], undefined, 2));

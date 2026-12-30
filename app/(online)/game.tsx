@@ -121,9 +121,9 @@ function OnlineGameScreen() {
 
   // Every hook must run unconditionally, before the `if (!gameState)` guard below.
 
-  // Nobody left to play against, or everyone agreed to stop, before a round was counted: there is no result to show.
-  const uncounted = matchState.roundsPlayed === 0 && (matchState.over ? !matchState.continues : playerLeft !== null);
-  // The table is closed once somebody has left nobody to play against, whatever is missing to the target.
+  // Everybody left, or everyone agreed to stop, before a round was counted: there is no result to show.
+  const uncounted = matchState.roundsPlayed === 0 && matchState.over && !matchState.continues;
+  // The table is closed once somebody has walked out, whatever is missing to the target.
   const matchOver = matchState.over || (playerLeft !== null && placementPointsCurrent);
   const matchIsOver = matchOver || uncounted;
   const [overSeen, setOverSeen] = useState(matchOver);
@@ -139,10 +139,10 @@ function OnlineGameScreen() {
       }),
     [giveUpSeat, mode]
   );
-  // A match already decided is left without a question: there is nothing to discard.
+  // A match already decided, or only watched, is left without a question: there is nothing to discard.
   const requestLeave = useCallback(
     () =>
-      matchIsOver
+      matchIsOver || isSpectator
         ? leaveRoom()
         : setConfirming({
             title: t("onlineGame.quitConfirmTitle"),
@@ -153,7 +153,7 @@ function OnlineGameScreen() {
             onConfirm: leaveRoom,
             onDismiss: returnFocusToMenu,
           }),
-    [matchIsOver, t, leaveRoom]
+    [matchIsOver, isSpectator, t, leaveRoom]
   );
 
   // Off only once the table is gone: leaveRoom clears `gameState` before the router leaves,
@@ -212,7 +212,7 @@ function OnlineGameScreen() {
   // A bot's seat is in no roster, and one a bot has taken over keeps its person's entry.
   const people = gameState.players.flatMap((player, seat) => {
     const id = room?.players.find((account) => account.seatIndex === seat)?.userId;
-    return id && id !== myUserId && !vacatedOf(player) ? [{ id, username: player.name }] : [];
+    return id && id !== myUserId && !vacatedOf(player) ? [{ id, username: player.name, seat }] : [];
   });
   const hasVotedToEndMatch = endMatchVoteState?.votes.includes(myUserId) ?? false;
 

@@ -277,6 +277,30 @@ describe('the people the settings sheet offers', () => {
     expect(offered()).toEqual(['Carl', 'Dora'].map((name) => say('playerMenu.openA11yLabel', name)));
   });
 
+  it('open the same from their seat, as nobody else there does, and a friend request goes to who is no friend yet', async () => {
+    route('GET', '/api/friends', () => ({ body: [{ id: 'dora', username: 'Dora' }] }));
+    route('POST', '/api/friends/add', () => ({ body: { ok: true } }));
+    await seated();
+    await pressMenuKnob();
+    const seats = () => screen.queryAllByTestId(/^seat-key-/, hidden);
+    const add = (username: string) => screen.queryByLabelText(locale['friends.sendRequestA11yLabel'].replace('{{username}}', username), hidden);
+    const seatOf = (username: string) => seats().find((key) => key.props.accessibilityLabel === say('playerMenu.openA11yLabel', username))!;
+    expect(seats().map((key) => key.props.accessibilityLabel)).toEqual(['Carl', 'Dora'].map((name) => say('playerMenu.openA11yLabel', name)));
+
+    await fireEvent.press(seatOf('Dora'));
+    await waitFor(() => expect(httpRequests().some((r) => r.path === '/api/friends')).toBe(true));
+    await waitFor(() => expect(add('Dora')).toBeNull());
+    await fireEvent.press(screen.getByTestId('modal-backdrop', hidden));
+
+    await fireEvent.press(seatOf('Carl'));
+    await fireEvent.press(add('Carl')!);
+    await waitFor(() => expect(screen.getByText(locale['friends.requestSentTitle'], hidden)).toBeTruthy());
+    expect(httpRequests().find((r) => r.path === '/api/friends/add')?.body).toEqual({ username: 'Carl' });
+
+    await dealt(1);
+    expect(seats()).toHaveLength(1);
+  });
+
   it('are reported by their account from a dialog that takes the place of the sheet, and the match goes on', async () => {
     route('POST', '/api/player-reports/carl', () => ({ body: { ok: true } }));
     await seated();
@@ -324,6 +348,8 @@ describe('the people the settings sheet offers', () => {
     expect(screen.queryByTestId('settings-people', hidden)).toBeNull();
   });
 
+  /** Everybody still there agreed to end the match before a round was counted. */
+  const stopped = () => view.socket().deliver('game:round_over', roundOver(four, {}, { roundsPlayed: 0, recorded: false, matchOver: true, matchContinues: false }));
   const details = () => screen.getByLabelText(locale['playerMenu.reportDetailsA11yLabel'], hidden);
   it.each([
     ['is won', async () => {
@@ -331,7 +357,7 @@ describe('the people the settings sheet offers', () => {
       await view.socket().deliver('game:state', wire(over, 0), () => {});
       await view.socket().deliver('game:round_over', roundOver(over, { player_0: 21 }, { matchOver: true, matchContinues: false, matchWinnerIds: ['player_0'] }));
     }],
-    ['stops before a round is counted', () => view.socket().deliver('game:player_left', CARL_SAT)],
+    ['stops before a round is counted', stopped],
   ])('keep a report being written while the match %s under it, and can still be closed', async (_, end) => {
     await seated();
     await openReport();
@@ -347,7 +373,7 @@ describe('the people the settings sheet offers', () => {
     route('POST', '/api/player-reports/carl', () => ({ body: { ok: true } }));
     await seated(undefined, <Banner />);
     await openReport();
-    await view.socket().deliver('game:player_left', CARL_SAT);
+    await stopped();
     await fireEvent.press(send()!);
     await waitFor(() => expect(send()).toBeNull());
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));

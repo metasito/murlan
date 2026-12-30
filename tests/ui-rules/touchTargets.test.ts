@@ -39,6 +39,7 @@ const SIZED_AT_RUNTIME: [string, number, string][] = [
   ["components/HomeCards.tsx", 1, "a waiting card takes its strip from `homeLayout`, held to the floor by tests/ui-rules/homeCardField.test.ts"],
   ["components/FriendSearch.tsx", 1, "the place to ask for a friend in is as wide as a friend's figure, and its key says and does the same"],
   ["components/FriendFigure.tsx", 1, "a friend's figure is as wide as its frame, which figureWidth and its callers' least hold over the floor"],
+  ["components/GameTable.tsx", 1, "the key over an opponent's seat is the seat's picture, taken up to TOUCH_TARGET_MIN where that is smaller"],
 ];
 
 /**

@@ -11,6 +11,11 @@ recommendation, §7 row I and §9
 item 9 below are struck for the same reason — kept, marked, rather than deleted, because the
 reasoning that was rejected is itself worth keeping on the record.
 
+**Changed 2026-12-30 (#2459):** a deliberate leave is no longer a disconnect. It ends the match for
+the table, won by the most points still seated there ("Leaving a match" in
+`docs/product/GAME-DECISIONS.md`). What follows describes a lost connection; principle 4 of §4 now
+holds for the leaver's own record only.
+
 Written 2026-09-02 against `origin/main` at `d5f234d`, after #815 landed.
 
 ---
@@ -79,9 +84,9 @@ The snapshot below is the pre-#850 code, kept as the baseline the options were a
 | Disconnect grace | socket lost mid-round, 60 s (`DISCONNECT_GRACE_MS`, `shared/rejoin.ts`; `MURLAN_DISCONNECT_GRACE_MS` in tests), unless the player is back at this table (`rt.presence.isAtTable`); being online elsewhere, in the lobby or another room, does not hold it off; a drop reported for a socket whose handshake came before that of the newest socket the player sent `game:rejoin` from is ignored, ordered by each instance's own clock as the session eviction is; a newer socket, `game:rejoin` sent or not, arms the grace; the grace is kept per room and account, and a seat granted to a socket that closed meanwhile starts it too (`seatSocket`, `server/socket/seating.ts`) | `game:player_disconnected` broadcasts one sentence naming the seconds; the round **continues**, the seat is still the player's, and the 30 s turn timer keeps auto-passing it. So roughly two forced minimum moves fit inside the grace. | `seatLostAction` (`server/game/tableHandlers.ts`) |
 | Between rounds | socket lost while `roundOver` | The shorter 20 s lobby grace, because the seat is counted in the rematch gate. A phone gone quiet without closing its socket keeps the seat 35 to 45 s in all: the dead link's 15 to 25 s come first. | `lobbyGraceMs` (`server/game/gameTimers.ts`), `armLobbyGrace`/`handleSeatRelease` (`server/socket/socketTable.ts`) |
 | Waiting room | socket lost before the first deal | The seat and the host's role are kept, and everyone in the room sees the player as offline: 2 minutes in a room a player opened, 20 s in a quick match. Starting the match gives an absent player's seat up at once. | `openedRoomGraceMs`, `lobbyGraceMs` (`server/game/gameTimers.ts`), `seatDropped` (`server/socket/seating.ts`) |
-| Vacate | grace expired **and** the player is not back at this table (`rt.presence.isAtTable`; an answer that cannot say, an account on a peer not confirmed up, is asked again per `server/game/presenceAnswer.ts`), or an explicit `room:leave` (no grace at all) | `playerMap[seat]` deleted, `players[seat].type = "bot"`, `releasedSeats.add(userId)`, `vacatedSeats.set(seat, …)` (reclaimable for the match), and, if it still held cards, the seat recorded in `abandonedSeats` and added to `weakSeats`; a reclaim flips the type back to human. The **name on the seat never changes**. Announced as `game:seat_bot_takeover`. *On 2026-09-02 neither `vacatedSeats` nor `weakSeats` existed.* | `vacateSeat` (`server/game/gameTurn.ts`), `server/game/seatLedger.ts` |
+| Vacate | grace expired **and** the player is not back at this table (`rt.presence.isAtTable`; an answer that cannot say, an account on a peer not confirmed up, is asked again per `server/game/presenceAnswer.ts`), or an explicit `room:leave` at a match already decided (no grace at all; at one still running it ends the match, #2459) | `playerMap[seat]` deleted, `players[seat].type = "bot"`, `releasedSeats.add(userId)`, `vacatedSeats.set(seat, …)` (reclaimable for the match), and, if it still held cards, the seat recorded in `abandonedSeats` and added to `weakSeats`; a reclaim flips the type back to human. The **name on the seat never changes**. Announced as `game:seat_bot_takeover`. *On 2026-09-02 neither `vacatedSeats` nor `weakSeats` existed.* | `vacateSeat` (`server/game/gameTurn.ts`), `server/game/seatLedger.ts` |
 | After takeover | every turn | The takeover plays the rest of that round at minimum legal strength (`weakSeats`, cleared at the next deal), then as the real engine bot; paced at 1.2 s a move. *On 2026-09-02: the engine bot played properly at once.* | `runBotTurn` (`server/game/gameTurn.ts`) |
-| Rejoin | any later attempt: `game:rejoin` for a player whose client still holds the table, `room:join` of its code for one who left it, since a leave drops that handle | The same account may reclaim the seat for the life of the match, unless it is seated in another running match by then (`SEATED_ELSEWHERE`; a waiting seat elsewhere is given up instead); `SEAT_RELEASED` survives only for a restored row that kept `releasedSeats` but lost its `vacatedSeats` entry; a finished or gone table answers `GAME_NOT_FOUND` or `GAME_NO_LONGER_VALID` (§6 clause 8). A reclaim also tells the player alone what the bot did meanwhile (`game:away_summary`: the cards the bot played this round, the rounds decided and the points scored this match), measured from the mark `vacate` left on the seat and sent only when something changed (#2190). It counts from the vacate, so a turn the AFK timer played during the grace is not in it, and a match rolled forward meanwhile restarts the count. *On 2026-09-02: refused with `SEAT_RELEASED`, permanently.* | `REJOIN_FAILURE` (`server/socket/rejoinFailure.ts`), `takeSeatBack` (`server/socket/seating.ts`), `rejoinAction` (`server/game/tableHandlers.ts`), `reclaim` (`server/game/seatLedger.ts`) |
+| Rejoin | any later attempt: `game:rejoin` for a player whose client still holds the table, `room:join` of its code for one whose client no longer does | The same account may reclaim the seat for the life of the match, unless it is seated in another running match by then (`SEATED_ELSEWHERE`; a waiting seat elsewhere is given up instead); `SEAT_RELEASED` survives only for a restored row that kept `releasedSeats` but lost its `vacatedSeats` entry; a finished or gone table answers `GAME_NOT_FOUND` or `GAME_NO_LONGER_VALID` (§6 clause 8). A reclaim also tells the player alone what the bot did meanwhile (`game:away_summary`: the cards the bot played this round, the rounds decided and the points scored this match), measured from the mark `vacate` left on the seat and sent only when something changed (#2190). It counts from the vacate, so a turn the AFK timer played during the grace is not in it, and a match rolled forward meanwhile restarts the count. *On 2026-09-02: refused with `SEAT_RELEASED`, permanently.* | `REJOIN_FAILURE` (`server/socket/rejoinFailure.ts`), `takeSeatBack` (`server/socket/seating.ts`), `rejoinAction` (`server/game/tableHandlers.ts`), `reclaim` (`server/game/seatLedger.ts`) |
 
 And at the round's end (`resolveRoundEnd`, `server/game/onlineGameLogic.ts`):
 
@@ -471,10 +476,10 @@ match with a departed seat — because a scoreboard that silently fails to add u
    and returning does not undo it.
 10. **Once a seat has been vacated mid-match, any remaining player may call a unanimous vote to
     end the match**, penalty-free for everyone still present.
-11. **A match abandoned before a single point is scored is voided and rated for nobody.**
-    **If a vacated seat leaves at most one human at the table,** the table cannot continue.
-    With no round yet scored it is voided as above. Otherwise the round in progress is
-    conceded (`concedeRound`) to the one remaining human, who takes first place; the other
+11. **A match everybody abandoned before a single point is scored is voided and rated for nobody.**
+    **If a player leaves by choice, or a vacated seat leaves one human at the table,** the match
+    ends (#2459): the round in progress is conceded (`concedeRound`) to whoever still seated has
+    the most points (`walkoutWinners`, `server/game/onlineGameLogic.ts`), who wins the match; the other
     seats still holding cards are placed behind them, fewest cards first, and the round end
     then moves every abandoned seat to the very back, so the walkout finishes last. The round
     is scored and rated as a normal round end and the table is disposed. If no human is left
@@ -485,7 +490,7 @@ match with a departed seat — because a scoreboard that silently fails to add u
     The record stands (9); nothing further is enforced on it.
 
 Read against the principles: nothing rewards leaving whether you are ahead (5, 9) or behind
-(5, 11's narrow window); nobody is trapped (10) or robbed (6, 8); the table never stalls (1-4);
+(5, 11); nobody is trapped (10) or robbed (6, 8); the table never stalls (1-4);
 the substitute is never an upgrade (1, 4); and one drop, or several, is forgiven (9).
 
 ---
