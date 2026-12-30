@@ -20,7 +20,8 @@ import { befriend } from "../helpers/friends.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 import { db } from "../../server/store/db.ts";
 import { sql } from "drizzle-orm";
-import { randomUUID } from "node:crypto";
+import crypto, { randomUUID } from "node:crypto";
+import { syncBuiltinESMExports } from "node:module";
 
 
 describe("room visibility", { skip: hasDatabase() ? false : skipMessage() }, () => {
@@ -34,6 +35,24 @@ describe("room visibility", { skip: hasDatabase() ? false : skipMessage() }, () 
     await leaveRooms(sockets);
     for (const s of sockets) s.close();
     await server.stop();
+  });
+
+  test("a room code already taken is drawn again", async (t) => {
+    const [a, b] = [await player("code_a"), await player("code_b")];
+    const opts = { gameMode: "free_for_all", maxPlayers: 2 } as const;
+    let draws = 0;
+    // Two rooms' worth of draws give one code; the second room has to go past it.
+    t.mock.method(crypto, "randomInt", () => (draws++ < 12 ? 0 : 1));
+    syncBuiltinESMExports();
+    try {
+      const first = await roomStore.createRoom(a.user.id, opts);
+      const second = await roomStore.createRoom(b.user.id, opts);
+      assert.ok(first.ok && second.ok);
+      assert.deepEqual([first.room.code, second.room.code], ["AAAAAA", "BBBBBB"]);
+    } finally {
+      t.mock.restoreAll();
+      syncBuiltinESMExports();
+    }
   });
 
   /** A fresh account per caller: usernames are unique across the whole database. */

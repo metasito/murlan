@@ -83,6 +83,23 @@ test("replay covers deletions after the dump, deduped; no dump time replays all"
   );
 });
 
+test("deletions are read from a dump's own table only, never from text a player stored", () => {
+  const read = ops.copiedTombstones();
+  const script = [
+    "SET x = 1;",
+    "COPY public.push_tokens (token, user_id) FROM stdin;",
+    "COPY public.account_deletions (user_id, deleted_at) FROM stdin;",
+    `${B}\t2026-12-02 00:00:00`,
+    "\\.",
+    "COPY public.account_deletions (user_id, deleted_at) FROM stdin;",
+    `${A}\t2026-12-01 10:00:00.123456`,
+    "\\.",
+    "",
+  ];
+  script.forEach(read.line);
+  assert.deepEqual(ops.parseTombstones(read.ledger()), { entries: [{ userId: A, deletedAt: "2026-12-01T10:00:00.123Z" }], errors: [] });
+});
+
 test("replay SQL deletes sessions before the user, and refuses a non-uuid", () => {
   const sql = ops.tombstoneSql(A);
   const sessionAt = sql.findIndex((s: string) => s.includes("DELETE FROM session"));
@@ -303,16 +320,16 @@ test("a restore pass fed different bytes than the manifest describes is refused"
     ops.artefactHashRefusal(manifestSha, swappedSha, "pg_restore --clean"),
     /changed after it was verified.*discarded, not served/
   );
-  refusalMatch(ops.artefactHashRefusal(manifestSha, swappedSha, "pg_restore --list"), /pg_restore --list/);
+  refusalMatch(ops.artefactHashRefusal(manifestSha, swappedSha, "pg_restore --file"), /pg_restore --file/);
   assert.equal(ops.artefactHashRefusal(manifestSha, manifestSha, "pg_restore --clean"), null);
 });
 
 test("restore-verify binds every pass to the manifest hash over one open fd", async () => {
   const { readFileSync } = await import("node:fs");
   const source = readFileSync(new URL("../../scripts/database/restore-verify.mjs", import.meta.url), "utf8");
-  // The --list and --clean passes are each held to the manifest, not just
+  // The archive-read and --clean passes are each held to the manifest, not just
   // the proof pass; re-reading the path per pass would reopen the swap gap.
-  assert.match(source, /artefactHashRefusal\(manifest\.sha256, list\.sha256/);
+  assert.match(source, /artefactHashRefusal\(manifest\.sha256, readable\.sha256/);
   assert.match(source, /artefactHashRefusal\(manifest\.sha256, restored\.sha256/);
   assert.match(source, /createReadStream\(null, \{ fd: dumpFd/);
   assert.doesNotMatch(source, /createReadStream\(dumpPath/);

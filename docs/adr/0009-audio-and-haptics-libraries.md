@@ -1,6 +1,6 @@
 # 0009. Audio is react-native-audio-api and haptics are react-native-turbo-haptics
 
-**Status:** Accepted — decision 7 superseded by ADR-0029
+**Status:** Accepted — decision 7 superseded by ADR-0029; decision 9 added 2026-12-30
 **Date:** 2026-09-28
 
 ## Context
@@ -43,6 +43,12 @@ is `.playing` at that instant. expo-haptics creates a new generator on main per 
 8. **Fades are `setTargetAtTime`**, which starts from whatever the gain is, or from a zero set at the
    same time for a fade-in; a held value and a linear
    ramp is not used, because a hold with nothing in progress anchors nothing.
+9. **On an iPhone the session is `ambient`** (added 2026-12-30; the owner may reverse it). It was `playback`
+   with `mixWithOthers`, which plays aloud with the ring switch on silent. Apple's category for a game whose
+   sound is not essential is `ambient`: it obeys the switch and mixes with the player's own music. `iosOptions`
+   stays empty, because the category mixes by itself and iOS takes an explicit `mixWithOthers` only for
+   `playback`, `playAndRecord` and `multiRoute`. The web engine keeps Safari's `playback` session, taken only
+   while a volume is above 0. To reverse: `playback` with `["mixWithOthers"]` in `lib/device/audioEngine.ts`.
 
 The design is #1259's, §1.
 

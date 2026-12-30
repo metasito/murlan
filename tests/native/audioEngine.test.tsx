@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import { AppState } from 'react-native';
+import type * as assetFiles from '@/lib/device/assetFiles';
 import * as nativeEngine from '@/lib/device/audioEngine';
 import * as webEngine from '@/lib/device/audioEngine.web';
 import { SOUNDS, SOUND_FILES } from '@/lib/device/soundAssets';
@@ -8,14 +9,16 @@ import { api, appStateHandler, ctxTime, effects, fileOf, gainAt, hitAt, hostMusi
 const sameSurface: typeof nativeEngine = webEngine;
 const lastContext = () => api().contexts.at(-1)!;
 
-function isolated(run: (engine: typeof nativeEngine) => Promise<void>): () => Promise<void> {
+function isolated(run: (engine: typeof nativeEngine, files: typeof assetFiles) => Promise<void>): () => Promise<void> {
   return async () => {
     let engine!: typeof nativeEngine;
+    let files!: typeof assetFiles;
     jest.isolateModules(() => {
+      files = require('@/lib/device/assetFiles');
       engine = require('@/lib/device/audioEngine');
       hostMusic(require('@/lib/device/deckStore'));
     });
-    await run(engine);
+    await run(engine, files);
   };
 }
 
@@ -31,11 +34,11 @@ describe('the audio engine', () => {
     expect(Object.keys(sameSurface).sort()).toEqual(Object.keys(nativeEngine).sort());
   });
 
-  it('configures the session once, to mix with other apps, before building its one context', isolated(async (engine) => {
+  it('configures the session once, to obey the ring switch and mix with other apps, before building its one context', isolated(async (engine) => {
     await engine.startAudio();
     for (let i = 0; i < 20; i++) engine.play('select');
     expect(api().log).toEqual(['session', 'context', 'preferLowLatency']);
-    expect(api().session).toEqual([{ iosCategory: 'playback', iosMode: 'default', iosOptions: ['mixWithOthers'] }]);
+    expect(api().session).toEqual([{ iosCategory: 'ambient', iosMode: 'default', iosOptions: [] }]);
   }));
 
   it('builds its context at 48 kHz and decodes every effect and no loop from the files expo-asset wrote', isolated(async (engine) => {
@@ -50,6 +53,22 @@ describe('the audio engine', () => {
     // one mono second each, so the held bytes are the count of them in float32.
     expect(engine.engineStats().effectBytes).toBe(effectCount * 48000 * 4);
   }));
+
+  it.each([
+    ['an update\'s escaped folder', 'file:///Library/Application%20Support/menu.flac', 'file:///Library/Application Support/menu.flac'],
+    ['an escaped percent sign', 'file:///a%2520b/menu.flac', 'file:///a%20b/menu.flac'],
+    ['a bare percent sign', 'file:///100% b/menu.flac', 'file:///100% b/menu.flac'],
+    ['a development server', 'http://host/a%20b/menu.flac', 'http://host/a%20b/menu.flac'],
+  ])('opens a loop by the path the tag can read, given %s', (_, given, opened) =>
+    isolated(async (engine, files) => {
+      jest.spyOn(files, 'localFiles').mockImplementation(async (modules) => modules.map(() => given));
+      await engine.startAudio();
+      engine.music('menu');
+      await settle(0);
+      expect(loops().map((n) => n.buffer?.path)).toEqual([opened]);
+      // decodeAudioData undoes the escapes itself, and twice would be once too many.
+      expect(api().decoded.at(-1)!.path).toBe(given);
+    })());
 
   it('drops a play before start; after it, one source starts now, through its own gain, with no onEnded', isolated(async (engine) => {
     engine.play('turn');

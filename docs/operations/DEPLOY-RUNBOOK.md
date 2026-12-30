@@ -481,12 +481,13 @@ maxmemory >= (instances + 2) x peak x 120 x 1,821 B + 64 MiB
 - `64 MiB`: presence, table owners and limit counters (small keys, each with a TTL), and client
   output buffers (a 100-entry `XREAD` of state deliveries is about 330 KB a reader).
 
-Launch shape (two instances, 200/s): about **231 MiB** — a 1 GB tier is ample. Set
-`maxmemory` to usable memory, plan RAM above it by fragmentation
+Launch shape (two instances, 200/s): about **231 MiB** — a 1 GB tier is ample. Our own store
+gets `keyValue.maxmemoryMb` in `deploy/runtime.json`, which keeps that under the 85% alert
+(`deploy/alerts.yml`); on a managed tier set `maxmemory` to usable memory, plan RAM above it by fragmentation
 (`mem_fragmentation_ratio`). `tests/server/clusterPeak.test.ts` pins the budget.
 
 **Raising the peak: resize first, then raise.** At 1,000/s, two instances need ~897 MiB
-`maxmemory`, plan ≥1.25 GiB. Order: (1) move to a plan clearing the formula, (2) confirm
+`maxmemory`, plan ≥1.25 GiB. Order: (1) move to a plan, or raise `maxmemoryMb`, clearing the formula, (2) confirm
 `used_memory`/`maxmemory` and zero evictions, (3) then raise the peak and roll. Add one
 stream's worth (peak × 120 × 1,821 B) per further instance; alert on usage and evictions.
 
@@ -546,8 +547,8 @@ so take one before a destructive migration: `npm run db:backup`, and `npm run db
 read from the timestamp already in each dump's filename. It never deletes the most recent
 dump regardless of age — a lapsed schedule must not leave zero backups behind.
 
-A restore brings back every account deleted since that dump was taken: re-run those deletions
-before the restored database serves anyone.
+A plain `npm run db:backup` dump, restored, brings back every account deleted since it was taken: re-run
+those deletions, listed in the old database's `account_deletions`, before the restored one serves anyone.
 
 ## Store build numbers
 

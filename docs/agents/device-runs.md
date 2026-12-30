@@ -199,7 +199,7 @@ Real device/web divergences, verifiable only on hardware:
 - **Reanimated v4 worklets** — the native-renderer suite's shim runs no UI thread and no frame
   loop; jank and a UI-thread crash are device-only.
 - **Audio** — the engine's calls into the mocked `react-native-audio-api` graph are asserted;
-  whether sound is audible, mixed correctly, or survives the silent switch is device-only.
+  whether sound is audible, mixed correctly, or obeys the silent switch is device-only.
 - **Screen orientation** — `expo-screen-orientation` is a no-op on web; the landscape lock has
   never run under any automated layer.
 - **Haptics** — gated and asserted (`tests/native/hapticsEngine.test.tsx` and siblings), but whether
@@ -219,7 +219,8 @@ gets the dev build from `npm run ios:device` (README, #1316):
 1. Landscape lock holds on game screens; menus rotate freely.
 2. Card lift and the exchange animation land smooth (the exactly-once invariant is unit-tested,
    `tests/ui-rules/exchangeModel.test.ts` — smoothness itself is not).
-3. Sound plays with the ringer off, and the settings toggle silences it.
+3. Sound plays with the ringer on, beside another app's music; the ring switch on silent silences it, and so do the
+   volume sliders at 0.
 4. Haptics fire on select, play and win, and stop when switched off.
 5. The notification banner slides in and out clear of the notch and gesture bar.
 6. Fonts render at the right weight; nothing clips.

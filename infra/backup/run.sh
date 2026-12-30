@@ -2,10 +2,11 @@
 # Entry point of the backup image (env: infra/backup/backup.env.example).
 #   backup                      encrypted dump of DATABASE_URL, copied to the bucket
 #   list                        the dumps in the bucket, oldest first
-#   restore [dump] [--promote] [--force]
+#   restore [dump] [--promote] [--force] [--skip-newest]
 #                               newest dump (or the named one) into <db>_restore_verify, verified,
 #                               deletions replayed; --promote swaps it in as <db>, keeping the old one.
-#                               A dump with no users is not promoted without --force.
+#                               A dump with no users is not promoted without --force. --skip-newest is for
+#                               a damaged newest dump: the deletions only it knows of are not replayed.
 set -eu
 cd "${MURLAN_WORKDIR:-/w}" # overridden by the test only
 ledger="${MURLAN_LEDGER:-/ledger/tombstones.jsonl}"
@@ -14,9 +15,15 @@ remote="backup:${BACKUP_BUCKET:?}/postgres/"
 
 case "${1:-backup}" in
 backup)
-  node scripts/database/backup-encrypted.mjs
-  rclone copy backups "$remote" --s3-no-check-bucket
-  [ -z "${BACKUP_PING_URL:-}" ] || wget -q -O /dev/null "$BACKUP_PING_URL"
+  ping_url=${BACKUP_PING_URL:-}
+  [ -n "$ping_url" ] || echo "WARNING: BACKUP_PING_URL is empty: nobody is told when backups fail or stop" >&2
+  if node scripts/database/backup-encrypted.mjs && rclone copy backups "$remote" --s3-no-check-bucket; then
+    [ -z "$ping_url" ] || wget -q -O /dev/null "$ping_url"
+  else
+    status=$?
+    [ -z "$ping_url" ] || wget -q -O /dev/null "${ping_url%/}/fail" || true
+    exit "$status"
+  fi
   ;;
 list)
   rclone lsf "$remote" --include '*.dump.enc' | sort
@@ -26,22 +33,34 @@ restore)
   dump=""
   promote=""
   force=""
+  skip_newest=""
   for arg in "$@"; do
     case "$arg" in
     --promote) promote=1 ;;
     --force) force=1 ;;
+    --skip-newest) skip_newest=1 ;;
     *) dump=$arg ;;
     esac
   done
   # Names carry the dump's UTC time, so the last in order is the newest.
-  [ -n "$dump" ] || dump=$(rclone lsf "$remote" --include '*.dump.enc' | sort | tail -n 1)
+  newest=$(rclone lsf "$remote" --include '*.dump.enc' | sort | tail -n 1)
+  [ -n "$dump" ] || dump=$newest
   [ -n "$dump" ] || { echo "no dump in $remote" >&2; exit 1; }
   [ -f "$ledger" ] || {
     echo "no /etc/murlan/tombstones.jsonl: create it, empty if no account was deleted since the dump" >&2
     exit 1
   }
+  if [ -n "$skip_newest" ]; then
+    echo "WARNING: $newest is not read: accounts deleted since $dump come back unless the live database or /etc/murlan/tombstones.jsonl names them" >&2
+    newest=$dump
+  fi
   mkdir -p restore
-  rclone copy "$remote" restore --include "$dump*"
+  rclone copy "$remote" restore --include "$dump*" --include "$newest*"
+  # The live database, while it still answers, knows of deletions later than any dump.
+  { cat "$ledger"; echo; } >restore/tombstones.jsonl
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "SELECT json_build_object('userId', user_id, 'deletedAt', to_char(deleted_at, 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')) FROM account_deletions" \
+    >>restore/tombstones.jsonl ||
+    echo "WARNING: the live database does not answer: accounts deleted since $newest come back unless they are in /etc/murlan/tombstones.jsonl" >&2
 
   live=$(node -p 'new URL(process.env.DATABASE_URL).pathname.slice(1)')
   scratch="${live}_restore_verify"
@@ -49,7 +68,7 @@ restore)
   admin=$(url_of postgres)
   psql "$admin" -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS \"$scratch\"" -c "CREATE DATABASE \"$scratch\""
   node scripts/database/restore-verify.mjs --dump "restore/$dump" --scratch-url "$(url_of "$scratch")" \
-    --tombstones "$ledger"
+    --tombstones restore/tombstones.jsonl --newest-dump "restore/$newest"
 
   [ -n "$promote" ] || { echo "Restored and verified in $scratch. $live was not touched."; exit 0; }
   # An empty new database's own dump is the newest one right after a rebuild.
@@ -65,7 +84,7 @@ restore)
   echo "Promoted. The previous database is kept as $kept; drop it once the game is checked."
   ;;
 *)
-  echo "usage: backup | list | restore [dump-name] [--promote] [--force]" >&2
+  echo "usage: backup | list | restore [dump-name] [--promote] [--force] [--skip-newest]" >&2
   exit 2
   ;;
 esac

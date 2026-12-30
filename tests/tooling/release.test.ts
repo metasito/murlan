@@ -10,12 +10,10 @@ describe("what a release refuses to do on its own", () => {
     assert.equal(targetOf(undefined), null);
   });
 
-  it("boots on a database only from a baseline the image knows, until launch", () => {
-    assert.equal(databaseFits("2", [2], [false, false]), true);
-    assert.equal(databaseFits("1", [2], [false, false]), false);
-    // Launched: the server applies newer migrations, and a rollback finds newer ones applied.
-    assert.equal(databaseFits("1", [2], [true, true]), true);
-    assert.equal(databaseFits("1", [2], [false, true]), false, "a release branch does not launch on its own");
+  it("boots only on a database made from its own baseline, launched or not", () => {
+    assert.equal(databaseFits("2", [2]), true);
+    assert.equal(databaseFits("1", [2]), false);
+    assert.equal(databaseFits("2", [2, 3]), true, "the server applies the newer migrations");
   });
 
   it("releases main and one level of release branches, and nothing else", () => {

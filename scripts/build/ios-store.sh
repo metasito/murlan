@@ -5,9 +5,24 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 die() { echo "ios:store: $*" >&2; exit 1; }
-for tool in node npm xcodebuild pod; do
+for tool in git curl node npm xcodebuild pod; do
   command -v "$tool" >/dev/null || die "'$tool' is missing (Node 26, Xcode, and 'brew install cocoapods')."
 done
+
+[ -z "$(git status --porcelain)" ] || die "the checkout has changes: a store build is of a commit."
+git fetch --quiet origin main || die "could not fetch origin/main."
+sha=$(git rev-parse HEAD)
+[ "$sha" = "$(git rev-parse FETCH_HEAD)" ] || die "HEAD is not origin/main: 'git switch main && git pull' first."
+checks=$(curl -fsS --max-time 30 "https://api.github.com/repos/metasito/murlan/commits/$sha/check-runs?check_name=CI%20gate") ||
+  die "GitHub did not say whether CI passed on $sha."
+gate=$(node -p 'const [run] = JSON.parse(process.argv[1]).check_runs; run ? run.conclusion ?? run.status : "missing"' "$checks")
+[ "$gate" = success ] || die "CI gate is '$gate' on $sha: a store build needs it green."
+[ "$(node -p 'require("./deploy/runtime.json").launched')" = true ] ||
+  echo "ios:store: WARNING: deploy/runtime.json says launched false: stored data and the wire may still change shape under this build (docs/operations/HOSTING.md § Before launch)." >&2
+
+# Only eas.json's settings reach the build: Expo inlines any EXPO_PUBLIC_* of the shell's or of a .env file, test switches too.
+for name in $(compgen -e | grep '^EXPO_PUBLIC_' || true); do unset "$name"; done
+export EXPO_NO_DOTENV=1
 
 # The store build's settings live in eas.json's production profile, which only EAS reads by itself.
 eval "$(node -e 'for(const[k,v]of Object.entries(require("./eas.json").build.production.env))console.log(`export ${k}=${JSON.stringify(v)}`)')"

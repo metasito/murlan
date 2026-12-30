@@ -15,6 +15,9 @@ The username and password are in the sign-in fields of this page.
 3. "With friends" card: opens a room with a code that a friend enters to join. "Fill with bots" takes the empty seats, so one person can test an online match alone.
 4. "Ranking" and "Friends" are at the foot of the home screen.
 
+SIGN IN WITH APPLE
+"Sign in with Apple" is on the sign-in screen and asks for the email address only; a private relay address works. Deleting the account also revokes the app's authorization with Apple.
+
 ACCOUNT DELETION
 Settings, then "Delete account", then confirm. The account and its data are deleted at once, with no recovery period. "Download my data" is in Settings too, with the privacy policy and the terms of use.
 

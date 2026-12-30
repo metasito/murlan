@@ -48,14 +48,12 @@ export function forwardRefusal({ version, live, next, contained }) {
   return `${next} does not contain the live ${live}: merge that in first, or release without it with --version=${next}`;
 }
 
-/** Before launch the one migration is regenerated, so the image cannot boot on another baseline. `launched` as below. */
-export function databaseFits(latest, known, launched) {
-  return launched.every((value) => value === true) || known.map(String).includes(latest);
-}
+/** An image boots on a database made from its own baseline, `first`, whatever either has applied since. */
+export const databaseFits = (first, known) => known.map(String).includes(first);
 
 /** `launched` is every word on it, main's and the released commit's: neither an old commit nor a branch decides alone. */
 export function dropRefusal({ launched, accounts, accepted }) {
-  if (launched.some((value) => value !== false)) return "launched: the database is never recreated";
+  if (launched.some((value) => value !== false)) return "launched: the database is never recreated (docs/operations/OPERATIONS.md § Launching)";
   if (accepted !== String(accounts)) return `this destroys the database, ${accounts} accounts in it: to accept, pass --drop-accounts=${accounts}`;
   return null;
 }
@@ -185,23 +183,20 @@ function database(postgres, revision) {
   if (psql(postgres, "select to_regclass('public.__drizzle_migrations') is not null;") !== "t") {
     return { fits: true, accounts: 0, summary: "empty" };
   }
-  const latest = psql(postgres, "select max(created_at) from public.__drizzle_migrations;");
+  const [first, latest] = psql(postgres, "select min(created_at), max(created_at) from public.__drizzle_migrations;").split("|");
   const [accounts, rounds, rooms] = psql(
     postgres,
     "select (select count(*) from users), (select count(*) from round_history), (select count(*) from rooms);",
   ).split("|");
   const known = at(revision, "migrations/meta/_journal.json").entries.map((entry) => entry.when);
   return {
-    fits: databaseFits(latest, known, launchedAt(revision)),
+    fits: databaseFits(first, known),
     accounts: Number(accounts),
-    summary: `${accounts} accounts, ${rounds} rounds, ${rooms} rooms; migration ${latest}`,
+    summary: `${accounts} accounts, ${rounds} rounds, ${rooms} rooms; baseline ${first}, newest migration ${latest}`,
   };
 }
 
-function allowDrop(revision, state) {
-  const refused = dropRefusal({ launched: launchedAt(revision), accounts: state.accounts, accepted: flags["drop-accounts"] });
-  if (refused) fail(refused);
-}
+const refusedDrop = (revision, state) => dropRefusal({ launched: launchedAt(revision), accounts: state.accounts, accepted: flags["drop-accounts"] });
 
 function dump(postgres) {
   const file = remote(`
@@ -303,13 +298,17 @@ async function game(revision) {
     postgres = await store("murlan-postgres");
     state = database(postgres, revision);
     say(`database ${state.fits ? "fits" : "does NOT fit"} the next image: ${state.summary}`);
-    if (!state.fits) warn(`the next image needs the database recreated (--drop-accounts=${state.accounts})`);
+    if (!state.fits) {
+      const refused = refusedDrop(revision, state);
+      const cannot = "the next image cannot boot on this database, made from another baseline";
+      if (refused && !dry) fail(`${cannot}. ${refused}`);
+      warn(`${cannot}: ${refused ?? "it will be recreated"}`);
+    }
   } else {
     warn("MURLAN_SSH is not set: the database is not checked");
   }
   if (dry) return;
   requireVerifySettings();
-  if (!state.fits) allowDrop(revision, state);
 
   const cwd = checkout(revision);
   if (!live) say("nothing to run side by side");
@@ -399,7 +398,8 @@ async function db() {
   if (dry) return;
   if (flags["drop-accounts"] === undefined) return dump(postgres);
   requireVerifySettings();
-  allowDrop(live.revision, state);
+  const refused = refusedDrop(live.revision, state);
+  if (refused) fail(refused);
   recreate(postgres);
   await deploy(app.uuid);
   await verify(app.uuid, live.revision);

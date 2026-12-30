@@ -429,6 +429,17 @@ export const webPushSubscriptions = pgTable("web_push_subscriptions", {
   index("web_push_subscriptions_user_id_idx").on(t.userId),
 ]);
 
+/**
+ * Accounts deleted lately, so that restoring a dump taken before a deletion deletes them again
+ * (scripts/database/restore-verify.mjs). No reference to `users`: the row outlives the account.
+ */
+export const accountDeletions = pgTable("account_deletions", {
+  userId: uuid("user_id").primaryKey(),
+  deletedAt: timestamp("deleted_at").defaultNow().notNull(),
+}, (t) => [
+  index("account_deletions_deleted_idx").on(t.deletedAt),
+]);
+
 /** Redeemed socket-ticket nonces: a ticket is single-use across every instance. */
 export const socketTicketNonces = pgTable("socket_ticket_nonces", {
   nonce: text("nonce").primaryKey(),

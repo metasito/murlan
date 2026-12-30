@@ -13,7 +13,7 @@ set -euo pipefail
 runtime="$(dirname "$0")/../deploy/runtime.json"
 pg_image=$(jq -r .postgresImage "$runtime")
 kv_image="valkey/valkey:$(jq -r .keyValue.major "$runtime")-alpine"
-kv_policy=$(jq -r .keyValue.maxmemoryPolicy "$runtime")
+kv_conf=$(jq -r '.keyValue | "maxmemory-policy \(.maxmemoryPolicy)\nmaxmemory \(.maxmemoryMb)mb"' "$runtime")
 grace=$(jq -r '.sigtermGraceMs / 1000 | ceil + 3' "$runtime")
 
 api() { # method path [json]
@@ -48,7 +48,7 @@ fi
 [[ $(jq -r .status <<<"$db") == running* ]] || api POST "/databases/$postgres/start" >/dev/null
 
 valkey=$(find_uuid /databases murlan-valkey)
-[ -n "$valkey" ] || valkey=$(api POST /databases/redis "$(jq --arg i "$kv_image" --arg c "maxmemory-policy $kv_policy" \
+[ -n "$valkey" ] || valkey=$(api POST /databases/redis "$(jq --arg i "$kv_image" --arg c "$kv_conf" \
   '. + {name:"murlan-valkey", image:$i, redis_conf:($c | @base64), instant_deploy:true}' <<<"$base")" | jq -r .uuid)
 
 # No published port, custom name or IP (each makes a deploy stop the old container first).

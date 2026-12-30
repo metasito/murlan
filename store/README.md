@@ -31,7 +31,7 @@ npm run store:site -- <folder>   writes the public site into its own repository
 | # | Step | Who | Where | Issue | State |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Publish the site at <https://murlanroyale.com/>, the address in `metadata/*/` | Agent | § The public site | #2404 | Done |
-| 2 | Read the terms with a lawyer, or accept them, and remove the draft notice from them and both translations. Then generate and push the site again: `store:check` does not see that the published terms still show it | Owner, then agent | `legal/TERMS.md`, `website/*/terms.md` | #44 | Open |
+| 2 | Read the terms with a lawyer, or accept them, and remove the draft notice from them and both translations. Then generate and push the site again: `store:check -- --live` fails while the published pages are older | Owner, then agent | `legal/TERMS.md`, `website/*/terms.md` | #44 | Open |
 | 3 | Read-through by native speakers | Owner | § Sentences to read again | #44 | Open |
 | 4 | Choose the host, put the server on a domain of yours, HTTPS only. A rehearsal machine serves `game.murlanroyale.com` | Owner | `docs/operations/HOSTING.md` § Addresses | #1107 | Done |
 | 5 | Turn on mail | Owner | `docs/operations/DEPLOY-RUNBOOK.md` | #875 | Done |
@@ -40,8 +40,8 @@ npm run store:site -- <folder>   writes the public site into its own repository
 | 8 | Create the app record, and copy its Apple ID into `ascAppId`. `eas submit` reads your Apple account from `EXPO_APPLE_ID` in your terminal | Owner | [§2](app-store-connect.md), `eas.json` | #27 | Done |
 | 9 | Set `EXPO_PUBLIC_DOMAIN` in the EAS `preview` and `production` environments. Builds have it from `eas.json`; app updates read it only there | Owner | expo.dev | #1107 | Before the first update |
 | 10 | `npm run store:check -- --live` says the kit is complete | Agent | | #2400 | After 1 and 2 |
-| 11 | Build: `eas build --platform ios --profile production`. It uses paid build credit. First, at developer.apple.com, Identifiers, the App ID: enable Declared Age Range, or signing fails | Owner | `eas.json` | #27 | After 4 and 8 |
-| 12 | Upload: `eas submit --platform ios --profile production` | Owner | `eas.json` | #27 | After 11 |
+| 11 | Build and upload on a Mac: `npm run ios:store` ([how](app-store-connect.md#building-and-uploading-on-a-mac)), free, from a clean `main` whose CI passed. Or `eas build --platform ios --profile production`, which uses paid build credit. First, at developer.apple.com, Identifiers, the App ID: enable Declared Age Range, or signing fails | Owner | `eas.json` | #27 | After 4 and 8 |
+| 12 | Only after an EAS build, upload it: `eas submit --platform ios --profile production` | Owner | `eas.json` | #27 | After 11 |
 | 13 | TestFlight on a real iPhone and on a real iPad, which [ADR-0034](../docs/adr/0034-the-ios-app-runs-natively-on-ipad.md) still owes: the review notes step by step, one online match with a second person, sound, rotation, no network, account deletion, and each [sandbox age](https://developer.apple.com/documentation/storekit/testing-age-assurance-in-sandbox) | Owner | `metadata/review_information/notes.txt` | #44 | After 12. Up to 100 people of your own App Store Connect team test at once. Anyone else is an external tester: the first build then goes through Apple's beta review, which asks for a beta description and a feedback email |
 | 14 | Make the demo account on the production server and confirm its email | Owner | App Store Connect only | #44 | After 4 |
 | 15 | Type in texts and answers, upload the pictures | Owner | [`app-store-connect.md`](app-store-connect.md) | #44 | After 8 |

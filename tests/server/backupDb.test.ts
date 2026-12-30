@@ -9,7 +9,8 @@ import assert from "node:assert/strict";
 import { execFile, type ExecFileException, type ExecFileOptions } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync, readdirSync, rmSync } from "node:fs";
+import { randomBytes, randomUUID } from "node:crypto";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import pg from "pg";
 import {
@@ -407,5 +408,74 @@ test("a dump restores into an empty database with matching account and rating ro
       configuredUrl,
       `DROP DATABASE IF EXISTS "${sourceDb}" WITH (FORCE)`
     ).catch(() => {});
+  }
+});
+
+// A dump bigger than the pipes between node and pg_restore: a pass that stops reading early breaks on it and on no smaller one.
+test("a multi-megabyte encrypted dump restores through restore-verify, without the accounts deleted since", async (t) => {
+  if (!hasDatabase()) {
+    t.skip(skipMessage());
+    return;
+  }
+  const configuredUrl = process.env.DATABASE_URL!;
+  const client = await pgDumpMajor();
+  const major = await serverMajor(configuredUrl);
+  if (client !== major) {
+    t.skip(`pg_dump ${client} against a Postgres ${major} server — client majors must match`);
+    return;
+  }
+
+  const source = `murlan_sealed_test_${Date.now()}`;
+  const scratch = `${source}_restore_verify`;
+  const dir = mkdtempSync(path.join(tmpdir(), "murlan-sealed-"));
+  const env = { ...process.env, DATABASE_URL: urlFor(configuredUrl, source), BACKUP_ENCRYPTION_KEY: randomBytes(32).toString("base64") };
+  const runScript = async (name: string, args: string[], extra: Record<string, string> = {}) => {
+    const ran = await spawn(process.execPath, [path.join(repoRoot, "scripts", "database", name), ...args], { env: { ...env, ...extra }, cwd: repoRoot });
+    assert.equal(ran.status, 0, `${name}: ${ran.stderr}`);
+  };
+  await onMaintenance(configuredUrl, `CREATE DATABASE "${source}"`);
+  await onMaintenance(configuredUrl, `CREATE DATABASE "${scratch}"`);
+  const live = new pg.Client({ connectionString: env.DATABASE_URL });
+  const restored = new pg.Client({ connectionString: urlFor(configuredUrl, scratch) });
+  try {
+    await runScript("migrateSchema.ts", [], { MIGRATOR_DATABASE_URL: env.DATABASE_URL });
+    await live.connect();
+    await live.query(
+      `INSERT INTO client_errors (message, fingerprint)
+       SELECT (SELECT string_agg(md5(random()::text), '') FROM generate_series(1, 1000) WHERE i > 0), 'bulk' FROM generate_series(1, 300) AS i`
+    );
+    const accounts = Array.from({ length: 100 }, () => randomUUID());
+    const [kept] = accounts;
+    await live.query(
+      `INSERT INTO users (id, username, password, friend_code) SELECT id, 'u' || n, 'x', 'C' || n FROM unnest($1::uuid[]) WITH ORDINALITY AS a(id, n)`,
+      [accounts]
+    );
+    const dump = path.join(dir, "older.dump.enc");
+    await runScript("backup-encrypted.mjs", [dump]);
+    assert.ok(statSync(dump).size > 3_000_000, `the dump is only ${statSync(dump).size} bytes`);
+
+    await live.query("WITH gone AS (DELETE FROM users WHERE id <> $1 RETURNING id) INSERT INTO account_deletions SELECT id FROM gone", [kept]);
+    const newest = path.join(dir, "newest.dump.enc");
+    await runScript("backup-encrypted.mjs", [newest]);
+
+    const ledger = path.join(dir, "tombstones.jsonl");
+    writeFileSync(ledger, "");
+    await runScript("restore-verify.mjs", ["--dump", dump, "--scratch-url", urlFor(configuredUrl, scratch), "--tombstones", ledger, "--newest-dump", newest]);
+    await restored.connect();
+    assert.equal((await restored.query("SELECT count(*)::int AS n FROM client_errors")).rows[0].n, 300);
+    assert.deepEqual((await restored.query("SELECT id FROM users")).rows, [{ id: kept }]);
+    assert.equal((await restored.query("SELECT count(*)::int AS n FROM account_deletions")).rows[0].n, 99, "the next restore of an older dump would not know these");
+
+    await live.query("DROP TABLE account_deletions");
+    const before = path.join(dir, "before-the-table.dump.enc");
+    await runScript("backup-encrypted.mjs", [before]);
+    writeFileSync(ledger, JSON.stringify({ userId: kept, deletedAt: new Date().toISOString() }));
+    await runScript("restore-verify.mjs", ["--dump", before, "--scratch-url", urlFor(configuredUrl, scratch), "--tombstones", ledger]);
+    assert.deepEqual((await restored.query("SELECT id FROM users")).rows, []);
+  } finally {
+    await live.end().catch(() => {});
+    await restored.end().catch(() => {});
+    rmSync(dir, { recursive: true, force: true });
+    for (const name of [scratch, source]) await onMaintenance(configuredUrl, `DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
   }
 });

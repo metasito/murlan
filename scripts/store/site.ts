@@ -11,7 +11,7 @@ import { framed, type Words } from "./frame.ts";
 import { SITE_MARK, siteFolderProblem } from "./kit.ts";
 import { staleTranslations } from "./legal.ts";
 import { HOME_ART, homeOf, LOGO, servedArt } from "./siteHome.ts";
-import { BASE, bodyOf, CSS, FACES, KIT, LANGS, licencesPage, notFoundPage, PAGES, read, ROBOTS, ROOT, siteShell, SITEMAP, titleOf } from "./sitePages.ts";
+import { BASE, CSS, FACES, innerPage, KIT, LANGS, licencesPage, notFoundPage, PAGES, read, ROBOTS, ROOT, siteShell, SITEMAP, titleOf } from "./sitePages.ts";
 import { icoOf, webpOf } from "./webp.ts";
 
 const ICON_W = 180;
@@ -61,9 +61,13 @@ try {
     await loadCatalog(lang);
     const titles = Object.fromEntries(Object.entries(captions).map(([id, by]) => [id, by[LANGS[lang].shots]]));
     for (const page of PAGES) {
-      const file = `${LANGS[lang].at}${page}index.html`;
-      const up = "../".repeat(file.split("/").length - 1);
-      write(file, siteShell({ lang, page, up, title: titleOf(page, lang), body: page === "" ? homeOf(ROOT, lang, up, titles, widthOf) : bodyOf(page, lang, up) }));
+      if (page !== "") {
+        const { file, html } = innerPage(page, lang);
+        write(file, html);
+        continue;
+      }
+      const up = "../".repeat(LANGS[lang].at.split("/").length - 1);
+      write(`${LANGS[lang].at}index.html`, siteShell({ lang, page, up, title: titleOf(page, lang), body: homeOf(ROOT, lang, up, titles, widthOf) }));
     }
     for (const screen of ["1-table", "4-formats", "5-tutorial"]) copy(`website/${lang}/${screen}.webp`, `screens/${lang}/${screen}.webp`);
     mkdirSync(path.join(out, "share"), { recursive: true });

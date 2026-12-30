@@ -2,6 +2,7 @@ import { eq, or, sql } from "drizzle-orm";
 import { transaction } from "../store/db.ts";
 import { roomStore } from "../store/roomStore.ts";
 import {
+  accountDeletions,
   users,
   rooms,
   roomPlayers,
@@ -83,6 +84,7 @@ export async function deleteUser(userId: string): Promise<string[]> {
     );
 
     const [deleted] = await tx.delete(users).where(eq(users.id, userId)).returning({ appleToken: users.appleRefreshToken });
+    if (deleted) await tx.insert(accountDeletions).values({ userId });
     return { roomIds: seated.map((r) => r.roomId), appleToken: deleted?.appleToken };
   });
   if (appleToken) void track(revokeAppleToken(appleToken, userId));

@@ -162,7 +162,11 @@ describe("account deletion at any size", { skip: hasDatabase() ? false : skipMes
     assert.equal(await naming(), 2);
 
     await deleteUser(leaver.id);
+    await deleteUser(leaver.id);
 
+    const recorded = await server.query<{ age: number }>(`SELECT extract(epoch FROM now() - deleted_at)::int AS age FROM account_deletions WHERE user_id = $1`, [leaver.id]);
+    assert.equal(recorded.length, 1, "the deletion left no record for a restore to replay");
+    assert.ok(recorded[0]!.age < 60);
     assert.equal(await naming(), 0, "a history row still names the deleted account");
     const rows = await server.query<{ user_id: string; opponents: string[] }>(
       `SELECT user_id, opponents FROM round_history WHERE user_id IN ($1, $2) ORDER BY user_id, jsonb_array_length(opponents)`,

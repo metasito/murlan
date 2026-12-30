@@ -212,8 +212,16 @@ function LaidBehind({ children }: { children: ReactNode }) {
   return children;
 }
 
-/** Every stack's pages: one fades out to the night, and the next in from it. */
-export const SCREENS = { headerShown: false, animation: "fade", contentStyle: { backgroundColor: Colors.backdropFoot } } as const;
+/**
+ * Every stack's pages: one fades out to the night, and the next in from it. Left unset, iOS 26 takes a
+ * rightward swipe that starts anywhere for "back", a slider's and a scrubber's included; the edge's stays.
+ */
+export const SCREENS = {
+  headerShown: false,
+  animation: "fade",
+  fullScreenGestureEnabled: false,
+  contentStyle: { backgroundColor: Colors.backdropFoot },
+} as const;
 /** The same under reduced motion: the next is simply there. */
 export const STILL_SCREENS = { ...SCREENS, animation: "none" } as const;
 

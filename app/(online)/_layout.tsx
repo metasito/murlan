@@ -11,7 +11,7 @@ import { leavesGroupWith } from "@/lib/goHome";
 import { SCREENS, STILL_SCREENS, zoomedScreen } from "@/lib/device/orientation";
 import { routeErrorBoundary } from "@/components/RouteErrorBoundary";
 import { RoomWait } from "@/components/RoomWait";
-import { comesFromRoom } from "@/components/rooms/flightPlan";
+import { tableScreen } from "@/components/rooms/flightPlan";
 import { SeatElsewhereDialog } from "@/components/SeatElsewhereDialog";
 
 export const ErrorBoundary = routeErrorBoundary("online");
@@ -54,7 +54,7 @@ export default function OnlineLayout() {
         {/* An invite opened from any screen brings the one lobby forward, never a second. */}
         <Stack.Screen name="index" dangerouslySingular />
         <Stack.Screen name="room" />
-        <Stack.Screen name="game" options={() => (comesFromRoom() ? { animation: "none" } : {})} />
+        <Stack.Screen name="game" options={tableScreen} />
         <Stack.Screen name="friends" />
         <Stack.Screen name="replay" />
         <Stack.Screen name="leaderboard" />
