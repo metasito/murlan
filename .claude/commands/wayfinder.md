@@ -5,12 +5,12 @@ allowed-tools: Read, Grep, Glob, Write, Edit, Skill, WebSearch, WebFetch, Bash(n
 ---
 Every rule you follow while doing this is in `docs/agents/RULES.md` — read it first.
 
-Work the routed wayfinder child. `$ARGUMENTS` empty: **one child, then stop**. `loop`: **child
-after child** until the user says stop or the route stops being `wayfinder`; say which.
+Work one wayfinder child. `$ARGUMENTS` empty: **one child, then stop**. `loop`: **child
+after child** until none is left or the user says stop; say which.
 
-1. **Pick.** Run `node tools/loop/next-ticket.mjs` and take the child it prints only if the route
-   is `wayfinder`; otherwise stop and say so. The picker reaches this route when nothing in the
-   implement frontier is *takeable* and nothing needs triage.
+1. **Pick.** The number you were given, else the oldest from
+   `node tools/agent/tracker.mjs list --label <label>` for `wayfinder:research`,
+   `wayfinder:prototype`, `wayfinder:grilling` and `wayfinder:task`.
 2. **Claim before the first write** — `docs/agents/issue-tracker.md` → *Picking and claiming*.
 3. **Read the `mattpocock-skills` wayfinder skill and follow it.** The Skill tool refuses it, so `ls`
    `~/.claude/plugins/cache/claude-plugins-official/mattpocock-skills/*/skills/engineering/wayfinder/SKILL.md`
@@ -18,7 +18,7 @@ after child** until the user says stop or the route stops being `wayfinder`; say
    Decisions-so-far / Fog structure and the refer-by-name rule. Tracker specifics are in
    `docs/agents/writing-tickets.md` → *Wayfinding operations*.
 4. **A `wayfinder:prototype` child's code is evidence, not a deliverable.** Build it in a scratch
-   directory under `.loop-logs/`, run it with `node`, and delete it once the answer is on the issue. No branch, no pull
+   directory outside the repository, run it with `node`, and delete it once the answer is on the issue. No branch, no pull
    request; an answer worth shipping becomes a `ready-for-human` proposal for the owner.
 5. **Resolve** with a decision. If it is genuinely the owner's call, put the **option space** on
    the child — what each option costs and what it forecloses — label it `ready-for-human`, release

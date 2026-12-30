@@ -47,7 +47,7 @@
             "type": "command",
             "command": "node",
             "args": [
-              "${CLAUDE_PROJECT_DIR}/tools/loop/guard-bash.mjs"
+              "${CLAUDE_PROJECT_DIR}/tools/agent/guard-bash.mjs"
             ],
             "onFailure": "block"
           }
@@ -67,28 +67,8 @@
         ]
       },
       {
-        "matcher": "compact|resume|clear",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PROJECT_DIR}/tools/loop/loop-status.mjs"
-            ]
-          }
-        ]
-      },
-      {
         "matcher": "startup",
         "hooks": [
-          {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PROJECT_DIR}/tools/loop/loop-status.mjs",
-              "--startup"
-            ]
-          },
           {
             "type": "command",
             "command": "node",

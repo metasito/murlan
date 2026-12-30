@@ -35,7 +35,7 @@ const starting = () => {
 if (remote && !process.stdin.isTTY && starting()) {
   const root = new URL("..", import.meta.url).pathname;
   try {
-    const { checkLockDrift } = await import("../tools/loop/workspace.mjs");
+    const { checkLockDrift } = await import("../tools/agent/worktrees.mjs");
     const behind = checkLockDrift(root).length;
     if (behind) {
       execFileSync("npm", ["install", "--no-save", "--no-audit", "--no-fund"], { cwd: root, stdio: "ignore", timeout: 5 * 60_000 });

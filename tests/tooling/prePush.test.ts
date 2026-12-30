@@ -7,7 +7,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { cacheEntry, cachePath } from "../../tools/loop/agent-check.mjs";
+import { cacheEntry, cachePath } from "../../tools/agent/agent-check.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 const HOOK = ".githooks/pre-push";
@@ -24,10 +24,10 @@ function push(codes: { typecheck: number; tests: number } | null, refs = BRANCH,
   try {
     if (codes) {
       put("node_modules/typescript7/bin/tsc", `process.exit(${codes.typecheck});`);
-      put("tools/loop/related-node-tests.mjs", `process.exit(${codes.tests});`);
+      put("tools/agent/related-node-tests.mjs", `process.exit(${codes.tests});`);
     }
     execFileSync("git", ["init", "-q"], { cwd: dir, env });
-    put("tools/loop/agent-check.mjs", `export * from ${JSON.stringify(pathToFileURL(path.join(repoRoot, "tools", "loop", "agent-check.mjs")).href)};`);
+    put("tools/agent/agent-check.mjs", `export * from ${JSON.stringify(pathToFileURL(path.join(repoRoot, "tools", "agent", "agent-check.mjs")).href)};`);
     writeFileSync(cachePath(dir), JSON.stringify(Object.fromEntries(stamped.map((sha) => [sha, cacheEntry({ failed: [], head: sha, clean: true })]))));
     mkdirSync(path.join(dir, ".githooks"));
     copyFileSync(path.join(repoRoot, HOOK), path.join(dir, HOOK));

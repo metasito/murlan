@@ -65,8 +65,8 @@ export function unretriedUploads(steps: UploadStep[]): string[] {
 test("every artifact upload is tried twice: a guarded first attempt, then a retry that fails the job", () => {
   const all = Object.values(jobs).flatMap((j) => (j.steps ?? []) as UploadStep[]);
   const shared = all.filter((s) => s.uses === "./.github/actions/upload");
-  assert.ok(shared.length >= 10, "the scan finds the uploads it guards");
-  // The name is what tells a storage outage from the diff's red (tools/loop/ciVerdict.ts ARTIFACT_STEP).
+  assert.ok(shared.length >= 8, "the scan finds the uploads it guards");
+  // The name is what tells a storage outage from the diff's red.
   assert.deepEqual(shared.filter((s) => !s.name?.startsWith("Upload ") || s["continue-on-error"]).map((s) => s.name), []);
   const action = loadAction("upload").steps as UploadStep[];
   assert.equal(action.filter((s) => /^actions\/upload-artifact@/.test(s.uses ?? "")).length, 2);

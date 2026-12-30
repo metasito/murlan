@@ -1,6 +1,6 @@
 const FLAG = "--murlan-e2e-owner";
 
-/** The argument `scripts/dev/e2e-server.mjs` starts its server with: the run's own pid, in the one place `tools/loop/reap.mjs` reads it back. */
+/** The argument `scripts/dev/e2e-server.mjs` starts its server with: the run's own pid, in the one place `tools/agent/reap.mjs` reads it back. */
 export function ownerArg(pid) {
   return `${FLAG}=${pid}`;
 }

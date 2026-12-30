@@ -148,7 +148,7 @@ describe("no test lists the repo root from the filesystem", () => {
     // Three floors: that the scan reached both trees, that blanking this file's
     // samples and comments is a subtraction rather than a no-op, and that it
     // left the real code behind. Any one of them failing passes everything.
-    for (const tree of ["scripts/", "tools/loop/"]) {
+    for (const tree of ["scripts/", "tools/agent/"]) {
       assert.ok(files.some((f) => f.startsWith(tree)), `the scan reached nothing under ${tree}`);
     }
     assert.ok(files.includes(SELF), "scan is empty");

@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { awaitRuns, BUDGET_MS, EVERY_MS, runArgs } from "../../tools/ci/await-run.mjs";
-import { BASH_DEFAULT_TIMEOUT_MS, CHECK_BASH_TIMEOUT_MS } from "../../tools/loop/limits.mjs";
+import { awaitRuns, BASH_MAX_TIMEOUT_MS, BUDGET_MS, EVERY_MS, runArgs } from "../../tools/ci/await-run.mjs";
 import { TARGET_RUN_SECONDS } from "../../tools/ci/e2e-shard.mjs";
 
 const quiet = () => {};
@@ -69,13 +68,11 @@ test("only run ids are arguments", () => {
   assert.equal(runArgs(["--pr", "7", "1"]), null);
 });
 
-test("the default budget returns with a poll's headroom under the default Bash timeout", () => {
-  assert.ok(BUDGET_MS + EVERY_MS <= BASH_DEFAULT_TIMEOUT_MS);
+test("the default budget returns with a poll's headroom under the longest Bash timeout", () => {
+  assert.ok(BUDGET_MS + EVERY_MS <= BASH_MAX_TIMEOUT_MS);
 });
 
-// Each re-issue is a turn at the session's full context: #1481's build polled about 40 times at up
-// to 290k. One wait outlasting the whole run CI aims for makes the usual case one call.
-test("one wait outlasts the CI run's target, and the default Bash timeout stays under agent:check's", () => {
+// Each re-issue is a turn at the session's full context.
+test("one wait outlasts the CI run's target", () => {
   assert.ok(BUDGET_MS >= TARGET_RUN_SECONDS * 1000, `a ${BUDGET_MS / 1000}s wait against a ${TARGET_RUN_SECONDS}s run`);
-  assert.ok(BASH_DEFAULT_TIMEOUT_MS < CHECK_BASH_TIMEOUT_MS);
 });

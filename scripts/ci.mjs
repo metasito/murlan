@@ -5,12 +5,12 @@
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { failingTestIds, markFromAnnotations } from "../tools/loop/ciVerdict.ts";
-import { firstLine, gh, git, REPO } from "../tools/loop/cli.mjs";
-import { ghTracker } from "../tools/loop/tracker.mjs";
+import { failingTestIds, markFromAnnotations } from "../tools/ci/ciVerdict.ts";
+import { firstLine, gh, git, REPO } from "./lib/cli.mjs";
+import { ghTracker } from "../tools/agent/tracker.mjs";
 import { isInvokedDirectly } from "./lib/entry.mjs";
 
-// An interactive session's Bash call dies at two minutes, not at the loop's BASH_DEFAULT_TIMEOUT_MS.
+// A session's Bash call dies at two minutes unless it asks for longer.
 const BUDGET_MS = 85_000;
 const EVERY_MS = 15_000;
 const CALL_TIMEOUT_MS = 20_000;

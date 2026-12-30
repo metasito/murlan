@@ -1,8 +1,8 @@
 name: Upload an artifact, twice if need be
 description: >
   One artifact, tried again once when storage drops the first attempt. A step using this is named
-  "Upload …", which is how the loop tells a storage outage from the diff's own red
-  (tools/loop/ciVerdict.ts).
+  "Upload …", which is how a reader tells a storage outage from the diff's own red
+  (tools/ci/ciVerdict.ts).
 
 inputs:
   name:

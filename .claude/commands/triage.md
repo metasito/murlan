@@ -1,16 +1,15 @@
 ---
 description: Convert one unspecified issue into a ticket an agent can execute — size, labels, and a body that stands on its own.
 argument-hint: "[loop]"
-allowed-tools: Read, Grep, Glob, Write, Skill, Bash(node tools/loop/next-ticket.mjs), Bash(gh issue:*), Bash(gh pr:*), Bash(gh api:*)
+allowed-tools: Read, Grep, Glob, Write, Skill, Bash(node tools/agent/tracker.mjs:*), Bash(gh issue:*), Bash(gh pr:*), Bash(gh api:*)
 ---
 Every rule you follow while doing this is in `docs/agents/RULES.md` — read it first.
 
-Triage the routed issue. `$ARGUMENTS` empty: **one issue, then stop**. `loop`: **issue after
-issue** until the user says stop or the route stops being `triage`; say which.
+Triage one issue. `$ARGUMENTS` empty: **one issue, then stop**. `loop`: **issue after
+issue** until none is left or the user says stop; say which.
 
-1. **Pick.** Run `node tools/loop/next-ticket.mjs` and take the issue it prints only if the route
-   is `triage`; otherwise stop and say so. The picker reaches this route when nothing in the
-   implement frontier is *takeable*, which is not the same as the frontier being empty.
+1. **Pick.** The number you were given, else the oldest from
+   `node tools/agent/tracker.mjs list --label needs-triage`, then any issue `list` prints with no label.
 2. **Claim before the first write** — `docs/agents/issue-tracker.md` → *Picking and claiming*.
 3. **Verify the issue's claims against the code before sizing it.** An issue describing a defect
    that is already fixed gets corrected or closed, not sized.
@@ -20,8 +19,8 @@ issue** until the user says stop or the route stops being `triage`; say which.
    bot-generated disclaimer and the agent-brief format. The body follows `docs/agents/writing-tickets.md` →
    *Writing an issue body an agent can execute*; multi-line `gh` bodies go through `--body-file`
    (`docs/agents/issue-tracker.md` → *Recipes*).
-5. **Release.** Remove `needs-triage`, then `in-progress`: the picker skips an `in-progress` issue
-   in every bucket, so a claim left behind hides it from the queue for good. Triage closes nothing
+5. **Release.** Remove `needs-triage`, then `in-progress`: a claim left behind hides the
+   issue for good. Triage closes nothing
    on its own — a `rejected` issue stays open (`docs/product/BRIEF.md`).
 6. **Report**, per issue, two lines: the number and what it asked for, then the label and size it
    got and why.

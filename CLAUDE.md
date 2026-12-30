@@ -73,10 +73,3 @@ a contract the types can't carry; a pointer to the authority.
 ## Known pitfalls
 
 - `REPLACE navigation action not handled` — the `index` route must exist before navigating.
-
-## LOOP PROTOCOL
-
-`.claude/commands/queue.md` is the only loop protocol (`tests/tooling/rulesAreSingleSourced.test.ts`).
-**In a loop process (`$LOOP_TURNS` is set)** whose session opened with a live run described, read it
-and resume at the phase the run names, without restarting the ticket or asking whether to continue;
-any other session treats that run as the loop's and carries on with what it was asked.

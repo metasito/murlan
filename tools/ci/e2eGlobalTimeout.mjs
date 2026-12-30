@@ -1,10 +1,8 @@
-import { fromEnv } from "../loop/session-env.mjs";
+const DEFAULT_MS = 23 * 60_000;
 
-const MARGIN_MS = 2 * 60_000;
-export function localGlobalTimeoutMs(env, ceilingMs) {
+/** Never off: 0 or garbage falls back to the default. CI has its job's own timeout. */
+export function localGlobalTimeoutMs(env) {
   if (env.CI) return undefined;
-  const cap = ceilingMs - MARGIN_MS;
   const n = Number(env.E2E_GLOBAL_TIMEOUT_MS);
-  if (!(Number.isFinite(n) && n > 0)) return cap;
-  return fromEnv(env).loop ? Math.min(n, cap) : n;
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_MS;
 }

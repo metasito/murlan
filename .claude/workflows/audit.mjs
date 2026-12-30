@@ -197,7 +197,7 @@ Check:
   },
   {
     key: 'architecture', model: 'opus', skills: ['mattpocock-skills:codebase-design', 'ponytail:ponytail-audit'],
-    start: 'CONTEXT.md, docs/engineering/ARCHITECTURE.md, docs/adr/, shared/, server/, lib/, context/, components/, tools/loop/, scripts/',
+    start: 'CONTEXT.md, docs/engineering/ARCHITECTURE.md, docs/adr/, shared/, server/, lib/, context/, components/, tools/, scripts/',
     refs: 'Ousterhout deep modules (interface size vs depth); ISO/IEC 25010 maintainability (modularity, reusability, analysability).',
     ask: `Classify modules as deep or shallow. Then check:
 - the seams among the server/socket/ and server/game/ files;
@@ -207,7 +207,7 @@ Check:
 - duplicated shared components;
 - dead files and unused exports;
 - god files, circular imports;
-- sprawl in tools/loop and scripts;
+- sprawl in tools and scripts;
 - whether ARCHITECTURE.md matches the code.
 Propose the simpler shape for each finding.`,
   },
@@ -227,7 +227,7 @@ Also check:
   },
   {
     key: 'tests-ci', model: 'opus', skills: [],
-    start: 'tests/, tools/loop/tests/, jest.config.js, tests/e2e/playwright.config.ts, .github/workflows/, docs/agents/checks.md, docs/agents/suites.md, tools/loop/check-steps.mjs',
+    start: 'tests/, jest.config.js, tests/e2e/playwright.config.ts, .github/workflows/, docs/agents/checks.md, docs/agents/suites.md, tools/agent/check-steps.mjs',
     refs: 'docs/agents/traps.md ("What a green loop does not mean", "A scan needs a planted floor", "The native harness is async").',
     ask: `Check:
 - critical mechanisms with no test: socket auth, reconnect, engine rules, deletion;
@@ -291,7 +291,7 @@ const COMMON = `You are one specialist in a READ-ONLY audit of Murlan (${REPO}) 
 - Change nothing: no edits, commits, branch or worktree changes, and spawn no subagents.
 - First run \`git -C ${REPO} rev-parse HEAD\`. If it prints ${sha}, read files whole with Read and search with Grep.
   Otherwise the checkout is not the audited commit: read with \`git -C ${REPO} show ${sha}:<path>\` and search with \`git -C ${REPO} grep -n <pattern> ${sha}\`.
-- Allowed commands: npx tsc --noEmit, npx eslint <paths>, npm audit --omit=dev, npx expo install --check, one node --test <file>, git rev-parse/show/grep/log/blame, node tools/loop/tracker.mjs read <n>.
+- Allowed commands: npx tsc --noEmit, npx eslint <paths>, npm audit --omit=dev, npx expo install --check, one node --test <file>, git rev-parse/show/grep/log/blame, node tools/agent/tracker.mjs read <n>.
   Nothing wider: rule 2 holds here too, and another session may be sharing this machine.
 - Load every skill named for your lens with the Skill tool first, and apply its checklist.
 - Every finding cites path:line with the quoted line and is marked measured (you ran it or traced the full path) or inferred.

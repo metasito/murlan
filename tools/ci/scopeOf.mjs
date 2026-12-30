@@ -17,26 +17,12 @@ export const ASSERTED_PROSE =
 export const PROSE = /^(docs\/|store\/|website\/|\.claude\/)|\.md$/;
 
 /**
- * Deliberately the loop's *tests* and not the loop: `tools/ci/contextSurface.mjs` imports
- * `loop-derive.mjs`, so the loop's source can stop the browser suite booting. Nothing imports a test.
- */
-export const QUEUE_LOOP_TESTS = /^tools\/loop\/tests\//;
-
-/**
- * What the loop's suite (docs/agents/loop-harness.md) asserts on beyond its own code: the protocol
- * files, `.claude/settings.json`'s hook paths, package.json's script names, and ci.yml, whose job
- * names `check-steps.mjs` pins each delegated step to. Derived by `tests/tooling/ciScope.test.ts`.
- */
-export const HARNESS =
-  /^(tools\/loop\/|scripts\/lib\/(entry|proc|blockingStdout|pathMappings)\.mjs$|tools\/ci\/nodeTest\.mjs$|tools\/ci\/(preflightMemory|native-budget|results-writer|results-node-reporter|results-failures-reporter|e2e-budget|e2e-shard|e2ePortRange|e2eOwner)\.mjs$|tests\/helpers\/(importShellGuard\.ts|specifiers\.ts|processWorlds\.ts|filesRunReporter\.mjs|fileDeadline\.mjs|runWatch\.mjs|exitGuard\.mjs|exitWatch\.mjs|timeoutHeadroom\.mjs|timeoutHeadroomReporter\.mjs)$|docs\/agents\/|\.claude\/|CLAUDE\.md$|package\.json$|jest\.config\.js$|\.github\/workflows\/ci\.yml$)/;
-
-/**
  * Read by no screen, no bundle and no server a browser meets: a change to these alone runs neither the
- * native suite, the browser suite nor the build. tools/ci/, ci.yml and the loop's own source
- * (playwright.config.ts imports it) reach those suites, and the server serves legal/, so none of them is here.
+ * native suite, the browser suite nor the build. tools/ci/ and ci.yml
+ * reach those suites, and the server serves legal/, so none of them is here.
  */
 export const BESIDE_THE_APP =
-  /^(?!legal\/)(?:(tests\/(tooling|ui-rules|engine|bots|model|server|integration|differential|soak)|tools\/loop\/tests|infra|docs|store|website|\.claude|\.githooks|\.maestro|\.impeccable)\/|(\.gitignore|skills-lock\.json|config\/stryker\.config\.mjs|eslint\.config\.js)$|scripts\/(ci|cloud-session|dev\/ios-device|dev\/play-check|setup|shot|toolchain)\.mjs$|\.github\/(?!workflows\/ci\.yml$|actions\/)|.*\.md$)/;
+  /^(?!legal\/)(?:(tests\/(tooling|ui-rules|engine|bots|model|server|integration|differential|soak)|tools\/agent|infra|docs|store|website|\.claude|\.githooks|\.maestro|\.impeccable)\/|(\.gitignore|skills-lock\.json|config\/stryker\.config\.mjs|eslint\.config\.js)$|scripts\/(ci|cloud-session|dev\/ios-device|dev\/play-check|setup|shot|toolchain)\.mjs$|\.github\/(?!workflows\/ci\.yml$|actions\/)|.*\.md$)/;
 
 /** The server's own: no native test imports it (tests/tooling/ciScope.test.ts), and the browser suite plays against it. */
 export const SERVER_ONLY = /^(server|migrations)\//;
@@ -46,7 +32,7 @@ export const SERVER_ONLY = /^(server|migrations)\//;
  * root: they reach every tracked path, so any change runs them.
  *
  * @param {string[]} changed
- * @returns {{app: boolean, served: boolean, screens: boolean, harness: boolean, scans: boolean}}
+ * @returns {{app: boolean, served: boolean, screens: boolean, scans: boolean}}
  */
 export function scopeOf(changed) {
   const only = (/** @type {RegExp} */ re) => changed.length > 0 && changed.every((f) => re.test(f));
@@ -54,8 +40,7 @@ export function scopeOf(changed) {
   return {
     served: changed.length === 0 || reaching.length > 0,
     screens: changed.length === 0 || reaching.some((f) => !SERVER_ONLY.test(f)),
-    app: changed.some((f) => ASSERTED_PROSE.test(f)) || !(only(PROSE) || only(QUEUE_LOOP_TESTS)),
-    harness: changed.some((f) => HARNESS.test(f)),
+    app: changed.some((f) => ASSERTED_PROSE.test(f)) || !only(PROSE),
     scans: changed.length > 0,
   };
 }
@@ -69,8 +54,6 @@ export function scopeOf(changed) {
 export const JOBS = Object.freeze({
   verify: (s) => s.app || s.scans,
   native: (s) => s.screens,
-  harness: (s) => s.harness,
-  "harness-windows": (s) => s.harness,
   lint: (s) => s.app,
   browser: (s) => s.served,
   build: (s) => s.served,

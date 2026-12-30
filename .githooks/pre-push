@@ -17,7 +17,7 @@ fi
 
 if node --input-type=module -e '
   import fs from "node:fs";
-  import { cachePath, replays } from "./tools/loop/agent-check.mjs";
+  import { cachePath, replays } from "./tools/agent/agent-check.mjs";
   const cache = JSON.parse(fs.readFileSync(cachePath(), "utf8"));
   const pushed = process.argv.slice(1);
   process.exit(pushed.length > 0 && pushed.every((sha) => replays(cache[sha])) ? 0 : 1);
@@ -29,7 +29,7 @@ fi
 node "$tsc" --noEmit >&2 &
 typecheck=$!
 
-node tools/loop/related-node-tests.mjs >&2
+node tools/agent/related-node-tests.mjs >&2
 tests=$?
 
 wait "$typecheck" && [ "$tests" -eq 0 ] && exit 0

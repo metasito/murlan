@@ -15,7 +15,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
-import { WORKTREE_DIR } from "../loop/loop-derive.mjs";
+import { WORKTREE_DIR } from "../../scripts/lib/cli.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const SKIP = new Set(["node_modules", ".git", "dist", ".expo", WORKTREE_DIR]);
