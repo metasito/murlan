@@ -567,6 +567,19 @@ describe("vacateSeat", () => {
       assert.equal(writes("applyPendingResults").length, 0, "the round was recorded a second time");
     });
 
+    test("between rounds with the round's results still landing, which are told and whose row is written as over", async () => {
+      const { rt, events, writes } = setup();
+      const scores = { ana: 4, ben: 9, cai: 6, dee: 2 };
+      const game = table({ cumulativeScores: scores, roundOverDue: 7 }, { roundOver: true, finishingOrder: ["player_1", "player_0", "player_2", "player_3"] });
+      const lines = game.gameState.players.map((p) => ({ engineId: p.id, points: 3 }));
+      game.pendingResults.push({ round: 7, outcome: { scores: lines, recorded: true } } as never);
+      await vacateSeat(rt, ROOM, "ana", LEFT);
+      const over = told(events);
+      assert.deepEqual([over.recorded, over.scores.map((s) => s.points)], [true, [3, 3, 3, 3]]);
+      assert.equal(game.matchOver, true);
+      assert.equal(writes("persistFinalState").length, 1);
+    });
+
     test("in teams, the side with the most points, whose leaver is not named", async () => {
       const { rt, events } = setup();
       const state = afterOpening(dealt([0, 1, 2, 3]));
@@ -585,7 +598,7 @@ describe("vacateSeat", () => {
     });
   });
 
-  for (const [name, owed] of [["", false],[", though a card was still owed", true]] as const) {
+  for (const [name, owed] of [["", false], [", though a card was still owed", true]] as const) {
     test(`once a round has counted, that walkout sends the table its finished round before the scores${name}`, async () => {
       const { rt, sent } = setup();
       const state = afterOpening(dealt([0, 1], undefined, 2));

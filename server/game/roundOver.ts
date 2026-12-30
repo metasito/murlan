@@ -307,10 +307,17 @@ export async function voidAbandonedMatch(rt: TableRuntime, roomId: string, game:
  */
 export function endMatchBetweenRounds(rt: TableRuntime, roomId: string, game: OnlineGameState, winners: number[]): void {
   const players = game.gameState.players;
-  const last = game.lastRoundOverPayload ?? { ...closedMatchPayload(game, false), finishingOrder: game.gameState.finishingOrder };
+  const landing = game.pendingResults.find((entry) => entry.round === game.roundOverDue);
+  const last = game.lastRoundOverPayload ?? {
+    ...closedMatchPayload(game, false),
+    finishingOrder: game.gameState.finishingOrder,
+    ...landing?.outcome,
+  };
   // A finished round whose results are still landing must not announce itself over this close.
   game.roundOverDue = undefined;
   closeMatch(game, { endedByVote: false });
+  // A row still owing its results outlives the table, and must not be resumed as a match in play.
+  if (landing) void track(rt.writers.persistFinalState(roomId, game));
   rt.out.room(roomId).emit("game:round_over", {
     ...last,
     matchOver: true,

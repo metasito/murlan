@@ -604,7 +604,7 @@ export const it: Record<keyof typeof en, string> = {
   "onlineGame.quitConfirmBody": "La partita finisce per tutti e la vittoria va a chi, tra chi resta, ha più punti.",
   "onlineGame.quitConfirmConfirm": "Lascia",
   "onlineGame.seatElsewhereTitle": "Hai ancora un posto",
-  "onlineGame.seatElsewhereBody": "La tua partita a un altro tavolo è ancora in corso. Torna a giocarla, oppure lasciala prima di prendere un nuovo posto.",
+  "onlineGame.seatElsewhereBody": "La tua partita a un altro tavolo è ancora in corso. Torna a giocarla, oppure lasciala prima di prendere un nuovo posto: se la lasci, finisce per tutti.",
   "onlineGame.seatElsewhereLeave": "Lascia quella partita",
 
   // ----------------------------------------------------------------- replay.*

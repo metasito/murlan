@@ -611,7 +611,7 @@ export const en = {
   "onlineGame.quitConfirmBody": "The match ends for everyone, and the win goes to the player left with the most points.",
   "onlineGame.quitConfirmConfirm": "Leave",
   "onlineGame.seatElsewhereTitle": "You still have a seat",
-  "onlineGame.seatElsewhereBody": "Your match at another table is still running. Go back to it, or leave it before you take a new seat.",
+  "onlineGame.seatElsewhereBody": "Your match at another table is still running. Go back to it, or leave it before you take a new seat: leaving ends it for everyone.",
   "onlineGame.seatElsewhereLeave": "Leave that match",
 
   // ----------------------------------------------------------------- replay.*
