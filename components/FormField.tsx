@@ -152,6 +152,7 @@ export function EmailInput({ value, style, ref, ...input }: Omit<TextInputProps,
       <FieldInput
         autoCapitalize="none"
         autoCorrect={false}
+        spellCheck={false}
         keyboardType="email-address"
         {...input}
         ref={ref}
@@ -197,7 +198,7 @@ export function FieldError({ text, testID = "field-error", inside = false }: { t
 }
 
 /** What the field asks for, which turns green as soon as it has it. */
-function RuleLine({ text, kept = false, inside = false }: Rule & { inside?: boolean }) {
+export function RuleLine({ text, kept = false, inside = false }: Rule & { inside?: boolean }) {
   return (
     <View style={inside ? styles.told : styles.ruled} testID={kept ? "rule-kept" : "rule"}>
       {kept && <Ionicons name="checkmark-outline" size={IconSize.m} color={Colors.onlineDot} {...a11yHidden()} />}
@@ -246,7 +247,7 @@ const FIELD_H = 52;
 const TYPED_LEADING = 1.3;
 const LABEL_TOP = 5;
 /** As high as the label over a line of what is typed, both as large as the player's text. */
-const fieldH = (text: number, tall = FIELD_H) => tall + Math.max(0, text - 1) * (LABEL_H + FontSize.md * TYPED_LEADING);
+export const fieldH = (text: number, tall = FIELD_H) => tall + Math.max(0, text - 1) * (LABEL_H + FontSize.md * TYPED_LEADING);
 const wordsTop = (text: number) => LABEL_TOP + LABEL_H * text - Spacing.xs;
 /** How much larger the label is in the empty field, as large as what is typed there. */
 const AT_REST = FontSize.md / FontSize.sm;

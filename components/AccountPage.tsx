@@ -16,7 +16,7 @@ import { Colors, IconSize, pressDim, Spacing, TOUCH_TARGET_MIN } from "@/lib/the
 
 /** Every screen about an account: one framed card, whose it is on the one half and what is asked on the other. `form` asks; without it `children` tell. */
 export function AccountPage({ title, tabs, room = "online", name = "", mood, said, form, foot, children }: { title: string; tabs?: ReactNode; room?: HomeMode; name?: string; mood?: Mood; said?: Said | null; form?: Asked; foot?: "here" | "elsewhere"; children?: ReactNode }) {
-  const place = useCardPlace({ rows: form ? (form.rows ?? 3) : 0, foot });
+  const place = useCardPlace({ rows: form ? (form.rows ?? 3) : 0, abreast: form?.fields.length, foot });
   return (
     <MenuLayout room={room} open card={place} header={<ScreenHeader bare={place.beside} />}>
       {form ? (

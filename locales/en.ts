@@ -151,6 +151,7 @@ export const en = {
   "auth.checkEmailVerifyNow": "Enter code now",
   "auth.forgotPassword": "Forgot password?",
   "auth.passwordResetNotice": "Password reset. Sign in with your new password.",
+  "auth.appleWaiting": "Signing in with Apple",
   "auth.appleNameTitle": "Choose your username",
   "auth.appleNameBody": "It's the name other players will see.",
   "auth.appleLinkTitle": "You already have an account",

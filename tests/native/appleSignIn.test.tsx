@@ -87,6 +87,32 @@ describe('Apple’s button', () => {
   });
 });
 
+it('waits in its own place while Apple answers, and takes no second press, nor the gold key one', async () => {
+  let answer: (proof: typeof PROOF) => void = () => {};
+  mockSignIn.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+  answers({ status: 200, body: ANA });
+  const view = await onForm();
+  await pressApple();
+  expect(screen.queryByTestId('apple')).toBeNull();
+  expect(screen.getByLabelText(en['auth.appleWaiting'])).toBeTruthy();
+  expect(screen.getByRole('button', { name: en['auth.submitLogin'] })).toBeDisabled();
+  await act(async () => answer(PROOF));
+  await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+  expect(mockSignIn).toHaveBeenCalledTimes(1);
+  await view.unmount();
+});
+
+it('takes no press while the gold key waits', async () => {
+  route('POST', '/api/auth/login', () => new Promise<HttpReply>(() => {}));
+  const view = await onForm();
+  await act(async () => void fireEvent.changeText(screen.getByLabelText(en['auth.usernameLabel']), 'ana'));
+  await act(async () => void fireEvent.changeText(screen.getByLabelText(en['auth.passwordLabel']), 'e2e-test-pw'));
+  await press(en['auth.submitLogin']);
+  await act(async () => void fireEvent.press(screen.getByTestId('apple', { includeHiddenElements: true })));
+  expect(mockSignIn).not.toHaveBeenCalled();
+  await view.unmount();
+});
+
 it('signs a known player in, asking Apple for the address and nothing else', async () => {
   answers({ body: ANA });
   const view = await onForm();

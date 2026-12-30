@@ -162,6 +162,7 @@ export const sq: Record<keyof typeof en, string> = {
   "auth.checkEmailVerifyNow": "Shkruaj kodin tani",
   "auth.forgotPassword": "Harrove fjalëkalimin?",
   "auth.passwordResetNotice": "Fjalëkalimi u rivendos. Hyr me fjalëkalimin e ri.",
+  "auth.appleWaiting": "Po hyn me Apple",
   "auth.appleNameTitle": "Zgjidh emrin e përdoruesit",
   "auth.appleNameBody": "Është emri që do të shohin lojtarët e tjerë.",
   "auth.appleLinkTitle": "Ke tashmë një llogari",

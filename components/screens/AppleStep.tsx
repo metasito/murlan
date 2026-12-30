@@ -49,7 +49,7 @@ export function useAppleSignIn(errors: { say: (text: string) => void; refuse: (e
 }
 
 /** The one thing more: a name for a new account, or the password of the one that has this address already. */
-export function AppleStep({ ask: { proof, asks }, room, consent, onOutcome, onBack }: { ask: AppleAsk; room: ComponentProps<typeof AccountPage>["room"]; consent: (w: number) => { h: number; node: ReactNode }; onOutcome: (proof: AppleProof, outcome: AppleOutcome) => void; onBack: () => void }) {
+export function AppleStep({ ask: { proof, asks }, room, consent, onOutcome, onBack }: { ask: AppleAsk; room: ComponentProps<typeof AccountPage>["room"]; consent: (w: number, alone?: boolean) => { h: number; node: ReactNode }; onOutcome: (proof: AppleProof, outcome: AppleOutcome) => void; onBack: () => void }) {
   const { t } = useTranslation();
   const { loginWithApple } = useAuth();
   const [value, setValue] = useState("");
@@ -82,7 +82,7 @@ export function AppleStep({ ask: { proof, asks }, room, consent, onOutcome, onBa
       said={errors.form ? { text: errors.form, of: "failed" } : { text: t(names ? "auth.appleNameBody" : "auth.appleLinkBody") }}
       foot={names ? "here" : undefined}
       form={{
-        rows: 2,
+        clear: true,
         fields: [{
           name: asks,
           ref,

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, type ReactNode, type RefObject } fr
 import { Platform, ScrollView, StyleSheet, Text, View, type TextInputInstance } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { FORM, formRows, type CardPlace } from "@/components/cardPlace";
-import { FieldsLaid } from "@/components/FormField";
+import { fieldH, FieldsLaid, RuleLine, type Rule } from "@/components/FormField";
 import { Says } from "@/components/CardTold";
 import { MenuButton } from "@/components/MenuButton";
 import { a11yHidden } from "@/lib/a11y";
@@ -20,10 +20,14 @@ const KEY_SHARE = 0.35;
 const KEY_LEAST = 132;
 /** Of the strip a keyboard leaves, the key's. */
 const STRIP_KEY = 0.34;
-/** Narrower beside fields that stand side by side. */
+/** Narrower beside two fields that stand side by side, and no wider than it must be beside three. */
 const BESIDE_KEY = 0.26;
 /** The least a field of the strip is typed into beside the others. */
 const BESIDE_LEAST = 150;
+/** What the other way in takes of the key's row before it has half of it: its words, whole. */
+const OTHER_W = 184;
+/** A `clear` form's head, with the views' track in it or a title, and the line under its key, there or not: what is under them keeps its place from one view to the next. */
+const CLEAR = { head: 48, foot: 16 };
 
 export interface CardField {
   name: string;
@@ -31,6 +35,8 @@ export interface CardField {
   node: ReactNode;
   /** What stands in it about its refusal; the last of fields refused together says it for all. */
   error?: string;
+  /** What it asks for, said over the strip while it is typed in there beside the others. */
+  rule?: Rule;
 }
 
 /** One line of the form, which goes to its place and never jumps to it; `away` for a field another one stands in front of. */
@@ -60,7 +66,7 @@ const KEEPS_FOCUS = Platform.OS === "web" ? ({ onMouseDown: (e: { preventDefault
  * key keep their places however many fields there are. In the strip a keyboard leaves the fields stand side by side; where
  * there is no room for that only the field in use is seen, the key beside it goes on to the next, and all of them stay there to be filled.
  */
-export function CardForm({ place, head, headH = FORM.head, title, fields, rows = 3, refused, submit, link, foot, other }: {
+export function CardForm({ place, head, headH: headed = FORM.head, title, told = false, fields, rows = 3, refused, submit, link, foot, other, clear = false }: {
   place: CardPlace;
   /** Over the fields: the views' track, or the title. */
   head: ReactNode;
@@ -68,17 +74,21 @@ export function CardForm({ place, head, headH = FORM.head, title, fields, rows =
   headH?: number;
   /** In the strip, for the head. */
   title: ReactNode;
+  /** The title says what came of the form, which goes before a field's rule. */
+  told?: boolean;
   fields: readonly CardField[];
   /** How many lines the fields and the link are given room for. */
   rows?: number;
   /** The first field that was refused. */
   refused?: string;
-  submit: { label: string; onPress: () => void; loading?: boolean; a11yLabel?: string };
+  submit: { label: string; onPress: () => void; loading?: boolean; disabled?: boolean; a11yLabel?: string };
   link?: ReactNode;
-  /** Beside the key, or under it on a card that stands upright, for the room there: how tall it is, and it. */
-  foot?: (w: number) => { h: number; node: ReactNode };
-  /** Another way in, on a line of its own under all of that and as tall as the key; not in the strip. */
+  /** Beside the key, or under it on a card that stands upright or a `clear` one, for the room there: how tall it is, and it; `alone` where it has a line of its own. */
+  foot?: (w: number, alone?: boolean) => { h: number; node: ReactNode };
+  /** Another way in beside the key, as tall as it and never narrower; not in the strip. */
   other?: ReactNode;
+  /** The form stands clear of the card's metal over and under it, and its key clear of the fields. */
+  clear?: boolean;
 }) {
   const { t } = useTranslation();
   const text = useFontScale();
@@ -88,21 +98,29 @@ export function CardForm({ place, head, headH = FORM.head, title, fields, rows =
   /** A field's two lines, however large they are set. */
   const stripH = KEY.sm * Math.max(1, text);
   const last = at === fields.length - 1;
-  const beside = strip && fields.length > 1 && (column.w * (1 - BESIDE_KEY) - fields.length * Spacing.cosy) / fields.length >= BESIDE_LEAST;
+  const besideKey = fields.length > 2 ? KEY_LEAST : column.w * BESIDE_KEY;
+  const beside = strip && fields.length > 1 && (column.w - besideKey - fields.length * Spacing.cosy) / fields.length >= BESIDE_LEAST;
   const oneAtATime = strip && !beside;
   const goesOn = oneAtATime && !last;
   const inside = text <= 1 && column.w >= SAYS_INSIDE;
   const slots = inside || strip;
   const why = fields.find(({ error }) => error)?.error;
   const upright = place.along === "y";
-  const keyW = upright ? column.w : Math.max(KEY_LEAST, KEY_SHARE * (column.w - Spacing.cosy));
-  const footed = foot?.(upright ? keyW : column.w - Spacing.cosy - keyW);
-  const underKey = upright && footed ? Spacing.sm + footed.h : 0;
-  const otherH = (key: number) => (other && !strip ? key + Spacing.cosy : 0);
-  const small = strip || column.h < headH + KEY.md + underKey + otherH(KEY.md) + rows * KEY.sm + (rows + 1) * Spacing.sm;
+  const under = upright || clear;
+  const inRow = column.w - Spacing.cosy;
+  const otherW = other ? Math.max(inRow / 2, Math.min(OTHER_W, inRow - KEY_LEAST)) : 0;
+  const keyW = other ? inRow - otherW : under ? column.w : Math.max(KEY_LEAST, KEY_SHARE * inRow);
+  const footed = foot?.(under ? column.w : inRow - keyW, clear);
+  const footGap = clear ? Spacing.cosy : Spacing.sm;
+  const underKey = under && footed ? footGap + footed.h : 0;
+  const headH = clear ? Math.max(headed, CLEAR.head) : headed;
+  const room = clear ? column.h - 2 * Spacing.sm : column.h;
+  const overKey = clear && inside && !strip ? Spacing.sm : 0;
+  const spared = clear ? Math.max(underKey, footGap + CLEAR.foot) : underKey;
+  const small = strip || (clear && !inside) || room < headH + KEY.md + spared + overKey + rows * KEY.sm + (rows + 1) * Spacing.sm;
   const keyH = small ? KEY.sm : KEY.md;
-  const footH = upright ? keyH + underKey : Math.max(keyH, footed?.h ?? 0);
-  const { row, gap } = formRows(rows, column.h, headH, footH + otherH(keyH));
+  const footH = under ? keyH + underKey : Math.max(keyH, footed?.h ?? 0);
+  const { row, gap } = formRows(rows, room, clear ? headH * text : headH, footH + overKey + (clear ? fields.length * fieldH(text, 0) : 0), clear && inside ? Spacing.sm : undefined);
   const step = strip ? 0 : row + gap;
 
   const inputs = useRef(fields);
@@ -114,7 +132,7 @@ export function CardForm({ place, head, headH = FORM.head, title, fields, rows =
   }, [refused, strip]);
 
   const key = (
-    <View {...(strip ? KEEPS_FOCUS : null)} style={strip ? { width: column.w * (beside ? BESIDE_KEY : STRIP_KEY) } : footed ? { width: keyW } : styles.whole}>
+    <View {...(strip ? KEEPS_FOCUS : null)} style={strip ? { width: beside ? besideKey : column.w * STRIP_KEY } : footed || other ? { width: keyW } : styles.whole}>
       <MenuButton
         label={goesOn ? t("result.nextRound") : submit.label}
         accessibilityLabel={goesOn ? undefined : submit.a11yLabel}
@@ -122,32 +140,33 @@ export function CardForm({ place, head, headH = FORM.head, title, fields, rows =
         size={small ? "sm" : "md"}
         variant="primary"
         loading={submit.loading}
+        disabled={submit.disabled}
       />
     </View>
   );
+  const { rule } = fields[at];
   const [first] = useState(() => fields.map(({ name }) => name));
   const h = !slots || beside ? undefined : strip ? stripH : row;
   return (
     <ScrollView style={styles.scroller} contentContainerStyle={[styles.form, { gap: strip ? Spacing.sm : gap }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} bounces={false} testID="card-form">
-      <View style={strip ? styles.stripHead : { minHeight: headH, justifyContent: "center" }}>
-        {!strip ? head : why && (beside || !fields[at].error) ? <Says text={why} of="failed" bare /> : title}
+      <View style={strip ? [styles.stripHead, beside && fields.some((field) => field.rule) && styles.stripRules] : { minHeight: headH, justifyContent: "center" }}>
+        {!strip ? head : why && (beside || !fields[at].error) ? <Says text={why} of="failed" bare /> : beside && rule && !told ? <RuleLine {...rule} /> : title}
         {oneAtATime && fields.length > 1 && <Text style={styles.count} {...a11yHidden()}>{`${at + 1}/${fields.length}`}</Text>}
       </View>
       <View style={strip ? styles.stripRow : { gap }}>
         <View testID="card-fields" style={[strip && styles.share, beside && styles.sideBySide, slots ? { height: strip ? stripH : rows * row + (rows - 1) * gap } : { gap }]}>
           {fields.map(({ name, node }, i) => (
             <Slot key={name} at={strip ? 0 : i} step={step} h={h} shares={beside} away={oneAtATime && i !== at} enters={!first.includes(name)}>
-              <FieldsLaid value={{ tall: strip ? stripH : h, inside: slots, away: beside || (oneAtATime && i !== at), onTyping: () => setTyped(name) }}>{node}</FieldsLaid>
+              <FieldsLaid value={{ tall: strip ? stripH : (h ?? (clear ? row : undefined)), inside: slots, away: beside || (oneAtATime && i !== at), onTyping: () => setTyped(name) }}>{node}</FieldsLaid>
             </Slot>
           ))}
           {link && !strip && <Slot key="link" at={fields.length} step={step} h={h}><View style={styles.link}>{link}</View></Slot>}
         </View>
-        <View style={strip ? undefined : [styles.foot, upright && styles.footUpright, { minHeight: slots ? footH : undefined }]}>
-          {key}
-          {footed && !strip && <View style={!upright && styles.share}>{footed.node}</View>}
+        <View style={strip ? undefined : [styles.foot, under && styles.footUnder, under && { gap: footGap, marginTop: overKey }, { minHeight: slots ? footH : undefined }]}>
+          {other && !strip ? <View style={styles.ways}>{key}<View style={{ width: otherW }}>{other}</View></View> : key}
+          {footed && !strip && <View style={!under && styles.share}>{footed.node}</View>}
         </View>
       </View>
-      {other && !strip && <View style={{ height: keyH }}>{other}</View>}
     </ScrollView>
   );
 }
@@ -162,8 +181,11 @@ const styles = StyleSheet.create({
   sideBySide: { flexDirection: "row", gap: Spacing.cosy },
   share: { flex: 1 },
   foot: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
-  footUpright: { flexDirection: "column", alignItems: "stretch", gap: Spacing.sm },
+  footUnder: { flexDirection: "column", alignItems: "stretch" },
+  ways: { flexDirection: "row", gap: Spacing.cosy },
   stripHead: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
+  /** As tall as the tallest of what is said there, so that the fields under it never move. */
+  stripRules: { minHeight: Spacing.lg },
   stripRow: { flexDirection: "row", alignItems: "flex-start", gap: Spacing.cosy },
   count: { marginLeft: "auto", fontFamily: Font.text, fontSize: FontSize.sm, color: Menu.words, fontVariant: ["tabular-nums"] },
 });
