@@ -69,6 +69,6 @@ Verify against source before changing any.
 - **Menu screens use `MenuLayout` / `Panel` / `MenuButton`**, with `components/screens/ProfileScreen.tsx` as the
   reference. The game tables and `app/index.tsx` are exempt.
 - **Strings follow rule 19**; `it.ts` and `sq.ts` are `Record<keyof typeof en, string>`.
-- `Shadow.*` is platform-aware. The app is landscape only, a phone's or tablet's browser page turned by CSS;
-  only a desktop window may stand upright, and menus do both via `useIsLandscape()`
-  (ADR-0035). A pointer or rect is read through the DOM, never from `screen`. Game and layout components use `useSafeAreaInsets()`.
+- `Shadow.*` is platform-aware. The app is landscape everywhere, an upright browser window's page
+  turned by CSS (ADR-0035): design no upright layout. A pointer or rect is read through the DOM,
+  never from `screen`. Game and layout components use `useSafeAreaInsets()`.

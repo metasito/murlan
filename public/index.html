@@ -32,18 +32,20 @@
         height: 100%;
         flex: 1;
       }
-      /* A phone or tablet held upright is drawn lying down (docs/adr/0035): the whole body, so dialogs with it.
+      /* A window taller than wide is drawn lying down (docs/adr/0035): the whole body, so dialogs with it.
          lib/device/turned.ts asks the same question and answers pointers in the turned page's places. */
-      @media (pointer: coarse) and (orientation: portrait) {
+      @media (orientation: portrait) {
         body {
           position: fixed;
           top: 0;
-          left: 100vw;
+          left: 0;
           width: 100vh;
           width: 100dvh;
           height: 100vw;
           margin: 0;
-          transform: rotate(90deg);
+          /* Moved by the transform and not by `left`, which react-native-web's measure() would add up. */
+          transform: translateX(100vw) rotate(90deg);
+          transform: translateX(100dvw) rotate(90deg);
           transform-origin: 0 0;
         }
       }
@@ -98,7 +100,7 @@
         inset: 0;
         background: #070B24;
         --vh: 1vh;
-        --u: min(calc(82vw / 2093), calc(60 * var(--vh) / 1363));
+        --u: min(calc(57vw / 2093), calc(76 * var(--vh) / 1363));
       }
       @supports (height: 1dvh) {
         #first-paint {
@@ -110,19 +112,11 @@
       #first-paint img {
         position: absolute;
         left: calc(50vw - 876 * var(--u));
-        top: calc(48 * var(--vh) - 463 * var(--u));
+        top: calc(55.5 * var(--vh) - 463 * var(--u));
         width: calc(1752 * var(--u));
         height: calc(926 * var(--u));
       }
-      @media (orientation: landscape) {
-        #first-paint {
-          --u: min(calc(57vw / 2093), calc(76 * var(--vh) / 1363));
-        }
-        #first-paint img {
-          top: calc(55.5 * var(--vh) - 463 * var(--u));
-        }
-      }
-      @media (pointer: coarse) and (orientation: portrait) {
+      @media (orientation: portrait) {
         #first-paint {
           --u: min(calc(57 * var(--vh) / 2093), calc(76vw / 1363));
         }

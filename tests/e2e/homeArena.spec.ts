@@ -22,7 +22,6 @@ import { it as copy } from "../../locales/it";
 
 test.use({ reducedMotion: "reduce" });
 
-const PORTRAIT = { width: 390, height: 844 };
 const LANDSCAPE = { width: 844, height: 390 };
 
 const HERO = '[data-testid="home-hero"]';
@@ -43,7 +42,7 @@ test("a save makes the button Resume on the bots card, with a new match beside i
   page,
   baseURL,
 }) => {
-  await page.setViewportSize(PORTRAIT);
+  await page.setViewportSize(LANDSCAPE);
   await openWithSave(page, baseURL!);
 
   await expect(page.locator(HERO)).toHaveCount(1);
@@ -59,7 +58,7 @@ test("signed out, the account-only ways are locked, and choosing one turns the b
   page,
   baseURL,
 }) => {
-  await page.setViewportSize(PORTRAIT);
+  await page.setViewportSize(LANDSCAPE);
   await openWithSave(page, baseURL!);
 
   for (const name of [copy["onlineLobby.title"], copy["quickmatch.title"]]) {
@@ -80,10 +79,9 @@ test("landscape keeps the player and Friends left of the cards, Ranking and Sett
   baseURL,
 }) => {
   test.setTimeout(60_000);
-  await page.setViewportSize(PORTRAIT);
+  await page.setViewportSize(LANDSCAPE);
   await openApp(page, baseURL!);
   await registerNewAccount(page, uniqueUsername("arena"));
-  await page.setViewportSize(LANDSCAPE);
 
   // `:visible`, because the screen left behind by /auth stays mounted at 0x0
   // and would otherwise match too — the same stale-node problem the icon-glyph
@@ -155,7 +153,7 @@ test("offline, the bots lead, Online is disabled with its reason, and home says 
 });
 
 test("offline, every screen opened from home says so in its title row", async ({ page, context, baseURL }) => {
-  await page.setViewportSize(PORTRAIT);
+  await page.setViewportSize(LANDSCAPE);
   await openApp(page, baseURL!);
   await setDeviceOffline(context, page, true);
   await expect(page.locator('[data-testid="home-offline-banner"]')).toBeVisible();

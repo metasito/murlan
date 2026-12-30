@@ -23,11 +23,11 @@ import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 
 const NONE = { top: 0, bottom: 0, left: 0, right: 0 };
 const LYING = [[568, 320], [667, 375], [844, 390], [874, 402], [932, 430], [1180, 820], [1152, 720], [1600, 500], [2560, 1080]] as const;
-const UPRIGHT = [[320, 568], [375, 667], [390, 844], [430, 932], [820, 1180]] as const;
+/** A square window is the one a browser can still hand over that is not wider than tall. */
+const SQUARE = [[568, 568], [900, 900]] as const;
 const WINDOWS = [
-  ...[...LYING, ...UPRIGHT].map(([width, height]) => ({ width, height, insets: NONE })),
+  ...[...LYING, ...SQUARE].map(([width, height]) => ({ width, height, insets: NONE })),
   { width: 844, height: 390, insets: { top: 0, bottom: 21, left: 47, right: 47 } },
-  { width: 390, height: 844, insets: { top: 47, bottom: 34, left: 0, right: 0 } },
 ];
 const named = WINDOWS.map((window) => ({ name: `${window.width}x${window.height}${window.insets === NONE ? "" : " notched"}`, window, layout: homeLayout(window, window.insets) }));
 
@@ -46,7 +46,7 @@ test("the logo, the words, the button, the links and the cards stand clear of ea
       for (const [b, boxB] of list.slice(i + 1)) assert.ok(!cross(boxA, boxB), `${name}: the ${a} lies over the ${b}`);
     });
     for (const part of ["logo", "words", "action"]) assert.ok(!cross(parts[part], links), `${name}: the links lie over the ${part}`);
-    const tall = layout.landscape ? linkTall(layout.k) : links.h;
+    const tall = linkTall(layout.k);
     const drawn = links.y + (links.h - tall) / 2;
     assert.ok(drawn - (cards.front.y + cards.front.h) >= 7.99, `${name}: the front card ends ${drawn - (cards.front.y + cards.front.h)} above the links`);
   }
@@ -61,8 +61,8 @@ test("everything that is pressed is at least a finger wide and tall", () => {
   }
 });
 
-test("lying down, the waiting cards step evenly to the same margin the words keep", () => {
-  for (const { name, window, layout } of named.filter((n) => n.layout.landscape)) {
+test("the waiting cards step evenly to the same margin the words keep", () => {
+  for (const { name, window, layout } of named) {
     const { strips, front } = layout.cards;
     const last = strips[strips.length - 1];
     assert.ok(Math.abs(last.x + last.w - (window.width - layout.words.x)) < 0.01, `${name}: the last card's edge`);
@@ -71,8 +71,8 @@ test("lying down, the waiting cards step evenly to the same margin the words kee
   }
 });
 
-test("lying down, a waiting card's object stands whole in the strip that shows", () => {
-  for (const { name, layout } of named.filter((n) => n.layout.landscape)) {
+test("a waiting card's object stands whole in the strip that shows", () => {
+  for (const { name, layout } of named) {
     const { places, arc, strips, w } = layout.cards;
     places.slice(1).forEach(({ side, scale }, i) => {
       const from = 0.5 - strips[i].w / (w * scale);
@@ -162,8 +162,6 @@ test("a name takes another line where the least letters would not stand on the o
   assert.equal(on(844, 390, "Pass and play"), "Pass/and play");
   assert.equal(on(568, 320, "Pass and play"), "Pass/and/play");
   assert.equal(on(568, 320, "Passa e gioca"), "Passa/e gioca");
-  assert.equal(on(390, 844, "Kalo dhe luaj"), "Kalo dhe luaj");
-  assert.equal(on(320, 568, "Kalo dhe luaj"), "Kalo/dhe luaj");
 });
 
 test("a card keeps the proportions its pictures were drawn at", () => {

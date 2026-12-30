@@ -456,7 +456,6 @@ export const it: Record<keyof typeof en, string> = {
   "gameTable.loadFailedTitle": "Il tavolo non si è caricato",
   "gameTable.rotateTitle": "Gira il dispositivo di lato",
   "gameTable.rotateBody": "Si gioca in orizzontale.",
-  "gameTable.widenTitle": "Allarga la finestra",
   "gameTable.settingsA11yLabel": "Impostazioni",
   "gameTable.passLabel": "Passa",
   "gameTable.passA11yLabel": "Passa il turno",

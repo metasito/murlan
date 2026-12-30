@@ -5,7 +5,6 @@
 import { afterEach, beforeEach, describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
 import { act, render } from '@testing-library/react-native';
-import { Platform } from 'react-native';
 
 import { RotateOverlay } from '@/components/table/rotateOverlay';
 import { DEFAULT_CARD_BACK, setCosmetics, TABLE_FELT_IDS } from '@/lib/cosmetics';
@@ -62,16 +61,4 @@ describe('the cover once the window has turned', () => {
     const view = await render(<RotateOverlay up={false} />);
     expect(view.toJSON()).toBeNull();
   });
-});
-
-it('asks a desktop window to be made wider, and says so as one node', async () => {
-  const os = Platform.OS;
-  Platform.OS = 'web';
-  try {
-    const view = await render(<RotateOverlay up />);
-    expect(view.queryAllByText(locale['gameTable.widenTitle'], { includeHiddenElements: true })).toHaveLength(1);
-    expect(view.queryAllByLabelText(`${locale['gameTable.widenTitle']}. ${locale['gameTable.rotateBody']}`)).toHaveLength(1);
-  } finally {
-    Platform.OS = os;
-  }
 });

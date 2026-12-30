@@ -76,7 +76,6 @@ const SHADOW = inTwo(360, () => require("../assets/images/home/shadow.webp") as 
 const PANEL = { inset: 0.16, w: 0.34, corner: 0.055 };
 const DEPTH_STEP = 20;
 const NAME_SHADE_TOP = "38%";
-const NAME_SHADE_FOOT = "70%";
 const NAME_LEADING = 1.06;
 const UNREACHABLE_DIM = 0.3;
 /** The bright panel comes in once a card is this far back. */
@@ -128,8 +127,6 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
   // The bots' thing is tall: its waiting card sets it lower than the others.
   const tall = face.mode === "offline";
   const blocked = !!face.unreachable;
-  // Upright only a waiting card's head shows, which its name fills: the thing on it would be cut in two.
-  const upright = name.top !== undefined;
   const pose = useDerivedValue(() => cardPose({ places, arc }, placesBehind(index, turn.get())));
 
   const paint = useAnimatedStyle(() => ({ zIndex: Math.round(Layer.held + pose.get().depth * DEPTH_STEP) }));
@@ -156,9 +153,7 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
         rz *= 1 - Math.min(1, e * 2);
       } else {
         const e = beatAt(flight.to.get() === "page" ? "aside" : "others", clock, heading);
-        const lying = window.width > window.height;
-        x += window.width * (lying ? 0.62 * (1.25 - ((x - places[0].x) / w) * 0.35) : index % 2 ? 0.5 : -0.5) * e;
-        y -= lying ? 0 : window.height * 0.5 * e;
+        x += window.width * 0.62 * (1.25 - ((x - places[0].x) / w) * 0.35) * e;
         scale *= 1 + 0.55 * e;
         ry -= 26 * e;
       }
@@ -190,7 +185,6 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
   });
   const whole = useAnimatedStyle(() => {
     const flown = heroFlies && nearestFront(placesBehind(index, turn.get())) && away(flight.clock.get(), flight.heading.get());
-    if (upright) return { opacity: flown ? 0 : 1 - clamp(pose.get().waiting * 3, 0, 1) };
     return { opacity: flown ? 0 : 1 };
   });
   const visiting = useAnimatedStyle(() => ({ opacity: 1 - clamp(pose.get().waiting * 3, 0, 1) }));
@@ -223,7 +217,7 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
           ]}
         >
           <View style={{ position: "absolute", left: -w * FRAME_WINDOW.inset, top: -w * FRAME_WINDOW.inset, width: w, height: w * CARD_TALL }}>
-            {!upright && <Animated.View
+            <Animated.View
               style={[
                 styles.panel,
                 { top: w * PANEL.inset, bottom: w * PANEL.inset, width: w * PANEL.w, borderRadius: w * PANEL.corner },
@@ -232,7 +226,7 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
               ]}
             >
               <Gradient colors={panel.lit} style={styles.bleed} />
-            </Animated.View>}
+            </Animated.View>
             <Animated.View style={[styles.bleed, object]}>
               <Animated.View style={[styles.bleed, whole]}>
                 <CardObject object={art.object} w={w} />
@@ -247,11 +241,8 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
         )}
         <Animated.View style={[styles.bleed, styles.dim, { borderRadius: w * FRAME_CORNER }, dim]} />
         <Animated.View style={[styles.bleed, named]}>
-          <Gradient
-            colors={upright ? NAME_SHADE_UPRIGHT : NAME_SHADE}
-            style={[styles.nameShade, upright ? { top: 0, bottom: NAME_SHADE_FOOT } : { top: NAME_SHADE_TOP, bottom: 0 }, { borderRadius: w * FRAME_CORNER }]}
-          />
-          <Animated.View style={[styles.name, { left: name.x, width: name.w, top: name.top, bottom: name.bottom, transformOrigin: upright ? "left top" : "right bottom" }, level]}>
+          <Gradient colors={NAME_SHADE} style={[styles.nameShade, { top: NAME_SHADE_TOP, bottom: 0, borderRadius: w * FRAME_CORNER }]} />
+          <Animated.View style={[styles.name, { left: name.x, width: name.w, bottom: name.bottom, transformOrigin: "right bottom" }, level]}>
             <Text allowFontScaling={false} style={[styles.nameText, { fontSize: size, lineHeight: size * NAME_LEADING }]}>
               {face.name.join("\n")}
             </Text>
@@ -263,7 +254,6 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
 }
 
 const NAME_SHADE = [withAlpha(Colors.shadow, 0), withAlpha(Colors.shadow, 0.72), withAlpha(Colors.shadow, 0.8)] as const;
-const NAME_SHADE_UPRIGHT = [NAME_SHADE[1], withAlpha(Colors.shadow, 0.55), NAME_SHADE[0]] as const;
 
 export interface HomeCardChoice extends HomeCardFace {
   /** The whole of what the card is called, with why it is not open to this player if it is not. */

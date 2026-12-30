@@ -463,7 +463,6 @@ export const en = {
   "gameTable.loadFailedTitle": "The table didn't load",
   "gameTable.rotateTitle": "Turn your device sideways",
   "gameTable.rotateBody": "The table needs the long edge.",
-  "gameTable.widenTitle": "Make the window wider",
   "gameTable.settingsA11yLabel": "Settings",
   "gameTable.passLabel": "Pass",
   "gameTable.passA11yLabel": "Pass the turn",

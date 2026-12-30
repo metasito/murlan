@@ -62,8 +62,8 @@ const portraitOf = (o: ScreenOrientation.Orientation) =>
       : null;
 
 /**
- * Whether the table is to be covered: an upright window of an app not yet turned, or of a desktop
- * browser. A touch screen's browser is never upright (ADR-0035).
+ * Whether the table is to be covered: an upright window of an app not yet turned. A browser is
+ * never upright (ADR-0035).
  *
  * Portrait only while the measured window is portrait and, on iOS, UIKit has
  * not reported landscape. Either source can go stale (#1378): the measurement
@@ -92,7 +92,7 @@ export function usePortraitInterface(): boolean {
 
 type WindowSize = { width: number; height: number };
 
-/** The window, its sides changed over while a phone browser's page is drawn turned. */
+/** The window, its sides changed over while a browser's page is drawn turned. */
 function useTurnedDimensions(): WindowSize {
   const { width, height } = useWindowDimensions();
   const turned = useTurned();
@@ -155,14 +155,13 @@ const styles = StyleSheet.create({ fill: { flex: 1 }, zoomed: { flex: 1, pointer
 
 /** The window a menu is designed for at most: past it on both sides, a browser draws the menu larger rather than emptier. Web only: a tablet app is held as near as a phone. */
 const MENU_WINDOW: WindowSize = { width: 1152, height: 720 };
-/** The same for a page of one slab, whose words fill a phone: from here on it grows with the window, as a room does. Lying down, and turned for upright. */
+/** The same for a page of one slab, whose words fill a phone: from here on it grows with the window, as a room does. */
 const PAGE_WINDOW: WindowSize = { width: 844, height: 560 };
 const MAX_ZOOM = 2;
 
 export function windowZoom({ width, height }: WindowSize, page = false): number {
   if (Platform.OS !== "web") return 1;
-  const { width: long, height: short } = PAGE_WINDOW;
-  const drawn = !page ? MENU_WINDOW : width > height ? PAGE_WINDOW : { width: short, height: long };
+  const drawn = page ? PAGE_WINDOW : MENU_WINDOW;
   return Math.min(MAX_ZOOM, Math.max(1, Math.min(width / drawn.width, height / drawn.height)));
 }
 

@@ -1,13 +1,13 @@
-// The app is landscape on every phone and tablet: docs/adr/0035-every-touch-screen-is-landscape.md.
+// The app is landscape everywhere: docs/adr/0035-every-touch-screen-is-landscape.md.
 
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 
 /**
- * A touch screen's browser held upright, whose `body` public/index.html draws turned a quarter; that
+ * A browser window taller than wide, whose `body` public/index.html draws turned a quarter; that
  * stylesheet asks the same question (tests/ui-rules/orientation.test.ts).
  */
-export const TURNED = "(pointer: coarse) and (orientation: portrait)";
+export const TURNED = "(orientation: portrait)";
 
 let turned: MediaQueryList | undefined;
 
@@ -33,8 +33,10 @@ export const useTurned = (): boolean => useSyncExternalStore(watch, isTurned, is
  * and every measurement agree without knowing of it. A browser's own `elementFromPoint` takes the
  * answer back the other way.
  */
+let installed = false;
 export function installTurnedCoordinates(): void {
-  if (Platform.OS !== "web" || typeof MouseEvent === "undefined") return;
+  if (installed || Platform.OS !== "web" || typeof MouseEvent === "undefined") return;
+  installed = true;
   const wide = () => document.documentElement.clientWidth;
 
   for (const proto of [MouseEvent.prototype, typeof Touch === "undefined" ? null : Touch.prototype]) {

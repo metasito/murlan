@@ -465,7 +465,6 @@ export const sq: Record<keyof typeof en, string> = {
   "gameTable.loadFailedTitle": "Tavolina nuk u ngarkua",
   "gameTable.rotateTitle": "Ktheje pajisjen anash",
   "gameTable.rotateBody": "Loja luhet me ekranin horizontal.",
-  "gameTable.widenTitle": "Zgjeroje dritaren",
   "gameTable.settingsA11yLabel": "Cilësimet",
   "gameTable.passLabel": "Pas",
   "gameTable.passA11yLabel": "Bëj pas",

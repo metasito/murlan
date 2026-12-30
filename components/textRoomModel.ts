@@ -48,6 +48,6 @@ export function tallHome(layout: HomeLayout, by: number): HomeLayout {
     ...layout,
     words: { ...words, h: wordsH, lineW: words.w },
     action: { ...action, y: actionY, w: Math.max(action.w, words.w), h: actionH },
-    links: { ...links, y: Math.max(actionY + actionH, cards.front.y + cards.front.h) + (layout.landscape ? 12 : links.y - action.y - action.h) },
+    links: { ...links, y: Math.max(actionY + actionH, cards.front.y + cards.front.h) + 12 },
   };
 }

@@ -52,9 +52,9 @@ describe("orientation is never narrowed behind the player's back", () => {
     assert.deepEqual(importers, ["components/GameTable.tsx"]);
   });
 
-  test("the stylesheet turns a phone browser's page on the question lib/device/turned.ts asks", () => {
+  test("the stylesheet turns an upright browser's page on the question lib/device/turned.ts asks", () => {
     const page = readFileSync(path.join(repoRoot, "public", "index.html"), "utf8");
-    const asked = [...page.matchAll(/@media (\(pointer: coarse\)[^{]*?) \{/g)].map((m) => m[1]);
+    const asked = [...page.matchAll(/@media ([^{]*orientation[^{]*?) \{/g)].map((m) => m[1]);
     const source = readFileSync(path.join(repoRoot, "lib", "device", "turned.ts"), "utf8");
     const turned = /TURNED = "([^"]+)"/.exec(source)![1];
     assert.deepEqual(asked, [turned, turned]);

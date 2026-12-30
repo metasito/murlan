@@ -47,12 +47,11 @@ export interface CardField {
   /** The part of each waiting card that shows, nearest first. */
   strips: readonly Box[];
   /** A waiting card's name inside the card, before the card is scaled. */
-  name: { x: number; w: number; size: number; top?: number; bottom?: number; lines: 1 | 2 };
+  name: { x: number; w: number; size: number; bottom: number; lines: number };
 }
 
 export interface HomeLayout {
-  landscape: boolean;
-  /** How large the design is drawn here: 1 on an 844 × 390 window, or 390 × 844 upright. */
+  /** How large the design is drawn here: 1 on an 844 × 390 window. */
   k: number;
   logo: { x: number; y: number; w: number; h: number };
   /** `under`: how far below the title the next thing stands. */
@@ -69,13 +68,10 @@ export const LOGO_ASPECT = 780 / 508;
 /** The letters start this far into the logo's height: the hat hangs out to their left. */
 const LOGO_LETTERS_X = 0.2539;
 
-/** The windows the design is drawn for, lying down and upright. */
-const LYING = { w: 844, h: 390 };
-const UPRIGHT = { w: 390, h: 844 };
+/** The window the design is drawn for. */
+const DRAWN = { w: 844, h: 390 };
 
 const DIM = [0, 0.08, 0.18, 0.28] as const;
-/** Upright, where that strip is above the card in front. */
-const SIDE = [0, 0.255, 0.23, 0.205] as const;
 const BEHIND = DIM.length - 1;
 /** On a strip wider than an object needs it moves over no further back than this, which its own panel is as wide as. */
 export const SIDE_LEAST = 0.19;
@@ -109,22 +105,22 @@ export const TITLE_LEADING = 1.15;
 const underTitle = (k: number) => Math.max(10, 12 * k);
 const CONTROL_CLEAR = 12;
 const BRAND_CLEAR = 12;
-/** How tall a link's glyph or word is drawn, lying down, in the middle of the box a finger has. */
+/** How tall a link's glyph or word is drawn, in the middle of the box a finger has. */
 export const linkTall = (k: number) => Math.max(18, 20 * k);
 
 /** What the words keep off the front card, whose frame stands a little out of its place: no less on a window smaller than the design's. */
 const frontClear = (k: number) => Math.max(14, 14 * k);
 
-function landscapeLayout(vw: number, vh: number, insets: Insets): HomeLayout {
-  const k = Math.min(vw / LYING.w, vh / LYING.h);
+export function homeLayout({ width: vw, height: vh }: { width: number; height: number }, insets: Insets): HomeLayout {
+  const k = Math.min(vw / DRAWN.w, vh / DRAWN.h);
   const safe = sides(true, k, insets);
-  const slackX = (vw - LYING.w * k) / 2;
-  const slackY = vh - LYING.h * k;
+  const slackX = (vw - DRAWN.w * k) / 2;
+  const slackY = vh - DRAWN.h * k;
   const linksH = Math.max(TOUCH_TARGET_MIN, 42 * k);
   const linksY = vh - linksH - 8 * k;
   const foot = linksY + (linksH - linkTall(k)) / 2 - Math.max(8, 10 * k);
   // A tablet's extra height goes to the cards first, then to what is read.
-  const roomy = clamp01((vh / vw - LYING.h / LYING.w) / 0.22);
+  const roomy = clamp01((vh / vw - DRAWN.h / DRAWN.w) / 0.22);
   const w = Math.min((foot - 17 * k) / CARD_TALL, vw * (0.283 + 0.054 * roomy));
   const cx = 427 * k + slackX - 18 * k * roomy;
   const cy = Math.min(vh * 0.481, foot - (w * CARD_TALL) / 2);
@@ -141,7 +137,6 @@ function landscapeLayout(vw: number, vh: number, insets: Insets): HomeLayout {
   const under = underTitle(k);
   const wordsY = Math.min(col + 146 * k, actionY - CONTROL_CLEAR - TOUCH_TARGET_MIN - under - title * TITLE_LEADING);
   return {
-    landscape: true,
     k,
     logo: { x: safe - LOGO_LETTERS_X * logoH, y: slackY * 0.22 + 15 * k, w: logoH * LOGO_ASPECT, h: logoH },
     words: { x: safe, y: wordsY, w: wordsW, h: actionY - wordsY, title, under, line: Math.max(13.5, 15 * k * (1 + 0.15 * roomy)), lineW: Math.min(250 * k, wordsW - frontClear(k)) },
@@ -171,62 +166,10 @@ function landscapeLayout(vw: number, vh: number, insets: Insets): HomeLayout {
   };
 }
 
-function portraitLayout(vw: number, vh: number, insets: Insets): HomeLayout {
-  const k = Math.min(vw / UPRIGHT.w, vh / UPRIGHT.h);
-  const safe = sides(false, k, insets);
-  const logoH = Math.min(vh * 0.21 - 40, (vw * 0.56) / LOGO_ASPECT);
-  const logoY = Math.max(12, insets.top);
-  const linksH = 52;
-  const links = { x: safe / 2, y: vh - Math.max(8, insets.bottom) - linksH, w: vw - safe, h: linksH };
-  const actionH = Math.max(48, 60 * k);
-  const action = { x: safe, y: links.y - 12 * k - actionH, w: vw - 2 * safe, h: actionH };
-  const title = Math.max(26, 34 * k);
-  const line = Math.max(13.5, 15 * k);
-  const under = underTitle(k);
-  const wordsH = title * TITLE_LEADING + under + TOUCH_TARGET_MIN;
-  const words = { x: safe, y: action.y - CONTROL_CLEAR - wordsH, w: vw - 2 * safe, h: wordsH, title, under, line, lineW: vw - 2 * safe };
-  const top = logoY + logoH + 10 * k;
-  const room = words.y - 16 * k - top;
-  const strip = Math.max(TOUCH_TARGET_MIN, 46 * k);
-  const w = Math.min(vw * 0.6, (room - BEHIND * strip) / CARD_TALL);
-  const cx = vw / 2;
-  const slack = (room - BEHIND * strip - w * CARD_TALL) / 2;
-  const frontY = top + slack + BEHIND * strip;
-  const scales = [1, 0.955, 0.905, 0.855];
-  return {
-    landscape: false,
-    k,
-    logo: { x: (vw - logoH * LOGO_ASPECT) / 2, y: logoY, w: logoH * LOGO_ASPECT, h: logoH },
-    words,
-    action,
-    links,
-    cards: {
-      w,
-      places: scales.map((scale, i) => ({
-        x: cx,
-        y: frontY - strip * i + (w * CARD_TALL * scale) / 2,
-        scale,
-        rx: 0,
-        ry: i === 0 ? -9 : 0,
-        rz: 0,
-        side: SIDE[i],
-      })),
-      arc: { x: -w * 0.75, y: w * 0.2, ry: 50 },
-      front: { x: cx - w / 2, y: frontY, w, h: w * CARD_TALL },
-      strips: scales.slice(1).map((scale, i) => ({ x: cx - (w * scale) / 2, y: frontY - strip * (i + 1), w: w * scale, h: strip })),
-      name: { x: w * 0.1, w: w * 0.8, size: Math.max(16, 19 * k), top: Math.max(w * 0.07, strip * 0.28), lines: 1 },
-    },
-  };
-}
-
-/** The room round the logo, which is the name of this screen: lying down up to the front card. */
-export function brandPlace({ landscape, logo, cards }: HomeLayout, width: number, { left, right }: Insets): { left: number; width: number; middle: number } {
+/** The room round the logo, which is the name of this screen: up to the front card. */
+export function brandPlace({ logo, cards }: HomeLayout, { left }: Insets): { left: number; width: number; middle: number } {
   const from = left + BRAND_CLEAR;
-  return { left: from, width: (landscape ? cards.front.x : width - right) - BRAND_CLEAR - from, middle: logo.y + logo.h / 2 };
-}
-
-export function homeLayout({ width, height }: { width: number; height: number }, insets: Insets): HomeLayout {
-  return width > height ? landscapeLayout(width, height, insets) : portraitLayout(width, height, insets);
+  return { left: from, width: cards.front.x - BRAND_CLEAR - from, middle: logo.y + logo.h / 2 };
 }
 
 /** The size at which every line of a name fits the strip it stands in. */
@@ -383,7 +326,7 @@ export function cardPose({ places, arc }: Pick<CardField, "places" | "arc">, u: 
 }
 
 /** The player's own face among the links, by its middle. */
-export function ownFace({ landscape, links }: HomeLayout): { x: number; y: number; w: number } {
-  return landscape ? { x: links.x + OWN_FACE.lying / 2, y: links.y + links.h / 2, w: OWN_FACE.lying } : { x: links.x + links.w / 8, y: links.y + OWN_FACE.upright / 2, w: OWN_FACE.upright };
+export function ownFace({ links }: HomeLayout): { x: number; y: number; w: number } {
+  return { x: links.x + OWN_FACE / 2, y: links.y + links.h / 2, w: OWN_FACE };
 }
-const OWN_FACE = { lying: 30, upright: 24 };
+const OWN_FACE = 30;

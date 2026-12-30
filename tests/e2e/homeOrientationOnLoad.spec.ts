@@ -1,10 +1,5 @@
-// tests/e2e/homeOrientationOnLoad.spec.ts — the half of #819 a browser can
-// settle: whichever composition a real viewport earns, it is the *only* one
-// on screen, and its narrowest column still fits the longest of the three
-// locales' words. The race itself — iOS misreading its own window on a cold
-// launch — is not reproducible here: Chromium's window is correct from its
-// very first script tick, which is exactly why `lib/device/orientation.tsx` has a
-// native test for that half and this file has the layout instead.
+// tests/e2e/homeOrientationOnLoad.spec.ts — home's row of links on a tight
+// window still fits the longest of the three locales' words.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
@@ -13,7 +8,6 @@ import { it as itCopy } from "../../locales/it";
 import { sq } from "../../locales/sq";
 import { LOCALE_KEY } from "../../lib/storageKeys";
 
-const PORTRAIT = { width: 390, height: 844 };
 // Narrower than the phones the other home specs use: the row of links most
 // at risk of crowding "Friends"/"Ranking" is the one with the least room.
 const LANDSCAPE_TIGHT = { width: 667, height: 375 };
@@ -46,25 +40,14 @@ async function lineCount(page: Page, text: string): Promise<number> {
   });
 }
 
-test("the portrait composition never carries the landscape one's profile link", async ({ page, baseURL }) => {
-  await page.setViewportSize(PORTRAIT);
-  await openApp(page, baseURL!);
-  await registerNewAccount(page, uniqueUsername("orient"));
-
-  await expect(page.locator('[data-testid="home-account-avatar"]')).toHaveCount(0);
-  await expect(page.locator('[data-testid="home-account-profile"]:visible')).toHaveCount(1);
-  await expect(page.locator('[data-testid="home-friends"]:visible')).toHaveCount(1);
-});
-
 test("Friends and Ranking read as one word each, in every locale, at a tight landscape width", async ({
   page,
   baseURL,
 }) => {
   test.setTimeout(120_000);
-  await page.setViewportSize(PORTRAIT);
+  await page.setViewportSize(LANDSCAPE_TIGHT);
   await openApp(page, baseURL!);
   await registerNewAccount(page, uniqueUsername("orient"));
-  await page.setViewportSize(LANDSCAPE_TIGHT);
 
   for (const { key, copy } of LOCALES) {
     await setLocale(page, key);

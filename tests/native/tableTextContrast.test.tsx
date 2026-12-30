@@ -537,7 +537,6 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/seats.tsx:seatStyles.countText": { plate: "seatStyles.count" },
   "components/table/seats.tsx:seatStyles.countTextLast": { plate: "seatStyles.countLast" },
   "components/table/rotateOverlay.tsx:portraitOverlayStyles.title": { plate: "portraitOverlayStyles.overlay" },
-  "components/table/rotateOverlay.tsx:portraitOverlayStyles.sub": { plate: "portraitOverlayStyles.overlay" },
   "components/table/settingsSheet.tsx:sheetStyles.title": { gradient: SHEET },
   "components/table/settingsSheet.tsx:sheetStyles.exitLabel": { gradient: [Enamel.redOff.face, Enamel.redOff.face] },
 };
