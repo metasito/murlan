@@ -155,12 +155,13 @@ jobs:
         run: |
           grep -qF "RNAudioAPI (0.13.6)" ios/Podfile.lock
           grep -qF "TurboHaptics (1.2.0)" ios/Podfile.lock
-      - name: The diagnostics module is registered
+      - name: Our modules are registered
         run: |
           provider=$(find ios/Pods -name ExpoModulesProvider.swift | head -1)
           [ -n "$provider" ] || { echo "::error::No ExpoModulesProvider.swift was generated."; exit 1; }
           grep -q "MurlanDiagnosticsModule" "$provider"
           grep -q "MurlanAudioSessionModule" "$provider"
+          grep -q "MurlanGameCenterModule" "$provider"
           if grep -qE "ExpoAudio|ExpoHaptics" ios/Podfile.lock "$provider"; then echo "::error::expo-audio or expo-haptics is still linked."; exit 1; fi
       - name: The release declares no background audio, and nothing was downloaded
         env:

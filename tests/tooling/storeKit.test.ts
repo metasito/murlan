@@ -9,6 +9,7 @@ import { staleTranslations } from "../../scripts/store/legal.ts";
 import { GAME_URL } from "../../scripts/store/siteHome.ts";
 import { licencesPage, notFoundPage, PAGES, ROBOTS, siteShell, SITEMAP } from "../../scripts/store/sitePages.ts";
 import { ico } from "../../scripts/store/webp.ts";
+import { ACHIEVEMENTS } from "../../lib/achievements.ts";
 import { loadCatalog } from "../../shared/i18n.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -218,4 +219,9 @@ describe("the store kit's check", () => {
   test("a PNG without alpha is read as one", () => {
     assert.deepEqual(pictureOf(png(2868, 1320, 2)), { w: 2868, h: 1320, alpha: false });
   });
+});
+
+test("the owner's Game Center list has every achievement the app reports", () => {
+  const list = readFileSync(path.join(REPO_KIT, "app-store-connect.md"), "utf8");
+  assert.deepEqual(ACHIEVEMENTS.map(({ id }) => id).filter((id) => !list.includes(`\`com.metasito.murlan.${id}\``)), []);
 });
