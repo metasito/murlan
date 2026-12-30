@@ -4,7 +4,7 @@ import { alpha, createParticles, FIRST_SUIT, keepNewest, landingSpawns, LATE, ma
 import { bandOver, KNOT_TURNS, KNOTS, landedLights, layBands, rimBands, type RimBand } from "../../components/table/rimBand.ts";
 import { POOLS } from "../../components/table/particleSprites.ts";
 import { RIM_LIGHTS } from "../../components/table/rimLights.ts";
-import { RimLight, RunFx, SuitPieces } from "../../lib/tokens.ts";
+import { RimLight, RunFx, SparkFx, SuitPieces } from "../../lib/tokens.ts";
 import type { ImpactTier } from "../../components/impact.ts";
 import { mulberry32 } from "../support/game.ts";
 
@@ -103,10 +103,10 @@ describe("what a landing throws", () => {
     assert.ok(thrown("bomb", 4).length < thrown("bomb_on_bomb", 4).length);
   });
 
-  test("dust leaves from the cards' own edge, outward, in the cloth's colour", () => {
+  test("dust leaves from the cards' own edge, outward, in the cloth's colour or the lamps' gold", () => {
     const l = landed("pair");
     for (const p of thrown("pair")) {
-      assert.equal(p.col, DUST);
+      assert.ok(p.col === DUST || (p.shape === "grains" && p.col === SparkFx.colour), p.col);
       const out = (p.x - l.x) * p.vx! + (p.y - l.y) * p.vy!;
       assert.ok(out > 0, "thrown inward");
       const inX = Math.abs(p.x - l.x) / (l.w / 2);
@@ -119,8 +119,8 @@ describe("what a landing throws", () => {
     const all = thrown("bomb", 4);
     const suits = new Set(all.map((p) => p.shape).filter((shape) => ["spades", "hearts", "clubs", "diamonds"].includes(shape!)));
     assert.equal(suits.size, 4);
-    const firstDust = all.findIndex((p) => p.col === DUST);
-    assert.ok(all.slice(firstDust).every((p) => p.col === DUST));
+    const firstDust = all.findIndex((p) => p.shape === "dust");
+    assert.ok(all.slice(firstDust).every((p) => p.shape === "dust" || p.shape === "grains"));
   });
 
   test("a straight's light walks along the rim with its cards and not again when the last is down", () => {
@@ -152,7 +152,7 @@ describe("what a landing throws", () => {
       assert.ok(of.dust <= POOLS.dust && of.grains <= POOLS.grains && all.length - of.dust - of.grains <= POOLS.pieces, `${tier} of ${cards}: ${JSON.stringify(of)} of ${all.length}`);
       if (cards < 3 && grade.height < 3) assert.ok(all.length + RIM_LIGHTS.length <= 30, `${tier} ${grade.height}`);
     }
-    assert.ok(RIM_LIGHTS.length + POOLS.dust + POOLS.grains + 2 * POOLS.pieces <= 90);
+    assert.ok(RIM_LIGHTS.length + POOLS.dust + POOLS.grains + 2 * POOLS.pieces <= 110);
   });
 
   test("of two plays at once the newer keeps every view it needs, and what the older gives up never comes back", () => {

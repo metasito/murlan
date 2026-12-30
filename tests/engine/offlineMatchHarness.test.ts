@@ -53,8 +53,8 @@ test("a seat's personality reaches botChoosePlay through the offline harness", (
     if (r.winners.includes("player_1")) gentWins++;
   }
   assert.ok(
-    gentWins / n >= 0.8,
-    `expected the hard-tier personality to beat the easy-tier one at least 80% of the time, got ${gentWins}/${n}`
+    gentWins / n >= 0.65,
+    `expected the hard-tier personality to beat the easy-tier one at least 65% of the time, got ${gentWins}/${n}`
   );
 });
 

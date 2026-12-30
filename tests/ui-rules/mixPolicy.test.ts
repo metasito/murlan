@@ -33,9 +33,9 @@ describe("every moment maps", () => {
     assert.deepEqual(LANDING_PULSES.combo, [{ strength: "medium", offsetMs: 0 }]);
   });
 
-  test("a combo lands louder the more cards it has, from 0.8 for a pair to full at five", () => {
+  test("a combo lands louder the more cards it has, from 0.9 for a pair to full at five", () => {
     const gains = [2, 3, 4, 5, 8].map((cards) => cueFor(land(cards, false, true)).gain!);
-    assert.deepEqual(gains.map((g) => Math.round(g * 100)), [80, 87, 93, 100, 100]);
+    assert.deepEqual(gains.map((g) => Math.round(g * 100)), [90, 93, 97, 100, 100]);
     assert.equal(mix([land(2, false, true)], 0, []).sound?.gain, gains[0]);
   });
 

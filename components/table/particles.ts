@@ -3,7 +3,7 @@
 // passes through it.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
-import { BombFx, JokerFx, RoyalFx, RunFx, SuitPieces, TripleFx } from "../../lib/tokens.ts";
+import { BombFx, JokerFx, RoyalFx, RunFx, SparkFx, SuitPieces, TripleFx } from "../../lib/tokens.ts";
 import { dustOf, isBombTier, type ImpactTier } from "../impact.ts";
 import type { FlyDirection } from "../seatLayout.ts";
 import type { Cue } from "./playShow.ts";
@@ -204,15 +204,15 @@ export interface Landed {
 }
 
 /** How long each kind lives, in seconds, from and to. */
-const LIFE = { puff: [0.3, 0.5], thrown: [1.1, 1.8], falling: [1.5, 2.1] } as const;
+const LIFE = { puff: [0.4, 0.65], thrown: [1.1, 1.8], falling: [1.5, 2.1] } as const;
 /** How dense a puff is, off a card laid down and off a bomb. */
-const PUFF_ALPHA = [0.18, 0.36] as const;
+const PUFF_ALPHA = [0.3, 0.46] as const;
 /** The dust: how many clouds, each wide enough to lie over the ones beside it. */
-const CLOUDS = { least: 5, more: 5, size: [40, 66], grow: 58, lean: 0.5, strength: [0.6, 1.15] } as const;
+const CLOUDS = { least: 6, more: 8, size: [40, 66], grow: 58, lean: 0.5, strength: [0.6, 1.15] } as const;
 /** The grains that the light catches in the dust: from this force on, and how many clusters more at the full. */
-const GRAINS = { from: 0.2, more: 5, alpha: 0.9, size: [20, 27], grow: 34, lifeSec: [0.45, 0.9] } as const;
+const GRAINS = { from: 0.1, more: 8, alpha: 0.9, size: [28, 38], grow: 34, lifeSec: [0.45, 0.9] } as const;
 
-/** What a play raises off the cloth, out from under its cards on every side: `dust` is the cloth's own colour, lighter. */
+/** What a play raises off the cloth, out from under its cards on every side: `dust` is the cloth's own colour, lighter, and every second cluster of grains is gold in the lamps' light. */
 function dustSpawns(l: Landed, dust: string, k: number, rng: Rng): ParticleSpawn[] {
   "worklet";
   const R = (a: number, b: number) => a + rng() * (b - a);
@@ -242,7 +242,7 @@ function dustSpawns(l: Landed, dust: string, k: number, rng: Rng): ParticleSpawn
       out.push({ x: l.x + from.x - under * c, y: l.y + from.y - under * s, vx: c * v, vy: s * v, drag: 0.9, turn, life: R(...LIFE.puff) * (0.8 + 0.5 * force), size: R(...CLOUDS.size) * (0.85 + 0.35 * force) * k, grow: CLOUDS.grow * force * k, col: dust, alpha: (PUFF_ALPHA[0] + (PUFF_ALPHA[1] - PUFF_ALPHA[0]) * force) * R(...CLOUDS.strength), shape: "dust" });
     } else {
       const v = R(110, 260) * (0.3 + force) * k;
-      out.push({ x: l.x + from.x, y: l.y + from.y, vx: c * v, vy: s * v, drag: 0.92, turn: from.turn, life: R(...GRAINS.lifeSec), size: R(...GRAINS.size) * k, grow: GRAINS.grow * k, col: dust, alpha: GRAINS.alpha, shape: "grains" });
+      out.push({ x: l.x + from.x, y: l.y + from.y, vx: c * v, vy: s * v, drag: 0.92, turn: from.turn, life: R(...GRAINS.lifeSec), size: R(...GRAINS.size) * k, grow: GRAINS.grow * k, col: (i - clouds) % 2 === 0 ? SparkFx.colour : dust, alpha: GRAINS.alpha, shape: "grains" });
     }
   }
   return out;
@@ -313,10 +313,23 @@ function runSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
   return out;
 }
 
+/** The gold sparks that fly out from under a bomb, a royal straight and a Joker, ahead of their pieces. */
+function sparkSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
+  "worklet";
+  const R = (a: number, b: number) => a + rng() * (b - a);
+  const { bomb, bombOnBomb, royal, joker, sizes, grow, lifeSec, speed, colour } = SparkFx;
+  const n = l.tier === "bomb_on_bomb" ? bombOnBomb : l.tier === "bomb" ? bomb : l.grade.suit ? royal : l.grade.height === 3 && (l.tier === "single" || l.tier === "pair") ? joker : 0;
+  return Array.from({ length: n }, (_, i) => {
+    const a = ((i + rng()) / n) * TAU;
+    const v = R(speed[0], speed[1]) * k;
+    return { x: l.x + Math.cos(a) * l.w * 0.5, y: l.y + Math.sin(a) * l.h * 0.5, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 60 * k, g: 180 * k, drag: 0.94, turn: a, life: R(lifeSec[0], lifeSec[1]), size: R(sizes[0], sizes[1]) * k, grow: grow * k, col: colour, shape: "grains" as const };
+  });
+}
+
 /** Everything one landing throws, what matters most first: what the cap leaves out is the dust. */
 export function landingSpawns(l: Landed, dust: string, k: number, rng: Rng): ParticleSpawn[] {
   "worklet";
-  return [...(isBombTier(l.tier) ? bombSpawns(l, k, rng) : l.grade.suit ? royalSpawns(l, l.grade.suit, k, rng) : looseSpawns(l, k, rng)), ...runSpawns(l, k, rng), ...dustSpawns(l, dust, k, rng)];
+  return [...(isBombTier(l.tier) ? bombSpawns(l, k, rng) : l.grade.suit ? royalSpawns(l, l.grade.suit, k, rng) : looseSpawns(l, k, rng)), ...sparkSpawns(l, k, rng), ...runSpawns(l, k, rng), ...dustSpawns(l, dust, k, rng)];
 }
 
 /** A won match: suit pieces thrown out from `at` as the frame lands there, and more of them coming down over a room `w` wide. */

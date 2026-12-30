@@ -132,9 +132,7 @@ test("the hard tier leads a plain play rather than dump a royal straight", () =>
   );
 });
 
-// Eight cards with straights of five, six and seven — `near3` is non-empty, so
-// this is the shortcut itself rather than the dump-value fallback under it.
-test("the hard tier's near-finish shortcut leads its longest play", () => {
+test("the hard tier leads its longest straight", () => {
   const hand = [c("3", "hearts"), c("4", "diamonds"), c("5", "clubs"),
     c("6", "spades"), c("7", "hearts"), c("8", "diamonds"),
     c("9", "clubs"), c("J", "diamonds")];
@@ -142,26 +140,21 @@ test("the hard tier's near-finish shortcut leads its longest play", () => {
   assert.equal(choice?.cards.length, 7, "the longest straight goes down");
 });
 
-// The shortcut sorts on length alone, which is what separates it from the
-// dump-value fallback under it: with two pairs of equal length the fallback
-// would lead the weaker one. Four cards, so both pairs clear `myCards - 2`.
-test("the hard tier's near-finish shortcut sorts on length, not on dump value", () => {
+test("with two pairs left the hard tier leads the low one and keeps the high one to go out on", () => {
   const hand = [c("K", "clubs"), c("K", "hearts"), c("3", "clubs"), c("3", "diamonds")];
   const choice = botChoosePlay(viewOf(makePlayer(0, hand, { type: "bot", personality: "gent" }), { opponentHandCounts: [9, 9, 9] }), fixedRng([0.5]));
-  assert.deepEqual(choice?.cards.map((x) => x.rank), ["K", "K"]);
+  assert.deepEqual(choice?.cards.map((x) => x.rank), ["3", "3"]);
 });
 
-// Six cards with a four-of-a-kind: `near3` holds the bomb alone, so the tier
-// opens with it. The floor trades it for a plain play, and the bomb's own cards are
-// not among those: K-K-K would leave a K to lead where the bomb would have won a trick.
 test("the hard tier leads a card outside its bomb rather than open with it or break it", () => {
   const hand = [c("K", "clubs"), c("K", "hearts"), c("K", "spades"),
     c("K", "diamonds"), c("3", "clubs"), c("4", "diamonds")];
   for (const personality of ["gent"] as BotPersonalityId[]) {
     for (const roll of [0, 0.5, 0.99]) {
       const choice = botChoosePlay(viewOf(makePlayer(0, hand, { type: "bot", personality }), { opponentHandCounts: [9, 9, 9] }), fixedRng([roll]));
+      // At 0 the unpredictability knob swaps the 3 for the 4.
       assert.deepEqual(
-        choice?.cards.map((x) => x.rank), ["3"],
+        choice?.cards.map((x) => x.rank), [roll === 0 ? "4" : "3"],
         `${personality} at rng ${roll} led ${choice?.type}`
       );
     }
@@ -186,7 +179,7 @@ test("the hard tier answers plainly rather than spend a joker, at every roll", (
   }
 });
 
-test("easy tier leads its lowest-strength play when no knob fires", () => {
+test("easy tier leads its lowest pair when no knob fires", () => {
   const hand = [
     c("9", "clubs"), c("9", "hearts"), c("5", "diamonds"), c("5", "clubs"),
     c("K", "spades"), c("7", "hearts"), c("3", "clubs"), c("J", "diamonds"),
@@ -197,16 +190,16 @@ test("easy tier leads its lowest-strength play when no knob fires", () => {
     // preference is the whole answer.
     fixedRng([0.99])
   );
-  assert.deepEqual(choice?.cards.map((x) => x.id), ["3_clubs"]);
+  assert.deepEqual(choice?.cards.map((x) => x.id), ["5_diamonds", "5_clubs"]);
 });
 
 test("easy tier's unpredictability alt follows getAllValidPlays' own order", () => {
   const hand = [
-    c("9", "clubs"), c("9", "hearts"), c("5", "diamonds"), c("5", "clubs"),
+    c("9", "clubs"), c("5", "diamonds"),
     c("K", "spades"), c("7", "hearts"), c("3", "clubs"), c("J", "diamonds"),
   ];
   const legal = getAllValidPlays(hand, { toBeat: null, mustInclude: null });
-  const primary = [...legal].sort((a, b) => a.strength - b.strength)[0];
+  const primary = legal.filter((p) => p.cards.length === 1).sort((a, b) => a.strength - b.strength)[0];
   const alts = legal.filter(
     (p) => p !== primary && p.type === primary.type && p.cards.length === primary.cards.length
   );

@@ -56,8 +56,8 @@ interface Impact {
 
 /** One ladder of force: each rung is plainly stronger than the last, and a bomb outranks the round or match it closes, being the surprise (#101). */
 const LADDER: Record<ImpactTier, Impact> = {
-  single: { dip: 1, sway: 0, turn: 0, punch: 0, ms: 200, dust: 0.12, knock: 0 },
-  pair: { dip: 2, sway: 0.4, turn: 0, punch: 0, ms: 220, dust: 0.42, knock: 0.15 },
+  single: { dip: 1, sway: 0, turn: 0, punch: 0, ms: 200, dust: 0.3, knock: 0 },
+  pair: { dip: 2, sway: 0.4, turn: 0, punch: 0, ms: 220, dust: 0.5, knock: 0.15 },
   triple: { dip: 3.6, sway: 1.8, turn: 0.06, punch: 0.003, ms: 280, dust: 0.8, knock: 0.35 },
   straight: { dip: 3.8, sway: 2.4, turn: 0.08, punch: 0.003, ms: 300, dust: 0.8, knock: 0.35 },
   royal_straight: { dip: 5.4, sway: 5, turn: 0.25, punch: 0.008, ms: 440, dust: 0.92, knock: 0.7 },
