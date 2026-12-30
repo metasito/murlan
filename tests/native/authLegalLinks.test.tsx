@@ -8,6 +8,7 @@ import { Linking, Text } from 'react-native';
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() },
   useLocalSearchParams: () => ({}),
+  useFocusEffect: (on: () => void) => (require('react') as typeof React).useEffect(on, [on]),
 }));
 
 import AuthScreen from '@/app/auth';

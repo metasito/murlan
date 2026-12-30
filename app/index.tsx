@@ -27,6 +27,7 @@ import { useCamera } from "@/components/rooms/useCamera";
 import { useCovered } from "@/components/rooms/useCovered";
 import { Wordmark } from "@/components/Wordmark";
 import { useAuth } from "@/context/AuthContext";
+import { emailTodo } from "@/lib/emailNudge";
 import { useLocalSession } from "@/context/gameHooks";
 import { TallRoom, useTextRoom } from "@/components/textRoom";
 import { tallHome } from "@/components/textRoomModel";
@@ -140,6 +141,7 @@ export default function HomeScreen() {
   // Until the server has answered for a session this device has no copy of, home is laid out signed
   // out and says neither.
   const unknown = (authLoading || unanswered) && !user;
+  const wanted = user ? emailTodo(user) : undefined;
   /** Whom the tutorial was decided for: null for nobody signed in. */
   const tutorialDecided = useRef<string | null>(undefined);
   const { hasSavedGame: savedNow, resumeGame, resetGame } = useLocalSession();
@@ -498,6 +500,7 @@ export default function HomeScreen() {
             <HomeLinks
               layout={layout}
               username={user?.username}
+              todo={wanted && t(wanted)}
               asks={!unknown && !menu.actionNeedsAccount}
               tall={tall > 1}
               onTall={setLinksTall}
