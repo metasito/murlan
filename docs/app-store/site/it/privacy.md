@@ -1,4 +1,4 @@
-<!-- translates docs/PRIVACY.md at 5f2e742f1142 -->
+<!-- translates docs/PRIVACY.md at a2254e32bb2a -->
 
 # Murlan — Informativa sulla privacy
 
@@ -14,7 +14,7 @@ Il titolare del trattamento dei dati descritti qui è lo sviluppatore di Murlan 
 
 **Il tuo account.** Per creare un account servono un nome utente, una password e un indirizzo email. La password è conservata solo come hash con salt: la password vera e propria non la abbiamo mai. Insieme a questi conserviamo se l'email è stata confermata, la data di registrazione, l'ultima volta che eri online, se ti è già stato proposto il tutorial, se l'account è amministratore del servizio, la data in cui è stato sospeso, se lo è, e un codice amico di sei caratteri generato alla registrazione, che per ora nessuna funzione usa.
 
-**Email.** Il tuo indirizzo serve esattamente a due cose: confermare che è tuo e reimpostare la password se la dimentichi. Non mandiamo newsletter, pubblicità o notifiche di gioco per email, e non vendiamo né condividiamo mai il tuo indirizzo. Finché una conferma o una reimpostazione è in corso conserviamo l'hash del codice monouso. Quando usi il codice viene segnato come usato; l'hash viene cancellato alla scadenza, pochi minuti dopo.
+**Email.** Il tuo indirizzo serve esattamente a due cose: confermare che è tuo e reimpostare la password se la dimentichi. L'unica eccezione sono gli amministratori del servizio, il cui indirizzo riceve anche le segnalazioni di giocatori descritte più sotto. Non mandiamo newsletter, pubblicità o notifiche di gioco per email, e non vendiamo né condividiamo mai il tuo indirizzo. Finché una conferma o una reimpostazione è in corso conserviamo l'hash del codice monouso. Quando usi il codice viene segnato come usato; l'hash viene cancellato alla scadenza, pochi minuti dopo.
 
 **Notifiche push.** Se le attivi, il tuo dispositivo registra un token presso il servizio push di Expo, così possiamo avvisarti quando un amico ti invita a una partita. È l'unica notifica che mandiamo: niente promemoria di turno né risultati. Conserviamo il token, la piattaforma (iOS o Android) e la lingua dell'app, e nient'altro del tuo dispositivo. Per registrarsi, l'app dà a Expo anche il token che Apple o Google ha assegnato al dispositivo e un numero casuale creato per questa installazione; un iPhone conserva quel numero nel portachiavi, che l'eliminazione dell'app potrebbe non svuotare.
 

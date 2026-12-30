@@ -34,7 +34,7 @@ import {
   registerRestoredPresence,
   registerSessionEviction,
 } from "./socketPresence.ts";
-import { bindSocketRuntime, registerRevocation } from "./socketRegistry.ts";
+import { bindSocketRuntime, cutIfRevokedMeanwhile, registerRevocation } from "./socketRegistry.ts";
 import { allowSocketAction, answerUnknownEvents } from "./socketSafety.ts";
 import { userRoom, userSocketMap } from "../game/gameRoom.ts";
 import { startSweeper, tableWriters, wakeOrphans } from "../game/gamePersistence.ts";
@@ -246,7 +246,9 @@ export function setupSocket(httpServer: HttpServer, sessionMiddleware: RequestHa
     registerDisconnect(ctx);
     recordPresence(userId, socket.id);
 
-    await track(announcePresence(ctx));
+    // Beside the announcement, not ahead of it: that one clears the disconnect grace, which has to
+    // happen before this socket can drop again.
+    await track(Promise.all([announcePresence(ctx), cutIfRevokedMeanwhile(socket, userId)]));
   });
 
   startSweeper(rt, resumeOrphanedTables);

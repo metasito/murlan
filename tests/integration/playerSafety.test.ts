@@ -171,13 +171,38 @@ describe("blocking and reporting a player", { skip: hasDatabase() ? false : skip
     assert.equal(first?.to, owner!.user.email);
     for (const said of ["mail_about", "harassment", "said awful things", "/admin"]) assert.ok(first!.text.includes(said), first!.text);
 
-    await report(about!);
-    assert.equal((await reportMails()).length, 1, "a second report within the hour sent another email");
     await report(other!);
     assert.equal((await reportMails()).length, 2, "a report about another player was held back");
-    await db().update(playerReports).set({ createdAt: sql`now() - interval '61 minutes'` }).where(eq(playerReports.reportedId, about!.user.id));
+
+    const fiftyMinutesPass = () =>
+      db().update(playerReports).set({
+        createdAt: sql`created_at - interval '50 minutes'`,
+        mailedAt: sql`mailed_at - interval '50 minutes'`,
+      });
+    await fiftyMinutesPass();
     await report(about!);
-    assert.equal((await reportMails()).length, 3, "a report an hour later sent nothing");
+    assert.equal((await reportMails()).length, 2, "a report within the hour sent another email");
+    await fiftyMinutesPass();
+    await report(about!);
+    assert.equal((await reportMails()).length, 3, "a report 1:40 after the only email was silenced by the one between");
+  });
+
+  test("a report whose email failed does not silence the next one", async () => {
+    const [from, about, owner] = await Promise.all(["fail_from", "fail_about", "fail_owner"].map((name) => register(server, name)));
+    await db().update(users).set({ isAdmin: true, emailVerifiedAt: new Date() }).where(eq(users.id, owner!.user.id));
+    const report = async () => {
+      assert.equal((await call(from!, "POST", `/api/player-reports/${about!.user.id}`, { reason: "cheating" })).status, 201);
+      await settleInFlight(5_000);
+      return existsSync(mailSink) ? readFileSync(mailSink, "utf8").split("Player reported: fail_about").length - 1 : 0;
+    };
+    delete process.env.MURLAN_MAIL_SINK;
+    try {
+      assert.equal(await report(), 0);
+    } finally {
+      process.env.MURLAN_MAIL_SINK = mailSink;
+    }
+    // Every administrator with a verified address: this test's and the last one's.
+    assert.equal(await report(), 2);
   });
 
   test("a report outlives the account it is about, and goes with the account that filed it", async () => {

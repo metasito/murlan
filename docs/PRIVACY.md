@@ -19,10 +19,12 @@ The developer of Murlan Royale is the controller of the personal data described 
 password is stored only as a salted hash — we never hold the password itself. Alongside those we
 store whether your email has been confirmed, the date you registered, when you were last seen
 online, whether the tutorial has been offered to you, whether the account is an administrator of
-the service, the date it was suspended if it is, and a six-character friend code generated at signup that no feature uses yet.
+the service, the date it was suspended if it is, and a six-character friend code generated at
+signup that no feature uses yet.
 
 **Email.** Your address is used for exactly two things: confirming the address is yours, and
-resetting your password if you forget it. We send no newsletters, no marketing, and no game
+resetting your password if you forget it. The one exception is an administrator of the service, whose
+address also receives the player reports described below. We send no newsletters, no marketing, and no game
 notifications by email, and we never sell or share your address. While a confirmation or reset is
 outstanding we hold a hashed copy of the one-time code. Using the code marks it spent; the hash
 itself is deleted when it expires, which is minutes later.

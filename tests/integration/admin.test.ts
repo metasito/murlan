@@ -13,7 +13,8 @@ import {
   skipMessage,
   type TestServer,
 } from "../helpers/testServer.ts";
-import { eventually, openSocket, reconnectWith, register, waitFor } from "../helpers/client.ts";
+import { dropped, eventually, openSocket, reconnectWith, register, waitFor } from "../helpers/client.ts";
+import { userStore } from "../../server/store/userStore.ts";
 import { mintAuthToken } from "../../server/http/authTokens.ts";
 import { usernameProblem } from "../../shared/username.ts";
 import { CLIENT_ERROR_RETENTION_DAYS as retentionDays } from "../../server/http/clientErrors.ts";
@@ -323,7 +324,22 @@ describe("the admin dashboard", { skip: hasDatabase() ? false : skipMessage() },
 
     // A session written back by a request that was in flight when the suspension deleted it.
     await server.query(`INSERT INTO session (sid, sess, expire) VALUES ($1, $2, $3)`, [session!.sid, saved[0]!.sess, saved[0]!.expire]);
-    await refusedAsSuspended(await post("/api/auth/socket-ticket", cookie));
+    for (const [method, path, body] of [
+      ["GET", "/api/auth/me"],
+      ["POST", "/api/auth/socket-ticket"],
+      ["PATCH", "/api/users/me", { username: "slipped_past" }],
+      ["GET", "/api/users/me/export"],
+      ["POST", `/api/player-reports/${user.id}`, { reason: "other" }],
+      ["DELETE", "/api/users/me"],
+    ] as const) {
+      await refusedAsSuspended(
+        await fetch(`${server.url}${path}`, {
+          method,
+          headers: { cookie, "content-type": "application/json" },
+          body: body && JSON.stringify(body),
+        })
+      );
+    }
     assert.deepEqual(await openSocket(server, { cookie }), { ok: false, err: "Not authenticated" });
 
     const page = await (await get(ownerCookie)).text();
@@ -331,6 +347,21 @@ describe("the admin dashboard", { skip: hasDatabase() ? false : skipMessage() },
     assert.ok(page.includes(`action="/admin/users/${user.id}/restore"`) && !page.includes(`action="/admin/users/${user.id}/suspend"`));
     assert.equal((await act(user.id, "restore", ownerCookie)).status, 303);
     assert.equal((await login("to_suspend")).status, 200);
+  });
+
+  test("a socket whose handshake read the account just before its suspension is cut", async (t) => {
+    const { user, cookie } = await register(server, "mid_handshake");
+    const getUser = userStore.getUser.bind(userStore);
+    let suspended = 0;
+    t.mock.method(userStore, "getUser", async (id: string) => {
+      const row = await getUser(id);
+      if (id === user.id && !suspended) suspended = (await act(id, "suspend", ownerCookie)).status;
+      return row;
+    });
+    const opened = await openSocket(server, { cookie });
+    assert.equal(suspended, 303, "the suspension did not land inside the handshake");
+    assert.ok(opened.ok, "the handshake was refused, so nothing raced");
+    assert.equal(await dropped(opened.socket), true, "the suspended account kept its socket");
   });
 
   test("a suspended account no report names any more is still listed, and restored from there", async () => {

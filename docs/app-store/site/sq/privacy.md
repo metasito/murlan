@@ -1,4 +1,4 @@
-<!-- translates docs/PRIVACY.md at 5f2e742f1142 -->
+<!-- translates docs/PRIVACY.md at a2254e32bb2a -->
 
 # Murlan — Politika e privatësisë
 
@@ -14,7 +14,7 @@ Përgjegjës për të dhënat personale të përshkruara këtu është zhvillues
 
 **Llogaria jote.** Për të krijuar një llogari duhen një emër përdoruesi, një fjalëkalim dhe një adresë emaili. Fjalëkalimi ruhet vetëm si hash me salt: vetë fjalëkalimin nuk e kemi kurrë. Bashkë me to ruajmë nëse emaili është konfirmuar, datën e regjistrimit, herën e fundit që ishe online, nëse të është ofruar udhëzuesi, nëse llogaria është administrator i shërbimit, datën kur u pezullua, nëse është e pezulluar, dhe një kod shoku prej gjashtë karakteresh, i krijuar në regjistrim, që ende nuk e përdor asnjë funksion.
 
-**Emaili.** Adresa jote përdoret saktësisht për dy gjëra: për të konfirmuar se është e jotja dhe për të vendosur një fjalëkalim të ri nëse e harron. Nuk dërgojmë buletine, reklama ose njoftime loje me email, dhe nuk e shesim e nuk e ndajmë kurrë adresën tënde. Sa kohë një konfirmim ose rivendosje është në pritje, ruajmë hash-in e kodit njëpërdorimsh. Kur e përdor kodin, ai shënohet si i përdorur; hash-i fshihet kur skadon, pak minuta më vonë.
+**Emaili.** Adresa jote përdoret saktësisht për dy gjëra: për të konfirmuar se është e jotja dhe për të vendosur një fjalëkalim të ri nëse e harron. I vetmi përjashtim janë administratorët e shërbimit, adresa e të cilëve merr edhe raportimet e lojtarëve të përshkruara më poshtë. Nuk dërgojmë buletine, reklama ose njoftime loje me email, dhe nuk e shesim e nuk e ndajmë kurrë adresën tënde. Sa kohë një konfirmim ose rivendosje është në pritje, ruajmë hash-in e kodit njëpërdorimsh. Kur e përdor kodin, ai shënohet si i përdorur; hash-i fshihet kur skadon, pak minuta më vonë.
 
 **Njoftimet push.** Nëse i aktivizon, pajisja jote regjistron një token te shërbimi push i Expo-s, që të të tregojmë kur një shok të fton në një lojë. Është i vetmi njoftim që dërgojmë: asnjë kujtesë për radhën dhe asnjë rezultat. Ruajmë token-in, platformën (iOS ose Android) dhe gjuhën e aplikacionit, dhe asgjë tjetër për pajisjen tënde. Për t'u regjistruar, aplikacioni i jep Expo-s edhe token-in që Apple ose Google i ka dhënë pajisjes dhe një numër të rastësishëm të krijuar për këtë instalim; iPhone e ruan atë numër te keychain, të cilin fshirja e aplikacionit mund të mos e pastrojë.
 

@@ -13,7 +13,7 @@ import {
 import { routeLimiter } from "../rateLimit.ts";
 import { on, onSignedIn } from "../mount.ts";
 import { validate } from "../validate.ts";
-import { loadUser, refuseSuspended } from "../access.ts";
+import { refuseSuspended, signedInUser } from "../access.ts";
 import { sessionUser, signIn, SignInError } from "../accountSession.ts";
 import {
   argon2QueueFull,
@@ -259,9 +259,8 @@ const refuseTakenUsername: RequestHandler = async (req, res, next) => {
 };
 
 /** Resolves the unverified address a resend would mail, for `verificationMailLimiter` to key on. */
-const findUnverifiedEmail: RequestHandler = async (req, res, next) => {
-  const user = await loadUser(res, req.session.userId as string);
-  if (!user) return;
+const findUnverifiedEmail: RequestHandler = (_req, res, next) => {
+  const user = signedInUser(res);
   if (!user.email) {
     res.status(409).json({ ...payload("EMAIL_NOT_SET") });
     return;
@@ -296,17 +295,13 @@ async function rollbackRegistration(req: Request, userId: string, res: Response)
   );
   // express-session retries the save at `res.end` for as long as a session is
   // attached, and the save is what just failed.
-  await dropSession(req, userId);
-  res.status(500).json({ ...payload("INTERNAL_SERVER_ERROR") });
-}
-
-function dropSession(req: Request, userId: string): Promise<void> {
-  return new Promise((resolve) =>
-    req.session.destroy((err) => {
-      if (err) logger.error({ err, userId }, "Failed to drop the session of a refused sign-in");
+  await new Promise<void>((resolve) =>
+    req.session.destroy((destroyErr) => {
+      if (destroyErr) logger.error({ err: destroyErr, userId }, "Failed to drop the session after a failed registration");
       resolve();
     })
   );
+  res.status(500).json({ ...payload("INTERNAL_SERVER_ERROR") });
 }
 
 export function mountAuth(app: Express): void {
@@ -375,6 +370,10 @@ export function mountAuth(app: Express): void {
       res.status(401).json({ ...payload("INVALID_CREDENTIALS") });
       return;
     }
+    if (user.suspendedAt) {
+      refuseSuspended(res);
+      return;
+    }
 
     try {
       await signIn(req, user.id);
@@ -382,13 +381,6 @@ export function mountAuth(app: Express): void {
       if (!(err instanceof SignInError)) throw err;
       logger.error({ err: err.cause }, `Session ${err.stage} failed on login`);
       res.status(500).json({ ...payload("INTERNAL_SERVER_ERROR") });
-      return;
-    }
-    // Read only once the session is stored: a suspension committed while the password was being
-    // checked could not delete a session that did not exist yet.
-    if ((await userStore.getUser(user.id))?.suspendedAt) {
-      await dropSession(req, user.id);
-      refuseSuspended(res);
       return;
     }
     logger.info({ userId: user.id, username }, "User logged in");
@@ -420,10 +412,8 @@ export function mountAuth(app: Express): void {
     });
   });
 
-  onSignedIn(app, "GET /api/auth/me", async (_req, res, userId) => {
-    const user = await loadUser(res, userId);
-    if (!user) return;
-    res.json(sessionUser(user));
+  onSignedIn(app, "GET /api/auth/me", (_req, res) => {
+    res.json(sessionUser(signedInUser(res)));
   });
 
   // A live session alone is not proof of intent to change a credential. Whoever asks is already
@@ -431,9 +421,7 @@ export function mountAuth(app: Express): void {
   onSignedIn(app, "POST /api/auth/change-password", shedWhenHashQueueFull, changePasswordLimiter, validate(ChangePasswordSchema), async (req, res, userId) => {
     const { currentPassword, newPassword } = req.body;
 
-    const user = await loadUser(res, userId);
-    if (!user) return;
-
+    const user = signedInUser(res);
     const { ok } = await verifyPassword(currentPassword, user.password);
     if (!ok) {
       res.status(401).json({ ...fieldPayloads({ currentPassword: payload("WRONG_CURRENT_PASSWORD") }) });
@@ -463,9 +451,7 @@ export function mountAuth(app: Express): void {
   onSignedIn(app, "POST /api/auth/add-email", validate(AddEmailSchema), verificationMailLimiter, async (req, res, userId) => {
     const { email, locale } = req.body;
 
-    const existing = await loadUser(res, userId);
-    if (!existing) return;
-    if (existing.email) {
+    if (signedInUser(res).email) {
       res.status(409).json({ ...payload("EMAIL_ALREADY_SET") });
       return;
     }
@@ -561,7 +547,7 @@ export function mountAuth(app: Express): void {
       // a rejection here has no caller left to reach it except this catch.
       void track(
         mintAuthToken(user.id, "password_reset", PASSWORD_RESET_TOKEN_TTL_MS)
-          .then((token) => sendPasswordResetEmail(user.email!, token, user.id, mailLocale(locale)))
+          .then((token) => sendPasswordResetEmail(user.email!, user.username, token, user.id, mailLocale(locale)))
           .catch((err) => logger.error({ err, userId: user.id }, "Failed to mint the reset token"))
       );
     }
@@ -613,8 +599,7 @@ export function mountAuth(app: Express): void {
 
   // Mints the short-lived, single-use ticket the socket handshake accepts in
   // place of a session cookie (native clients do not send cookies on upgrade).
-  onSignedIn(app, "POST /api/auth/socket-ticket", ticketLimiter, async (req, res, userId) => {
-    if (!(await loadUser(res, userId))) return;
+  onSignedIn(app, "POST /api/auth/socket-ticket", ticketLimiter, (req, res, userId) => {
     const { ticket, expiresAt } = mintSocketTicket(userId, req.sessionID);
     res.json({ ticket, expiresAt });
   });
