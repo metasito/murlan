@@ -97,10 +97,15 @@ function build(): AudioContext | null {
 // A browser with no output device rejects these; silence is the whole failure, so it must not read as a crash.
 const quiet = (p: Promise<void>) => void p.catch(() => {});
 
+// Safari's playback session stops the player's own music, so it is taken only once there is something to hear.
+function claimSession(): void {
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (session && BUSES.some((bus) => trims[bus] > 0)) session.type = "playback";
+}
+
 // Safari honours resume() only synchronously inside the gesture, so the context is built here and nowhere else.
 function unlock(): void {
-  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
-  if (session) session.type = "playback";
+  claimSession();
   const c = build();
   if (!c) return;
   if (c.state !== "running") quiet(c.resume());
@@ -231,7 +236,9 @@ function startDeck(c: AudioContext, track: TrackId, buffer: AudioBuffer, startsA
 
 export function setBusTrim(bus: Bus, gain: number): void {
   trims[bus] = gain;
-  if (ctx) nodes[bus].trim.gain.setTargetAtTime(gain, ctx.currentTime, TRIM_TAU_S);
+  if (!ctx) return;
+  claimSession();
+  nodes[bus].trim.gain.setTargetAtTime(gain, ctx.currentTime, TRIM_TAU_S);
 }
 
 export function cut(id: SoundId, fadeMs = 0): void {

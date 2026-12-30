@@ -16,7 +16,7 @@ let decodeCalls = 0;
 let ctxState: string;
 let handlers: Map<string, Handler>;
 
-const node = () => ({ gain: { value: 0 }, connect() {} });
+const node = () => ({ gain: { value: 0, setTargetAtTime() {} }, connect() {} });
 
 class FakeAudioContext {
   state: string;
@@ -152,6 +152,21 @@ describe('the web AudioContext waits for a gesture', () => {
 
     handlers.get('pointerdown')!();
 
+    expect(session.type).toBe('playback');
+  });
+
+  it('leaves the session to the player\'s own music until a volume is above 0', async () => {
+    const session = { type: 'auto' };
+    (globalThis as Record<string, unknown>).navigator = { audioSession: session };
+    const engine = loadEngine();
+    for (const bus of ['sfx', 'sting', 'music'] as const) engine.setBusTrim(bus, 0);
+    void engine.startAudio();
+
+    handlers.get('pointerdown')!();
+    expect(constructed).toBe(1);
+    expect(session.type).toBe('auto');
+
+    engine.setBusTrim('music', 0.5);
     expect(session.type).toBe('playback');
   });
 
