@@ -71,6 +71,7 @@ export const EXTRA_TESTS = [
   "tests/integration/abandonmentRecord.test.ts",
   "tests/integration/accountDeletionMidRound.test.ts",
   "tests/integration/disposeTombstone.test.ts",
+  "tests/integration/friendRecord.test.ts",
   "tests/integration/gameplay.test.ts",
   "tests/integration/intentAcknowledged.test.ts",
   "tests/integration/ladderAndReplay.test.ts",
