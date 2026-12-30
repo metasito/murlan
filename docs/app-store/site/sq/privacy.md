@@ -1,4 +1,4 @@
-<!-- translates docs/PRIVACY.md at a2254e32bb2a -->
+<!-- translates docs/PRIVACY.md at 7b77a6e5dda6 -->
 
 # Murlan — Politika e privatësisë
 
@@ -55,7 +55,7 @@ Nuk shfaqim reklama dhe nuk ofrojmë lojë me para të vërteta, prandaj asgjë 
 
 ## Të dhënat e tua, kontrolli yt
 
-Mund ta fshish llogarinë në çdo kohë te Cilësimet. Fshirja është e përhershme dhe e menjëhershme, pa periudhë rikthimi: llogaria, shokët, ftesat, vendi në çdo dhomë, çdo dhomë ku je hosti bashkë me dorën që luhet aty, historiku i ndeshjeve, statistikat, vlerësimet, arritjet, bllokimet që ke bërë dhe ato kundër teje, raportimet e lojtarëve që ke bërë, raportet e gabimeve dhe të problemeve, token-ët push, kodet e emailit në pritje dhe sesionet fshihen të gjitha me një hap. Numri i llogarisë tënde hiqet edhe nga historiku i lojtarëve të tjerë, ku vendi yt mbetet pa emër, dhe nga çdo raportim që një lojtar tjetër bëri për ty, i cili mban emrin e përdoruesit kundër të cilit u bë derisa të mbushen 90 ditët. Përjashtim bëjnë regjistrat e serverit, në masën e kufizuar të përshkruar më sipër, dhe kopjet e bazës së të dhënave: një llogari e fshirë mbetet në kopjet e bëra para fshirjes derisa secila të fshihet, 14 ditë pasi u bë; kopja më e re ruhet gjithmonë, sado e vjetër të jetë.
+Mund ta fshish llogarinë në çdo kohë te Cilësimet, në aplikacion ose në lojën web, ose të na e kërkosh me email: [si ta fshish llogarinë](https://murlanroyale.com/sq/delete-account/) i tregon hapat. Fshirja është e përhershme dhe e menjëhershme, pa periudhë rikthimi: llogaria, shokët, ftesat, vendi në çdo dhomë, çdo dhomë ku je hosti bashkë me dorën që luhet aty, historiku i ndeshjeve, statistikat, vlerësimet, arritjet, bllokimet që ke bërë dhe ato kundër teje, raportimet e lojtarëve që ke bërë, raportet e gabimeve dhe të problemeve, token-ët push, kodet e emailit në pritje dhe sesionet fshihen të gjitha me një hap. Numri i llogarisë tënde hiqet edhe nga historiku i lojtarëve të tjerë, ku vendi yt mbetet pa emër, dhe nga çdo raportim që një lojtar tjetër bëri për ty, i cili mban emrin e përdoruesit kundër të cilit u bë derisa të mbushen 90 ditët. Përjashtim bëjnë regjistrat e serverit, në masën e kufizuar të përshkruar më sipër, dhe kopjet e bazës së të dhënave: një llogari e fshirë mbetet në kopjet e bëra para fshirjes derisa secila të fshihet, 14 ditë pasi u bë; kopja më e re ruhet gjithmonë, sado e vjetër të jetë.
 
 Një gjë bëhet anonime në vend që të fshihet. Një përsëritje u përket të gjithëve që luajtën atë dorë, prandaj fshirja e sates do t'ua hiqte edhe të tjerëve. Në vend të kësaj, nga përsëritja fshihen id-ja e llogarisë dhe emri yt (të tjerët shohin një vend pa emër), dhe hedhjet mbeten derisa përsëritja të skadojë, 14 ditë pas dorës. Një përsëritje pa asnjë lojtar të mbetur fshihet krejtësisht.
 

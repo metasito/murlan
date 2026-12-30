@@ -1,11 +1,11 @@
 # Murlan Royale — Store Listing and Submission Answers
 
-Text and questionnaire answers for App Store Connect and Google Play Console, version 1.0.0.
+Questionnaire answers for App Store Connect and Google Play Console, version 1.0.0.
 Every feature claim was checked against the code (`app/`, `components/`, `server/`, `lib/`); every
 data answer derives from `docs/PRIVACY.md` and the code it cites. If a claim here and the code
 disagree, the code wins and this file is the bug. The App Store kit, with the order to submit in, is
-[`app-store/README.md`](app-store/README.md): its fields are files there and nowhere else, and
-`npm run store:check` measures them.
+[`app-store/README.md`](app-store/README.md); Google Play's pages are
+[`app-store/play-console.md`](app-store/play-console.md).
 
 Facts the listing may rely on:
 
@@ -35,46 +35,15 @@ the app's own name for it, "dorë" (a round), "ndeshje", "bot-ë", "Kurrizi i le
 "a squadre", "Obiettivi", "Impostazioni", "Classifica". Every block addresses the reader
 informally ("tu", "ti") and with no gendered adjective.
 
-### 1.1 English (en-US / en-GB)
+Every text is a file, measured by `npm run store:check`:
 
-**App Store fields and the full description of both stores:** `docs/app-store/metadata/en-US/`, and `en-GB/`, which differs
-in its keywords only: Albania, Kosovo and North Macedonia are shown that listing.
-
-**Google Play short description** (73 / 80)
-
-```
-The ultimate card game. Drop the bomb, beat your friends, take the crown.
-```
-
-**Google Play release notes, 1.0.0** (142 / 500). App Store Connect takes none for a first version.
-
-```
-Welcome to Murlan Royale. Learn by playing, take on three rival bots offline, or invite your friends to an online table. The crown is waiting.
-```
-
-### 1.2 Italiano (it)
-
-**App Store fields and the full description of both stores:** `docs/app-store/metadata/it/`.
-
-**Google Play short description** (75 / 80)
-
-```
-Il gioco di carte definitivo. Cala la bomba, batti tutti, prendi la corona.
-```
-
-**Google Play release notes, 1.0.0** (149 / 500). App Store Connect takes none for a first version.
-
-```
-Ti diamo il benvenuto in Murlan Royale. Impara giocando, affronta tre bot rivali offline o invita gli amici a un tavolo online. La corona ti aspetta.
-```
-
-### 1.3 Shqip (sq)
-
-For Google Play and the public site. App Store Connect has no Albanian
-([its list](https://developer.apple.com/help/app-store-connect/reference/app-information/app-store-localizations/),
-read 2026-12-29). The texts are the files of `docs/app-store/sq/`: `short_description`, `release_notes` and
-`description` for Google Play; `subtitle` and `promotional_text` for the site; `keywords` for the day Apple
-adds the language. The store name is "Murlan Royale: Beteja Letrash" here; on the phone it stays "Murlan Royale".
+- **App Store fields, and the name and full description of both stores:** `docs/app-store/metadata/<language>/`. `en-GB/` differs
+  in its keywords only: Albania, Kosovo and North Macedonia are shown that listing.
+- **Google Play short descriptions and release notes:** `docs/app-store/play/<language>/`.
+- **Albanian:** `docs/app-store/sq/`. App Store Connect has no Albanian
+  ([its list](https://developer.apple.com/help/app-store-connect/reference/app-information/app-store-localizations/),
+  read 2026-12-29); Google Play does. `name` and `description` are Play's; `subtitle` and `promotional_text` the site's; `keywords`
+  waits for the day Apple adds the language. The store name is "Murlan Royale: Beteja Letrash" here; on the phone it stays "Murlan Royale".
 
 Notes for a native reviewer: "bot-ë", "dorë" and "Xholat" follow the app's own usage
 (`locales/sq.ts`), which addresses the player as "ti" throughout, as this listing does. Have a
@@ -251,9 +220,8 @@ Reasoning for the contentious items:
   behalf; none uses it for its own purposes. Apple does not require a separate "shared with third
   party" declaration for processors, but the privacy policy must name them (it does).
 
-Privacy policy URL: for the App Store, the public site's, in `docs/app-store/metadata/*/privacy_url.txt`; for Google Play,
-`https://$PUBLIC_HOST/privacy`. The server serves
-`docs/PRIVACY.md` there (`server/http/legalPages.ts`), and the terms at `/terms`; the app links
+Privacy policy URL, both stores: the public site's, in `docs/app-store/metadata/*/privacy_url.txt`. The game server serves
+`docs/PRIVACY.md` at `/privacy` too (`server/http/legalPages.ts`), and the terms at `/terms`; the app links
 both from Settings and the sign-up form. The contact address in it is support@murlanroyale.com.
 
 ---
@@ -275,44 +243,43 @@ Overall answers:
 rewrites allowed `https:` origins to `wss:` for the socket (`server/http/cors.ts`); the iOS app
 sets `NSAllowsArbitraryLoads: false` with an exception for `localhost` only (`app.json`); Resend and
 Expo push are HTTPS APIs. The host terminates TLS in front of the server (`trust proxy`). This
-depends on the production host serving HTTPS only, which the code assumes but cannot prove; the
-host is still being chosen (`docs/adr/0006-the-host-is-no-longer-replit.md`, #1107). Confirm HTTPS
-only and HTTP-to-HTTPS redirect on the chosen host before ticking "Yes".
+depends on `game.murlanroyale.com` serving HTTPS only, which the code assumes but cannot prove (`docs/HOSTING.md` § Addresses).
+Confirm HTTPS only and the HTTP-to-HTTPS redirect on the production machine before ticking "Yes".
 
 **Deletion mechanism.** In-app: Settings, "Delete account" (`components/SettingsModal.tsx`, calls
-`DELETE users/me`; confirmation text "All data, friends and games will be permanently deleted.
+`DELETE users/me`; confirmation text "All data, friends and matches will be permanently deleted.
 This action is irreversible."). Deletion is immediate and permanent (`docs/PRIVACY.md` "Your data,
 your control"), behind a per-session rate limit and no password prompt. Exceptions to declare in
 the form's description or the policy: server logs held by the hosting provider; database
 backups until they expire (at most 14 days, the newest always kept); replays are anonymised rather
 than deleted, and the account id is erased from other players' match history; a report another
 player made about the account keeps the username it was made against until its 90 days are up. Because accounts can be created in-app, Google also requires a **web URL for
-requesting deletion** outside the app: `https://$PUBLIC_HOST`, the web build of the same app — sign
-in, then Settings → "Delete account". The privacy policy at `https://$PUBLIC_HOST/privacy` names
-the same path and the contact address, which is also how a suspended player, who cannot sign in, asks for
-deletion.
+requesting deletion** outside the app: <https://murlanroyale.com/delete-account/>, from
+`docs/app-store/site/*/delete-account.md`. It gives the steps in the app and in the web game, and the contact address, which is
+also how a suspended player, who cannot sign in, asks for deletion. No tool deletes an account for such a request: the owner does it by hand.
 
 **Data access.** Settings → "Download my data" (signed in) answers `GET /api/users/me/export`
 (`server/http/exportAccount.ts`) as a JSON file on the web; a phone opens the same file in the
 browser through `POST /api/users/me/export/link`'s single-use, five-minute download link.
 
-**Data types.** All collected data is "Collected", not "Shared"; processing is "Required" for the
-online service, and the app works without any of it for offline play, so mark each as *optional*
-only where the form lets the user opt out of the feature (the push token); account data is required
-for online play. Purposes use Google's wording.
+**Data types.** All collected data is "Collected", not "Shared". Google calls data required when any user cannot opt out of it, so
+only what a player chooses to send is *optional*. "Ephemeral" means held in memory only, so nothing stored in the database is.
+Purposes use Google's wording ([its definitions](https://support.google.com/googleplay/android-developer/answer/10787469), read 2026-12-30).
 
 | Google category | Data type | Collected | Shared | Ephemeral | Required or optional | Purposes |
 |---|---|---|---|---|---|---|
 | Personal info | Email address | Yes | No | No | Required for an account | Account management, App functionality |
 | Personal info | User IDs (username, account id) | Yes | No | No | Required for an account | Account management, App functionality |
-| App activity | App interactions (match history, ratings, achievements, streaks; daily totals of steps taken, with no account id) | Yes | No | No | Required for online play | App functionality, Analytics |
+| Contacts | Contacts (the friends list and blocks. Nothing is read from the phone's address book, but Google's definition names "social graph information like usernames") | Yes | No | No | Required for online play | App functionality |
+| App activity | App interactions (when the account was last online, shown to friends; daily totals of steps taken, with no account id) | Yes | No | No | Required for online play | App functionality, Analytics |
 | App activity | Other user-generated content (bug-report text; a player report's reason and words) | Yes | No | No | Optional | App functionality |
-| App activity | Other actions (friends list, invites, blocks, rooms, round in progress) | Yes | No | Partly (an in-progress round is deleted within 24 hours) | Required for online play | App functionality |
+| App activity | Other actions (gameplay: rooms, invites, the round in progress, match history, replays, ratings, achievements, streaks) | Yes | No | No | Required for online play | App functionality |
 | App info and performance | Crash logs, including the failed-start error text sent with the next update check | Yes | No | No | Required: our own reports once signed in, the update check's without an account | App functionality |
+| App info and performance | Diagnostics (the same reports for errors that are not crashes, such as a message the app could not read) | Yes | No | No | Required: sent once signed in | App functionality |
 | Device or other IDs | Push token (Expo); the random installation id sent with each update check | Yes | No | No | Required: the update check runs without an account. The push token alone is optional | App functionality |
 
 Not collected: Location, Financial info, Health and fitness, Messages (no chat; emoji reactions
-and ready-made phrases are transient table events), Photos and videos, Audio, Files and docs, Calendar, Contacts, Web
+and ready-made phrases are transient table events), Photos and videos, Audio, Files and docs, Calendar, Web
 browsing. Name, Address, Phone number, Race, Political or religious beliefs, Sexual orientation
 and Other personal info are not collected; the username is a handle, declared as User IDs.
 
@@ -321,7 +288,7 @@ and never read back; no separate declaration.
 
 **Sharing with third parties: answer No.** Google's definition exempts transfers to a *service
 provider* that processes data on the developer's behalf, and transfers made for legal reasons or
-with the user's consent for an in-app action. Both vendors are in that exemption and receive the
+with the user's consent for an in-app action. Every one below is in that exemption and receives the
 minimum:
 
 - Expo push service receives the push token and the notification text only, to deliver the friend-
@@ -338,7 +305,7 @@ minimum:
 - Cloudflare carries all traffic, and a separate storage company holds the encrypted backups. Both
   are processors.
 
-State these three in the privacy policy (they are) and keep the form's "shared" column empty. If
+The privacy policy names all of them. Keep the form's "shared" column empty. If
 the owner prefers the most conservative reading, declare Email address and Device ID as shared with
 service providers; the exemption means the answer is "No" either way.
 
@@ -369,14 +336,11 @@ Apple asks about Guideline 1.2, the note under section 2.2 names where each safe
 - A contact phone number for App Review and Play. The email is support@murlanroyale.com.
 - Demo account credentials for App Review (section 5), created on the production server before
   submission, with email confirmed.
-- Screenshots for Google Play: phone, plus a feature graphic (1024 x 500). The App Store's are made by
-  `npm run store:shots`.
-- App icon and Play feature graphic if they differ from `assets/images/icon.png`.
 - Confirmation that the production host serves HTTPS only (Data safety "encrypted in transit").
-- A native Albanian read-through of section 1.3, and a native Italian read of section 1.2.
+- A native read-through of the Albanian and Italian texts of section 1.
 - Who reads player reports on `/admin`, and how soon: Guideline 1.2 expects a report acted on
-  promptly (Apple's wording has been "within 24 hours"), and nothing in the service pages anyone
-  when one arrives.
+  promptly (Apple's wording has been "within 24 hours"). A new report is emailed to the administrators
+  once mail is on (`server/http/reportMail.ts`).
 - Version and build numbers in EAS (`eas.json`) for the first submission.
 
 ## 7. Open items and things not verified from code

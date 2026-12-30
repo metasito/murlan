@@ -1,4 +1,4 @@
-// What App Store Connect refuses or a reader would trip on in docs/app-store/, read from the files.
+// What App Store Connect or Google Play refuses, or a reader would trip on, in docs/app-store/, read from the files.
 // Limits: Apple's "Platform version information" and "Screenshot specifications", read 2026-12-29.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -50,9 +50,36 @@ const PICTURES: Record<string, { w: number; h: number; folder: string; langs: re
 };
 const PICTURES_MAX = 10;
 
+/** Google Play's listings: the App Store language each takes its name and description from, and that of its captions. */
+export const PLAY_LANGS = {
+  "en-US": { texts: "metadata/en-US", captions: "en-US" },
+  "it-IT": { texts: "metadata/it", captions: "it" },
+  sq: { texts: "sq", captions: "sq" },
+} as const;
+/** The kit's own Play pictures: https://support.google.com/googleplay/android-developer/answer/9866151, read 2026-12-30. */
+export const PLAY = {
+  icon: { w: 512, h: 512 },
+  feature: { w: 1024, h: 500 },
+  screenshot: { w: 1920, h: 1080 },
+} as const;
+const PLAY_ICON_MAX_BYTES = 1024 * 1024;
+const PLAY_SHOT_MAX_BYTES = 8 * 1024 * 1024;
+/** Play takes two; a tablet's listing asks for four. */
+const PLAY_SHOTS = { min: 4, max: 8 };
+/** The App Store pictures Play is given, and the sides it takes there. `ratio` is the most a long side may be of the short one. */
+const PLAY_SHARED = {
+  large: { min: 320, max: 3840, ratio: 2.3 },
+  pad: { min: 1080, max: 3840, ratio: 2.3 },
+} as const;
+const PLAY_ALT_MAX = 140;
+const PLAY_TEXTS = { name: 30, short_description: 80, description: 4000, release_notes: 500 } as const;
+
 const PLACEHOLDER = /REPLACE_WITH|\bTODO\b|\bTBD\b|\bFIXME\b|\[OWNER|\{\{|lorem ipsum|example\.(?:com|org)|your-/i;
 /** Guideline 2.3.10: no other mobile platform in an App Store listing. */
 const OTHER_STORES = /\bandroid\b|google play|play store/i;
+
+/** The descriptions are both stores' own, so neither names the other's devices. */
+const APPLE = /\b(?:iphone|ipad|ios)\b|app store/i;
 
 const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
@@ -74,6 +101,66 @@ export function pictureOf(file: Buffer): { w: number; h: number; alpha: boolean 
 export function urlsOf(kit: string): string[] {
   const read = LISTED.flatMap((lang) => URLS.map((field) => path.join(kit, "metadata", lang, `${field}.txt`)));
   return [...new Set(read.filter((f) => existsSync(f)).map((f) => readFileSync(f, "utf8").trim()))];
+}
+
+/** What Google Play's listing would refuse, from play/ and the texts it shares with the App Store. `names` are the pictures'. */
+function playProblems(kit: string, names: readonly string[]): string[] {
+  const found: string[] = [];
+  const picture = (file: string, { w, h }: { w: number; h: number }, max: number, alpha: boolean) => {
+    const at = path.join(kit, file);
+    if (!existsSync(at)) return void found.push(`${file} is missing`);
+    const bytes = readFileSync(at);
+    const read = pictureOf(bytes);
+    if (!read) found.push(`${file} is neither a JPEG nor a PNG`);
+    else if (read.w !== w || read.h !== h) found.push(`${file} is ${read.w} x ${read.h}, not ${w} x ${h}`);
+    else if (read.alpha !== alpha) found.push(`${file} has ${alpha ? "no" : "an"} alpha channel`);
+    if (bytes.length > max) found.push(`${file} is ${bytes.length} bytes, and Google Play takes ${max}`);
+  };
+  const altFile = path.join(kit, "play/alt.json");
+  const alt = existsSync(altFile) ? (JSON.parse(readFileSync(altFile, "utf8")) as Record<string, Record<string, string>>) : {};
+  picture("play/icon.png", PLAY.icon, PLAY_ICON_MAX_BYTES, true);
+  if (names.length < PLAY_SHOTS.min || names.length > PLAY_SHOTS.max) found.push(`${names.length} pictures a language, and Google Play takes ${PLAY_SHOTS.min} to ${PLAY_SHOTS.max}`);
+  for (const [lang, { texts, captions }] of Object.entries(PLAY_LANGS)) {
+    for (const [field, max] of Object.entries(PLAY_TEXTS)) {
+      const file = `${field === "name" || field === "description" ? texts : `play/${lang}`}/${field}.txt`;
+      const at = path.join(kit, file);
+      const value = existsSync(at) ? readFileSync(at, "utf8").trim() : "";
+      const size = [...value].length;
+      const left = PLACEHOLDER.exec(value);
+      const other = APPLE.exec(value);
+      if (size === 0) found.push(`${file} is missing or empty`);
+      if (size > max) found.push(`${file} is ${size} characters, and Google Play takes ${max}`);
+      if (left) found.push(`${file} still holds a placeholder: ${left[0]}`);
+      if (other) found.push(`${file} names another platform: ${other[0]}`);
+    }
+    for (const [size, sides] of Object.entries(PLAY_SHARED)) {
+      const { folder, langs } = PICTURES[size];
+      if (!langs.includes(captions)) continue;
+      for (const name of names) {
+        const file = `screenshots/${captions}/${folder}/${size}-${name}.jpg`;
+        const at = path.join(kit, file);
+        // Missing, not a picture or with alpha: kitProblems says so of the same file.
+        const bytes = existsSync(at) ? readFileSync(at) : null;
+        const read = bytes && pictureOf(bytes);
+        if (!read) continue;
+        const [short, long] = [Math.min(read.w, read.h), Math.max(read.w, read.h)];
+        if (short < sides.min || long > sides.max || long > short * sides.ratio) found.push(`${file} is ${read.w} x ${read.h}, and Google Play takes sides of ${sides.min} to ${sides.max}, the long one at most ${sides.ratio} times the short`);
+        if (bytes.length > PLAY_SHOT_MAX_BYTES) found.push(`${file} is ${bytes.length} bytes, and Google Play takes ${PLAY_SHOT_MAX_BYTES}`);
+      }
+    }
+    picture(`play/${lang}/feature-graphic.jpg`, PLAY.feature, PLAY_SHOT_MAX_BYTES, false);
+    for (const device of ["phone", "tablet"]) {
+      const dir = `play/${lang}/${device}`;
+      for (const name of names) picture(`${dir}/${name}.jpg`, PLAY.screenshot, PLAY_SHOT_MAX_BYTES, false);
+      const there = existsSync(path.join(kit, dir)) ? readdirSync(path.join(kit, dir)) : [];
+      for (const file of there.filter((f) => !names.includes(f.replace(/\.jpg$/, "")))) found.push(`${dir}/${file} has no title in captions.json`);
+    }
+    for (const name of ["feature-graphic", ...names]) {
+      const size = [...(alt[name]?.[lang] ?? "")].length;
+      if (size === 0 || size > PLAY_ALT_MAX) found.push(`play/alt.json describes ${name} in ${lang} with ${size} characters, and Google Play takes 1 to ${PLAY_ALT_MAX}`);
+    }
+  }
+  return found;
 }
 
 export function kitProblems(kit: string): string[] {
@@ -128,7 +215,7 @@ export function kitProblems(kit: string): string[] {
   }
   for (const [file, limit] of Object.entries(SHARED)) measured(file, limit);
   // The Albanian texts and the site's own words are published by store:site, so they are read too.
-  const published = [...["description", "promotional_text", "subtitle"].map((f) => `sq/${f}.txt`), ...["en", "it", "sq"].flatMap((l) => [`site/${l}/support.md`, `site/${l}/home.json`])];
+  const published = [...["promotional_text", "subtitle"].map((f) => `sq/${f}.txt`), ...["en", "it", "sq"].flatMap((l) => [`site/${l}/support.md`, `site/${l}/delete-account.md`, `site/${l}/home.json`])];
   for (const file of published) {
     const at = path.join(kit, file);
     const value = existsSync(at) ? readFileSync(at, "utf8").trim() : "";
@@ -171,5 +258,5 @@ export function kitProblems(kit: string): string[] {
       }
     }
   }
-  return found;
+  return [...found, ...playProblems(kit, names)];
 }
