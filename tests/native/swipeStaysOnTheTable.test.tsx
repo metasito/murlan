@@ -3,7 +3,7 @@
 import { expect, it } from "@jest/globals";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { standRoom, tableScreen } from "@/components/rooms/flightPlan";
+import { onlineScreen, standRoom, tableScreen } from "@/components/rooms/flightPlan";
 import { SCREENS, STILL_SCREENS } from "@/lib/device/orientation";
 
 it("no page goes back on a swipe that starts away from its edge", () => {
@@ -21,4 +21,12 @@ it("holds whether or not the table comes out of a room", () => {
   const gone = standRoom({} as Parameters<typeof standRoom>[0]);
   expect(tableScreen()).toEqual({ gestureEnabled: false, animation: "none" });
   gone();
+});
+
+it.each([["game", false], ["quickmatch", false], ["friends", true], ["index", true]])("with %s inside, the online pages' own screen takes the edge's swipe: %s", (name, takes) => {
+  expect(onlineScreen({ route: { name: "(online)", state: { index: 0, routes: [{ name }] } } as never }).gestureEnabled).toBe(takes);
+});
+
+it("the root asks for it", () => {
+  expect(readFileSync(path.join(__dirname, "../..", "app/_layout.tsx"), "utf8")).toContain('<Stack.Screen name="(online)" options={onlineScreen} />');
 });

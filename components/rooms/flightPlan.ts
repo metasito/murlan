@@ -1,6 +1,7 @@
 // What the camera carries between home and the room it flies into: each is its own route, so what was
 // set in the one is handed to the other through here, once.
 import { Platform } from "react-native";
+import { getFocusedRouteNameFromRoute } from "expo-router/react-navigation";
 import { CAMERA_MS } from "@/components/parts/camera";
 import { bringToTable, type PortraitPlace } from "@/components/table/arrivalModel";
 import type { Box } from "@/components/homeCardField";
@@ -135,6 +136,12 @@ export const flownScreen = () => (flown ? HANDED_OVER : {});
 
 /** A table's screen: a finger sliding along the hand is never the system's way back, which is the table's own key. */
 export const tableScreen = () => ({ gestureEnabled: false, ...(comesFromRoom() ? ({ animation: "none" } as const) : {}) });
+
+/** The online pages' own screen. Where the page inside refuses the swipe, this one is asked next, and home lies under it. */
+export const onlineScreen = ({ route }: { route: Parameters<typeof getFocusedRouteNameFromRoute>[0] }) => ({
+  ...flownScreen(),
+  gestureEnabled: !["game", "quickmatch"].includes(getFocusedRouteNameFromRoute(route) ?? ""),
+});
 
 /** Home, for as long as it lies under the room it flew into, puts the same room up and calls `ready` once it stands there. */
 export function awaitReturn(put: typeof home): () => void {

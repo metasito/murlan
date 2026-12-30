@@ -22,7 +22,7 @@ import { installGlobalErrorHandlers, setCurrentScreen } from "@/lib/errorReporti
 import { backgroundMusic, startFeedback } from "@/lib/device/feedback";
 import { startServiceWorker } from "@/lib/device/serviceWorker";
 import type { TrackId } from "@/lib/device/musicTracks";
-import { flownScreen, tableScreen } from "@/components/rooms/flightPlan";
+import { flownScreen, onlineScreen, tableScreen } from "@/components/rooms/flightPlan";
 import { UpdateRequired } from "@/components/UpdateRequired";
 import { DIAGNOSTICS } from "@/lib/diagnostics";
 import { captureEnabled } from "@/lib/captureRoute";
@@ -85,7 +85,7 @@ export function RootLayoutNav() {
         <Stack.Screen name="auth" />
         <Stack.Screen name="profile" />
         <Stack.Screen name="settings" />
-        <Stack.Screen name="(online)" options={flownScreen} />
+        <Stack.Screen name="(online)" options={onlineScreen} />
         <Stack.Screen name="join/[code]" />
         <Stack.Screen name="game" options={tableScreen} />
         {/* The iOS capture harness (app/capture.tsx). Registered only in a
