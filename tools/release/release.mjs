@@ -20,12 +20,13 @@
 // Settings: the environment, else ~/.murlan-deploy.env: COOLIFY_URL, COOLIFY_TOKEN, PUBLIC_URL,
 // and MURLAN_SSH (user@host), without which the database is not looked at. METRICS_TOKEN is read
 // over SSH when unset. The app's own secrets stay in Coolify.
-import { execFileSync, execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
+import { runBin } from "../../scripts/lib/proc.mjs";
 
 const REPO = "metasito/murlan";
 const IMAGE = `ghcr.io/${REPO}`;
@@ -75,9 +76,9 @@ const warn = (message) => {
 };
 const run = (command, args, options = {}) => execFileSync(command, args, { encoding: "utf8", cwd: root, ...options }).trim();
 /** For the released commit's own code and its dependencies' install scripts: none of them needs a secret. */
-const shell = (command, cwd, env) => {
+const child = (file, args, cwd, env) => {
   const { COOLIFY_TOKEN, METRICS_TOKEN, GH_TOKEN, ...rest } = process.env;
-  execSync(command, { cwd, stdio: "inherit", env: { ...rest, ...env } });
+  runBin(file, args, { cwd, stdio: "inherit", env: { ...rest, ...env } });
 };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -248,13 +249,10 @@ let tree;
 /** The released commit's own files, installed: a rollback is not tested with a newer protocol. */
 function checkout(revision) {
   if (tree) return tree;
-  if (run("git", ["rev-parse", "HEAD"]) === revision && !run("git", ["status", "--porcelain"]) && existsSync(path.join(root, "node_modules"))) {
-    return (tree = root);
-  }
   scratch = mkdtempSync(path.join(tmpdir(), "murlan-release-"));
   tree = path.join(scratch, "tree");
   run("git", ["worktree", "add", "--detach", tree, revision]);
-  shell("npm ci", tree);
+  child("npm", ["ci"], tree);
   return tree;
 }
 
@@ -301,7 +299,7 @@ async function game(revision) {
     } catch {
       fail("Docker is not running, and the side-by-side step needs it (or pass --skip-side-by-side)");
     }
-    shell("node tools/release/two-version.ts", cwd, { LIVE_IMAGE: live.ref, CANDIDATE_IMAGE: `${IMAGE}@${next.digest}` });
+    child(process.execPath, ["tools/release/two-version.ts"], cwd, { LIVE_IMAGE: live.ref, CANDIDATE_IMAGE: `${IMAGE}@${next.digest}` });
   }
   let recreated = false;
   try {
@@ -311,7 +309,7 @@ async function game(revision) {
     }
     await deploy(app.uuid);
     await verify(app.uuid, revision);
-    shell(`node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tools/release/match.ts "${setting("PUBLIC_URL")}"`, cwd);
+    child(process.execPath, ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "tools/release/match.ts", setting("PUBLIC_URL")], cwd);
   } catch (error) {
     console.error(`release failed: ${error.message} ${error.cause?.message ?? ""}`);
     if (lookup("MURLAN_SSH")) {
@@ -407,8 +405,8 @@ function site(revision) {
   const cwd = checkout(revision);
   const out = path.join(mkdtempSync(path.join(tmpdir(), "murlan-site-")), "site");
   run("gh", ["repo", "clone", SITE_REPO, out]);
-  shell("npx playwright install chromium", cwd);
-  shell(`npm run store:site -- "${out}"`, cwd);
+  child("npx", ["playwright", "install", "chromium"], cwd);
+  child("npm", ["run", "store:site", "--", out], cwd);
   if (!run("git", ["-C", out, "status", "--porcelain"])) return say("site: unchanged");
   run("git", ["-C", out, "add", "-A"]);
   run("git", ["-C", out, "commit", "-m", `Site from ${revision}`]);
@@ -461,7 +459,7 @@ if (isInvokedDirectly(process.argv[1], import.meta.url)) {
   } finally {
     if (warnings.length > 0) console.log(`\n${warnings.length} warning(s):\n${warnings.map((w) => `! ${w}`).join("\n")}`);
     else if (!process.exitCode) console.log("\nno warnings");
-    if (scratch && tree) {
+    if (tree) {
       try {
         run("git", ["worktree", "remove", "--force", tree]);
       } catch {
