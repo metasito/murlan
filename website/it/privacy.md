@@ -1,4 +1,4 @@
-<!-- translates legal/PRIVACY.md at 70aee42c454b -->
+<!-- translates legal/PRIVACY.md at b355be0e5724 -->
 
 # Murlan — Informativa sulla privacy
 
@@ -50,6 +50,7 @@ Altre righe dello stesso log nominano invece un account: ogni messaggio di gioco
 - **Resend** consegna le nostre email di verifica e di reimpostazione della password. Il tuo indirizzo e il contenuto di quel messaggio passano da Resend per poter essere inviati. Consegna anche l'email che avvisa i nostri amministratori che c'è una segnalazione da leggere, senza nominare nessuno. Resend non riceve altro su di te.
 - **Expo** consegna le notifiche push. Il tuo token push e il testo della notifica passano dal servizio push di Expo, che li affida al servizio push di Apple su iPhone o a Firebase Cloud Messaging di Google su Android per raggiungere il tuo dispositivo. Nessuno di loro riceve indirizzo email, password o dati di gioco. Expo consegna anche gli aggiornamenti dell'app e riceve quanto elencato sopra in Aggiornamenti dell'app. Svolge entrambi i compiti per conto nostro, come descrive [la sua informativa sulla privacy](https://expo.dev/privacy).
 - **Il servizio push del tuo browser** (Google, Mozilla, Apple o Microsoft, secondo il browser che usi) consegna le notifiche al gioco web. Riceve ognuna cifrata, quindi non può leggerla, e vede quando ne viene inviata una e a quale iscrizione.
+- **Game Center di Apple**, su un iPhone o iPad che vi ha effettuato l'accesso, riceve il tuo punteggio quando non è più provvisorio e gli obiettivi che hai sbloccato, e li mostra con il tuo nome di Game Center secondo le impostazioni che hai scelto lì. Non riceve altro da noi, e la tua identità di Game Center non arriva mai al nostro server. Su quel dispositivo li manda solo il primo account Murlan che ha avuto qualcosa da mandare, e l'app lo ricorda lì. Apple conserva ciò che è stato mandato secondo la propria informativa: eliminare il tuo account Murlan non lo cancella.
 - **Cloudflare** trasporta, per conto nostro, il traffico tra te e il nostro server. Vede il tuo indirizzo IP e tutto ciò che passa, compresa la password quando accedi.
 - **Una società di archiviazione nell'UE**, diversa dal nostro fornitore di hosting, conserva copie cifrate delle copie di sicurezza del database. Non ha la chiave per leggerle.
 - **Il nostro fornitore di hosting** fa funzionare il server e conserva il database e i log descritti sopra.

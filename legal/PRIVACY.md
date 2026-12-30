@@ -164,6 +164,12 @@ on the web, the app does not ask.
 - **Your browser's push service** (Google, Mozilla, Apple or Microsoft, by the browser you use)
   delivers notifications to the web game. It receives each one encrypted, so it cannot read it, and
   sees when one is sent and to which subscription.
+- **Apple's Game Center**, on an iPhone or iPad signed in to it, receives your rating once it is no
+  longer provisional and the achievements you have unlocked, and shows them under your Game Center
+  name as your settings there allow. It receives nothing else from us, and your Game Center identity
+  never reaches our server. Only the first Murlan account that had something to send does so on that
+  device, which the app remembers there. Apple keeps what was sent under its own privacy policy:
+  deleting your Murlan account does not remove it.
 - **Cloudflare** carries the traffic between you and our server, for us. It sees your IP address and
   everything that passes through, including your password when you sign in.
 - **A storage company in the EU**, separate from our hosting provider, keeps encrypted copies of our

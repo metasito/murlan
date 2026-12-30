@@ -18,13 +18,16 @@
       "appleTeamId": "G8M8Q6XC82",
       "associatedDomains": ["applinks:game.murlanroyale.com"],
       "entitlements": {
-        "com.apple.developer.declared-age-range": true
+        "com.apple.developer.declared-age-range": true,
+        "com.apple.developer.game-center": true
       },
       "config": {
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true,
+        "GCSupportsGameMode": true,
+        "LSSupportsGameMode": true,
         "UIStatusBarHidden": true,
         "UIViewControllerBasedStatusBarAppearance": false,
         "NSAppTransportSecurity": {

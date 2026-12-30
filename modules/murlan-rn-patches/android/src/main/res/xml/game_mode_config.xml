@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Battery is kept by FrameRate in MurlanRNPatchesPackage.kt. Performance is left out: the app never holds back (docs/adr/0042). -->
+<game-mode-config
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:supportsBatteryGameMode="true"
+    android:allowGameDownscaling="false" />
