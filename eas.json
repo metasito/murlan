@@ -45,6 +45,12 @@
         "serviceAccountKeyPath": "./google-service-account.json",
         "track": "internal"
       }
+    },
+    "closed": {
+      "extends": "production",
+      "android": {
+        "track": "alpha"
+      }
     }
   }
 }
