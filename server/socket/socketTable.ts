@@ -174,6 +174,43 @@ export async function emitRoomStateTo(
   rt.out.user(userId).emit("room:state", payload);
 }
 
+/** The table as it stands, to one account arriving at it, seated or watching. */
+export function showTable(rt: TableRuntime, userId: string, game: OnlineGameState): void {
+  sendGameStateTo(rt, userId, game, { asked: true });
+  // The client reads this as the framing of a round that has just begun and
+  // zeroes the match verdict along with it, so it is only right while one is
+  // running — at the results screen `game:round_over` owns that.
+  if (!game.gameState.roundOver) {
+    emitMatchState(rt.out.user(userId), game);
+  } else {
+    // An arrival at the results screen: everyone still in the room got
+    // `game:round_over` when the round ended, but this socket was not one of them.
+    // Re-sent to this account only, so a client that never left is not told
+    // its own round twice.
+    const over = roundOverToResend(game);
+    if (over) rt.out.user(userId).emit("game:round_over", over);
+    // Even without one: a restart restores no votes, and the client keeps its
+    // tally across a finished table re-sent.
+    emitVoteState(rt.out.user(userId), game);
+  }
+  const achievementIds = game.unlocked?.[userId];
+  if (achievementIds) rt.out.user(userId).emit("game:achievements_unlocked", { achievementIds });
+  emitEndMatchVoteState(rt.out.user(userId), game);
+  for (const other of Object.values(game.playerMap)) {
+    const deadline = timerDeadline("disconnect", seatKey(game.roomId, other));
+    if (other === userId || deadline === undefined) continue;
+    const otherSeat = seatOfUser(game.playerMap, other);
+    const otherName = seatName(game, otherSeat);
+    const seconds = Math.max(1, Math.ceil((deadline - now()) / 1000));
+    rt.out.user(userId).emit("game:player_disconnected", {
+      userId: other,
+      username: otherName,
+      seatIndex: otherSeat,
+      ...payload("PLAYER_DISCONNECTED_GRACE", { username: otherName, seconds }),
+    });
+  }
+}
+
 /**
  * Tells a player, and their table, that they are back.
  *
@@ -199,39 +236,7 @@ export async function announceRejoin(
   await emitRoomStateTo(rt, userId, roomId, game).catch((err: unknown) =>
     logger.warn({ err, roomId, userId }, "emitRoomStateTo failed")
   );
-  sendGameStateTo(rt, userId, game, { asked: true });
-  // The client reads this as the framing of a round that has just begun and
-  // zeroes the match verdict along with it, so it is only right while one is
-  // running — at the results screen `game:round_over` owns that.
-  if (!game.gameState.roundOver) {
-    emitMatchState(rt.out.user(userId), game);
-  } else {
-    // A rejoin at the results screen: everyone still in the room got
-    // `game:round_over` when the round ended, but this socket was not one of them.
-    // Re-sent to this account only, so a client that never left is not told
-    // its own round twice.
-    const over = roundOverToResend(game);
-    if (over) rt.out.user(userId).emit("game:round_over", over);
-    // Even without one: a restart restores no votes, and the client keeps its
-    // tally across a finished table re-sent.
-    emitVoteState(rt.out.user(userId), game);
-  }
-  const achievementIds = game.unlocked?.[userId];
-  if (achievementIds) rt.out.user(userId).emit("game:achievements_unlocked", { achievementIds });
-  emitEndMatchVoteState(rt.out.user(userId), game);
-  for (const other of Object.values(game.playerMap)) {
-    const deadline = timerDeadline("disconnect", seatKey(roomId, other));
-    if (other === userId || deadline === undefined) continue;
-    const otherSeat = seatOfUser(game.playerMap, other);
-    const otherName = seatName(game, otherSeat);
-    const seconds = Math.max(1, Math.ceil((deadline - now()) / 1000));
-    rt.out.user(userId).emit("game:player_disconnected", {
-      userId: other,
-      username: otherName,
-      seatIndex: otherSeat,
-      ...payload("PLAYER_DISCONNECTED_GRACE", { username: otherName, seconds }),
-    });
-  }
+  showTable(rt, userId, game);
   if (returned) {
     rt.out.room(roomId).emit("game:player_reconnected", {
       userId,

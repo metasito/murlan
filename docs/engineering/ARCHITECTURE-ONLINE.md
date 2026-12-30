@@ -162,7 +162,11 @@ pill names the format alone.
   outstanding one's place (`asked`, `server/socket/delivery.ts`). The room screen a returning player crosses
   meanwhile says they are being taken to the table, for any room that is no longer `waiting`.
 - A watcher holds no seat and no grace: their socket closing ends the watch, so the client repeats
-  `room:spectate` on the next connect and goes back to the lobby when that is refused.
+  `room:spectate` on the next connect and goes back to the lobby when that is refused. The watched room's
+  code is kept beside the seat's handles (`lib/tableHandles.ts`), so a page loaded again watches it again,
+  without a word if the match is gone. A match is watched from its deal to its end, between rounds
+  included: a watcher arriving is shown the table as a returning player is (`showTable`,
+  `server/socket/socketTable.ts`), without the room, a hand or a vote.
 - If the grace period expires, `vacateSeat()` runs: the seat's player row is removed, the
   seat's `type` flips to `"bot"` so the engine's own bot plays it, and the room is told via
   `game:seat_bot_takeover` — **not** `game:player_left`, which is reserved for genuine
