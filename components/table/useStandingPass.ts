@@ -3,7 +3,7 @@ import { uiFeedback } from "@/lib/device/feedback";
 import type { LastMove } from "@/lib/game/gameEngine";
 import { turnOf } from "@/lib/game/moves";
 import { standingPassMs } from "@/lib/game/turnSchedule";
-import { mayStand, standAt, standingAfter, type StandingPass } from "@/lib/table/standingPass";
+import { mayStand, standAt, standingAfter, trickSeen, type StandingPass, type TrickSeen } from "@/lib/table/standingPass";
 import type { ViewedGameState } from "@/shared/protocol";
 import { useCountdown } from "./countdown";
 import type { SelectionStore } from "./selection";
@@ -12,8 +12,10 @@ import type { SelectionStore } from "./selection";
 const SAME_PRESS_MS = 400;
 
 /** The viewer's pass for the rest of the trick: `press` arms and lifts it, and each turn it meets is passed once, a beat after it came or at a press. */
-export function useStandingPass({ table, seat, held, selection, onPass }: {
+export function useStandingPass({ table, trickId, seat, held, selection, onPass }: {
   table: ViewedGameState;
+  /** The trick, from a table that can receive more states than are drawn; one that draws each is followed here. */
+  trickId?: number;
   /** Null while nobody here may act for the seat. */
   seat: number | null;
   /** The table that keeps the clock is holding it, and the pass waits with it. */
@@ -21,8 +23,12 @@ export function useStandingPass({ table, seat, held, selection, onPass }: {
   selection: SelectionStore;
   onPass: (turn?: LastMove) => void | boolean | Promise<boolean>;
 }): { armed: boolean; offered: boolean; press: () => boolean; onHandTouch: () => false; onCardHeld: (() => void) | undefined } {
+  const [seen, setSeen] = useState<TrickSeen | null>(null);
+  const drawn = trickSeen(seen, table);
+  if (drawn !== seen) setSeen(drawn);
+  const trick = trickId ?? drawn.id;
   const [stood, setStanding] = useState<StandingPass | null>(null);
-  const standing = standingAfter(stood, table, seat);
+  const standing = standingAfter(stood, table, seat, trick);
   if (standing !== stood) setStanding(standing);
   const armed = standing !== null;
   const onMove = table.currentTurnIndex === seat;
@@ -84,9 +90,9 @@ export function useStandingPass({ table, seat, held, selection, onPass }: {
     uiFeedback("light");
     answered.current = null;
     selection.set({ ...selection.get(), ids: [] });
-    setStanding(armed ? null : standAt(table, seat));
+    setStanding(armed ? null : standAt(table, seat, trick));
     return true;
-  }, [armed, offered, onMove, answer, selection, table, seat]);
+  }, [armed, offered, onMove, answer, selection, table, seat, trick]);
 
   /** A hand reached for on its own turn means to play: a drag never goes through the selection. */
   const onHandTouch = () => {

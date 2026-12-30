@@ -1,8 +1,16 @@
 import type { GameState } from "../game/gameEngine.ts";
 
-/** A pass that stands until the trick ends: whose it is, and the last move it has seen. */
+/** The trick a device has followed without a gap, by a number of its own, up to the move `seq` of its `round`. */
+export interface TrickSeen {
+  readonly id: number;
+  readonly seq: number;
+  readonly round: string;
+}
+
+/** A pass that stands until the trick ends: whose it is, which trick, and the last move it has met. */
 export interface StandingPass {
   readonly seat: number;
+  readonly trick: number;
   readonly seq: number;
 }
 
@@ -16,14 +24,22 @@ export function mayStand(table: Table, seat: number | null): seat is number {
   return player !== undefined && player.finishPosition === undefined;
 }
 
-export function standAt(table: Table, seat: number | null): StandingPass | null {
-  return mayStand(table, seat) ? { seat, seq: table.lastMove.seq } : null;
+/** The trick after `table`, to be asked of every state received and not only of those drawn. A move that went by unseen may have closed the trick and opened another, so a gap starts a new one. */
+export function trickSeen(prev: TrickSeen | null, table: Pick<Table, "lastPlayedCombination" | "lastMove">, round = ""): TrickSeen {
+  const { seq } = table.lastMove;
+  const since = prev?.round === round ? seq - prev.seq : NaN;
+  if (prev !== null && since === 0) return prev;
+  const goesOn = since === 1 && table.lastPlayedCombination !== null;
+  return { id: (prev?.id ?? 0) + (goesOn ? 0 : 1), seq, round };
 }
 
-/** What is left of `standing` once the table is at `table`. A move it did not see may have closed the trick and opened another, so a gap ends it. */
-export function standingAfter(standing: StandingPass | null, table: Table, seat: number | null): StandingPass | null {
-  if (standing === null || standing.seat !== seat) return null;
-  const since = table.lastMove.seq - standing.seq;
-  if (since === 0 && mayStand(table, seat)) return standing;
-  return since === 1 ? standAt(table, seat) : null;
+export function standAt(table: Table, seat: number | null, trick: number): StandingPass | null {
+  return mayStand(table, seat) ? { seat, trick, seq: table.lastMove.seq } : null;
+}
+
+/** What is left of `standing` once the table is at `table`, in the `trick` its device follows. */
+export function standingAfter(standing: StandingPass | null, table: Table, seat: number | null, trick: number): StandingPass | null {
+  if (standing === null || standing.seat !== seat || standing.trick !== trick) return null;
+  const now = standAt(table, seat, trick);
+  return now?.seq === standing.seq ? standing : now;
 }

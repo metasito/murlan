@@ -25,7 +25,10 @@ import { servePrecompressed } from "./http/precompressed.ts";
 import { workerScript } from "./http/serviceWorker.ts";
 import { testOnlyEnv } from "./http/testOnlyEnv.ts";
 import { registerAppLinks } from "./http/appLinks.ts";
-import { registerLegalPages } from "./http/legalPages.ts";
+import { acceptedLocale, registerLegalPages } from "./http/legalPages.ts";
+import { escapeHtml } from "./http/escapeHtml.ts";
+import { joinCode } from "../lib/deepLink.ts";
+import { translate, type Locale } from "../shared/i18n.ts";
 import { createHash } from "node:crypto";
 import * as fs from "fs";
 import * as path from "path";
@@ -145,13 +148,20 @@ function setDistCacheControl(res: Response, filePath: string) {
 const KEEP_ALIVE_MS = 75_000;
 
 /**
- * The built page, with the share card's address made absolute: a crawler does not resolve
- * `og:image` against the page. Left relative where no public host is configured.
+ * The built page, with the share card's address and its own made absolute: a crawler does not
+ * resolve them against the page. Left relative where no public host is configured.
  */
 function shellHtml(webIndexPath: string): string {
   const html = fs.readFileSync(webIndexPath, "utf-8");
   const origin = publicOrigin();
-  return origin ? html.replaceAll('content="/share-card.png"', `content="${origin}/share-card.png"`) : html;
+  return origin ? html.replace(/(<meta property="og:(?:image|url)" content=")(?=\/)/g, `$1${origin}`) : html;
+}
+
+/** The page a link to a room is previewed from. Nothing is looked up: any well-formed `code` reads the same. */
+function joinShell(shell: string, code: string, locale: Locale): string {
+  return shell
+    .replace(/(<meta property="og:title" content=")[^"]*/, `$1${escapeHtml(translate(locale, "room.previewTitle", { code }))}`)
+    .replace(/(<meta property="og:url" content="[^"]*)/, `$1join/${code}`);
 }
 
 function configureWebBuild(app: express.Application) {
@@ -159,6 +169,11 @@ function configureWebBuild(app: express.Application) {
   const webIndexPath = path.join(distPath, "index.html");
   const hasWebBuild = fs.existsSync(webIndexPath);
 
+  // A search lands on the public site, never here. robots.txt still lets a crawler in: it must read this to obey it.
+  app.use(function keepOutOfSearch(_req: Request, res: Response, next: NextFunction) {
+    res.set("X-Robots-Tag", "noindex");
+    next();
+  });
   registerAppLinks(app);
   registerLegalPages(app, LEGAL);
 
@@ -186,7 +201,13 @@ function configureWebBuild(app: express.Application) {
     // dist/ is a mix, so the header is decided per file rather than per mount:
     // most of it is content-hashed, and the files whose URL is a fixed name are not.
     const shell = shellHtml(webIndexPath);
-    const sendShell = (res: Response) => res.set("Cache-Control", "no-cache").type("html").send(shell);
+    const sendShell = (res: Response, page = shell) => res.set("Cache-Control", "no-cache").type("html").send(page);
+    app.get("/join/:code", (req: Request, res: Response, next: NextFunction) => {
+      const code = joinCode(req.params.code);
+      if (!code) return next();
+      res.vary("Accept-Language");
+      sendShell(res, joinShell(shell, code, acceptedLocale(req)));
+    });
     app.get("/index.html", (_req: Request, res: Response) => void sendShell(res));
     const worker = workerScript(distPath, shell);
     if (worker !== null)

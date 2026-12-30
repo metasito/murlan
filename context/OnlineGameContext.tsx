@@ -54,6 +54,7 @@ import {
 import { useExchangeAnnouncement } from "@/context/useExchangeAnnouncement";
 import type { BotPersonalityId } from "@/lib/game/botPersonalities";
 import { markStale, stale } from "@/lib/queries";
+import { trickSeen, type TrickSeen } from "@/lib/table/standingPass";
 import { useOwnLink } from "@/lib/useOwnLink";
 import { gameErrorText } from "@/components/table/spokenLabels";
 import { linkPill, type LinkPill, type OwnLink } from "@/lib/ownLink";
@@ -156,6 +157,8 @@ interface OnlineGameContextValue {
   disconnectedSeats: Record<number, { seconds: number; resetKey: string }>;
   /** How many times the server has passed the viewer's turn for them. */
   autoPassed: number;
+  /** The trick on the table, told from the next by every state received: one that overtakes another is never drawn after it. */
+  trickId: number;
   /** The table handed the viewer's own seat to a bot while they were still here; only `reclaimSeat` takes it back. */
   leftTable: SeatLoss | null;
   /** Asks for that seat back through the one rejoin path; a press while one is in flight sends nothing. */
@@ -289,6 +292,7 @@ type TableSlice = Pick<
   | "sendPhrase"
   | "disconnectedSeats"
   | "autoPassed"
+  | "trickId"
   | "leftTable"
   | "reclaimSeat"
 >;
@@ -371,6 +375,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     Record<number, { seconds: number; resetKey: string }>
   >({});
   const [autoPassed, setAutoPassed] = useState(0);
+  const [trickId, setTrickId] = useState(0);
+  const trickRef = useRef<TrickSeen | null>(null);
   const [cumulativeScores, setCumulativeScores] = useState<Record<string, number>>({});
   const [placementPoints, setPlacementPoints] = useState<Record<string, number>>({});
   const [placementPointsCurrent, setPlacementPointsCurrent] = useState(false);
@@ -719,6 +725,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       const sameResults = state.roundOver && prev?.roundOver === true;
       gameStateRef.current = state;
       setGameState(state);
+      trickRef.current = trickSeen(trickRef.current, state, `${state.roomId}|${state.dealtAt}`);
+      setTrickId(trickRef.current.id);
       if (!sameResults) setRematchVoteState(null);
       if (!state.roundOver) setPlacementPointsCurrent(false);
       // A connection lost at one result can come back at the next, with no live state between.
@@ -1272,8 +1280,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
   );
 
   const tableValue = useMemo(
-    () => ({ gameState, mySeatIndex, playCards, pass, sendReaction, sendPhrase, disconnectedSeats, autoPassed, leftTable, reclaimSeat }),
-    [gameState, mySeatIndex, playCards, pass, sendReaction, sendPhrase, disconnectedSeats, autoPassed, leftTable, reclaimSeat]
+    () => ({ gameState, mySeatIndex, playCards, pass, sendReaction, sendPhrase, disconnectedSeats, autoPassed, trickId, leftTable, reclaimSeat }),
+    [gameState, mySeatIndex, playCards, pass, sendReaction, sendPhrase, disconnectedSeats, autoPassed, trickId, leftTable, reclaimSeat]
   );
 
   const turnClockValue = useMemo(

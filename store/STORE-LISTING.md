@@ -345,7 +345,7 @@ demo account, the contact name, phone and email go in App Store Connect's own fi
 repository is public.
 
 Check before sending: the push permission claim reflects that
-`registerForPush` is called from `components/screens/FriendsScreen.tsx` and `components/SettingsModal.tsx` only. If
+`registerForPush` is called from `components/screens/FriendsScreen.tsx` and `components/LanguageTrack.tsx` only, and at the table without asking. If
 Apple asks about Guideline 1.2, the note under section 2.2 names where each safeguard lives.
 
 ---

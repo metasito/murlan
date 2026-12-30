@@ -1,13 +1,15 @@
 // tests/native/offlineMenuPause.test.tsx — offline, the table's menu holds the turn clock
 // (docs/product/GAME-RULES.md § Decisions, "The turn clock"): a follow does not run out behind the open
-// sheet, and resumes with the time it had when the sheet closes; a bot on move resumes its think the same way, and the menu's "Quit?" holds both until it is answered.
+// sheet or while the app is out of sight, and resumes with the time it had when the sheet closes; a bot on move resumes its think the same way, and the menu's "Quit?" holds both until it is answered.
 import { describe, it, expect, jest, afterEach } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { buildCombination, type Card, type GameState } from '@/lib/game/gameEngine';
 import { useGameTable } from '@/context/GameContext';
 import { aThreePlayed, state } from '../support/game';
+import { moveApp } from './helpers/appState';
 import { offlineSave, renderAppHook } from './harness/renderApp';
 
 jest.mock('expo-router', () => ({
@@ -141,6 +143,48 @@ describe('the offline menu', () => {
     await wait(BOT_THINK_MS - SPENT - 100);
     expect(view.result.current.gameState?.lastMove?.seq).toBe(2);
     await wait(200);
+    expect(view.result.current.gameState?.lastMove?.seq).toBe(3);
+
+    await view.unmount();
+  });
+});
+
+describe('an offline table the player has left for another app or tab', () => {
+  const was = AppState.currentState;
+  afterEach(() => {
+    AppState.currentState = was;
+    jest.useRealTimers();
+  });
+
+  it.each(['background', 'inactive'] as const)('holds the turn clock while the app is %s, and gives back the time that was left', async (away) => {
+    jest.useFakeTimers();
+    const view = await mount();
+    const SPENT = 5;
+    await wait(SPENT * 1000 + 100);
+
+    await moveApp(away);
+    await wait(HUMAN_TURN_SECONDS * 1000 * 2);
+    expect(view.result.current.gameState?.lastMove).toMatchObject({ seq: 1, kind: 'play' });
+
+    await moveApp('active');
+    await wait(100);
+    expect(secondsShown(HUMAN_TURN_SECONDS - SPENT)).toBeTruthy();
+    await wait((HUMAN_TURN_SECONDS - SPENT) * 1000);
+    expect(view.result.current.gameState?.lastMove).toMatchObject({ seq: 2, kind: 'pass', seat: 0 });
+
+    await view.unmount();
+  });
+
+  it('holds a bot on move as well, which thinks on at the return', async () => {
+    jest.useFakeTimers();
+    const view = await mount();
+    await act(async () => void view.result.current.passTurn());
+    await moveApp('background');
+    await wait(BOT_THINK_MS * 3);
+    expect(view.result.current.gameState?.lastMove?.seq).toBe(2);
+
+    await moveApp('active');
+    await wait(BOT_THINK_MS + 100);
     expect(view.result.current.gameState?.lastMove?.seq).toBe(3);
 
     await view.unmount();

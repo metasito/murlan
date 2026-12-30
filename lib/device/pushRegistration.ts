@@ -50,7 +50,7 @@ function projectId(): string | undefined {
  * permission is only requested when the OS says it has not been decided, and
  * re-registering an unchanged token is one idempotent upsert.
  */
-export async function registerForPush(): Promise<void> {
+export async function registerForPush({ ask = true }: { ask?: boolean } = {}): Promise<void> {
   if (!supported()) return;
 
   const id = projectId();
@@ -63,7 +63,7 @@ export async function registerForPush(): Promise<void> {
 
     // canAskAgain is false once the player has said no. Asking anyway is a
     // no-op on iOS and a second dialog nobody wants on Android.
-    if (!granted && existing.canAskAgain) {
+    if (ask && !granted && existing.canAskAgain) {
       granted = (await Notifications.requestPermissionsAsync()).granted;
     }
     if (!granted) return;

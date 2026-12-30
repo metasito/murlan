@@ -44,7 +44,7 @@ export function usePlaySubmit({ facts, onPlay, onRefuse, rejectPlay }: PlayActio
     (cardIds: readonly string[]): boolean => {
       const staged = read(cardIds);
       if (!staged.playable) {
-        refuse(reasonOf(staged), needOf(staged) ?? t(staged.cards.length > 0 ? "gameTable.need.other" : "gameTable.need.choose"));
+        refuse(reasonOf(staged), needOf(staged) ?? t("gameTable.need.choose"));
         return false;
       }
       // Haptic only: the landing sounds when the card reaches the pile.

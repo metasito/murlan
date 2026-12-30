@@ -91,6 +91,7 @@ export const GiocaControl = memo(function GiocaControl({
   lit,
   rejectX,
   refused,
+  saidOnCloth,
   onPress,
   clock,
   size,
@@ -105,6 +106,8 @@ export const GiocaControl = memo(function GiocaControl({
   rejectX: SharedValue<number>;
   /** What the last refused press asked for, while it stands and the same cards are chosen. */
   refused: Refused | null;
+  /** The cloth is saying why a move was refused, so the key does not ask as well. */
+  saidOnCloth: boolean;
   /** `useGiocaPress`, by way of the table: this key is drawn a little behind it. */
   onPress: () => void;
   clock: ComponentProps<typeof GiocaButton>["clock"];
@@ -128,7 +131,7 @@ export const GiocaControl = memo(function GiocaControl({
   const chosen = ids.join();
   const [answered, setAnswered] = useState({ refused, chosen });
   if (answered.refused !== refused) setAnswered({ refused, chosen });
-  const asks = refused && answered.chosen === chosen ? refused.need : isMyTurn && !giving ? needOf(staged) : null;
+  const asks = refused && answered.chosen === chosen ? refused.need : isMyTurn && !giving && !saidOnCloth ? needOf(staged) : null;
   const plays = giving ? (picked && cardText(picked, t)) : staged.combo && comboName(staged.combo.type, t);
   const words = plays ?? asks;
 

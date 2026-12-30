@@ -6,11 +6,13 @@ import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { fakeClock } from "../helpers/fakeClock.ts";
 import { armTurn, armTurnIfIdle, heldRoundFor, vacateSeat } from "../../server/game/gameTurn.ts";
+import { moveAction } from "../../server/game/tableMoves.ts";
 import { activeGames, type OnlineGameState } from "../../server/game/gameRoom.ts";
 import { arm, clearRoomTimers, deadline, pending, seatKey } from "../../server/game/gameTimers.ts";
 import { castRematchVote } from "../../server/game/matchLedger.ts";
 import { installClock } from "../../server/http/clock.ts";
 import { actingSeat, buildCombination, createDeck, startRound, type GameState, type Opening } from "../../lib/game/gameEngine.ts";
+import { turnOf } from "../../lib/game/moves.ts";
 import { autoMoveForSeat } from "../../lib/game/autoMove.ts";
 import { BOT_THINK_MS, turnSchedule } from "../../lib/game/turnSchedule.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
@@ -142,6 +144,32 @@ describe("armTurn on a seat a person holds", () => {
     assert.equal(note?.code, "PLAYER_AFK_AUTO_PASS");
     assert.deepEqual(note?.params, { username: NAMES[mover] });
     assert.equal((await scraped("afk_moves_total", { move: "move" })) - afk, 1);
+  });
+
+  test("tells the room of the first turn in a run that ran out, and the player of each, until they act", () => {
+    const { rt, clock, sent } = setup();
+    const game = playing([0, 1, 2, 3]);
+    const [mover, turn] = [actingSeat(game.gameState), game.gameState];
+    const userId = NAMES[mover]!.toLowerCase();
+    const runsOut = () => {
+      game.gameState = { ...turn, lastMove: { ...turn.lastMove, seq: game.gameState.lastMove.seq } as GameState["lastMove"] };
+      armTurn(rt, ROOM);
+      const before = sent.length;
+      clock.advance(AFK_MS);
+      return sent.slice(before).filter((e) => e.event === "game:notification").map((e) => e.to);
+    };
+
+    assert.deepEqual([runsOut(), runsOut()], [[{ room: ROOM }], [{ user: userId }]]);
+
+    game.gameState = { ...turn, lastMove: { ...turn.lastMove, seq: game.gameState.lastMove.seq } as GameState["lastMove"] };
+    game.carriedIn.add(userId);
+    assert.deepEqual(moveAction(rt, game, { kind: "move", id: "m1", roomId: ROOM, userId, turn: turnOf(game.gameState), move: { kind: "pass" } }), { ok: true });
+    assert.equal(game.carriedIn.size, 0, "a player who acted is still on the first turn's trial");
+    assert.deepEqual(runsOut(), [{ room: ROOM }]);
+
+    game.timedOut.clear();
+    arm("disconnect", seatKey(ROOM, userId), AFK_MS * 9, () => {});
+    assert.deepEqual(runsOut(), [{ user: userId }], "the room is told of a seat it already sees offline");
   });
 
   test("an AFK exchange giver is made to give, and the notice says an exchange", async () => {

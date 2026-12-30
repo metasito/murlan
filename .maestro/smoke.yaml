@@ -29,7 +29,7 @@ appId: "${MAESTRO_APP_ID}"
       platform: iOS
     commands:
       - setOrientation: LANDSCAPE_LEFT
-# Waited for and exited on the Skip button, which the header carries on every beat.
+# Waited for and exited on the Skip button, which the header carries until the last beat is answered.
 # "GUIDA RAPIDA" is the card title of an `info` beat only — a `play` beat titles the card
 # after itself and `complete` has its own — so gating on it would skip the block on most of
 # the tutorial, and waiting for it to go would be satisfied by the tutorial merely advancing

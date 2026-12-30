@@ -119,7 +119,7 @@ export function connectSocket(userId: string, { onAuthFailure }: { onAuthFailure
     withCredentials: true,
     // Websocket only, matching the server. An HTTP long-polling handshake is
     // spread across several requests that must all reach the same instance,
-    // and this platform's session affinity is documented as best effort only —
+    // and nothing in front of the servers pins a client to one —
     // so polling is not a fallback here, it is an intermittent 400.
     transports: ["websocket"],
     autoConnect: true,

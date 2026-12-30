@@ -7,7 +7,8 @@
 // point of the code, and a terminal state the player can act on is what
 // replaces it.
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
-import React from 'react';
+import React, { useEffect } from 'react';
+import { useSessionReplaced } from '@/context/SocketContext';
 import { Text } from 'react-native';
 import { act, fireEvent } from '@testing-library/react-native';
 import { en as locale } from '@/locales/en';
@@ -16,7 +17,16 @@ import type { ServerPayload } from '@/shared/protocol';
 import { renderApp } from './harness/renderApp';
 import { lastSocket } from './mocks/socketIo';
 
-const mount = () => renderApp(<Text>child</Text>, { user: { id: 'u1', username: 'Ana' }, connected: true });
+function OnlineScreen() {
+  const { leaveWith } = useSessionReplaced();
+  useEffect(() => {
+    leaveWith(() => {});
+    return () => leaveWith(null);
+  }, [leaveWith]);
+  return <Text>child</Text>;
+}
+
+const mount = (screen = <OnlineScreen />) => renderApp(screen, { user: { id: 'u1', username: 'Ana' }, connected: true });
 
 const fireSocketError = async (payload: ServerPayload) => {
   await act(async () => {
@@ -57,7 +67,7 @@ describe('SESSION_REPLACED', () => {
     });
   });
 
-  it('states what happened, over whatever screen the player was on', async () => {
+  it('states what happened, over the online screen the player was on', async () => {
     const view = await mount();
 
     expect(view.queryByText(locale['sessionReplaced.title'])).toBeNull();
@@ -66,6 +76,20 @@ describe('SESSION_REPLACED', () => {
     expect(view.getByText(locale['sessionReplaced.title'])).toBeTruthy();
     expect(view.getByText(locale['server.SESSION_REPLACED'])).toBeTruthy();
 
+    await act(async () => {
+      view.unmount();
+    });
+  });
+
+  it('says nothing over a screen that needs no server, and still stops reconnecting', async () => {
+    const view = await mount(<Text>bots</Text>);
+    await fireSocketError(REPLACED);
+    expect(view.queryByText(locale['sessionReplaced.title'])).toBeNull();
+    await act(async () => {
+      lastSocket().drop('io server disconnect');
+      jest.advanceTimersByTime(60_000);
+    });
+    expect(lastSocket().connect).not.toHaveBeenCalled();
     await act(async () => {
       view.unmount();
     });

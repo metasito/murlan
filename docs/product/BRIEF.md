@@ -106,7 +106,7 @@ about invites, that they carry no `expires_at` of their own: the *hold* lapses, 
 not, and a friend arriving three minutes late still joins, just not into a guaranteed seat.
 
 **Two minutes, and where the number comes from.** Nothing in the codebase could supply it. Every
-other grace here (`afkTimeoutMs` 30s, `lobbyGraceMs` 20s, `disconnectGraceMs` 60s) guards a seat
+other grace here (`afkTimeoutMs` 30s, `lobbyGraceMs` 20s, `openedRoomGraceMs` 2min, `disconnectGraceMs` 60s) guards a seat
 whose occupant was connected and then dropped, which is a different actor and a different risk
 from a seat held for someone who has never arrived; the only other figure is
 `STALE_ROOM_MAX_AGE_MS` at 24 hours. So it is a new constant beside them —

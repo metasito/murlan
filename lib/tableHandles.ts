@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ACTIVE_ROOM_KEY, WAITING_ROOM_KEY } from "@/lib/storageKeys";
-import type { WireRoomState } from "@/shared/protocol";
+import type { HeldSeat, WireRoomState } from "@/shared/protocol";
 
 /**
  * What brings a player back to a table once the provider holding it is gone — a
@@ -35,13 +35,26 @@ export async function readTableHandles(): Promise<TableHandles> {
 }
 
 /** Writes only the handles named; a null removes one. */
-export function storeTableHandles(next: Partial<TableHandles>): void {
+export async function storeTableHandles(next: Partial<TableHandles>): Promise<void> {
   const write = (key: string, value: string | null | undefined) => {
     if (value === undefined) return;
-    (value ? AsyncStorage.setItem(key, value) : AsyncStorage.removeItem(key)).catch(() => {});
+    return (value ? AsyncStorage.setItem(key, value) : AsyncStorage.removeItem(key)).catch(() => {});
   };
-  write(ACTIVE_ROOM_KEY, next.roomId);
-  write(WAITING_ROOM_KEY, next.waitingCode);
+  await Promise.all([write(ACTIVE_ROOM_KEY, next.roomId), write(WAITING_ROOM_KEY, next.waitingCode)]);
+}
+
+const seatListeners = new Set<() => void>();
+
+/** Hears each seat the server says the account holds, once this device has kept its handle. Returns the unsubscribe. */
+export function onSeatHeld(listener: () => void): () => void {
+  seatListeners.add(listener);
+  return () => void seatListeners.delete(listener);
+}
+
+/** A seat taken on any device: this one can go back to it as well. */
+export async function keepHeldSeat({ roomId, code, live }: HeldSeat): Promise<void> {
+  await storeTableHandles(live ? { roomId, waitingCode: null } : { roomId: null, waitingCode: code });
+  seatListeners.forEach((tell) => tell());
 }
 
 /** Both handles removed, resolved once storage has them gone. */

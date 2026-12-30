@@ -47,6 +47,8 @@ function liveGame(roomId: string): OnlineGameState {
     abandonedSeats: new Map(),
     botSeatsAtStart: new Set(),
     releasedSeats: new Set(),
+    timedOut: new Set(),
+    carriedIn: new Set(),
     vacatedSeats: new Map(),
     weakSeats: new Set(),
     endMatchVotes: new Set(),

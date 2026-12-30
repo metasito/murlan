@@ -24,7 +24,7 @@ Each point with its proof, read on 2026-12-29 at `2d4ae6647` and on a Release si
 | --- | --- | --- |
 | App privacy manifest: file timestamp, boot time, user defaults | OK | `app.json:31` |
 | SDK manifests | OK | The built app carries 15 `PrivacyInfo.xcprivacy` files, none tracking |
-| Permission prompts | OK | One, for notifications, from Friends or Settings: `components/screens/FriendsScreen.tsx:313`, `components/SettingsControls.tsx:94`, `lib/device/pushRegistration.ts:67`. No camera, photos, microphone, contacts, location or tracking |
+| Permission prompts | OK | One, for notifications, from Friends or Settings: `components/screens/FriendsScreen.tsx:313`, `components/LanguageTrack.tsx:22`, `lib/device/pushRegistration.ts:67`; the table's own settings never ask. No camera, photos, microphone, contacts, location or tracking |
 | Privacy policy reachable in the app | OK, once a server exists | `server/http/legalPages.ts`, opened from Settings and sign-up |
 | Account deletion in the app (Guideline 5.1.1(v)) | OK | `components/SettingsModal.tsx:90`, `server/http/routes/account.ts:155` |
 

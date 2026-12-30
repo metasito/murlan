@@ -16,6 +16,7 @@ import { TEAMS_PLAYER_COUNT, teamForSeat, type GameMode } from "@/lib/game/gameE
 import { Enamel, Font, IconSize, Menu, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { isBotSeatKey } from "@/lib/game/botSeat";
 import { useTranslation } from "@/lib/i18n";
+import type { WireRoomState } from "@/shared/protocol";
 import { uiFeedback } from "@/lib/device/feedback";
 
 /**
@@ -35,7 +36,7 @@ interface SeatHoldView {
 export interface RoomSeatListProps {
   maxSeats: number;
   gameMode: string;
-  players: { seatIndex: number; userId: string; username: string }[];
+  players: WireRoomState["players"];
   hostUserId: string | null;
   myUserId?: string;
   seatHolds?: SeatHoldView[];
@@ -47,12 +48,7 @@ export interface RoomSeatListProps {
   seeking?: boolean;
   /** Friends close a chain between them. */
   linked?: boolean;
-  /** Those whose line is known to stand: friends alone, and the player. */
-  onlineIds?: ReadonlySet<string>;
-  friendIds?: ReadonlySet<string>;
 }
-
-const NOBODY: ReadonlySet<string> = new Set();
 
 /** The key about a player who has a word beside it. */
 const MORE_ASPECT = 1.5;
@@ -78,8 +74,6 @@ export function RoomSeatList({
   onInvite,
   seeking = false,
   linked = false,
-  onlineIds = NOBODY,
-  friendIds = NOBODY,
 }: RoomSeatListProps) {
   const { t } = useTranslation();
   // How far into this list's own lifetime the lapsed ones reach. The server
@@ -116,13 +110,6 @@ export function RoomSeatList({
     return () => clearTimeout(timer);
   }, [seatHolds, lapsedMs]);
 
-  // The room itself says nothing until it gives the seat up; a friend's line is known the moment it drops. Only one
-  // seen online here can be missed: presence tells of nobody but friends.
-  const [met, setMet] = useState<ReadonlySet<string>>(() => new Set());
-  const arrived = players.filter(({ userId }) => onlineIds.has(userId) && !met.has(userId));
-  if (arrived.length > 0) setMet(new Set([...met, ...arrived.map(({ userId }) => userId)]));
-  const gone = (userId: string) => friendIds.has(userId) && met.has(userId) && !onlineIds.has(userId);
-
   const seatedRef = useRef<Set<string> | null>(null);
   useEffect(() => {
     const seated = new Set(players.map((p) => `${p.seatIndex}:${p.userId}`));
@@ -146,7 +133,7 @@ export function RoomSeatList({
   const lookAt = (seat: number) => looks[known.findIndex((one) => one.seat === seat)];
   const size = Math.max(KEY_WORDS.floor, KEY_WORDS.size * k);
 
-  const lost = players.filter(({ userId }) => gone(userId)).map(({ username }) => `${username}: ${t("seat.offline")}`);
+  const lost = players.filter(({ away }) => away).map(({ username }) => `${username}: ${t("seat.offline")}`);
 
   return (
     <>
@@ -191,13 +178,12 @@ export function RoomSeatList({
           const hosts = hostUserId === player.userId;
           const mine = player.userId === myUserId;
           const words = player.username + (mine && !hosts ? t("room.youSuffix") : "");
-          const away = gone(player.userId);
-          const note = away ? t("seat.offline") : hosts ? t("room.hostBadge") + (mine ? t("room.youSuffix") : "") : undefined;
+          const note = player.away ? t("seat.offline") : hosts ? t("room.hostBadge") + (mine ? t("room.youSuffix") : "") : undefined;
           return {
             ...seat,
             player: { name: player.username, look: lookAt(seatIndex) },
             words,
-            away,
+            away: player.away,
             a11yLabel: note ? `${words}. ${note}` : words,
             foot: (
               <>

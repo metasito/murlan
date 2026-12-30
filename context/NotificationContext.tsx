@@ -7,6 +7,7 @@ import React, {
   useMemo,
   ReactNode,
 } from "react";
+import { AppState } from "react-native";
 import { t, translateServerPayload, type ServerPayload } from "@/lib/i18n";
 import { Reading } from "@/lib/theme";
 
@@ -130,6 +131,8 @@ export function useTableNotice(onTable: boolean, held = false): { notice: Notifi
   return { notice: onTable && !held ? (ctx?.notice ?? null) : null, take: ctx?.take ?? noop };
 }
 
+const cameAt = new WeakMap<NotificationData, number>();
+
 export function NotificationProvider({
   accountId,
   children,
@@ -146,7 +149,24 @@ export function NotificationProvider({
     setQueue([]);
   }
 
+  // What there was time to read while nobody could see it is not said on the way back, unless it can be acted on.
+  useEffect(() => {
+    let leftAt = AppState.currentState === "background" ? Date.now() : null;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "background" && leftAt === null) leftAt = Date.now();
+      if (state !== "active" || leftAt === null) return;
+      const [from, now] = [leftAt, Date.now()];
+      leftAt = null;
+      setQueue((prev) => {
+        const kept = prev.filter((n) => n.sticky || n.onPress || now - Math.max(from, cameAt.get(n) ?? from) < noticeDuration(n));
+        return kept.length === prev.length ? prev : kept;
+      });
+    });
+    return () => sub.remove();
+  }, []);
+
   const showNotification = useCallback((n: NotificationData) => {
+    cameAt.set(n, Date.now());
     setQueue((prev) => {
       const same = (q: NotificationData) =>
         q.type === n.type && q.title === n.title && q.message === n.message;

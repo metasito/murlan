@@ -3,6 +3,7 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import React from 'react';
 import { AppState } from 'react-native';
+import { moveApp } from './helpers/appState';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -201,13 +202,13 @@ describe('bots playing a round out', () => {
     const view = await mount(LAST_CARD);
     await lead(view);
     await nextMove(view);
-    AppState.currentState = 'background';
+    await moveApp('background');
     const drawAgain = holdFrames();
     const left = seqOf(view);
     // In steps: React draws nothing until an `act` ends, so one long one would hold the bots by itself.
     for (let ms = 0; ms < GATE_WATCHDOG_MS * 2; ms += BOT_THINK_MS / 2) await wait(BOT_THINK_MS / 2);
     expect(seqOf(view) - left).toBeLessThanOrEqual(1);
-    AppState.currentState = 'active';
+    await moveApp('active');
     drawAgain();
     await nextMove(view);
     expect(await nextMove(view)).toBeLessThan(QUICK_MS);

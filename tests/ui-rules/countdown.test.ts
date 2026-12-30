@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { countdownStep, remainingMs, type Countdown } from "../../components/table/countdown.ts";
 
 const TOTAL = 30_000;
-const at = (c: Countdown, key: string, running: boolean, now: number) => countdownStep(c, { key, running, now, totalMs: TOTAL });
-const fresh = countdownStep(undefined, { key: "a", running: true, now: 0, totalMs: TOTAL });
+const at = (c: Countdown, key: string, running: boolean, now: number) => countdownStep(c, { key, running, now, toldMs: TOTAL });
+const fresh = countdownStep(undefined, { key: "a", running: true, now: 0, toldMs: TOTAL });
 
 test("countdownStep, step by step", () => {
   const rows: { name: string; steps: [key: string, running: boolean, now: number][]; now: number; remaining: number; expired: boolean }[] = [
@@ -41,10 +41,10 @@ test("a window ends once: the step that ends it is the only one that turns `expi
 
 test("a window with no finite total has ended, and stays ended with nothing left", () => {
   for (const totalMs of [NaN, Infinity, -Infinity]) {
-    let c = countdownStep(undefined, { key: "a", running: true, now: 0, totalMs });
+    let c = countdownStep(undefined, { key: "a", running: true, now: 0, toldMs: totalMs });
     assert.equal(c.expired, true, String(totalMs));
     assert.equal(remainingMs(c, 0), 0, String(totalMs));
-    c = countdownStep(c, { key: "a", running: true, now: 1_000, totalMs });
+    c = countdownStep(c, { key: "a", running: true, now: 1_000, toldMs: totalMs });
     assert.equal(c.expired, true, String(totalMs));
     assert.equal(remainingMs(c, 1_000), 0, String(totalMs));
   }
@@ -52,4 +52,16 @@ test("a window with no finite total has ended, and stays ended with nothing left
 
 test("remainingMs is never negative", () => {
   assert.equal(remainingMs(fresh, TOTAL * 2), 0);
+});
+
+test("a window told again what is left keeps its whole length, held or running", () => {
+  const told = (c: Countdown, running: boolean, now: number, toldMs: number) => countdownStep(c, { key: "a", running, now, toldMs });
+  let c = told(fresh, true, 5_000, 24_000);
+  assert.deepEqual([c.totalMs, remainingMs(c, 5_000), remainingMs(c, 6_000)], [TOTAL, 24_000, 23_000]);
+  c = told(c, false, 6_000, 20_000);
+  assert.deepEqual([c.totalMs, remainingMs(c, 9_000)], [TOTAL, 20_000]);
+  c = told(c, true, 9_000, TOTAL + 2_000);
+  assert.deepEqual([c.totalMs, remainingMs(c, 9_000)], [TOTAL + 2_000, TOTAL + 2_000], "more than the whole is the whole");
+  c = told(c, true, 9_000, 0);
+  assert.equal(c.expired, true);
 });

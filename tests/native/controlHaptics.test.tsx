@@ -2,6 +2,7 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { IconButton } from '@/components/IconButton';
 import { MenuButton } from '@/components/MenuButton';
 import { GoldButton } from '@/components/parts/GoldButton';
@@ -59,6 +60,16 @@ describe('a control answers its own press', () => {
     expect([haptics(), hapticsEnabled()]).toEqual([['selection', 'selection'], true]);
     await r.unmount();
   });
+});
+
+it.each([[true, 'checkmark'], [false, 'close']] as const)('a switch that reads %s shows the %s on its key, and says neither', async (on, shown) => {
+  const r = await render(<Toggle value={on} onValueChange={noop} a11yLabel="x" />);
+  const glyph = (name: 'checkmark' | 'close') => screen.getByText(String.fromCodePoint(Number(Ionicons.glyphMap[name])), { includeHiddenElements: true });
+  for (const name of ['checkmark', 'close'] as const) {
+    expect(getAnimatedStyle(glyph(name).parent as never)).toMatchObject({ opacity: name === shown ? 1 : 0 });
+  }
+  expect(screen.queryAllByText(/[\ue000-\uf8ff]/)).toEqual([]);
+  await r.unmount();
 });
 
 const TWO = [{ value: 'a', label: 'a' }, { value: 'x', label: 'x' }];

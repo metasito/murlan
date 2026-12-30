@@ -130,12 +130,9 @@ export function setupSocket(httpServer: HttpServer, sessionMiddleware: RequestHa
     },
     // Websocket only. A cluster adapter requires sticky sessions, because an
     // HTTP long-polling handshake is spread across several requests that must
-    // all reach one instance — and this platform cannot
-    // promise that: Cloud Run's session affinity is documented as best effort,
-    // and explicitly "you cannot assume that a client will always reconnect to
-    // the same instance, even when session affinity is enabled". Leaving
-    // polling enabled would trade silently dropped broadcasts for HTTP 400s
-    // under exactly the load that creates a second instance.
+    // all reach one instance, and the proxy in front sets no sticky cookie:
+    // while a release runs two instances, polling would answer HTTP 400s.
+    // Allowing it also needs `connectionCaps` keyed on the session, not the TCP connection.
     transports: ["websocket"],
     ...SOCKET_WIRE_OPTIONS,
   });

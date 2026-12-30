@@ -148,7 +148,7 @@ describe("the light on a seat that comes down to its last card", () => {
 });
 
 describe('the last seconds of a seat on move', () => {
-  const at = (elapsed: number) => ({ key: 'turn', seconds: 30, counting: true, elapsedMs: () => elapsed });
+  const at = (elapsed: number) => ({ key: 'turn', seconds: 30, told: 30, counting: true, elapsedMs: () => elapsed });
 
   it.each([
     [15_000, null],

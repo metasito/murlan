@@ -3,7 +3,9 @@
 // A websocket closed while it is still connecting makes the browser log an error, so both wait for
 // the attempt to settle; a later retry takes the attempt over instead of being closed under it.
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
+import { useEffect } from 'react';
 import { act, fireEvent } from '@testing-library/react-native';
+import { useSessionReplaced } from '@/context/SocketContext';
 
 import { en as locale } from '@/locales/en';
 import { reconnectDelayMs } from '@/lib/reconnectDelay';
@@ -15,8 +17,17 @@ const REPLACED = { code: 'SESSION_REPLACED', message: 'Il tuo account è stato a
 let accounts = 0;
 
 // lib/socket.ts keeps one socket per account for the whole file, so each test is its own account.
+function useOnlineScreen() {
+  const { leaveWith } = useSessionReplaced();
+  useEffect(() => {
+    leaveWith(() => {});
+    return () => leaveWith(null);
+  }, [leaveWith]);
+  return useOnlineGame();
+}
+
 const mount = (connected: boolean) =>
-  renderAppHook(useOnlineGame, { user: { id: `caller${++accounts}`, username: 'Ana' }, online: true, connected, random });
+  renderAppHook(useOnlineScreen, { user: { id: `caller${++accounts}`, username: 'Ana' }, online: true, connected, random });
 
 beforeEach(() => {
   jest.useFakeTimers();

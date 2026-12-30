@@ -229,6 +229,34 @@ describe('tapping an unavailable GIOCA', () => {
     await r.unmount();
   });
 
+  const cloth = () => screen.queryByTestId('notice-rejectFloat', { includeHiddenElements: true });
+  const press = () => act(async () => void fireEvent.press(screen.getByTestId('btn-gioca')));
+
+  it('says the whole reason once on the bare cloth, and takes it back when the choice changes', async () => {
+    const r = await mount(state({}), [THREE_S, SEVEN_H]);
+    await press();
+
+    const reason = sentence(t('gameTable.playA11ySpokenInvalid'));
+    expect(within(cloth()!).getByText(reason, { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId('btn-gioca-sub', { includeHiddenElements: true })).toBeNull();
+
+    await act(async () => void (await activate(screen.getByLabelText(cardSpokenName(SEVEN_H, t)))));
+    expect(cloth()).toBeNull();
+    expect(screen.getByTestId('float-status').props.accessibilityLabel).toBe('');
+    await r.unmount();
+  });
+
+  it('leaves the cloth to a play, where the key names what beats it, and falls silent when the choice changes', async () => {
+    const r = await refusedTable();
+    await press();
+    expect(cloth()).toBeNull();
+    expect(screen.getByTestId('float-status').props.accessibilityLabel).not.toBe('');
+
+    await act(async () => void (await activate(screen.getByLabelText(cardSpokenName(SEVEN_H, t)))));
+    expect(screen.getByTestId('float-status').props.accessibilityLabel).toBe('');
+    await r.unmount();
+  });
+
   it('still reports itself unavailable to assistive tech', async () => {
     const r = await refusedTable();
 

@@ -60,7 +60,7 @@ export function offlineTurnSeconds(clock: OfflineClock): number | null {
   return ms === null ? null : ms / 1000;
 }
 
-/** docs/product/GAME-RULES.md § Decisions, "The turn clock": whether the table's open menu holds the seat on move. */
+/** docs/product/GAME-RULES.md § Decisions, "The turn clock": whether the table's open menu, or the app left for another, holds the seat on move. */
 const MENU_HOLDS: Readonly<Record<TableKind, boolean>> = { online: false, offline: true };
 
 /** How long an offline round's result stays up untouched once it is open; `roundResultDealMs` (lib/timeline/roundEnding.ts) times it from the landing. */
@@ -73,7 +73,7 @@ export interface TurnSlot {
   gates: readonly Gate[];
   timed: boolean;
   thinkMs: number;
-  /** While the table's menu is open the seat waits: its deadline and a bot's think stand still, and resume where they were. */
+  /** While the table's menu is open or the app is out of sight the seat waits: its deadline and a bot's think stand still, and resume where they were. */
   menuHolds: boolean;
 }
 

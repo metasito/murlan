@@ -13,6 +13,7 @@ import { LessonMarks } from "@/components/tutorial/LessonMarks";
 import type { Felt } from "@/components/tutorial/LessonPile";
 import { TutorialStage, type Said } from "@/components/tutorial/TutorialStage";
 import { useAuth } from "@/context/AuthContext";
+import { a11yVeiled } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { leaveScreen } from "@/lib/goHome";
@@ -104,6 +105,7 @@ export function TutorialScreen() {
   const done = feedback?.ok === true;
   const isLast = stepIndex === BEATS.length - 1;
   const goesOn = done && !isLast;
+  const over = done && isLast;
   const said = feedback?.text ?? "";
   useEffect(() => {
     if (!goesOn) return;
@@ -198,7 +200,10 @@ export function TutorialScreen() {
       right={
         <View style={styles.right}>
           {lying && marks}
-          <MenuButton label={t("tutorial.skip")} onPress={handleSkip} accessibilityLabel={t("tutorial.skipA11yLabel")} variant="ghost" size="sm" fullWidth={false} />
+          {/* Nothing is left to skip once the last step is done; its room stays, so the header does not move. */}
+          <View pointerEvents={over ? "none" : "auto"} style={over && styles.unseen} {...a11yVeiled(over)}>
+            <MenuButton label={t("tutorial.skip")} onPress={handleSkip} accessibilityLabel={t("tutorial.skipA11yLabel")} variant="ghost" size="sm" fullWidth={false} />
+          </View>
         </View>
       }
     />
@@ -271,6 +276,7 @@ export function TutorialScreen() {
 
 const styles = StyleSheet.create({
   lesson: { flex: 1 },
+  unseen: { opacity: 0 },
   under: { flexDirection: "row" },
   right: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy, paddingLeft: Spacing.xs },
 });

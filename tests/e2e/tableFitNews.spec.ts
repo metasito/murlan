@@ -112,8 +112,9 @@ test.describe("the turn called over chosen cards", () => {
         await expect(page.locator(`${HAND_CARDS}[aria-pressed="true"]`)).toHaveCount(chosen.length);
         if (!pile) expect(seen, "the words were gone before the cards stood").toBeGreaterThan(10);
         await tapped(page, "btn-gioca");
-        await stepUntil(page, async () => (await askedOnTheKey(page)) > 0.9, "why the play was refused");
-        expect(await page.getByTestId(REFUSED).count(), "the key alone says it").toBe(0);
+        const said = async () => (pile ? (await askedOnTheKey(page)) > 0.9 : (await page.getByTestId(REFUSED).count()) > 0);
+        await stepUntil(page, said, "why the play was refused");
+        expect(await page.getByTestId(pile ? REFUSED : "btn-gioca-sub").count(), "it is said once").toBe(0);
         const { rim } = tableLayout({ ...vp, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
         const near = () => seenRects(page).then((drawn) => crowded({ drawn, rim, safe: { x: 0, y: 0, w: vp.width, h: vp.height } }).filter((what) => what.includes("refusal")));
         for (let ms = 0; ms < 600; ms += 100) {

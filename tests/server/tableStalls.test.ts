@@ -19,6 +19,7 @@ import {
   usersInLobbyGrace,
   seatKey,
 } from "../../server/game/gameTimers.ts";
+import { settleInFlight } from "../../server/shared/inFlight.ts";
 import { installClock } from "../../server/http/clock.ts";
 import { fakeClock } from "../helpers/fakeClock.ts";
 import { eventually } from "../helpers/client.ts";
@@ -470,7 +471,37 @@ describe("the next-round vote deadline", () => {
     assert.ok(!pending("voteDeadline", ROOM));
   });
 
-  test("a table where nobody voted loses every human seat", async (t) => {
+  test("a silent player at the table is dealt in, and one who then misses the first turn goes to a bot", async (t) => {
+    const { rt, game, clock, expiries } = await roundJustEnded(t);
+    t.mock.method(rt.presence, "isAtTable", async () => true);
+    await vote(rt, "ana");
+    clock.advance(30_000);
+    await Promise.all(expiries);
+    assert.deepEqual(game.playerMap, { 0: "ana", 1: "besi" }, "besi lost the seat over a button");
+    assert.equal(game.gameState.roundOver, false, "the table still waited for besi");
+
+    for (let turns = 0; turns < 6 && game.playerMap[1]; turns++) {
+      clock.advance(60_000);
+      await settleInFlight(1_000);
+    }
+    assert.equal(game.playerMap[1], undefined, "besi holds the table up turn after turn");
+    assert.equal(game.playerMap[0], "ana");
+    assert.ok(activeGames.has(ROOM), "ana's match ended with besi's seat");
+    assert.equal(game.gameState.roundOver, false);
+  });
+
+  test("a silent player whose last turn already ran out goes at the deadline", async (t) => {
+    const { rt, game, clock, expiries } = await roundJustEnded(t);
+    t.mock.method(rt.presence, "isAtTable", async () => true);
+    game.timedOut.add("besi");
+    await vote(rt, "ana");
+    clock.advance(30_000);
+    await Promise.all(expiries);
+    assert.equal(game.playerMap[1], undefined);
+    assert.equal(game.gameState.roundOver, false);
+  });
+
+  test("a table where nobody voted and nobody is there loses every human seat", async (t) => {
     const { clock, expiries } = await roundJustEnded(t);
 
     clock.advance(30_000);

@@ -6,7 +6,7 @@ import { moveSince } from "@/lib/game/moves";
 import { viewerOwnsSeat } from "@/components/seatLayout";
 import { uiFeedback } from "@/lib/device/feedback";
 import { noticeDuration, type NotificationData } from "@/context/NotificationContext";
-import { floatLabels, nextFloat, raised, type Float } from "./floatModel";
+import { floatLabels, nextFloat, raised, refusalMs, type Float } from "./floatModel";
 
 
 /**
@@ -46,7 +46,9 @@ export function useTableFloat(i: {
         note:
           noticed && shownNotice
             ? { type: shownNotice.type, title: shownNotice.type === "afk" || shownNotice.title === t("common.notice") ? null : shownNotice.title, text: shownNotice.message, hold: noticeDuration(shownNotice) }
-            : undefined,
+            : noticed && !withdrawn
+              ? null
+              : undefined,
         autoPassed: seen.autoPassed !== autoPassed,
         withdrawn,
         withdrew: withdrawn && !seen.withdrawn,
@@ -72,12 +74,17 @@ export function useTableFloat(i: {
   useEffect(() => {
     if (float?.kind !== "note" && shownNotice) takeNotice(shownNotice);
   }, [float, shownNotice, takeNotice]);
+  useEffect(() => {
+    if (!float?.live) return;
+    const id = setTimeout(() => setFloat((standing) => (standing === float ? { ...float, live: false } : standing)), float.note?.hold ?? refusalMs(float.text));
+    return () => clearTimeout(id);
+  }, [float]);
   const counted = useRef(autoPassed);
   useEffect(() => {
     if (autoPassed > counted.current) uiFeedback("warn");
     counted.current = autoPassed;
   }, [autoPassed]);
   const raise = useCallback((kind: "reject", text: string) => setFloat((standing) => raised(standing, kind, text)), []);
-  const said = useCallback(() => setFloat((standing) => standing && { ...standing, over: true }), []);
+  const said = useCallback(() => setFloat((standing) => standing && { ...standing, live: false, over: true }), []);
   return { float, raise, noteGone, said };
 }

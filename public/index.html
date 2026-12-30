@@ -9,9 +9,16 @@
     <meta name="theme-color" content="#070B24" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta property="og:title" content="%WEB_TITLE%" />
-    <!-- server/app.ts makes this address absolute where PUBLIC_HOST is set. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Murlan Royale" />
+    <!-- Written out: Expo fills in each of its placeholders once, and the page's own title has this one. -->
+    <meta property="og:title" content="Murlan Royale – The ultimate card game" />
+    <!-- server/app.ts makes these two addresses absolute where PUBLIC_HOST is set, and gives a link to a room its own title. -->
+    <meta property="og:url" content="/" />
     <meta property="og:image" content="/share-card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Murlan Royale: The ultimate card game" />
     <meta name="twitter:card" content="summary_large_image" />
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">

@@ -180,8 +180,10 @@ describe("a rejoin", () => {
     live();
     arm("disconnect", seatKey(ROOM, "besi"), 60_000, () => {});
     arm("lobbyGrace", seatKey(ROOM, "besi"), 20_000, () => {});
+    activeGames.get(ROOM)!.timedOut.add("besi");
 
     assert.deepEqual(await applyTableAction(rt, act({ kind: "rejoin", userId: "besi" })), { ok: true });
+    assert.equal(activeGames.get(ROOM)!.timedOut.has("besi"), false, "back at the table, their next timeout is news again");
 
     assert.deepEqual(upsert.mock.calls.map((c) => c.arguments), [[ROOM, "besi", 1]]);
     assert.equal(pending("disconnect", seatKey(ROOM, "besi")), false);

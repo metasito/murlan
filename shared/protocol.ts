@@ -75,7 +75,8 @@ export interface WireRoomState {
   autoStart: boolean;
   /** The accounts the match counts for on the ladder, or would, dealt to the people here now; absent once finished. */
   rankedFor?: string[];
-  players: { seatIndex: number; userId: string; username: string }[];
+  /** `away`: the connection is lost and a waiting room is holding the seat for its player's return. */
+  players: { seatIndex: number; userId: string; username: string; away?: true }[];
   /** Remaining, never a deadline: the client's clock is not the server's. */
   seatHolds: { seatIndex: number; username: string; expiresInMs: number }[];
 }
@@ -130,6 +131,13 @@ export interface OnlineList {
   socialAgeMs?: number;
 }
 
+/** The seat an account holds when it connects, from whichever device took it: `live` is a match, otherwise a waiting room. */
+export interface HeldSeat {
+  roomId: string;
+  code: string;
+  live: boolean;
+}
+
 export interface ServerToClientEvents {
   "game:state": (state: PackedGameState, ack: () => void) => void;
   "game:round_over": (payload: RoundOverPayload) => void;
@@ -162,6 +170,7 @@ export interface ServerToClientEvents {
   /** This instance is shutting down: the first reconnect waits at least `reconnectAfterMs`. */
   "server:draining": (notice: { reconnectAfterMs: number }) => void;
   "friend:error": (error: ServerPayload) => void;
+  "seat:held": (seat: HeldSeat) => void;
   "friend:online_list": (list: OnlineList) => void;
   "friend:invite": (invite: { from: string; roomCode: string }) => void;
   "friend:invite_retired": (invite: { roomCode: string }) => void;

@@ -92,7 +92,10 @@ describe('tutorial beats on the table the player will meet', () => {
   it('ends in a real match', async () => {
     const r = await openAt('exchange', t('tutorial.beat.exchange.title'));
     await press(screen.getByTestId('tutorial-card-5_diamonds'));
+    expect(screen.getByLabelText(t('tutorial.skipA11yLabel'))).toBeTruthy();
     await press(screen.getByLabelText(t('tutorial.giveback')));
+    expect(screen.queryByLabelText(t('tutorial.skipA11yLabel'), { includeHiddenElements: false })).toBeNull();
+    expect(screen.getByLabelText(t('tutorial.backA11yLabel'))).toBeTruthy();
     await press(screen.getByLabelText(t('tutorial.beat.exchange.cta')));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith({ pathname: '/lobby', params: { mode: 'bot', after: 'lesson' } }));
     await r.unmount();

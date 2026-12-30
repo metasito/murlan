@@ -86,6 +86,7 @@ async function rejoinAction(
     rejoinedWith.set(game, sockets);
   }
   if (clearDisconnectGrace(roomId, userId)) returned = true;
+  if (returned) game.timedOut.delete(userId);
   clearLobbyGrace(roomId, userId);
 
   // Idempotent — an INSERT on every reconnect would pile up duplicate

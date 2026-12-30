@@ -37,14 +37,19 @@ export function RejectFloat({ text, scale, room, onGone }: { text: string; scale
 
 type Choice = Pick<SelectionStore, "get" | "subscribe">;
 
-/** It ends where it began, and as soon as the cards it was said of are not the ones chosen. */
-function Refusal({ text, scale, place, choice, onGone }: { text: string; scale: number; place: Rect; choice: Choice; onGone?: () => void }) {
-  const [room] = useState(place);
+/** A refusal is answered, wherever it is said, as soon as the cards it was said of are not the ones chosen. */
+function WhileChosen({ choice, onChanged }: { choice: Choice; onChanged?: () => void }) {
   const [refused] = useState(() => choice.get().ids.join());
   const chosen = useSyncExternalStore(choice.subscribe, () => choice.get().ids.join());
   useEffect(() => {
-    if (chosen !== refused) onGone?.();
-  }, [chosen, refused, onGone]);
+    if (chosen !== refused) onChanged?.();
+  }, [chosen, refused, onChanged]);
+  return null;
+}
+
+/** It ends where it began. */
+function Refusal({ text, scale, place, onGone }: { text: string; scale: number; place: Rect; onGone?: () => void }) {
+  const [room] = useState(place);
   return (
     <View pointerEvents="none" {...a11yHidden()} style={[styles.refusal, { left: room.x, top: room.y, width: room.w, height: room.h }]}>
       <RejectFloat text={text} scale={scale} room={room.w} onGone={onGone} />
@@ -127,7 +132,7 @@ export function FloatSlot({
 }: {
   float: Float | null;
   at: { x: number; y: number };
-  /** Where a refusal's words stand on a bare cloth; null over a play, where the key says them. */
+  /** Where a refusal's words stand on a bare cloth; null where the key says what is needed. */
   refusal: Rect | null;
   /** The viewer's chosen cards. */
   choice: Choice;
@@ -148,7 +153,8 @@ export function FloatSlot({
   return (
     <>
       <A11yStatus testID="float-status" label={float?.live ? spoken : ""} veiled={veiled} nonce={float?.id} />
-      {float && refusal && refuses(float) && <Refusal key={float.id} text={float.text} scale={scale} place={refusal} choice={choice} onGone={onSaid} />}
+      {float && refuses(float) && <WhileChosen key={`chosen-${float.id}`} choice={choice} onChanged={onSaid} />}
+      {float && refusal && refuses(float) && <Refusal key={float.id} text={float.text} scale={scale} place={refusal} onGone={onSaid} />}
       {float && note && !float.over && !hushed && <Note key={float.id} float={{ ...float, note }} rooms={between} scale={scale} onGone={onNoteGone} />}
       {float && float.kind !== "reject" && !note && !float.over && (
         <View pointerEvents="none" {...a11yHidden()} style={[styles.slot, float.kind === "toast" && styles.overBoard, { width: slot, left: at.x - slot / 2, top: at.y }]}>

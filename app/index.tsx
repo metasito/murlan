@@ -45,7 +45,7 @@ import { useOwnedValue } from "@/lib/motion";
 import { fetchInTurn, fetchPictures } from "@/lib/pictures";
 import { clipOverflow, webDeps } from "@/lib/platform";
 import { queryKey, useApi } from "@/lib/queries";
-import { holdsLiveTable } from "@/lib/tableHandles";
+import { holdsLiveTable, onSeatHeld } from "@/lib/tableHandles";
 import {
   Colors,
   Font,
@@ -175,16 +175,19 @@ export default function HomeScreen() {
   const brand = useNamePlace(homeFocused, brandPlace(layout, insets));
   useEffect(() => {
     let cancelled = false;
-    const read = homeFocused && user ? holdsLiveTable() : Promise.resolve(false);
-    read
-      .then((live) => {
-        if (cancelled) return;
-        setActiveRoom(live);
-        if (live) setChosen(null);
-      })
-      .catch(() => {});
+    const look = () =>
+      (homeFocused && user ? holdsLiveTable() : Promise.resolve(false))
+        .then((live) => {
+          if (cancelled) return;
+          setActiveRoom(live);
+          if (live) setChosen(null);
+        })
+        .catch(() => {});
+    void look();
+    const stop = onSeatHeld(look);
     return () => {
       cancelled = true;
+      stop();
     };
   }, [homeFocused, user]);
 

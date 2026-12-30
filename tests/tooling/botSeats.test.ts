@@ -56,6 +56,7 @@ const ONE_SEAT_REFERENCES: Record<string, number> = {
   "helpers/motionPath.ts": 1,
   "helpers/offlineRound.ts": 3,
   "iconGlyphs.spec.ts": 2,
+  "leftTable.spec.ts": 2,
   "offlineMatch.spec.ts": 2,
   "online.spec.ts": 2,
   "resultActions.spec.ts": 2,

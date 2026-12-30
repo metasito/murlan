@@ -19,11 +19,11 @@ const BEAD_FS = 14.5;
 /** The smallest the count is drawn: it is read at a glance, and only when time runs out. */
 const BEAD_FS_MIN = 13;
 
-/** The seconds left, on a black bead with a red rim: at the figure on move, and on the viewer's own key. */
-export function ClockBead({ seconds, scale, testID }: { seconds: number; scale: number; testID: string }) {
+/** The seconds left, on a black bead, its rim red unless told: at the figure on move, and on the viewer's own key. */
+export function ClockBead({ seconds, scale, testID, rim = TableLook.red }: { seconds: number; scale: number; testID: string; rim?: string }) {
   return (
     <View
-      style={[styles.bead, { height: BEAD.h * scale, minWidth: BEAD.minW * scale, paddingHorizontal: BEAD.padX * scale, borderRadius: BEAD.h * scale, borderWidth: BEAD.edge * scale }]}
+      style={[styles.bead, { height: BEAD.h * scale, minWidth: BEAD.minW * scale, paddingHorizontal: BEAD.padX * scale, borderRadius: BEAD.h * scale, borderWidth: BEAD.edge * scale, borderColor: rim }]}
     >
       <TableText testID={testID} style={[styles.count, { fontSize: Math.max(BEAD_FS_MIN, tableFontSize(BEAD_FS, scale)) }]}>
         {seconds}
@@ -79,7 +79,7 @@ function WholeRing({ testID, out, stroke, width, height, corner, colour, at }: {
   return <View testID={testID} style={[styles.ring, { left: at, top: at, width: width + 2 * out, height: height + 2 * out, borderRadius: corner + out, borderWidth: stroke, borderColor: colour }]} />;
 }
 
-/** The viewer's own turn round the key that ends it: the ring gives way second by second, red with the count on it at the end, which the last seconds say on the cloth instead (`LastSeconds`) unless this one `countsOut`; where it never `hurries` it stays its own colour with no count. Full and still on a turn without a deadline. */
+/** The viewer's own turn round the key that ends it: the ring gives way second by second, red with the count on it at the end, which the last seconds say on the cloth instead (`LastSeconds`); one that `countsOut` carries its count from the start to the end; where it never `hurries` it stays its own colour with no count. Full and still on a turn without a deadline. */
 export function KeyClock({ clock, timed, fade, width, height, corner, scale, colour = TableLook.gold, countsOut = false, hurries = true }: { clock: CountdownClock; timed: boolean; colour?: string; countsOut?: boolean; hurries?: boolean; fade?: SharedValue<number>; width: number; height: number; corner: number; scale: number }) {
   const left = useSecondsLeft(clock, timed);
   const share = timed && clock.seconds > 0 ? Math.min(1, left / clock.seconds) : 1;
@@ -109,9 +109,9 @@ export function KeyClock({ clock, timed, fade, width, height, corner, scale, col
           fill="none"
         />
       </Svg>}
-      {urgent && (countsOut || left > CLOCK_RUNNING_OUT_SECONDS) && (
+      {(countsOut ? hurries && timed && left > 0 : urgent && left > CLOCK_RUNNING_OUT_SECONDS) && (
         <View style={[styles.beadAt, { top: reach - out - (BEAD.h * scale) / 2 }]}>
-          <ClockBead seconds={left} scale={scale} testID="key-clock-count" />
+          <ClockBead seconds={left} scale={scale} testID="key-clock-count" rim={urgent ? undefined : colour} />
         </View>
       )}
     </Animated.View>
@@ -122,6 +122,6 @@ const styles = StyleSheet.create({
   ring: { position: "absolute" },
   lastAt: { position: "absolute", left: 0, right: 0, alignItems: "center", justifyContent: "center" },
   beadAt: { position: "absolute", left: 0, right: 0, alignItems: "center" },
-  bead: { alignItems: "center", justifyContent: "center", backgroundColor: Enamel.slab.foot, borderColor: TableLook.red },
+  bead: { alignItems: "center", justifyContent: "center", backgroundColor: Enamel.slab.foot },
   count: { fontFamily: Font.tableBold, color: Colors.white, fontVariant: ["tabular-nums"] },
 });

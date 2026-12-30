@@ -4,6 +4,7 @@ import { Reading } from '@/lib/theme';
 import React, { useEffect } from 'react';
 import { act, render } from '@testing-library/react-native';
 
+import { moveApp } from './helpers/appState';
 import {
   NOTIFICATION_QUEUE_MAX,
   NotificationProvider,
@@ -169,5 +170,42 @@ describe('a notification for the table', () => {
     await view.rerender(<NotificationProvider><Probe /></NotificationProvider>);
     expect(ctx().notification).toBeNull();
     await view.unmount();
+  });
+});
+
+describe('a notification nobody could see', () => {
+  it('is dropped on the way back once its reading time has passed, unless it can be acted on', async () => {
+    jest.useFakeTimers();
+    try {
+      const view = await render(<NotificationProvider><Probe /></NotificationProvider>);
+      await act(async () => ctx().showNotification({ ...note('on screen'), duration: 4000 }));
+      await moveApp('background');
+      await act(async () => {
+        ctx().showNotification({ ...note('invite'), type: 'game_invite', onPress: () => {} });
+      });
+      await act(async () => jest.advanceTimersByTime(5000));
+      await act(async () => ctx().showNotification({ ...note('just now'), duration: 4000 }));
+      await act(async () => jest.advanceTimersByTime(1000));
+      await moveApp('active');
+      expect((await drain()).sort()).toEqual(['invite', 'just now']);
+      await view.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('is kept over an absence shorter than its reading time', async () => {
+    jest.useFakeTimers();
+    try {
+      const view = await render(<NotificationProvider><Probe /></NotificationProvider>);
+      await act(async () => ctx().showNotification({ ...note('on screen'), duration: 4000 }));
+      await moveApp('background');
+      await act(async () => jest.advanceTimersByTime(3000));
+      await moveApp('active');
+      expect(await drain()).toEqual(['on screen']);
+      await view.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

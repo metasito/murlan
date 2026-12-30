@@ -105,7 +105,7 @@ export function useRejoin(
 
   const hold = useCallback((next: Partial<TableHandles>) => {
     handlesRef.current = { ...handlesRef.current, ...next };
-    storeTableHandles(next);
+    void storeTableHandles(next);
   }, []);
 
   const answered = useCallback(() => {

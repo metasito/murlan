@@ -54,6 +54,8 @@ export function moveAction(
     return MOVE_REFUSAL_CODES[result.code]();
   }
 
+  game.timedOut.delete(userId);
+  game.carriedIn.delete(userId);
   if (result.move.kind === "play") {
     // A count and a type, never card identities: enabling debug in production
     // must not be able to expose a hand.

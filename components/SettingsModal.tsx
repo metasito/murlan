@@ -22,7 +22,7 @@ import { useOpenLegalPage } from "@/components/useOpenLegalPage";
 import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
 import { api } from "@/lib/query-client";
 import { leaveScreen } from "@/lib/goHome";
-import { fetchCatalogs, useTranslation } from "@/lib/i18n";
+import { useTranslation } from "@/lib/i18n";
 import { clipOverflow } from "@/lib/platform";
 import { saveAccountExport } from "@/lib/saveAccountExport";
 import { useSystemBack } from "@/lib/useBackGuard";
@@ -64,8 +64,6 @@ export function SettingsModal() {
   const closeBug = useCallback(() => setBugOpen(false), []);
   // Here and not in the form: what this screen asks to be told of Back stands over what the page under it asks.
   useSystemBack(useInFront() && bugOpen, closeBug);
-
-  useEffect(fetchCatalogs, []);
 
   async function handleLogout() {
     setLoggingOut(true);

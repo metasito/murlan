@@ -29,7 +29,8 @@ import {
   type Socket,
 } from "@/lib/socket";
 import { requireUpdate } from "@/lib/updateRequired";
-import { CLIENT_OUTDATED, type OnlineList } from "@/shared/protocol";
+import { keepHeldSeat } from "@/lib/tableHandles";
+import { CLIENT_OUTDATED, type HeldSeat, type OnlineList } from "@/shared/protocol";
 import { reportSocketClose } from "@/lib/errorReporting";
 import { useNotification } from "@/context/NotificationContext";
 import { SessionReplacedNotice } from "@/components/SessionReplacedNotice";
@@ -585,10 +586,13 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
     const onFriendError = (payload: ServerPayload) => {
       notifyServerError(payload);
     };
+    const onSeatHeld = (seat: HeldSeat) => void keepHeldSeat(seat);
     const onSocketError = (payload: ServerPayload) => {
       if (payload.code === SESSION_REPLACED) {
         halt();
-        setSessionReplaced({ payload, noticeOpen: true });
+        // Only an online screen has stopped working. Anywhere else the game in hand needs no server, and going
+        // online again takes the account back by itself (`useResumeOnline`).
+        setSessionReplaced({ payload, noticeOpen: leaveOnlineRef.current !== null });
         return;
       }
       notifyServerError(payload);
@@ -598,6 +602,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
     socket.on("disconnect", onDisconnect);
     socket.on("connect_error", onConnectError);
     socket.on("server:draining", onDraining);
+    socket.on("seat:held", onSeatHeld);
     socket.on("friend:online_list", onOnlineList);
     socket.on("friend:status", onFriendStatus);
     socket.on("friend:request_incoming", onRequestIncoming);
@@ -622,6 +627,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
         retriesOwed.add(socket);
       }
       socket.off("connect", onConnect);
+      socket.off("seat:held", onSeatHeld);
       socket.off("disconnect", onDisconnect);
       socket.off("connect_error", onConnectError);
       socket.off("server:draining", onDraining);

@@ -12,6 +12,7 @@ import type { DisconnectReason } from "socket.io";
 import type { HandlerContext, SocketServer, GameSocket as Socket } from "./socketTypes.ts";
 import type { TableRuntime } from "../game/tableRuntime.ts";
 import { friendStore } from "../store/friendStore.ts";
+import { roomStore } from "../store/roomStore.ts";
 import { userStore } from "../store/userStore.ts";
 import { logger } from "../shared/logger.ts";
 import { friendships, type InviteRefusal } from "./friendships.ts";
@@ -98,6 +99,11 @@ export async function announcePresence({ rt, socket, userId }: HandlerContext) {
       }
     }
 
+    const seatTold = roomStore.heldSeat(userId).then(
+      (seat) => void (seat && socket.emit("seat:held", seat)),
+      (err: unknown) => logger.warn({ err, userId }, "Could not read the seat an account holds; its device is not told of it")
+    );
+
     try {
       // One read for both halves of the connect notice: the friends who must
       // be told this account came online, and the online list this socket is
@@ -113,6 +119,7 @@ export async function announcePresence({ rt, socket, userId }: HandlerContext) {
       // never coming, and only a reconnect asks again.
       logger.warn({ err, userId }, "friend list read failed; this socket gets no online list");
     }
+    await seatTold;
 }
 
 type FriendRows = Awaited<ReturnType<typeof friendStore.getFriends>>;

@@ -77,17 +77,20 @@ describe('the next-round vote deadline on the results screen', () => {
     jest.useRealTimers();
   });
 
-  it('counts down from the seconds the server sent', async () => {
+  it('counts down from the seconds the server sent, and on over its whole length when a vote sends what is left', async () => {
     const view = await render(table({ ...vote, deadline: { seconds: 30, resetKey: '1000' } }));
     await advance(0);
     expect(ring()).toBe(1);
+    expect(count()).toBe(30);
 
     await advance(5000);
     expect(ring()).toBeCloseTo(25 / 30);
+    expect(count()).toBe(25);
 
     await view.rerender(table({ ...vote, deadline: { seconds: 12, resetKey: '1000' } }));
     await advance(0);
-    expect(ring()).toBe(1);
+    expect(ring()).toBeCloseTo(12 / 30);
+    expect(count()).toBe(12);
     await view.unmount();
   });
 
