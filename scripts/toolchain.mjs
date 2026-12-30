@@ -97,6 +97,16 @@ export function readStore(store) {
   return { browserState, unreadable };
 }
 
+// In a cloud container cloud-session.mjs starts the daemon from a hook that runs beside this one.
+function dockerAnswers(inform) {
+  const until = Date.now() + (inform && process.env.CLAUDE_CODE_REMOTE === "true" ? 10_000 : 0);
+  for (;;) {
+    if (spawnSync("docker", ["info"], { stdio: "ignore", timeout: inform ? 2_000 : 15_000 }).status === 0) return true;
+    if (Date.now() >= until) return false;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+  }
+}
+
 function report(inform) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const main = mainCheckout(root);
@@ -112,7 +122,7 @@ function report(inform) {
     browserState,
     unreadable,
     claudeMissing: [...missingSkills(main), ...missingPlugins(wantedPlugins(main), installedPlugins(), main)],
-    dockerUp: spawnSync("docker", ["info"], { stdio: "ignore", timeout: inform ? 2_000 : 15_000 }).status === 0,
+    dockerUp: dockerAnswers(inform),
   });
 }
 
