@@ -15,6 +15,7 @@
       "supportsTablet": true,
       "requireFullScreen": true,
       "bundleIdentifier": "com.metasito.murlan",
+      "appleTeamId": "G8M8Q6XC82",
       "associatedDomains": ["applinks:game.murlanroyale.com"],
       "entitlements": {
         "com.apple.developer.declared-age-range": true

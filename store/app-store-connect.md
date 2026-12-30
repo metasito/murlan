@@ -93,8 +93,8 @@ the repository. Then, for every build:
 git pull && npm run ios:store
 ```
 
-It takes the settings from `eas.json`, builds, signs, picks the build number and uploads. It prints the
-Apple Team ID on the way.
+It takes the settings from `eas.json`, builds, signs, picks the build number and uploads. The team is `ios.appleTeamId` in
+`app.json`.
 
 ## 7. Accessibility Nutrition Labels
 
