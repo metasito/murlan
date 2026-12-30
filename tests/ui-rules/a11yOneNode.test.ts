@@ -29,7 +29,7 @@ const FACE = /^(Text|Ionicons|MaterialIcons|MaterialCommunityIcons|Feather|AntDe
  * names alone cannot see through it, so the whole game table reads as clean.
  * The next such wrapper is found by being one, not by being listed here.
  */
-function faceAliases(read: (rel: string) => string, files: string[]): Set<string> {
+function faceAliases(read: (rel: string) => string, files: string[], face: RegExp = FACE): Set<string> {
   const returns = new Map<string, string>();
   for (const rel of files) {
     const source = blankComments(read(rel));
@@ -46,7 +46,7 @@ function faceAliases(read: (rel: string) => string, files: string[]): Set<string
   for (let grew = true; grew; ) {
     grew = false;
     for (const [name, returned] of returns) {
-      if (out.has(name) || !(FACE.test(returned) || out.has(returned))) continue;
+      if (out.has(name) || !(face.test(returned) || out.has(returned))) continue;
       out.add(name);
       grew = true;
     }
@@ -123,29 +123,9 @@ const WORDS = /^Text$/;
 
 /**
  * Aliases that bottom out in `Text` — the ones that carry a name, as against
- * the ones that carry a picture. `faceAliases` cannot answer this: it resolves
- * `Ionicons` and `Text` alike, and an icon wrapper announces nothing.
+ * the ones that carry a picture: an icon wrapper announces nothing.
  */
-function wordAliases(read: (rel: string) => string, files: string[]): Set<string> {
-  const returns = new Map<string, string>();
-  for (const rel of files) {
-    const source = blankComments(read(rel));
-    for (const decl of source.matchAll(/export function (\w+)\s*\(/g)) {
-      const returned = /return\s*\(?\s*<([A-Za-z][\w.]*)/.exec(source.slice(decl.index));
-      if (returned) returns.set(decl[1], returned[1]);
-    }
-  }
-  const out = new Set<string>();
-  for (let grew = true; grew; ) {
-    grew = false;
-    for (const [name, returned] of returns) {
-      if (out.has(name) || !(WORDS.test(returned) || out.has(returned))) continue;
-      out.add(name);
-      grew = true;
-    }
-  }
-  return out;
-}
+const wordAliases = (read: (rel: string) => string, files: string[]) => faceAliases(read, files, WORDS);
 
 /**
  * `line: <Tag>` for every control whose name depends on a condition.
