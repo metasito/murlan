@@ -18,8 +18,8 @@ health paths, the container) is `DEPLOY-RUNBOOK.md`.
 Searches land on `murlanroyale.com`: the game's host answers every page with `X-Robots-Tag: noindex`, and its
 `robots.txt` lets crawlers in so that they read it.
 
-Set up so far (2026-12-29): the server, both addresses, the website and the uptime check. Game mail works. Not yet:
-backups, Coolify notifications, and the GitHub settings the Release button needs.
+Set up so far (2026-12-29): the server, both addresses, the website and the uptime check. Game mail works. The Release button works (first
+release 2026-12-30). Not yet: backups and Coolify notifications.
 
 ## Day to day
 
@@ -44,11 +44,11 @@ carried over from it.
 - `tests/server/launch.test.ts` holds both, and fails while the switch is off if
   `deploy/oldest-store-protocol` names a store build or `origin/main` is launched.
 
-While it is off, the **Release** run needs `prelaunch` ticked (rehearsals) and a `production` EAS build is
-refused. A device that already ran the app may stop saving offline matches, because the save version went
+While it is off, the **Release** run needs `prelaunch` ticked (rehearsals), a `production` EAS build is
+refused and `npm run ios:store` warns. A device that already ran the app may stop saving offline matches, because the save version went
 back to 1: clear the app's data there once.
 
-From launch (`OPERATIONS.md` § Launching) every rule about bumps, upgrade steps, append-only
+From launch, when the owner turns it on (`OPERATIONS.md` § Launching), every rule about bumps, upgrade steps, append-only
 records and new migration files applies, here, in `DEPLOY-RUNBOOK.md` and in the code's comments.
 
 ## The machine
@@ -141,7 +141,7 @@ for `:live` a ghcr.io login that may write packages:
 `--dry-run` changes nothing, `--branch=release/<name>` releases from that branch, `--version=<sha>`
 picks a commit, and `--prelaunch` is needed only while `launched` is false. Before launch a new
 baseline needs the database recreated: the run refuses, and says which `--drop-accounts=N` accepts it
-(it dumps first). `--skip-side-by-side` is for a broken live image or a new baseline.
+(it dumps first). Once launched it refuses for good, so recreate before the switch (`OPERATIONS.md` § Launching). `--skip-side-by-side` is for a broken live image or a new baseline.
 
 Settings come from the environment or `~/.murlan-deploy.env`, one `NAME=value` a line:
 `COOLIFY_URL`, `COOLIFY_TOKEN`, `PUBLIC_URL` and `MURLAN_SSH` (`user@host` on the tailnet). The app's
@@ -225,7 +225,7 @@ metrics server until something needs it.
 
 1. **Code:** built (stored-match upgrades, migration files, image labels, the two-version test).
 2. **Server:** run `OPERATIONS.md` § First-time setup.
-3. **Release workflow** and its guards: built, never run against a server.
+3. **Release workflow** and its guards: built, first run against the server on 2026-12-30.
 4. **Rehearse:** release under live test matches, pull the power, restore onto an empty machine,
    load test on the real VM. A second throwaway Coolify app with its own stores serves as staging.
 5. **Before the first store submission:** separate `MIN_PROTOCOL_VERSION` from

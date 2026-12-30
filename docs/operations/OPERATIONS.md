@@ -102,9 +102,22 @@ Keep every password and key in a password manager.
 
 ## Launching
 
-Once, before the first real player or the first store submission: in `deploy/runtime.json` set
-`"launched": true`, alone in its commit, and merge it. There is no way back (`HOSTING.md`
-§ Before launch). Then recreate any database made before that commit's baseline.
+Once, when the owner turns the launch switch on: before the first real player or the first store
+submission. The database comes first, because the release tool never recreates one after the switch, and an
+image cannot boot on a database made from another baseline.
+
+1. From a clean, current `main`:
+
+       npm run release -- status --prelaunch     # says whether the database fits, and the accounts in it
+       npm run release -- game --prelaunch --drop-accounts=N --skip-side-by-side
+       npm run release -- site
+
+   The second line dumps the database, then recreates it. When `status` says the database fits, leave
+   its last two flags out: nothing needs recreating.
+2. In `deploy/runtime.json` set `"launched": true`, alone in its commit, and merge it. There is no way
+   back (`HOSTING.md` § Before launch). Wait for CI and **Publish image**, then
+   `npm run release -- game`, without flags.
+3. Then the store build (`store/README.md`, step 11).
 
 ## Routine maintenance
 
