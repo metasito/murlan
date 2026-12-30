@@ -83,7 +83,7 @@ it('the screens tell each floored pad, and a surplus, from the raw numbers', () 
 });
 
 describe.each(SCREENS)('on $name', (screenSize) => {
-  it('draws the table bottom edge at the surplus, the menu key in the corner the layout gives it, and the sheet from the top of the table to clear of the keys', async () => {
+  it('draws the table bottom edge at the surplus, the menu key in the corner the layout gives it, and the sheet from the top of the table to the foot of the screen', async () => {
     const { layout } = await mount(screenSize);
     const { frame } = layout;
 
@@ -95,7 +95,7 @@ describe.each(SCREENS)('on $name', (screenSize) => {
 
     await fireEvent.press(screen.getByLabelText(t('gameTable.settingsA11yLabel')));
     const sheet = styleOf(byTestId('settings-sheet'));
-    expect([sheet.top, sheet.bottom]).toEqual([frame.topPad + frame.surplus + CLEAR.edge, layout.keysTop + CLEAR.apart]);
+    expect([sheet.top, sheet.bottom]).toEqual([frame.topPad + frame.surplus + CLEAR.edge, frame.bottomPad + CLEAR.edge]);
   });
 
   it('sizes the menu key, PASSA, GIOCA and the sheet exit by the touch-target model', async () => {

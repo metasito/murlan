@@ -105,8 +105,6 @@ export interface TableLayout {
   seatPoint(dir: FlyDirection): Delta;
   /** The float slot's top edge: `.floatchip`, above the hand row's floor. */
   floatTop: number;
-  /** The keys' top as a distance from the window's bottom. */
-  keysTop: number;
   /** Where a refused move says why with nothing on the pile: where the turn is called, clear of the chosen cards it leaves up. Over a play there is no room between the pile and the hand, and the key says what is needed. */
   refusal: Rect;
   /** Bottom edge of the top row: the banner band's top, and the notification banner's in landscape. */
@@ -314,7 +312,6 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     anchors,
     seatPoint: (dir) => ({ dx: anchors[dir].x - anchors.pile.x, dy: anchors[dir].y - anchors.pile.y }),
     floatTop: handFloor - handReach - FLOAT_OVER_HAND * scale - CHIP_H(scale),
-    keysTop: height - gioca.y,
     refusal: { ...onCloth, y: pileY - refusedHalf, h: 2 * refusedHalf },
     chipsBottom,
     bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
