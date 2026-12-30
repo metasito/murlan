@@ -6,7 +6,7 @@ Regenerate with `node scripts/build/bundle-report.mjs > docs/engineering/BUNDLE.
 
 ## Production dependencies (installed size in `node_modules/`)
 
-Total: **127.80 MB** across 53 declared dependencies.
+Total: **127.85 MB** across 54 declared dependencies.
 
 | Package | Installed size |
 |---|---|
@@ -60,6 +60,7 @@ Total: **127.80 MB** across 53 declared dependencies.
 | expo-keep-awake | 67.8 KB |
 | react-native-turbo-haptics | 59.4 KB |
 | socket.io-adapter | 57.7 KB |
+| expo-store-review | 54.8 KB |
 | rate-limit-redis | 47.5 KB |
 | connect-pg-simple | 23.8 KB |
 | @socket.io/component-emitter | 8.8 KB |

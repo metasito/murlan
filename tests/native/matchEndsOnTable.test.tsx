@@ -41,6 +41,7 @@ const ENDED: GameState = state({
 const SCORES = { player_0: 12, player_1: 22, player_2: 6, player_3: 3 };
 const ROUND = { player_0: 1, player_1: 3, player_2: 0, player_3: 0 };
 
+jest.mock('expo-store-review', () => ({ isAvailableAsync: jest.fn(async () => true), requestReview: jest.fn(async () => {}) }));
 jest.mock('expo-router', () => ({ router: { replace: jest.fn(), dismissTo: jest.fn(), push: jest.fn(), back: jest.fn() } }));
 
 /** Luan and Erion are out, Luan first; Ana's last card ends the round, and Luan's 20 points end the match. */
@@ -94,14 +95,14 @@ let live: FakeSocket;
  */
 const mount = async (
   where: Screen,
-  { round = lastRound(), scored = true, served = where === 'online', table = ENDED, length = 'match' }: { round?: ReturnType<typeof lastRound>; scored?: boolean; served?: boolean; table?: GameState; length?: MatchLength } = {}
+  { round = lastRound(), scored = true, served = where === 'online', table = ENDED, length = 'match', saved = ENDING, scores = { player_0: 11, player_1: 20, player_2: 6, player_3: 3 } }: { round?: ReturnType<typeof lastRound>; scored?: boolean; served?: boolean; table?: GameState; length?: MatchLength; saved?: GameState; scores?: Record<string, number> } = {}
 ) => {
   const Screen = where === 'offline' ? OfflineGameScreen : OnlineGameScreen;
   const view = await renderAppHook(useGameTable, {
     user: { id: 'alice', username: 'Alice' },
     online: served,
     connected: served,
-    offline: where === 'offline' ? offlineSave(ENDING, { length, target: 21, scores: { player_0: 11, player_1: 20, player_2: 6, player_3: 3 } }) : undefined,
+    offline: where === 'offline' ? offlineSave(saved, { length, target: 21, scores }) : undefined,
     wrap: (probe) => (
       <SafeAreaProvider initialMetrics={METRICS}>
         {probe}
@@ -469,6 +470,59 @@ describe('the viewer rating under the winner', () => {
       [lastRound({ ratingDeltas: { alice: 14 }, ratingsAfter: { alice: { rating: 1014, rounds: 9, matchDelta: 14 } } }), neither],
       [lastRound({ recorded: false }), neither],
     ]);
+    await view.unmount();
+  });
+});
+
+describe('the rating prompt', () => {
+  const { requestReview } = require('expo-store-review') as { requestReview: jest.Mock };
+  const ANA_AHEAD = { player_0: 20, player_1: 11, player_2: 6, player_3: 3 };
+  const anaWins = roundOver(ENDED, ROUND, { totals: { ...SCORES, player_0: 23 }, roundsPlayed: 6, matchOver: true, matchWinnerIds: ['player_0'], matchContinues: true });
+
+  it.each<[Screen, Parameters<typeof mount>[1]]>([
+    ['offline', { scores: ANA_AHEAD }],
+    ['online', { round: anaWins }],
+  ])('is asked for once, %s, after the won match has settled on its board', async (where, won) => {
+    const view = await mount(where, won);
+    await advance(closing - 400);
+    expect(requestReview).not.toHaveBeenCalled();
+    await advance(settled + 2000);
+    expect(screen.getByTestId('winner-glint', HIDDEN)).toBeTruthy();
+    expect(requestReview).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  });
+
+  it.each<[string, Screen, Parameters<typeof mount>[1]]>([
+    ['a lost match offline', 'offline', {}],
+    ['a lost match online', 'online', {}],
+    ['a device passed between people', 'offline', { scores: ANA_AHEAD, saved: { ...ENDING, players: ENDING.players.map((p) => ({ ...p, type: 'human' as const })) } }],
+  ])('is not asked for after %s', async (_name, where, options) => {
+    const view = await mount(where, options);
+    await advance(settled + 2000);
+    expect(screen.getByTestId('match-winner-name', HIDDEN)).toBeTruthy();
+    expect(requestReview).not.toHaveBeenCalled();
+    await view.unmount();
+  });
+
+  // Any touch on the table skips the ending to its settled board, the one on a board key included.
+  it.each<[Screen, string, Parameters<typeof mount>[1]]>([
+    ['offline', 'btn-new-match', { scores: ANA_AHEAD }],
+    ['offline', 'btn-home', { scores: ANA_AHEAD }],
+    ['online', 'btn-rivincita', { round: anaWins }],
+  ])('is not asked for when, %s, %s is pressed before the board has settled', async (where, key, won) => {
+    const view = await mount(where, won);
+    // To the frame the keys take a press, which is before the board has settled.
+    for (let ms = 0; !pressable(key) && ms < settled; ms += 16) await advance(16);
+    expect(pressable(key)).toBe(true);
+    expect(requestReview).not.toHaveBeenCalled();
+    await touch(screen.getByTestId(key, HIDDEN));
+    // The finger is still down: a press is not over in the frame it began.
+    await advance(160);
+    await act(async () => void fireEvent.press(screen.getByTestId(key, HIDDEN)));
+    // The server answers a vote with the table's tally, and deals only after that.
+    if (where === 'online') await live.deliver('game:vote_state', { votes: ['alice'], total: 4 });
+    await advance(5000);
+    expect(requestReview).not.toHaveBeenCalled();
     await view.unmount();
   });
 });
