@@ -5,6 +5,7 @@ import { OK, refuse, type Outcome } from "../shared/refusal.ts";
 import { logger } from "../shared/logger.ts";
 import { activeGames, seatedVoters, type OnlineGameState } from "./gameRoom.ts";
 import { armVoteDeadline, endMatchByAgreement } from "./roundOver.ts";
+import { closeTable } from "./gamePersistence.ts";
 import { handSeatToBot } from "./gameTurn.ts";
 import { knownAway } from "./presenceAnswer.ts";
 import { seatOfUser } from "./onlineGameLogic.ts";
@@ -228,7 +229,9 @@ export async function expireVoteDeadline(rt: TableRuntime, roomId: string): Prom
         game.carriedIn.add(userId);
       }
     }
-    await dealIfSeatLeftGateClosed(rt, roomId);
+    const dealt = await dealIfSeatLeftGateClosed(rt, roomId);
+    // No later try can deal a room that is gone.
+    if (!dealt.ok && dealt.code === "ROOM_NOT_FOUND" && activeGames.get(roomId) === game) return closeTable(rt, roomId, "GAME_INTERRUPTED_SERVER_ERROR");
     logger.info({ roomId, silent, carried }, "Next-round vote deadline expired");
   } catch (err) {
     logger.error({ err, roomId }, "Vote deadline handler failed");

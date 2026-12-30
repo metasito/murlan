@@ -1496,7 +1496,7 @@ export function GameTable({
           open={settingsOpen}
           rail={frame.rail}
           topPad={frame.topPad + frame.surplus + CLEAR.edge}
-          bottomPad={layout.keysTop + CLEAR.apart}
+          bottomPad={frame.bottomPad + CLEAR.edge}
           room={W - frame.rail - frame.tableRight}
           scale={keyScale(scale)}
           extra={

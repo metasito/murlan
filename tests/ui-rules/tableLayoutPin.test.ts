@@ -57,15 +57,13 @@ function current(c: { viewport: string; insets: string }) {
 function derived(c: { viewport: string; insets: string }) {
   const at = place(c);
   const layout = tableLayout(at);
-  const { frame, buttons } = layout;
+  const { frame } = layout;
   return {
     actual: {
-      keysTop: layout.keysTop,
       bannerBand: layout.bannerBand,
       tableCentre: layout.tableCentre,
     },
     expected: {
-      keysTop: at.height - buttons.gioca.y,
       bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
       tableCentre: { x: (frame.tableLeft + at.width - frame.tableRight) / 2, y: (frame.tableTop + at.height - frame.surplus) / 2 },
     },

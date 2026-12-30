@@ -62,10 +62,10 @@ describe('a control answers its own press', () => {
   });
 });
 
-it.each([[true, 'checkmark'], [false, 'close']] as const)('a switch that reads %s shows the %s on its key, and says neither', async (on, shown) => {
+it.each([[true, 'checkmark-outline'], [false, 'close-outline']] as const)('a switch that reads %s shows the %s on its key, and says neither', async (on, shown) => {
   const r = await render(<Toggle value={on} onValueChange={noop} a11yLabel="x" />);
-  const glyph = (name: 'checkmark' | 'close') => screen.getByText(String.fromCodePoint(Number(Ionicons.glyphMap[name])), { includeHiddenElements: true });
-  for (const name of ['checkmark', 'close'] as const) {
+  const glyph = (name: 'checkmark-outline' | 'close-outline') => screen.getByText(String.fromCodePoint(Number(Ionicons.glyphMap[name])), { includeHiddenElements: true });
+  for (const name of ['checkmark-outline', 'close-outline'] as const) {
     expect(getAnimatedStyle(glyph(name).parent as never)).toMatchObject({ opacity: name === shown ? 1 : 0 });
   }
   expect(screen.queryAllByText(/[\ue000-\uf8ff]/)).toEqual([]);

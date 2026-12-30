@@ -471,6 +471,17 @@ describe("the next-round vote deadline", () => {
     assert.ok(!pending("voteDeadline", ROOM));
   });
 
+  test("a deadline whose room is gone closes the table instead of trying again", async (t) => {
+    const { rt, emitted, clock, expiries } = await roundJustEnded(t);
+    t.mock.method(roomStore, "getRoomById", async () => undefined);
+    await vote(rt, "ana");
+    clock.advance(30_000);
+    await Promise.all(expiries);
+    assert.ok(!activeGames.has(ROOM), "a table nothing can deal is kept");
+    assert.ok(!pending("voteDeadline", ROOM));
+    assert.ok(emitted.some((e) => JSON.stringify(e).includes("GAME_INTERRUPTED_SERVER_ERROR")), "ana is not told why it ended");
+  });
+
   test("a silent player at the table is dealt in, and one who then misses the first turn goes to a bot", async (t) => {
     const { rt, game, clock, expiries } = await roundJustEnded(t);
     t.mock.method(rt.presence, "isAtTable", async () => true);

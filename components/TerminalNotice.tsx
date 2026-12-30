@@ -6,6 +6,7 @@ import { FRAME_TALL } from "@/components/parts/Frame";
 import { JESTER } from "@/components/parts/figureModel";
 import { Portrait } from "@/components/parts/Portrait";
 import { Room } from "@/components/parts/Room";
+import { roomCloth } from "@/components/parts/roomCloth";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { MenuButton } from "@/components/MenuButton";
 import { NEUTRAL_ROOM } from "@/components/roomMode";
@@ -51,7 +52,7 @@ export function TerminalNotice({
     <View style={styles.root}>
     <Room mode={NEUTRAL_ROOM} />
     <ScrollView
-      contentContainerStyle={styles.scroll}
+      contentContainerStyle={[styles.scroll, { paddingTop: roomCloth({ width, height }).y + Spacing.xs }]}
       accessibilityViewIsModal
       accessibilityRole="alert"
       {...scroller}
@@ -98,7 +99,8 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     alignItems: "center",
     justifyContent: "center",
-    padding: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.sm,
   },
   content: { alignItems: "center", gap: Spacing.lg, width: "100%" },
   contentLying: { flexDirection: "row", justifyContent: "center", gap: Spacing.xl },
