@@ -69,7 +69,7 @@ publishes bypass it.
 | --- | --- |
 | App: "Docker Image" application | no published host port, no custom container name, no custom IP (each stops the old container first); health check on, type command, `node /app/scripts/health.mjs` (with it off Coolify stops the old container at once, whatever the image says); stop grace at least `deploy/runtime.json`'s `sigtermGraceMs` |
 | Postgres, image per `deploy/runtime.json` | not in Coolify's version list, so set the image field; from 18 the data directory is under `/var/lib/postgresql`: check the volume mounts there and survives a recreate |
-| Valkey, per `deploy/runtime.json` | `maxmemory-policy noeviction` |
+| Valkey, per `deploy/runtime.json` | `maxmemory-policy noeviction` and `maxmemory`, both from `keyValue` there (sizing: `DEPLOY-RUNBOOK.md` § Key-value store memory). `coolify-resources.sh` sets them only on a store it creates: an older one is edited in Coolify and restarted |
 | cloudflared | the tunnel's only route is Traefik |
 
 The stores sit on the private Docker network: `*_ALLOW_PLAINTEXT_PRIVATE_NETWORK=1` with

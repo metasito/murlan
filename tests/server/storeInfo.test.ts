@@ -34,7 +34,7 @@ async function value(name: string, labels: Record<string, string> = {}): Promise
 }
 
 test("the manifest names the store this server is built for", () => {
-  assert.deepEqual(runtime.keyValue, { engine: "valkey", major: 9, maxmemoryPolicy: "noeviction" });
+  assert.deepEqual(runtime.keyValue, { engine: "valkey", major: 9, maxmemoryPolicy: "noeviction", maxmemoryMb: 320 });
 });
 
 test("INFO's fields are read across its sections, and its headings and blank lines skipped", () => {
