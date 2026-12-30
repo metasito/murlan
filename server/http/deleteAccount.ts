@@ -11,6 +11,8 @@ import {
 } from "../../shared/schema.ts";
 import { replaysNaming } from "../game/replays.ts";
 import { ERASED_SEAT } from "../game/replayShape.ts";
+import { track } from "../shared/inFlight.ts";
+import { revokeAppleToken } from "./appleTokens.ts";
 
 /**
  * Apple requires in-app account deletion to actually work. Every row that
@@ -22,7 +24,7 @@ import { ERASED_SEAT } from "../game/replayShape.ts";
  * the store its `tx`, rather than calling a store method that opens its own.
  */
 export async function deleteUser(userId: string): Promise<string[]> {
-  return transaction(async (tx) => {
+  const { roomIds, appleToken } = await transaction(async (tx) => {
     await roomStore.lockAccountRooms(tx, userId);
     await tx
       .delete(friends)
@@ -80,7 +82,9 @@ export async function deleteUser(userId: string): Promise<string[]> {
       sql`DELETE FROM session WHERE sess->>'userId' = ${userId}`
     );
 
-    await tx.delete(users).where(eq(users.id, userId));
-    return seated.map((r) => r.roomId);
+    const [deleted] = await tx.delete(users).where(eq(users.id, userId)).returning({ appleToken: users.appleRefreshToken });
+    return { roomIds: seated.map((r) => r.roomId), appleToken: deleted?.appleToken };
   });
+  if (appleToken) void track(revokeAppleToken(appleToken, userId));
+  return roomIds;
 }

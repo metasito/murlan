@@ -14,6 +14,7 @@ import { LoginSchema, RegisterSchema } from "../../shared/httpSchemas.ts";
 const PUBLIC = [
   "POST /api/auth/register",
   "POST /api/auth/login",
+  "POST /api/auth/apple",
   "POST /api/auth/logout",
   "POST /api/auth/verify-email",
   "POST /api/auth/request-password-reset",

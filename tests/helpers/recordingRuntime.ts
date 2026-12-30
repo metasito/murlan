@@ -209,6 +209,7 @@ export function recordingRuntime(options: RecordingOptions = {}) {
       : pick("updateRoomStatus", async () => {}),
     persistGameState: pick("persistGameState", real?.persistGameState ?? (async () => {})),
     discardGame: pick("discardGame", real?.discardGame ?? production.discardGame),
+    creditMatchWin: pick("creditMatchWin", real?.creditMatchWin ?? (async () => {})),
     persistFinalState: pick("persistFinalState", real?.persistFinalState ?? (async () => {})),
     applyPendingResults: pick(
       "applyPendingResults",

@@ -125,6 +125,8 @@ test("the decoy costs what a check costs", async (t) => {
   const stored = await hashPassword(PASSWORD);
   const check = await argon2Calls(t, () => verifyPassword("wrong", stored));
   const decoy = await argon2Calls(t, spendVerifyCost);
+  const noPassword = await argon2Calls(t, () => verifyPassword("wrong", null));
+  assert.deepEqual(noPassword.costs, check.costs, "an account with no password answers faster");
   assert.equal(check.costs.length, 1);
   assert.deepEqual(decoy.costs, check.costs);
 });

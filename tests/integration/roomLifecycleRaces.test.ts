@@ -3,7 +3,7 @@
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
-import { connectAs, eventually, register, waitFor } from "../helpers/client.ts";
+import { connectAs, eventually, reconnectWith, register, waitFor } from "../helpers/client.ts";
 import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { holdRowLock } from "../helpers/userLock.ts";
 import { setUpRoom, type Client } from "../helpers/table.ts";
@@ -219,7 +219,7 @@ describe("room lifecycle races", { skip: hasDatabase() ? false : skipMessage() }
     }
   });
 
-  test("151: a seat left and reclaimed mid-round keeps its row across a gap in the seats", async () => {
+  test("151: a seat a bot took and its player reclaimed mid-round keeps its row across a gap in the seats", async () => {
     const [host, gone, b, c] = await players(4);
     const room = await setUpRoom([host!, gone!, b!, c!], 4);
     const left = waitFor(host!.socket, "room:state");
@@ -231,8 +231,14 @@ describe("room lifecycle races", { skip: hasDatabase() ? false : skipMessage() }
     await Promise.all(dealt);
 
     const takeover = waitFor(host!.socket, "game:seat_bot_takeover");
-    c!.socket.emit("room:leave");
-    await takeover;
+    process.env.MURLAN_DISCONNECT_GRACE_MS = "200";
+    try {
+      c!.socket.close();
+      await takeover;
+    } finally {
+      delete process.env.MURLAN_DISCONNECT_GRACE_MS;
+    }
+    c!.socket = await reconnectWith(server, c!.cookie);
     const back = waitFor(host!.socket, "game:player_reconnected");
     c!.socket.emit("game:rejoin", { roomId: room.roomId });
     await back;

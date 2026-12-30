@@ -119,7 +119,7 @@ it('signs a known player in, asking Apple for the address and nothing else', asy
   await pressApple();
   await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
   expect(mockSignIn).toHaveBeenCalledWith({ requestedScopes: [1] });
-  expect(sent()).toEqual([{ ...PROOF, locale: 'en' }]);
+  expect(sent()).toEqual([{ ...PROOF }]);
   await view.unmount();
 });
 
@@ -157,7 +157,7 @@ describe('a new player', () => {
 
     await press(en['auth.submitRegister']);
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
-    expect(sent()[2]).toEqual({ ...PROOF, username: 'ana', locale: 'en' });
+    expect(sent()[2]).toEqual({ ...PROOF, username: 'ana' });
     await view.unmount();
   });
 
@@ -188,7 +188,7 @@ it('links an account by its password, a wrong one refused in its field and a for
 
   await press(en['auth.submitLogin']);
   await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
-  expect(sent()[2]).toEqual({ ...PROOF, password: 'river-lantern', locale: 'en' });
+  expect(sent()[2]).toEqual({ ...PROOF, password: 'river-lantern' });
   await view.unmount();
 });
 

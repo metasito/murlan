@@ -8,7 +8,7 @@ export const RECONNECTING = "Riconnessione…";
 export type Link = Awaited<ReturnType<typeof cuttable>>;
 
 /** The link of one page to the server: cut and let back at once, not at the pace a ping times out. */
-export async function cuttable(page: Page): Promise<{ cut: () => Promise<void>; giveUpSeat: () => Promise<void>; mend: () => Promise<void>; held: () => number; opened: () => number; letNew: () => void }> {
+export async function cuttable(page: Page): Promise<{ cut: () => Promise<void>; mend: () => Promise<void>; held: () => number; opened: () => number; letNew: () => void }> {
   const open = new Set<WebSocketRoute>();
   // Held rather than refused: an attempt left alone fails only at socket.io's own `timeout`, longer than a vote is open.
   const waiting: WebSocketRoute[] = [];
@@ -30,11 +30,6 @@ export async function cuttable(page: Page): Promise<{ cut: () => Promise<void>; 
   };
   return {
     cut,
-    /** Cut with the seat already a bot's, as a grace that ran out leaves it, and nothing the page knows of. */
-    giveUpSeat: async () => {
-      for (const server of servers) server.send('42["room:leave",{}]');
-      await cut();
-    },
     mend: async () => {
       down = false;
       for (const ws of waiting.splice(0)) servers.add(ws.connectToServer());

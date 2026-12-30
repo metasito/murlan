@@ -73,7 +73,7 @@ built app says `NSPrivacyTracking` false.
 | Copyright | `metadata/copyright.txt`. Apple adds the © |
 | What's New | Not offered for a first version |
 | Build | the one uploaded below |
-| Game Center | On, with the leaderboard and the ten achievements of § Game Center attached. The game's own ranking stays the truth |
+| Game Center | Off: the game has its own ranking |
 
 **App Review information**
 
@@ -82,32 +82,6 @@ built app says `NSPrivacyTracking` false.
 - Notes: `metadata/review_information/notes.txt`. Follow its steps once on the build you send.
 
 **Release:** "Manually release this version", so that the day is yours and the server is watched.
-
-## Game Center
-
-Do this before the build is made. The ids are what the app sends (`lib/device/gameCenter.ts`) and cannot be changed later.
-
-1. In the developer portal, turn on **Game Center** for the App ID `com.metasito.murlan`. The next build then needs a
-   fresh provisioning profile.
-2. In App Store Connect, under Game Center, add a **classic leaderboard**, id `com.metasito.murlan.rating`: integer,
-   High to Low, submission type **Most Recent Score**. Ratings fall as well as rise, so "Best Score" would be wrong.
-3. Add ten **achievements**, 100 points each (Apple's most is 1000 in all), not hidden, not achievable more than once,
-   each with a 1024 × 1024 picture. Names and descriptions are `achievements.*` in `locales/en.ts` and `it.ts`:
-
-   | Id | Name |
-   | --- | --- |
-   | `com.metasito.murlan.first_win` | First win |
-   | `com.metasito.murlan.runner_up` | Runner-up |
-   | `com.metasito.murlan.bombardier` | Bombardier |
-   | `com.metasito.murlan.purist` | Purist |
-   | `com.metasito.murlan.wild_card` | Wild card |
-   | `com.metasito.murlan.minimalist` | Clean win |
-   | `com.metasito.murlan.duelist` | Duellist |
-   | `com.metasito.murlan.full_table` | Full table |
-   | `com.metasito.murlan.match_champion` | Match champion |
-   | `com.metasito.murlan.iron_will` | Iron will |
-4. On the 1.0.0 page turn Game Center on and add all eleven, so that they are reviewed with the app.
-5. On an iPhone signed in to Game Center, play a ranked round, then open Ranking and tap the trophy.
 
 ## Building and uploading on a Mac
 

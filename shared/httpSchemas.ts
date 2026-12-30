@@ -124,12 +124,12 @@ export const LoginSchema = z.object({
   password: text().min(1).max(PASSWORD_MAX),
 });
 
+/** `password` is an existing account's, proving it before Apple is linked; `username` names a new one. */
 export const AppleSignInSchema = z.object({
   identityToken: text().min(1).max(4096),
   authorizationCode: text().min(1).max(1024).optional(),
   username: RegisterSchema.shape.username.optional(),
   password: LoginSchema.shape.password.optional(),
-  locale: RegisterSchema.shape.locale,
 });
 
 // currentPassword is bounded but not shape-validated, like LoginSchema's

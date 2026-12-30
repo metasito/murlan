@@ -14,7 +14,7 @@ import { useNotification, useOverTable, type NotificationData } from "@/context/
 import { serverErrorMessage } from "@/lib/apiError";
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import { useTranslation } from "@/lib/i18n";
-import { markBlocked, markStale, stale } from "@/lib/queries";
+import { markBlocked, markStale, queryKey, stale, useApi, useBlockedIds, type Answer } from "@/lib/queries";
 import { api } from "@/lib/query-client";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import { Colors, Font, FontSize, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
@@ -92,6 +92,33 @@ export function PlayerSheet({
     say({ type: "game_error", title: t("common.error"), message, brief: message });
   };
 
+  const { busy: adding, submit: add } = useGuardedSubmit(async () => {
+    forget();
+    const theirs = qc.getQueryData<Answer<"friends/requests">>(queryKey("friends/requests"))?.find((r) => r.username === username);
+    try {
+      if (theirs) await api("POST friends/accept/:id", { params: { id: theirs.id } });
+      else await api("POST friends/add", { body: { username } });
+    } catch (e: unknown) {
+      refuse(e);
+      return;
+    }
+    close();
+    markStale(qc, stale.friendAccepted);
+    if (theirs) {
+      say({
+        type: "done",
+        title: t("notifications.friendAcceptedTitle"),
+        message: t("playerMenu.nowFriendsBody", { username }),
+      });
+      return;
+    }
+    say({
+      type: "done",
+      title: t("friends.requestSentTitle"),
+      message: t("friends.requestSentBody", { username }),
+    });
+  });
+
   const { busy: blocking, submit: block } = useGuardedSubmit(async () => {
     forget();
     try {
@@ -157,6 +184,7 @@ export function PlayerSheet({
         >
           {step === "menu" && (
             <>
+              {!onRemoveFriend && <AddFriend player={player} loading={adding} onPress={add} />}
               <MenuButton
                 size="sm"
                 label={t("playerMenu.report")}
@@ -302,7 +330,28 @@ export function PlayerSheet({
   );
 }
 
-/** Report and Block for another player, behind one glyph so a row keeps room for its own actions. */
+/** Nothing for who is a friend already or blocked, a yes for who has asked, and no second request. Its own component, so that only an open menu reads the list. */
+function AddFriend({ player: { id, username }, loading, onPress }: { player: Player; loading: boolean; onPress: () => void }) {
+  const { t } = useTranslation();
+  const { data } = useApi(queryKey("friends"));
+  const { data: requests } = useApi(queryKey("friends/requests"));
+  const { data: sent } = useApi(queryKey("friends/sent"));
+  const blocked = useBlockedIds();
+  if (blocked?.has(id) || data?.some((friend) => friend.username === username)) return null;
+  const asked = requests?.some((r) => r.username === username);
+  if (!asked && sent?.some((r) => r.username === username)) return <MenuButton size="sm" label={t("friends.requestSentTitle")} onPress={onPress} disabled />;
+  return (
+    <MenuButton
+      size="sm"
+      label={t(asked ? "playerMenu.acceptFriend" : "friends.sectionAddFriend")}
+      accessibilityLabel={t(asked ? "friends.acceptRequestA11yLabel" : "friends.sendRequestA11yLabel", { username })}
+      loading={loading}
+      onPress={onPress}
+    />
+  );
+}
+
+/** Add, Report and Block for another player, behind one glyph so a row keeps room for its own actions. */
 export function PlayerMenu({
   player,
   onBlocked,

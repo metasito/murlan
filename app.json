@@ -19,8 +19,7 @@
       "usesAppleSignIn": true,
       "associatedDomains": ["applinks:game.murlanroyale.com"],
       "entitlements": {
-        "com.apple.developer.declared-age-range": true,
-        "com.apple.developer.game-center": true
+        "com.apple.developer.declared-age-range": true
       },
       "config": {
         "usesNonExemptEncryption": false

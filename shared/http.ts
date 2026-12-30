@@ -123,6 +123,8 @@ export interface SessionUserDto {
   tutorialSeenAt: string | null;
   email: string | null;
   emailVerified: boolean;
+  /** False for an account that has only ever signed in with Apple. */
+  hasPassword: boolean;
 }
 
 export interface GameInviteDto {

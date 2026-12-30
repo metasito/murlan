@@ -11,7 +11,7 @@ import { OfflineLine, useConnectionClaim, useDeviceOffline } from "@/components/
 import { fitSize, stepDown } from "@/components/nameFit";
 import { HEADER_TABS_H, usePage } from "@/components/pageFrame";
 import { useFontScale } from "@/lib/device/orientation";
-import { Enamel, Font, FontSize, IconSize, Menu, Spacing, TOUCH_TARGET_MIN, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
+import { Enamel, Font, FontSize, IconSize, Menu, TOUCH_TARGET_MIN, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { useScreenKeys } from "@/components/useScreenKeys";
 import { leaveScreen } from "@/lib/goHome";
 import { useInFront } from "@/lib/useInFront";
@@ -61,7 +61,7 @@ export function ScreenHeader({
   useConnectionClaim(inFront);
   const offline = useDeviceOffline();
   const subtitle = bare ? undefined : offline ? <OfflineLine /> : under;
-  const end = lying && tabs ? <>{right}<View style={{ width: Math.min(TABS.w, across * TABS.share) }}>{tabs}</View></> : right;
+  const end = lying && tabs ? <View style={{ width: Math.min(TABS.w, across * TABS.share) }}>{tabs}</View> : right;
   const [room, setRoom] = useState(0);
   const [titled, setTitled] = useState(0);
   const full = subtitle ? stepDown(head.title * OVER_LINE) : head.title;
@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
   title: { alignSelf: "flex-start", maxWidth: "100%", fontFamily: Font.display, color: Menu.words },
   subtitle: { ...Type.body, color: Menu.line },
   // A control's own margin must not grow the bar past the back target.
-  rightSlot: { height: TOUCH_TARGET_MIN, flexDirection: "row", alignItems: "center", gap: Spacing.xs },
+  rightSlot: { height: TOUCH_TARGET_MIN, justifyContent: "center" },
   /** Larger text makes the control taller than the back target, and the bar with it. */
   rightTall: { height: undefined, minHeight: TOUCH_TARGET_MIN },
 });

@@ -14,7 +14,7 @@ Tickets #2414 and #2418. Three parts built at once; this file is the contract be
 
 ## The contract: `POST /api/auth/apple`
 
-Body: `{ identityToken, authorizationCode?, username?, password?, locale? }`. `password` is an existing account's, for linking.
+Body: `{ identityToken, authorizationCode?, username?, password? }`. `password` is an existing account's, for linking.
 
 | Case | Answer |
 |---|---|
