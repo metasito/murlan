@@ -111,4 +111,13 @@ describe("a player in the room whose line drops", () => {
     expect(screen.queryAllByLabelText(new RegExp(OFF))).toHaveLength(0);
     await view.unmount();
   });
+
+  it("is still named the host when it is the host", async () => {
+    const view = await renderApp(seatList([{ ...ANA, away: true }, BEN]));
+    const badge = t("room.hostBadge");
+    expect(screen.getByLabelText(new RegExp(`${badge}.*${OFF}$`))).toBeTruthy();
+    expect(screen.getByText(new RegExp(`^${badge}`), { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText(OFF, { includeHiddenElements: true })).toBeTruthy();
+    await view.unmount();
+  });
 });

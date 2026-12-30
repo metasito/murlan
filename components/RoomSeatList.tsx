@@ -178,18 +178,19 @@ export function RoomSeatList({
           const hosts = hostUserId === player.userId;
           const mine = player.userId === myUserId;
           const words = player.username + (mine && !hosts ? t("room.youSuffix") : "");
-          const note = player.away ? t("seat.offline") : hosts ? t("room.hostBadge") + (mine ? t("room.youSuffix") : "") : undefined;
+          const badge = hosts ? t("room.hostBadge") + (mine ? t("room.youSuffix") : "") : undefined;
+          const offline = player.away ? t("seat.offline") : undefined;
           return {
             ...seat,
             player: { name: player.username, look: lookAt(seatIndex) },
             words,
-            away: player.away,
-            a11yLabel: note ? `${words}. ${note}` : words,
+            away: offline,
+            a11yLabel: [words, badge, offline].filter(Boolean).join(". "),
             foot: (
               <>
-                {note && (
+                {badge && (
                   <Text style={[styles.note, { fontSize: size }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE} {...a11yHidden()}>
-                    {note}
+                    {badge}
                   </Text>
                 )}
                 {!mine && !isBotSeatKey(player.userId) && (
@@ -197,7 +198,7 @@ export function RoomSeatList({
                     player={{ id: player.userId, username: player.username }}
                     menuStyle={styles.menu}
                     opener={
-                      <Slab k={k} style={[styles.more, { width: note ? at.keyH * MORE_ASPECT : at.w * KEY_W, height: at.keyH }]}>
+                      <Slab k={k} style={[styles.more, { width: badge ? at.keyH * MORE_ASPECT : at.w * KEY_W, height: at.keyH }]}>
                         <Ionicons name="ellipsis-horizontal-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />
                       </Slab>
                     }

@@ -41,10 +41,10 @@ export function SwitchVisual({ on, scale = 1 }: { on: boolean; scale?: number })
       <Animated.View style={[styles.key, { left: PAD * scale, top: PAD * scale }, slides]}>
         <Slab of="ivory" k={scale} corner={KEY.corner} style={{ width: KEY.w * scale, height: KEY.h * scale, ...enamelEdge("ivory", scale, { side: KEY.side }) }}>
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.glyph, crossed]}>
-            <Ionicons name="close" size={IconSize.m * scale} color={Enamel.ivory.ink} {...a11yHidden()} />
+            <Ionicons name="close-outline" size={IconSize.m * scale} color={Enamel.ivory.ink} {...a11yHidden()} />
           </Animated.View>
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.glyph, lit]}>
-            <Ionicons name="checkmark" size={IconSize.m * scale} color={Enamel.ivory.ink} {...a11yHidden()} />
+            <Ionicons name="checkmark-outline" size={IconSize.m * scale} color={Enamel.ivory.ink} {...a11yHidden()} />
           </Animated.View>
         </Slab>
       </Animated.View>

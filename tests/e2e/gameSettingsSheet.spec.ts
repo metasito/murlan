@@ -255,18 +255,19 @@ test.describe("the rail's settings sheet", () => {
     await expect(page.getByRole("button", { name: "Lascia la partita" })).toBeVisible();
   });
 
-  test("every row stands whole without scrolling, clear of both keys, at 844 and wider, in every language", async ({ page, baseURL }) => {
+  test("every row stands whole without scrolling on every phone, clear of both keys at 844 and wider, in every language", async ({ page, baseURL }) => {
     test.setTimeout(2 * 60_000);
     await seedSave(page, offlineSave({ seats: 4 }), { holdTurn: true });
     const cut: string[] = [];
     for (const [name, L] of Object.entries({ en, it, sq }) as [string, typeof it][]) {
       await openSheet(page, baseURL!, name, L, VIEWPORT);
-      for (const [width, height] of [[844, 390], [932, 430], [1180, 820]]) {
+      for (const [width, height] of [[568, 320], [667, 375], [844, 390], [932, 430], [1180, 820]]) {
         await page.setViewportSize({ width, height });
         await atRest(page, SHEET);
         const list = await page.locator(ROWS).evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
         if (list.scroll > list.client + 1) cut.push(`${name} ${width}: the rows are ${list.scroll} high in ${list.client}`);
-        const sheet = (await page.locator(SHEET).boundingBox())!;
+        if (width < 844) continue;
+        const sheet = (await page.locator(`${SHEET} > div`).first().boundingBox())!;
         for (const key of ["btn-passa-box", "btn-gioca-box"]) {
           const box = (await page.getByTestId(key).boundingBox())!;
           if (sheet.y + sheet.height > box.y && box.x < sheet.x + sheet.width) cut.push(`${name} ${width}: the sheet reaches ${key}`);
@@ -480,7 +481,7 @@ test("scrolled to its end, the settings list shows its last row whole under no f
   await seedSave(page, offlineSave({ seats: 4 }), { holdTurn: true });
   for (const [name, L] of Object.entries({ it, sq }) as [string, typeof it][]) {
     // A phone's browser with its bars out: every taller window shows the rows whole.
-    await openSheet(page, baseURL!, name, L, { width: 640, height: 240 });
+    await openSheet(page, baseURL!, name, L, { width: 640, height: 200 });
     const rows = page.locator(ROWS);
     await rows.waitFor();
     const metrics = () =>

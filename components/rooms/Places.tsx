@@ -23,7 +23,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
 import { thereAndBack, useAmbient, useOwnedValue } from "@/lib/motion";
-import { Enamel, Font, Menu, Motion, Spacing, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
+import { Enamel, Font, Menu, Motion, Radius, Spacing, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
 import { TeamDot } from "@/components/TeamMark";
 import { useTranslation } from "@/lib/i18n";
 import { onePlane } from "@/lib/onePlane";
@@ -52,8 +52,8 @@ export interface PlaceView {
   player?: { name: string; look: Figure; difficulty?: BotDifficulty };
   /** Under the portrait: the name, or what an empty place waits for. */
   words?: string;
-  /** Whoever sits here has lost their line: the frame goes dark, and they may still come back to it. */
-  away?: boolean;
+  /** Whoever sits here has lost their line, in a word: the frame goes dark under it, and they may still come back to it. */
+  away?: string;
   /** This place is kept for somebody. */
   held?: boolean;
   team?: Team;
@@ -88,7 +88,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
   const at = placeAt(layout, slot, count, pairs);
   const taken = useTaken(`place${slot}`, { x: at.x - w / 2, y: at.y, w, h });
   const { x, y, words: worded } = useLane(at);
-  const { player, words, held, team, press, away = false } = view;
+  const { player, words, held, team, press, away } = view;
   const { sunk, sink } = useSink(2 * layout.k);
   const still = seated || reduceMotion;
   const here = useOwnedValue(still ? 1 : 0);
@@ -158,6 +158,13 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
       {player ? (
         <Animated.View testID={view.testID && `${view.testID}-figure`} style={[StyleSheet.absoluteFill, portrait]} {...a11yHidden()}>
           <Portrait name={player.name} look={player.look} difficulty={player.difficulty} w={w} frameStyle={away ? styles.away : undefined} />
+          {away && (
+            <View testID={view.testID && `${view.testID}-away`} style={styles.plate}>
+              <View style={styles.plateFace}>
+                <SlabText size={Math.max(KEY_WORDS.floor, KEY_WORDS.size * layout.k)}>{away}</SlabText>
+              </View>
+            </View>
+          )}
         </Animated.View>
       ) : (
         <Animated.View style={hollow} {...a11yHidden()}>
@@ -277,6 +284,8 @@ const AWAY = 0.45;
 
 const styles = StyleSheet.create({
   away: { opacity: AWAY },
+  plate: { position: "absolute", left: 0, right: 0, bottom: "10%", alignItems: "center" },
+  plateFace: { maxWidth: "100%", paddingHorizontal: Spacing.xs, paddingVertical: Spacing.xxs, borderRadius: Radius.sm, backgroundColor: Enamel.ground },
   place: { position: "absolute", left: 0, top: 0, pointerEvents: "box-none" },
   face: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN, alignItems: "center", justifyContent: "center" },
   whole: { flex: 1 },
