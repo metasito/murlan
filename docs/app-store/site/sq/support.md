@@ -14,7 +14,7 @@ Në ekranin e hyrjes zgjidh "Harrove fjalëkalimin?" dhe shkruaj adresën e emai
 
 ## Si e fshij llogarinë?
 
-Në aplikacion: Cilësimet → "Fshi llogarinë", pastaj konfirmo. Llogaria dhe të dhënat e saj fshihen menjëherë dhe nuk kthehen dot. [Politika e privatësisë](privacy.md) tregon atë pak që mbetet, dhe për sa kohë. Nëse nuk hyn dot, na shkruaj nga adresa e emailit të llogarisë.
+Në aplikacion ose në lojën web: Cilësimet → "Fshi llogarinë", pastaj konfirmo. Mund të na e kërkosh edhe me email. [Fshi llogarinë](delete-account.md) tregon çdo hap, çfarë fshihet, atë pak që mbetet, dhe për sa kohë.
 
 ## Si marr një kopje të të dhënave të mia?
 

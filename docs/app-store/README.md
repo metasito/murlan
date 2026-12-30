@@ -63,7 +63,7 @@ From April 2027 an app built with the iOS 27.1 SDK or later also needs iPhone Du
 
 App Store Connect wants a support page and a privacy policy that open without a login. The site is a
 separate repository for GitHub Pages, served at `murlanroyale.com`: home (with "Play now" to the web game),
-support, privacy and terms in English, Italian and Albanian.
+support, privacy, terms and account deletion in English, Italian and Albanian.
 
 - **The home page** is one poster a moment. Its big headlines and white labels are the store pictures' own, from
   `screenshots/captions.json`; the rest is `site/<language>/home.json`. The scenes are `SCENES` in

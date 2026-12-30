@@ -442,8 +442,8 @@ holds a checkout: `/api/admin/version`'s `commit` is the build argument `COMMIT_
 - **Privacy-policy URL**: for Google Play, `https://$PUBLIC_HOST/privacy`; for App Store Connect, the public site's, in
   `docs/app-store/metadata/`.
   The terms of use are at `https://$PUBLIC_HOST/terms`.
-- **Account-deletion URL** (Google Play's Data safety form): `https://$PUBLIC_HOST`, the web build
-  of the app. A player signs in there and deletes the account from Settings → "Delete account".
+- **Account-deletion URL** (Google Play's Data safety form): `https://murlanroyale.com/delete-account/`,
+  from `docs/app-store/site/*/delete-account.md`. It sends a player to the web build, or takes the request by email.
 - The questionnaire answers are `docs/STORE-LISTING.md`; the App Store texts, pictures and steps are
   `docs/app-store/README.md`. A change to `docs/PRIVACY.md` or `docs/TERMS.md` also goes to the public site it describes.
 

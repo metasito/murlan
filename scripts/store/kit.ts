@@ -128,7 +128,7 @@ export function kitProblems(kit: string): string[] {
   }
   for (const [file, limit] of Object.entries(SHARED)) measured(file, limit);
   // The Albanian texts and the site's own words are published by store:site, so they are read too.
-  const published = [...["description", "promotional_text", "subtitle"].map((f) => `sq/${f}.txt`), ...["en", "it", "sq"].flatMap((l) => [`site/${l}/support.md`, `site/${l}/home.json`])];
+  const published = [...["description", "promotional_text", "subtitle"].map((f) => `sq/${f}.txt`), ...["en", "it", "sq"].flatMap((l) => [`site/${l}/support.md`, `site/${l}/delete-account.md`, `site/${l}/home.json`])];
   for (const file of published) {
     const at = path.join(kit, file);
     const value = existsSync(at) ? readFileSync(at, "utf8").trim() : "";

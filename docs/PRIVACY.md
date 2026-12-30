@@ -160,7 +160,8 @@ neither exists in the app.
 
 ## Your data, your control
 
-You can delete your account at any time from Settings. It is permanent and immediate, with no
+You can delete your account at any time from Settings, in the app or in the web game, or ask us to by
+email: [how to delete your account](https://murlanroyale.com/delete-account/) gives the steps. It is permanent and immediate, with no
 recovery period: your account, friends list, invites, seat in any room, any room you host along
 with the round being played in it, match history, stats, ratings, achievements, blocks you made
 and blocks against you, the player reports you made, crash and bug reports, push
