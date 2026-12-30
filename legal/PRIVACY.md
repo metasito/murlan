@@ -29,12 +29,15 @@ notifications by email, and we never sell or share your address. While a confirm
 outstanding we hold a hashed copy of the one-time code. Using the code marks it spent; the hash
 itself is deleted when it expires, which is minutes later.
 
-**Push notifications.** If you enable them, your device registers a token with the Expo push
-service so we can tell you when a friend invites you to a game. That is the only push we send —
-we do not push turn reminders or game results. We store the token, your platform (iOS or
+**Push notifications.** If you enable them, we can tell you when a friend invites you to a game.
+That is the only push we send — we do not push turn reminders or game results. In the app, your
+device registers a token with the Expo push service; we store the token, your platform (iOS or
 Android), and your app's language, and nothing else about your device. To register, the app also gives
 Expo the token Apple or Google issued for your device and a random number it made for this
 installation; an iPhone keeps that number in its keychain, which deleting the app may not clear.
+In a browser, the browser subscribes with its maker's push service (Google, Mozilla, Apple or
+Microsoft) and gives us an address at that service and two keys each notification is encrypted to;
+we store those and your language.
 
 **Games you are playing.** While you are at a table we store which room you are seated in, the
 room itself, and the state of the round being played there — cards included — so the game survives
@@ -62,7 +65,7 @@ you add, and the reported account and its username as it read at the time, so th
 administrator of the service can review the report and act on it. The
 administrators are told by email only that a report is waiting, with no name and none of your words. An
 administrator can replace an offensive username with a neutral one, or suspend the account:
-that ends its sessions, gives up its seat, deletes its push tokens, and refuses every sign-in until
+that ends its sessions, gives up its seat, deletes its push tokens and browser subscriptions, and refuses every sign-in until
 the suspension is lifted.
 Player reports are deleted after 90 days, or sooner if you delete your account. A report about an
 account deleted since is kept, with the username it was made against, until its 90 days are up.
@@ -158,6 +161,9 @@ on the web, the app does not ask.
   password, or game data.
   Expo also delivers app updates, and receives what App updates above lists. It handles both for
   us, as [its privacy policy](https://expo.dev/privacy) describes.
+- **Your browser's push service** (Google, Mozilla, Apple or Microsoft, by the browser you use)
+  delivers notifications to the web game. It receives each one encrypted, so it cannot read it, and
+  sees when one is sent and to which subscription.
 - **Cloudflare** carries the traffic between you and our server, for us. It sees your IP address and
   everything that passes through, including your password when you sign in.
 - **A storage company in the EU**, separate from our hosting provider, keeps encrypted copies of our
@@ -175,7 +181,7 @@ email: [how to delete your account](https://murlanroyale.com/delete-account/) gi
 recovery period: your account, friends list, invites, seat in any room, any room you host along
 with the round being played in it, match history, stats, ratings, achievements, blocks you made
 and blocks against you, the player reports you made, crash and bug reports, push
-tokens, outstanding email codes, and sessions are all deleted in one step. Your account number is
+tokens and browser subscriptions, outstanding email codes, and sessions are all deleted in one step. Your account number is
 also removed from other players' match history, where the seat you sat in stays as an unnamed one,
 and from any report another player made about you, which keeps the username it was made against
 until its 90 days are up. Server logs are the exception, to the limited extent described
@@ -195,7 +201,7 @@ says whose account was involved.
 You can download a copy of your data at any time, while signed in, from Settings → "Download my
 data": a file holding your account details (never your password), friends and invites, any room
 you host and your seats, stats, ratings, achievements, match history, the replays you played in,
-push tokens, crash and bug reports, the players you have blocked, and the player
+push tokens and browser subscriptions, crash and bug reports, the players you have blocked, and the player
 reports you made. On a phone the app opens the file in your browser through a link that works
 once and for five minutes. Other players appear in it by username only. Outstanding email codes
 and download links are left out: only a hash of each is stored, which cannot be turned back into
@@ -212,7 +218,7 @@ Area, the United Kingdom and places with similar law, the legal grounds are:
 - **To provide the game you asked for** (performance of a contract): your account, email
   confirmation and password reset, games being played, friends, match history, ratings and
   achievements.
-- **Your consent:** push notifications. Withdraw it at any time in your device's settings.
+- **Your consent:** push notifications. Withdraw it at any time in your device's or browser's settings.
 - **Our legitimate interest in a service that works and is not abused:** crash and bug reports,
   app updates, usage counts, server error records, server logs, rate limiting, blocks, player reports and backups.
 
@@ -263,6 +269,7 @@ it.
 | Email confirmation and password-reset codes | Until they expire, minutes after being sent |
 | Database backups | 14 days after each is made, except that the newest is always kept; deleted accounts included until then |
 | Push token | Until you sign out, register a sixth device (we keep your five most recent), give the device to someone who signs in on it, delete your account, or a later notification finds the device gone |
+| Browser push subscription | Until you sign out, subscribe a sixth browser (we keep your five most recent), sign in as someone else on that browser, delete your account, or a later notification finds the subscription gone |
 | Session cookie | 30 days, or until you sign out or delete your account. Changing your password ends your other sessions; resetting it ends all of them |
 | Server logs — the line written for each request | Nothing in it identifies you: no IP address, no headers, no query string, and no id from the address, which is written only when it matches one of our own routes and then only in that route's general form; when it matches none, one of four fixed words of ours saying which part of the service was asked for |
 | Server logs — every other line (refused game messages, account actions) | Our hosting provider's retention; not removed by account deletion. Carries your account number, and your username where the action was about it — no email address, and no crash report |

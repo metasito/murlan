@@ -15,7 +15,7 @@ let currentToken: string | null = null;
 /** What the server was last told this device reads, so a language change re-registers. */
 let registeredLocale: string | null = null;
 
-/** Web has no push here — the game is played in a tab that is already open. */
+/** A browser subscribes in pushRegistration.web.ts; this file is the phone apps'. */
 const supported = () => Platform.OS === "ios" || Platform.OS === "android";
 
 /**

@@ -22,6 +22,8 @@ import type * as pushRegistration from "./pushRegistration";
 import * as pushRegistrationWeb from "./pushRegistration.web";
 import type * as serviceWorker from "./serviceWorker";
 import * as serviceWorkerWeb from "./serviceWorker.web";
+import type * as webPush from "./webPush";
+import * as webPushWeb from "./webPush.web";
 import type * as flushSync from "../flushSync";
 import * as flushSyncWeb from "../flushSync.web";
 import type * as saveAccountExport from "../saveAccountExport";
@@ -41,4 +43,5 @@ export const twins: [
   typeof serviceWorker,
   typeof flushSync,
   typeof saveAccountExport,
-] = [ageSignalWeb, audioEngineWeb, deviceLocaleWeb, fontsWeb, freshReloadWeb, hapticsEngineWeb, inviteTapsWeb, keepAwakeWeb, musicTracksWeb, pushRegistrationWeb, serviceWorkerWeb, flushSyncWeb, saveAccountExportWeb];
+  typeof webPush,
+] = [ageSignalWeb, audioEngineWeb, deviceLocaleWeb, fontsWeb, freshReloadWeb, hapticsEngineWeb, inviteTapsWeb, keepAwakeWeb, musicTracksWeb, pushRegistrationWeb, serviceWorkerWeb, flushSyncWeb, saveAccountExportWeb, webPushWeb];

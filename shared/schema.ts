@@ -409,6 +409,22 @@ export const pushTokens = pgTable("push_tokens", {
   index("push_tokens_user_id_idx").on(t.userId),
 ]);
 
+/**
+ * One row per browser subscribed to web push, keyed on the address its push service gave it, so a
+ * browser subscribing again, or changing hands, overwrites its row as a `push_tokens` one does.
+ * `p256dh` and `auth` are what a payload is encrypted to.
+ */
+export const webPushSubscriptions = pgTable("web_push_subscriptions", {
+  endpoint: text("endpoint").primaryKey(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  locale: text("locale").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (t) => [
+  index("web_push_subscriptions_user_id_idx").on(t.userId),
+]);
+
 /** Redeemed socket-ticket nonces: a ticket is single-use across every instance. */
 export const socketTicketNonces = pgTable("socket_ticket_nonces", {
   nonce: text("nonce").primaryKey(),
