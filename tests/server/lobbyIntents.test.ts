@@ -255,9 +255,10 @@ describe("room:spectate", () => {
     assert.deepEqual(calls.slice(1), []);
   });
 
-  test("a table refusal is told ALREADY_IN_ROOM by name and the rest as GAME_NOT_FOUND", async () => {
+  test("a table refusal is told ALREADY_IN_ROOM and SPECTATORS_FULL by name and the rest as GAME_NOT_FOUND", async () => {
     for (const [code, sent] of [
       ["ALREADY_IN_ROOM", "ALREADY_IN_ROOM"],
+      ["SPECTATORS_FULL", "SPECTATORS_FULL"],
       ["NO_GAME", "GAME_NOT_FOUND"],
     ] as const) {
       const { port, calls, watching } = fakePort({ admit: { ok: false, code } });

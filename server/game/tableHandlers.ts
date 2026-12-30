@@ -34,6 +34,9 @@ import { moveAction } from "./tableMoves.ts";
 import { dealIfSeatLeftGateClosed, endMatchVoteAction, rematchVoteAction } from "./tableVotes.ts";
 import { startMatchAction } from "./tableLifecycle.ts";
 
+/** How many may watch one table at once. */
+const MAX_SPECTATORS = 8;
+
 /** By table, when the newest socket each player rejoined it with connected. */
 const rejoinedWith = new WeakMap<OnlineGameState, Map<string, number>>();
 
@@ -229,6 +232,9 @@ export async function applyTableAction(rt: TableRuntime, action: TableAction): P
       // view and lose sight of their own hand.
       if (seatOfUser(game.playerMap, action.userId) !== null) {
         return { ok: false, code: "ALREADY_IN_ROOM" };
+      }
+      if (game.spectators.size >= MAX_SPECTATORS && !game.spectators.has(action.userId)) {
+        return { ok: false, code: "SPECTATORS_FULL" };
       }
       game.spectators.add(action.userId);
       sendGameStateTo(rt, action.userId, game, { asked: true });
