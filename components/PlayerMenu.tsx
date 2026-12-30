@@ -10,7 +10,7 @@ import { Track } from "@/components/parts/Track";
 import { FriendRecord } from "@/components/FriendRecord";
 import { IconButton } from "@/components/IconButton";
 import { MenuButton } from "@/components/MenuButton";
-import { useNotification, useOverTable } from "@/context/NotificationContext";
+import { useNotification, useOverTable, type NotificationData } from "@/context/NotificationContext";
 import { serverErrorMessage } from "@/lib/apiError";
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import { useTranslation } from "@/lib/i18n";
@@ -36,6 +36,9 @@ const REASON_LABEL = {
 /** Lying down there is width to spare and no height: the reasons take one row and the buttons one line. */
 const REPORT_MAX_W = 480;
 const DETAILS_LINES = 3;
+
+/** The last answer given here, whoever it was about: withdrawn when something else is asked, or it would be read ahead of the newer one. */
+let answer: NotificationData | null = null;
 
 interface Player {
   id: string;
@@ -70,24 +73,37 @@ export function PlayerSheet({
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const { showNotification, notifyError } = useNotification();
+  const { showNotification, withdrawNotification } = useNotification();
   const [reason, setReason] = useState<PlayerReportReason>("offensive_username");
   const [details, setDetails] = useState("");
   const close = () => onStep(null);
   useOverTable(step !== null);
   const { username } = player;
 
+  const forget = () => {
+    if (answer) withdrawNotification(answer);
+  };
+  const say = (n: NotificationData) => {
+    answer = n;
+    showNotification(n);
+  };
+  const refuse = (e: unknown) => {
+    const message = serverErrorMessage(e, t("friends.actionFailed"));
+    say({ type: "game_error", title: t("common.error"), message, brief: message });
+  };
+
   const { busy: blocking, submit: block } = useGuardedSubmit(async () => {
+    forget();
     try {
       await api("POST blocks/:userId", { params: { userId: player.id } });
     } catch (e: unknown) {
-      notifyError(serverErrorMessage(e, t("friends.actionFailed")));
+      refuse(e);
       return;
     }
     close();
     await markBlocked(qc, player);
     markStale(qc, stale.afterBlock);
-    showNotification({
+    say({
       type: "done",
       title: t("playerMenu.blockedTitle"),
       message: t("playerMenu.blockedBody", { username }),
@@ -96,17 +112,18 @@ export function PlayerSheet({
   });
 
   const { busy: reporting, submit: report } = useGuardedSubmit(async () => {
+    forget();
     const text = details.trim();
     const body = text ? { reason, details: text } : { reason };
     try {
       await api("POST player-reports/:userId", { params: { userId: player.id }, body });
     } catch (e: unknown) {
-      notifyError(serverErrorMessage(e, t("friends.actionFailed")));
+      refuse(e);
       return;
     }
     close();
     setDetails("");
-    showNotification({
+    say({
       type: "done",
       title: t("playerMenu.reportedTitle"),
       message: t("playerMenu.reportedBody"),
@@ -161,7 +178,10 @@ export function PlayerSheet({
                 label={t("playerMenu.block")}
                 accessibilityLabel={t("playerMenu.blockA11yLabel", { username })}
                 variant="warning"
-                onPress={() => onStep("block")}
+                onPress={() => {
+                  forget();
+                  onStep("block");
+                }}
               />
             </>
           )}
