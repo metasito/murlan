@@ -24,7 +24,7 @@ The rules the preset enabled that have fired on this repo, from history: `import
 
 ## Decision
 
-1. **ESLint 10, with the preset's rules wired in `eslint.base.cjs`.** Waiting has no end date,
+1. **ESLint 10, with the preset's rules wired in `config/eslint/base.cjs`.** Waiting has no end date,
    so the repo drops `eslint-config-expo` and keeps every rule it enabled, at the same level and
    options, rather than only the ones that have fired:
    - `@typescript-eslint/*`, `react-hooks/*` and `expo/*` come from the same plugins as before.
@@ -57,9 +57,9 @@ The rules the preset enabled that have fired on this repo, from history: `import
    | incremental, three runs | 17.8 s, 25.4 s, 21.0 s | 8.1 s, 8.3 s, 6.5 s |
 
    That is about 3x cold and 2.6x incremental. Both report nothing on `tsconfig.json`, and the
-   same 156 diagnostics on `tsconfig.strictIndexed.json`.
+   same 156 diagnostics on `config/tsconfig.strictIndexed.json`.
 
-   `typecheck:strict` stays on 6, because `scripts/checkStrictIndexed.mjs` takes its floor from
+   `typecheck:strict` stays on 6, because `tools/ci/checkStrictIndexed.mjs` takes its floor from
    the TypeScript 6 API's reading of the config, and 7 has no stable API to read it with. One
    compiler then both reads the config and checks it.
 
@@ -72,7 +72,7 @@ The rules the preset enabled that have fired on this repo, from history: `import
   (6 after `npm ci` here), and either reports the same. The scripts name their compiler by
   path.
 - Expo SDK bumps no longer move the lint rules. A rule the next preset adds is adopted by editing
-  `eslint.base.cjs`.
+  `config/eslint/base.cjs`.
 - eslint-plugin-react and the `overrides` entry for it go once a release supports ESLint 10, or
   once a replacement carries the same rules.
 - When TypeScript 7.1 ships a stable API and typescript-eslint supports 7, `typescript` itself can

@@ -18,7 +18,7 @@ const WHERE = [
   [".github/workflows/ci.yml", 2, "the Valkey services of verify and build"],
   [".github/workflows/soak.yml", 1, "its Valkey service"],
   [".github/workflows/mutation.yml", 1, "its Valkey service"],
-  ["scripts/dev-stack.mjs", 1, "the Valkey it runs"],
+  ["scripts/dev/dev-stack.mjs", 1, "the Valkey it runs"],
 ] as const;
 
 type Ref = { file: string; ref: string };
@@ -28,7 +28,7 @@ const refsIn = (file: string, src: string): Ref[] =>
 
 /** Every way the refs fall short of one pinned image at the manifest's major. */
 function problems(refs: Ref[], image: string | undefined, major: number): string[] {
-  if (!image) return ["scripts/dev-stack.mjs names no VALKEY_IMAGE"];
+  if (!image) return ["scripts/dev/dev-stack.mjs names no VALKEY_IMAGE"];
   const found = WHERE.flatMap(([file, min, what]) =>
     refs.filter((r) => r.file === file).length >= min ? [] : [`${file}: ${what} not found`]
   );
@@ -41,7 +41,7 @@ function problems(refs: Ref[], image: string | undefined, major: number): string
 }
 
 function repoRefs(): { refs: Ref[]; image: string | undefined; major: number } {
-  const image = /^const VALKEY_IMAGE = "([^"]+)";$/m.exec(read("scripts/dev-stack.mjs"))?.[1];
+  const image = /^const VALKEY_IMAGE = "([^"]+)";$/m.exec(read("scripts/dev/dev-stack.mjs"))?.[1];
   const refs = trackedFiles(repoRoot, ".github", "scripts")
     .filter((f) => /\.(ya?ml|sh|mjs|js|ts)$/.test(f))
     .flatMap((file) => refsIn(file, read(file)));

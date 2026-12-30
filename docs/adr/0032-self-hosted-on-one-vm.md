@@ -25,7 +25,7 @@ change things for better maintainability now instead of heavy rework later. We a
    build still supported.**
 
 Decisions 4 to 6 take effect when built; until then ADR-0014, ADR-0028 and the deploy runbook
-describe the code. `docs/HOSTING.md` holds the setup, the release and the build order.
+describe the code. `docs/operations/HOSTING.md` holds the setup, the release and the build order.
 
 ## Consequences
 

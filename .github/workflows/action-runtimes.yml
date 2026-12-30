@@ -21,4 +21,4 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - run: node scripts/refresh-action-runtimes.mjs --check
+      - run: node tools/ci/refresh-action-runtimes.mjs --check

@@ -1,6 +1,6 @@
 // The size of every `game:state` frame one viewer of a four-seat round is sent: each state the round
 // commits, projected and packed for that viewer by the server's own `sanitizeStateForPlayer` and `packCards`, framed as
-// socket.io sends an emit with an ack. Recorded in docs/WEB-PERF.md § Settled by a number.
+// socket.io sends an emit with an ack. Recorded in docs/engineering/WEB-PERF.md § Settled by a number.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";

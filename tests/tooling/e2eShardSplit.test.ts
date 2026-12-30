@@ -95,7 +95,7 @@ describe("what a pull request runs", () => {
   });
 
   test("all of them when it touches what they share", () => {
-    for (const f of ["tests/e2e/helpers/bot.ts", "tests/e2e/playwright.config.ts", "package-lock.json", "scripts/e2e-server.mjs"]) assert.deepEqual(pullRequestSpecs(all, [f]), all, f);
+    for (const f of ["tests/e2e/helpers/bot.ts", "tests/e2e/playwright.config.ts", "package-lock.json", "scripts/dev/e2e-server.mjs"]) assert.deepEqual(pullRequestSpecs(all, [f]), all, f);
     const tracked = trackedFiles(repoRoot);
     const helpers = new Set(tracked.filter((f) => /^tests\/e2e\/.*\.ts$/.test(f)).flatMap((f) => moduleEdges(f, readFileSync(path.join(repoRoot, f), "utf8"), { types: false }).filter((e) => e.local).map((e) => localPath(f, e.spec))).filter((f) => f?.startsWith("tests/") && tracked.includes(f)));
     assert.ok(helpers.size >= 4, "the scan finds the helpers the specs import");

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { cacheName } from "../../scripts/dockerEngine.mjs";
+import { cacheName } from "../../scripts/dev/dockerEngine.mjs";
 import { blankComments } from "../helpers/sourceScan.ts";
 import { trackedFiles } from "../helpers/trackedFiles.ts";
 import { workflowFiles, loadWorkflow, type Workflow } from "../helpers/workflow.ts";
@@ -344,7 +344,7 @@ describe("no CI job pulls an image from Docker Hub", () => {
     const count = (file: string) => found.filter((f) => f.file === file).length;
     assert.ok(count(".github/workflows/ci.yml") >= 3, "ci.yml: the two Postgres services and the gitleaks image");
     assert.ok(count(".github/workflows/soak.yml") >= 1, "soak.yml: its Postgres service");
-    assert.ok(count("scripts/dev-stack.mjs") >= 1, "dev-stack.mjs: the Postgres it runs");
+    assert.ok(count("scripts/dev/dev-stack.mjs") >= 1, "dev-stack.mjs: the Postgres it runs");
   });
 
   test("cacheName names a registry host and keeps the digest, so the name it makes is neither Docker Hub nor another image's", () => {

@@ -1,7 +1,7 @@
 // What the persisted envelope weighs at each committed move of a four-seat match, so the question
 // "does the row grow with the match" has a number, and what a round's writes weigh together: every
 // move rewrites the whole envelope, so the cumulative bytes are the write cost an operator pays.
-// Recorded in docs/WEB-PERF.md § Candidates measured first.
+// Recorded in docs/engineering/WEB-PERF.md § Candidates measured first.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { packPersistedState, unpackMoveLog, type PersistedEnvelope } from "../../shared/persistedEnvelope.ts";

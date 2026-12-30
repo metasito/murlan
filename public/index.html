@@ -32,7 +32,7 @@
         height: 100%;
         flex: 1;
       }
-      /* A window taller than wide is drawn lying down (docs/adr/0035): the whole body, so dialogs with it.
+      /* A window taller than wide is drawn lying down (docs/adr/0037): the whole body, so dialogs with it.
          lib/device/turned.ts asks the same question and answers pointers in the turned page's places. */
       @media (orientation: portrait) {
         body {
@@ -54,7 +54,7 @@
       :where(html:not([data-by-key]) :focus-visible) {
         outline: none;
       }
-      /* The faces the app draws with, as subsets: see scripts/build-fonts.mjs and
+      /* The faces the app draws with, as subsets: see scripts/fonts/build-fonts.mjs and
          lib/device/fonts.web.ts. `swap` paints text in the fallback face
          immediately and replaces it when the subset lands. */
       @font-face {

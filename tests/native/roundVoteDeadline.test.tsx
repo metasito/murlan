@@ -1,4 +1,4 @@
-// The next-round vote's deadline (docs/GAME-RULES.md § Decisions) counts down on
+// The next-round vote's deadline (docs/product/GAME-RULES.md § Decisions) counts down on
 // the results screen round the key that carries the vote.
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import React from 'react';

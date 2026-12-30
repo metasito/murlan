@@ -1,5 +1,5 @@
 /**
- * The screens nobody needs before they ask for one: on web one download of their own (docs/BUNDLE.md), and one
+ * The screens nobody needs before they ask for one: on web one download of their own (docs/engineering/BUNDLE.md), and one
  * only: what two downloads share is put into the first load.
  */
 export { AuthScreen } from "./AuthScreen";

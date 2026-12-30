@@ -35,7 +35,7 @@ Verify against source before changing any.
 **UI components**
 
 - **Pass an icon name to `<Ionicons>` as a literal**, or a ternary between two literals, and every
-  wrapper passes props by name. `scripts/iconSubsetChars.mjs` cannot see through a JSX spread, so
+  wrapper passes props by name. `scripts/fonts/iconSubsetChars.mjs` cannot see through a JSX spread, so
   `<IconButton {...props} />` ships a blank box with no error (`tests/tooling/iconSubset.test.ts`).
 - **A labelled control exposes one accessible node**: hide its own words and glyphs with
   `a11yHidden()` (`tests/ui-rules/a11yOneNode.test.ts`). A web defect only — iOS makes the
@@ -70,5 +70,5 @@ Verify against source before changing any.
   reference. The game tables and `app/index.tsx` are exempt.
 - **Strings follow rule 19**; `it.ts` and `sq.ts` are `Record<keyof typeof en, string>`.
 - `Shadow.*` is platform-aware. The app is landscape everywhere, an upright browser window's page
-  turned by CSS (ADR-0035): design no upright layout. A pointer or rect is read through the DOM,
+  turned by CSS (ADR-0037): design no upright layout. A pointer or rect is read through the DOM,
   never from `screen`. Game and layout components use `useSafeAreaInsets()`.

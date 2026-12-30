@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GATES, burstStalls, medianHz, verdict } from "../../scripts/diagnostics-verdict.mjs";
+import { GATES, burstStalls, medianHz, verdict } from "../../scripts/bench/diagnostics-verdict.mjs";
 
 type Row = { k: string; t: number; [key: string]: unknown };
 

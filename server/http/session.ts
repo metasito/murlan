@@ -14,7 +14,7 @@ declare module "express-session" {
 
 const PgSession = connectPgSimple(session);
 
-/** Named so `docs/PRIVACY.md`'s stated cookie lifetime can be checked against it. */
+/** Named so `legal/PRIVACY.md`'s stated cookie lifetime can be checked against it. */
 export const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** The store's options, named so the pruning decision below can be pinned by a test. */

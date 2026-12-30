@@ -178,6 +178,9 @@ async function lostAndRetried(page: Page, link: Link) {
 /** Held still over the row, as a finger that has not let go. */
 async function pickUpFrom(page: Page, at: number, dx: number, dy: number) {
   await dismissStartAnnouncement(page);
+  // A seat just given back lays its hand out again: a press aimed at where a card was picks nothing up.
+  let was = "";
+  await expect.poll(async () => was === (was = JSON.stringify(await handOf(page))), { message: "the hand is still", intervals: [100] }).toBe(true);
   const card = (await handOf(page))[at];
   await page.mouse.move(card.x, card.y);
   await page.mouse.down();

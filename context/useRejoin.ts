@@ -135,7 +135,7 @@ export function useRejoin(
       // A room the server calls `in_progress` is worth rejoining even with no
       // hand on this side: requiring one made the client's own copy of the deal
       // the only route into the table.
-      // A seat the vote deadline gave away comes back only on the player's own press (docs/GAME-RULES.md
+      // A seat the vote deadline gave away comes back only on the player's own press (docs/product/GAME-RULES.md
       // § Decisions), and the press is the fact the table is live: the rooms row reads `finished`
       // between the rounds of a running match.
       const seatLoss = seatLossRef.current;

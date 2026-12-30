@@ -24,7 +24,7 @@ const AREAS = [
   ["lib/", (f) => f.startsWith("lib/") && !f.startsWith("lib/game/")],
   ["tests/", (f) => f.startsWith("tests/")],
   ["tools/", (f) => f.startsWith("tools/") || f.startsWith("scripts/")],
-  ["docs/", (f) => f.startsWith("docs/") || f.endsWith(".md")],
+  ["docs/", (f) => /^(docs|store|website|legal)\//.test(f) || f.endsWith(".md")],
   ["everything else (root config, deploy/, tooling dirs)", () => true],
 ];
 

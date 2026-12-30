@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GATES } from "../../scripts/diagnostics-verdict.mjs";
+import { GATES } from "../../scripts/bench/diagnostics-verdict.mjs";
 
 const STATES = ["counts-13-13-13", "counts-2-13-2", "counts-2-1-2", "counts-top-out"];
 const DEAL = { Luan: [780, 180], Drita: [420, 40], Besnik: [60, 180] } as Record<string, [number, number]>;

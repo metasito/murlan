@@ -12,7 +12,7 @@ import {
   RUNTIMES,
   USES,
   workflowFiles,
-} from "../../scripts/refresh-action-runtimes.mjs";
+} from "../../tools/ci/refresh-action-runtimes.mjs";
 
 const record = (): Record<string, string> => JSON.parse(readFileSync(path.join(repoRoot, RECORD), "utf8"));
 
@@ -103,7 +103,7 @@ describe("every workflow and composite action", () => {
   test("every pinned action runs on a runtime GitHub still ships", () => {
     const refs = pinnedActions();
     assert.ok(refs.length >= 10, `found ${refs.length} distinct remote actions`);
-    assert.deepEqual(unrecordedOrOff(refs, record()), [], `run scripts/refresh-action-runtimes.mjs and commit ${RECORD}`);
+    assert.deepEqual(unrecordedOrOff(refs, record()), [], `run tools/ci/refresh-action-runtimes.mjs and commit ${RECORD}`);
   });
 
   for (const file of workflowFiles()) {

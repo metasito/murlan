@@ -58,7 +58,7 @@ What would actually make the game smaller, measured in order: icons and splash (
 tracked as issue #31 in this repo), audio (872 KB of CC0 recordings, deliberately larger
 than the synthesized set it replaced — quality is the bar there, not size), and unused
 dependencies (12 removed so far). The client bundle is not where the weight is —
-`docs/BUNDLE.md` has the numbers.
+`docs/engineering/BUNDLE.md` has the numbers.
 
 ### Server: Replit
 

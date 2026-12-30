@@ -4,7 +4,7 @@ ARG POSTGRES_IMAGE
 FROM ${POSTGRES_IMAGE}
 RUN apk add --no-cache nodejs rclone
 WORKDIR /w
-COPY scripts/backup-encrypted.mjs scripts/restore-verify.mjs scripts/backupOps.mjs scripts/backupNaming.mjs scripts/
+COPY scripts/database/backup-encrypted.mjs scripts/database/restore-verify.mjs scripts/database/backupOps.mjs scripts/database/backupNaming.mjs scripts/database/
 COPY deploy/runtime.json deploy/
 COPY infra/backup/run.sh /usr/local/bin/murlan-backup
 ENTRYPOINT ["sh", "/usr/local/bin/murlan-backup"]

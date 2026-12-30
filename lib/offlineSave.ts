@@ -20,7 +20,7 @@ import { matchLengthSchema, parseGameState, type Same } from "../shared/gameStat
  * migrated, and a newer one is refused and kept for the build that wrote it
  * — a downgrade must not delete a match it cannot read. Held to the stored
  * shape by tests/server/storedShapeVersions.test.ts. Before launch it stays 1
- * (docs/HOSTING.md § Before launch).
+ * (docs/operations/HOSTING.md § Before launch).
  */
 export const OFFLINE_SAVE_VERSION = 1;
 

@@ -33,7 +33,7 @@ start() {
   limit 20 xcrun simctl terminate "$SIMULATOR_UDID" "$APP_ID" 2>/dev/null
   limit 60 xcrun simctl uninstall "$SIMULATOR_UDID" "$APP_ID"
   limit 120 xcrun simctl install "$SIMULATOR_UDID" "$1"
-  node "$root/scripts/diagnostics-collector.mjs" "$2" > "$out/collector.log" 2>&1 &
+  node "$root/scripts/bench/diagnostics-collector.mjs" "$2" > "$out/collector.log" 2>&1 &
   collector=$!
   for _ in {1..40}; do curl -sf -m 2 http://127.0.0.1:5099/ > /dev/null && break; sleep 0.5; done
   limit 60 xcrun simctl launch "$SIMULATOR_UDID" "$APP_ID"

@@ -11,7 +11,7 @@
 // the only decoder this repo has is a browser. This is the job that already installs one.
 //
 // iOS and Android ship a second container: the same audio, losslessly
-// re-encoded to 48 kHz FLAC (docs/MUSIC.md, "The native encode").
+// re-encoded to 48 kHz FLAC (docs/engineering/MUSIC.md, "The native encode").
 // Chromium decodes FLAC directly, so both containers get the same waveform
 // arithmetic below, and the FLAC must match the WebM sample for sample.
 import type { Page } from "@playwright/test";

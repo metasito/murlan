@@ -49,7 +49,7 @@ jobs:
       - name: A store build needs the launch switch on
         if: inputs.profile == 'production'
         run: |
-          [ "$(jq -r .launched deploy/runtime.json)" = true ] || { echo "::error::deploy/runtime.json says launched false (docs/HOSTING.md § Before launch)"; exit 1; }
+          [ "$(jq -r .launched deploy/runtime.json)" = true ] || { echo "::error::deploy/runtime.json says launched false (docs/operations/HOSTING.md § Before launch)"; exit 1; }
 
       - name: A store build is of main, with its CI green
         if: inputs.profile == 'production'

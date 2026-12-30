@@ -45,16 +45,16 @@ jobs:
             adb shell dumpsys media.audio_flinger > "$RUNNER_TEMP/soak/audio-flinger-start.txt" 2>&1 || true
             adb shell "am start -W -a android.intent.action.VIEW -d 'murlan://bench?host=10.0.2.2&scenario=smoke,soak&minutes=30&capture=0' $APP_ID"
             i=0; until grep -q '"name":"smoke","phase":"end"' "$RUNNER_TEMP/soak/android.ndjson" 2>/dev/null; do i=$((i+1)); [ $i -lt 90 ] || { echo "::error::The bench never finished the smoke."; exit 1; }; sleep 2; done
-            node scripts/diagnostics-verdict.mjs "$RUNNER_TEMP/soak/android.ndjson" smoke || { echo "::error::No audio device on this emulator: the engine's clock did not advance in the one-minute smoke."; exit 1; }
+            node scripts/bench/diagnostics-verdict.mjs "$RUNNER_TEMP/soak/android.ndjson" smoke || { echo "::error::No audio device on this emulator: the engine's clock did not advance in the one-minute smoke."; exit 1; }
             i=0; until grep -q '"name":"soak","phase":"start"' "$RUNNER_TEMP/soak/android.ndjson" 2>/dev/null; do i=$((i+1)); [ $i -lt 60 ] || { echo "::error::The bench never started the soak."; exit 1; }; sleep 2; done
             nohup sh -c 'while true; do date -u +%H:%M:%S; adb shell dumpsys meminfo "$APP_ID" | grep -E "Native Heap|TOTAL PSS|TOTAL RSS"; sleep 60; done' > "$RUNNER_TEMP/soak/meminfo-series.txt" 2>&1 &
             i=0; until grep -q '"name":"soak","phase":"end"' "$RUNNER_TEMP/soak/android.ndjson" 2>/dev/null; do i=$((i+1)); [ $i -lt 1140 ] || { echo "::error::The soak never ended."; exit 1; }; sleep 2; done
             sleep 3
             adb shell dumpsys media.audio_flinger > "$RUNNER_TEMP/soak/audio-flinger-end.txt" 2>&1 || true
       - name: The soak gate
-        run: node scripts/diagnostics-verdict.mjs "$RUNNER_TEMP/soak/android.ndjson" soak
+        run: node scripts/bench/diagnostics-verdict.mjs "$RUNNER_TEMP/soak/android.ndjson" soak
       - name: The underrun gate (#1231)
-        run: node scripts/diagnostics-verdict.mjs --flinger "$RUNNER_TEMP/soak/audio-flinger-start.txt" "$RUNNER_TEMP/soak/audio-flinger-end.txt"
+        run: node scripts/bench/diagnostics-verdict.mjs --flinger "$RUNNER_TEMP/soak/audio-flinger-start.txt" "$RUNNER_TEMP/soak/audio-flinger-end.txt"
       - name: Upload the soak record
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -79,7 +79,7 @@ jobs:
       - name: The one-minute smoke, which tells a missing audio device from a broken engine
         run: |
           i=0; until grep -q '"name":"smoke","phase":"end"' "$RUNNER_TEMP/soak/ios.ndjson" 2>/dev/null; do i=$((i+1)); [ $i -lt 90 ] || { echo "::error::The bench never finished the smoke."; exit 1; }; sleep 2; done
-          node scripts/diagnostics-verdict.mjs "$RUNNER_TEMP/soak/ios.ndjson" smoke || { echo "::error::No audio device on this runner: the engine's clock did not advance in the one-minute smoke. The iOS soak is then G6 on the phone."; exit 1; }
+          node scripts/bench/diagnostics-verdict.mjs "$RUNNER_TEMP/soak/ios.ndjson" smoke || { echo "::error::No audio device on this runner: the engine's clock did not advance in the one-minute smoke. The iOS soak is then G6 on the phone."; exit 1; }
       - name: Soak
         run: |
           i=0; until grep -q '"name":"soak","phase":"start"' "$RUNNER_TEMP/soak/ios.ndjson" 2>/dev/null; do i=$((i+1)); [ $i -lt 60 ] || { echo "::error::The bench never started the soak."; exit 1; }; sleep 2; done
@@ -91,7 +91,7 @@ jobs:
           done
           sleep 3
       - name: The soak gate
-        run: node scripts/diagnostics-verdict.mjs "$RUNNER_TEMP/soak/ios.ndjson" soak
+        run: node scripts/bench/diagnostics-verdict.mjs "$RUNNER_TEMP/soak/ios.ndjson" soak
       - name: Collect crash reports
         if: always()
         run: cp "$HOME/Library/Logs/DiagnosticReports/"*"$APP_EXE"* "$RUNNER_TEMP/soak/" 2>/dev/null || true

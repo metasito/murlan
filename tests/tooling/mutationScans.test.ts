@@ -1,4 +1,4 @@
-// stryker.config.mjs keeps scans out of the mutation run by a static list. Each entry must really
+// config/stryker.config.mjs keeps scans out of the mutation run by a static list. Each entry must really
 // scan, or a behaviour file's kills are thrown away; each scan must be listed, or it fails the
 // dry run in a sandbox that is no checkout and whose source is instrumented.
 import { test } from "node:test";
@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { blankComments } from "../helpers/sourceScan.ts";
-import config, { EXTRA_TESTS, SCANS, TEST_DIRS, testFiles } from "../../stryker.config.mjs";
+import config, { EXTRA_TESTS, SCANS, TEST_DIRS, testFiles } from "../../config/stryker.config.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 

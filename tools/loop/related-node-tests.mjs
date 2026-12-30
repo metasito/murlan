@@ -79,7 +79,7 @@ if (isInvokedDirectly(process.argv[1], import.meta.url)) {
   console.log(`node:related: ${run.length} files (${Math.min(near.length, NEAR_CAP)} of ${near.length} near the change, and ${scans.length} that list its folders); ci.yml runs all of them`);
   if (process.argv.includes("--list")) console.log(run.join("\n"));
   else if (run.length) {
-    const args = ["scripts/nodeTest.mjs", "--import", "./tests/helpers/fileDeadline.mjs", "--import", "./tools/loop/tests/helpers/clearLoopEnv.mjs", "--test", "--test-concurrency=8", "--test-timeout=120000", "--test-force-exit", "--test-reporter=./tools/ci/results-failures-reporter.mjs", "--test-reporter-destination=stdout", ...run];
+    const args = ["tools/ci/nodeTest.mjs", "--import", "./tests/helpers/fileDeadline.mjs", "--import", "./tools/loop/tests/helpers/clearLoopEnv.mjs", "--test", "--test-concurrency=8", "--test-timeout=120000", "--test-force-exit", "--test-reporter=./tools/ci/results-failures-reporter.mjs", "--test-reporter-destination=stdout", ...run];
     process.exit(spawnSync(process.execPath, args, { stdio: "inherit" }).status ?? 1);
   }
 }

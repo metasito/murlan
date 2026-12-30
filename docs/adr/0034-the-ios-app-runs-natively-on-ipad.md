@@ -34,7 +34,7 @@ Release build:
 ## Consequences
 
 - **The real-iPad pass ADR-0026 asked for has not been done.** The runs above are simulator runs. It
-  is a step before the release, on TestFlight, in `docs/app-store/README.md`.
+  is a step before the release, on TestFlight, in `store/README.md`.
 - When iPadOS stops honouring `UIRequiresFullScreen`, the table shows the turn-your-device prompt in
   an upright window. Before that, the table needs an upright layout or another way to hold landscape.
 - `tests/tooling/identityDecisions.test.ts` pins the tablet, full-screen and status bar keys.

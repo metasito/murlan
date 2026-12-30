@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { CONTENT_HASHED } from "../../server/http/staticPaths.ts";
 
-const SCRIPT = path.resolve(import.meta.dirname, "..", "..", "scripts", "precompressDist.mjs");
+const SCRIPT = path.resolve(import.meta.dirname, "..", "..", "scripts", "build", "precompressDist.mjs");
 
 function build(font: string, page: string) {
   const dist = mkdtempSync(path.join(tmpdir(), "murlan-dist-"));

@@ -42,7 +42,7 @@ export interface Player {
 }
 
 /**
- * Where a round's exchange stands (docs/GAME-RULES.md §10). The engine never writes `settledAt`:
+ * Where a round's exchange stands (docs/product/GAME-RULES.md §10). The engine never writes `settledAt`:
  * the server stamps it when the phase closes, how long `cardToLoser` stays public, and a clock
  * inside the rules would make every engine test a different game.
  */
@@ -156,7 +156,7 @@ function isStraight(cards: Card[]): boolean {
 
 /**
  * A straight's cards lowest face first, with the face each stands for: the one reading of the Ace that strength and the
- * order the table shows both take. A 13-card straight reads A-2-…-K, the Ace low (docs/GAME-RULES.md § 6); a shorter one
+ * order the table shows both take. A 13-card straight reads A-2-…-K, the Ace low (docs/product/GAME-RULES.md § 6); a shorter one
  * puts the Ace high when it can. Null when the cards are no straight.
  */
 function readStraight(cards: Card[]): { card: Card; face: number }[] | null {
@@ -261,14 +261,14 @@ export function dealtHandSize(playerCount: number): number {
  * Jokers are always in play. The two extra cards at 4 players land on
  * `firstSeat` and the seat after it, so rotating it between rounds is what
  * stops the same seats holding the bigger hand for the whole match
- * (docs/GAME-RULES.md §3, the dealer's rotation).
+ * (docs/product/GAME-RULES.md §3, the dealer's rotation).
  *
  * 2 players is the one seat count that does NOT deal the whole deck: dealing
  * everything leaves each player able to deduce the other's exact hand by
  * elimination, so 14 cards go to each (28 of 54) and the remaining 26 are
  * left face down and unused for the round. It is the four-player hand size,
  * which is what makes a duel play like the game rather than like a
- * bomb-heavy variant of it (docs/GAME-RULES.md §3, decided in `docs/GAME-RULES.md` § Decisions).
+ * bomb-heavy variant of it (docs/product/GAME-RULES.md §3, decided in `docs/product/GAME-RULES.md` § Decisions).
  */
 export function dealCards(
   playerCount: number,
@@ -727,7 +727,7 @@ function selectStraightCards(groups: Card[][], requireCard?: Card): Card[] {
 
 /**
  * Places the one seat still holding cards when the round ends
- * (docs/GAME-RULES.md §9) as last. Every seat must end up in `finishingOrder`: the
+ * (docs/product/GAME-RULES.md §9) as last. Every seat must end up in `finishingOrder`: the
  * scoreboard awards from it and the stats writer records from it, so a missing
  * seat is a player who silently played no round. Mutates `state` — callers hold
  * a clone.
@@ -875,7 +875,7 @@ function processExchangeChoice(state: GameState, exchange: Extract<ExchangePhase
 }
 
 /**
- * Cards the round winner may hand back to the loser (docs/GAME-RULES.md §10): any card ranked 3
+ * Cards the round winner may hand back to the loser (docs/product/GAME-RULES.md §10): any card ranked 3
  * through 10 other than the one just handed over. Empty is nothing to give, and the exchange
  * settles one-way.
  */
@@ -943,7 +943,7 @@ export function roundUnplayed(state: { roundOver: boolean; playedRanks: number[]
   return state.playedRanks.every((played) => played === 0);
 }
 
-/** Teams is 2-v-2 and only 2-v-2 (docs/GAME-RULES.md §11). */
+/** Teams is 2-v-2 and only 2-v-2 (docs/product/GAME-RULES.md §11). */
 export const TEAMS_PLAYER_COUNT = 4;
 
 export function modeFits(gameMode: GameMode, playerCount: number): boolean {
@@ -972,7 +972,7 @@ function nextDealFirstSeat(firstSeat: number, playerCount: number): number {
 }
 
 /**
- * The seat the *next deal* starts from — `docs/GAME-RULES.md` § Decisions's "Rotating
+ * The seat the *next deal* starts from — `docs/product/GAME-RULES.md` § Decisions's "Rotating
  * the deal" decision: a finished match resets to seat 0, an unfinished one
  * rotates one seat further. `matchOver` is the state *before* this deal —
  * the just-ended round's own verdict, true when it was also the match's
@@ -992,7 +992,7 @@ export interface SeatSetup {
   personality?: BotPersonalityId;
 }
 
-/** How a round opens: the 3♠ holder leads, or last round's winner and loser exchange (docs/GAME-RULES.md §10). */
+/** How a round opens: the 3♠ holder leads, or last round's winner and loser exchange (docs/product/GAME-RULES.md §10). */
 export type Opening = { kind: "startCard" } | { kind: "exchange"; winnerSeat: number; loserSeat: number };
 
 const START_CARD_OPENING: Opening = { kind: "startCard" };
@@ -1114,7 +1114,7 @@ export function startRound(seats: readonly SeatSetup[], gameMode: GameMode, opts
 /**
  * How the round after `finished` opens. Only a round every seat finished names a real loser: a match
  * ended by the vote leaves 2 of 4 ranked, and the 2nd finisher would be read as the loser
- * (docs/GAME-RULES.md § Decisions).
+ * (docs/product/GAME-RULES.md § Decisions).
  */
 export function openingAfter(finished: GameState): Opening {
   const order = finished.finishingOrder;
@@ -1144,10 +1144,10 @@ export function seatsOf(state: GameState): SeatSetup[] {
  */
 const MATCH_TARGETS: readonly number[] = [21, 31, 41, 51];
 
-/** The short match's ladder at four seats, docs/GAME-RULES.md § Decisions "Short match". */
+/** The short match's ladder at four seats, docs/product/GAME-RULES.md § Decisions "Short match". */
 const SHORT_MATCH_TARGETS: readonly number[] = [11, 16, 21, 26];
 
-/** One turn clock online and offline, `docs/GAME-RULES.md` § Decisions. */
+/** One turn clock online and offline, `docs/product/GAME-RULES.md` § Decisions. */
 export const TURN_TIMEOUT_MS = 30_000;
 
 /**
@@ -1157,7 +1157,7 @@ export const TURN_TIMEOUT_MS = 30_000;
  * 3 at three and 1 at two — a flat ladder therefore made a 1-v-1 match a
  * 27-round affair nobody finished. Scaling by (N−1)/3 keeps every count in
  * the 8-12 round band a match should land in, and leaves the four-player
- * values docs/GAME-RULES.md §12 documents untouched.
+ * values docs/product/GAME-RULES.md §12 documents untouched.
  */
 export function targetsFor(playerCount: number, length: MatchLength): number[] {
   const ladder = length === "short" ? SHORT_MATCH_TARGETS : MATCH_TARGETS;
@@ -1175,7 +1175,7 @@ interface MatchResolution {
 
 /**
  * Points for finishing at 0-based `finishIndex` of `playerCount` seats: N−1 for the first, down to 0
- * (docs/GAME-RULES.md §12).
+ * (docs/product/GAME-RULES.md §12).
  */
 export function placementPoints(finishIndex: number, playerCount: number): number {
   return Math.max(playerCount - 1 - finishIndex, 0);
@@ -1302,11 +1302,11 @@ export interface FoldRoundResult {
  * Folds a finished round into its match: awards the placement points, then escalates the target,
  * ends the match, or leaves it running. A `single` match ends here with no target involved — its
  * winner is whoever took the round, or in teams the team with more points, a tie being a draw
- * (docs/GAME-RULES.md §11, § Decisions).
+ * (docs/product/GAME-RULES.md §11, § Decisions).
  *
  * Every key accumulates. Only a key some seat lists as its crownable `key` may cross the target or be
  * named: frozen rows, a vacated `bot:<seat>` and a row nobody sits behind any more never are — the
- * disconnect policy of docs/GAME-RULES.md § Decisions.
+ * disconnect policy of docs/product/GAME-RULES.md § Decisions.
  */
 export function foldRound(
   round: { finishingOrder: string[]; playerCount: number; gameMode: GameMode; length: MatchLength },
@@ -1428,7 +1428,7 @@ export function concedeRound(state: GameState, winnerSeat?: number): GameState {
 /**
  * How long a match runs.
  *
- * - `match` — the canonical Murlan match (docs/GAME-RULES.md §12): first to
+ * - `match` — the canonical Murlan match (docs/product/GAME-RULES.md §12): first to
  *   `targetsFor(playerCount, "match")[0]`, escalating on a tie at the target.
  * - `short` — the same race on `SHORT_MATCH_TARGETS`.
  * - `single` — one round and done.

@@ -4,7 +4,7 @@ import { ENCODING_SUFFIX, pickEncoding } from "./negotiate.ts";
 import { CONTENT_HASHED } from "./staticPaths.ts";
 
 /**
- * Answers a content-hashed file from the `.br` / `.gz` that `scripts/precompressDist.mjs` wrote
+ * Answers a content-hashed file from the `.br` / `.gz` that `scripts/build/precompressDist.mjs` wrote
  * beside it, so nothing is compressed per request. The encoding headers ride on the file send
  * itself, so they exist only when that file is what was sent; every other outcome falls through
  * to `express.static` with no header changed. `compression()` leaves an encoded response alone.

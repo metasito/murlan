@@ -9,13 +9,13 @@ const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 const OWNERS: Record<string, string> = {
   HARD_FACTOR: "tools/ci/e2e-budget.mjs",
   PLAY_PORT: "tools/ci/e2ePortRange.mjs",
-  COLLECTOR_PORT: "scripts/diagnostics-collector.mjs",
+  COLLECTOR_PORT: "scripts/bench/diagnostics-collector.mjs",
 };
 
 /** The dev Postgres container's port search is a different decision that happens to share these two names. */
 const OTHER_DECISION: Record<string, string[]> = {
-  "scripts/dev-stack.mjs": ["BASE_PORT"],
-  "scripts/devStackPort.mjs": ["PORT_SPAN"],
+  "scripts/dev/dev-stack.mjs": ["BASE_PORT"],
+  "scripts/dev/devStackPort.mjs": ["PORT_SPAN"],
 };
 
 function sources(root: string, dir: string): string[] {

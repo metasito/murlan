@@ -59,7 +59,7 @@ function outstandingTally(played: number[], myHand: Card[]): number[] {
  * Whether four of some rank are still unaccounted for, so an opponent could be
  * holding a bomb.
  *
- * `docs/GAME-RULES.md` §7.2: a bomb beats any single, pair, triple or straight of any
+ * `docs/product/GAME-RULES.md` §7.2: a bomb beats any single, pair, triple or straight of any
  * size, at any time — including a joker played as a single. So rank alone never
  * makes a card safe, and this is the half a tally can still answer exactly.
  */
@@ -80,7 +80,7 @@ function outsideRoyals(hand: Card[], legalLead: Combination[] | null): Card[] {
 
 /**
  * Drops every play that spends a card of a held royal straight without being one
- * (`docs/GAME-RULES.md` §7.3); the royals themselves stay candidates.
+ * (`docs/product/GAME-RULES.md` §7.3); the royals themselves stay candidates.
  *
  * The rest are enumerated from `spare`, never filtered out of `plays`: `getAllValidPlays` returns
  * one play per strength, and the copy it returns may be the royal's.
@@ -253,7 +253,7 @@ export function opponentsOf(
   };
 }
 
-/** The Jokers the both-jokers exception shows the whole table (docs/GAME-RULES.md §10). */
+/** The Jokers the both-jokers exception shows the whole table (docs/product/GAME-RULES.md §10). */
 const SHOWN_JOKERS: Card[] = [
   { id: "joker_bw", suit: null, rank: "joker_bw", isJoker: true },
   { id: "joker_colored", suit: null, rank: "joker_colored", isJoker: true },
@@ -398,7 +398,7 @@ export function botChoosePlay(view: BotView, rng: () => number = Math.random): C
   /**
    * Whether leading this card takes the trick on everything a tally can see:
    * no higher card is outstanding, and no rank is missing all four, so no
-   * opponent can be holding a bomb (`docs/GAME-RULES.md` §7.2 — a bomb beats any
+   * opponent can be holding a bomb (`docs/product/GAME-RULES.md` §7.2 — a bomb beats any
    * single, joker included).
    *
    * Singles only. A multi-card shape is also beaten by a higher shape of its

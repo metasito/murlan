@@ -33,14 +33,14 @@ table. The build's files are 14 MB, three languages, six cloths and every size o
    stand-in at the table.
 4. **A build that is refused or fails lets go of the worker.** Every reload the app offers
    (`lib/device/freshReload.web.ts`) unregisters it first, so that the page comes from the server however slow the line.
-5. **The kill switch is `WEB_SERVICE_WORKER=off`** (`docs/DEPLOY-RUNBOOK.md` § The service worker).
+5. **The kill switch is `WEB_SERVICE_WORKER=off`** (`docs/operations/DEPLOY-RUNBOOK.md` § The service worker).
 6. **Written by hand, not with Workbox**, which would be an install and a build step for about a hundred
    lines.
 
 ## Consequences
 
 - With 150 ms to the server and 4x CPU, a repeat visit's opening starts a quarter to a third sooner
-  (`docs/WEB-PERF.md` § What a repeat visit waits for).
+  (`docs/engineering/WEB-PERF.md` § What a repeat visit waits for).
 - A tab left open over a deploy stays on its own build, as before, and still finds its own chunks. Until
   that tab closes, a visit with no network opens the build before; it can only play bots.
 - A line slower than 3 s for one small page may open the kept build against a newer server. The protocol

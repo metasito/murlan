@@ -12,12 +12,12 @@
  * `docs/research/` is in tsconfig.json. Derived by `tests/tooling/ciScope.test.ts`, which reds on a path it misses.
  */
 export const ASSERTED_PROSE =
-  /^(docs\/agents\/|docs\/app-store\/|docs\/(BUNDLE|PRIVACY|TERMS|GAME-RULES|GAME-DECISIONS|MAP|WEB-PERF|ARCHITECTURE|ARCHITECTURE-ONLINE|BRIEF|BETA-PLAYTEST|DISCONNECT-POLICY|DEPLOY-RUNBOOK)\.md$|docs\/adr\/.*\.md$|docs\/(?!research\/).*\.tsx?$|\.claude\/commands\/|CLAUDE\.md$|CONTEXT\.md$|README\.md$)/;
+  /^(docs\/agents\/|store\/|website\/|legal\/|docs\/MAP\.md$|docs\/(product|engineering|operations|adr)\/.*\.md$|docs\/(?!research\/).*\.tsx?$|\.claude\/commands\/|CLAUDE\.md$|CONTEXT\.md$|README\.md$)/;
 
-export const PROSE = /^(docs\/|\.claude\/)|\.md$/;
+export const PROSE = /^(docs\/|store\/|website\/|\.claude\/)|\.md$/;
 
 /**
- * Deliberately the loop's *tests* and not the loop: `scripts/contextSurface.mjs` imports
+ * Deliberately the loop's *tests* and not the loop: `tools/ci/contextSurface.mjs` imports
  * `loop-derive.mjs`, so the loop's source can stop the browser suite booting. Nothing imports a test.
  */
 export const QUEUE_LOOP_TESTS = /^tools\/loop\/tests\//;
@@ -28,15 +28,15 @@ export const QUEUE_LOOP_TESTS = /^tools\/loop\/tests\//;
  * names `check-steps.mjs` pins each delegated step to. Derived by `tests/tooling/ciScope.test.ts`.
  */
 export const HARNESS =
-  /^(tools\/loop\/|scripts\/lib\/(entry|proc|blockingStdout|pathMappings)\.mjs$|scripts\/nodeTest\.mjs$|tools\/ci\/(preflightMemory|native-budget|results-writer|results-node-reporter|results-failures-reporter|e2e-budget|e2e-shard|e2ePortRange|e2eOwner)\.mjs$|tests\/helpers\/(importShellGuard\.ts|specifiers\.ts|processWorlds\.ts|filesRunReporter\.mjs|fileDeadline\.mjs|runWatch\.mjs|exitGuard\.mjs|exitWatch\.mjs|timeoutHeadroom\.mjs|timeoutHeadroomReporter\.mjs)$|docs\/agents\/|\.claude\/|CLAUDE\.md$|package\.json$|jest\.config\.js$|\.github\/workflows\/ci\.yml$)/;
+  /^(tools\/loop\/|scripts\/lib\/(entry|proc|blockingStdout|pathMappings)\.mjs$|tools\/ci\/nodeTest\.mjs$|tools\/ci\/(preflightMemory|native-budget|results-writer|results-node-reporter|results-failures-reporter|e2e-budget|e2e-shard|e2ePortRange|e2eOwner)\.mjs$|tests\/helpers\/(importShellGuard\.ts|specifiers\.ts|processWorlds\.ts|filesRunReporter\.mjs|fileDeadline\.mjs|runWatch\.mjs|exitGuard\.mjs|exitWatch\.mjs|timeoutHeadroom\.mjs|timeoutHeadroomReporter\.mjs)$|docs\/agents\/|\.claude\/|CLAUDE\.md$|package\.json$|jest\.config\.js$|\.github\/workflows\/ci\.yml$)/;
 
 /**
  * Read by no screen, no bundle and no server a browser meets: a change to these alone runs neither the
  * native suite, the browser suite nor the build. tools/ci/, ci.yml and the loop's own source
- * (playwright.config.ts imports it) reach those suites, and the server serves two of the docs, so none of them is here.
+ * (playwright.config.ts imports it) reach those suites, and the server serves legal/, so none of them is here.
  */
 export const BESIDE_THE_APP =
-  /^(?!docs\/(PRIVACY|TERMS)\.md$)(?:(tests\/(tooling|ui-rules|engine|bots|model|server|integration|differential|soak)|tools\/loop\/tests|infra|docs|\.claude|\.githooks|\.maestro|\.impeccable)\/|(\.gitignore|skills-lock\.json|stryker\.config\.mjs|eslint\.config\.js)$|scripts\/(ci|cloud-session|ios-device|play-check|setup|shot|toolchain)\.mjs$|\.github\/(?!workflows\/ci\.yml$|actions\/)|.*\.md$)/;
+  /^(?!legal\/)(?:(tests\/(tooling|ui-rules|engine|bots|model|server|integration|differential|soak)|tools\/loop\/tests|infra|docs|store|website|\.claude|\.githooks|\.maestro|\.impeccable)\/|(\.gitignore|skills-lock\.json|config\/stryker\.config\.mjs|eslint\.config\.js)$|scripts\/(ci|cloud-session|dev\/ios-device|dev\/play-check|setup|shot|toolchain)\.mjs$|\.github\/(?!workflows\/ci\.yml$|actions\/)|.*\.md$)/;
 
 /** The server's own: no native test imports it (tests/tooling/ciScope.test.ts), and the browser suite plays against it. */
 export const SERVER_ONLY = /^(server|migrations)\//;

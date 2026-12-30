@@ -57,14 +57,14 @@ test("audit.yml audits main daily and a pull request that changes the lockfile, 
   assert.doesNotMatch(readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8"), /audit-gate/, "an advisory published today would stop a merge that did not cause it");
 });
 
-test("Dependabot groups patch/minor into redesign and leaves majors alone", async () => {
+test("Dependabot updates main, groups patch/minor and leaves majors alone", async () => {
   const { readFileSync } = await import("node:fs");
   const config = readFileSync(new URL("../../.github/dependabot.yml", import.meta.url), "utf8")
     .split("\n").filter((line) => !line.trimStart().startsWith("#")).join("\n");
   const updates = config.split(/^\s+- package-ecosystem: /m).slice(1);
   assert.deepEqual(updates.map((u) => u.split("\n")[0]), ["npm", "github-actions", "docker"]);
   for (const update of updates) {
-    assert.match(update, /target-branch: redesign\/murlan-royale/);
+    assert.doesNotMatch(update, /target-branch/, "a branch that goes away stops every update, silently");
     assert.match(update, /update-types: \[patch, minor\]/);
     assert.doesNotMatch(update, /major/, "a major in the group arrives without its own reading");
   }

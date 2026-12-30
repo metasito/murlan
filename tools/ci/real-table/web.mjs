@@ -7,7 +7,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, webkit } from "@playwright/test";
-import { COLLECTOR_PORT, createCollector } from "../../../scripts/diagnostics-collector.mjs";
+import { COLLECTOR_PORT, createCollector } from "../../../scripts/bench/diagnostics-collector.mjs";
 import { readTrace } from "./trace.mjs";
 
 const [OUT, DISTS, ONLY = "chrome,webkit", LIST = ""] = process.argv.slice(2);

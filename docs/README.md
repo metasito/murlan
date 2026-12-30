@@ -1,69 +1,76 @@
 # Docs index
 
-Every document under `docs/` is reachable from here or from `docs/adr/README.md`. A plan, a
-research note or a design spec is a working artefact and is deleted once the work it describes
-lands — see `docs/adr/README.md`'s note on that policy. What remains below is meant to stay: each
-row is the condition that should send you to that file, not just its subject.
+| Folder | Holds |
+| --- | --- |
+| [`product/`](#product) | What the game is and how it should play |
+| [`engineering/`](#engineering) | How it is built |
+| [`operations/`](#operations) | How it runs: hosting, releases, incidents |
+| [`agents/`](#agents) | How work is done here: rules, checks, tickets |
+| [`adr/`](adr/README.md) | Decisions, each with its reasons; its own index |
+| [`research/`](#research) | Evidence behind a decision |
+| [`MAP.md`](MAP.md) | Where to start for each kind of change |
+
+Legal texts are in [`legal/`](../legal/README.md), the App Store kit in [`store/`](../store/README.md) and the public
+site in [`website/`](../website/README.md). A plan or a design spec is deleted once its work lands; what is here is
+meant to stay, and each row says when to open it.
 
 ## Product
 
 | Document | Read it when… |
 |---|---|
-| [`BRIEF.md`](BRIEF.md) | You need what Murlan is, what's decided, and what's still open before proposing a change to scope. |
-| [`GAME-RULES.md`](GAME-RULES.md) | You're changing or questioning a rule of play — the canonical spec, sourced and cross-checked against the tradition. |
-| [`GAME-DECISIONS.md`](GAME-DECISIONS.md) | You need why a rule is the way it is, or you're recording a new decision about play. |
-| [`DISCONNECT-POLICY.md`](DISCONNECT-POLICY.md) | You're touching reconnect, seat vacancy or timeout behaviour — the owner-decided policy, clause by clause. |
-| [`LOCALE-GLOSSARY.md`](LOCALE-GLOSSARY.md) | You're writing or reviewing copy in Italian or Albanian — the one word per term in each language, its source, and the voice. |
-| [`FEEL-BAR.md`](FEEL-BAR.md) | You're judging whether a moment (a play, a win, a reconnect) feels good enough to ship — the bar it's judged against. |
-| [`CARD-ART.md`](CARD-ART.md) | You're rendering or changing card art — sources, bake, licences. |
-| [`MUSIC.md`](MUSIC.md) | You're changing the music — sources, licences, the native encode. |
-| [`SOUNDS.md`](SOUNDS.md) | You're changing sound effects — sources and licences. |
+| [`BRIEF.md`](product/BRIEF.md) | You need what Murlan is, what is decided and what is open, before proposing a change to scope. |
+| [`GAME-RULES.md`](product/GAME-RULES.md) | You're changing or questioning a rule of play. |
+| [`GAME-DECISIONS.md`](product/GAME-DECISIONS.md) | You need why a rule is the way it is, or you're recording a new decision about play. |
+| [`DISCONNECT-POLICY.md`](product/DISCONNECT-POLICY.md) | You're touching reconnect, seat vacancy or timeouts. |
+| [`LOCALE-GLOSSARY.md`](product/LOCALE-GLOSSARY.md) | You're writing or reviewing Italian or Albanian. |
+| [`FEEL-BAR.md`](product/FEEL-BAR.md) | You're judging whether a moment feels good enough to ship. |
+| [`BETA-PLAYTEST.md`](product/BETA-PLAYTEST.md) | You're running the beta playtest with real people. |
 
-## Operating the repo
+## Engineering
 
 | Document | Read it when… |
 |---|---|
-| [`agents/checks.md`](agents/checks.md) | You need to know which check catches a given class of bug, what it costs, or where the trap that passes every check is written up. |
-| [`agents/suites.md`](agents/suites.md) | You're running a suite, or a row of the checks table sends you to its recipe (nightly pixels, reconnect, shadows, differential, mutation). |
-| [`agents/play-check.md`](agents/play-check.md) | Your change moves, opens, closes, waits or takes a press — what to do to it, and the driver that films it. |
-| [`agents/traps.md`](agents/traps.md) | A green run is about to be believed, a red one has no explanation, or a shared style may not render on web. |
-| [`agents/device-runs.md`](agents/device-runs.md) | You need a simulator, emulator, phone capture, the diagnostics bench, or the release checklist. |
-| [`agents/loop-harness.md`](agents/loop-harness.md) | You're changing `tools/loop/`, the loop's hooks or its evidence key. |
-| [`agents/issue-tracker.md`](agents/issue-tracker.md) | You're taking, claiming, or releasing a ticket — the queue, labels and `gh` invocations. |
-| [`agents/writing-tickets.md`](agents/writing-tickets.md) | You're writing an issue body, working a wayfinder map, or triaging a pull request. |
-| [`agents/RULES.md`](agents/RULES.md) | You need the numbered rule a citation elsewhere points at, or you're about to break an invariant and want to check first. |
-| [`HOSTING.md`](HOSTING.md) | You're setting up the server, releasing, restoring, or changing what a release must stay compatible with. |
-| [`OPERATIONS.md`](OPERATIONS.md) | You're setting up the server step by step, doing maintenance, publishing an app update, or something is down. |
-| [`DEPLOY-RUNBOOK.md`](DEPLOY-RUNBOOK.md) | You're deploying, or you're changing the schema. |
-| [`BACKEND-HARNESS.md`](BACKEND-HARNESS.md) | You're proving a sockets-per-instance number, a restore, or an alert threshold — the repo-side harnesses and what each cannot prove. |
+| [`ARCHITECTURE.md`](engineering/ARCHITECTURE.md) | You need the layers, the data flow, client state or the table's structure. |
+| [`ARCHITECTURE-ONLINE.md`](engineering/ARCHITECTURE-ONLINE.md) | You're changing sockets, table ownership, disconnects or what is stored. |
+| [`WEB-PERF.md`](engineering/WEB-PERF.md) | The web build is slow or janky. |
+| [`perf/README.md`](engineering/perf/README.md) | You're making a speed claim: how its evidence is generated. |
+| [`BUNDLE.md`](engineering/BUNDLE.md) | You're adding a dependency and want to know what it costs. |
+| [`CARD-ART.md`](engineering/CARD-ART.md) | You're rendering or changing card art. |
+| [`MUSIC.md`](engineering/MUSIC.md), [`SOUNDS.md`](engineering/SOUNDS.md) | You're changing the music or a sound effect: sources, licences, encoding. |
+| [`tests/e2e/online-table-record/README.md`](../tests/e2e/online-table-record/README.md) | You're changing the table's layout: the measurements it is held to. |
 
-## Reference
+## Operations
 
 | Document | Read it when… |
 |---|---|
-| [`MAP.md`](MAP.md) | You need where something lives; it is already loaded with `CLAUDE.md`. |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | You need the layers, data flow, client state or the table's structure before changing how they fit together. |
-| [`ARCHITECTURE-ONLINE.md`](ARCHITECTURE-ONLINE.md) | You're changing sockets, table ownership, disconnects or what is stored. |
-| [`WEB-PERF.md`](WEB-PERF.md) | You're chasing a frame-rate or jank complaint on the web build, where no first-party profiler exists. |
-| [`research/2026-09-25-ci-speed.md`](research/2026-09-25-ci-speed.md) | CI got slower, or you're changing how the browser suite is split — where the time went, per job, step and spec, and what each fix bought. |
-| [`research/2026-11-02-latest-stable/REPORT.md`](research/2026-11-02-latest-stable/REPORT.md) | You're bumping a runtime, a service or a dependency, or adopting one of their features: ADR-0015's evidence, kept with `postgres-19.md` beside it; the surveys and raw bench data were deleted once the tickets landed. |
-| [`BUNDLE.md`](BUNDLE.md) | You're adding a dependency and want to know what it costs the bundle. |
-| [`BETA-PLAYTEST.md`](BETA-PLAYTEST.md) | You're running the beta playtest script with real devices and real people. |
-| [`PRIVACY.md`](PRIVACY.md) | You're changing what data the app collects or how it's disclosed to a player — it is served as `/privacy`. |
-| [`TERMS.md`](TERMS.md) | You're changing what a player agrees to, or a rule of conduct the service enforces — it is served as `/terms`. |
-| [`app-store/README.md`](app-store/README.md) | You're publishing on the App Store: the numbered steps, the texts and pictures to upload, and the command that says what is missing. |
-| [`app-store/app-store-connect.md`](app-store/app-store-connect.md) | You're filling in App Store Connect, page by page. |
-| [`app-store/technical-compliance.md`](app-store/technical-compliance.md) | You need what App Review checks, with its proof, or what does not work without a production server or mail. |
-| [`app-store/research.md`](app-store/research.md) | You're changing the subtitle or keywords — competing games and search words. |
-| [`STORE-LISTING.md`](STORE-LISTING.md) | You're submitting to App Store Connect or Google Play, or a change alters what the app collects, so a store answer may now be wrong. |
-| [`research/2026-12-27-royale-review/REVIEW.md`](research/2026-12-27-royale-review/REVIEW.md) | You're landing the Murlan Royale redesign or closing its debt — the independent review's findings, where each went, and what only a device, an ear or a source file can close. Delete it when both have landed. |
-| [`research/2026-12-25-picture-resolution/REPORT.md`](research/2026-12-25-picture-resolution/REPORT.md) | You're re-exporting pictures or touching the picture-debt ratchet — the measurement behind the 70 pictures drawn larger than they ship. |
-| [`perf/README.md`](perf/README.md) | You're making a speed claim or recording a perf manifest — how evidence is generated, never typed. |
-| [`research/2026-09-25-test-audit.md`](research/2026-09-25-test-audit.md) | A check stayed green on a real defect, a test passed only on a retry, or you're adding a guard — what each suite missed, and the ratchet now holding it. |
-| [`tests/e2e/57-polish-audit/README.md`](../tests/e2e/57-polish-audit/README.md) | You're changing a menu screen's or the table's layout — the measurements and captures `tests/e2e/onlineTableSurvey.spec.ts` and `tests/ui-rules/tableProportions.test.ts` hold it to. |
+| [`HOSTING.md`](operations/HOSTING.md) | You're releasing, or you need where anything runs and why. Start here. |
+| [`OPERATIONS.md`](operations/OPERATIONS.md) | You're setting up the server, doing maintenance, publishing an app update, or something is down. |
+| [`DEPLOY-RUNBOOK.md`](operations/DEPLOY-RUNBOOK.md) | You're changing the schema, or you need an environment variable, a health path or the container. |
+| [`BACKEND-HARNESS.md`](operations/BACKEND-HARNESS.md) | You're proving a load figure, a restore or an alert threshold. |
 
-## Decisions
+## Agents
 
 | Document | Read it when… |
 |---|---|
-| [`adr/README.md`](adr/README.md) | You're about to touch an area a past decision already settled, or a decision you're making now will outlive this ticket. |
+| [`RULES.md`](agents/RULES.md) | A rule is cited by number. |
+| [`checks.md`](agents/checks.md) | You need which check catches a kind of bug, and what it costs. |
+| [`suites.md`](agents/suites.md) | You're running a suite. |
+| [`traps.md`](agents/traps.md) | A green run is about to be believed, or a red one has no explanation. |
+| [`play-check.md`](agents/play-check.md) | Your change moves, opens, closes or takes a press: how to try it. |
+| [`device-runs.md`](agents/device-runs.md) | You need a simulator, an emulator, the diagnostics bench or the release checklist. |
+| [`issue-tracker.md`](agents/issue-tracker.md) | You're taking, claiming or releasing a ticket. |
+| [`writing-tickets.md`](agents/writing-tickets.md) | You're writing an issue or triaging a pull request. |
+| [`loop-harness.md`](agents/loop-harness.md) | You're changing `tools/loop/`. |
+
+## Research
+
+| Document | Read it when… |
+|---|---|
+| [Delivery speed](research/2026-12-30-delivery-speed.md) | CI or releases feel slow: what takes the time, and what was tried. |
+| [CI speed](research/2026-09-25-ci-speed.md) | You're changing how the browser suite is split. |
+| [Test audit](research/2026-09-25-test-audit.md) | A check stayed green on a real defect, or you're adding a guard. |
+| [Library tuning](research/2026-12-28-library-tuning/REPORT.md) | You're about to tune a library: what was adopted, and what was tried and refused. |
+| [Latest stable](research/2026-11-02-latest-stable/REPORT.md) | You're bumping a runtime, a service or a dependency. |
+| [Table performance](research/2026-11-03-table-perf/REPORT.md) | You're making the table faster on a phone. |
+| [Picture resolution](research/2026-12-25-picture-resolution/REPORT.md) | You're re-exporting pictures. |
+| [Royale review](research/2026-12-27-royale-review/REVIEW.md) | You're closing the redesign's debt. Delete it when that is done. |

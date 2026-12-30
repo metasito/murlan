@@ -19,7 +19,7 @@ export function atMain(file: string): unknown {
   }
 }
 
-/** The launch switch (docs/HOSTING.md § Before launch). */
+/** The launch switch (docs/operations/HOSTING.md § Before launch). */
 export const LAUNCHED: boolean = JSON.parse(readFileSync(path.join(repoRoot, "deploy/runtime.json"), "utf8")).launched;
 
 /** `file` as released clients and databases hold it: nothing before launch. */

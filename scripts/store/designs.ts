@@ -15,7 +15,7 @@ const GOLD = "#FFD45E";
 const FIRE = "#FF8A2A";
 
 const figure = (name: string) => `assets/images/room/large/${name}.webp`;
-const render = (name: string) => `docs/app-store/art/${name}.webp`;
+const render = (name: string) => `store/art/${name}.webp`;
 /** Where the words stand: beside the phone, on either side of it. */
 const LEFT = { at: [120, 130], w: 1080, h: 1040, turn: -4 } as const;
 const RIGHT = { at: [1700, 90], w: 1060, h: 1040, turn: 4 } as const;
@@ -185,7 +185,7 @@ const rival = (name: string, look: "glad" | "cross" | "hard", colour: string) =>
   ] satisfies Layer[],
 });
 
-/** For social posts and stories, from the game's own art alone. By the ids of docs/app-store/posters/captions.json. */
+/** For social posts and stories, from the game's own art alone. By the ids of store/posters/captions.json. */
 export const POSTERS: Record<string, Record<Shape, Design>> = {
   bomb: {
     story: {

@@ -1,7 +1,7 @@
 <!-- impeccable:product-schema 1 -->
 # Product
 
-What the Impeccable design skill reads before it reviews a screen. `docs/BRIEF.md` is the source of
+What the Impeccable design skill reads before it reviews a screen. `docs/product/BRIEF.md` is the source of
 the product; `components/CLAUDE.md` is the design system; `docs/adr/README.md` indexes the approved look.
 
 ## Platform

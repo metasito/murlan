@@ -144,7 +144,7 @@ Everything below needing those is `sql\`\`` (as `shared/schema.ts` already does 
 
 | Feature | Where | Reason |
 |---|---|---|
-| **`REPACK (CONCURRENTLY)`** | `docs/DEPLOY-RUNBOOK.md` (new "Bloat" step); replaces any `VACUUM FULL` advice | `active_games` churns a TOASTed row every move; this is the online fix when `pg_stat_user_tables` shows bloat. No `VACUUM FULL`/`CLUSTER`/pg_repack exists in the repo today (grep), so nothing to delete. Requires `wal_level` allowing logical decoding (`max_repack_replication_slots`) on the host **[unverified for managed hosts]** |
+| **`REPACK (CONCURRENTLY)`** | `docs/operations/DEPLOY-RUNBOOK.md` (new "Bloat" step); replaces any `VACUUM FULL` advice | `active_games` churns a TOASTed row every move; this is the online fix when `pg_stat_user_tables` shows bloat. No `VACUUM FULL`/`CLUSTER`/pg_repack exists in the repo today (grep), so nothing to delete. Requires `wal_level` allowing logical decoding (`max_repack_replication_slots`) on the host **[unverified for managed hosts]** |
 | `pg_stat_statements` generic/custom plan counts, `EXPLAIN (IO)`, `pg_stat_autovacuum_scores`, `pg_stat_lock` | runbook "Looking at the database" | observability, enabled on the host; the extension itself needs `shared_preload_libraries` which a managed host controls **[unverified]** |
 
 ### 3.3 REJECT (each with the reason it still holds or newly holds)
@@ -164,7 +164,7 @@ Everything below needing those is `sql\`\`` (as `shared/schema.ts` already does 
 | `COPY` improvements, `COPY ... ON_ERROR SET_NULL`, JSON `COPY TO` | 17-19 | telemetry is `INSERT ... SELECT FROM unnest(...)` joined to `users` (`server/shared/events.ts:36`, `clientErrors.ts:81`) | **REJECT.** The join to `users` skips rows of deleted accounts, which `COPY` cannot do; `ON_ERROR` skips bad rows and would hide the `22xxx` fault accounting in `telemetryBatch.ts:~60-110` |
 | `pg_stat_io`, `pg_stat_checkpointer`, `pg_stat_lock` in `/metrics` | 16-19 | `server/http/health.ts` exports pool meters and `pg_connection_headroom` | **REJECT** for code: managed hosts surface these; no consumer in our metrics. (Runbook mention in 3.2) |
 | OAuth authentication, SNI, MD5 deprecation tooling | 18/19 | `DATABASE_URL` with password + `sslmode`; image uses SCRAM | **REJECT**; the host's concern |
-| Incremental backup, failover slots, `WAIT FOR LSN`, logical sequence replication | 17-19 | `scripts/backup-db.mjs` is `pg_dump`; no replicas, publications or slots in the repo | **REJECT** (no replica exists) |
+| Incremental backup, failover slots, `WAIT FOR LSN`, logical sequence replication | 17-19 | `scripts/database/backup-db.mjs` is `pg_dump`; no replicas, publications or slots in the repo | **REJECT** (no replica exists) |
 | `io_method=io_uring` | 18 | | **REJECT**: platform/host setting; `worker` default is automatic in 19 |
 | `UNLOGGED socket_ticket_nonces` | 9.5 | `schema.ts:~383` | **REJECT**: a crash would forget burned nonces and reopen replay inside the TTL |
 | Partitioning `events`/`client_errors` by day to replace `deleteInBatches` | 10+ | `retention.ts:~58-80` | **REJECT**: native partitioning has no auto-create, so it needs a scheduled job plus `DROP PARTITION`: more code than the `ctid` batch delete, not less |
@@ -182,7 +182,7 @@ on the existing partial unique index, but that is a refactor not a Postgres 19 a
 | Change | Release | Touches us? | Action |
 |---|---|---|---|
 | **Data checksums on at `initdb`** | 18 | fresh dev/CI/prod clusters only; small CPU/WAL cost. The online toggle was reverted from 19, so a no-checksum cluster cannot be flipped later without `pg_checksums` offline | none for fresh DB; runbook line for any `pg_upgrade` (`--no-data-checksums`) |
-| **Docker `PGDATA` moved** to `/var/lib/postgresql/18/docker` (VOLUME `/var/lib/postgresql`) | 18 (same in 19 image) | no: `scripts/dev-stack.mjs:259-264` and all workflow services mount nothing | none |
+| **Docker `PGDATA` moved** to `/var/lib/postgresql/18/docker` (VOLUME `/var/lib/postgresql`) | 18 (same in 19 image) | no: `scripts/dev/dev-stack.mjs:259-264` and all workflow services mount nothing | none |
 | **JIT off by default** | 19 | no `jit` reference anywhere in the repo; admin aggregates are small | none (and removes a first-query latency spike) |
 | **`io_workers` removed** | 19 | no reference in repo | none |
 | **`standard_conforming_strings` forced on; `escape_string_warning` removed** | 19 | no reference; `pg_dump` 19 dumps are always loadable. Old (<19) `pg_dump` dumps with it off would not load | none; keep dump and restore client at 19 |
@@ -195,8 +195,8 @@ on the existing partial unique index, but that is a refactor not a Postgres 19 a
 | Full-text / `pg_trgm` classification via DB locale provider | 19 | none used | none |
 | `pg_stat_*` renames (`sync_error_count` to `sync_table_error_count`) | 19 | subscriptions not used. `pg_stat_activity` columns we read (`pid`, `application_name`, `backend_start`; `pool.ts:~222`, `gameOwnership.ts:152,210,215`) unchanged | none |
 | **`pg_dump`/`pg_restore` must match server major** | always | `tests/server/backupDb.test.ts:216-219` skips on mismatch; `ci.yml:310-313` fails on that skip; the `RC` string breaks both parsers (1.2) | PGDG client step (1.3); pin on GA only |
-| `scripts/backup-db.mjs:41` text "Install a Postgres 16 client" | | stale | derive from `deploy/runtime.json` |
-| Version pins | | `deploy/runtime.json:3`; `scripts/dev-stack.mjs:30`; `.github/workflows/ci.yml:254,885`, `soak.yml:41`, `mutation.yml:45`, client at `ci.yml:243,292,311` | same list as `postgres.md` section 5, with `19-alpine@sha256:<GA digest>` and `postgresql-client-19` |
+| `scripts/database/backup-db.mjs:41` text "Install a Postgres 16 client" | | stale | derive from `deploy/runtime.json` |
+| Version pins | | `deploy/runtime.json:3`; `scripts/dev/dev-stack.mjs:30`; `.github/workflows/ci.yml:254,885`, `soak.yml:41`, `mutation.yml:45`, client at `ci.yml:243,292,311` | same list as `postgres.md` section 5, with `19-alpine@sha256:<GA digest>` and `postgresql-client-19` |
 | `max_connections`/`checkConnectionBudget` | | unchanged semantics | none |
 | `LISTEN/NOTIFY` | 19 improved | not used (ADR-0014) | none |
 | `CREATE INDEX CONCURRENTLY`, advisory locks, `pg_terminate_backend` | | no change found in 17-19 notes | existing integration tests run on 19 in CI |

@@ -1,5 +1,5 @@
 # Releases one published image to production, or rolls back to an older one: the same run with an
-# older commit as the version (docs/HOSTING.md § Releasing).
+# older commit as the version (docs/operations/HOSTING.md § Releasing).
 name: Release
 run-name: Release ${{ inputs.version }}
 
@@ -55,7 +55,7 @@ jobs:
           [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::run this workflow from main"; exit 1; }
           missing=0
           for name in TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET COOLIFY_TOKEN METRICS_TOKEN COOLIFY_URL COOLIFY_APP_UUID PUBLIC_URL; do
-            [ -n "${!name}" ] || { echo "::error::$name is not set (docs/HOSTING.md § Releasing)"; missing=1; }
+            [ -n "${!name}" ] || { echo "::error::$name is not set (docs/operations/HOSTING.md § Releasing)"; missing=1; }
           done
           exit $missing
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -106,7 +106,7 @@ jobs:
       - name: Not launched means rehearsal only
         if: ${{ !inputs.prelaunch }}
         run: |
-          [ "$(jq -r .launched deploy/runtime.json)" = true ] || { echo "::error::deploy/runtime.json says launched false: set it before real players (docs/HOSTING.md § Before launch), or tick prelaunch for a rehearsal"; exit 1; }
+          [ "$(jq -r .launched deploy/runtime.json)" = true ] || { echo "::error::deploy/runtime.json says launched false: set it before real players (docs/operations/HOSTING.md § Before launch), or tick prelaunch for a rehearsal"; exit 1; }
       - name: Guards
         env:
           CANDIDATE_LABELS: ${{ steps.images.outputs.candidate }}

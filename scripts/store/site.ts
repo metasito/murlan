@@ -1,8 +1,8 @@
 /**
  * The public site App Store Connect links to, as static files: `npm run store:site -- <folder>`.
  *
- * Every word comes from this repository: the legal pages from docs/PRIVACY.md and docs/TERMS.md, the rest from
- * the store pictures' captions and docs/app-store/site/. The folder is the site's own repository, so nothing is
+ * Every word comes from this repository: the legal pages from legal/PRIVACY.md and legal/TERMS.md, the rest from
+ * the store pictures' captions and website/. The folder is the site's own repository, so nothing is
  * edited there. No script, no cookie, nothing fetched from elsewhere, and every link a reader can press relative; only
  * what a search engine or a shared link reads names the site's address.
  */
@@ -23,7 +23,7 @@ import { HOME_ART, HOME_CSS, homeOf, LOGO, servedArt } from "./siteHome.ts";
 import { webpOf } from "./webp.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const KIT = path.join(ROOT, "docs/app-store");
+const KIT = path.join(ROOT, "store");
 const BRAND = "Murlan Royale";
 const EMAIL = "support@murlanroyale.com";
 const ICON_W = 180;
@@ -167,7 +167,7 @@ ${(["support/", "privacy/", "terms/"] as const).map(linkTo).join("\n")}
 }
 
 /** A link to a document's file, as the repository reads it, becomes the server's path to it. */
-const served = (markdown: string) => markdown.replace(/\]\([./]*(privacy|terms)\.md\)/gi, (_, to: string) => `](/${to.toLowerCase()})`);
+const served = (markdown: string) => markdown.replace(/\]\((?:[./]*|(?:\.\.\/)+legal\/)(privacy|terms)\.md\)/gi, (_, to: string) => `](/${to.toLowerCase()})`);
 
 /** The legal documents name their siblings by the server's paths; here each is a folder beside this one. */
 const linked = (html: string, up: string, at: string) =>
@@ -180,9 +180,9 @@ const slab = (html: string) => `<div class="slab">\n${html}\n</div>`;
 function bodyOf(page: Exclude<Page, "">, lang: Locale, up: string): string {
   const { at } = LANGS[lang];
   const name = page.slice(0, -1);
-  if (name === "support") return slab(linked(markdownToHtml(served(read(KIT, "site", lang, "support.md"))), up, at));
+  if (name === "support") return slab(linked(markdownToHtml(served(read(ROOT, "website", lang, "support.md"))), up, at));
   const source = LEGAL_SOURCES[name as keyof typeof LEGAL_SOURCES];
-  const markdown = lang === "en" ? read(ROOT, "docs", source) : read(KIT, "site", lang, `${name}.md`).replace(/^<!--.*-->\s*/, "");
+  const markdown = lang === "en" ? read(ROOT, "legal", source) : read(ROOT, "website", lang, `${name}.md`).replace(/^<!--.*-->\s*/, "");
   const note = WORDS[lang].translated && `<p>${WORDS[lang].translated} <a href="${up}${page}" lang="en" hreflang="en">English</a></p>\n`;
   return slab(note + linked(markdownToHtml(markdown.replace(/^# Murlan\b/m, `# ${BRAND}`)), up, at));
 }
@@ -199,6 +199,7 @@ if (stale.length > 0) throw new Error(stale.join("\n"));
 for (const old of ["shots", "icon.png"]) rmSync(path.join(out, old), { recursive: true, force: true });
 
 const write = (file: string, text: string | Buffer) => {
+  if (file.endsWith(".html") && /href="[^"]*\.md"/.test(String(text))) throw new Error(`${file} links to a repository file, which the site does not have`);
   mkdirSync(path.dirname(path.join(out, file)), { recursive: true });
   writeFileSync(path.join(out, file), text);
 };
@@ -234,7 +235,7 @@ try {
       const up = "../".repeat(file.split("/").length - 1);
       write(file, shell({ lang, page, up, title: titleOf(page, lang), body: page === "" ? homeOf(ROOT, lang, up, titles, widthOf) : bodyOf(page, lang, up) }));
     }
-    for (const screen of ["1-table", "4-formats", "5-tutorial"]) copy(`docs/app-store/site/${lang}/${screen}.webp`, `screens/${lang}/${screen}.webp`);
+    for (const screen of ["1-table", "4-formats", "5-tutorial"]) copy(`website/${lang}/${screen}.webp`, `screens/${lang}/${screen}.webp`);
     mkdirSync(path.join(out, "share"), { recursive: true });
     await framed(browser, ROOT, SHARE, titles["1-table"], SHARE.stage, path.join(out, "share", `${lang}.jpg`));
   }

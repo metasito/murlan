@@ -63,7 +63,7 @@ export async function ensureSchema(): Promise<void> {
       throw new Error(
         `The database does not match migrations/: ${left} migration(s) are not recorded in it and ` +
           `drizzle skipped them as older than its last one. Regenerate them on top of the newest, ` +
-          `or recreate a development database (docs/DEPLOY-RUNBOOK.md § "Schema migrations").`
+          `or recreate a development database (docs/operations/DEPLOY-RUNBOOK.md § "Schema migrations").`
       );
     }
     logger.info("Database schema migrated");
@@ -73,7 +73,7 @@ export async function ensureSchema(): Promise<void> {
     if (code === "42501") {
       throw new Error(
         `The database is behind migrations/ and this role may not change it. Apply them with the ` +
-          `migrator role (scripts/migrateSchema.ts, docs/DEPLOY-RUNBOOK.md § "Database roles").`,
+          `migrator role (scripts/database/migrateSchema.ts, docs/operations/DEPLOY-RUNBOOK.md § "Database roles").`,
         { cause: err }
       );
     }

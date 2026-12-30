@@ -1,4 +1,4 @@
-// tests/e2e/turnedTouch.spec.ts — an upright phone draws the app sideways (ADR-0035), and a finger
+// tests/e2e/turnedTouch.spec.ts — an upright phone draws the app sideways (ADR-0037), and a finger
 // still reaches what it is on: `lib/device/turned.ts` answers touches and rects in the turned page's places.
 import { test, expect } from "./fixtures";
 import { openSeededGame } from "./helpers/offlineSeed";

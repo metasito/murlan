@@ -3,10 +3,10 @@
 // supportedOrientations={["portrait"]} on iOS, so a modal opened in landscape
 // rotates the whole app and leaves the screen underneath laid out for the old
 // size — every tap then lands on nothing. The app is landscape on every screen, a
-// touch screen's browser included (ADR-0035).
+// touch screen's browser included (ADR-0037).
 //
 // components/AppModal.tsx is the only <Modal>, and the rest of this is lint guards in
-// eslint.guards.cjs: `one-modal`, `modal-keeps-landscape`, `landscape-only` and
+// config/eslint/guards.cjs: `one-modal`, `modal-keeps-landscape`, `landscape-only` and
 // `no-portrait-lock`.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";

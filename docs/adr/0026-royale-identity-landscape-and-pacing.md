@@ -10,7 +10,7 @@ accidents: the bundle/package identity, the orientation policy, the tablet
 scope, and how fast bots play a round out at an offline table once no human
 there holds a card. The
 owner ruled on 2026-12-27: the identity change is intentional, the app was
-never in a store, it is not live, and it has no real users. `docs/STORE-LISTING.md`
+never in a store, it is not live, and it has no real users. `store/STORE-LISTING.md`
 already describes the result: iPhone only, `com.metasito.murlan`.
 
 ## Decision

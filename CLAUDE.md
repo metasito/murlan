@@ -39,7 +39,7 @@ Verify against source before changing any.
   the turn chip (`components/turnTimerUi.ts`) only resolve it to their own clocks
   (`tests/tooling/turnScheduleCallers.test.ts`).
 - **Before changing a game rule** — it lives in `lib/game/gameEngine.ts`, specified by
-  `docs/GAME-RULES.md`; change it only via a decision recorded in `docs/GAME-DECISIONS.md`.
+  `docs/product/GAME-RULES.md`; change it only via a decision recorded in `docs/product/GAME-DECISIONS.md`.
 - **No self-defeating safeguards.** A check that exempts what it checks, a ratchet that loosens
   itself, a suspend knob with no floor, a `--yes` baked into a destructive script — each reports
   green by not looking. A safeguard that can be satisfied without the guarded thing being true is

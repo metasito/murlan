@@ -17,7 +17,7 @@ const lockLandscape = () => {
   nativeOrientation?.holdLandscape().catch(() => {});
 };
 
-/** The app is landscape on every screen, and a touch screen's browser is turned by public/index.html (ADR-0035). */
+/** The app is landscape on every screen, and an upright browser window is turned by public/index.html (ADR-0037). */
 export function useLandscapeApp(): void {
   useEffect(() => {
     if (Platform.OS !== "web") lockLandscape();
@@ -63,7 +63,7 @@ const portraitOf = (o: ScreenOrientation.Orientation) =>
 
 /**
  * Whether the table is to be covered: an upright window of an app not yet turned. A browser is
- * never upright (ADR-0035).
+ * never upright (ADR-0037).
  *
  * Portrait only while the measured window is portrait and, on iOS, UIKit has
  * not reported landscape. Either source can go stale (#1378): the measurement

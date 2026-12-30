@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { build } from "esbuild";
-import { closureOf, serverPackages, SHIPPED } from "../../scripts/assemble-server.mjs";
+import { closureOf, serverPackages, SHIPPED } from "../../scripts/build/assemble-server.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 const read = (...parts: string[]) => readFileSync(path.join(repoRoot, ...parts), "utf8");
@@ -37,7 +37,7 @@ test("every package the server imports or resolves is a declared production depe
 });
 
 // Only a development build loads expo-dev-client (eas.json's development profile,
-// scripts/ios-device.mjs) and only a non-production terminal loads pino-pretty
+// scripts/dev/ios-device.mjs) and only a non-production terminal loads pino-pretty
 // (server/shared/logger.ts), so an install that omits dev dependencies — the
 // production one — must not be made to carry either.
 const DEV_ONLY = ["expo-dev-client", "pino-pretty"];
@@ -114,7 +114,7 @@ test("the build context is an allowlist that holds what the image ships and what
 });
 
 test("the README and the runbook build the web app before the server that serves it", () => {
-  const sections = { "README.md": "## Deploying it", "docs/DEPLOY-RUNBOOK.md": "## Before a destructive migration" };
+  const sections = { "README.md": "## Commands", "docs/operations/DEPLOY-RUNBOOK.md": "## Before a destructive migration" };
   for (const [file, heading] of Object.entries(sections)) {
     const text = read(file);
     assert.ok(text.includes(`${heading}\n`), `${file} has no "${heading}"`);

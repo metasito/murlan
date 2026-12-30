@@ -1,5 +1,5 @@
 # Every commit of main that CI passed becomes an image in GHCR. Nothing deploys: release.yml does,
-# when someone runs it (docs/HOSTING.md § Releasing).
+# when someone runs it (docs/operations/HOSTING.md § Releasing).
 name: Publish image
 
 on:

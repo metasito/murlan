@@ -1,4 +1,4 @@
-// The app is landscape everywhere: docs/adr/0035-every-touch-screen-is-landscape.md.
+// The app is landscape everywhere: docs/adr/0037-every-touch-screen-is-landscape.md.
 
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
