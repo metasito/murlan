@@ -80,7 +80,7 @@ jobs:
     # overruns is cancelled rather than failed, which loses the verdict and both
     # artefacts - so the retry must not be what pushes it over. The build is
     # what moved this from 60: measured at 929s on run 33654901506, against
-    # `ci.yml`'s `android-build` at 957s for the debug variant.
+    # `native.yml`'s `android-build` at 957s for the debug variant.
     timeout-minutes: 100
     # Job-wide: assembleRelease depends on the bundle task and reruns it if its inputs moved.
     env:
@@ -176,7 +176,7 @@ jobs:
           # expo-modules-core). `ios.yml` takes the same cut as
           # `ONLY_ACTIVE_ARCH=YES` and for the same reason.
           #
-          # This is not a loss of compile coverage: `ci.yml`'s `android-build`
+          # This is not a loss of compile coverage: `native.yml`'s `android-build`
           # still assembles every architecture whenever it runs. It is the
           # gate for "the arm64 slice builds"; this job is the gate for "the app
           # runs", and it only ever runs one slice.

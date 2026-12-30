@@ -1,9 +1,14 @@
 # Files every scheduled workflow that went red on main, and any workflow GitHub no longer starts
 # (tools/ci/watch-workflows.ts). From outside them, because a run that never starts reports nothing,
-# and because a new scheduled workflow is then covered without a step of its own.
+# and because a new scheduled workflow is then covered without a step of its own. A red main is
+# filed as soon as its run ends: main runs browser specs no pull request did.
 name: Workflow watch
 
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   schedule:
     # Twice a day: GitHub dispatches the nightly runs anywhere from minutes to twenty hours late.
     - cron: "43 9,21 * * *"
@@ -23,6 +28,7 @@ permissions:
 jobs:
   watch:
     name: File the red workflows
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.conclusion == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

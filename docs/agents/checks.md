@@ -70,7 +70,10 @@ Open the section when its trigger applies; each is in `docs/agents/traps.md` unl
   `docs/agents/device-runs.md`, with what no automated layer covers and the manual release
   checklist.
 - **A test is flaky, skipped or filtered, or CI gate's results step is red** —
-  `docs/agents/suites.md` § A flake is fixed. A re-run cannot green it: push a fix.
+  `docs/agents/suites.md` § A flake gets one retry, and is named.
+- **A browser spec is red on main and its pull request was green** — the pull request ran only the
+  specs its change can break (`tests/e2e/tiers.mjs`). Reproduce the spec alone, fix it
+  forward; to run every spec before a merge, `gh workflow run ci.yml --ref <branch>`.
 - **A module a `node --test` file loads imports JSX, `@/` or `react-native`** — below.
 
 ## Node's TypeScript loader reaches plain `.ts` only

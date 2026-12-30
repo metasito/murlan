@@ -198,6 +198,12 @@ describe("failing test ids from a CI log", () => {
     ]);
   });
 
+  test("a test Playwright's one retry saved is not named beside the one that failed", () => {
+    const at = (file: string) => `[chromium] › tests/e2e/${file}.spec.ts:9:5 › holds`;
+    const log = [`  1) ${at("broken")} ─────`, "    Error: x", `  2) ${at("saved")} ─────`, "    Error: y", "  1 failed", `    ${at("broken")} ───`, "  1 flaky", `    ${at("saved")} ───`, "  26 passed (3.6m)"].join("\n");
+    assert.deepEqual([...new Set(failingTestIds(log).map((id) => id.replace(/ ─+$/, "")))], ["tests/e2e/broken.spec.ts › holds"]);
+  });
+
   test("a node:test failure (spec reporter) names its file and the failing test", () => {
     const log = [
       "✖ failing tests:",

@@ -1,7 +1,7 @@
 name: EAS Build (manual)
 
 # Builds consume paid EAS credits, and the `submit` credentials in eas.json
-# are still placeholders (see eas.json: appleId/ascAppId/serviceAccountKeyPath).
+# are still placeholders (see eas.json: ascAppId/serviceAccountKeyPath).
 # This workflow only ever builds, never submits, and only ever runs when a
 # human explicitly triggers it — never on push or pull_request.
 on:
@@ -27,6 +27,7 @@ on:
           - all
 
 permissions:
+  checks: read
   contents: read
 
 jobs:
@@ -49,6 +50,16 @@ jobs:
         if: inputs.profile == 'production'
         run: |
           [ "$(jq -r .launched deploy/runtime.json)" = true ] || { echo "::error::deploy/runtime.json says launched false (docs/HOSTING.md § Before launch)"; exit 1; }
+
+      - name: A store build is of main, with its CI green
+        if: inputs.profile == 'production'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A branch's gate may stand on part of the browser suite; main's never does.
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::run a production build from main"; exit 1; }
+          gate=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=CI%20gate" --jq '.check_runs[0].conclusion // "missing"')
+          [ "$gate" = success ] || { echo "::error::CI gate is $gate on $GITHUB_SHA: a store build needs it green"; exit 1; }
 
       - name: Build
         run: eas build --platform ${{ inputs.platform }} --profile ${{ inputs.profile }} --non-interactive

@@ -61,7 +61,8 @@ a contract the types can't carry; a pointer to the authority.
 
 ## Working agreement
 
-- **Every change follows rules 54–57**: independent review, and large jobs split across sub-agents.
+- **Rule 54 sizes the process to the change.** A small one is edit, its own test, `agent:check`, push:
+  no plan, no sub-agent, no review agent. Do not check twice what CI checks once.
 - **A plugin's skill works inside these rules** (ponytail, mattpocock-skills): where they
   disagree the rules win, and a skill never stops unattended work to ask.
 - **Design first** for anything touching storage, the socket protocol, or many files.

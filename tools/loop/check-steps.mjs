@@ -7,10 +7,10 @@ export const STEPS = [
   { name: "typecheck", args: ["run", "typecheck"], where: "local" },
   { name: "typecheck:strict", args: ["run", "typecheck:strict"], where: "local" },
   { name: "lint", args: ["run", "lint"], where: "local" },
-  // Local too: its source scans catch here, in 44s with no Postgres, reds a review round was once
-  // spent on. `after`: it runs once the parallel steps are done, since it wants their memory.
-  { name: "test", args: ["test"], where: "local", after: true, job: "verify" },
+  // `after`: it runs once the parallel steps are done, since it wants their memory.
+  { name: "node:related", args: ["run", "test:related"], where: "local", after: true, job: "verify" },
   { name: "native:related", args: ["run", "test:native:related"], where: "local", after: true, job: "native" },
+  { name: "test", args: ["test"], where: "ci", job: "verify", ci: "node tools/ci/verify-shard.mjs run" },
   { name: "loop:test", args: ["run", "loop:test"], where: "ci", job: "harness" },
   { name: "test:native", args: ["run", "test:native"], where: "ci", job: "native" },
   { name: "test:e2e", args: ["run", "test:e2e"], where: "ci", job: "browser" },

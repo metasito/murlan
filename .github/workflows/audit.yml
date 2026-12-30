@@ -1,31 +1,14 @@
-# Dependency audit for the redesign branch. ci.yml already runs the same gate
-# (tools/ci/audit-gate.mjs) in its lint job, but its schedule runs on the
-# default branch — so an advisory published against redesign's lockfile had
-# no scheduled run to catch it, and a PR into redesign was only audited as a
-# side effect of a job named Lint. This workflow is that gate, named, on the
-# branch the work targets. Semantics are the gate's, unchanged: red on a
-# high/critical production advisory with a non-major fix; a major-only fix is
-# the owner's call, for Dependabot to raise as its own PR once Dependabot is
-# active (it is not yet — see below). On a PR only packages the lockfile
-# touches can fail it; the schedule, once it can fire, audits everything.
-#
-# Inert until it lands on the default branch, in part: GitHub runs
-# scheduled (and manually dispatched) workflows only from the default
-# branch, so while this file exists only on redesign/murlan-royale the
-# weekly schedule below never fires — redesign has no scheduled audit yet,
-# whatever this file's presence suggests. The pull_request trigger is live
-# as soon as a PR carries the file, since PRs run the head's version. Once
-# this reaches main (the redesign merge, or a cherry-pick ahead of it), the
-# schedule starts and its checkout names redesign explicitly.
+# Red on a high or critical production advisory with a non-major fix (tools/ci/audit-gate.mjs). An
+# advisory is published on its own day, not by a change, so it is looked for daily on main
+# and filed by workflow-watch.yml, never a check that stops an unrelated merge. A pull request
+# answers only for the packages its own lockfile touches.
 name: Dependency audit
 
 on:
   pull_request:
-    branches: [redesign/murlan-royale]
+    paths: [package-lock.json]
   schedule:
-    # Weekly, off the hour. The schedule fires from the default branch, so
-    # the checkout below names the redesign branch explicitly.
-    - cron: "23 5 * * 1"
+    - cron: "23 5 * * *"
   workflow_dispatch:
 
 permissions:
@@ -45,10 +28,7 @@ jobs:
         with:
           # The PR form reads the base lockfile out of history.
           fetch-depth: 0
-          # Nothing here pushes; do not leave the token in .git/config for
-          # later steps (or anything they run) to pick up.
           persist-credentials: false
-          ref: ${{ github.event_name == 'schedule' && 'redesign/murlan-royale' || '' }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version

@@ -5,7 +5,6 @@
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { CHECK as TEST_VERDICT } from "../tools/ci/verdict-name.mjs";
 import { failingTestIds, markFromAnnotations } from "../tools/loop/ciVerdict.ts";
 import { firstLine, gh, git, REPO } from "../tools/loop/cli.mjs";
 import { ghTracker } from "../tools/loop/tracker.mjs";
@@ -18,8 +17,8 @@ const CALL_TIMEOUT_MS = 20_000;
 const MAX_LOGS = 5;
 const MAX_TESTS = 3;
 
-/** Red whenever another job is, so each is a cause only when no other job failed. */
-const SUMMARIES = ["CI gate", TEST_VERDICT];
+/** Red whenever another job is, so a cause only when no other job failed. */
+const SUMMARIES = ["CI gate"];
 const OK = ["success", "skipped", "neutral"];
 
 /** A raw job log carries only a timestamp, not the job and step columns `stripLogPrefix` removes. */
@@ -70,8 +69,6 @@ export function judge({ sha, pr, checks, run }) {
   // Jobs that wait on others have no check yet, so every check reported can be green mid-run.
   if (run.status !== "completed" || running) return { code: 3, lines: [...lines, "CI is still going."], failed };
   if (run.conclusion !== "success") return { code: 1, lines: [...lines, `CI concluded ${run.conclusion}.`], failed };
-  // Posted after CI gate: a pull request merged on the gate alone is never judged.
-  if (pr?.state === "open" && !newest.has(TEST_VERDICT)) return { code: 3, lines: [...lines, `${TEST_VERDICT} has not posted yet.`], failed };
   return { code: 0, lines: [...lines, "CI is green."], failed };
 }
 

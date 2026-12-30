@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { STEPS, LOCAL, DELEGATED, byName, cmd } from "../check-steps.mjs";
 
-type Step = { name: string; args: string[]; where: "local" | "ci"; job?: string };
+type Step = { name: string; args: string[]; where: "local" | "ci"; job?: string; ci?: string };
 const steps = STEPS as Step[];
 const delegated = DELEGATED as Step[];
 
@@ -18,7 +18,7 @@ const runs = (command: string) =>
 describe("a check delegated to CI is a check CI runs", () => {
   for (const step of delegated) {
     test(`ci.yml runs \`${cmd(step)}\``, () => {
-      assert.ok(runs(cmd(step)), `${cmd(step)} is delegated to ci.yml but no step there runs it`);
+      assert.ok(runs(step.ci ?? cmd(step)), `${cmd(step)} is delegated to ci.yml but no step there runs it`);
     });
 
     test(`ci.yml defines the \`${step.job}\` job`, () => {
@@ -65,7 +65,9 @@ describe("the verdict says what it stands for", () => {
     assert.equal(byName("native:related")?.where, "local");
     assert.equal(byName("native:related")?.after, true);
     assert.equal(byName("native:related")?.job, "native");
-    assert.equal(byName("test")?.where, "local");
+    assert.equal(byName("test")?.where, "ci");
+    assert.equal(byName("node:related")?.where, "local");
+    assert.equal(byName("node:related")?.job, "verify");
     assert.equal(byName("lint")?.where, "local");
     assert.equal(byName("nope"), undefined);
   });

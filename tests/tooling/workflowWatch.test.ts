@@ -6,7 +6,6 @@ import path from "node:path";
 import { loadWorkflow, stepIn, workflowFiles } from "../helpers/workflow.ts";
 import { ciCall, fieldOf, restJobs, restRuns } from "../../tools/loop/tests/helpers/restCi.ts";
 import { STUCK, titleOf, watchWorkflows, watched, WORKFLOW_RED_LABEL } from "../../tools/ci/watch-workflows.ts";
-import { DEVICE_JOBS } from "../../tools/loop/mainHealth.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 const REPO = "metasito/murlan";
@@ -226,10 +225,13 @@ describe("the watcher cannot pass by not looking", () => {
   });
 });
 
-test("the jobs a full run may skip are the ones the scope job does not decide", () => {
-  const jobs = Object.values(loadWorkflow("ci.yml").jobs);
-  const byScope = jobs.filter((j) => /needs\.scope\.outputs\.jobs|needs\.browser\.result/.test(j.if ?? ""));
-  assert.ok(byScope.length >= 7, `only ${byScope.length} jobs read as the scope job's to skip`);
-  const others = jobs.filter((j) => j.if && !byScope.includes(j) && j.if !== "always()").map((j) => j.name);
-  assert.deepEqual(others.sort(), [...DEVICE_JOBS].sort());
+test("a push that turns main's CI red is filed when it ends, not at the next schedule", () => {
+  const workflow = loadWorkflow("workflow-watch.yml");
+  assert.deepEqual((workflow.on as Record<string, unknown>).workflow_run, { workflows: [loadWorkflow("ci.yml").name], types: ["completed"], branches: ["main"] });
+  const { job } = stepIn(workflow, "File the red workflows");
+  assert.equal(job.if, "github.event_name != 'workflow_run' || (github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.conclusion == 'failure')");
+});
+
+test("main is read by the browser job's name, which mainHealth.ts matches", () => {
+  assert.match(String(loadWorkflow("ci.yml").jobs.browser?.name), /^Browser tests/);
 });

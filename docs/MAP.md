@@ -35,7 +35,7 @@ shared/  what both sides parse: protocol, schemas, database tables
 `.github/workflows/ci.yml`, `docs/GAME-DECISIONS.md`, `docs/WEB-PERF.md`, `tests/fixtures/`.
 
 **Ready commands — use these rather than hand-rolling the same thing:**
-- `npm run agent:check` — typecheck, lint and tests before a push.
+- `npm run agent:check` — typecheck, lint and the tests the change can break, once before a push.
 - `node scripts/ci.mjs [pr|branch|sha] [--wait]` — a head's CI: counts, failed jobs, failing
   tests, saved log. Never poll check-runs or sleep by hand.
 - `node scripts/shot.mjs <screen|state…> [--phone|--desktop] [--motion]` — screenshots; `--list`.

@@ -53,5 +53,5 @@ describe("each caller's change set", () => {
 });
 
 test("a base git cannot read runs every suite", () => {
-  assert.deepEqual(scopeAt("no-such-ref", git(dir)), { app: true, harness: true, scans: true, native: true });
+  assert.deepEqual(scopeAt("no-such-ref", git(dir)), { app: true, served: true, screens: true, harness: true, scans: true, native: true });
 });

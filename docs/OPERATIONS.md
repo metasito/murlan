@@ -91,7 +91,7 @@ Keep every password and key in a password manager.
 15. [ ] GitHub: add the settings in `HOSTING.md` § Settings, once. Its `COOLIFY_TOKEN` is a second token,
         without `read:sensitive`.
 16. [ ] Before the first store submission: name Cloudflare and Expo in `PRIVACY.md`, set
-        `EXPO_PUBLIC_DOMAIN` in the EAS `preview` and `production` environments, and fill the
+        `EXPO_PUBLIC_DOMAIN` in the EAS `preview` and `production` environments (for app updates), and fill the
         `submit` placeholders in `eas.json`.
 
 ## Launching

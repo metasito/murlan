@@ -42,6 +42,7 @@
     "test": "node scripts/nodeTest.mjs --import ./tests/helpers/fileDeadline.mjs --test --test-concurrency=8 --test-timeout=120000 --test-force-exit --test-reporter=./tools/ci/results-failures-reporter.mjs --test-reporter-destination=stdout --test-reporter=./tests/helpers/timeoutHeadroomReporter.mjs --test-reporter-destination=stderr --test-reporter=./tests/helpers/filesRunReporter.mjs --test-reporter-destination=stderr --test-reporter=./tools/ci/results-node-reporter.mjs --test-reporter-destination=stderr \"tests/**/*.test.ts\"",
     "test:tooling": "node scripts/nodeTest.mjs --import ./tests/helpers/fileDeadline.mjs --test --test-concurrency=8 --test-timeout=120000 --test-force-exit --test-reporter=./tools/ci/results-failures-reporter.mjs --test-reporter-destination=stdout --test-reporter=./tests/helpers/timeoutHeadroomReporter.mjs --test-reporter-destination=stderr --test-reporter=./tests/helpers/filesRunReporter.mjs --test-reporter-destination=stderr --test-reporter=./tools/ci/results-node-reporter.mjs --test-reporter-destination=stderr \"tests/tooling/**/*.test.ts\"",
     "test:native": "jest",
+    "test:related": "node tools/loop/related-node-tests.mjs",
     "test:native:related": "node tools/loop/related-tests.mjs",
     "perf:web": "playwright test --config tests/e2e/playwright.perf.config.ts --reporter=line",
     "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
