@@ -6,7 +6,7 @@ Regenerate with `node scripts/build/bundle-report.mjs > docs/engineering/BUNDLE.
 
 ## Production dependencies (installed size in `node_modules/`)
 
-Total: **127.74 MB** across 53 declared dependencies.
+Total: **127.85 MB** across 54 declared dependencies.
 
 | Package | Installed size |
 |---|---|
@@ -49,6 +49,7 @@ Total: **127.74 MB** across 53 declared dependencies.
 | express-session | 135.5 KB |
 | expo-age-range | 125.8 KB |
 | expo-constants | 117.7 KB |
+| web-push | 113.2 KB |
 | helmet | 101.5 KB |
 | pg | 100.2 KB |
 | expo-system-ui | 86.6 KB |

@@ -20,6 +20,7 @@ jest.mock('expo-router', () => ({
     canGoBack: () => mockCanGoBack(),
   },
   useLocalSearchParams: () => mockUseLocalSearchParams(),
+  useFocusEffect: (on: () => void) => (require('react') as typeof React).useEffect(on, [on]),
 }));
 
 import VerifyEmailScreen from '@/app/verify-email';
@@ -472,7 +473,7 @@ describe('app/auth reaches both new screens', () => {
   // Coming back from /verify-email lands on this same interstitial. Reading
   // the state it was created in rather than the account's would leave it
   // still asking for a code already redeemed.
-  it('the interstitial reports a verified address instead of asking again', async () => {
+  it('leaves the interstitial on its own once the address is verified, with nothing more to confirm', async () => {
     serverAnswers({ body: {} });
     const signedIn = {
       id: 'u1',
@@ -500,11 +501,7 @@ describe('app/auth reaches both new screens', () => {
       fireEvent.press(screen.getByRole('button', { name: locale['auth.submitRegister'] }));
     });
 
-    const verified = `${locale['auth.checkEmailVerifiedTitle']}. ${locale['auth.checkEmailVerifiedBody']}`;
-    const unverified = `${locale['auth.checkEmailTitle']}. ${locale['auth.checkEmailBody']}`;
-    await waitFor(() => expect(screen.getByLabelText(verified)).toBeTruthy());
-    expect(screen.queryByLabelText(unverified)).toBeNull();
-    expect(screen.queryByRole('button', { name: locale['auth.checkEmailVerifyNow'] })).toBeNull();
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
     await view.unmount();
   });
 });

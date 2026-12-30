@@ -30,6 +30,7 @@
     "play": "node scripts/dev/e2e-server.mjs --play",
     "dev:api": "node scripts/dev/e2e-server.mjs --play --api-only",
     "ios:device": "node scripts/dev/ios-device.mjs",
+    "ios:store": "bash scripts/build/ios-store.sh",
     "lint": "expo lint . -- --max-warnings 0 --cache --cache-strategy content --concurrency auto",
     "lint:fix": "expo lint . --fix",
     "pretest": "node tools/ci/preflightMemory.mjs",
@@ -111,6 +112,7 @@
     "socket.io-adapter": "^2.5.9",
     "socket.io-client": "^4.8.4",
     "source-map": "^0.8.0",
+    "web-push": "^4.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -130,6 +132,7 @@
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "@types/react": "~19.3.4",
+    "@types/web-push": "^3.6.4",
     "@typescript-eslint/eslint-plugin": "^8.77.0",
     "@typescript-eslint/parser": "^8.77.0",
     "canvaskit-wasm": "^0.41.0",

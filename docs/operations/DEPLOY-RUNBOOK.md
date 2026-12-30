@@ -340,6 +340,14 @@ Missing either only logs a warning and skips the send (`server/http/mail.ts`):
 - `RESEND_API_KEY` — Resend API key for `server/http/mail.ts`
 - `MAIL_FROM_ADDRESS` — the verified "from" address Resend sends as
 
+These send a friend's invite to the web game as a push (`server/socket/webPush.ts`). Without both
+keys the server boots, offers browsers nothing and sends nothing:
+
+- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` — one pair, made once with `npx web-push generate-vapid-keys`
+  and kept in the password manager. A new pair ends every subscription until its browser next opens Friends.
+- `VAPID_SUBJECT` — optional, a `mailto:` or `https:` contact the push services may use; the support
+  address when unset.
+
 These prove the app owns `/join/<CODE>` links (`server/http/appLinks.ts`). Unset, its
 file answers 404 and that platform's links open the web app:
 
@@ -484,7 +492,7 @@ logs, or waits on Postgres/Redis: readiness answers from the last bounded backgr
 | --- | --- | --- |
 | `GET /health/live` | the process can answer at all | the host's liveness probe: restart on failure |
 | `GET /health/ready` | booted, not draining, and the event loop not lagging (`notReady` in `server/http/health.ts` holds the threshold) | the host's readiness probe: take out of rotation on 503 |
-| `GET /health` | the same as `/health/ready`, with the same body | `.github/workflows/health.yml`, CI's boot step and § Before a destructive schema change, until the host probe is switched |
+| `GET /health` | the same as `/health/ready`, with the same body | CI's boot step and § Before a destructive schema change, until the host probe is switched |
 | `GET /metrics` | the request carries `Authorization: Bearer $METRICS_TOKEN`; 401 with no body otherwise | a Prometheus scraper |
 
 Ready body: `{status, db, redis}`, plus `reason` on a 503. `db` and
@@ -493,8 +501,7 @@ both are fleet-shared, so failing on them empties rotation at once.
 
 **Who asks which.** The container's own check is `scripts/health.mjs`, which asks `/health/live`; it is also the
 command Coolify runs (`infra/coolify-resources.sh`). `/health` may go only once every reader named above
-has moved to `/health/ready`. `probe-health.mjs` passes only a 200 with
-`status` ok and both links `connected`.
+has moved to `/health/ready`.
 
 **Alerts** need something that scrapes `/metrics`, and nothing does yet (`HOSTING.md` § Watching it); rules and rationale in
 `deploy/alerts.yml`, SLOs in `docs/operations/BACKEND-HARNESS.md`. Likeliest to meet:

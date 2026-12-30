@@ -9,6 +9,8 @@ declare module "express-session" {
     userId?: string;
     /** This device's Expo token, so logout withdraws it without the client's help. */
     pushToken?: string;
+    /** This browser's web push endpoint, for the same. */
+    webPushEndpoint?: string;
   }
 }
 

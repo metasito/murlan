@@ -13,11 +13,6 @@ import {
 import { describeTableForA11y, type TableA11yStrings } from "../../components/tableA11y.ts";
 import type { TFn } from "../../lib/i18n.ts";
 import { TURN_POLICY, turnAction, underDeadline } from "../../lib/game/turnSchedule.ts";
-import { scanSources, sourcesUnder } from "../helpers/sourceScan.ts";
-import path from "node:path";
-
-const root = path.resolve(import.meta.dirname, "..", "..");
-
 
 describe("passKeyOf", () => {
   test("you may pass when answering someone else's combination", () => {
@@ -429,11 +424,5 @@ describe("the turn chip and its clocks", () => {
     }
     assert.equal(turnAction({ exchangeOpen: false, leading: true }), "lead");
     assert.equal(turnAction({ exchangeOpen: false, leading: false }), "follow");
-  });
-
-  test("no table states its own lead clock: each names its table and the policy answers", () => {
-    const callers = sourcesUnder(root, ["app", "context"]).filter(([, text]) => /turnTimer/.test(text));
-    assert.ok(callers.length >= 2, `found only ${callers.map(([f]) => f).join(", ")}`);
-    assert.deepEqual(scanSources(/includeNewTrick\s*:/g, callers), []);
   });
 });

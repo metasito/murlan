@@ -149,8 +149,6 @@ export const en = {
   "auth.joinCodeKept": "Code {{code}} is saved: sign in to join the room.",
   "auth.checkEmailBackToSignIn": "Back to sign in",
   "auth.checkEmailVerifyNow": "Enter code now",
-  "auth.checkEmailVerifiedTitle": "Email verified",
-  "auth.checkEmailVerifiedBody": "Your address is confirmed. Password recovery is now available for this account.",
   "auth.forgotPassword": "Forgot password?",
   "auth.passwordResetNotice": "Password reset. Sign in with your new password.",
 
@@ -995,6 +993,9 @@ export const en = {
   "friends.online": "Online",
   "friends.seenAgo": "Last seen · {{time}}",
   "friends.title": "Friends",
+  "friends.pushAsk": "Get told when a friend invites you.",
+  "friends.pushAllow": "Turn on",
+  "friends.pushInstall": "For invite notifications, add the game to your Home Screen.",
   "friends.emptyFriendsTitle": "No friends yet",
   "friends.emptyFriendsBody": "Search for a username above.",
   "friends.loadErrorTitle": "Couldn't load your friends.",
@@ -1123,6 +1124,8 @@ export const en = {
   "profile.addEmailFailed": "The email could not be added. Try again.",
 
   "profile.verifyEmailTitle": "Verify your email",
+  "profile.verifyEmailNote": "Verify your email to recover your password.",
+  "profile.addEmailNote": "Add an email to recover your password.",
   "profile.verifyEmailBody": "We sent a code to {{email}}. Enter it to verify your address.",
   "profile.verifyEmailEnterCode": "Enter code",
   "profile.verifyEmailResend": "Resend",

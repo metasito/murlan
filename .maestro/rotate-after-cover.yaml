@@ -20,20 +20,10 @@ appId: "${MAESTRO_APP_ID}"
     timeout: 180000
 - takeScreenshot: rotate-1-upright
 - runFlow: _launch.yaml
-- assertVisible: "Gioca contro i bot"
-- tapOn: "Gioca contro i bot"
-- tapOn:
-    id: "home-hero"
-- assertVisible: "Smazzata singola.*"
-- tapOn: "Smazzata singola.*"
-- assertVisible: "Inizia partita"
-- tapOn:
-    text: "Inizia partita"
-    waitToSettleTimeoutMs: 500
-- extendedWaitUntil:
-    visible:
-      id: "game-table"
-    timeout: 90000
+- runFlow:
+    file: _lobby.yaml
+    env:
+      FORMAT: "Smazzata singola.*"
 - extendedWaitUntil:
     notVisible: "Gira il dispositivo di lato.*"
     timeout: 15000

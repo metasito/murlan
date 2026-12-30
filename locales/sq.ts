@@ -160,8 +160,6 @@ export const sq: Record<keyof typeof en, string> = {
   "auth.joinCodeKept": "Kodi {{code}} u ruajt: hyr për t'u bashkuar në dhomë.",
   "auth.checkEmailBackToSignIn": "Kthehu te hyrja",
   "auth.checkEmailVerifyNow": "Shkruaj kodin tani",
-  "auth.checkEmailVerifiedTitle": "Email-i u verifikua",
-  "auth.checkEmailVerifiedBody": "Adresa jote është konfirmuar. Tani mund ta rikuperosh fjalëkalimin e kësaj llogarie.",
   "auth.forgotPassword": "Harrove fjalëkalimin?",
   "auth.passwordResetNotice": "Fjalëkalimi u rivendos. Hyr me fjalëkalimin e ri.",
 
@@ -996,6 +994,9 @@ export const sq: Record<keyof typeof en, string> = {
   "friends.online": "Online",
   "friends.seenAgo": "Hera e fundit · {{time}}",
   "friends.title": "Shokët",
+  "friends.pushAsk": "Merr njoftim kur një shok të fton.",
+  "friends.pushAllow": "Aktivizo",
+  "friends.pushInstall": "Për njoftimet e ftesave, shtoje lojën në ekranin bazë.",
   "friends.emptyFriendsTitle": "Ende asnjë shok",
   "friends.emptyFriendsBody": "Kërko një emër përdoruesi më lart.",
   "friends.loadErrorTitle": "Lista e shokëve nuk u ngarkua.",
@@ -1124,6 +1125,8 @@ export const sq: Record<keyof typeof en, string> = {
   "profile.addEmailFailed": "Email-i nuk u shtua dot. Provo sërish.",
 
   "profile.verifyEmailTitle": "Verifiko email-in tënd",
+  "profile.verifyEmailNote": "Verifiko email-in për të rikuperuar fjalëkalimin.",
+  "profile.addEmailNote": "Shto një email për të rikuperuar fjalëkalimin.",
   "profile.verifyEmailBody": "Të dërguam një kod te {{email}}. Shkruaje për të verifikuar adresën tënde.",
   "profile.verifyEmailEnterCode": "Shkruaj kodin",
   "profile.verifyEmailResend": "Dërgoje sërish",

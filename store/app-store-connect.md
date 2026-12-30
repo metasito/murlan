@@ -54,7 +54,7 @@ The page then shows the **Apple ID** of the app, a number. It goes in `eas.json`
   violence, and this has none.
 - **Tax category:** App Store software, games. It only matters for a paid app.
 - **Pre-order:** no.
-- **iPhone apps on Mac and Vision Pro:** turn both off for 1.0.0. Nobody has tested the game there.
+- **iPhone apps on Mac and Vision Pro:** both on, though nobody has tested the game there.
 
 ## 5. App Privacy
 
@@ -72,7 +72,7 @@ built app says `NSPrivacyTracking` false.
 | Version | 1.0.0 |
 | Copyright | `metadata/copyright.txt`. Apple adds the © |
 | What's New | Not offered for a first version |
-| Build | the one EAS uploaded |
+| Build | the one uploaded below |
 | Game Center | Off: the game has its own ranking |
 
 **App Review information**
@@ -82,6 +82,19 @@ built app says `NSPrivacyTracking` false.
 - Notes: `metadata/review_information/notes.txt`. Follow its steps once on the build you send.
 
 **Release:** "Manually release this version", so that the day is yours and the server is watched.
+
+## Building and uploading on a Mac
+
+Costs nothing beyond the Apple membership. Once per Mac: install Xcode and open it, sign the publisher's
+Apple ID in under Settings > Accounts, install Node 26 and CocoaPods (`brew install node cocoapods`), and clone
+the repository. Then, for every build:
+
+```bash
+git pull && npm run ios:store
+```
+
+It takes the settings from `eas.json`, builds, signs, picks the build number and uploads. The team is `ios.appleTeamId` in
+`app.json`.
 
 ## 7. Accessibility Nutrition Labels
 

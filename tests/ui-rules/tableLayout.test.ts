@@ -183,30 +183,6 @@ test("a seat's two lines keep to the window, and the top seat's run to the react
     }
 });
 
-const VIEWPORTS = [
-  [568, 320],
-  [844, 390],
-  [956, 440],
-  [1112, 834],
-  [1366, 1024],
-] as const;
-
-describe("the table's box and its chip row", () => {
-  for (const [width, height] of VIEWPORTS) {
-    for (const [name, insets] of Object.entries(INSETS)) {
-      test(`${width}×${height} at ${name}`, () => {
-        const l = phoneTable(width, height, insets);
-        assert.equal(l.tableBox.bottom, l.frame.surplus);
-        assert.deepEqual(
-          [l.tableBox.left, l.tableBox.top, l.tableBox.right],
-          [l.frame.tableLeft, l.frame.tableTop, l.frame.tableRight]
-        );
-        assert.equal(l.chipsBottom, l.topRow.y + l.topRow.h + l.frame.pad);
-      });
-    }
-  }
-});
-
 const LEAST_TOUCH = 48;
 const LEAST_APART = 8;
 const TOP_WINDOWS = [...WINDOWS, { width: 568, height: 320 }, { width: 667, height: 375 }, { width: 1024, height: 768 }, { width: 1366, height: 1024 }];

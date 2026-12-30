@@ -1,7 +1,7 @@
 import { now } from "../http/clock.ts";
 import { eq, and, desc, sql, isNull, isNotNull } from "drizzle-orm";
 import { db, transaction, type Database } from "./db.ts";
-import { pushTokens, roomPlayers, users } from "../../shared/schema.ts";
+import { pushTokens, roomPlayers, users, webPushSubscriptions } from "../../shared/schema.ts";
 import type { User, InsertUser } from "../../shared/schema.ts";
 import { usernameProblem } from "../../shared/username.ts";
 import { randomCode } from "./codes.ts";
@@ -191,6 +191,7 @@ export const userStore = {
       );
       // A push token has no session to tie it to; the kept device registers again.
       await tx.delete(pushTokens).where(eq(pushTokens.userId, userId));
+      await tx.delete(webPushSubscriptions).where(eq(webPushSubscriptions.userId, userId));
     });
   },
 
@@ -204,6 +205,7 @@ export const userStore = {
       await tx.update(users).set({ password: passwordHash }).where(eq(users.id, userId));
       await tx.execute(sql`DELETE FROM session WHERE sess->>'userId' = ${userId}`);
       await tx.delete(pushTokens).where(eq(pushTokens.userId, userId));
+      await tx.delete(webPushSubscriptions).where(eq(webPushSubscriptions.userId, userId));
     });
   },
 
@@ -221,6 +223,7 @@ export const userStore = {
       if (suspended.length === 0) return null;
       await tx.execute(sql`DELETE FROM session WHERE sess->>'userId' = ${userId}`);
       await tx.delete(pushTokens).where(eq(pushTokens.userId, userId));
+      await tx.delete(webPushSubscriptions).where(eq(webPushSubscriptions.userId, userId));
       const seats = await tx.select({ roomId: roomPlayers.roomId }).from(roomPlayers).where(eq(roomPlayers.userId, userId));
       return seats.map((seat) => seat.roomId);
     });

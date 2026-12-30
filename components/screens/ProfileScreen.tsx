@@ -19,7 +19,7 @@ import { Track } from "@/components/parts/Track";
 import { Placing } from "@/components/PlaceMedal";
 import { useOpenPage } from "@/components/pageFlight";
 import { Strip, useStripH } from "@/components/parts/Strip";
-import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
+import { emailTodo } from "@/lib/emailNudge";
 import { MedalWall } from "@/components/profile/MedalWall";
 import { ABREAST_UP_TO, Figured, NoRounds, Statistics } from "@/components/profile/Statistics";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -191,12 +191,15 @@ function Rename({ username, draft, tight, onDraft, onDone }: { username: string;
   );
 }
 
-/** The way to what is said of the account in the settings. */
-function AccountKey({ word, onPress }: { word: string; onPress: () => void }) {
+/** The way to what is said of the account in the settings, under the line that says why where there is one. */
+function AccountKey({ word, note, onPress }: { word: string; note?: string; onPress: () => void }) {
   return (
-    <Strip label={word} onPress={onPress}>
+    <Strip label={note ? `${word}. ${note}` : word} onPress={onPress}>
       <Ionicons name="mail-outline" size={IconSize.m} color={Colors.text} {...a11yHidden()} />
-      <Text numberOfLines={1} style={[styles.strong, styles.words]} {...a11yHidden()} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{word}</Text>
+      <View style={styles.words} {...a11yHidden()}>
+        {note && <Text numberOfLines={1} style={[styles.label, styles.close]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{note}</Text>}
+        <Text numberOfLines={1} style={styles.strong} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{word}</Text>
+      </View>
       <More />
     </Strip>
   );
@@ -280,7 +283,9 @@ function Profile() {
   const openPage = useOpenPage();
   const openAccount = () => openPage({ pathname: "/settings", params: { view: "account" } });
   /** What is still wanted of the player's e-mail address. */
-  const unproved = user && (shouldShowVerifyEmailCard(user) ? t("profile.verifyEmailTitle") : shouldShowAddEmailCard(user) ? t("profile.addEmailTitle") : undefined);
+  const unproved = user ? emailTodo(user) : undefined;
+  // A code is redeemed on its own screen; an address is given among the account's settings.
+  const prove = unproved === "profile.verifyEmailTitle" ? () => openPage("/verify-email") : openAccount;
 
   const signedIn = !!user;
   const signedOut = !user && !loading;
@@ -363,7 +368,7 @@ function Profile() {
             </View>
           ) : (
             <Animated.View entering={entering} style={[styles.board, lying && { width: w }]}>
-              {unproved && <AccountKey word={unproved} onPress={openAccount} />}
+              {unproved && <AccountKey word={t(unproved)} note={t(unproved === "profile.verifyEmailTitle" ? "profile.verifyEmailNote" : "profile.addEmailNote")} onPress={prove} />}
               {standing}
             </Animated.View>
           )}

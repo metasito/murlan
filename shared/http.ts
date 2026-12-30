@@ -155,6 +155,11 @@ export interface FriendRequestSent {
 
 export type Ok = { ok: true };
 
+/** What a browser subscribes to web push with; null while the server has no keys, or no service worker to receive. */
+export interface WebPushKeyDto {
+  publicKey: string | null;
+}
+
 /** Every row that names the caller, by table name — server/http/exportAccount.ts decides the sections. */
 export interface AccountExportDto {
   exportedAt: string;
@@ -203,6 +208,8 @@ export const HTTP = {
   "POST /api/auth/login": ep<SessionUserDto>()({ body: S.LoginSchema }),
   "POST /api/auth/logout": ep<Ok>()(),
   "POST /api/push/token": ep<Ok>()({ body: S.PushTokenSchema }),
+  "GET /api/push/web": ep<WebPushKeyDto>()(),
+  "POST /api/push/web": ep<Ok>()({ body: S.WebPushSubscriptionSchema }),
   "GET /api/auth/me": ep<SessionUserDto>()(),
   "POST /api/auth/change-password": ep<Ok>()({ body: S.ChangePasswordSchema }),
   "POST /api/auth/add-email": ep<SessionUserDto>()({ body: S.AddEmailSchema }),
