@@ -6,12 +6,12 @@
 // is the one setter that stays.
 import type { ServerToClientEvents } from "../../shared/protocol.ts";
 import type { TableRuntime } from "../game/tableRuntime.ts";
-import type { Socket } from "socket.io";
 import { userStore } from "../store/userStore.ts";
 import { createHash } from "node:crypto";
 import { logger } from "../shared/logger.ts";
 import { openedAfter, userRoom, userSocketMap } from "../game/gameRoom.ts";
 import { unseatSocket } from "./seating.ts";
+import type { GameSocket } from "./socketTypes.ts";
 import { realClock } from "../http/clock.ts";
 import { safeTimer } from "../game/gamePersistence.ts";
 import { announceRoomChanged, handleSeatRelease } from "./socketTable.ts";
@@ -140,7 +140,7 @@ function cutHere(rt: TableRuntime, { userId, at, only, except }: Revocation): vo
   }
 }
 
-function cut(socket: Pick<Socket, "emit" | "disconnect">): void {
+function cut(socket: Pick<GameSocket, "emit" | "disconnect">): void {
   socket.emit("socket:error", payload("SESSION_REVOKED"));
   socket.disconnect(true);
 }
@@ -150,7 +150,7 @@ function cut(socket: Pick<Socket, "emit" | "disconnect">): void {
  * so a suspension or deletion committed in between found no socket here for `cutHere`. A read that
  * fails ends the socket too, unexplained: the client reconnects through another handshake.
  */
-export async function cutIfRevokedMeanwhile(socket: Socket, userId: string): Promise<void> {
+export async function cutIfRevokedMeanwhile(socket: GameSocket, userId: string): Promise<void> {
   try {
     const user = await userStore.getUser(userId);
     if (!user || user.suspendedAt) cut(socket);

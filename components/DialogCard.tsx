@@ -39,7 +39,7 @@ export function DialogTitle({ title, lines, close, lead, more, style, k = 1 }: {
   // A long username is one word, which the web would cut or break: it is set smaller instead.
   const letters = lines === 1 ? title.length : longestWord(title);
   const full = styles.title.fontSize;
-  const size = w > 0 ? fitStep(letters, w / text / k, { letter: KEY_LETTER, least: FontSize.xs, full }) : full;
+  const size = w > 0 ? fitStep(letters, w / text / k, { letter: KEY_LETTER, least: FontSize.sm, full }) : full;
   return (
     <View style={[styles.titleRow, close && styles.titleRowClosable, style]}>
       {lead}
