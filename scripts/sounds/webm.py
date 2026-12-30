@@ -2,7 +2,7 @@
 
 The encoder is fed the loop's own end before its start and its own start after its end, so neither edge is coded cold;
 the container then declares that run-in as Opus pre-skip and the rest as discard padding. The timestamps are written on a
-0.5 ms scale, because pre-skip's 6.5 ms does not fit ffmpeg's 1 ms one (docs/MUSIC.md)."""
+0.5 ms scale, because pre-skip's 6.5 ms does not fit ffmpeg's 1 ms one (docs/engineering/MUSIC.md)."""
 
 import subprocess, sys, struct, tempfile, os
 import numpy as np

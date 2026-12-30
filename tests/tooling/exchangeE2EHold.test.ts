@@ -59,9 +59,9 @@ describe("the offline exchange overlay's E2E hold", () => {
       (name) => `.github/workflows/${name}`
     );
     const scripts = ["scripts", "tools/ci"].flatMap((dir) =>
-      readdirSync(path.join(repoRoot, dir), { withFileTypes: true })
-        .filter((e) => e.isFile())
-        .map((e) => `${dir}/${e.name}`)
+      readdirSync(path.join(repoRoot, dir), { withFileTypes: true, recursive: true })
+        .filter((e) => e.isFile() && /\.(mjs|js|ts|sh)$/.test(e.name))
+        .map((e) => path.relative(repoRoot, path.join(e.parentPath, e.name)).split(path.sep).join("/"))
     );
     const actions = readdirSync(path.join(repoRoot, ".github/actions")).map(
       (name) => `.github/actions/${name}/action.yml`
@@ -78,7 +78,7 @@ describe("the offline exchange overlay's E2E hold", () => {
         ".github/workflows/maestro.yml",
         // debug-ios, whose app never leaves its runner.
         ".github/workflows/render-spike.yml",
-        "scripts/e2e-server.mjs",
+        "scripts/dev/e2e-server.mjs",
       ],
       `EXPO_PUBLIC_E2E_FAST zeroes every bot/result delay app/game.tsx has, not only the ` +
         `exchange hold — setting it anywhere a player's build is made ships that: ${setters.join(", ")}`

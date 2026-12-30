@@ -342,5 +342,5 @@ runs:
         E2E: ${{ steps.build.outputs.e2e }}
         DIAGNOSTICS: ${{ steps.build.outputs.diagnostics }}
       run: |
-        node scripts/e2eBuildMark.mjs "$([ -n "$E2E" ] && echo --present || echo --absent)" "$APP"
-        node scripts/e2eBuildMark.mjs "$([ -n "$DIAGNOSTICS" ] && echo --present || echo --absent)" "$APP" --mark diagnostics
+        node scripts/dev/e2eBuildMark.mjs "$([ -n "$E2E" ] && echo --present || echo --absent)" "$APP"
+        node scripts/dev/e2eBuildMark.mjs "$([ -n "$DIAGNOSTICS" ] && echo --present || echo --absent)" "$APP" --mark diagnostics

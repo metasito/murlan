@@ -1,6 +1,6 @@
 // tests/native/musicPlatform.test.tsx — music on native, Android and iOS.
 //
-// Why native needs its own container: docs/MUSIC.md, "The native encode".
+// Why native needs its own container: docs/engineering/MUSIC.md, "The native encode".
 // The engine resolves lib/device/musicTracks.web.ts on web and lib/device/musicTracks.ts
 // on iOS and Android.
 //

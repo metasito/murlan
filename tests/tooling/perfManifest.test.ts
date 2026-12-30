@@ -9,7 +9,7 @@ import {
   percentile,
   renderPrTable,
   validateManifest,
-} from "../../scripts/perf-manifest.mjs";
+} from "../../scripts/bench/perf-manifest.mjs";
 
 const input = () => ({
   baseSha: "8684f2dc",

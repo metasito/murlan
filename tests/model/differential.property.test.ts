@@ -440,7 +440,7 @@ interface Disagreement {
 }
 
 const LISTED: Disagreement[] = JSON.parse(readFileSync(path.join(import.meta.dirname, "disagreements.json"), "utf8"));
-const DECISIONS = readFileSync(path.join(import.meta.dirname, "..", "..", "docs", "GAME-DECISIONS.md"), "utf8");
+const DECISIONS = readFileSync(path.join(import.meta.dirname, "..", "..", "docs", "product", "GAME-DECISIONS.md"), "utf8");
 
 function answers(entry: Disagreement): { model: unknown; engine: unknown } {
   const c = entry.case;

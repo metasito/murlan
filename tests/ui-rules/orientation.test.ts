@@ -6,7 +6,7 @@
 // screen; in a browser only the game table asks for it.
 //
 // components/AppModal.tsx is the only <Modal>, and the rest of this is lint guards in
-// eslint.guards.cjs: `one-modal`, `modal-keeps-landscape`, `landscape-only` and
+// config/eslint/guards.cjs: `one-modal`, `modal-keeps-landscape`, `landscape-only` and
 // `no-portrait-lock`.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";

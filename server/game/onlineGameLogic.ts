@@ -115,7 +115,7 @@ export function markExchangeSettled(phase: ExchangePhase | undefined, now: numbe
  * The part of an exchange phase a given seat is allowed to see.
  *
  * `cardFromLoser` goes to the whole table while the phase is open. It is not a
- * secret to withhold: `docs/GAME-RULES.md` §10.1 makes it compulsory and automatic —
+ * secret to withhold: `docs/product/GAME-RULES.md` §10.1 makes it compulsory and automatic —
  * the loser's single highest card — so any seat derives it from the rules alone,
  * and #602 needs it on the felt for every seat. It stops being sent once the
  * giveback closes the phase, when there is nothing left to read it for.
@@ -288,7 +288,7 @@ export interface ResolveRoundEndResult {
 
 /**
  * How each seat scores online: under its seated userId, or `bot:<seat>` once its human left. A seat
- * becomes a bot scoring exactly as one born a bot (docs/GAME-RULES.md § Decisions, the disconnect
+ * becomes a bot scoring exactly as one born a bot (docs/product/GAME-RULES.md § Decisions, the disconnect
  * policy), but only a born bot's key may be crowned — never a seat a human left — and a departed
  * player's frozen row still counts for the seat's team.
  */
@@ -361,7 +361,7 @@ export function resolveRoundEnd(input: ResolveRoundEndInput): ResolveRoundEndRes
   // seat's own index in `state.finishingOrder`: the seats that played the round out
   // in finishing order, then the abandoned ones behind them, finishing order kept
   // within each group so several walkouts fill the last slots stably. That is
-  // what makes an abandonment genuinely last (docs/GAME-RULES.md § Decisions) while every
+  // what makes an abandonment genuinely last (docs/product/GAME-RULES.md § Decisions) while every
   // placement stays distinct — lib/game/rating.ts renumbers the human seats 1..n
   // by sorting on placement, so two seats sharing one would rate a quitter
   // ahead of a player who stayed to the end.

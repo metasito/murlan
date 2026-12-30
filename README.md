@@ -1,63 +1,120 @@
 # Murlan
 
-A digital version of Murlan, a traditional Albanian shedding-type card game. The UI is
-English, Italian and Albanian; English (`locales/en.ts`) is the source of truth and the
-other two are translations of it. The game itself is Albanian in origin. The stack is
-`package.json`'s dependency list.
+The Albanian card game Murlan, for the web and phones: one Expo app, and an Express + Socket.io server that also
+serves the web version. English, Italian and Albanian.
 
-- **Before working in this repo** — `CLAUDE.md`: the conventions an agent keeps here.
-- **Before asking how the system is built** — `docs/ARCHITECTURE.md`: layers, data flow,
-  socket lifecycle, persistence.
-- **Before changing or arguing about a game rule** — `docs/GAME-RULES.md`: the specification
-  the engine implements.
+Live: the game at <https://game.murlanroyale.com>, the website at <https://murlanroyale.com>.
 
-## Repository layout
+## I want to…
 
-Runtime, tooling, tests, docs and agent files are kept apart, and only runtime ships
-(the Docker and EAS builds are allowlists; `tests/tooling/repoLayout.test.ts` holds
-the separation):
+| To | Go to |
+| --- | --- |
+| Run it on my machine | [Start](#start) |
+| Find a command | [Commands](#commands) |
+| Find a file | [What is where](#what-is-where), then [`docs/MAP.md`](docs/MAP.md): one row for each thing you may change |
+| Find a document | [`docs/README.md`](docs/README.md) |
+| Change something and ship it | [From a change to players](#from-a-change-to-players) |
+| Release, or fix the live game | [`docs/operations/HOSTING.md`](docs/operations/HOSTING.md) § Day to day |
+| Publish on the App Store | [`store/README.md`](store/README.md) |
+| Know the rules of the game | [`docs/product/GAME-RULES.md`](docs/product/GAME-RULES.md) |
+| Set an environment variable | [Settings](#settings) |
+| Work here as an agent | [`CLAUDE.md`](CLAUDE.md) |
 
-| Folder | Holds |
-|---|---|
-| `app/`, `components/`, `context/`, `lib/`, `locales/` | The client runtime |
-| `shared/` | What client and server both parse: protocol, schemas, database tables |
-| `server/` | The Express + Socket.io server runtime |
-| `migrations/` | The database schema as SQL files, applied by the server at boot |
-| `assets/`, `public/` | Shipped media only — no docs; the one named exception is the variable source font and its licence in `assets/fonts/`, bake inputs the bundle patterns exclude |
-| `modules/`, `plugins/`, `patches/` | Native module, Expo plugins, patch-package patches (build inputs) |
-| `tools/`, `scripts/` | Tooling and harness: CI, loop, audit, bake/build/dev/ops scripts. Never in the runtime bundle; only the named build inputs (postinstall, Metro helpers, server assembly) enter a build context |
-| `tests/` | Every suite. Never shipped |
-| `docs/` | Canonical docs: product, game, architecture, ADR, legal. Index: `docs/README.md` |
-| `.claude/`, `CLAUDE.md`, `AGENTS.md` | Agent entry points and harness config. Never shipped |
-| `.githooks/` | The pre-push check, which `setup` turns on |
-| `deploy/` | The host contract the server reads at runtime |
-| `infra/` | Scripts that set up the server and its backups (`docs/OPERATIONS.md`) |
-
-## Running it locally
+## Start
 
 ```sh
-npm run setup        # once per clone, and after a pull that changes tools; safe to run again
-npm run server:dev   # Express + Socket.io (Node's type stripping, no build step)
-EXPO_PUBLIC_DOMAIN=<host:port> npm run expo:dev   # Expo dev server, over a tunnel
-npm run play         # the whole stack locally: Docker Postgres+Valkey, web build, server on :5000
+npm run setup    # once per clone, and after a pull that changes tools; safe to run again
+npm run play     # the whole game on http://localhost:5000, with its own database
 ```
 
-`play` reuses the last web build while the tree is unchanged (`-- --fresh` re-exports).
-For a native dev client on the same Wi-Fi (Android or iOS), `npm run dev:api` serves only
-the API and sockets — no web export — and `npm run expo:dev:lan` serves its JS over the LAN,
-without the tunnel's startup cost.
+`setup` installs the packages, the test browser and the Claude Code skills and plugins this repository pins, turns
+on the pre-push check, then says what the machine still lacks. Node is `.node-version`'s; `play` and the browser
+and server tests need Docker. `play` reuses the last web build while nothing changed (`-- --fresh` builds again).
 
-`setup` installs the packages, the test browser, the Claude Code skills `skills-lock.json` pins and the
-plugins `.claude/settings.json` turns on, skips those you already have, then says what the machine still
-lacks. The rules and review agents come with the clone. A Claude Code session names anything missing
-when it starts. `setup` also turns on `.githooks/pre-push`: every push first typechecks and runs the
-source scans, under two minutes, unless `npm run agent:check` has passed that commit. Node is `.node-version`'s; browser and server tests need Docker; rendering card art
-needs what `docs/CARD-ART.md` lists.
+## Commands
 
-Needs `DATABASE_URL`, `REDIS_URL` and the three per-purpose secrets (`SESSION_COOKIE_SECRET`,
-`SOCKET_TICKET_SECRET`, `RATE_LIMIT_SECRET`) in the environment — the server fails fast on boot
-without them. `node scripts/dev-stack.mjs env` prints a working local set. `server/CLAUDE.md`'s Production section has the full env contract (what's needed
-only in production, `PORT`'s default).
+| Command | Does |
+| --- | --- |
+| **Run** | |
+| `npm run play` | The whole game locally: databases, web build, server on `:5000` |
+| `npm run server:dev` | The server alone, restarting on a change |
+| `npm run expo:dev` | The app with live reload, over a tunnel; needs `EXPO_PUBLIC_DOMAIN=<host:port>` |
+| `npm run dev:api` and `npm run expo:dev:lan` | The same for a phone on your Wi-Fi: server, then app |
+| `npm run ios:device` | The app on your iPhone, from Windows ([below](#on-a-real-iphone-from-windows)) |
+| `npm run expo:web:build && npm run server:build && npm run server:prod` | What production runs, without the image |
+| **Check** | |
+| `npm run agent:check` | Everything worth running before a push: types, lint and the tests your change can break |
+| `npm run test:related` | Only those tests |
+| `node scripts/ci.mjs [pr\|branch\|sha] [--wait]` | What CI said, with the failing tests |
+| `node scripts/shot.mjs <screen>` | A screenshot of any screen (`--list`) |
+| **Database** | |
+| `npm run db:generate` | A migration from an edited `shared/schema.ts`; before launch, `npm run regen` |
+| `npm run db:backup` | A dump taken by hand |
+| `ALLOW_DESTRUCTIVE=1 node scripts/database/reset-db.mjs --yes` | Empties every table; refuses in production |
+| **Store and website** | |
+| `npm run store:check` | What the App Store listing still lacks |
+| `npm run store:site -- <folder>` | Writes the website |
+| **Pinned records** | |
+| `npm run regen` | Rewrites what the tests pin, after a change made on purpose |
+
+The rest are in `package.json`. [`docs/agents/suites.md`](docs/agents/suites.md) has a recipe for each test suite.
+
+## From a change to players
+
+1. Branch, change, and run the test you touched.
+2. `npm run agent:check`, then push. The pre-push hook runs it if you did not.
+3. Open a pull request. CI runs what the change can break; **CI gate** green means it may be merged.
+4. Merging builds a server image. **Nothing reaches players yet.**
+5. GitHub → Actions → **Release** puts it live, web included ([`HOSTING.md`](docs/operations/HOSTING.md) § Releasing).
+6. The phone apps take their code from an app update or a new store build
+   ([`OPERATIONS.md`](docs/operations/OPERATIONS.md) § Publishing an app update without the stores).
+
+## What is where
+
+| Folder | Holds |
+| --- | --- |
+| **The app** | |
+| `app/` | Screens, one file a route |
+| `components/`, `context/` | What screens are made of, and the state behind them |
+| `lib/` | Logic: `lib/game/` is the rules and the bots, run by phone and server alike |
+| `locales/` | Every word on screen; `en.ts` is the source, the others translate it |
+| `assets/`, `public/` | Pictures, sounds and fonts; what the web serves as it is |
+| `modules/`, `plugins/`, `patches/` | Native code of our own, Expo plugins, fixes to packages |
+| **The server** | |
+| `server/`, `migrations/` | The server, and its database as SQL files it applies on start |
+| `shared/` | What app and server both read: messages, schemas, tables |
+| **Running it** | |
+| [`infra/`](infra/README.md) | Scripts that build the machine and its backups |
+| [`deploy/`](deploy/README.md) | The contract a release and a host must meet |
+| `Dockerfile`, `.github/` | The server's image, and CI |
+| **Published elsewhere** | |
+| [`store/`](store/README.md) | App Store texts and pictures |
+| [`website/`](website/README.md) | The public site's words and screens |
+| [`legal/`](legal/README.md) | Privacy policy and terms |
+| **Working on it** | |
+| [`docs/`](docs/README.md) | Product, engineering, operations, decisions, agent rules |
+| `tests/` | Every test |
+| [`scripts/`](scripts/README.md) | What a person or a build runs |
+| [`tools/`](tools/README.md) | What CI and the agents run |
+| [`config/`](config/README.md) | Settings of tools that need no place at the root |
+| `.claude/`, `.maestro/`, `.githooks/` | Agent commands and hooks, phone test flows, the pre-push check |
+
+Loose files at the root are there because a tool looks nowhere else. The three to read are `CLAUDE.md` (how
+agents work here), `CONTEXT.md` (what each word means) and `PRODUCT.md` (what the design skill is told).
+Only runtime ships: the image and the phone build take named files and nothing else
+(`tests/tooling/repoLayout.test.ts`).
+
+## Settings
+
+- **Server:** it refuses to start without `DATABASE_URL`, `REDIS_URL` and three secrets
+  (`SESSION_COOKIE_SECRET`, `SOCKET_TICKET_SECRET`, `RATE_LIMIT_SECRET`). `npm run play` sets them for you, and
+  `node scripts/dev/dev-stack.mjs env` prints a working local set. Every variable, production's too:
+  [`DEPLOY-RUNBOOK.md`](docs/operations/DEPLOY-RUNBOOK.md) § Secrets.
+- **App:** `EXPO_PUBLIC_DOMAIN` is the server a phone build talks to; on the web it is the page's own.
+- **Production's values** are in Coolify, GitHub and expo.dev, never here
+  ([`HOSTING.md`](docs/operations/HOSTING.md) § Settings, once).
+
+## Good to know
 
 **The web loads no CanvasKit.** The table's effects are ready-made pictures on iOS and Android
 (`components/table/particleLayer.tsx`) and by a plain 2D canvas on the web
@@ -77,47 +134,6 @@ It installs only on the first run, after a native dependency changes, and when t
 loads over Wi-Fi. `-- --ref <branch>` uses a branch's build, `-- --reinstall` forces an install
 (or puts it on another iPhone), `-- --login` signs in again. Needs Docker, `gh`, and the Apple
 Devices app; the phone and PC on the same Wi-Fi.
-
-## Deploying it
-
-`npm run expo:web:build && npm run server:build && npm run server:prod` serves both the REST API
-and the Expo web bundle, given the env in `docs/DEPLOY-RUNBOOK.md` § Secrets; `Dockerfile` builds
-the same as an image (§ The container there). The host itself is undecided
-(`docs/adr/0006-the-host-is-no-longer-replit.md`, #1107); `deploy/runtime.json` is the contract any
-host must meet, and deploy details (the `session` table, `trust proxy`, deployment shape) are
-documented in `docs/DEPLOY-RUNBOOK.md`, not here.
-
-## Tests
-
-Before running or picking a check — `docs/agents/checks.md`: which one catches what, what it
-costs, and an index of the traps that pass every check and still ship broken (written up in
-`docs/agents/traps.md`; each suite's recipe is in `docs/agents/suites.md`). The commands themselves are
-`package.json`'s scripts; before a push, `npm run agent:check` (rules 1–3).
-
-## Database
-
-The server applies the SQL under `migrations/` itself on every start (`server/store/migrate.ts`).
-Running the app against an empty database is all the setup there is.
-
-```sh
-npm run db:generate   # after editing shared/schema.ts; before launch: npm run regen (docs/HOSTING.md)
-```
-
-`scripts/reset-db.mjs` empties every table, `session` included (never dropped — see
-`docs/DEPLOY-RUNBOOK.md` for why). Redis is not touched.
-
-It has no npm script, by design: it refuses without `ALLOW_DESTRUCTIVE=1` and `--yes` typed
-by whoever runs it, and refuses outright when `NODE_ENV=production`. To really wipe a
-non-production database:
-
-```sh
-ALLOW_DESTRUCTIVE=1 node scripts/reset-db.mjs --yes
-```
-
-## Finding a document
-
-Looking for anything beyond what's inline above — game rules, architecture, deploy, or which
-doc owns a given topic — start at [`docs/README.md`](./docs/README.md), the index.
 
 ## Licence and contributions
 

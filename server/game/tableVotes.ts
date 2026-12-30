@@ -32,7 +32,7 @@ function rematchAnswered(game: OnlineGameState): boolean {
 /**
  * Writes the tally the table is left standing on to the row its next owner restores it from. A
  * vote that deals or ends the match is written by that deal or close instead, once it has been
- * served (`publishState`); the crash window that leaves is docs/ARCHITECTURE-ONLINE.md's, accepted.
+ * served (`publishState`); the crash window that leaves is docs/engineering/ARCHITECTURE-ONLINE.md's, accepted.
  */
 function standing(rt: TableRuntime, game: OnlineGameState): void {
   void track(rt.writers.persistGameState(game.roomId, game));
@@ -58,7 +58,7 @@ export function voteForNextDeal(rt: TableRuntime, game: OnlineGameState, userId:
   return true;
 }
 
-/** A match ended by the vote is never rematched (docs/GAME-RULES.md § Decisions). */
+/** A match ended by the vote is never rematched (docs/product/GAME-RULES.md § Decisions). */
 function rematchRefused(game: OnlineGameState): boolean {
   return !!game.endedByVote;
 }
@@ -152,7 +152,7 @@ export async function rematchVoteAction(
 
 /**
  * The unanimous, penalty-free vote to end a match a seat has been vacated
- * from (docs/GAME-RULES.md § Decisions). Offered only once a seat has actually gone —
+ * from (docs/product/GAME-RULES.md § Decisions). Offered only once a seat has actually gone —
  * otherwise there is nothing for it to answer — and it carries only when
  * every seat a human still holds has voted; a bot or a vacated seat abstains,
  * the same shape `rematchAnswered` counts.

@@ -125,19 +125,19 @@ describe("every agent rule is written down exactly once", () => {
   });
 
   test("instruction files point at the ruleset rather than repeating it", () => {
-    // `RULES`, not the bare basename: `docs/GAME-RULES.md` is the game's rules spec,
+    // `RULES`, not the bare basename: `docs/product/GAME-RULES.md` is the game's rules spec,
     // and matching it would pass a file that never names the agent ruleset.
     const silent = INSTRUCTION_FILES.filter((f) => !read(f).includes(RULES));
     assert.deepEqual(silent, [], `${silent.join(", ")} never mentions ${RULES}`);
   });
 });
 
-// docs/ARCHITECTURE.md and the three CLAUDE.md files both state the repo's invariants.
+// docs/engineering/ARCHITECTURE.md and the three CLAUDE.md files both state the repo's invariants.
 // ARCHITECTURE.md's job is what talks to what; an invariant lives with the code it
 // binds. A phrase below is a CLAUDE.md invariant — finding it a second time in
 // ARCHITECTURE.md means the two copies can drift, and the file nobody reloads every
 // session (ARCHITECTURE.md, unlike CLAUDE.md) is the one that goes quietly wrong.
-const FOUR_WAY_FILES = ["CLAUDE.md", "components/CLAUDE.md", "server/CLAUDE.md", "docs/MAP.md", "docs/ARCHITECTURE.md", "docs/ARCHITECTURE-ONLINE.md"];
+const FOUR_WAY_FILES = ["CLAUDE.md", "components/CLAUDE.md", "server/CLAUDE.md", "docs/MAP.md", "docs/engineering/ARCHITECTURE.md", "docs/engineering/ARCHITECTURE-ONLINE.md"];
 
 // A copied sentence can pick up formatting that changes nothing it says: rewrapped
 // onto a new line, re-marked-up with different backticks or bold, split by a
@@ -171,7 +171,7 @@ const ARCHITECTURE_DUP_PHRASES: [string, string][] = [
   ["the session table's createTableIfMissing: false", "createtableifmissing: false"],
 ];
 
-describe("docs/ARCHITECTURE.md does not restate a CLAUDE.md invariant", () => {
+describe("docs/engineering/ARCHITECTURE.md does not restate a CLAUDE.md invariant", () => {
   for (const [name, phrase] of ARCHITECTURE_DUP_PHRASES) {
     test(`"${name}" is stated in exactly one of ${FOUR_WAY_FILES.join(", ")}`, () => {
       const needle = normalizeForDupCheck(phrase);
@@ -181,7 +181,7 @@ describe("docs/ARCHITECTURE.md does not restate a CLAUDE.md invariant", () => {
         1,
         `"${name}" is stated in ${hits.length === 0 ? "none of them" : hits.join(" and ")}; ` +
           `it must live in exactly one — the CLAUDE.md file that owns the rule, never also in ` +
-          `docs/ARCHITECTURE.md, which describes what talks to what.`
+          `docs/engineering/ARCHITECTURE.md, which describes what talks to what.`
       );
     });
   }

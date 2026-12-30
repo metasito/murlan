@@ -10,7 +10,7 @@
 // which is the claim the audit could not make and the one that keeps the online
 // screen from drifting away unwatched.
 //
-// The captures and `online-table.txt` land in `tests/e2e/57-polish-audit/`
+// The captures and `online-table.txt` land in `tests/e2e/online-table-record/`
 // beside the rest of the survey, so a finding can be re-measured rather than
 // re-argued — and the run is held to that record, so a table that lays out
 // differently has to say so rather than leaving the audit quietly wrong.
@@ -87,8 +87,7 @@ interface Measurement {
   table: { width: number; height: number };
   /**
    * The slot the fan gives one hand card — its full height, and only as much
-   * width as the card beside it leaves uncovered. Not `table.txt`'s `card`,
-   * which is a card on the felt at its own size.
+   * width as the card beside it leaves uncovered. Not a card on the felt.
    */
   handSlot: { width: number; height: number };
   /**

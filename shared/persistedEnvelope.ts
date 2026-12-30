@@ -61,7 +61,7 @@ export interface VacatedSeat {
  * them from here and nowhere else — they are what make a vacated seat
  * reclaimable, the end-match vote reachable and its tally kept, the walkout an
  * abandonment and the takeover weak for the rest of the round
- * (docs/GAME-RULES.md § Decisions).
+ * (docs/product/GAME-RULES.md § Decisions).
  */
 export interface PersistedSeats {
   vacatedSeats: [number, VacatedSeat][];

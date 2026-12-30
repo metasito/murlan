@@ -279,7 +279,7 @@ function runIsAlive(owner, server) {
 }
 
 /**
- * The e2e servers a dead run left listening. `scripts/e2e-server.mjs` starts its server with its
+ * The e2e servers a dead run left listening. `scripts/dev/e2e-server.mjs` starts its server with its
  * own pid as an argument (`tools/ci/e2eOwner.mjs`), so a server is a leftover only when it names a
  * run and that run is gone. Parentage cannot say so: an orphan is reparented to pid 1, which is
  * alive. A listener without the argument, a dev server or `npm run play`, is nobody's leftover.

@@ -13,7 +13,7 @@ import { LEGAL_PAGES, type LegalPage } from "../../shared/legalPages.ts";
 
 const SHELL = "<!doctype html><title>the SPA shell</title>";
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
-const SOURCES: Record<Exclude<LegalPage, "licences">, string> = { privacy: "docs/PRIVACY.md", terms: "docs/TERMS.md" };
+const SOURCES: Record<Exclude<LegalPage, "licences">, string> = { privacy: "legal/PRIVACY.md", terms: "legal/TERMS.md" };
 const roots: string[] = [];
 const servers: http.Server[] = [];
 const ports = { web: 0, bare: 0 };
@@ -89,7 +89,7 @@ test("/licences names every package the app depends on, with the licence texts",
   assert.ok(names.length > 20, `package.json lists ${names.length} dependencies; the check would read nothing`);
   const res = await get(ports.web, LEGAL_PAGES.licences);
   assert.equal(res.status, 200);
-  assert.deepEqual(names.filter((name) => !res.body.includes(`${name} `)), [], "run node scripts/build-notices.mjs");
+  assert.deepEqual(names.filter((name) => !res.body.includes(`${name} `)), [], "run node scripts/build/build-notices.mjs");
   for (const text of ["Permission is hereby granted", "Apache License", "SIL OPEN FONT LICENSE"]) assert.ok(res.body.includes(text), text);
 });
 
@@ -137,7 +137,7 @@ test("no Accept-Language, or only a wildcard or an unsupported language, reads i
   assert.match(albanian.body, /<html lang="sq">/);
 });
 
-test("app.ts sits at the bundle's depth, so its path to docs/ holds in server_dist/ too", () => {
+test("app.ts sits at the bundle's depth, so its path to legal/ holds in server_dist/ too", () => {
   const build = JSON.parse(readFileSync(path.join(repoRoot, "package.json"), "utf8")).scripts["server:build"] as string;
   const outdir = /--outdir=(\S+)/.exec(build)?.[1];
   assert.ok(outdir, "server:build names no --outdir");

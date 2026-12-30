@@ -2,8 +2,10 @@
 // a job such a run can start must not hold one that writes the repository.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FOLLOWS_SCHEDULE } from "../helpers/timingsCommit.ts";
 import { loadWorkflow, workflowFiles, type Workflow } from "../helpers/workflow.ts";
+
+/** The one condition that keeps a pull request's run from starting a `workflow_run` job. */
+const FOLLOWS_SCHEDULE = "github.event.workflow_run.event == 'schedule'";
 
 const PR_TRIGGERS = ["pull_request", "pull_request_target", "pull_request_review", "pull_request_review_comment", "issue_comment"];
 

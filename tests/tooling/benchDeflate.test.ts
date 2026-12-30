@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { deflateRawSync } from "node:zlib";
-import { DEFLATE_RULE, decideDeflate, representativePayload } from "../../scripts/bench-deflate.mjs";
+import { DEFLATE_RULE, decideDeflate, representativePayload } from "../../scripts/bench/bench-deflate.mjs";
 
 test("representative payloads land at the size the rule is judged at", () => {
   for (const target of [1536, 2048, 2560]) {

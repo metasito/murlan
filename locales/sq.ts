@@ -4,7 +4,7 @@
 //
 // The card and combination terminology is sourced and owner-settled, attested
 // against primary Albanian-language sources for #29. Used verbatim below:
-//   - "shkallë" / "Shkalla" — straight (§5, §6 of docs/GAME-RULES.md quotes the
+//   - "shkallë" / "Shkalla" — straight (§5, §6 of docs/product/GAME-RULES.md quotes the
 //     Albanian text directly: "Shkalla duhet të ketë të paktën 5 letra")
 //   - "letër" / "letra" — card / cards
 //   - "Fanti" — Jack, "Çupa" — Queen, "Mbreti" — King, "Asi" — Ace
@@ -13,7 +13,7 @@
 //   - "Letër teke" / "dyshe" / "treshe" / "katërshe" — single / pair / triple
 //     / four-of-a-kind
 //   - "pas" / "luaj" / "dorë" / "shokë" — pass / play / a round / friends
-//     (docs/LOCALE-GLOSSARY.md)
+//     (docs/product/LOCALE-GLOSSARY.md)
 //
 // Everything else — general UI chrome, and all narrative/FAQ/tutorial/
 // achievement prose — remains a good-faith machine translation, NOT verified
@@ -170,7 +170,7 @@ export const sq: Record<keyof typeof en, string> = {
   "mail.verifySubject": "Verifiko email-in për Murlan Royale",
   "mail.verifyBody": "Dikush krijoi një llogari Murlan Royale (@{{username}}) me këtë adresë email.\n\nNëse ishe ti, kodi yt i verifikimit është:\n\n{{code}}\n\nKy kod skadon pas {{minutes}} minutash.\n\nNëse nuk ishe ti, nuk duhet të bësh asgjë: nëse kodi nuk përdoret, adresa jote nuk lidhet me atë llogari.",
   "mail.resetSubject": "Rivendos fjalëkalimin e Murlan Royale",
-  "mail.resetBody": "Kodi yt për të rivendosur fjalëkalimin e Murlan Royale është:\n\n{{token}}\n\nKy kod skadon pas {{minutes}} minutash. Nëse nuk e ke kërkuar, mund ta shpërfillësh këtë email.",
+  "mail.resetBody": "Emri i përdoruesit me të cilin hyn është {{username}}.\n\nKodi yt për të rivendosur fjalëkalimin e Murlan Royale është:\n\n{{token}}\n\nKy kod skadon pas {{minutes}} minutash. Nëse nuk e ke kërkuar, mund ta shpërfillësh këtë email.",
   "verifyEmail.body": "Shkruaj kodin me 6 shifra që gjen në email.",
   "verifyEmail.codeLabel": "Kodi",
   "verifyEmail.codePlaceholder": "Kod me 6 shifra",
@@ -578,6 +578,7 @@ export const sq: Record<keyof typeof en, string> = {
   "gameSettingsSheet.playOnLeftA11yHint": "Këmbe PAS dhe LUAJ që LUAJ të bjerë nën gishtin e madh të majtë",
   "gameSettingsSheet.hidePhrases": "Fshih frazat",
   "gameSettingsSheet.hidePhrasesA11yHint": "Frazat dhe reagimet e të tjerëve mbeten të fshehura deri në fund të ndeshjes",
+  "gameSettingsSheet.people": "Raporto ose blloko një lojtar",
   "gameSettingsSheet.exit": "Largohu nga ndeshja",
 
   // ------------------------------------------------------------- offlineGame.*

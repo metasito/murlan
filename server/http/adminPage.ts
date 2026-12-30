@@ -254,6 +254,13 @@ export function renderAdminPage(snapshot: AdminSnapshot): string {
         `made. Suspend signs the account out everywhere, gives its seat to a bot and refuses every ` +
         `sign-in until Restore. Reset name gives it a generated one.</p>`
     ),
+    panel(
+      "Suspended accounts",
+      table(
+        ["Name", "Since", "Act"],
+        snapshot.suspended.map((a) => [a.username, a.suspendedAt!.toISOString(), { html: button(a.id, "restore", "Restore") }])
+      )
+    ),
   ].join("");
 
   return `<!doctype html>

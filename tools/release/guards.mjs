@@ -1,4 +1,4 @@
-// What a release refuses (docs/HOSTING.md § Guards), and the image labels it reads to decide.
+// What a release refuses (docs/operations/HOSTING.md § Guards), and the image labels it reads to decide.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";

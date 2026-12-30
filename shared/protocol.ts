@@ -1,5 +1,5 @@
 // The wire contract between the server and every client bundle in the field.
-// Before launch nothing is bumped (docs/HOSTING.md § Before launch).
+// Before launch nothing is bumped (docs/operations/HOSTING.md § Before launch).
 // Bump PROTOCOL_VERSION with any change to this file or to a type it sends:
 // tests/server/protocolVersion.test.ts holds the file, tests/server/storedShapeVersions.test.ts
 // the types. Raise MIN_PROTOCOL_VERSION to turn away the bundles a change breaks.
@@ -306,7 +306,7 @@ const roundOverFields = z.object({
   recorded: z.boolean(),
   /**
    * The match ended before its first point, on an abandonment
-   * (docs/GAME-RULES.md § Decisions) — nothing earned, nothing taken, rated for nobody.
+   * (docs/product/GAME-RULES.md § Decisions) — nothing earned, nothing taken, rated for nobody.
    * `finishingOrder` and `scores` are empty and `recorded` is false alongside it;
    * false for every other round, voided or not.
    */

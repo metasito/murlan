@@ -221,7 +221,11 @@ export function failingTestIds(fullLog: string): string[] {
     ids.push(id);
   };
 
-  for (const m of fullLog.matchAll(PLAYWRIGHT_FAILURE)) add(`${m[1]} › ${m[2]}`);
+  const playwright = (text: string) => [...text.matchAll(PLAYWRIGHT_FAILURE)].map((m) => `${m[1]} › ${m[2]}`);
+  const bare = (id: string) => id.replace(/\s*─+$/, "");
+  const recap = (kind: string) => new Set([...fullLog.matchAll(new RegExp(`^\\s*\\d+ ${kind}\\s*\\n((?:\\s*\\[[^\\n]*(?:\\n|$))+)`, "gm"))].flatMap((m) => playwright(m[1])).map(bare));
+  const [failed, flaky] = [recap("failed"), recap("flaky")];
+  for (const id of playwright(fullLog)) if (!flaky.has(bare(id)) || failed.has(bare(id))) add(id);
   for (const m of fullLog.matchAll(JEST_FAILURE)) add(m[1]);
   for (const m of fullLog.matchAll(NODE_TEST_FAILURE)) add(`${m[1]} › ${m[2]}`);
 

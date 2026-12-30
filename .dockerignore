@@ -1,5 +1,5 @@
 # An allowlist, so a new file, a dump or a credential is never sent to the build by default.
-# Runtime + build inputs only: no tests/, tools/, docs/ (except the served legal pages),
+# Runtime + build inputs only: no tests/, tools/, docs/,
 # .claude/, or tooling scripts beyond those the image build runs.
 *
 !package.json
@@ -23,15 +23,17 @@
 !shared
 !deploy/runtime.json
 !migrations
-!docs/PRIVACY.md
-!docs/TERMS.md
+!legal/PRIVACY.md
+!legal/TERMS.md
 !scripts
 scripts/*
 !scripts/postinstall.mjs
-!scripts/assertNotE2EFast.js
-!scripts/moveSourceMaps.mjs
-!scripts/precompressDist.mjs
-!scripts/assemble-server.mjs
+!scripts/build
+scripts/build/*
+!scripts/build/assertNotE2EFast.js
+!scripts/build/moveSourceMaps.mjs
+!scripts/build/precompressDist.mjs
+!scripts/build/assemble-server.mjs
 !scripts/health.mjs
 !scripts/lib
 scripts/lib/*

@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { once } from "node:events";
 import os from "node:os";
 import path from "node:path";
-import { figuresTable } from "../../scripts/ios-device.mjs";
+import { figuresTable } from "../../scripts/dev/ios-device.mjs";
 import { clockAhead, gpuEnv, gpuFigures, gpuRow, ensureGpuReader, placeImage, readGpu, reasonOf, removeGpuReader, withGpu } from "../../scripts/lib/iosGpu.mjs";
 import { identityOf } from "../../scripts/lib/proc.mjs";
 

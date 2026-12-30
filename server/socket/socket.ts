@@ -34,7 +34,7 @@ import {
   registerRestoredPresence,
   registerSessionEviction,
 } from "./socketPresence.ts";
-import { bindSocketRuntime, registerRevocation } from "./socketRegistry.ts";
+import { bindSocketRuntime, cutIfRevokedMeanwhile, registerRevocation } from "./socketRegistry.ts";
 import { allowSocketAction, answerUnknownEvents } from "./socketSafety.ts";
 import { userRoom, userSocketMap } from "../game/gameRoom.ts";
 import { startSweeper, tableWriters, wakeOrphans } from "../game/gamePersistence.ts";
@@ -62,8 +62,8 @@ const HANDSHAKE_WINDOW_MS = 60_000;
 
 /**
  * The wire bounds, named so a test holds them: no per-message deflate,
- * which fails its load run (docs/BACKEND-HARNESS.md § perMessageDeflate); a
- * heartbeat inside one turn (docs/DISCONNECT-POLICY.md § 2), where a dead
+ * which fails its load run (docs/operations/BACKEND-HARNESS.md § perMessageDeflate); a
+ * heartbeat inside one turn (docs/product/DISCONNECT-POLICY.md § 2), where a dead
  * link is found within interval + timeout and a slow one survives any stall
  * shorter than the timeout; and a 16 KiB inbound cap. The largest legitimate
  * intent is a play of 14 card ids (shared/socketSchemas.ts), two orders
@@ -246,7 +246,9 @@ export function setupSocket(httpServer: HttpServer, sessionMiddleware: RequestHa
     registerDisconnect(ctx);
     recordPresence(userId, socket.id);
 
-    await track(announcePresence(ctx));
+    // Beside the announcement, not ahead of it: that one clears the disconnect grace, which has to
+    // happen before this socket can drop again.
+    await track(Promise.all([announcePresence(ctx), cutIfRevokedMeanwhile(socket, userId)]));
   });
 
   startSweeper(rt, resumeOrphanedTables);

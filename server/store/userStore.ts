@@ -1,6 +1,6 @@
 import { now } from "../http/clock.ts";
-import { eq, and, sql, isNull, isNotNull } from "drizzle-orm";
-import { db, transaction } from "./db.ts";
+import { eq, and, desc, sql, isNull, isNotNull } from "drizzle-orm";
+import { db, transaction, type Database } from "./db.ts";
 import { pushTokens, roomPlayers, users } from "../../shared/schema.ts";
 import type { User, InsertUser } from "../../shared/schema.ts";
 import { usernameProblem } from "../../shared/username.ts";
@@ -28,6 +28,22 @@ export class EmailTakenError extends Error {
   constructor() {
     super("Email already registered");
   }
+}
+
+export interface SuspendedAccount {
+  id: string;
+  username: string;
+  suspendedAt: Date | null;
+}
+
+/** Newest first, for /admin. */
+export function suspendedAccounts(database: Database, limit: number): Promise<SuspendedAccount[]> {
+  return database
+    .select({ id: users.id, username: users.username, suspendedAt: users.suspendedAt })
+    .from(users)
+    .where(isNotNull(users.suspendedAt))
+    .orderBy(desc(users.suspendedAt))
+    .limit(limit);
 }
 
 export const userStore = {

@@ -12,7 +12,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fieldsOf } from "../../scripts/contextSurface.mjs";
+import { fieldsOf } from "../../tools/ci/contextSurface.mjs";
 import { blankComments } from "../helpers/sourceScan.ts";
 import { trackedFiles } from "../helpers/trackedFiles.ts";
 

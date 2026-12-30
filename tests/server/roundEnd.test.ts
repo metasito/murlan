@@ -109,7 +109,7 @@ describe("resolveRoundEnd — gameResults shaping", () => {
   test("a vacated seat is scored under bot:<seat> and accumulates like any bot seat (#850 clause 4)", () => {
     const result = endRound([0, 3, 5, 8], [0, 1, 2, 3], { playerMap: SEAT_ONE_EMPTY });
 
-    // docs/GAME-RULES.md § Decisions has a vacated seat's points join the
+    // docs/product/GAME-RULES.md § Decisions has a vacated seat's points join the
     // running total like a born-bot seat's do, so the standings sum to the
     // rounds played. It still cannot cross the target or be named the winner —
     // that is `winEligible`, not `cumulativeScores`.

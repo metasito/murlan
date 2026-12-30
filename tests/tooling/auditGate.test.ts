@@ -21,13 +21,6 @@ test("output that is not an audit report fails rather than passing unseen", () =
   assert.equal(fixableSevere({}), null);
 });
 
-test("ci.yml's lint job runs the audit gate", async () => {
-  const { readFileSync } = await import("node:fs");
-  const ci = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
-  const lint = ci.slice(ci.indexOf("\n  lint:\n"), ci.indexOf("\n  android-build:"));
-  assert.match(lint, /run: node tools\/ci\/audit-gate\.mjs/);
-});
-
 test("a dependent flagged only through a package with no non-major fix does not fail", () => {
   const major = { name: "expo", isSemVerMajor: true };
   const via = [{ source: 1, name: "forge" }];
@@ -49,48 +42,31 @@ test("a pull request fails only on a package its lockfile touches", async () => 
   assert.equal(run(() => report({ forge: vuln("high", true) }), () => {}, null), 1);
 });
 
-test("ci.yml scopes the audit to the lockfile diff on a pull request only", async () => {
+test("audit.yml audits main daily and a pull request that changes the lockfile, scoped to its diff, and ci.yml never does", async () => {
+  const { loadWorkflow } = await import("../helpers/workflow.ts");
   const { readFileSync } = await import("node:fs");
-  const ci = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
-  assert.match(ci, /audit-gate\.mjs \$\{\{ github\.event_name == 'pull_request' && format\('--base \{0\}', github\.event\.pull_request\.base\.sha\)/);
+  const audit = loadWorkflow("audit.yml");
+  const on = audit.on as { pull_request: { paths: string[] }; schedule: { cron: string }[] };
+  assert.deepEqual(on.pull_request, { paths: ["package-lock.json"] });
+  assert.match(on.schedule[0]!.cron, / \* \* \*$/);
+  const steps = audit.jobs.audit!.steps!;
+  assert.match(steps.at(-1)!.run!, /audit-gate\.mjs \$\{\{ github\.event_name == 'pull_request' && format\('--base \{0\}', github\.event\.pull_request\.base\.sha\)/);
+  // Nothing in the job pushes; a persisted token in .git/config is a
+  // credential left lying around for later steps.
+  assert.match(readFileSync(new URL("../../.github/workflows/audit.yml", import.meta.url), "utf8"), /persist-credentials: false/);
+  assert.doesNotMatch(readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8"), /audit-gate/, "an advisory published today would stop a merge that did not cause it");
 });
 
-test("audit.yml runs the same gate on redesign PRs and a redesign schedule", async () => {
-  const { readFileSync } = await import("node:fs");
-  const workflow = readFileSync(new URL("../../.github/workflows/audit.yml", import.meta.url), "utf8");
-  assert.match(workflow, /branches: \[redesign\/murlan-royale\]/);
-  assert.match(workflow, /schedule:/);
-  // The schedule fires from the default branch; without this ref it would
-  // audit main's lockfile and call it redesign's.
-  assert.match(workflow, /github\.event_name == 'schedule' && 'redesign\/murlan-royale'/);
-  assert.match(workflow, /run: node tools\/ci\/audit-gate\.mjs/);
-});
-
-test("Dependabot groups patch/minor into redesign and leaves majors alone", async () => {
+test("Dependabot updates main, groups patch/minor and leaves majors alone", async () => {
   const { readFileSync } = await import("node:fs");
   const config = readFileSync(new URL("../../.github/dependabot.yml", import.meta.url), "utf8")
     .split("\n").filter((line) => !line.trimStart().startsWith("#")).join("\n");
   const updates = config.split(/^\s+- package-ecosystem: /m).slice(1);
   assert.deepEqual(updates.map((u) => u.split("\n")[0]), ["npm", "github-actions", "docker"]);
   for (const update of updates) {
-    assert.match(update, /target-branch: redesign\/murlan-royale/);
+    assert.doesNotMatch(update, /target-branch/, "a branch that goes away stops every update, silently");
     assert.match(update, /update-types: \[patch, minor\]/);
     assert.doesNotMatch(update, /major/, "a major in the group arrives without its own reading");
   }
   assert.doesNotMatch(config, /auto-merge|automerge/i);
-});
-
-test("audit.yml keeps no credentials and says its schedule is inert off the default branch", async () => {
-  const { readFileSync } = await import("node:fs");
-  const workflow = readFileSync(new URL("../../.github/workflows/audit.yml", import.meta.url), "utf8");
-  // Nothing in the job pushes; a persisted token in .git/config is a
-  // credential left lying around for later steps.
-  assert.match(workflow, /persist-credentials: false/);
-  // Scheduled workflows run only from the default branch: while this file
-  // is redesign-only the weekly audit does not exist, and the file must
-  // not let a reader believe otherwise.
-  assert.match(workflow, /[Ii]nert until it lands on the default branch/);
-  const dependabot = readFileSync(new URL("../../.github/dependabot.yml", import.meta.url), "utf8");
-  assert.match(dependabot, /[Ii]nert until it lands on the default branch/);
-  assert.match(dependabot, /package-ecosystem: docker/, "the digest-pinned base image has no update path");
 });

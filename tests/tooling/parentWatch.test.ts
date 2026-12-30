@@ -22,7 +22,7 @@ async function until(check: () => boolean, ms: number) {
   return check();
 }
 
-/** A runner that starts a wrapper that starts a server, as Playwright does `scripts/e2e-server.mjs`; the runner is then SIGKILLed. */
+/** A runner that starts a wrapper that starts a server, as Playwright does `scripts/dev/e2e-server.mjs`; the runner is then SIGKILLed. */
 async function killRunner(dir: string, watch: boolean) {
   const wrapper = path.join(dir, `wrapper-${watch}.mjs`);
   writeFileSync(

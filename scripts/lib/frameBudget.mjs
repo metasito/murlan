@@ -17,7 +17,7 @@
  *
  * Resident counts (`domNodes`, `transformed`) are not per-frame work and are
  * not converted; the counted gate still holds them. Device frame times come
- * from the bench and `scripts/perf-from-bench.mjs`, never from this model.
+ * from the bench and `scripts/bench/perf-from-bench.mjs`, never from this model.
  */
 
 /** One frame of the `iphone-60` / `android-mid` rows. */

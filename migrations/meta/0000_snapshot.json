@@ -1,5 +1,5 @@
 {
-  "id": "b0b5f7e0-fef6-49d1-9d24-b950573b237b",
+  "id": "9d705a6f-8b00-4f26-b183-356ed8326707",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -809,6 +809,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "mailed_at": {
+          "name": "mailed_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {

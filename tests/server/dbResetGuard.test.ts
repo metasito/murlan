@@ -1,5 +1,5 @@
 // tests/server/dbResetGuard.test.ts — the destructive reset must be impossible to
-// trigger by accident: running `scripts/reset-db.mjs` instead of `db:migrate` must
+// trigger by accident: running `scripts/database/reset-db.mjs` instead of `db:migrate` must
 // not silently pass the script's own --yes guard and wipe whatever
 // DATABASE_URL points at (production). These tests pin the guard
 // AND the fact that no npm script wraps it.
@@ -19,7 +19,7 @@ import { hasDatabase, skipMessage } from "../helpers/testServer.ts";
 import { ensureSchema } from "../../server/store/migrate.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const script = path.join(repoRoot, "scripts", "reset-db.mjs");
+const script = path.join(repoRoot, "scripts", "database", "reset-db.mjs");
 
 /** Runs the script and returns { code, stderr } without throwing. */
 function run(env: Record<string, string> = {}, args: string[] = []) {

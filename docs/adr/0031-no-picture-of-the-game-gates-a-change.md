@@ -15,7 +15,7 @@ order to not check stupid things", and "remove all that slows us down and doesn'
 1. The picture specs, their pictures and the nightly workflow's `record` run are removed.
 2. The specs that measure stay: layout, overlap, contrast, the hand (`handParity*`), the nightly
    pixel specs, and the table's cost at rest and in play.
-3. A change a player can see is still read on its captures by `ui-review` (rule 55).
+3. A change a player can see is still read on its captures (rule 55).
 
 ## Consequences
 

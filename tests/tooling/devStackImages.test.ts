@@ -4,13 +4,13 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
-import { cacheName } from "../../scripts/dockerEngine.mjs";
+import { cacheName } from "../../scripts/dev/dockerEngine.mjs";
 
 type Step = { name?: string; id?: string; uses?: string; if?: string; run?: string; with?: { path?: string; key?: string } };
 const root = path.resolve(import.meta.dirname, "..", "..");
-const source = readFileSync(path.join(root, "scripts/dev-stack.mjs"), "utf8");
+const source = readFileSync(path.join(root, "scripts/dev/dev-stack.mjs"), "utf8");
 const named = (name: string) => new RegExp(`^const ${name} = "([^"]+)";$`, "m").exec(source)![1]!;
-const run = (cmd: string) => execFileSync(process.execPath, [path.join(root, "scripts/dev-stack.mjs"), cmd], { encoding: "utf8" }).trim().split("\n");
+const run = (cmd: string) => execFileSync(process.execPath, [path.join(root, "scripts/dev/dev-stack.mjs"), cmd], { encoding: "utf8" }).trim().split("\n");
 
 test("dev-stack.mjs names the two images it pulls and the plain tags it runs, with no docker needed", () => {
   assert.deepEqual(run("images"), [named("IMAGE"), named("VALKEY_IMAGE")]);
@@ -34,12 +34,12 @@ export function imageProblems(steps: Step[]): string[] {
   if (cache < 0) return ["no step caches the stack's images, so every shard pulls them from the registry"];
   const cached = steps[cache]!;
   const problems: string[] = [];
-  if (!/hashFiles\('scripts\/dev-stack\.mjs', 'scripts\/dockerEngine\.mjs'\)/.test(cached.with?.key ?? "")) problems.push("the cache key does not move with the images dev-stack.mjs names and the tag dockerEngine.mjs gives them");
+  if (!/hashFiles\('scripts\/dev\/dev-stack\.mjs', 'scripts\/dev\/dockerEngine\.mjs'\)/.test(cached.with?.key ?? "")) problems.push("the cache key does not move with the images dev-stack.mjs names and the tag dockerEngine.mjs gives them");
   const load = at((s) => /docker load/.test(s.run ?? ""));
   const hit = steps[load];
   if (load < cache || load > tests || !(hit?.if ?? "").includes(`steps.${cached.id}.outputs.cache-hit == 'true'`)) problems.push("a hit is not loaded before the suite");
-  if (!/docker load [^\n]*&& node scripts\/dev-stack\.mjs held[^\n]*then exit 0/.test(hit?.run ?? "")) problems.push("a load is not followed by a check that the images it left are the ones dev-stack runs");
-  if (!/\n\s*node scripts\/dev-stack\.mjs pull\s*$/.test(hit?.run ?? "")) problems.push("a load that leaves the images out falls back to nothing, so the shard is red");
+  if (!/docker load [^\n]*&& node scripts\/dev\/dev-stack\.mjs held[^\n]*then exit 0/.test(hit?.run ?? "")) problems.push("a load is not followed by a check that the images it left are the ones dev-stack runs");
+  if (!/\n\s*node scripts\/dev\/dev-stack\.mjs pull\s*$/.test(hit?.run ?? "")) problems.push("a load that leaves the images out falls back to nothing, so the shard is red");
   const miss = at((s) => (s.if ?? "").includes("cache-hit != 'true'"));
   if (!/dev-stack\.mjs pull/.test(steps[miss]?.run ?? "") || !/dev-stack\.mjs held/.test(steps[miss]?.run ?? "")) problems.push("a miss does not pull and check before it saves");
   if (!/dev-stack\.mjs cached \| xargs docker save/.test(steps[miss]?.run ?? "")) problems.push("a miss does not save the cached names");
@@ -58,9 +58,9 @@ test("planted: no cache, a stale key, a hit never loaded, a load never checked, 
   const isLoad = (s: Step) => /docker load/.test(s.run ?? "");
   assert.equal(imageProblems(steps.filter((s) => !/dev-stack-images/.test(s.with?.path ?? ""))).length, 1);
   assert.equal(imageProblems(edit((s) => !!s.with?.key, (s) => ({ ...s, with: { ...s.with, key: "dev-stack-images" } }))).length, 1);
-  assert.equal(imageProblems(edit((s) => !!s.with?.key, (s) => ({ ...s, with: { ...s.with, key: s.with!.key!.replace(", 'scripts/dockerEngine.mjs'", "") } }))).length, 1, "a key that leaves out dockerEngine.mjs");
+  assert.equal(imageProblems(edit((s) => !!s.with?.key, (s) => ({ ...s, with: { ...s.with, key: s.with!.key!.replace(", 'scripts/dev/dockerEngine.mjs'", "") } }))).length, 1, "a key that leaves out dockerEngine.mjs");
   assert.ok(imageProblems(edit(isLoad, () => null)).length >= 1);
-  assert.equal(imageProblems(edit(isLoad, (s) => ({ ...s, run: s.run!.replace(" && node scripts/dev-stack.mjs held", "") }))).length, 1);
-  assert.equal(imageProblems(edit(isLoad, (s) => ({ ...s, run: s.run!.replace(/\n\s*node scripts\/dev-stack\.mjs pull\s*$/, "\n") }))).length, 1);
+  assert.equal(imageProblems(edit(isLoad, (s) => ({ ...s, run: s.run!.replace(" && node scripts/dev/dev-stack.mjs held", "") }))).length, 1);
+  assert.equal(imageProblems(edit(isLoad, (s) => ({ ...s, run: s.run!.replace(/\n\s*node scripts\/dev\/dev-stack\.mjs pull\s*$/, "\n") }))).length, 1);
   assert.equal(imageProblems(edit((s) => /xargs docker save/.test(s.run ?? ""), (s) => ({ ...s, run: s.run!.replace("mjs cached", "mjs images") }))).length, 1);
 });

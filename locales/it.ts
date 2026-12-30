@@ -152,7 +152,7 @@ export const it: Record<keyof typeof en, string> = {
   "mail.verifySubject": "Verifica la tua email per Murlan Royale",
   "mail.verifyBody": "Qualcuno ha creato un account Murlan Royale (@{{username}}) con questo indirizzo email.\n\nSe la richiesta è tua, il tuo codice di verifica è:\n\n{{code}}\n\nIl codice scade tra {{minutes}} minuti.\n\nSe non l'hai richiesto tu, non devi fare nulla: se il codice non viene usato, il tuo indirizzo non sarà collegato a quell'account.",
   "mail.resetSubject": "Reimposta la tua password di Murlan Royale",
-  "mail.resetBody": "Il tuo codice per reimpostare la password di Murlan Royale è:\n\n{{token}}\n\nIl codice scade tra {{minutes}} minuti. Se non l'hai richiesto, puoi ignorare questa email.",
+  "mail.resetBody": "Il nome utente con cui accedi è {{username}}.\n\nIl tuo codice per reimpostare la password di Murlan Royale è:\n\n{{token}}\n\nIl codice scade tra {{minutes}} minuti. Se non l'hai richiesto, puoi ignorare questa email.",
   "verifyEmail.body": "Scrivi il codice a 6 cifre che trovi nell'email.",
   "verifyEmail.codeLabel": "Codice",
   "verifyEmail.codePlaceholder": "Codice a 6 cifre",
@@ -569,6 +569,7 @@ export const it: Record<keyof typeof en, string> = {
   "gameSettingsSheet.playOnLeftA11yHint": "Scambia PASSA e GIOCA in modo che GIOCA sia sotto il pollice sinistro",
   "gameSettingsSheet.hidePhrases": "Nascondi le frasi",
   "gameSettingsSheet.hidePhrasesA11yHint": "Le frasi e le reazioni degli altri restano nascoste fino alla fine della partita",
+  "gameSettingsSheet.people": "Segnala o blocca un giocatore",
   "gameSettingsSheet.exit": "Lascia la partita",
 
   // ------------------------------------------------------------- offlineGame.*

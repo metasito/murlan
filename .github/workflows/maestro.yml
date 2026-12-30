@@ -80,7 +80,7 @@ jobs:
     # overruns is cancelled rather than failed, which loses the verdict and both
     # artefacts - so the retry must not be what pushes it over. The build is
     # what moved this from 60: measured at 929s on run 33654901506, against
-    # `ci.yml`'s `android-build` at 957s for the debug variant.
+    # `native.yml`'s `android-build` at 957s for the debug variant.
     timeout-minutes: 100
     # Job-wide: assembleRelease depends on the bundle task and reruns it if its inputs moved.
     env:
@@ -99,7 +99,7 @@ jobs:
       # open until exchange-phase.yaml taps it (#915, #1560), instead of
       # closing on its real ~5.2s clock — but every flow
       # here now runs at this pace. Never read outside a build this
-      # harness itself produced (`scripts/assertNotE2EFast.js`).
+      # harness itself produced (`scripts/build/assertNotE2EFast.js`).
       EXPO_PUBLIC_E2E_FAST: "1"
 
     steps:
@@ -146,7 +146,7 @@ jobs:
 
       # The APK compresses its assets; the bundle is read before it is packed.
       - name: The bundle carries the test-only flag
-        run: node scripts/e2eBuildMark.mjs --present android/app/build/generated/assets
+        run: node scripts/dev/e2eBuildMark.mjs --present android/app/build/generated/assets
 
       # A resource the bundle names (an image, a font) is compiled into the APK's resource table,
       # which packing a new bundle in cannot change, so the key carries the resources too.
@@ -176,7 +176,7 @@ jobs:
           # expo-modules-core). `ios.yml` takes the same cut as
           # `ONLY_ACTIVE_ARCH=YES` and for the same reason.
           #
-          # This is not a loss of compile coverage: `ci.yml`'s `android-build`
+          # This is not a loss of compile coverage: `native.yml`'s `android-build`
           # still assembles every architecture whenever it runs. It is the
           # gate for "the arm64 slice builds"; this job is the gate for "the app
           # runs", and it only ever runs one slice.

@@ -1,4 +1,4 @@
-import React, { type ReactNode } from "react";
+import React, { type ComponentRef, type ReactNode, type Ref } from "react";
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { Pressable } from "@/components/parts/Pressable";
 import { Gradient } from "@/components/parts/Gradient";
@@ -50,6 +50,7 @@ export function SlabKey({
   ivory,
   paired = false,
   testID,
+  ref,
   style,
   children,
 }: {
@@ -75,6 +76,7 @@ export function SlabKey({
   /** In a row with a gold key: its side is as deep as that one's and within its size, so that both end on one line. */
   paired?: boolean;
   testID?: string;
+  ref?: Ref<ComponentRef<typeof View>>;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
@@ -82,6 +84,7 @@ export function SlabKey({
   const hinted = useA11yHint(hint);
   return (
     <Pressable
+      ref={ref}
       testID={testID}
       onPressIn={sink.onPressIn}
       onPressOut={sink.onPressOut}

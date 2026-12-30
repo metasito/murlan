@@ -1,5 +1,5 @@
 /**
- * `npm run store:check`: whether docs/app-store/ is ready to type into App Store Connect. Exit 1 on
+ * `npm run store:check`: whether store/ is ready to type into App Store Connect and Google Play. Exit 1 on
  * anything missing, over a limit or left as a placeholder. `-- --live` also opens every address.
  */
 import { readFileSync } from "node:fs";
@@ -9,11 +9,11 @@ import { kitProblems, urlsOf } from "./kit.ts";
 import { staleTranslations } from "./legal.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const KIT = path.join(ROOT, "docs/app-store");
+const KIT = path.join(ROOT, "store");
 const OPEN_TIMEOUT_MS = 15_000;
 
 const problems = [...kitProblems(KIT), ...staleTranslations(ROOT)];
-for (const file of ["docs/TERMS.md", "docs/app-store/site/it/terms.md", "docs/app-store/site/sq/terms.md"]) {
+for (const file of ["legal/TERMS.md", "website/it/terms.md", "website/sq/terms.md"]) {
   // The notice is a quote at the head of the document, and App Review reads the page it would be published on.
   if (/^> \*\*(Draft|Bozza)/m.test(readFileSync(path.join(ROOT, file), "utf8"))) problems.push(`${file} still calls itself a draft for legal review`);
 }
@@ -32,5 +32,5 @@ if (process.argv.includes("--live")) {
   }));
 }
 for (const problem of problems) console.error(`✗ ${problem}`);
-console.log(problems.length === 0 ? "the App Store kit is complete" : `${problems.length} to fix before submission`);
+console.log(problems.length === 0 ? "the store kit is complete" : `${problems.length} to fix before submission`);
 process.exitCode = problems.length === 0 ? 0 : 1;

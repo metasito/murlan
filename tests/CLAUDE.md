@@ -13,7 +13,7 @@ Loaded when you read anything under `tests/`. When a cited rule is out of view, 
   `tests/ui-rules/`), then the server (`tests/server/`, `tests/integration/`), then a component
   (`tests/native/`), then the browser (`tests/e2e/`), which alone sees layout and costs the most.
 - **Assert what comes out, not how it is written.** Reading source text is the last resort, for a
-  shape no run can show; a lint rule in `eslint.guards.cjs` comes before a scan.
+  shape no run can show; a lint rule in `config/eslint/guards.cjs` comes before a scan.
 - **One case per branch or boundary.** Ten inputs down one path are one test.
 
 ## When a change breaks a test

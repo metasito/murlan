@@ -87,7 +87,7 @@ test("a match keeps every hand whole through a lost link and a page loaded again
           }, { message: "the exchange asks, or the round has begun without one", timeout: 25_000 })
           .toBe(true);
         if (winner >= 0) return;
-        // In the loser's hand, not in any: a Joker given to a winner who has the other looks the same (docs/GAME-RULES.md §10.1).
+        // In the loser's hand, not in any: a Joker given to a winner who has the other looks the same (docs/product/GAME-RULES.md §10.1).
         expect((await names(pages[loser])).filter((name) => name.startsWith("Jolly")), "only a loser with both Jokers has no exchange").toHaveLength(2);
       });
     }

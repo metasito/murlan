@@ -103,7 +103,7 @@ function liveInvites(input: SeatingInput): { invite: SeatInvite; expiresAt: numb
 export function heldSeats(input: SeatingInput): SeatHold[] {
   // A room with no sides has no side to hold you a seat on, and a hold there
   // would only cost a free-for-all lobby a seat for two minutes. The three
-  // cases this exists for are all 2-v-2 (docs/BRIEF.md §3.3).
+  // cases this exists for are all 2-v-2 (docs/product/BRIEF.md §3.3).
   if (teamOfSeat(input.room, 0) === undefined) return [];
 
   const held: SeatHold[] = [];

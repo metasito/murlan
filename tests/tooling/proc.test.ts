@@ -388,8 +388,8 @@ describe("on this platform, for real", () => {
   });
 });
 
-describe("scripts/nodeTest.mjs relays on proc.mjs", { skip: process.platform === "win32" && "no POSIX signals" }, () => {
-  const LAUNCHER = path.join(ROOT, "scripts", "nodeTest.mjs");
+describe("tools/ci/nodeTest.mjs relays on proc.mjs", { skip: process.platform === "win32" && "no POSIX signals" }, () => {
+  const LAUNCHER = path.join(ROOT, "tools", "ci", "nodeTest.mjs");
 
   test("a run that dies by SIGTERM exits non-zero", () => {
     const run = spawnSync(process.execPath, [LAUNCHER, "-e", "process.kill(process.pid, 'SIGTERM')"], { encoding: "utf8" });

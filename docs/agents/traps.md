@@ -39,7 +39,7 @@ one that doesn't needs a device capture (`docs/agents/device-runs.md`).
 
 ## What a green loop does not mean
 
-- **`EXPO_PUBLIC_E2E_FAST=1`** (set by `scripts/e2e-server.mjs`) zeroes every bot delay, so **no
+- **`EXPO_PUBLIC_E2E_FAST=1`** (set by `scripts/dev/e2e-server.mjs`) zeroes every bot delay, so **no
   screenshot is ever taken on a bot's turn** — turn it off to look at turn-handover. Exception:
   `openCaptureState` (`tests/e2e/helpers/offlineSeed.ts`) writes the suspend flag
   (`lib/e2eConfig.ts`) so a seeded capture-state spec holds its turn regardless. The same build
@@ -64,7 +64,7 @@ one that doesn't needs a device capture (`docs/agents/device-runs.md`).
 - **A local Playwright run stops two minutes under the session's Bash ceiling and still reports**
   (`globalTimeout`); narrow with one spec or `-g` rather than raising it. Outside a loop session
   (`LOOP_TURNS` unset) an explicit `E2E_GLOBAL_TIMEOUT_MS` above that ceiling is honoured.
-- **`dev-stack up` starts Docker Desktop and waits for it** (`scripts/dockerEngine.mjs` holds the budget) when the engine is down; never
+- **`dev-stack up` starts Docker Desktop and waits for it** (`scripts/dev/dockerEngine.mjs` holds the budget) when the engine is down; never
   improvise a start. A `docker info` that times out is a starved engine, not a down one: it is
   waited for with a longer probe and never launched again.
 - **A scan that has only ever been green has not been tested, it's been assumed** — rule 6; see
@@ -97,7 +97,7 @@ defect yourself.
 ## Where a forbidden-shape rule goes
 
 A rule that says "this shape of code must not appear here" — a call, an import, a JSX element, a
-literal — is a guard in `eslint.guards.cjs`, never a regex scan in a test and never a loose block in
+literal — is a guard in `config/eslint/guards.cjs`, never a regex scan in a test and never a loose block in
 `eslint.config.js`. A guard is an esquery `selector` over the AST with a `why` naming its owner,
 its `files`, its exemptions as `{ glob, reason }` in `ignores`, a `plant` (or one per kind of file
 it reads) it must report exactly `hits` times and the `spare`s it must not. What a selector cannot

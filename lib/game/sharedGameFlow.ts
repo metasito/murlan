@@ -47,7 +47,7 @@ export function buildExchangeAnnounce(
 }
 
 /**
- * Whether the deal settled this exchange with nothing handed back (docs/GAME-RULES.md § Decisions,
+ * Whether the deal settled this exchange with nothing handed back (docs/product/GAME-RULES.md § Decisions,
  * "What the winner may hand back"). The wire sends a settled phase's `cardFromLoser` for this case
  * alone, so a closed two-way phase is never mistaken for it, whoever is reading.
  */

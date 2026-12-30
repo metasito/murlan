@@ -4,8 +4,8 @@
 // knob has to stay tappable to close it, and a full-screen modal would take
 // the tap away from it along with everything else.
 
-import type { ComponentProps, ReactNode } from "react";
-import { ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
+import { useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from "react";
+import { AccessibilityInfo, Platform, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
 import { Pressable } from "@/components/parts/Pressable";
 import Animated, { type AnimatedStyle } from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -19,13 +19,18 @@ import { Colors, Enamel, Font, FontSize, IconSize, Layer, Radius, Scrim, Spacing
 import { SheetIn } from "@/components/sheetMotion";
 import { Named, SwitchKey, Volume } from "@/components/SettingsParts";
 import { SettingsColumns, useSound } from "@/components/SettingsRows";
-import { SlabKey } from "@/components/parts/Slab";
+import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { TurnClockTrack } from "@/components/TurnClockRow";
 import { useMoreBelow } from "@/components/useMoreBelow";
+import { byTestId, enterFocus } from "@/lib/focus";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
+import { nameStep } from "@/components/nameFit";
 import { useSettings } from "@/context/SettingsContext";
 import { a11yDialog, a11yHidden, a11yTabStop, a11yVeiled, useFocusTrap } from "@/lib/a11y";
+
+/** On the web it comes in the sheet's own download, as only the sheet opens it at a table. */
+export { PlayerSheet } from "@/components/PlayerMenu";
 
 const SHEET_TESTID = "settings-sheet";
 
@@ -37,6 +42,16 @@ const TITLE_LEADING = 1.25;
 /** How much of the row list's own foot fades to nothing, the scroll affordance
  * that stands in for a scrollbar the sheet never shows. */
 const ROWS_FADE_H = 32;
+
+interface Person {
+  id: string;
+  username: string;
+}
+
+export interface SheetPeople {
+  players: readonly Person[];
+  onOpen: (player: Person) => void;
+}
 
 export interface GameSettingsSheetProps {
   /** The rail's own width — the sheet and its veil both start at its outer edge. */
@@ -51,6 +66,8 @@ export interface GameSettingsSheetProps {
   onExit: () => void;
   /** What only this table offers, before what every table does. */
   extra?: ReactNode;
+  /** The other people at the table, to be reported or blocked. */
+  people?: SheetPeople;
   /** The table keeps its own time, so the player sets it. */
   clock?: boolean;
   /** Closed it is on its way out: still drawn, and out of every player's reach. */
@@ -79,6 +96,22 @@ export function SheetSwitch({ scale, icon, ...choice }: Omit<ComponentProps<type
   );
 }
 
+function PersonKey({ username, scale, onPress, ref }: { username: string; scale: number; onPress: () => void; ref?: Ref<ComponentRef<typeof View>> }) {
+  const { t } = useTranslation();
+  const [w, setW] = useState(0);
+  const full = tableFontSize(FontSize.md, scale);
+  return (
+    <SlabKey ref={ref} testID="sheet-person" k={scale} label={t("playerMenu.openA11yLabel", { username })} onPress={onPress} style={[sheetStyles.person, { minHeight: physicalTouchTarget(scale), flexBasis: COLUMN_W * scale }]}>
+      <View style={[sheetStyles.personRow, { gap: Spacing.sm * scale, paddingHorizontal: Spacing.cosy * scale }]}>
+        <View style={sheetStyles.personName} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+          <SlabText size={w > 0 ? nameStep(username, w, full) : full} align="left">{username}</SlabText>
+        </View>
+        <Ionicons name="ellipsis-horizontal-outline" size={tableFontSize(IconSize.m, scale)} color={Enamel.slab.ink} {...a11yHidden()} />
+      </View>
+    </SlabKey>
+  );
+}
+
 /** Above the felt, the seats and the HUD chips; below the exit confirmation, which is a real Modal. */
 const SHEET_Z = Layer.sheet;
 
@@ -91,6 +124,7 @@ export function GameSettingsSheet({
   onClose,
   onExit,
   extra,
+  people,
   clock = false,
   open = true,
   light,
@@ -107,6 +141,14 @@ export function GameSettingsSheet({
   const titleSize = tableFontSize(FontSize.lg, scale);
   const target = physicalTouchTarget(scale);
   const exitSize = tableFontSize(FontSize.md, scale);
+  const list = useRef<ComponentRef<typeof ScrollView>>(null);
+  const firstPerson = useRef<ComponentRef<typeof View>>(null);
+  const others = people?.players.length ?? 0;
+  const showPeople = () => {
+    list.current?.scrollToEnd({ animated: !reduceMotion });
+    if (Platform.OS === "web") enterFocus(byTestId("sheet-person"));
+    else if (firstPerson.current) AccessibilityInfo.sendAccessibilityEvent(firstPerson.current, "focus");
+  };
 
   const rows = (
     <SettingsColumns least={COLUMN_W * scale} gap={Spacing.lg * scale}>
@@ -169,10 +211,18 @@ export function GameSettingsSheet({
           ]}
         >
           <View style={[sheetStyles.sheet, { borderRadius: Radius.lg * scale, padding: Spacing.wide * scale, gap: Spacing.sm * scale }]}>
-            <View style={[sheetStyles.head, { gap: Spacing.lg * scale }]}>
+            <View style={[sheetStyles.head, { gap: Spacing.sm * scale }]}>
               <TableText numberOfLines={1} style={[sheetStyles.title, { fontSize: titleSize, lineHeight: titleSize * TITLE_LEADING }]}>
                 {t("gameSettingsSheet.title")}
               </TableText>
+              {others > 0 && (
+                <SlabKey testID="settings-people" k={scale} label={t("gameSettingsSheet.people")} onPress={showPeople} style={{ minHeight: target }}>
+                  <View style={[sheetStyles.exit, { gap: Spacing.sm * scale, paddingHorizontal: Spacing.wide * scale }]}>
+                    <Ionicons name="flag-outline" size={tableFontSize(IconSize.m, scale)} color={Enamel.slab.ink} {...a11yHidden()} />
+                    <SlabText size={exitSize}>{t("playerMenu.report")}</SlabText>
+                  </View>
+                </SlabKey>
+              )}
               <SlabKey testID="settings-exit" k={scale} label={t("gameSettingsSheet.exit")} onPress={onExit} style={{ minHeight: target }}>
                 <View style={[sheetStyles.exit, { gap: Spacing.sm * scale, paddingHorizontal: Spacing.lg * scale }]}>
                   <Ionicons name="log-out-outline" size={tableFontSize(IconSize.m, scale)} color={Enamel.redOff.ink} {...a11yHidden()} />
@@ -188,6 +238,7 @@ export function GameSettingsSheet({
                 it has to. */}
             <View style={[sheetStyles.group, { marginHorizontal: -SIDE_AIR * scale }]}>
               <ScrollView
+                ref={list}
                 testID="settings-rows"
                 style={sheetStyles.rows}
                 contentContainerStyle={{ paddingHorizontal: SIDE_AIR * scale, paddingBottom: SIDE_AIR * scale }}
@@ -195,6 +246,17 @@ export function GameSettingsSheet({
                 {...scroller}
               >
                 {rows}
+                {people && others > 0 && (
+                  <Named label={t("gameSettingsSheet.people")} k={scale} style={{ marginTop: Spacing.lg * scale }}>
+                    <View style={[sheetStyles.people, { columnGap: Spacing.lg * scale }]}>
+                      {people.players.map((player, i) => (
+                        <PersonKey key={player.id} ref={i === 0 ? firstPerson : undefined} username={player.username} scale={scale} onPress={() => people.onOpen(player)} />
+                      ))}
+                      {/* A third stands in one column, like the two over it. */}
+                      {others > 1 && others % 2 === 1 && <View style={[sheetStyles.person, { flexBasis: COLUMN_W * scale }]} />}
+                    </View>
+                  </Named>
+                )}
               </ScrollView>
               {hasPast && (
                 <Gradient
@@ -230,14 +292,18 @@ const sheetStyles = StyleSheet.create({
   sheetClip: { position: "absolute", top: 0, right: 0, bottom: 0, overflow: "hidden" },
   sheetPos: { position: "absolute", left: 0, pointerEvents: "box-none" },
   sheet: { flexShrink: 1, ...Surface.ground },
-  head: { flexShrink: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { flexShrink: 1, fontFamily: Font.title, color: Colors.text },
+  head: { flexShrink: 0, flexDirection: "row", alignItems: "center" },
+  title: { flexGrow: 1, flexShrink: 1, fontFamily: Font.title, color: Colors.text },
   group: {
     flexShrink: 1,
     minHeight: 0,
     overflow: "hidden",
   },
   rows: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
+  people: { flexDirection: "row", flexWrap: "wrap", rowGap: Spacing.cosy },
+  person: { flexGrow: 1, flexShrink: 1 },
+  personRow: { flex: 1, flexDirection: "row", alignItems: "center" },
+  personName: { flex: 1 },
   rowsFade: { position: "absolute", left: 0, right: 0, bottom: 0, pointerEvents: "none" },
   rowsFadeTop: { top: 0, bottom: undefined },
   exit: { flexDirection: "row", alignItems: "center", justifyContent: "center" },

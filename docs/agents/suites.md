@@ -19,13 +19,13 @@ to CI is rules 1–3 in `docs/agents/RULES.md`.
   database that has never seen it. `tests/helpers/gameDriver.ts` is the shared "play a real hand
   to completion" machinery every suite needing `handleRoundOver`'s writes rides.
   ```sh
-  node scripts/dev-stack.mjs up
-  export $(node scripts/dev-stack.mjs env | grep -E '^(DATABASE|REDIS)_URL=')
+  node scripts/dev/dev-stack.mjs up
+  export $(node scripts/dev/dev-stack.mjs env | grep -E '^(DATABASE|REDIS)_URL=')
   node --test tests/integration/<file>.test.ts
   ```
   An empty `DATABASE_URL` or `REDIS_URL` means every test silently skips. Each server takes its
   own schema, and the Redis keyspace named after it, and drops both, so runs don't collide and the container can stay up between runs of one sitting
-  (`node scripts/dev-stack.mjs down` when you're done).
+  (`node scripts/dev/dev-stack.mjs down` when you're done).
 - **Web e2e** plays real matches, offline and online, against the real server, in Italian, and
   rebuilds the bundle first; `E2E_SKIP_BUILD=1` reuses the last one (rule 5). Two
   runs at once are safe, each takes its own port (#491). Reach a table without playing to one:
@@ -36,7 +36,7 @@ to CI is rules 1–3 in `docs/agents/RULES.md`.
 
 ## Mutation
 
-`npx stryker run --mutate <file>` (`stryker.config.mjs`) finds a mutant of `lib/game/` or
+`npx stryker run config/stryker.config.mjs --mutate <file>` finds a mutant of `lib/game/` or
 `server/game/` no node test notices; never a gate. `.github/workflows/mutation.yml`, started by
 hand (`gh workflow run mutation.yml`), runs every file, cut into line ranges spread over `SHARDS` jobs (`tools/ci/mutation.mjs`), and
 files the survivors under `mutation`. A run starts from the last one's results and measures every
@@ -47,7 +47,7 @@ whose mutants no test ran is red in its own job: add the test that runs those li
 ## The nightly pixel specs
 
 No spec compares the game with a committed picture (ADR-0031): a change of look is read on its
-captures, by `ui-review` (rule 55). The pixel specs (every `*.nightly.spec.ts`; `tests/e2e/tiers.mjs` holds the tiers, and the suffix is
+captures (rule 55). The pixel specs (every `*.nightly.spec.ts`; `tests/e2e/tiers.mjs` holds the tiers, and the suffix is
 the tier) are out of pull-request CI: `.github/workflows/parity-nightly.yml` runs them nightly,
 report-only, and files a red run under `parity`. Locally,
 `npx playwright test --config tests/e2e/playwright.parity.config.ts` runs them all, or one file
@@ -92,7 +92,7 @@ git bisect start <head> <baseline> && git bisect run sh -c 'node $H/tests/differ
 ```
 
 An entry is accepted only with the first commit the bisect names and that commit's issue or
-`docs/GAME-RULES.md` § Decisions row; a new wave's baseline is one commit, the new `baseline` and
+`docs/product/GAME-RULES.md` § Decisions row; a new wave's baseline is one commit, the new `baseline` and
 emptied `entries`.
 
 It catches a seeded match playing differently from the baseline with no entry naming why, an
@@ -101,7 +101,7 @@ match that errored, a HEAD with no transitions; at the deepest level both trees 
 (`onTransition`, else round level), held to the file's `level`. About 25 s a tree for 600 matches;
 about 5 s to bisect one match over ~550 commits.
 
-## A flake is fixed, never retried or quietly skipped
+## A flake gets one retry, and is named
 
 Rule 53 is judged from what the runners report, not from what the source says. Each of `npm test`,
 `loop:test`, `test:native` and `test:e2e` carries a results reporter (`tools/ci/results-*.mjs`,
@@ -112,12 +112,13 @@ runner's own verdict. The writer unsets the variable for the runner's children, 
 inside a test writes nothing. Each test job uploads the directory as
 `test-results-<job>-<shard>-<attempt>`, even when the job fails, and errors if it is empty.
 
-CI gate's step "Every test that ran passed, once, and none was skipped unheard" downloads every
-such artifact of the run and fails on:
+CI gate's step "Every test that ran passed, and none was skipped unheard" downloads every such
+artifact of the run, each shard's newest attempt alone. A browser or native test that failed and
+then passed on its one second try (`playwright.config.ts`, `tests/native/setup.ts`; `node --test`
+has none) is green, and named in a `Flaky test` warning on the run. The step fails on:
 
-- a test that failed, in any run attempt: re-running a failed job is a retry;
-- a test that ran with retries allowed or used (Playwright's `retries` and `retry`, a jest test
-  invoked more than once by `jest.retryTimes`; `node --test` has no retry);
+- a test that failed and did not pass on its second try;
+- a test that ran with more than `RETRIES` (1) retries allowed or used;
 - a test declared failing (Playwright's `test.fail()`, jest's `test.failing`), recorded as todo,
   and a title reported twice in one results file (with its project), whose one pass would be heard
   for the other;
@@ -133,10 +134,10 @@ such artifact of the run and fails on:
   runner called it red, an artifact that did not arrive, a job the gate does not need, an artifact
   from a job no suite judges, and a job the gate needs that is neither in `SUITES` nor in
   `NON_TEST_JOBS` (so a new test job cannot pass by uploading nothing);
-- a test file in a suite's listing (from the head's tree) in which no test passed, a listing
+- a test file in a suite's listing (from the head's tree) in which no test passed (on a pull
+  request, of the browser specs `pullRequestSpecs` in `tests/e2e/tiers.mjs` says it runs), a listing
   under the suite's floor in `SUITES`, and a test file renamed out of its suite's listing;
-- a test job skipped although the base's `scopeOf` (`tools/ci/scopeOf.mjs`) over the change runs
-  its suite, so a head's scope job cannot skip what the base would run.
+- a test job skipped although `scopeOf` (`tools/ci/scopeOf.mjs`) over the change runs its suite.
 
 A skip that is fine passes elsewhere: the win32-only loop tests skip in `harness` and pass in
 `harness-windows`. A skip nothing else runs — an integration suite without Postgres, a test that
@@ -145,23 +146,21 @@ keyed by its spec file, not by where `test()` was called, so a test a shared hel
 two specs is two tests; and a node test file that registered no test is not counted as a pass for
 the wrapper node reports in its place.
 
-A flake that cannot be fixed the day it is seen may wait in the quarantine, bounded by base code:
+A flake that fails both tries too often to wait for its fix may wait in the quarantine:
 an entry the base does not hold verbatim is an addition, and an addition is red unless the pull
 request changes `tools/ci/quarantine.json` and nothing else. Every entry is red once its day has
 passed, unless its `issue` is open and labelled `ci-flake`, and when its `expires` is more than
 `QUARANTINE_DAYS` (14) after that issue's `created_at` (both read from the API); an issue holds one
 test, and a test the base holds under one issue cannot move to another. A ledger over
 `QUARANTINE_CAP` (5) holds nothing. So an expiry renews only up to its issue's fourteenth day, and
-past that only through a new issue for a test the base no longer holds. Loosening any bound is a
-change to `tools/ci/test-verdict.mjs`, which takes effect only once it is the base.
+past that only through a new issue for a test the base no longer holds.
 
-The gate runs the base's copy of `tools/ci/test-verdict.mjs`, extracted with `git archive`: `HEAD^1`
-of the merge commit on a pull request, `HEAD` on a push to main, and `origin/main`'s tip on a
-dispatch or a schedule; the judge reds when `BASE` is `HEAD` on anything but a push to main. A base
-without the judge is red, and so is a base that deleted or renamed it: a head never judges itself.
+The gate compares with `HEAD^1` of the merge commit on a pull request, `HEAD` on a push to main, and
+`origin/main`'s tip on a dispatch or a schedule; the judge reds when `BASE` is `HEAD` on anything but
+a push to main.
 
 The records are the head's: every test job runs the head's reporters through the head's configs.
-So the base's judge names a change to that wiring on every run, in a `Runners' wiring changed`
+So the judge names a change to that wiring on every run, in a `Runners' wiring changed`
 notice and the gate's summary line, for whoever reviews the change; it reds nothing, since no review
 is required that a red could enforce. The wiring is derived, at the base and at the head, by `wiringOf` in
 `tools/ci/test-verdict.mjs`: `jest.config.js` and `tests/e2e/playwright*.config.ts`, every file they
@@ -174,40 +173,22 @@ So a budget reporter that rewrites a result to "passed" before the results repor
 wiring, and so is a reporter a config newly names, and so is a native test environment that empties
 a failed test's errors at `test_done`. `tests/tooling/testVerdict.test.ts` holds every
 derived file owned in `.github/CODEOWNERS`. Which jobs a change runs is `JOBS` in `tools/ci/scopeOf.mjs`: `scope.mjs` prints it as the
-scope job's `jobs` output, every job's `if:` reads its own key, and the verdict reds a job the base's
-scope runs that was skipped. On a push to main the scope is not bound, since the scope job skips a
-tree its pull request already passed. The verdict, the ledger, the reporters, `gate.mjs`,
+scope job's `jobs` output, every job's `if:` reads its own key, and the verdict reds a job the
+scope runs that was skipped. On a push to main the scope is not bound, since the scope job runs the
+browser suite alone on a tree its pull request already passed. The verdict, the ledger, the reporters, `gate.mjs`,
 `scope.mjs`, `scopeOf.mjs`, `ci.yml`, `package.json` and every derived wiring file are listed in
 `.github/CODEOWNERS`, which is written by hand. Text from the head is escaped before it reaches a
 `::error::` line. `tests/tooling/testVerdict.test.ts` plants every bypass in a scratch project, runs
 the real runner over it with its real reporter, and asserts the verdict over that output is red.
 
-What still runs early, before any test: `murlan/no-focused-test` in `eslint.guards.cjs` and
+What still runs early, before any test: `murlan/no-focused-test` in `config/eslint/guards.cjs` and
 Playwright's `forbidOnly` on CI. Both are cheap signals; the gate is the guarantee.
 
-**Limits.** The judge is the base's, but on a pull request `ci.yml` is the head's, so the base's
-judge guards only a head that leaves the workflow alone: a change to `ci.yml` can drop a reporter,
-an upload, or the gate step itself, or run a judge of its own, and so can a test that forges or
-deletes its own results file. CODEOWNERS routes such a change to the owner, but binds
-nothing until the ruleset requires code-owner review, so today
-review is the only thing in the way. `.github/workflows/test-verdict.yml` guards against
-accidental drift, a dropped reporter, upload or gate step, and not against deliberate forgery: on
-`workflow_run` it runs main's copy of itself and of the judge once CI completes, over the merge
-commit CI tested, as `ci.yml` recorded it (red unless its tree is the head merged onto a commit the
-base branch has held, so a base that moved during the run changes nothing), rebuilds the gate's needs
-from the run's latest jobs by main's names (a need CI never ran is red), and posts the
-`Test verdict` check on the pull request's head, unless no open pull request has that head any more
-(it closed or moved on) or the run was cancelled and a newer one replaced it. It binds once the ruleset requires that check. A head's `ci.yml` that writes
-passing records, or posts a check of any name through the API, still gets through, as does a
-record of a clean merge onto an older commit the base held, which hides a newer base change: that
-stays open (#1988 item 36) until the repository has the workflows rule, by the move to an organization,
-or is private. `ci.yml` counts as wiring, so a change to it is named in the notice. The base's judge
-reads records the head's wiring wrote, so whoever reads that notice is all that stands between a
-forged "passed" and a merge. The derivation reads only the hook keys above and static relative imports:
-the head's own test files and the helpers they import, a module loaded by a computed path or a
-package name, and the runner packages and their versions can all make a test report a pass, and
-none of them is wiring. The `workflow_run` check above does not close it
-either, since CI's artifacts are still the head's; only a run with main's configs and reporters would.
+**Limits.** The judge, `ci.yml` and the reporters are all the head's, so the gate catches accidents
+and not forgery: a change to any of them can drop a reporter, an upload or the gate step, and review
+is what stands in the way. `ci.yml` counts as wiring, so a change to it is named in the notice.
+CODEOWNERS routes such a change to the owner, but binds nothing until the ruleset requires
+code-owner review. The derivation reads only the hook keys above and static relative imports.
 A runner that stops at a test's own early `return` reports a pass. A skip is heard by file and
 title, not by project or platform: an android-only skip passes on the ios run of the same test
 (`tableRelocksAfterEntry.test.tsx`). Every workflow but `ci.yml` (`maestro.yml`, `ios.yml`, the

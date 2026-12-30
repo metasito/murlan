@@ -1,4 +1,4 @@
-# Mutates lib/game and server/game (stryker.config.mjs) and files every mutant no node test notices.
+# Mutates lib/game and server/game (config/stryker.config.mjs) and files every mutant no node test notices.
 # A measurement, never a gate: for the same reason as soak.yml's header, it runs on demand only,
 # never on push or pull_request. Survivors never fail the run; a Stryker
 # error does, and so does a range of lines whose mutants no test ran. Each run starts from the last one's
@@ -65,7 +65,7 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.shards.outputs.matrix) }}
-    # Integration tests in EXTRA_TESTS (stryker.config.mjs) skip without a database, which would leave
+    # Integration tests in EXTRA_TESTS (config/stryker.config.mjs) skip without a database, which would leave
     # replays.ts and the table glue unmeasured.
     services:
       postgres:
@@ -117,7 +117,7 @@ jobs:
           echo "MUTATION_HINTS=$RUNNER_TEMP/hints.json" >> "$GITHUB_ENV"
 
       - name: Mutate
-        run: npx stryker run --mutate "$MUTATE" --incremental
+        run: npx stryker run config/stryker.config.mjs --mutate "$MUTATE" --incremental
 
       - name: Fail a shard that tested nothing
         run: node tools/ci/mutation.mjs measured reports/mutation/mutation.json

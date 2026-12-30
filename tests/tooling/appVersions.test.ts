@@ -1,17 +1,18 @@
 // tests/tooling/appVersions.test.ts — the store build counters stay out of app.json, and
-// the store profiles carry no test-only flag.
+// the store profiles carry the server's address and no test-only flag.
 //
 // eas.json sets `appVersionSource: "remote"`, under which Expo ignores
 // `ios.buildNumber` and `android.versionCode` in app config entirely. A value
 // added there is therefore never read, never incremented, and drifts from the
 // counter the stores enforce — while reading, to anyone opening the file, as
 // the authority. `eas build:version:sync` writes exactly that state, so the
-// mistake is one command away. docs/DEPLOY-RUNBOOK.md § Store build numbers.
+// mistake is one command away. docs/operations/DEPLOY-RUNBOOK.md § Store build numbers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { GAME_URL } from "../../scripts/store/siteHome.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -70,6 +71,11 @@ function testOnlyFlags(easJson: Record<string, any>): string[] {
 
 test("no store profile sets a diagnostics or e2e flag", () => {
   assert.deepEqual(testOnlyFlags(config("eas.json")), []);
+});
+
+test("every store build talks to the server the website sends players to", () => {
+  const { build } = config("eas.json");
+  assert.deepEqual(STORE_PROFILES.map((name) => build[name].env?.EXPO_PUBLIC_DOMAIN), STORE_PROFILES.map(() => new URL(GAME_URL).host));
 });
 
 test("a flag planted in a store profile is what that check reports", () => {

@@ -35,7 +35,7 @@ Same-command rows agree within the run-to-run spread. The native commands that r
 
 `used_memory` is what `maxmemory` counts, and both engines grow it by the same 208.5 MiB; Redis
 7.4's `MEMORY USAGE` overstates its own stream. The adapter's room stream received no entry in the
-two-instance soak: every game message is addressed through the inboxes. `docs/DEPLOY-RUNBOOK.md`
+two-instance soak: every game message is addressed through the inboxes. `docs/operations/DEPLOY-RUNBOOK.md`
 § Key-value store memory turns this into `maxmemory` (1 GiB for two instances at the design peak).
 
 ## `active_games` fillfactor 70 against the default (`fillfactor.sh`, Postgres 16.15)

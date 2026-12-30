@@ -230,7 +230,7 @@ describe("resolving the match", () => {
   });
 
   test("a match at any seat count finishes in a sitting", () => {
-    // docs/GAME-RULES.md § Decisions: the ladder exists so a match lands in roughly 8-12
+    // docs/product/GAME-RULES.md § Decisions: the ladder exists so a match lands in roughly 8-12
     // rounds at every count. A flat 21 made a 1-v-1 take ~27.
     for (const playerCount of [2, 3, 4]) {
       const players = ["a", "b", "c", "d"].slice(0, playerCount);
@@ -417,7 +417,7 @@ describe("foldRound", () => {
     });
 
     test("a single round in teams names the vacated winner's partner, not the other team", () => {
-      // docs/GAME-RULES.md §11: the team takes the round, not the seat that
+      // docs/product/GAME-RULES.md §11: the team takes the round, not the seat that
       // emptied its hand — so the pair that took it still wins.
       const result = foldRound(
         { ...ffaMatch, length: "single", gameMode: "teams", finishingOrder: ["p1", "p3", "p0", "p2"] },
@@ -637,7 +637,7 @@ describe("the fold matrix", () => {
         "born bot": { target: 21, over: true, winners: ["bot:1"], isDraw: false },
         "tie at target": { target: 31, over: false, winners: [], isDraw: false },
         "tie at final rung": { target: 51, over: true, winners: ["u0", "u1"], isDraw: true },
-        // docs/GAME-RULES.md § Decisions, "Who may be crowned".
+        // docs/product/GAME-RULES.md § Decisions, "Who may be crowned".
         "frozen row past target": { target: 21, over: false, winners: [], isDraw: false },
         "unlisted row past target": { target: 21, over: false, winners: [], isDraw: false },
       },

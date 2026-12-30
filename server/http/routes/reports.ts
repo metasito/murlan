@@ -120,8 +120,8 @@ export function mountReports(app: Express): void {
         res.status(404).json({ ...payload("USER_NOT_FOUND") });
         return;
       }
-      const report = { reportedUsername: reported.username, reason: req.body.reason, details: req.body.details };
-      const reportId = await recordPlayerReport({ reporterId: userId, reportedId, ...report });
+      const report = { reportedId, reportedUsername: reported.username, reason: req.body.reason, details: req.body.details };
+      const reportId = await recordPlayerReport({ reporterId: userId, ...report });
       logger.info({ reporterId: userId, reportedId, reason: req.body.reason }, "Player reported");
       res.status(201).json({ ok: true });
       void track(

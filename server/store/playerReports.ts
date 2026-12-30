@@ -1,4 +1,4 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, type Database } from "./db.ts";
 import { playerReports, users } from "../../shared/schema.ts";
@@ -32,17 +32,18 @@ export async function recordPlayerReport(report: {
   return row!.id;
 }
 
-/** Whether the same player was reported in the hour before this report. Only earlier ones count, so of two at once the first still tells the owner. */
-export async function followsRecentReport(reportId: string): Promise<boolean> {
-  const { rows } = await db().execute<{ follows: boolean }>(sql`
-    SELECT EXISTS (
-      SELECT FROM ${playerReports} AS mine
-      JOIN ${playerReports} AS earlier ON earlier.reported_id = mine.reported_id
-      WHERE mine.id = ${reportId}
-        AND (earlier.created_at, earlier.id) < (mine.created_at, mine.id)
-        AND earlier.created_at > mine.created_at - interval '1 hour'
-    ) AS follows`);
-  return rows[0]!.follows;
+/** Whether an email about this player went out within the hour. */
+export async function mailedWithinTheHour(reportedId: string): Promise<boolean> {
+  const mailed = await db()
+    .select({ id: playerReports.id })
+    .from(playerReports)
+    .where(and(eq(playerReports.reportedId, reportedId), gt(playerReports.mailedAt, sql`now() - interval '1 hour'`)))
+    .limit(1);
+  return mailed.length > 0;
+}
+
+export async function markReportMailed(reportId: string): Promise<void> {
+  await db().update(playerReports).set({ mailedAt: sql`now()` }).where(eq(playerReports.id, reportId));
 }
 
 /** Newest first, for /admin. */

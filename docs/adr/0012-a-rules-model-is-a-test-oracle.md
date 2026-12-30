@@ -11,12 +11,12 @@ rule the engine and its oracle share stays green (#1818). The owner asked for a 
 that costs CI minutes rather than LLM audits, and settled every question #1818 put with its stated
 default ("make them resdy for agent", 2026-10-21).
 
-A model written from `docs/GAME-RULES.md` is a deliberate second statement of every rule it covers,
+A model written from `docs/product/GAME-RULES.md` is a deliberate second statement of every rule it covers,
 which reads as a breach of `docs/agents/RULES.md` 48, "One decision has one copy."
 
 ## Decision
 
-1. **A test oracle under `tests/model/`, written from `docs/GAME-RULES.md` and compared with the
+1. **A test oracle under `tests/model/`, written from `docs/product/GAME-RULES.md` and compared with the
    engine, is not a second copy in rule 48's sense.** The comparison merges the two: neither copy
    can drift without a property going red, which is what rule 48 exists to guarantee. Nothing
    outside `tests/` may call the model; the engine stays the one copy the game runs on.
@@ -32,7 +32,7 @@ which reads as a breach of `docs/agents/RULES.md` 48, "One decision has one copy
    §12 scoring stays out.
 4. **Where the doc is silent, the model states no rule.** It returns a named silence instead, and
    the property skips that case. Each silence is a question to the owner, answered by a
-   `docs/GAME-RULES.md` § Decisions row that the model then follows. Reading `gameEngine.ts` to fill
+   `docs/product/GAME-RULES.md` § Decisions row that the model then follows. Reading `gameEngine.ts` to fill
    a gap defeats the model.
 5. **Disagreements and silences are listed** in `tests/model/disagreements.json` by seed and case,
    with the § and the issue the owner rules on. A silence the properties meet that is not listed

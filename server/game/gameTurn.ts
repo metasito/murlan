@@ -154,7 +154,7 @@ function runBotTurn(rt: TableRuntime, roomId: string) {
   }
 
   // The takeover plays the round it happened on at minimum legal strength
-  // (docs/GAME-RULES.md § Decisions) — the same "an AFK human should not be played well"
+  // (docs/product/GAME-RULES.md § Decisions) — the same "an AFK human should not be played well"
   // rule the turn timer already applies, kept until `dealRound` clears
   // `weakSeats` at the next deal, by which point the seat is honestly a bot's.
   const auto = autoMoveForSeat(game.gameState, seat, game.weakSeats.has(seat) ? "floor" : "bot");
@@ -247,7 +247,7 @@ export async function vacateSeat(rt: TableRuntime, roomId: string, userId: strin
     // The same write the mid-round tail makes. Nothing above this branch records an abandonment
     // a round there is none of, but `releasedSeats` and `vacatedSeats` were both
     // written, and a seat vacated between rounds is as reclaimable as one vacated
-    // during one (docs/GAME-RULES.md § Decisions).
+    // during one (docs/product/GAME-RULES.md § Decisions).
     void track(rt.writers.persistGameState(roomId, game));
     return;
   }
@@ -263,7 +263,7 @@ export async function vacateSeat(rt: TableRuntime, roomId: string, userId: strin
     if (game.roundsPlayed === 0) {
       // Nothing has been earned yet — no completed round behind this match —
       // so nothing is taken away: voided and rated for nobody, the walkout
-      // included (docs/GAME-RULES.md § Decisions). A conceded round's forced placements
+      // included (docs/product/GAME-RULES.md § Decisions). A conceded round's forced placements
       // are not a genuine finish, so scoring them as the match's own first
       // round would defeat the point of the rule.
       await voidAbandonedMatch(rt, roomId, game);

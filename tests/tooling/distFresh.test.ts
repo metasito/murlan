@@ -69,7 +69,7 @@ test("inlinedEnv keeps only EXPO_PUBLIC_* and sorts them", () => {
 test("the boot path never pays for npx or a cache wipe", async () => {
   const { readFileSync } = await import("node:fs");
   const root = path.resolve(import.meta.dirname, "..", "..");
-  const server = readFileSync(path.join(root, "scripts", "e2e-server.mjs"), "utf8");
+  const server = readFileSync(path.join(root, "scripts", "dev", "e2e-server.mjs"), "utf8");
   assert.ok(!server.includes('"npx"'), "e2e-server spawns npx instead of the installed expo CLI");
   assert.ok(!server.includes('"--clear"'), "e2e-server wipes the Metro cache; metro.config.js keys it on the inlined env");
   const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));

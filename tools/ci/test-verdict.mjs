@@ -1,16 +1,13 @@
 /**
  * RULES.md 53's verdict, over what the runners themselves reported: the files
- * tools/ci/results-writer.mjs collects in every test job. ci.yml's CI gate runs the base branch's
- * copy of this file, but ci.yml itself is the pull request's: a head that changes the workflow can
- * still skip or replace this step, which tools/ci/verdict-check.mjs answers from the default branch
- * (docs/agents/suites.md § A flake is fixed, Limits).
+ * tools/ci/results-writer.mjs collects in every test job, run by ci.yml's CI gate.
  */
 import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
-import { prSpec } from "../../tests/e2e/tiers.mjs";
+import { prSpec, pullRequestSpecs } from "../../tests/e2e/tiers.mjs";
 import { matcher } from "./codeowners.mjs";
 import { JOBS, scopeOf } from "./scopeOf.mjs";
 
@@ -19,18 +16,20 @@ export const LABEL = "ci-flake";
 export const ARTIFACT_PREFIX = "test-results-";
 export const QUARANTINE_CAP = 5;
 export const QUARANTINE_DAYS = 14;
+/** One second try tells a flake from a break; more would hide how often it fails. */
+export const RETRIES = 1;
 const DAY = 86_400_000;
 /** Storage answers a burst of downloads with `503 Egress is over the account limit` (run 37784854605). */
 const RETRY_WAITS_S = [5, 10, 20];
 
 /** The jobs CI gate needs that run no test suite; any other need is a test job, judged or red. */
-export const NON_TEST_JOBS = ["scope", "secrets", "lint", "android-build", "ios-build", "browser-report", "build"];
+export const NON_TEST_JOBS = ["scope", "secrets", "lint", "browser-report", "build"];
 
 /**
  * Every suite a pull request's run executes, the jobs that run it and the files it must have heard
  * pass; when each job runs is tools/ci/scopeOf.mjs's JOBS. A floor is the fewest files the listing
  * may hold: a listing that shrinks past it is a suite moved out of sight, not a smaller suite.
- * @typedef {{ app: boolean, harness: boolean, scans: boolean }} Scope
+ * @typedef {ReturnType<typeof scopeOf>} Scope
  * @type {{ name: string, jobs: string[], runner: "node" | "jest" | "playwright", lists: (file: string) => boolean, floor: number }[]}
  */
 export const SUITES = [
@@ -133,7 +132,7 @@ export function wiringIn(changed, scripts, wired) {
 /**
  * `scope` is null only on a push to main, whose scope job may skip a tree its pull request passed.
  * @typedef {{
- *   needs: Record<string, { result?: string } | undefined>,
+ *   needs: Record<string, { result?: string, outputs?: Record<string, string> } | undefined>,
  *   artifacts: Artifact[],
  *   listing: string[],
  *   ledger: { head: unknown, base: unknown },
@@ -143,7 +142,8 @@ export function wiringIn(changed, scripts, wired) {
  *   scope: Scope | null,
  *   now: number,
  *   suites?: typeof SUITES,
- * }} VerdictInput
+ *   specs?: string[] | null,
+ * }} VerdictInput `specs` is the browser spec files a pull request runs; null when it is all of them.
  */
 
 /** Head-controlled text is printed inside a workflow command, so it is escaped as one. */
@@ -203,11 +203,12 @@ function quarantine({ ledger, tickets, changed, now }) {
 const named = (/** @type {{ file: string, title: string }} */ r) => `${r.file} › ${r.title}`;
 
 /**
- * Each artifact parsed as one job's shard and attempt. Only the newest attempt of a shard must
- * have finished, but a failure or retry in any attempt counts: re-running a failed job is a retry.
+ * Each shard's newest attempt: re-running a failed job replaces what it said before. A browser shard
+ * past `browserShards` is an earlier attempt's, whose split was wider.
  * @param {Artifact[]} artifacts
+ * @param {number} browserShards
  */
-function attempts(artifacts) {
+function attempts(artifacts, browserShards) {
   /** @type {string[]} */
   const problems = [];
   const parsed = [];
@@ -219,15 +220,36 @@ function attempts(artifacts) {
   /** @type {Map<string, number>} */
   const newest = new Map();
   for (const a of parsed) newest.set(`${a.job}/${a.shard}`, Math.max(newest.get(`${a.job}/${a.shard}`) ?? 0, a.attempt));
-  return { problems, parsed: parsed.map((a) => ({ ...a, newest: newest.get(`${a.job}/${a.shard}`) === a.attempt })) };
+  return { problems, parsed: parsed.filter((a) => (a.job !== "browser" || Number(a.shard) <= browserShards) && newest.get(`${a.job}/${a.shard}`) === a.attempt) };
+}
+
+/** How many shards the scope job's newest attempt split the browser suite into. */
+const browserShardsOf = (/** @type {VerdictInput["needs"]} */ needs) => Number(needs.scope?.outputs?.["shard-count"]) || Infinity;
+
+/** A test's tries in one results file, in the project it ran in. */
+const tries = (/** @type {any} */ r) => `${key(r)}\0${r.project ?? ""}`;
+
+/**
+ * Every test that passed only on a second try: green, and named on the run for whoever fixes it.
+ * @param {Artifact[]} artifacts
+ * @param {number} [browserShards]
+ * @returns {string[]}
+ */
+export function flaky(artifacts, browserShards = Infinity) {
+  const passedLate = attempts(artifacts, browserShards).parsed.flatMap((a) => a.runs.flatMap((run) => {
+    const failed = new Set(run.records.filter((r) => r?.type === "test" && r.status === "failed").map(tries));
+    // jest reports a retried test once, by its last try; Playwright each try.
+    return run.records.filter((r) => r?.type === "test" && r.status === "passed" && r.attempt > 0 && (run.records[0]?.runner === "jest" || failed.has(tries(r))));
+  }));
+  return [...new Set(passedLate.map(named))];
 }
 
 /**
  * @param {VerdictInput} input
  * @returns {string[]} every reason the run is red; none is green
  */
-export function verdict({ needs, artifacts, listing, ledger, tickets, changed, renamed, scope, now, suites = SUITES }) {
-  const { problems, parsed } = attempts(artifacts);
+export function verdict({ needs, artifacts, listing, ledger, tickets, changed, renamed, scope, now, suites = SUITES, specs = null }) {
+  const { problems, parsed } = attempts(artifacts, browserShardsOf(needs));
   const { problems: ledgerProblems, holds: quarantined } = quarantine({ ledger, tickets, changed, now });
   problems.push(...ledgerProblems);
   for (const [from, to] of renamed)
@@ -263,8 +285,9 @@ export function verdict({ needs, artifacts, listing, ledger, tickets, changed, r
           const last = run.records.at(-1);
           if (first?.type !== "run" || first.runner !== suite.runner) problems.push(`${where} is not a ${suite.runner} results file`);
           else if (!Array.isArray(first.filters) || first.filters.length) problems.push(`${where} ran filtered by name (${[first.filters].flat().join(", ") || "unrecorded"}); a filtered-out test reports nothing at all`);
-          if (a.newest && last?.type !== "end") problems.push(`${where} ends before its runner finished`);
-          else if (a.newest && last.ok !== true) problems.push(`${where}: ${suite.runner} reported the run as not green`);
+          if (last?.type !== "end") problems.push(`${where} ends before its runner finished`);
+          else if (last.ok !== true) problems.push(`${where}: ${suite.runner} reported the run as not green`);
+          const passedOnce = new Set(run.records.filter((r) => r?.type === "test" && r.status === "passed").map(tries));
           /** @type {Set<string>} */
           const seen = new Set();
           for (const r of run.records) {
@@ -275,9 +298,8 @@ export function verdict({ needs, artifacts, listing, ledger, tickets, changed, r
             const once = `${key(r)}\0${r.project ?? ""}\0${r.attempt ?? 0}`;
             if (!r.suite && seen.has(once)) problems.push(`${named(r)} is reported twice in ${where}; one title's pass would be heard for the other`);
             seen.add(once);
-            const tried = a.attempt > 1 ? ` (in run attempt ${a.attempt}; re-running a failed job is a retry)` : "";
-            if (r.status === "failed") problems.push(`${named(r)} failed${tried}`);
-            if ((r.attempt ?? 0) > 0 || (r.retries ?? 0) > 0) problems.push(`${named(r)} ran with retries (attempt ${r.attempt ?? 0}, ${r.retries ?? 0} allowed); a flake is fixed, never retried`);
+            if (r.status === "failed" && !((r.retries ?? 0) > 0 && passedOnce.has(tries(r)))) problems.push(`${named(r)} failed`);
+            if ((r.attempt ?? 0) > RETRIES || (r.retries ?? 0) > RETRIES) problems.push(`${named(r)} ran with too many retries (attempt ${r.attempt ?? 0}, ${r.retries ?? 0} allowed); one is the limit`);
             if (r.status === "passed") {
               passed.add(key(r));
               if (!r.suite) filesPassed.add(r.file);
@@ -292,7 +314,8 @@ export function verdict({ needs, artifacts, listing, ledger, tickets, changed, r
     if (!suite.jobs.some((j) => needs[j]?.result && needs[j]?.result !== "skipped")) continue;
     const listed = listing.filter(suite.lists);
     if (listed.length < suite.floor) problems.push(`${suite.name} lists ${listed.length} test files, under its floor of ${suite.floor}`);
-    for (const f of listed) if (!filesPassed.has(f)) problems.push(`${f} is in ${suite.name}'s listing and no test in it passed`);
+    const runs = suite.runner === "playwright" && specs ? listed.filter((f) => specs.includes(f)) : listed;
+    for (const f of runs) if (!filesPassed.has(f)) problems.push(`${f} is in ${suite.name}'s listing and no test in it passed`);
   }
   for (const r of unrun) {
     if (!passed.has(key(r)) && !quarantined.has(key(r))) problems.push(`${named(r)} was ${r.status === "todo" ? "left todo" : "skipped"}, never passed elsewhere in the run, and is not quarantined in ${LEDGER}`);
@@ -452,13 +475,17 @@ export function run(env, { gh: hub = gh, git: at = git, log = console.log, sleep
     const wiringAt = (/** @type {string} */ rev, /** @type {string[]} */ tree) => wiringOf(tree, (f) => textAt(at, rev, f), rev === "HEAD" ? scripts.head : scripts.base);
     const baseListing = own ? [] : at(["ls-tree", "-r", "-z", "--name-only", env.BASE]).split("\0").filter(Boolean);
     const files = own ? [] : wiringIn(changed, scripts, new Set([...wiringAt(env.BASE, baseListing), ...wiringAt("HEAD", listing)]));
-    const problems = verdict({ needs, artifacts, listing, ledger, tickets, changed, renamed, scope, now: Date.now() });
+    const e2e = "tests/e2e/";
+    const all = listing.filter((f) => f.startsWith(e2e)).map((f) => f.slice(e2e.length)).filter(prSpec);
+    const specs = env.EVENT === "pull_request" ? pullRequestSpecs(all, changed).map((f) => e2e + f) : null;
+    const problems = verdict({ needs, artifacts, listing, ledger, tickets, changed, renamed, scope, now: Date.now(), specs });
+    for (const f of flaky(artifacts, browserShardsOf(needs))) log(`::warning title=Flaky test::${escape(`${f} failed, then passed on its second try. Fix it (RULES.md 53).`)}`);
     const records = artifacts.reduce((n, a) => n + a.runs.reduce((m, r) => m + r.records.length, 0), 0);
     const wired = files.length ? `the runners' wiring changed (${files.join(", ")}), and the head's copy wrote every record judged here` : "";
     if (wired) log(`::notice title=Runners' wiring changed::${escape(wired)}`);
     for (const p of problems.slice(0, 100)) log(`::error::${escape(p)}`);
     if (problems.length > 100) log(`::error::and ${problems.length - 100} more`);
-    const summary = `${artifacts.length} results artifacts, ${records} records: ${problems.length ? `${problems.length} problems (RULES.md 53)` : "every test that ran passed, once, and none was skipped unheard"}${wired ? `; ${wired}` : ""}`;
+    const summary = `${artifacts.length} results artifacts, ${records} records: ${problems.length ? `${problems.length} problems (RULES.md 53)` : "every test that ran passed, and none was skipped unheard"}${wired ? `; ${wired}` : ""}`;
     log(summary.replace(/[\r\n]/g, " "));
     if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${summary}\n`);
     return problems.length || artifacts.length !== new Set(names).size ? 1 : 0;

@@ -217,9 +217,9 @@ export const roundHistory = pgTable("round_history", {
   /**
    * This row is the seat the player walked out on, scored as an abandonment
    * (`GameResult.abandoned`, lib/achievements.ts) rather than played to its
-   * placement — docs/GAME-RULES.md § Decisions "Abandoning a round". Defaulted rather than
+   * placement — docs/product/GAME-RULES.md § Decisions "Abandoning a round". Defaulted rather than
    * nullable: `false` says not-abandoned outright instead of leaving it to a reader's `?? false`.
-   * The matchmaking cooldown (docs/DISCONNECT-POLICY.md §6.12) counts
+   * The matchmaking cooldown (docs/product/DISCONNECT-POLICY.md §6.12) counts
    * these directly rather than needing a table of its own.
    */
   abandoned: boolean("abandoned").notNull().default(false),
@@ -338,6 +338,8 @@ export const playerReports = pgTable("player_reports", {
   reason: text("reason").$type<PlayerReportReason>().notNull(),
   details: text("details"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+  // When the administrators' email about it went out; null when none did.
+  mailedAt: timestamp("mailed_at"),
 }, (t) => [
   index("player_reports_created_idx").on(t.createdAt),
   index("player_reports_reporter_id_idx").on(t.reporterId),

@@ -57,7 +57,7 @@ Android it answers "unknown".
   notification, Google's list of `installId`s). We receive neither: matching one to an account would
   mean keeping an identifier for children, and an account under 13 cannot be used on that device.
 - **Accounts made before the signal.** One used by a child is signed out, not deleted, because the
-  server is not told. A parent writes to us, as `docs/PRIVACY.md` says.
+  server is not told. A parent writes to us, as `legal/PRIVACY.md` says.
 - **13 to 17.** Treated as an adult is: no chat, purchase, advertising or shared location exists to limit.
 - **`VERIFICATION_REQUIRED`** (Google, age not verified yet) changes nothing; Google asks the player
   itself in the Play Store.

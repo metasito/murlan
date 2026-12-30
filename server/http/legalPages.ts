@@ -1,4 +1,4 @@
-// The privacy policy and the terms, each served from its one copy under docs/ as a branded page, and the
+// The privacy policy and the terms, each served from its one copy under legal/ as a branded page, and the
 // generated open-source notices beside them.
 // A sibling `PRIVACY.it.md` / `PRIVACY.sq.md` is served to a reader of that language; until there is one, the
 // page's head is in theirs round the text there is. The app names its language (`?lang=`); a browser, its own.

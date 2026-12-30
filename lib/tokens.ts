@@ -203,7 +203,7 @@ export const TableLook = {
   out: { tint: '#24262C', of: 0.38, waits: 0.26 },
   /** Over the hand while there is nothing to do with it. */
   unlit: 'rgba(0,0,0,0.08)',
-  /** What the turn's light is made of, over the cloth's own (scripts/bake-table-light.mjs). */
+  /** What the turn's light is made of, over the cloth's own (scripts/art/bake-table-light.mjs). */
   lamp: '#FFF1D6',
 } as const;
 
@@ -755,7 +755,7 @@ export const Reconnect = {
   back: 1300,
   /**
    * Still down this long, the table gives up and offers Riprova. A socket.io drop is noticed up to
-   * a ping timeout late, and the server holds the seat for 60 s (docs/DISCONNECT-POLICY.md), so a
+   * a ping timeout late, and the server holds the seat for 60 s (docs/product/DISCONNECT-POLICY.md), so a
    * longer wait leaves Riprova only a seat already taken over.
    */
   giveUp: 15_000,

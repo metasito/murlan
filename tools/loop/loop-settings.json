@@ -21,7 +21,7 @@
     ],
     "soft_deny": [
       "$defaults",
-      "Bash(node scripts/reset-db.mjs:*) in this repo — it wipes the database once given --yes (and ALLOW_DESTRUCTIVE=1); no npm script wraps it, so require explicit confirmation each time"
+      "Bash(node scripts/database/reset-db.mjs:*) in this repo — it wipes the database once given --yes (and ALLOW_DESTRUCTIVE=1); no npm script wraps it, so require explicit confirmation each time"
     ]
   },
   "hooks": {

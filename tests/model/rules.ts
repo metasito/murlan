@@ -1,4 +1,4 @@
-/** Where docs/GAME-RULES.md states no rule; each id is an entry in tests/model/disagreements.json. */
+/** Where docs/product/GAME-RULES.md states no rule; each id is an entry in tests/model/disagreements.json. */
 export type SilenceId = never;
 export interface Silent {
   silent: SilenceId;
@@ -13,19 +13,19 @@ export interface ModelCard {
   rank: Rank;
 }
 
-/** docs/GAME-RULES.md § Decisions "Suit tiebreaks": its two exceptions' order, ♣ < ♦ < ♥ < ♠. */
+/** docs/product/GAME-RULES.md § Decisions "Suit tiebreaks": its two exceptions' order, ♣ < ♦ < ♥ < ♠. */
 const SUIT_ORDER: Suit[] = ["clubs", "diamonds", "hearts", "spades"];
 const STRENGTH_ORDER: Rank[] = ["3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A", "2", "joker_bw", "joker_colored"];
 const ORDINARY: Rank[] = STRENGTH_ORDER.slice(0, 13);
 const isJoker = (card: ModelCard) => card.suit === null;
 
-/** docs/GAME-RULES.md §1. */
+/** docs/product/GAME-RULES.md §1. */
 export function deck(): ModelCard[] {
   const ordinary = SUIT_ORDER.flatMap((suit) => ORDINARY.map((rank) => ({ id: `${rank}_${suit}`, suit, rank })));
   return [...ordinary, { id: "joker_bw", suit: null, rank: "joker_bw" }, { id: "joker_colored", suit: null, rank: "joker_colored" }];
 }
 
-/** docs/GAME-RULES.md §2. */
+/** docs/product/GAME-RULES.md §2. */
 export const strength = (card: ModelCard): number => STRENGTH_ORDER.indexOf(card.rank);
 
 export type Kind = "single" | "pair" | "triple" | "bomb" | "straight" | "royal";
@@ -35,14 +35,14 @@ export interface Combo {
   strength: number | Silent;
 }
 
-/** docs/GAME-RULES.md §6 and § Decisions "13-card straight": the 2 is low only, the Ace either end unless the 2 sits above it. */
+/** docs/product/GAME-RULES.md §6 and § Decisions "13-card straight": the 2 is low only, the Ace either end unless the 2 sits above it. */
 function sequencePositions(rank: Rank, withTwo: boolean): number[] {
   if (rank === "A") return withTwo ? [1] : [1, 14];
   if (rank === "2") return [2];
   return [ORDINARY.indexOf(rank) + 3];
 }
 
-/** docs/GAME-RULES.md §6 and § Decisions "Straight length": every reading's top card. */
+/** docs/product/GAME-RULES.md §6 and § Decisions "Straight length": every reading's top card. */
 function straightTops(cards: ModelCard[]): number[] {
   if (cards.length < 5 || cards.length > 13 || cards.some(isJoker)) return [];
   if (new Set(cards.map((c) => c.rank)).size !== cards.length) return [];
@@ -59,7 +59,7 @@ function straightTops(cards: ModelCard[]): number[] {
   return [...tops];
 }
 
-/** docs/GAME-RULES.md §5–§6: null when the cards are no combination. */
+/** docs/product/GAME-RULES.md §5–§6: null when the cards are no combination. */
 export function classify(cards: ModelCard[]): Combo | null {
   const size = cards.length;
   if (size === 0) return null;
@@ -81,7 +81,7 @@ function higher(candidate: Combo, toBeat: Combo): boolean | Silent {
   return candidate.strength > toBeat.strength;
 }
 
-/** docs/GAME-RULES.md §7 and § Decisions "Royal straight beats any play"; `toBeat` null is a lead. */
+/** docs/product/GAME-RULES.md §7 and § Decisions "Royal straight beats any play"; `toBeat` null is a lead. */
 export function beats(candidate: Combo, toBeat: Combo | null): boolean | Silent {
   if (toBeat === null) return true;
   if (candidate.kind === "royal") return toBeat.kind !== "royal" || (toBeat.size === candidate.size && higher(candidate, toBeat));
@@ -111,7 +111,7 @@ function distinctRankRuns(hand: ModelCard[]): ModelCard[][] {
     .flatMap((ranks) => ranks.reduce<ModelCard[][]>((acc, rank) => acc.flatMap((s) => byRank.get(rank)!.map((c) => [...s, c])), [[]]));
 }
 
-/** docs/GAME-RULES.md §4, §5, §7; `silent` holds the sets the doc leaves open against `toBeat`. */
+/** docs/product/GAME-RULES.md §4, §5, §7; `silent` holds the sets the doc leaves open against `toBeat`. */
 export function legalPlays(hand: ModelCard[], toBeat: Combo | null, mustInclude: string | null): { plays: string[][]; silent: string[][] } {
   const plays = new Map<string, string[]>();
   const silenced = new Map<string, string[]>();
@@ -126,7 +126,7 @@ export function legalPlays(hand: ModelCard[], toBeat: Combo | null, mustInclude:
   return { plays: [...plays.values()], silent: [...silenced.values()] };
 }
 
-/** docs/GAME-RULES.md §4 and § Decisions "2-player opening tie": the first round at a table. */
+/** docs/product/GAME-RULES.md §4 and § Decisions "2-player opening tie": the first round at a table. */
 export function opening(hands: ModelCard[][]): { seat: number; cardId: string } {
   const spade3 = hands.findIndex((hand) => hand.some((c) => c.id === "3_spades"));
   if (spade3 >= 0) return { seat: spade3, cardId: "3_spades" };
@@ -136,7 +136,7 @@ export function opening(hands: ModelCard[][]): { seat: number; cardId: string } 
   return { seat: dealt[0].seat, cardId: dealt[0].card.id };
 }
 
-/** docs/GAME-RULES.md §8 and § Decisions "The direction the deal runs": seat `current - 1`, skipping empty hands. */
+/** docs/product/GAME-RULES.md §8 and § Decisions "The direction the deal runs": seat `current - 1`, skipping empty hands. */
 export function nextActive(from: number, hands: ModelCard[][]): number {
   for (let step = 1; step <= hands.length; step++) {
     const seat = (from - step + hands.length * step) % hands.length;
@@ -158,13 +158,13 @@ export interface Round {
 export type Move = { kind: "play"; cardIds: string[] } | { kind: "pass" };
 export type Step = { ok: true; round: Round; closedTrick: boolean } | { ok: false };
 
-/** docs/GAME-RULES.md §4: the first round at a table, opened by `opening`. */
+/** docs/product/GAME-RULES.md §4: the first round at a table, opened by `opening`. */
 export function firstRound(hands: ModelCard[][]): Round {
   const open = opening(hands);
   return { hands, toAct: open.seat, table: null, passes: 0, mustInclude: open.cardId, finishingOrder: [], roundOver: false };
 }
 
-/** docs/GAME-RULES.md §9: a play by the seat to act. */
+/** docs/product/GAME-RULES.md §9: a play by the seat to act. */
 function play(round: Round, cardIds: string[]): Step | Silent {
   const seat = round.toAct;
   const hand = round.hands[seat];
@@ -185,7 +185,7 @@ function play(round: Round, cardIds: string[]): Step | Silent {
   return { ok: true, closedTrick: false, round: { ...base, toAct: nextActive(seat, hands), finishingOrder, roundOver: false } };
 }
 
-/** docs/GAME-RULES.md §9, "all other active players pass consecutively". */
+/** docs/product/GAME-RULES.md §9, "all other active players pass consecutively". */
 function pass(round: Round): Step {
   if (round.table === null) return { ok: false };
   const { by } = round.table;
@@ -196,7 +196,7 @@ function pass(round: Round): Step {
   return { ok: true, closedTrick: true, round: { ...round, passes: 0, table: null, toAct: lead } };
 }
 
-/** docs/GAME-RULES.md §9: a move by the seat to act. */
+/** docs/product/GAME-RULES.md §9: a move by the seat to act. */
 export function step(round: Round, move: Move): Step | Silent {
   if (round.roundOver) return { ok: false };
   return move.kind === "pass" ? pass(round) : play(round, move.cardIds);
@@ -204,14 +204,14 @@ export function step(round: Round, move: Move): Step | Silent {
 
 const GIVEBACK_RANKS: Rank[] = ["3", "4", "5", "6", "7", "8", "9", "10"];
 
-/** docs/GAME-RULES.md §10 and § Decisions "What the winner may hand back"; `hand` already holds `receivedId`, and empty is nothing to give. */
+/** docs/product/GAME-RULES.md §10 and § Decisions "What the winner may hand back"; `hand` already holds `receivedId`, and empty is nothing to give. */
 export function givebackOptions(hand: ModelCard[], receivedId: string): string[] {
   return hand.filter((c) => GIVEBACK_RANKS.includes(c.rank) && c.id !== receivedId).map((c) => c.id).sort();
 }
 
 export type Exchange = { kind: "shown"; leader: "first" } | { kind: "swap"; fromLast: string; leader: "last" };
 
-/** docs/GAME-RULES.md §10, its two-Joker exception and § Decisions "Suit tiebreaks": what the last-place hand owes, and who leads. */
+/** docs/product/GAME-RULES.md §10, its two-Joker exception and § Decisions "Suit tiebreaks": what the last-place hand owes, and who leads. */
 export function exchange(lastHand: ModelCard[]): Exchange {
   if (lastHand.some((c) => c.id === "joker_bw") && lastHand.some((c) => c.id === "joker_colored")) return { kind: "shown", leader: "first" };
   const top = Math.max(...lastHand.map(strength));

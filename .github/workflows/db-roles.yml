@@ -16,17 +16,17 @@ on:
       # the split without touching the script itself.
       - "server/store/migrate.ts"
       - "migrations/**"
-      - "scripts/migrateSchema.ts"
+      - "scripts/database/migrateSchema.ts"
       - "tests/integration/dbRolesPg.test.ts"
       - "tests/server/dbRoles.test.ts"
-      - "docs/DEPLOY-RUNBOOK.md"
+      - "docs/operations/DEPLOY-RUNBOOK.md"
       - ".github/workflows/db-roles.yml"
       - ".github/actions/install/**"
       - ".node-version"
       - "package.json"
       - "package-lock.json"
   push:
-    branches: [main, redesign/murlan-royale]
+    branches: [main]
     paths:
       - "deploy/db-roles.sql"
       - "deploy/runtime.json"
@@ -36,10 +36,10 @@ on:
       # the split without touching the script itself.
       - "server/store/migrate.ts"
       - "migrations/**"
-      - "scripts/migrateSchema.ts"
+      - "scripts/database/migrateSchema.ts"
       - "tests/integration/dbRolesPg.test.ts"
       - "tests/server/dbRoles.test.ts"
-      - "docs/DEPLOY-RUNBOOK.md"
+      - "docs/operations/DEPLOY-RUNBOOK.md"
       - ".github/workflows/db-roles.yml"
       - ".github/actions/install/**"
       - ".node-version"

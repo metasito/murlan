@@ -9,7 +9,7 @@
 //
 // This records; it does not gate. The default suite ignores this file, so
 // `npm run test:e2e` costs nothing and gains no noise from it. Run it with
-// `npm run perf:web`, and see docs/WEB-PERF.md for what the numbers mean and
+// `npm run perf:web`, and see docs/engineering/WEB-PERF.md for what the numbers mean and
 // what to compare them against.
 import { loadavg } from "node:os";
 import path from "node:path";
@@ -33,7 +33,7 @@ import { offlineBotMove } from "../../lib/game/autoMove.ts";
 import { mulberry32, rng } from "../../lib/game/simulate.ts";
 const TABLE = '[data-testid="game-table"]';
 
-/** Calibrated in docs/WEB-PERF.md § The drag floor on SwiftShader. */
+/** Calibrated in docs/engineering/WEB-PERF.md § The drag floor on SwiftShader. */
 const DRAG_FRAMES_FLOOR = 20;
 
 interface FrameReport {
@@ -268,7 +268,7 @@ async function sampleCensus(
 /**
  * `PERF_HIDE=<name>` takes one suspect out of the table with `display: none` in every other
  * `ABLATION_WINDOW_MS` of the round, so the windows with it and without it share the machine's load
- * (docs/WEB-PERF.md § What a round's time is spent on, with the design's untested biases).
+ * (docs/engineering/WEB-PERF.md § What a round's time is spent on, with the design's untested biases).
  */
 const HIDEABLE = {
   fans: '[data-testid="seat-back"]',
@@ -567,7 +567,7 @@ test.describe("web frame performance", () => {
 
     // The only assertions are anti-vacuity ones. A threshold here would be the
     // flaky gate this was explicitly not to become — the numbers above are the
-    // deliverable, compared by hand against docs/WEB-PERF.md.
+    // deliverable, compared by hand against docs/engineering/WEB-PERF.md.
     expect(deal.frames, "no frames were observed, so nothing was measured").toBeGreaterThan(30);
     expect(idle.frames, "no frames were observed on the settled table").toBeGreaterThan(20);
     expect(deal.domNodes, "the table never rendered").toBeGreaterThan(100);

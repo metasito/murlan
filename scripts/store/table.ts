@@ -1,4 +1,5 @@
 // The server behind the store pictures: invented accounts, a season's ranking and one table of friends.
+import { execFileSync } from "node:child_process";
 import net from "node:net";
 import { dealOf, reach, type Step } from "../../lib/situation.ts";
 import { BOT_PERSONALITIES, botSeatNames } from "../../lib/game/botPersonalities.ts";
@@ -49,6 +50,17 @@ export function offlineSaveOf(scene: Scene): string {
 
 const moveOf = (step: Step): Move =>
   "play" in step ? { kind: "play", cardIds: step.play.split(" ") } : "giveback" in step ? { kind: "giveback", cardId: step.giveback } : { kind: "pass" };
+
+/** Names a Postgres and a Redis for `openTable`: the caller's own, or the Docker stack of scripts/dev/dev-stack.mjs. */
+export function databaseEnv(root: string): void {
+  if (process.env.DATABASE_URL && process.env.REDIS_URL) return;
+  const stack = (what: string) => execFileSync(process.execPath, ["scripts/dev/dev-stack.mjs", what], { cwd: root, encoding: "utf8" });
+  stack("up");
+  for (const line of stack("env").split("\n")) {
+    const [, key, value] = /^(?:export )?(DATABASE_URL|REDIS_URL)=["']?([^"'\s]+)/.exec(line) ?? [];
+    if (key) process.env[key] = value;
+  }
+}
 
 export async function openTable() {
   logger.level = "warn";

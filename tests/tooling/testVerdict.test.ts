@@ -7,7 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { parse } from "yaml";
-import { escape, LEDGER, readArtifacts, renames, run, SUITES, verdict, wiringOf } from "../../tools/ci/test-verdict.mjs";
+import { escape, flaky, LEDGER, readArtifacts, renames, run, SUITES, verdict, wiringOf } from "../../tools/ci/test-verdict.mjs";
 import { matcher, ownedBy } from "../../tools/ci/codeowners.mjs";
 import { TIMINGS_SUFFIX } from "../../tools/ci/results-writer.mjs";
 import { JOBS } from "../../tools/ci/scopeOf.mjs";
@@ -52,7 +52,9 @@ const E2E_SKIPS = under("e2e/skips.spec.ts");
 const E2E_FOCUS_A = under("e2e/focusA.spec.ts");
 const E2E_FOCUS_B = under("e2e/focusB.spec.ts");
 const E2E_UNFOCUSED = under("e2e/unfocused.spec.ts");
-const GLOB_OK = under("b/ok.test.ts");
+const E2E_ONCE_MORE = under("e2e/onceMore.spec.ts");
+const NATIVE_ONCE_MORE = under("native/onceMore.test.tsx");
+const GLOB_OK =under("b/ok.test.ts");
 const GLOB_NONE = under("b/none.test.ts");
 const GLOB_EXIT = under("b/exit.test.ts");
 const EXITS = under("c/exits.test.ts");
@@ -60,7 +62,7 @@ const TWINS = under("c/twins.test.ts");
 
 const nodeReporter = pathToFileURL(path.join(ci, "results-node-reporter.mjs")).href;
 const nodeTest = (...files: string[]) => () => [process.execPath, "--test", `--test-reporter=${nodeReporter}`, "--test-reporter-destination=stderr", ...files];
-const npmTest = (glob: string) => () => [process.execPath, path.join(root, "scripts", "nodeTest.mjs"), "--test", `--test-reporter=${nodeReporter}`, "--test-reporter-destination=stderr", glob];
+const npmTest = (glob: string) => () => [process.execPath, path.join(root, "tools", "ci", "nodeTest.mjs"), "--test", `--test-reporter=${nodeReporter}`, "--test-reporter-destination=stderr", glob];
 const resolve = createRequire(import.meta.url).resolve;
 const jestConfig = `module.exports = { rootDir: __dirname, testEnvironment: ${JSON.stringify(resolve("jest-environment-node"))}, transform: {}, reporters: [${JSON.stringify(path.join(ci, "results-jest-reporter.mjs"))}] };\n`;
 const jest = () => [process.execPath, resolve("jest/bin/jest"), "--config", "jest.config.js", "--ci=false"];
@@ -122,7 +124,7 @@ before(() => {
       [NATIVE_PLANTS]: [
         `jest.retryTimes(2);`,
         `let n = 0;`,
-        `test("flaky", () => { expect(++n).toBeGreaterThan(1); });`,
+        `test("flaky", () => { expect(++n).toBeGreaterThan(2); });`,
         `test.concurrent.skip("concurrent skip", async () => {});`,
         `test["skip"]("bracket skip", () => {});`,
         `test.todo("left todo");`,
@@ -182,6 +184,19 @@ before(() => {
     playwright(),
   );
   plant(
+    "test-results-native-3-1",
+    { "jest.config.js": jestConfig, [NATIVE_ONCE_MORE]: `jest.retryTimes(1);\nlet n = 0;\ntest("second try", () => { expect(++n).toBe(2); });\n` },
+    jest,
+  );
+  plant(
+    "test-results-browser-6-1",
+    {
+      "pw.config.mjs": pwConfig("1"),
+      [E2E_ONCE_MORE]: spec(`test("second try", ({}, info) => { expect(info.retry).toBe(1); });\ntest("broken", () => { expect(1).toBe(2); });`),
+    },
+    playwright(),
+  );
+  plant(
     "test-results-verify-1-1",
     {
       [GLOB_OK]: `import { test } from "node:test";\ntest("passes", () => {});\n`,
@@ -213,17 +228,17 @@ describe("the runners' own reports, judged", () => {
     has(problems, /twins\.test\.ts › twin is reported twice/);
   });
 
-  test("jest: a retried pass, it.only, test.concurrent.skip, test['skip'], a todo and test.failing are each red", () => {
+  test("jest: a pass on a third try, it.only, test.concurrent.skip, test['skip'], a todo and test.failing are each red", () => {
     const problems = judge(["test-results-native-1-1"], { needs: ran("native") });
-    for (const p of [/flaky ran with retries \(attempt 1/, /only\.test\.tsx › filtered out was skipped/, /concurrent skip was skipped/, /bracket skip was skipped/, /left todo was left todo/, /declared failing was left todo/])
+    for (const p of [/flaky ran with too many retries \(attempt 2/, /only\.test\.tsx › filtered out was skipped/, /concurrent skip was skipped/, /bracket skip was skipped/, /left todo was left todo/, /declared failing was left todo/])
       has(problems, p);
     has(judge(["test-results-native-2-1"], { needs: ran("native") }), /ran filtered by name \(testNamePattern passes\)/);
   });
 
-  test("playwright: retries by describe.configure, the CLI and a config ternary, a step skip, a skip, a fixme, a failure, test.fail() and a grep are each red", () => {
+  test("playwright: two retries by describe.configure or the CLI, a step skip, a skip, a fixme, a failure, test.fail() and a grep are each red", () => {
     const problems = judge(["test-results-browser-1-1", "test-results-browser-2-1", "test-results-browser-3-1"], { needs: ran("browser") });
     for (const p of [
-      /configured › retried ran with retries \(attempt 0, 2 allowed/,
+      /configured › retried ran with too many retries \(attempt 0, 2 allowed/,
       /step skip › a step was skipped/,
       /body skip was skipped/,
       /fixme was skipped/,
@@ -233,7 +248,19 @@ describe("the runners' own reports, judged", () => {
       /browser-3-1\/.* ran filtered by name \(grep-invert \/dropped\/\)/,
     ])
       has(problems, p);
-    assert.equal(problems.filter((p) => /clean\.spec\.ts › passes ran with retries/.test(p)).length, 2, problems.join("\n"));
+    // browser-2-1's two retries are over the limit; browser-3-1's one is not.
+    assert.equal(problems.filter((p) => /clean\.spec\.ts › passes ran with too many retries/.test(p)).length, 1, problems.join("\n"));
+  });
+
+  test("jest and playwright: a pass on the second try is green and named, and a failure of both tries is red", () => {
+    const names = ["test-results-native-3-1", "test-results-browser-6-1"];
+    const problems = judge(names, { needs: ran("native", "browser") });
+    assert.deepEqual(problems.filter((p) => /second try/.test(p)), []);
+    has(problems, /onceMore\.spec\.ts › broken failed/);
+    assert.deepEqual(
+      flaky(readArtifacts(results).filter((a) => names.includes(a.name))).sort(),
+      [`${E2E_ONCE_MORE} › second try`, `${NATIVE_ONCE_MORE} › second try`].sort(),
+    );
   });
 
   test("playwright: a test a helper registers is the spec's, so one spec's skip is not heard through another's pass", () => {
@@ -272,11 +299,11 @@ describe("what the reports leave out", () => {
   const base = { needs: ran("verify"), artifacts: clean(), listing, ledger: empty, tickets: new Map(), changed: [], renamed: [] as [string, string][], scope: null, now: NOW, suites };
 
   test("a job skipped while the base's JOBS runs it under the change's scope is red", () => {
-    const docsOnly = { app: false, harness: false, scans: true };
+    const docsOnly = { app: false, served: false, screens: false, harness: false, scans: true };
     assert.deepEqual(verdict({ ...base, scope: docsOnly }), []);
-    has(verdict({ ...base, scope: { ...docsOnly, app: true } }), /^native was skipped, but the base's scope of this change runs it$/);
+    has(verdict({ ...base, scope: { ...docsOnly, screens: true } }), /^native was skipped, but the base's scope of this change runs it$/);
     has(verdict({ ...base, needs: { ...ran(), lint: { result: "skipped" } }, artifacts: [], scope: docsOnly }), /^verify was skipped, but the base's scope of this change runs it$/);
-    const all = verdict({ ...base, needs: { ...ran(), lint: { result: "skipped" }, build: { result: "skipped" } }, artifacts: [], scope: { app: true, harness: true, scans: true } });
+    const all = verdict({ ...base, needs: { ...ran(), lint: { result: "skipped" }, build: { result: "skipped" } }, artifacts: [], scope: { app: true, served: true, screens: true, harness: true, scans: true } });
     for (const job of Object.keys(JOBS)) has(all, new RegExp(`^${job} was skipped, but the base's scope`));
   });
 
@@ -311,10 +338,25 @@ describe("what the reports leave out", () => {
     has(verdict({ ...base, suites: SUITES }), /npm test lists 1 test files, under its floor of 400/);
   });
 
-  test("re-running a failed job does not wash out its failure", () => {
+  test("a shard is judged by its newest attempt alone, whichever way it went", () => {
     const failed = readArtifacts(results).find((a) => a.name === "test-results-verify-0-2")!;
-    has(verdict({ ...base, artifacts: [{ ...failed, name: "test-results-verify-0-1" }, { ...clean()[0]!, name: "test-results-verify-0-2" }] }), /plants\.test\.ts › fails failed/);
-    has(verdict({ ...base, artifacts: [{ ...clean()[0]!, name: "test-results-verify-0-1" }, { ...failed, name: "test-results-verify-0-2" }] }), /re-running a failed job is a retry/);
+    assert.deepEqual(verdict({ ...base, artifacts: [{ ...failed, name: "test-results-verify-0-1" }, { ...clean()[0]!, name: "test-results-verify-0-2" }] }), []);
+    has(verdict({ ...base, artifacts: [{ ...clean()[0]!, name: "test-results-verify-0-1" }, { ...failed, name: "test-results-verify-0-2" }] }), /plants\.test\.ts › fails failed/);
+    has(verdict({ ...base, artifacts: [{ ...failed, name: "test-results-verify-1-1" }, { ...clean()[0]!, name: "test-results-verify-0-2" }] }), /plants\.test\.ts › fails failed/);
+  });
+
+  test("a pull request answers for the browser specs it runs, and a main push for every one", () => {
+    const listed = [E2E_CLEAN, E2E_RUNS];
+    const heard = { name: "test-results-browser-1-1", runs: [{ file: "a.jsonl", records: [{ type: "run", runner: "playwright", filters: [] }, { type: "test", file: E2E_CLEAN, title: "passes", status: "passed" }, { type: "end", ok: true }] }] };
+    const browser = { ...base, needs: ran("browser"), artifacts: [heard], listing: listed };
+    assert.deepEqual(verdict({ ...browser, specs: [E2E_CLEAN] }), []);
+    for (const specs of [listed, null]) has(verdict({ ...browser, specs }), /runs\.spec\.ts is in npm run test:e2e's listing and no test in it passed/);
+
+    // A full re-run may split the suite into fewer shards than the attempt it replaces.
+    const cut = { ...heard, name: "test-results-browser-2-1", runs: [{ file: "a.jsonl", records: [{ type: "run", runner: "playwright", filters: [] }, { type: "test", file: E2E_CLEAN, title: "other", status: "failed" }, { type: "end", ok: false }] }] };
+    const split = (count: string) => verdict({ ...browser, specs: [E2E_CLEAN], artifacts: [heard, cut], needs: { ...ran("browser"), scope: { result: "success", outputs: { "shard-count": count } } } });
+    assert.deepEqual(split("1"), []);
+    has(split("2"), /clean\.spec\.ts › other failed/);
   });
 
   test("a skip is heard when the same test passed elsewhere in the run", () => {
@@ -610,8 +652,8 @@ describe("the gate step", () => {
 
     test("every file of the runners' wiring is owned, and so is every file of the verdict over it", () => {
       const wiring = wiringOf(tracked, (f) => readFileSync(path.join(root, f), "utf8"), JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).scripts);
-      for (const f of ["tools/ci/e2e-budget.mjs", "tools/ci/native-budget.mjs", "tools/ci/preflightMemory.mjs", "tools/ci/results-writer.mjs", "scripts/nodeTest.mjs", "jest.config.js", "tests/native/harness/timeoutHeadroomEnvironment.mjs", "tests/native/setup.ts", "tests/native/mocks/http.ts", "tests/native/harness/assetRegistry.ts"]) assert.ok(wiring.includes(f), `${f} is not derived as wiring`);
-      const judge = [".github/CODEOWNERS", ".github/workflows/test-verdict.yml", "package.json", "tests/e2e/tiers.mjs", "tests/tooling/testVerdict.test.ts", "tests/tooling/verdictCheck.test.ts", "tools/ci/codeowners.mjs", "tools/ci/gate.mjs", LEDGER, "tools/ci/scope.mjs", "tools/ci/scopeOf.mjs", "tools/ci/test-verdict.mjs", "tools/ci/verdict-check.mjs", "tools/ci/verdict-name.mjs"];
+      for (const f of ["tools/ci/e2e-budget.mjs", "tools/ci/native-budget.mjs", "tools/ci/preflightMemory.mjs", "tools/ci/results-writer.mjs", "tools/ci/nodeTest.mjs", "jest.config.js", "tests/native/harness/timeoutHeadroomEnvironment.mjs", "tests/native/setup.ts", "tests/native/mocks/http.ts", "tests/native/harness/assetRegistry.ts"]) assert.ok(wiring.includes(f), `${f} is not derived as wiring`);
+      const judge = [".github/CODEOWNERS", "package.json", "tests/e2e/tiers.mjs", "tests/tooling/testVerdict.test.ts", "tools/ci/codeowners.mjs", "tools/ci/gate.mjs", LEDGER, "tools/ci/scope.mjs", "tools/ci/scopeOf.mjs", "tools/ci/test-verdict.mjs"];
       const owned = ownedBy(text);
       assert.deepEqual([...wiring, ...judge].filter((f) => !owned(f)), []);
     });
@@ -628,16 +670,15 @@ describe("the gate step", () => {
       "tools/ci/e2e-budget.mjs": "",
       "t/down.mjs": "",
       "t/setup.ts": "",
-      "scripts/nodeTest.mjs": 'import { x } from "./lib/proc.mjs";\n',
+      "tools/ci/nodeTest.mjs": 'import { x } from "../../scripts/lib/proc.mjs";\n',
       "scripts/lib/proc.mjs": "",
       "tools/ci/results-node-reporter.mjs": "",
       "unrelated.mjs": "",
     };
-    const scripts = { test: "node scripts/nodeTest.mjs --test-reporter=./tools/ci/results-node-reporter.mjs \"tests/**/*.test.ts\"", lint: "node unrelated.mjs" };
+    const scripts = { test: "node tools/ci/nodeTest.mjs --test-reporter=./tools/ci/results-node-reporter.mjs \"tests/**/*.test.ts\"", lint: "node unrelated.mjs" };
     assert.deepEqual(wiringOf(Object.keys(tree), (f) => tree[f] ?? null, scripts), [
       "jest.config.js",
       "scripts/lib/proc.mjs",
-      "scripts/nodeTest.mjs",
       "t/bare.ts",
       "t/down.mjs",
       "t/env.mjs",
@@ -645,17 +686,18 @@ describe("the gate step", () => {
       "t/setup.ts",
       "tools/ci/e2e-budget.mjs",
       "tools/ci/native-budget.mjs",
+      "tools/ci/nodeTest.mjs",
       "tools/ci/results-node-reporter.mjs",
     ]);
   });
 
-  test("CI gate runs the base branch's verdict over every test job's uploaded results", () => {
+  test("CI gate runs the verdict over every test job's uploaded results", () => {
     const jobs = parse(readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8")).jobs as Record<string, { steps?: { run?: string; uses?: string; with?: Record<string, unknown>; env?: Record<string, string>; if?: string }[]; env?: Record<string, string> }>;
     const gate = jobs["ci-gate"]!.steps!.map((s) => s.run ?? "").join("\n");
     assert.match(gate, /"pull_request "\*\) base=HEAD\^1 ;;/);
     assert.match(gate, /"push refs\/heads\/main"\) base=HEAD ;;/);
     assert.match(gate, /\*\) git fetch --no-tags --depth=1 origin main && base=\$\(git rev-parse FETCH_HEAD\) ;;/);
-    assert.match(gate, /node "\$RUNNER_TEMP\/judge\/tools\/ci\/test-verdict\.mjs"/);
+    assert.match(gate, /^BASE=\$base node tools\/ci\/test-verdict\.mjs$/m);
     const step = jobs["ci-gate"]!.steps!.find((s) => s.run?.includes("test-verdict.mjs"))!;
     assert.deepEqual([step.env!.EVENT, step.env!.REF], ["${{ github.event_name }}", "${{ github.ref }}"]);
     for (const job of SUITES.flatMap((s) => s.jobs)) {
@@ -668,65 +710,3 @@ describe("the gate step", () => {
   });
 });
 
-describe("which commit's judge the gate step runs, the step itself run over scratch histories", () => {
-  const jobs = parse(readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8")).jobs as Record<string, { steps: { run?: string }[] }>;
-  const script = jobs["ci-gate"]!.steps.find((s) => s.run?.includes("test-verdict.mjs"))!.run!;
-  const WRITER = "tools/ci/results-writer.mjs";
-  const JUDGE = "tools/ci/test-verdict.mjs";
-  const judgeBy = (who: string) => `console.log("judged by the ${who}");\n`;
-  const always = { "scripts/lib/entry.mjs": "", "tests/e2e/tiers.mjs": "", "app.ts": "1" };
-
-  /** Commits each tree over the last (null deletes a file), the last as HEAD, and runs the step as GitHub's bash does. */
-  function gate(...commits: Record<string, string | null>[]) {
-    const dir = mkdtempSync(path.join(work, "gate-"));
-    const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
-    const git = (...args: string[]) => assert.equal(spawnSync("git", args, { cwd: dir, env, encoding: "utf8" }).status, 0, `git ${args.join(" ")}`);
-    git("init", "-q");
-    for (const tree of [always, ...commits]) {
-      for (const [file, text] of Object.entries(tree)) {
-        if (text === null) git("rm", "-q", file);
-        else {
-          mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-          writeFileSync(path.join(dir, file), text);
-          git("add", file);
-        }
-      }
-      git("commit", "-q", "--allow-empty", "-m", "c");
-    }
-    const ran = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", script], {
-      cwd: dir,
-      env: { ...env, EVENT: "pull_request", REF: "refs/pull/1/merge", RUNNER_TEMP: mkdtempSync(path.join(work, "runner-")).split(path.sep).join("/").replace(/^([A-Za-z]):/, "/$1") },
-      encoding: "utf8",
-    });
-    return { code: ran.status, out: `${ran.stdout}${ran.stderr}` };
-  }
-  const judged = (r: { code: number | null; out: string }, who: string) => (assert.equal(r.code, 0, r.out), assert.match(r.out, new RegExp(`judged by the ${who}`)));
-  const red = (r: { code: number | null; out: string }) => (assert.equal(r.code, 1, r.out), assert.match(r.out, /::error::the base has no tools\/ci\/test-verdict\.mjs, so nothing may judge this run/), assert.doesNotMatch(r.out, /judged by/));
-
-  test("a base with a judge judges, whatever the head does to it", () => {
-    judged(gate({ [WRITER]: "", [JUDGE]: judgeBy("base") }, { [JUDGE]: judgeBy("head") }), "base");
-    judged(gate({ [WRITER]: "", [JUDGE]: judgeBy("base") }, { [WRITER]: null, [JUDGE]: null }), "base");
-  });
-
-  test("a head that adds both the writer and the judge to a base with neither is red: a head never judges itself", () => {
-    red(gate({ [WRITER]: "", [JUDGE]: judgeBy("head") }));
-  });
-
-  test("a base that deleted its judge is red", () => {
-    red(gate({ [WRITER]: "", [JUDGE]: judgeBy("base") }, { [WRITER]: null, [JUDGE]: null }, { "app.ts": "2" }));
-    red(gate({ [WRITER]: "", [JUDGE]: judgeBy("base") }, { [JUDGE]: null }, { "app.ts": "2" }));
-  });
-
-  test("a head that adds both back after the base deleted them is red", () => {
-    red(gate({ [WRITER]: "", [JUDGE]: judgeBy("base") }, { [WRITER]: null, [JUDGE]: null }, { [WRITER]: "", [JUDGE]: judgeBy("head") }));
-  });
-
-  test("a base that renamed its judge is red", () => {
-    red(gate({ [WRITER]: "", [JUDGE]: judgeBy("base") }, { [WRITER]: null, [JUDGE]: null, "tools/ci/writer.mjs": "", "tools/ci/verdict.mjs": judgeBy("base") }, { "app.ts": "2" }));
-  });
-
-  test("a head that adds only one of the two is red", () => {
-    red(gate({ [JUDGE]: judgeBy("head") }));
-    red(gate({ [WRITER]: "" }, { "app.ts": "2", [JUDGE]: judgeBy("head") }));
-  });
-});

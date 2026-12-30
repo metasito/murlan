@@ -4,7 +4,7 @@
 // so everything that decides how hard it may push lives here where a unit
 // test can refuse it: hard caps, a typed hostname confirmation for anything
 // that is not this machine, and the percentile/gate maths the report stands
-// on. Runbook: docs/BACKEND-HARNESS.md § Load.
+// on. Runbook: docs/operations/BACKEND-HARNESS.md § Load.
 import { isProdHostname } from "./hostGuard.ts";
 
 export interface LoadOptions {

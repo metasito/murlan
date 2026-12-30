@@ -277,7 +277,7 @@ describe("room visibility", { skip: hasDatabase() ? false : skipMessage() }, () 
   }
 
   // Teams, because a hold only exists on a table with teams: `heldSeats`
-  // returns nothing at all for a free-for-all (docs/BRIEF.md §3.3), so the
+  // returns nothing at all for a free-for-all (docs/product/BRIEF.md §3.3), so the
   // same case written free-for-all would pass without a hold ever existing.
   async function teamsRoomHoldingASeat(tag: string) {
     const host = await player(`${tag}_host`);

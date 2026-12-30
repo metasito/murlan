@@ -98,7 +98,7 @@ function playSentence(play: TableA11yLastPlay, strings: TableA11yStrings): strin
 
 /**
  * Assembles the table into one sentence-per-fact description, in the fixed
- * priority order above. The exchange phase (§10 of docs/GAME-RULES.md) replaces
+ * priority order above. The exchange phase (§10 of docs/product/GAME-RULES.md) replaces
  * the turn sentence for whichever of the two players it actually concerns —
  * a bystander mid-exchange just sees the ordinary turn state, since nothing
  * is asked of them.
