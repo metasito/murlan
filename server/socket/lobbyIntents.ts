@@ -31,6 +31,7 @@ export interface LobbyPort {
     | "getRoomPlayers"
     | "getRoomByCode"
     | "getRoomById"
+    | "seatedRoom"
     | "claimRoomSeat"
     | "liveSeatElsewhere"
     | "updateRoomVisibility"
@@ -215,11 +216,11 @@ export async function spectateRoomIntent(
  * code is arriving, which is `room:join`.
  */
 export async function rejoinRoomIntent(port: LobbyPort, { code }: z.infer<typeof RoomJoinSchema>): Promise<Outcome> {
-  const room = await port.store.getRoomByCode(code.toUpperCase());
-  if (!room) return refuse("ROOM_NOT_FOUND");
+  const named = await port.store.getRoomByCode(code.toUpperCase());
+  if (!named) return refuse("ROOM_NOT_FOUND");
 
-  const seated = await port.store.getRoomPlayers(room.id);
-  if (!seated.some((p) => p.userId === port.userId)) return refuse("NOT_IN_ROOM");
+  const room = await port.store.seatedRoom(named.id, port.userId);
+  if (!room) return refuse("NOT_IN_ROOM");
 
   const claim = await port.store.claimRoomSeat(room.id, port.userId, port.seatHoldMs());
   if (!claim.ok && claim.reason !== "already_joined") return refuseClaim(claim);

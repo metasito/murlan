@@ -44,8 +44,8 @@ interface SocketEntry {
   retire: () => void;
 }
 
-/** A websocket that has not opened by now is not going to; socket.io's own 20 s is most of a turn. */
-const OPEN_TIMEOUT_MS = 8_000;
+/** Room for the handshakes of a poor mobile link, which would otherwise never connect; socket.io's own 20 s is most of a turn. */
+const OPEN_TIMEOUT_MS = 12_000;
 
 const socketMap = new Map<string, SocketEntry>();
 

@@ -60,6 +60,7 @@ function fakePort(opts: {
         calls.push(`getRoomByCode ${code}`);
         return room;
       },
+      seatedRoom: async (_id: string, userId: string) => ((opts.seated ?? ["u0", "u1"]).includes(userId) ? room : undefined),
       getRoomById: async (id: string) => {
         calls.push(`getRoomById ${id}`);
         return room;

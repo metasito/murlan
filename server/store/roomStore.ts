@@ -1,5 +1,5 @@
 import { now } from "../http/clock.ts";
-import { eq, and, asc, gt, inArray, ne, or, isNotNull, sql } from "drizzle-orm";
+import { eq, and, asc, desc, gt, inArray, ne, or, isNotNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, transaction, type Database, type Tx } from "./db.ts";
 import { users, rooms, roomPlayers, gameInvites, activeGames, activeGameSettled } from "../../shared/schema.ts";
@@ -366,6 +366,18 @@ export const roomStore = {
     return held ? { roomId: held.roomId, code: held.code, live: held.live } : null;
   },
 
+  /** The room holding the seat a player names by `roomId`: that one, or the one a merge has moved them to since. */
+  async seatedRoom(roomId: string, userId: string): Promise<Room | undefined> {
+    const [seat] = await db()
+      .select({ room: rooms })
+      .from(roomPlayers)
+      .innerJoin(rooms, eq(rooms.id, roomPlayers.roomId))
+      .where(and(eq(roomPlayers.userId, userId), or(eq(roomPlayers.roomId, roomId), eq(roomPlayers.movedFrom, roomId))))
+      .orderBy(desc(eq(roomPlayers.roomId, roomId)))
+      .limit(1);
+    return seat?.room;
+  },
+
   /**
    * Records the seat a player is about to take back from the bot that has it, on a claim's terms:
    * a live seat elsewhere refuses it, a waiting one is given up.
@@ -472,7 +484,7 @@ export const roomStore = {
       });
       if (seatIndex === null) return { ok: false, reason: "held" };
 
-      await tx.insert(roomPlayers).values({ roomId, userId, seatIndex });
+      await tx.insert(roomPlayers).values({ roomId, userId, seatIndex, movedFrom: from });
       const [marked] = !matchmaking && !room.joinedByCode
         ? await tx.update(rooms).set({ joinedByCode: true }).where(eq(rooms.id, roomId)).returning()
         : [room];

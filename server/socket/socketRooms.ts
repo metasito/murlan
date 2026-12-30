@@ -9,7 +9,7 @@ import type { TableRuntime } from "../game/tableRuntime.ts";
 import { logger } from "../shared/logger.ts";
 import { track } from "../shared/inFlight.ts";
 import { roomStore } from "../store/roomStore.ts";
-import { onEvent } from "./socketSafety.ts";
+import { inTurn, onEvent } from "./socketSafety.ts";
 import { isShuttingDown, socketRoomMap, spectatorRoomMap } from "../game/gameRoom.ts";
 import { clearLobbyGrace, quickMatchMergeMs, seatHoldMs } from "../game/gameTimers.ts";
 import { OK, type Outcome } from "../shared/refusal.ts";
@@ -22,7 +22,7 @@ import {
   announceReleasedElsewhere,
   announceRoomChanged,
 } from "./socketTable.ts";
-import { seatSocket, stopSpectating, takeSeatBack, unseatSocket } from "./seating.ts";
+import { seatSocket, socketsSeatedHere, stopSpectating, takeSeatBack, unseatSocket } from "./seating.ts";
 import { REJOIN_LIMIT } from "../../shared/rejoin.ts";
 import {
   type LobbyPort,
@@ -75,10 +75,9 @@ function lobbyPort({ rt, socket, userId }: HandlerContext): LobbyPort {
 export async function mergeQuickMatches(rt: TableRuntime): Promise<void> {
   if (isShuttingDown() || socketRoomMap.size === 0) return;
   for (const room of await roomStore.roomsToMerge(seatHoldMs())) {
-    for (const [socketId, roomId] of [...socketRoomMap]) {
-      const socket = roomId === room.id ? rt.transport.sockets.sockets.get(socketId) : undefined;
-      if (!socket) continue;
-      await joinEarlierQuickMatch(lobbyPort({ rt, socket, userId: socket.data.userId as string }), room);
+    for (const socket of socketsSeatedHere(rt, room.id)) {
+      await inTurn(socket, () => joinEarlierQuickMatch(lobbyPort({ rt, socket, userId: socket.data.userId as string }), room))
+        .catch((err: unknown) => logger.warn({ err, roomId: room.id }, "Could not move a player to an earlier quick match"));
     }
   }
 }
@@ -95,7 +94,7 @@ export function startMergingQuickMatches(rt: TableRuntime): () => void {
         .finally(() => { running = false; })
     );
   }, quickMatchMergeMs());
-  timer.unref();
+  (timer as unknown as { unref?: () => void }).unref?.();
   return () => clearInterval(timer);
 }
 
@@ -152,11 +151,10 @@ export function registerRoomHandlers({ rt, socket, userId }: HandlerContext) {
       RoomLeaveSchema,
       async ({ roomId }) => {
         const here = socketRoomMap.get(socket.id);
-        const leavingRoomId = roomId ?? here;
+        // A named room is the client's word: only a seat this account holds is released.
+        const leavingRoomId = roomId && roomId !== here ? (await roomStore.seatedRoom(roomId, userId))?.id : here;
         if (!leavingRoomId) return OK;
         if (leavingRoomId === here) unseatSocket(socket.id);
-        // A named room is the client's word: only a seat this account holds is released.
-        else if (!(await roomStore.getRoomPlayers(leavingRoomId)).some((p) => p.userId === userId)) return OK;
 
         await handleSeatRelease(rt, leavingRoomId, userId, { socket, source: "leave" });
         return OK;

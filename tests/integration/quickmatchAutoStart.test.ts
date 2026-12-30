@@ -102,6 +102,23 @@ describe("a matchmade table deals itself", { skip: hasDatabase() ? false : skipM
     assert.equal((await roomStore.getRoomById(newer.roomId))?.status, "finished", "the room left behind still waits for players");
   });
 
+  test("a leave or a rejoin that still names the room left behind reaches the seat it moved to", async () => {
+    const [first, last] = [await player("stale_a"), await player("stale_b")];
+    const want = { gameMode: "free_for_all", maxPlayers: 3 } as const;
+    const older = await roomStore.openQuickMatch(first.user.id, want, new Set());
+    assert.ok(older.ok);
+    const newer = await roomStore.openQuickMatch(last.user.id, want, new Set([older.room.id]));
+    assert.ok(newer.ok);
+    assert.ok((await roomStore.claimRoomSeat(older.room.id, last.user.id, 0, { matchmaking: true, from: newer.room.id })).ok);
+
+    const back = waitForWhere(last.socket, "room:state", (state) => state.roomId === older.room.id);
+    assert.deepEqual(await intent(last.socket, "room:rejoin", { code: newer.room.code }), { ok: true });
+    await back;
+    await intent(last.socket, "room:leave", { roomId: newer.room.id });
+    assert.deepEqual((await roomStore.getRoomPlayers(older.room.id)).map((p) => p.userId), [first.user.id]);
+    await roomStore.releaseSeat(older.room.id, first.user.id);
+  });
+
   test("but not when one player has blocked the other", async () => {
     const { leaver, last, older, first } = await twoLoneRooms("lone_blocked");
     await friendStore.block(first.user.id, last.user.id);

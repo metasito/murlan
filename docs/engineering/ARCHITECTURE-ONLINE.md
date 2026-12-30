@@ -133,7 +133,7 @@ A room is opened only when none is waiting: openings of one mode and size take t
 lock (`openQuickMatch`, `server/store/roomStore.ts`), so players pressing together meet in one room.
 Two quick matches can still both be short of players, when one was full as the other opened. Every
 few seconds each instance moves its own players from the later into the earlier by the claim an
-arrival makes (`mergeQuickMatches`, `server/socket/socketRooms.ts`), and they are told by the
+arrival makes (`mergeQuickMatches`, `server/socket/socketRooms.ts`; `room_players.moved_from` keeps the room left, which a device not told yet still names), and they are told by the
 `room:state` of the room they are now in. Not moved: friends who met there by a code, a player who has
 just invited somebody, and anybody blocked by a player in the other room.
 
@@ -166,7 +166,7 @@ pill names the format alone.
   code is kept beside the seat's handles (`lib/tableHandles.ts`), so a page loaded again watches it again,
   without a word if the match is gone. A match is watched from its deal to its end, between rounds
   included: a watcher arriving is shown the table as a returning player is (`showTable`,
-  `server/socket/socketTable.ts`), without the room, a hand or a vote. At most eight watch a table at once (`SPECTATORS_FULL`).
+  `server/socket/socketTable.ts`), without the room or a hand, and has no vote in what is put to one. At most eight watch a table at once (`SPECTATORS_FULL`).
 - If the grace period expires, `vacateSeat()` runs: the seat's player row is removed, the
   seat's `type` flips to `"bot"` so the engine's own bot plays it, and the room is told via
   `game:seat_bot_takeover` — **not** `game:player_left`, which is reserved for genuine

@@ -1,5 +1,5 @@
 {
-  "id": "2d2cfe95-5d94-4327-86d3-d23a48d49d15",
+  "id": "f8a0ef6c-366f-4f5d-a26c-ad919b8e117c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1028,6 +1028,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "moved_from": {
+          "name": "moved_from",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
