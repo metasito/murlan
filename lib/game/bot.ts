@@ -124,9 +124,13 @@ function keepingBombs(plays: Combination[], hand: Card[], spare: Card[], isNewTr
 /** What one more play to empty the hand costs, in steps of card strength. */
 const TURN_COST = 8;
 
-/** The answer that leaves the hand closest to empty, a lower card breaking near ties. */
-function cheapestForTheHand(plays: Combination[], hand: Card[]): Combination {
-  const cost = (play: Combination) => TURN_COST * turnsLeft(without(hand, play)) + play.strength;
+/** What a lead gains, in the same steps, for each card it sheds. */
+const LEAD_CARD_WORTH = 4;
+
+/** The play that leaves the hand closest to empty, a lower card breaking near ties; a lead also counts what it sheds. */
+function cheapestForTheHand(plays: Combination[], hand: Card[], isNewTrick = false): Combination {
+  const cost = (play: Combination) =>
+    TURN_COST * turnsLeft(without(hand, play)) + play.strength - (isNewTrick ? LEAD_CARD_WORTH * play.cards.length : 0);
   return plays.map((play) => ({ play, cost: cost(play) })).reduce((a, b) => (b.cost < a.cost ? b : a)).play;
 }
 
@@ -136,12 +140,8 @@ export const EARLY_ROUND_HAND_SHARE = 0.75;
 /** The hard tier lets a trick go rather than bomb it while every opponent holds more cards than this. */
 export const BOMB_HELD_ABOVE = 6;
 
-function scorePlayForDump(play: Combination): number {
-  const cardCount = play.cards.length;
-  const hasHighCards = play.cards.some((c) => c.rank === "2" || c.isJoker);
-  const avgStrength = play.strength / Math.max(cardCount, 1);
-  return cardCount * 3 - avgStrength * 0.3 - (hasHighCards ? 5 : 0);
-}
+/** The hard tier keeps its straights whole while every opponent holds more cards than this. */
+const SPLIT_HELD_ABOVE = 4;
 
 /** Plain bombs by rank, then royal straights by strength: a royal outranks every bomb. */
 function byBombRank(a: Combination, b: Combination): number {
@@ -201,7 +201,7 @@ export function applyPersonality(
   if (result && rng() < traits.unpredictability) {
     const self = result;
     const alts = plays.filter(
-      (p) => p !== self && p.type === self.type && p.cards.length === self.cards.length
+      (p) => p !== self && p.type === self.type && p.cards.length === self.cards.length && (isPremiumPlay(self) || !isPremiumPlay(p))
     );
     if (alts.length > 0) {
       result = alts[Math.min(alts.length - 1, Math.floor(rng() * alts.length))];
@@ -370,7 +370,8 @@ export function botChoosePlay(view: BotView, rng: () => number = Math.random): C
   const personality = getBotPersonality(view.personality);
   const diff = personality.difficulty;
   const myCards = hand.length;
-  const minOpponent = Math.min(...view.opponentHandCounts);
+  // A seat that is out holds none and threatens nothing.
+  const minOpponent = Math.min(...view.opponentHandCounts.filter((n) => n > 0));
 
   if (!isNewTrick && minOpponent >= EARLY_ROUND_HAND_SHARE * view.dealtHandSize && plays.every((p) => p.type === "royal_straight")) {
     return null;
@@ -422,84 +423,56 @@ export function botChoosePlay(view: BotView, rng: () => number = Math.random): C
   const withPersonality = (choice: Combination | null) =>
     applyPersonality(choice, leadPlays, isNewTrick, personality, rng);
 
-  if (diff === "easy") {
-    return withPersonality([...leadPlays].sort(byBombRank)[0]);
-  }
-
-  // An opponent on one card can answer a single and nothing else, and wins the moment it does. Above
-  // the certain lead, which spends a top single while a set would have been as safe.
-  const lastCardDuel = diff === "hard" && view.opponentHandCounts.length === 1 && minOpponent === 1;
-  if (lastCardDuel && isNewTrick) {
+  // An opponent on one card can answer a single and nothing else, and wins the moment it does: lead a
+  // set, else the highest single, and answer a single with the highest.
+  const lastCard = minOpponent === 1;
+  const highest = (of: Combination[]) => of.reduce((a, b) => (b.strength > a.strength ? b : a));
+  if (lastCard && isNewTrick) {
     const sets = leadPlays.filter((p) => p.cards.length > 1);
-    if (sets.length > 0) return sets.sort((a, b) => Number(isBombOrRoyal(a)) - Number(isBombOrRoyal(b)) || byLength(a, b))[0];
-    return leadPlays.sort((a, b) => b.strength - a.strength)[0];
+    if (sets.length > 0) return sets.sort((a, b) => Number(isBombOrRoyal(a)) - Number(isBombOrRoyal(b)) || Number(isPremiumPlay(a)) - Number(isPremiumPlay(b)) || (isBombOrRoyal(a) ? byBombRank(a, b) : byLength(a, b)))[0];
+    return highest(leadPlays);
   }
 
-  // A lead nothing left can answer takes the trick for free, so holding it back
-  // wins nothing and costs the lead. Cheapest such card first — the point is to
-  // take the trick, not to spend the best card doing it. Above the knobs
-  // deliberately: aggression and unpredictability exist to colour a judgement
-  // call, and this is as close to a counted one as the tally gets.
-  if (isNewTrick) {
-    const certain = leadPlays.filter(takesTheTrick);
-    if (certain.length > 0) {
-      return certain.sort(byBombRank)[0];
-    }
+  // Cards nothing left can answer are kept until they carry the hand out: each one led takes the
+  // trick, so once all the plays left but one are such cards, they go first and that one goes last.
+  if (isNewTrick && diff !== "easy") {
+    // One that a straight needs is no play of its own.
+    const certain = leadPlays.filter((p) => takesTheTrick(p) && turnsLeft(without(hand, p)) < turnsLeft(hand));
+    if (certain.length > 0 && turnsLeft(hand) - certain.length <= 1) return certain.sort(byBombRank)[0];
   }
 
   const bombs = leadPlays.filter(isBombOrRoyal);
   const normal = leadPlays.filter((p) => !isBombOrRoyal(p));
-
-  if (diff === "medium") {
-    const pool = normal.length > 0 ? normal : bombs;
-    if (isNewTrick && myCards > 8 && normal.length > 0) {
-      const multi = normal.filter((p) => p.cards.length >= 2);
-      if (multi.length > 0)
-        return withPersonality(multi.sort(byLength)[0]);
-    }
-    return withPersonality(pool.sort(byBombRank)[0]);
-  }
-
-  // ── Hard bot ──────────────────────────────────────────────────────────────
-  const conservative = normal.filter(
-    (p) => !p.cards.some((c) => c.rank === "2" || c.isJoker)
-  );
-  const withHighCards = normal.filter((p) =>
-    p.cards.some((c) => c.rank === "2" || c.isJoker)
-  );
+  const plain = normal.filter((p) => !isPremiumPlay(p));
 
   // Emergency: opponent about to finish — use lowest bomb immediately. The one
   // decision no personality softens, or a cautious bot hoards a bomb into a loss.
-  if (minOpponent <= 1 && !isNewTrick && bombs.length > 0) {
+  if (diff === "hard" && lastCard && !isNewTrick && bombs.length > 0) {
     return bombs.sort(byBombRank)[0];
   }
 
   if (isNewTrick) {
-    const near3 = leadPlays.filter((p) => p.cards.length >= myCards - 2);
-    if (near3.length > 0)
-      return withPersonality(near3.sort((a, b) => b.cards.length - a.cards.length)[0]);
-
-    const candidates = conservative.length > 0 ? conservative : normal.length > 0 ? normal : bombs;
-    return withPersonality(candidates.sort((a, b) => scorePlayForDump(b) - scorePlayForDump(a))[0]);
+    const pool = [plain, normal, bombs].find((of) => of.length > 0)!;
+    return withPersonality(cheapestForTheHand(pool, hand, true));
   }
 
-  if (lastCardDuel && lastPlayed.type === "single" && normal.length > 0) {
-    return normal.sort((a, b) => b.strength - a.strength)[0];
+  if (lastCard && lastPlayed.type === "single" && normal.length > 0) return highest(normal);
+
+  if (plain.length > 0) {
+    // An answer that breaks up a straight and leaves more plays than before is worth making only near the end.
+    const whole = diff === "hard" && minOpponent > SPLIT_HELD_ABOVE
+      ? plain.filter((p) => turnsLeft(without(hand, p)) <= turnsLeft(hand))
+      : plain;
+    if (whole.length > 0) return withPersonality(cheapestForTheHand(whole, hand));
   }
 
-  if (conservative.length > 0) {
-    return withPersonality(cheapestForTheHand(conservative, hand));
-  }
-
-  if (normal.length === 0 && minOpponent > BOMB_HELD_ABOVE) return null;
-
-  if ((myCards <= 6 || minOpponent <= 3) && withHighCards.length > 0) {
-    return withPersonality(withHighCards.sort((a, b) => a.strength - b.strength)[0]);
-  }
-
-  if (minOpponent <= 3 && bombs.length > 0) {
-    return withPersonality(bombs.sort(byBombRank)[0]);
-  }
-
-  return withPersonality(null);
+  // Only a 2, a Joker or a bomb answers: held until the hand is short or an opponent's is, but for the lower tiers' bombs.
+  // Where a plain answer was turned down to keep a straight, no knob brings it back.
+  const settle = plain.length > 0 ? (choice: Combination | null) => choice : withPersonality;
+  const dear = normal.filter(isPremiumPlay);
+  if (diff !== "hard" && dear.length === 0) return settle(bombs.sort(byBombRank)[0]);
+  if (dear.length === 0 && minOpponent > BOMB_HELD_ABOVE) return null;
+  if ((myCards <= 6 || minOpponent <= 3) && dear.length > 0) return settle(cheapestForTheHand(dear, hand));
+  if (minOpponent <= 3 && bombs.length > 0) return settle(bombs.sort(byBombRank)[0]);
+  return settle(null);
 }

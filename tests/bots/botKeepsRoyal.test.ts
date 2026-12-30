@@ -112,12 +112,16 @@ for (const seats of [2, 3, 4]) {
   });
 }
 
-test("a forced split spends a card of the royal, not the whole royal", () => {
+test("a forced split spends a card of the royal, not the whole royal, and the hard tier passes instead", () => {
   const hand = [...royalSpades, c("4", "diamonds")];
   const top = buildCombination([c("4", "hearts")])!;
   for (const personality of BOT_PERSONALITIES) {
     for (const rngValue of [0, 0.5, 0.99]) {
       const choice = choose(hand, personality.id, rngValue, { toBeat: top });
+      if (personality.difficulty === "hard") {
+        assert.equal(choice, null);
+        continue;
+      }
       assert.ok(choice, `${personality.id} at ${rngValue} passed`);
       assert.equal(choice.cards.length, 1);
       assert.ok(royalIds.has(choice.cards[0].id));

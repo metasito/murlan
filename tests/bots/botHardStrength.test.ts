@@ -1,5 +1,5 @@
-// What the Hard tier is for: beating Normal, at every table, by a margin its answers and its
-// one-card endgame are worth. Seeded, so a change of play moves the figures and nothing else does.
+// What the Hard tier is for: beating Normal, at every table, by the margin that counting bombs
+// and keeping its straights are worth: both play the same plain sense (lib/game/bot.ts). Seeded, so a change of play moves the figures and nothing else does.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { simulateMatch } from "../../lib/game/simulate.ts";
@@ -33,9 +33,9 @@ function hardShare(table: string): number {
 }
 
 const FLOORS: [string, number][] = [
-  ["2", 0.8],
-  ["4", 0.86],
-  ["4-teams", 0.85],
+  ["2", 0.54],
+  ["4", 0.58],
+  ["4-teams", 0.54],
 ];
 
 for (const [table, floor] of FLOORS) {
