@@ -6,7 +6,7 @@ import { publishState } from "./gamePersistence.ts";
 import { armTurn } from "./gameTurn.ts";
 import { clearRoomTimers } from "./gameTimers.ts";
 import { clearForDeal } from "./seatLedger.ts";
-import type { OnlineGameState } from "./gameRoom.ts";
+import { activeGames, type OnlineGameState } from "./gameRoom.ts";
 import type { GameState } from "../../lib/game/gameEngine.ts";
 import { track } from "../shared/inFlight.ts";
 
@@ -16,9 +16,11 @@ import { track } from "../shared/inFlight.ts";
  * here, so a reset added for one cannot go missing from the other.
  *
  * `game` must already be in `activeGames`: armTurn and the persistence writers
- * look it up by room id.
+ * look it up by room id. A leave during any wait before the deal ends the match and
+ * disposes the table, and then nothing is dealt.
  */
 export async function dealRound(rt: TableRuntime, game: OnlineGameState, nextState: GameState) {
+  if (activeGames.get(game.roomId) !== game) return;
   game.gameState = nextState;
   // A new round: last round's flags would record the same bombs, jokers and
   // departures again in every remaining round.

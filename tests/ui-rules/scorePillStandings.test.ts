@@ -162,6 +162,16 @@ test("a spectator sees the standings and no row of their own", () => {
   assert.ok(s.rows.every((r) => r.place === 1 && r.total === 0 && !r.mine));
 });
 
+describe("scorePillStandings, a match won", () => {
+  const places = (scores: Record<string, number>, winners: string[]) =>
+    scorePillStandings({ players: four, teams: false, scores, placementPoints: {}, finishingOrder: [], viewerId: undefined, winners }).rows.map((r) => [r.key, r.place]);
+
+  test("the winner comes first, ahead of who left with more points and of everyone level", () => {
+    assert.deepEqual(places({ player_0: 9, player_1: 4, player_2: 6, player_3: 4 }, ["player_2"]), [["player_2", 1], ["player_0", 2], ["player_1", 3], ["player_3", 3]]);
+    assert.deepEqual(places({}, ["player_3"]), [["player_3", 1], ["player_0", 2], ["player_1", 2], ["player_2", 2]]);
+  });
+});
+
 describe("matchBoardFor", () => {
   const t = ((key: string, params?: Record<string, unknown>) =>
     params ? `${key}(${Object.values(params).join(",")})` : key) as TFn;

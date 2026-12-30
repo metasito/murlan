@@ -557,12 +557,9 @@ export const it: Record<keyof typeof en, string> = {
   // ----------------------------------------------------- gameSettingsSheet.*
   "gameSettingsSheet.title": "Impostazioni",
   "gameSettingsSheet.focusMode": "Senza distrazioni",
-  "gameSettingsSheet.focusModeA11yHint": "Nascondi nomi, numeri ed etichette; restano le carte e l'anello del turno",
+  "gameSettingsSheet.focusModeA11yHint": "Nascondi nomi, numeri, etichette e le frasi degli altri; restano le carte e l'anello del turno",
   "gameSettingsSheet.playOnLeft": "Gioca a sinistra",
   "gameSettingsSheet.playOnLeftA11yHint": "Scambia PASSA e GIOCA in modo che GIOCA sia sotto il pollice sinistro",
-  "gameSettingsSheet.hidePhrases": "Nascondi le frasi",
-  "gameSettingsSheet.hidePhrasesA11yHint": "Le frasi e le reazioni degli altri restano nascoste fino alla fine della partita",
-  "gameSettingsSheet.people": "Segnala o blocca un giocatore",
   "gameSettingsSheet.exit": "Lascia la partita",
 
   // ------------------------------------------------------------- offlineGame.*
@@ -601,10 +598,10 @@ export const it: Record<keyof typeof en, string> = {
   "onlineGame.awayPoints": "Punti +{{points}}",
   "onlineGame.backToLobby": "Torna alla lobby",
   "onlineGame.quitConfirmTitle": "Lasciare la partita?",
-  "onlineGame.quitConfirmBody": "Vuoi davvero lasciare la partita in corso?",
+  "onlineGame.quitConfirmBody": "La partita finisce per tutti e la vittoria va a chi, tra chi resta, ha più punti.",
   "onlineGame.quitConfirmConfirm": "Lascia",
   "onlineGame.seatElsewhereTitle": "Hai ancora un posto",
-  "onlineGame.seatElsewhereBody": "La tua partita a un altro tavolo è ancora in corso. Torna a giocarla, oppure lasciala prima di prendere un nuovo posto.",
+  "onlineGame.seatElsewhereBody": "La tua partita a un altro tavolo è ancora in corso. Torna a giocarla, oppure lasciala prima di prendere un nuovo posto: se la lasci, finisce per tutti.",
   "onlineGame.seatElsewhereLeave": "Lascia quella partita",
 
   // ----------------------------------------------------------------- replay.*
@@ -957,7 +954,7 @@ export const it: Record<keyof typeof en, string> = {
   "friends.sectionBlocked": "Bloccati",
   "friends.unblock": "Sblocca",
   "friends.unblockA11yLabel": "Sblocca {{username}}",
-  "playerMenu.openA11yLabel": "Altro per {{username}}: segnala, rimuovi o blocca",
+  "playerMenu.openA11yLabel": "Altro per {{username}}: aggiungi, rimuovi, segnala o blocca",
   "playerMenu.report": "Segnala",
   "playerMenu.block": "Blocca",
   "playerMenu.blockA11yLabel": "Blocca {{username}}",
@@ -965,6 +962,8 @@ export const it: Record<keyof typeof en, string> = {
   "playerMenu.blockConfirmBody": "{{username}} non sarà più tra i tuoi amici. Nessuno dei due troverà l'altro nella ricerca né potrà inviare richieste di amicizia o inviti a giocare, e il gioco online non vi farà sedere allo stesso tavolo. Puoi annullare il blocco dalla schermata Amici.",
   "playerMenu.blockConfirmA11yLabel": "Conferma il blocco di {{username}}",
   "playerMenu.blockedTitle": "Giocatore bloccato",
+  "playerMenu.acceptFriend": "Accetta amicizia",
+  "playerMenu.nowFriendsBody": "Ora tu e {{username}} siete amici.",
   "playerMenu.blockedBody": "Non riceverai più nulla da {{username}}.",
   "playerMenu.reportTitle": "Segnala {{username}}",
   "playerMenu.reportReasonLabel": "Qual è il problema?",

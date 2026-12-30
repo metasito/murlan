@@ -255,6 +255,7 @@ const gameResult = z.object({
   matchWon: z.boolean(),
   opponentsFinished: z.number().int().nonnegative(),
   abandoned: z.boolean().optional(),
+  cutShort: z.boolean().optional(),
 });
 
 /** `lib/achievements.ts`'s `GameResult`, as a row stores it. */

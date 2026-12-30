@@ -10,7 +10,7 @@ export type CrashScope = "online" | "offline";
  *
  * Online, the seat is released as well as forgotten: the socket outlives the
  * crash, so the server sees no disconnect, its next `game:state` routes straight
- * back into the crash, and no bot ever takes the seat over. Both intents are sent
+ * back into the crash, and the seat is never given up. The match ends with it, as with any leave. Both intents are sent
  * because the screen that knew which one applies is the one that crashed; each is
  * a no-op on the server for a socket it does not describe. Offline, nothing online
  * is the crash's, so the online resume handles stay.

@@ -162,9 +162,11 @@ pill names the format alone.
   game-over/abandonment so it doesn't eject the remaining humans from a game the server is
   actively keeping alive. If the vacancy leaves ≤1 human seated, the game really is
   unplayable and *that* is when `game:player_left` fires and the game is disposed.
-- The seat keeps playing rather than ending the match, because a disconnect is far more
-  often the network than a walkout and the server has no reliable way to tell the two
-  apart. The takeover is not a one-time announcement: the seat carries a persistent bot
+- A `room:leave` at an undecided match is no disconnect (`left` on the `vacate` action): the table is
+  told `game:player_left`, then `game:round_over` with the match over and its winner among those
+  still seated (`walkoutWinners`, `server/game/onlineGameLogic.ts`), and the game is disposed.
+- After a disconnect the seat keeps playing rather than ending the match, because that is far more
+  often the network than a walkout. The takeover is not a one-time announcement: the seat carries a persistent bot
   marker (`SeatBadges` in `components/table/seats.tsx`) for the rest of the match, not just
   the four-second `game:notification` banner — a player who looks away has to be able to
   tell, on return, that the seat is no longer human.
@@ -196,9 +198,9 @@ settles it in its own transaction, under the account's row lock (`lockForOnlySea
   nothing. The client offers the way back or leaving
   it (`SeatElsewhereDialog`), the latter a `room:leave` naming the room. The table is asked
   first (`seatHeld`), so a row left behind by a match that is gone does not hold the account.
-- A seat left in a running match is taken back by joining its room again, by code, link or invite:
+- A seat a bot took in a running match is taken back by joining its room again, by code, link or invite:
   `room:join` of a room already dealt asks the table as `game:rejoin` does (`takeSeatBack`,
-  `server/socket/seating.ts`), and an account that left no seat there is told the match has started.
+  `server/socket/seating.ts`), and an account that had no seat there is told the match has started.
 - Every connecting device is told of the seat its account holds, if any (`seat:held`, from `heldSeat`,
   `server/store/roomStore.ts`): it keeps the handle, so home offers the way back to a table another
   device took. Presence says who in a waiting room is offline (`away` on `room:state`'s players).

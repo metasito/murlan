@@ -52,6 +52,7 @@ export function scorePillStandings({
   placementPoints,
   finishingOrder,
   viewerId,
+  winners = [],
 }: {
   players: readonly { id: string; name: string; team?: string }[];
   teams: boolean;
@@ -59,6 +60,8 @@ export function scorePillStandings({
   placementPoints: Record<string, number>;
   finishingOrder: readonly string[];
   viewerId: string | undefined;
+  /** Who won, once the match is over: placed ahead of level or higher points, which a match somebody left can end on. */
+  winners?: readonly string[];
 }): PillStandings {
   const finishedAt = (id: string) => {
     const at = finishingOrder.indexOf(id);
@@ -92,13 +95,16 @@ export function scorePillStandings({
     }));
   }
 
-  const ranked = standings(entries.map((e) => ({ ...e, points: e.gain, before: e.total - e.gain })));
+  const winning = new Set(winners.map((id) => (teams ? players.find((p) => p.id === id)?.team : id)));
+  const ranked = standings(entries.map((e) => ({ ...e, points: e.gain, before: e.total - e.gain }))).sort(
+    (a, b) => Number(winning.has(b.key)) - Number(winning.has(a.key))
+  );
   const beforeOrder = ranked.map((_, i) => i).sort((a, b) => ranked[b].before - ranked[a].before || a - b);
   const finishOrder = ranked.map((_, i) => i).sort((a, b) => ranked[a].finishedAt - ranked[b].finishedAt || a - b);
   const rows = ranked.map(
     ({ finishedAt: _f, points: _p, ...row }, i, all): PillRow => ({
       ...row,
-      place: 1 + all.filter((other) => other.total > row.total).length,
+      place: winning.has(row.key) ? 1 : 1 + all.filter((other) => winning.has(other.key) || other.total > row.total).length,
       beforePlace: 1 + all.filter((other) => other.before > row.before).length,
       beforePos: beforeOrder.indexOf(i),
       order: finishOrder.indexOf(i),

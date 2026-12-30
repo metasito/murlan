@@ -16,11 +16,6 @@ export function GameSettingsSheet(props: ComponentProps<typeof Sheet.GameSetting
   return loaded ? createElement(loaded.GameSettingsSheet, props) : createElement(Fragment);
 }
 
-export function SheetSwitch(props: ComponentProps<typeof Sheet.SheetSwitch>) {
-  const { loaded } = useChunk(sheet);
-  return loaded ? createElement(loaded.SheetSwitch, props) : createElement(Fragment);
-}
-
 export function PlayerSheet(props: ComponentProps<typeof Sheet.PlayerSheet>) {
   const { loaded } = useChunk(sheet);
   return loaded ? createElement(loaded.PlayerSheet, props) : createElement(Fragment);
