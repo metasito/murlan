@@ -93,8 +93,8 @@ export interface Played {
 export const PILE_UP_WINDOW_MS = 120;
 const MATCH_LEAD_MS = 300;
 /** A card laid down is the quietest of the landings, and each step up its kind is heard. */
-const PLAY_GAIN = [0.72, 0.84, 1, 1] as const;
-const COMBO_GAIN_PAIR = 0.8;
+const PLAY_GAIN = [0.85, 0.92, 1, 1] as const;
+const COMBO_GAIN_PAIR = 0.9;
 const COMBO_FULL_CARDS = 5;
 
 export const LANDING_PULSES: Record<LandingKind, readonly PulseStep[]> = {
