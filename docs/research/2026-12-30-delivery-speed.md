@@ -53,3 +53,23 @@ request is set by its slowest job and by the queue, not by one suite.
 
 Three `Publish image` failures on 29 December; later runs passed. The release itself is a manual
 workflow and was not timed.
+
+## Where one session's time went
+
+The session that made this change, 84 minutes by its own transcript, each minute counted once:
+
+| | Minutes |
+|---|---|
+| The agent thinking and writing | 21 |
+| `agent:check` | 19 |
+| Waiting for CI | 19 |
+| Tests run one by one | 10 |
+| Review and research agents, waited for | 9 |
+| GitHub's API, shell | 5 |
+
+`agent:check` took 299 s because it repeated CI's whole node suite. Types and lint are 5 s of it, and
+the slowest 33 of 202 related test files most of the rest. With those left to CI, the related tests take
+24 s for a component, 58 s for the server's entry, 45 s for the bot and 13 s for a doc.
+
+Of the last 70 merged pull requests, half merged within 43 minutes of their first commit and a tenth took
+over 8 hours; the median has 3 commits, a tenth have 25 or more.

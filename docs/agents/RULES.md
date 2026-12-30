@@ -5,7 +5,7 @@ The *why* lives in `CLAUDE.md` and `docs/agents/`. A prompt disagreeing with a r
 
 ## Checking your work
 
-1. **Run `npm run agent:check` once, before you push.** It runs the typechecks, lint and only the tests that can see the change; `ci.yml` runs every one (`tools/loop/check-steps.mjs` lists both). **Push finished work, once.** When CI is red, read every failure of the run and fix them all in one push.
+1. **Run `npm run agent:check` once, before you push.** It runs the typechecks, lint and only the tests that can see the change; `ci.yml` runs every one (`tools/loop/check-steps.mjs` lists both). **Push finished work, once.** When CI is red, read every failure of the run and fix them all in one push. **Never sit and watch a run**: the review goes on beside it (rule 54), then the next piece of work; read the result once, when it is in.
 2. **Never run a whole suite by hand** — not `npm run verify`, `npm test`, `npm run loop:test`, `npm run test:native`, `npm run test:e2e`: `ci.yml` runs them on your push. `npm run test:related` runs the node tests your change can break.
 3. **While you work, run only the test of what you are changing**, one file at a time, and when something fails, here or in CI, that one file again until it passes: `node --test --test-reporter=dot tests/x.test.ts` (`node --import ./tools/loop/tests/helpers/clearLoopEnv.mjs --test --test-reporter=dot tools/loop/tests/x.test.ts` for the loop's own), `npx jest tests/native/a.test.tsx`, `npx playwright test --config tests/e2e/playwright.config.ts one.spec.ts`. A test you add and push unrun is named in the PR body with the reason.
 4. *(retired)*
@@ -108,7 +108,7 @@ The owner's standing instructions, 2026-12-25 and -30, for the loop and every ot
 
 54. **Match the process to the size of the change.** The size is what it can break, not how many lines it has; unsure is normal.
     - **Small**: one behaviour, its place already known, and none of the game rules, the socket protocol, storage, accounts, releases or CI. Edit, run its test, `agent:check`, push. No plan, no sub-agent, no review agent: you read your own diff once.
-    - **Normal**: the same, and an agent that did not write it reviews it once before the first push (`/code-review medium`). Fix each confirmed bug; only a fix that adds new logic is reviewed again.
+    - **Normal**: the same, and an agent that did not write it reviews it once (`/code-review medium`), started as you push the draft so that it runs beside CI. What the two found goes in one more push; only a fix that adds new logic is reviewed again.
     - **Large**: storage, the socket protocol, or many files. A short plan first, then rule 56, then the review.
 
     The loop merges with nobody watching, so there `loop-review` reads every change. A change to prose alone is read by its author.

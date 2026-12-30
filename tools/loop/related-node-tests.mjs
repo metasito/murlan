@@ -12,8 +12,15 @@ export const NODE_TEST = /^(tests\/(?!native\/)|tools\/loop\/tests\/).+\.test\.t
 /** tests/integration needs a Postgres this machine may not have. */
 const LEFT_TO_CI = /^tests\/integration\//;
 const LISTS_FILES = /\b(?:trackedFiles|readdirSync|globSync|ls-files)\b/;
-/** Scans that bake, compile or start processes: run here only when the change is near them. */
-const SLOW = /^tests\/(tooling\/(cardArt|checkStrictIndexed|e2eRunnableImports|importShellGuard|lintGuards|mutationRun|parentWatch|proc|relatedTests|testHangs|testVerdict|timeoutHeadroom)|ui-rules\/(phrasePlaces|tableRects|workletCallees|workletHoisting))\.test\.ts$/;
+/** Scans measured past 2 s (2026-12-30): run here only when the change is near them, and always in CI. */
+export const SLOW = new Set([
+  "apiRequestPath", "cardArt", "checkStrictIndexed", "ciScope", "dbResetGuard", "diagnosticsGate",
+  "e2eRunnableImports", "engineExportsImported", "glossaryWords", "handBuiltNodeModulesPaths", "hooksLint", "i18n",
+  "importShellGuard", "inFlightScan", "incrementalTypecheck", "lintGuards", "matchStateScan", "mutationRun",
+  "oneAudioMock", "parentWatch", "phrasePlaces", "proc", "protocolEvents", "reactCompiler", "refusalCodesTested",
+  "relatedTests", "rulesModelIndependence", "shutdownReset", "sourceScan", "specifiers", "tableRects", "testHangs",
+  "testVerdict", "timeoutHeadroom", "turnScheduleCallers", "workletCallees", "workletHoisting", "workspace",
+]);
 const LISTS_THE_REPOSITORY = /\btrackedFiles\(\w*\)|["']ls-files["']\]/;
 const EXTENSIONS = ["", ".ts", ".tsx", ".mjs", ".js", "/index.ts", "/index.tsx"];
 
@@ -54,7 +61,7 @@ export function nodeTestsFor({ changed, files, source }) {
   };
   return {
     near: [...new Set([...near.filter((f) => changed.includes(f)), ...tests.filter(names), ...near])],
-    scans: tests.filter((t) => !SLOW.test(t) && lists(t)),
+    scans: tests.filter((t) => !SLOW.has(path.posix.basename(t, ".test.ts")) && lists(t)),
   };
 }
 

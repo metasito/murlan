@@ -2,7 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { NEAR_CAP, nodeTestsFor } from "../../tools/loop/related-node-tests.mjs";
+import { NEAR_CAP, nodeTestsFor, SLOW } from "../../tools/loop/related-node-tests.mjs";
 import { trackedFiles } from "../helpers/trackedFiles.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
@@ -29,6 +29,11 @@ describe("the node tests that can see a change", () => {
   test("a changed test comes first", () => assert.equal(of("lib/a.ts", "tests/engine/far.test.ts").near[0], "tests/engine/far.test.ts"));
   test("no change, no test", () => assert.deepEqual(of(), { near: [], scans: [] }));
 
+  test("every scan left to CI for its time still exists", () => {
+    const names = new Set(trackedFiles(repoRoot).map((f) => path.basename(f, ".test.ts")));
+    assert.deepEqual([...SLOW].filter((name) => !names.has(name)), []);
+  });
+
   test("this repository's own graph resolves", () => {
     const files = trackedFiles(repoRoot).filter((f) => existsSync(path.join(repoRoot, f)));
     const real = nodeTestsFor({ changed: ["lib/game/bot.ts"], files, source: (f) => readFileSync(path.join(repoRoot, f), "utf8") });
@@ -38,7 +43,7 @@ describe("the node tests that can see a change", () => {
   test("a scan that lists files through a helper, or lists the whole repository", () => {
     const files = trackedFiles(repoRoot).filter((f) => existsSync(path.join(repoRoot, f)));
     const scans = (f: string) => nodeTestsFor({ changed: [f], files, source: (p) => readFileSync(path.join(repoRoot, p), "utf8") }).scans.map((p) => path.basename(p, ".test.ts"));
-    for (const [changed, want] of Object.entries({ "server/game/gameTurn.ts": ["transactionScan", "docReferences"], "lib/game/bot.ts": ["libGameBoundary", "turnScheduleCallers"], "components/GameTable.tsx": ["a11yLabels", "noFeather", "touchTargets", "docReferences"] })) {
+    for (const [changed, want] of Object.entries({ "server/game/gameTurn.ts": ["transactionScan", "docReferences"], "lib/game/bot.ts": ["libGameBoundary"], "components/GameTable.tsx": ["a11yLabels", "noFeather", "touchTargets", "docReferences"] })) {
       const got = scans(changed);
       assert.deepEqual(want.filter((name) => !got.includes(name)), [], changed);
     }

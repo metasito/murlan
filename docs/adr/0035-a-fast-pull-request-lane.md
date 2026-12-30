@@ -30,8 +30,11 @@ request runs were red, a branch took 5.7 runs, and one run took 34 jobs and 98 m
 7. **The local check runs what the change can break** (`tools/loop/related-node-tests.mjs`), not the whole
    node suite, which took as long as the CI run after it.
 8. **The process matches the size of the change** (rule 54). A small change has no plan, sub-agent or
-   review agent; the loop scopes and completeness-checks only `size:M` and up. This changes the owner's
+   review agent, and a normal one is reviewed while its CI runs, not before it; the loop scopes and completeness-checks only `size:M` and up. This changes the owner's
    instruction of 2026-12-25 that every change is reviewed.
+
+9. **A cloud session brings its packages up to the lockfile as it starts** (`scripts/cloud-session.mjs`).
+   The environment's snapshot is older than main, and the repair used to be a full `npm ci` mid-task.
 
 ## Consequences
 
