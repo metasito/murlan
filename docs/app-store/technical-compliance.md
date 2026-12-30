@@ -33,10 +33,10 @@ Each point with its proof, read on 2026-12-29 at `2d4ae6647` and on a Release si
 | Point | State | Proof |
 | --- | --- | --- |
 | Filter on usernames (Guideline 1.2) | OK | `shared/username.ts:54`, applied at `shared/httpSchemas.ts:65` |
-| Report a player | OK | `components/PlayerMenu.tsx`, `server/http/routes/reports.ts:110` |
+| Report a player | OK | `components/PlayerMenu.tsx`, `server/http/routes/reports.ts:112` |
 | Block a player | OK | `server/http/routes/friends.ts:152`, `server/store/friendStore.ts:400` |
 | Published contact | OK, once the site is up | the site's `support/` page |
-| "Timely responses" to reports | **Owner decides** | Nothing alerts anyone: a report waits on `/admin` (`server/http/adminPage.ts`). Decide who looks, and how often |
+| "Timely responses" to reports | OK, once mail is configured | A report emails every administrator with a verified address (`server/http/reportMail.ts`), who suspends or renames the account from `/admin` (`server/http/routes/admin.ts`) |
 | Minimum age 13 for an account | OK | Stated and accepted at sign-up: `locales/en.ts:285`, `components/screens/AuthScreen.tsx:38`. Not verified, and not claimed to be |
 | No gambling, purchases or ads | OK | [`STORE-LISTING.md`](../STORE-LISTING.md) §2.4 |
 

@@ -33,11 +33,20 @@ export async function requireAdmin(req: Request, res: Response, next: NextFuncti
   next();
 }
 
-/** The signed-in account's row, or null after replying 401 NOT_AUTHENTICATED: its session outlived it. */
+/** 401, never 403: it is the one status a client ends its session on, instead of asking again. */
+export function refuseSuspended(res: Response): void {
+  res.status(401).json({ ...payload("ACCOUNT_SUSPENDED") });
+}
+
+/** The signed-in account's row, or null after replying 401: its session outlived it, or its suspension. */
 export async function loadUser(res: Response, userId: string): Promise<User | null> {
   const user = await userStore.getUser(userId);
   if (!user) {
     res.status(401).json({ ...payload("NOT_AUTHENTICATED") });
+    return null;
+  }
+  if (user.suspendedAt) {
+    refuseSuspended(res);
     return null;
   }
   return user;

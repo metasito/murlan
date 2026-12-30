@@ -5,8 +5,10 @@ import { onSignedIn } from "../mount.ts";
 import { readParam, validate } from "../validate.ts";
 import { recordClientError } from "../clientErrors.ts";
 import { recordBugReport } from "../bugReports.ts";
+import { mailReportToAdmins } from "../reportMail.ts";
 import { recordPlayerReport } from "../../store/playerReports.ts";
 import { userStore } from "../../store/userStore.ts";
+import { track } from "../../shared/inFlight.ts";
 import { logger } from "../../shared/logger.ts";
 import { payload } from "../../shared/payload.ts";
 
@@ -118,15 +120,13 @@ export function mountReports(app: Express): void {
         res.status(404).json({ ...payload("USER_NOT_FOUND") });
         return;
       }
-      await recordPlayerReport({
-        reporterId: userId,
-        reportedId,
-        reportedUsername: reported.username,
-        reason: req.body.reason,
-        details: req.body.details,
-      });
+      const report = { reportedUsername: reported.username, reason: req.body.reason, details: req.body.details };
+      const reportId = await recordPlayerReport({ reporterId: userId, reportedId, ...report });
       logger.info({ reporterId: userId, reportedId, reason: req.body.reason }, "Player reported");
       res.status(201).json({ ok: true });
+      void track(
+        mailReportToAdmins(reportId, report).catch((err) => logger.error({ err, reportId }, "Failed to mail a player report"))
+      );
     }
   );
 }

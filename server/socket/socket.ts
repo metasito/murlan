@@ -206,7 +206,7 @@ export function setupSocket(httpServer: HttpServer, sessionMiddleware: RequestHa
         ticket ? redeemSocketTicket(ticket) : true,
         userStore.getUser(claimedUserId),
       ]);
-      if (!redeemed || !user) return next(new Error(NOT_AUTHENTICATED));
+      if (!redeemed || !user || user.suspendedAt) return next(new Error(NOT_AUTHENTICATED));
       return next();
     } catch (err) {
       logger.error({ err }, "Socket handshake failed");

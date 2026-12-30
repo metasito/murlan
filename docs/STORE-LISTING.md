@@ -144,8 +144,11 @@ exist for it:
   `isOffensiveUsername`, applied by `shared/httpSchemas.ts`).
 - **Reporting.** Report, under the "…" beside a player on the Friends screen
   (`components/PlayerMenu.tsx`; the same menu opens from a room's seats and the ranking), with a reason
-  and optional words; the owner reads reports on
-  `/admin` (`server/http/adminPage.ts`).
+  and optional words; a new report emails the owner, at most once an hour for one reported player
+  (`server/http/reportMail.ts`), who reads it on `/admin` (`server/http/adminPage.ts`).
+- **Acting on a report.** Beside it on `/admin`, the owner suspends the account (signed out
+  everywhere, seat given up, every sign-in refused until restored) or resets its username to a neutral one
+  (`server/http/routes/admin.ts`).
 - **Blocking.** Block, under the same "…"; it ends the friendship, hides the pair from each other's
   search and friend requests, and keeps quick match from seating them at one table
   (`server/socket/friendships.ts`, `server/store/roomStore.ts`). Unblock is in the Friends
@@ -286,7 +289,8 @@ than deleted, and the account id is erased from other players' match history; a 
 player made about the account keeps the username it was made against until its 90 days are up. Because accounts can be created in-app, Google also requires a **web URL for
 requesting deletion** outside the app: `https://$PUBLIC_HOST`, the web build of the same app — sign
 in, then Settings → "Delete account". The privacy policy at `https://$PUBLIC_HOST/privacy` names
-the same path and the contact address.
+the same path and the contact address, which is also how a suspended player, who cannot sign in, asks for
+deletion.
 
 **Data access.** Settings → "Download my data" (signed in) answers `GET /api/users/me/export`
 (`server/http/exportAccount.ts`) as a JSON file on the web; a phone opens the same file in the
@@ -327,7 +331,8 @@ minimum:
 - Expo's update service receives, at each start, the platform, the installed version, a random
   installation id and, after a failed start, the error text. Expo calls itself a processor of end-user
   data (<https://expo.dev/privacy-explained>, and its terms), read on 2026-12-29.
-- Resend receives the email address and the verification or reset message so it can deliver it.
+- Resend receives the email address and the verification or reset message so it can deliver it,
+  and the report emails to administrators (reported username, reason, the reporter's words).
   Nothing else. It is a processor.
 - The hosting provider holds the database and logs as a processor.
 - Cloudflare carries all traffic, and a separate storage company holds the encrypted backups. Both

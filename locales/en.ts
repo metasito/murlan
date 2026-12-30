@@ -64,6 +64,7 @@ export const en = {
   "server.INVALID_CREDENTIALS": "Wrong username or password",
   "server.WRONG_CURRENT_PASSWORD": "That's not your current password.",
   "server.USER_NOT_FOUND": "User not found",
+  "server.ACCOUNT_SUSPENDED": "This account is suspended. To ask about it, write to support@murlanroyale.com.",
   "server.ACCOUNT_DELETED": "Account deleted successfully",
   "server.ACCOUNT_DELETE_FAILED": "Deletion failed",
   "server.INVALID_USERNAME": "Invalid username",

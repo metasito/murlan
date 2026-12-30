@@ -1,8 +1,8 @@
-<!-- translates docs/PRIVACY.md at 579d8de8dccd -->
+<!-- translates docs/PRIVACY.md at 5f2e742f1142 -->
 
 # Murlan — Politika e privatësisë
 
-*Përditësuar më: 2026-12-29*
+*Përditësuar më: 2026-12-30*
 
 Murlani është një lojë letrash. Kjo politikë përshkruan çfarë mbledhin aplikacioni dhe serveri i tij, pse, për sa kohë ruhet dhe si mund të fshihet. Ajo përputhet me kodin që e mban në punë shërbimin në datën e mësipërme. Publikohet te `/privacy`, në adresën e vetë shërbimit me të cilin lidhet aplikacioni, dhe pranë saj kushtet e përdorimit te `/terms`; të dyja hapen nga Cilësimet e aplikacionit dhe nga formulari i regjistrimit.
 
@@ -12,7 +12,7 @@ Përgjegjës për të dhënat personale të përshkruara këtu është zhvillues
 
 ## Çfarë mbledhim
 
-**Llogaria jote.** Për të krijuar një llogari duhen një emër përdoruesi, një fjalëkalim dhe një adresë emaili. Fjalëkalimi ruhet vetëm si hash me salt: vetë fjalëkalimin nuk e kemi kurrë. Bashkë me to ruajmë nëse emaili është konfirmuar, datën e regjistrimit, herën e fundit që ishe online, nëse të është ofruar udhëzuesi, nëse llogaria është administrator i shërbimit, dhe një kod shoku prej gjashtë karakteresh, i krijuar në regjistrim, që ende nuk e përdor asnjë funksion.
+**Llogaria jote.** Për të krijuar një llogari duhen një emër përdoruesi, një fjalëkalim dhe një adresë emaili. Fjalëkalimi ruhet vetëm si hash me salt: vetë fjalëkalimin nuk e kemi kurrë. Bashkë me to ruajmë nëse emaili është konfirmuar, datën e regjistrimit, herën e fundit që ishe online, nëse të është ofruar udhëzuesi, nëse llogaria është administrator i shërbimit, datën kur u pezullua, nëse është e pezulluar, dhe një kod shoku prej gjashtë karakteresh, i krijuar në regjistrim, që ende nuk e përdor asnjë funksion.
 
 **Emaili.** Adresa jote përdoret saktësisht për dy gjëra: për të konfirmuar se është e jotja dhe për të vendosur një fjalëkalim të ri nëse e harron. Nuk dërgojmë buletine, reklama ose njoftime loje me email, dhe nuk e shesim e nuk e ndajmë kurrë adresën tënde. Sa kohë një konfirmim ose rivendosje është në pritje, ruajmë hash-in e kodit njëpërdorimsh. Kur e përdor kodin, ai shënohet si i përdorur; hash-i fshihet kur skadon, pak minuta më vonë.
 
@@ -24,7 +24,7 @@ Kur shërbimi punon në më shumë se një server dhe ti je lidhur me një tjet�
 
 **Të dhënat shoqërore dhe lojërat e mbaruara.** Lista e shokëve, ftesat në pritje, historiku i ndeshjeve, vlerësimet, statistikat dhe arritjet ruhen te llogaria jote që loja të punojë dhe ti të shohësh përparimin tënd. Çdo dorë e mbaruar ruhet edhe si përsëritje për 14 ditë, që lojtarët e saj ta shohin sërish (një ndeshje me disa duar lë disa përsëritje); pastaj fshihet automatikisht.
 
-**Bllokimet dhe raportimet.** Nëse bllokon një lojtar, e ruajmë bllokimin derisa ta heqësh ose derisa të fshihet njëra nga llogaritë. Nëse raporton një lojtar, ruajmë arsyen që zgjodhe, fjalët që shton dhe llogarinë e raportuar me emrin e përdoruesit që kishte në atë kohë, që një administrator i shërbimit ta shqyrtojë raportimin dhe të veprojë. Raportimet fshihen pas 90 ditësh, ose më herët nëse e fshin llogarinë tënde. Një raportim për një llogari të fshirë ndërkohë ruhet, me emrin kundër të cilit u bë, derisa të mbushen 90 ditët.
+**Bllokimet dhe raportimet.** Nëse bllokon një lojtar, e ruajmë bllokimin derisa ta heqësh ose derisa të fshihet njëra nga llogaritë. Nëse raporton një lojtar, ruajmë arsyen që zgjodhe, fjalët që shton dhe llogarinë e raportuar me emrin e përdoruesit që kishte në atë kohë, që një administrator i shërbimit ta shqyrtojë raportimin dhe të veprojë. Arsyeja e raportimit, fjalët e tua dhe emri i raportuar i përdoruesit, por jo kush je ti, u dërgohen me email edhe administratorëve. Një administrator mund ta zëvendësojë një emër fyes me një emër asnjanës, ose ta pezullojë llogarinë: pezullimi i mbyll sesionet e saj, e liron vendin e saj, i fshin token-ët e saj push dhe e refuzon çdo hyrje derisa të hiqet. Raportimet fshihen pas 90 ditësh, ose më herët nëse e fshin llogarinë tënde. Një raportim për një llogari të fshirë ndërkohë ruhet, me emrin kundër të cilit u bë, derisa të mbushen 90 ditët.
 
 **Raportet e gabimeve dhe të problemeve.** Kur aplikacioni ka një gabim, ose humb lidhjen në një mënyrë që e sheh vetëm pajisja jote, na dërgon një raport me mesazhin e gabimit, gjurmën e stack-ut (bashkë me përbërësit që ishin në ekran), versionin e aplikacionit, platformën dhe ekranin ku ishe: kurrë letrat e tua ose gjendjen e lojës. Raportet dërgohen vetëm kur ke hyrë në llogari, prandaj lidhen me llogarinë tënde. Formulari në aplikacion për të raportuar një problem dërgon vetëm atë që shkruan, plus ekranin ku ishe, versionin e aplikacionit, platformën dhe gjuhën: asnjë mesazh gabimi dhe asnjë gjurmë. Të dyja ruhen për 90 ditë dhe pastaj fshihen automatikisht.
 
@@ -45,7 +45,7 @@ Rreshta të tjerë të të njëjtit regjistër e përmendin një llogari: çdo m
 
 ## Palët e treta
 
-- **Resend** dorëzon emailet tona të verifikimit dhe të rivendosjes së fjalëkalimit. Adresa jote dhe përmbajtja e atij mesazhi kalojnë përmes Resend-it që të dërgohen. Resend nuk merr asgjë tjetër për ty.
+- **Resend** dorëzon emailet tona të verifikimit dhe të rivendosjes së fjalëkalimit. Adresa jote dhe përmbajtja e atij mesazhi kalojnë përmes Resend-it që të dërgohen. Ai dorëzon edhe emailin që i njofton administratorët tanë për një raportim: emrin e raportuar të përdoruesit, arsyen dhe fjalët e atij që raporton. Resend nuk merr asgjë tjetër për ty.
 - **Expo** dorëzon njoftimet push. Token-i yt push dhe teksti i njoftimit kalojnë përmes shërbimit push të Expo-s, që ia jep shërbimit push të Apple-it në iPhone ose Firebase Cloud Messaging të Google-it në Android, që të arrijnë te pajisja jote. Asnjëri prej tyre nuk merr adresë emaili, fjalëkalim ose të dhëna loje. Expo dorëzon edhe përditësimet e aplikacionit dhe merr atë që renditet më lart te Përditësimet e aplikacionit. Të dyja i bën për ne, siç e përshkruan [politika e saj e privatësisë](https://expo.dev/privacy).
 - **Cloudflare** e përcjell, për ne, trafikun mes teje dhe serverit tonë. Ajo e sheh adresën tënde IP dhe gjithçka që kalon, edhe fjalëkalimin kur hyn në llogari.
 - **Një kompani ruajtjeje në BE**, e ndryshme nga ofruesi ynë i hostimit, mban kopje të koduara të kopjeve të bazës së të dhënave. Ajo nuk e ka çelësin për t'i lexuar.
@@ -61,7 +61,7 @@ Një gjë bëhet anonime në vend që të fshihet. Një përsëritje u përket t
 
 Numërimet e përdorimit dhe regjistri i gabimeve të serverit nuk hiqen kur fshin llogarinë, sepse asnjëri nuk thotë për llogarinë e kujt bëhet fjalë.
 
-Mund të shkarkosh një kopje të të dhënave të tua në çdo kohë, pasi të kesh hyrë, te Cilësimet → "Shkarko të dhënat e mia": një skedar me të dhënat e llogarisë (kurrë fjalëkalimin), shokët dhe ftesat, dhomat ku je hosti dhe vendet e tua, statistikat, vlerësimet, arritjet, historikun e ndeshjeve, përsëritjet e duarve që ke luajtur, token-ët push, raportet e gabimeve dhe të problemeve, lojtarët që ke bllokuar dhe raportimet që ke bërë. Në telefon aplikacioni e hap skedarin në shfletues me një lidhje që punon vetëm një herë dhe për pesë minuta. Lojtarët e tjerë shfaqen aty vetëm me emrin e përdoruesit. Lihen jashtë kodet e emailit në pritje dhe lidhjet e shkarkimit: nga secila ruhet vetëm një hash, nga i cili kodi nuk mund të nxirret. Lihet jashtë edhe një bllokim ose raportim që një lojtar tjetër bëri kundër teje: është i tij, dhe po të ta jepnim do të të tregonte kush të ka bllokuar ose raportuar. Nëse nuk hyn dot, na shkruaj te adresa më poshtë dhe do të të dërgojmë të njëjtën kopje.
+Mund të shkarkosh një kopje të të dhënave të tua në çdo kohë, pasi të kesh hyrë, te Cilësimet → "Shkarko të dhënat e mia": një skedar me të dhënat e llogarisë (kurrë fjalëkalimin), shokët dhe ftesat, dhomat ku je hosti dhe vendet e tua, statistikat, vlerësimet, arritjet, historikun e ndeshjeve, përsëritjet e duarve që ke luajtur, token-ët push, raportet e gabimeve dhe të problemeve, lojtarët që ke bllokuar dhe raportimet që ke bërë. Në telefon aplikacioni e hap skedarin në shfletues me një lidhje që punon vetëm një herë dhe për pesë minuta. Lojtarët e tjerë shfaqen aty vetëm me emrin e përdoruesit. Lihen jashtë kodet e emailit në pritje dhe lidhjet e shkarkimit: nga secila ruhet vetëm një hash, nga i cili kodi nuk mund të nxirret. Lihet jashtë edhe një bllokim ose raportim që një lojtar tjetër bëri kundër teje: është i tij, dhe po të ta jepnim do të të tregonte kush të ka bllokuar ose raportuar. Nëse nuk hyn dot, sepse llogaria jote është e pezulluar ose për çdo arsye tjetër, na shkruaj te adresa më poshtë: do të të dërgojmë të njëjtën kopje, ose do ta fshijmë llogarinë.
 
 ## Pse kemi të drejtë t'i përdorim
 

@@ -18,7 +18,7 @@ import { recentClientErrorGroups, topFrame, type ClientErrorGroup } from "./clie
 import { recentServerErrors, type ServerErrorGroup } from "./serverErrors.ts";
 import { usageByDay, type UsageRow } from "../shared/usage.ts";
 import { recentBugReports } from "./bugReports.ts";
-import { recentPlayerReports } from "../store/playerReports.ts";
+import { recentPlayerReports, type PlayerReportRow } from "../store/playerReports.ts";
 import { symbolicate } from "./sourceMaps.ts";
 import { mailHealth, type MailHealth } from "./mail.ts";
 import { seasonKey } from "../../lib/game/rating.ts";
@@ -57,7 +57,7 @@ export interface AdminSnapshot {
   crashesThisWeek: number;
   crashGroups: { message: string; count: number; lastSeen: string; location: string }[];
   bugReports: { at: string; who: string; description: string; where: string; build: string }[];
-  playerReports: { at: string; reporter: string; reported: string; reason: string; details: string }[];
+  playerReports: PlayerReportRow[];
   mail: MailHealth;
   usage: UsageRow[];
   serverErrors: ServerErrorGroup[];
@@ -326,12 +326,6 @@ async function gatherSnapshot(provisionalRounds: number): Promise<AdminSnapshot>
       where: r.screen ?? "",
       build: [r.appVersion, r.platform, r.locale].filter(Boolean).join(" · "),
     })),
-    playerReports: playerReportRows.map((r) => ({
-      at: r.createdAt.toISOString(),
-      reporter: r.reporter,
-      reported: r.reportedDeleted ? `${r.reportedUsername} (account deleted)` : r.reportedUsername,
-      reason: r.reason,
-      details: r.details ?? "",
-    })),
+    playerReports: playerReportRows,
   };
 }

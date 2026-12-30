@@ -1,8 +1,9 @@
 import { now } from "../http/clock.ts";
 import { eq, and, sql, isNull, isNotNull } from "drizzle-orm";
 import { db, transaction } from "./db.ts";
-import { pushTokens, users } from "../../shared/schema.ts";
+import { pushTokens, roomPlayers, users } from "../../shared/schema.ts";
 import type { User, InsertUser } from "../../shared/schema.ts";
+import { usernameProblem } from "../../shared/username.ts";
 import { randomCode } from "./codes.ts";
 import { recordLastSeen } from "./lastSeen.ts";
 
@@ -188,6 +189,51 @@ export const userStore = {
       await tx.execute(sql`DELETE FROM session WHERE sess->>'userId' = ${userId}`);
       await tx.delete(pushTokens).where(eq(pushTokens.userId, userId));
     });
+  },
+
+  /**
+   * Resolves to the rooms the account is seated in, for `evictUser` once this has committed, or
+   * null when there is no such account or it is an administrator's.
+   */
+  async suspend(userId: string): Promise<string[] | null> {
+    return transaction(async (tx) => {
+      const suspended = await tx
+        .update(users)
+        .set({ suspendedAt: new Date(now()) })
+        .where(and(eq(users.id, userId), eq(users.isAdmin, false)))
+        .returning({ id: users.id });
+      if (suspended.length === 0) return null;
+      await tx.execute(sql`DELETE FROM session WHERE sess->>'userId' = ${userId}`);
+      await tx.delete(pushTokens).where(eq(pushTokens.userId, userId));
+      const seats = await tx.select({ roomId: roomPlayers.roomId }).from(roomPlayers).where(eq(roomPlayers.userId, userId));
+      return seats.map((seat) => seat.roomId);
+    });
+  },
+
+  async restore(userId: string): Promise<void> {
+    await db().update(users).set({ suspendedAt: null }).where(eq(users.id, userId));
+  },
+
+  /** Over an offensive name: one that says nothing. */
+  async resetUsername(userId: string): Promise<User> {
+    for (let attempt = 0; ; attempt++) {
+      const username = `player_${randomCode(8)}`;
+      if (usernameProblem(username)) continue;
+      try {
+        return await this.renameUser(userId, username);
+      } catch (err) {
+        if (!(err instanceof UsernameTakenError) || attempt >= 9) throw err;
+      }
+    }
+  },
+
+  /** Who a new player report is mailed to. */
+  async adminMailboxes(): Promise<{ id: string; email: string }[]> {
+    const rows = await db()
+      .select({ id: users.id, email: users.email })
+      .from(users)
+      .where(and(eq(users.isAdmin, true), isNotNull(users.emailVerifiedAt)));
+    return rows.flatMap(({ id, email }) => (email ? [{ id, email }] : []));
   },
 
   async updateLastSeen(userId: string, at?: Date): Promise<void> {

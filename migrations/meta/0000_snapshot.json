@@ -1,5 +1,5 @@
 {
-  "id": "f35b2c1e-0127-4cbe-a5f4-a7ea9f9f06e9",
+  "id": "b0b5f7e0-fef6-49d1-9d24-b950573b237b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1899,6 +1899,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "suspended_at": {
+          "name": "suspended_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
         },
         "email": {
           "name": "email",
