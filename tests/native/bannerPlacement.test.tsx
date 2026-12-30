@@ -68,7 +68,7 @@ describe('the notification banner', () => {
     await setWindow({ ...window, scale: 2, fontScale: 1 });
     const { back, title } = stageChrome(window, insets);
     const place = what === 'home'
-      ? brandPlace(homeLayout(window, insets), width, insets)
+      ? brandPlace(homeLayout(window, insets), insets)
       : { left: title.x, width: title.w, middle: back.y + back.h / 2, size: title.size };
     const Name = () => <Animated.View testID="name" style={useNamePlace(true, place)} />;
     const at = (notification: NotificationData | null) => (

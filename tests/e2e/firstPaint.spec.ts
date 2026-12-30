@@ -6,10 +6,10 @@ import { openApp } from "./helpers/navigation";
 import { tapPoint } from "./helpers/press";
 import { E2E_OPENING_KEY } from "../../lib/storageKeys.ts";
 
-const PORTRAIT = { width: 390, height: 844 };
+const PHONE = { width: 844, height: 390 };
 
 test("with scripts blocked, the built page paints the dark and the name", async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false, viewport: PORTRAIT });
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: PHONE });
   const page = await context.newPage();
   await page.goto(baseURL!);
   const placeholder = page.locator("#first-paint");
@@ -19,7 +19,7 @@ test("with scripts blocked, the built page paints the dark and the name", async 
   await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   const box = (await logo.boundingBox())!;
   expect(box.width).toBeGreaterThan(200);
-  expect(Math.abs(box.x + box.width / 2 - PORTRAIT.width / 2)).toBeLessThan(2);
+  expect(Math.abs(box.x + box.width / 2 - PHONE.width / 2)).toBeLessThan(2);
   expect(await placeholder.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(7, 11, 36)");
   const message = page.locator("noscript");
   await expect(message).toBeVisible();
@@ -32,7 +32,7 @@ test("with scripts blocked, the built page paints the dark and the name", async 
 });
 
 test("under reduced motion nothing in the placeholder animates", async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false, reducedMotion: "reduce", viewport: PORTRAIT });
+  const context = await browser.newContext({ javaScriptEnabled: false, reducedMotion: "reduce", viewport: PHONE });
   const page = await context.newPage();
   await page.goto(baseURL!);
   const running = await page.locator("#first-paint, #first-paint *").evaluateAll((els) =>
@@ -43,7 +43,7 @@ test("under reduced motion nothing in the placeholder animates", async ({ browse
 });
 
 test("once the app mounts the placeholder is gone", async ({ page, baseURL }) => {
-  await page.setViewportSize(PORTRAIT);
+  await page.setViewportSize(PHONE);
   await openApp(page, baseURL!);
   await expect(page.locator("#first-paint")).toBeAttached();
   await expect(page.locator("#first-paint")).toBeHidden();

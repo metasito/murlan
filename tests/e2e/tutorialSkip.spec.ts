@@ -17,7 +17,7 @@ import { it as copy } from "../../locales/it";
 import { tableLayout } from "../../components/tableLayout";
 
 // iPhone 12, the handset the layout suite runs on.
-const VIEWPORT = { width: 390, height: 844 };
+const VIEWPORT = { width: 844, height: 390 };
 const SETTLE_CEILING_MS = 2_000;
 
 test("skipping the first-run tutorial lands on the home screen", async ({ page, baseURL }) => {

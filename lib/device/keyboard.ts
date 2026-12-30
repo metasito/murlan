@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Keyboard, Platform } from "react-native";
 import { useOrientedWindow, useZoom } from "@/lib/device/orientation";
+import { isTurned } from "@/lib/device/turned";
 
 /**
  * What a `KeyboardAvoidingView` should do about the IME.
@@ -39,7 +40,8 @@ const UNZOOMED = 1.05;
 /** What a browser's keyboard leaves of the page. Safari lays its own over it and pushes the page up; where the window itself gets lower there is nothing to tell. */
 function browserLeaves(): { from: number; to: number } | null {
   const seen = window.visualViewport;
-  if (!seen || seen.scale > UNZOOMED || document.documentElement.clientHeight - seen.height < KEYBOARD_LEAST) return null;
+  // ponytail: a turned page keeps its height, and the browser pans to the field itself.
+  if (isTurned() || !seen || seen.scale > UNZOOMED || document.documentElement.clientHeight - seen.height < KEYBOARD_LEAST) return null;
   return { from: seen.pageTop, to: seen.pageTop + seen.height };
 }
 

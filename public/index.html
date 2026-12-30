@@ -32,6 +32,23 @@
         height: 100%;
         flex: 1;
       }
+      /* A window taller than wide is drawn lying down (docs/adr/0037): the whole body, so dialogs with it.
+         lib/device/turned.ts asks the same question and answers pointers in the turned page's places. */
+      @media (orientation: portrait) {
+        body {
+          position: fixed;
+          top: 0;
+          left: 0;
+          width: 100vh;
+          width: 100dvh;
+          height: 100vw;
+          margin: 0;
+          /* Moved by the transform and not by `left`, which react-native-web's measure() would add up. */
+          transform: translateX(100vw) rotate(90deg);
+          transform: translateX(100dvw) rotate(90deg);
+          transform-origin: 0 0;
+        }
+      }
       /* A dialog focuses its first key as it opens, and a browser rings that for a finger too. No weight, so
          every ring the app draws itself stands over it (lib/focus.ts sets the attribute). */
       :where(html:not([data-by-key]) :focus-visible) {
@@ -83,7 +100,7 @@
         inset: 0;
         background: #070B24;
         --vh: 1vh;
-        --u: min(calc(82vw / 2093), calc(60 * var(--vh) / 1363));
+        --u: min(calc(57vw / 2093), calc(76 * var(--vh) / 1363));
       }
       @supports (height: 1dvh) {
         #first-paint {
@@ -95,16 +112,17 @@
       #first-paint img {
         position: absolute;
         left: calc(50vw - 876 * var(--u));
-        top: calc(48 * var(--vh) - 463 * var(--u));
+        top: calc(55.5 * var(--vh) - 463 * var(--u));
         width: calc(1752 * var(--u));
         height: calc(926 * var(--u));
       }
-      @media (orientation: landscape) {
+      @media (orientation: portrait) {
         #first-paint {
-          --u: min(calc(57vw / 2093), calc(76 * var(--vh) / 1363));
+          --u: min(calc(57 * var(--vh) / 2093), calc(76vw / 1363));
         }
         #first-paint img {
-          top: calc(55.5 * var(--vh) - 463 * var(--u));
+          left: calc(50 * var(--vh) - 876 * var(--u));
+          top: calc(55.5vw - 463 * var(--u));
         }
       }
       noscript {

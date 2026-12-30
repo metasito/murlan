@@ -138,11 +138,6 @@ export const portraitOverlayStyles = StyleSheet.create({
     letterSpacing: Tracking.title,
     textAlign: "center",
   },
-  sub: {
-    fontFamily: Font.tableText,
-    color: Colors.textSecondary,
-    textAlign: "center",
-  },
 });
 
 // ─── Shared table styles ──────────────────────────────────────────────────────

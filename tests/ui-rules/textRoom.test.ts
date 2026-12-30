@@ -71,6 +71,8 @@ test("the rooms where people meet keep their places, words and keys apart howeve
 
 test("home puts its words, its button and its links one under the other", () => {
   each((where, window, scale, by) => {
+    // Home is only ever wider than tall; the rooms still stand a narrow window upright.
+    if (window.height > window.width) return;
     const { words, action, links, cards, logo } = tallHome(homeLayout(window, NONE), by);
     clear(where, { words, action, links, cards: cards.front, logo });
     assert.ok(words.h >= (words.title * TITLE_LEADING + words.line * 2) * scale, `${where}: no room for the title and a sentence`);

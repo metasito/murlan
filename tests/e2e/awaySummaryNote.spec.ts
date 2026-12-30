@@ -21,7 +21,6 @@ const HAND = '[data-testid^="hand-card-"]';
 /** How far a note may reach over the resting hand's top edge. */
 const HAND_REACH = 4;
 const SMALLEST_LANDSCAPE = PHONES[0];
-const SMALLEST_PORTRAIT = { name: "iPhone SE, portrait", width: 375, height: 667 };
 const SUMMARY = { points: 12, cards: 13, rounds: 3 };
 
 const OVER_A_PILE: CaptureState = {
@@ -77,13 +76,6 @@ for (const [locale, words] of [["it-IT", italian], ["sq-AL", sq]] as const) {
       expect(plate!.y + plate!.h - handTop, `the note ${JSON.stringify(plate)} reaches over the hand's top edge at ${handTop}`).toBeLessThanOrEqual(HAND_REACH);
       expect(plate!.x >= 0 && plate!.x + plate!.w <= SMALLEST_LANDSCAPE.width, "the note stays inside the window").toBe(true);
       await expect(page.locator(BANNER), "no banner over the table").not.toContainText(words["onlineGame.awayTitle"]);
-    });
-
-    test(`with the table turned away, the summary is the banner's — ${SMALLEST_PORTRAIT.name}`, async ({ page, baseURL }) => {
-      test.setTimeout(120_000);
-      await openWithSummary(page, baseURL!, SMALLEST_PORTRAIT);
-      await expect(page.locator(BANNER), "the banner says it").toContainText(words["onlineGame.awayTitle"], { timeout: 30_000 });
-      await expect(page.locator(NOTE), "no note under a table nobody can see").toHaveCount(0);
     });
   });
 }
