@@ -15,7 +15,7 @@ shared/  what both sides parse: protocol, schemas, database tables
 Beside the code: `docs/` (product, engineering, operations, agents, adr, research), `legal/` (served by the
 app), `store/` and `website/` (what is published elsewhere), `infra/` (the machine), `deploy/` (the release
 contract), `config/` (tool settings), `scripts/` (what a person or a build runs), `tools/` (CI, releases and
-the agent loop). `README.md` lists every folder and every command.
+the agents' own). `README.md` lists every folder and every command.
 
 | To change | Start in | Read | Tests |
 | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ the agent loop). `README.md` lists every folder and every command.
 | Sound, haptics | `lib/device/feedback.ts` | `docs/adr/0009-audio-and-haptics-libraries.md` | `tests/native/` |
 | Words on screen | `locales/en.ts`, then `it.ts`, `sq.ts` | `docs/product/LOCALE-GLOSSARY.md` | `tests/ui-rules/i18n.test.ts` |
 | Store listing, public site, legal texts | `store/README.md`, `website/`, `legal/` | `store/README.md` | `tests/tooling/storeKit.test.ts`, `tests/server/legalPages.test.ts` |
-| CI, the agent loop | `.github/workflows/`, `tools/` | `docs/agents/loop-harness.md` | `tests/tooling/`, `tools/loop/tests/` |
+| CI, the agents' tools | `.github/workflows/`, `tools/` | `tools/README.md`, `docs/agents/suites.md` | `tests/tooling/` |
 
 **Search these, never read them whole:** `locales/*.ts`, `components/GameTable.tsx`,
 `context/OnlineGameContext.tsx`, `lib/game/gameEngine.ts`, `config/eslint/guards.cjs`,

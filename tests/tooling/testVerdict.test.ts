@@ -299,11 +299,11 @@ describe("what the reports leave out", () => {
   const base = { needs: ran("verify"), artifacts: clean(), listing, ledger: empty, tickets: new Map(), changed: [], renamed: [] as [string, string][], scope: null, now: NOW, suites };
 
   test("a job skipped while the base's JOBS runs it under the change's scope is red", () => {
-    const docsOnly = { app: false, served: false, screens: false, harness: false, scans: true };
+    const docsOnly = { app: false, served: false, screens: false, scans: true };
     assert.deepEqual(verdict({ ...base, scope: docsOnly }), []);
     has(verdict({ ...base, scope: { ...docsOnly, screens: true } }), /^native was skipped, but the base's scope of this change runs it$/);
     has(verdict({ ...base, needs: { ...ran(), lint: { result: "skipped" } }, artifacts: [], scope: docsOnly }), /^verify was skipped, but the base's scope of this change runs it$/);
-    const all = verdict({ ...base, needs: { ...ran(), lint: { result: "skipped" }, build: { result: "skipped" } }, artifacts: [], scope: { app: true, served: true, screens: true, harness: true, scans: true } });
+    const all = verdict({ ...base, needs: { ...ran(), lint: { result: "skipped" }, build: { result: "skipped" } }, artifacts: [], scope: { app: true, served: true, screens: true, scans: true } });
     for (const job of Object.keys(JOBS)) has(all, new RegExp(`^${job} was skipped, but the base's scope`));
   });
 
@@ -362,15 +362,14 @@ describe("what the reports leave out", () => {
   test("a skip is heard when the same test passed elsewhere in the run", () => {
     const runOf = (...tests: { title: string; status: string }[]) => [
       { type: "run", runner: "node", filters: [] },
-      ...tests.map((t) => ({ type: "test", file: "tools/loop/tests/w.test.ts", ...t })),
+      ...tests.map((t) => ({ type: "test", file: "tests/tooling/w.test.ts", ...t })),
       { type: "end", ok: true },
     ];
-    const skip = { name: "test-results-harness-0-1", runs: [{ file: "a.jsonl", records: runOf({ title: "win32 only", status: "skipped" }, { title: "anywhere", status: "passed" }) }] };
-    const pass = { name: "test-results-harness-windows-0-1", runs: [{ file: "b.jsonl", records: runOf({ title: "win32 only", status: "passed" }) }] };
-    const needs = { ...ran(), harness: { result: "success" }, "harness-windows": { result: "success" } };
-    const loop = { ...base, needs, listing: ["tools/loop/tests/w.test.ts"] };
-    assert.deepEqual(verdict({ ...loop, artifacts: [skip, pass] }), []);
-    has(verdict({ ...loop, artifacts: [skip] }), /win32 only was skipped/);
+    const skip = { name: "test-results-verify-0-1", runs: [{ file: "a.jsonl", records: runOf({ title: "win32 only", status: "skipped" }, { title: "anywhere", status: "passed" }) }] };
+    const pass = { name: "test-results-verify-1-1", runs: [{ file: "b.jsonl", records: runOf({ title: "win32 only", status: "passed" }) }] };
+    const both = { ...base, listing: ["tests/tooling/w.test.ts"] };
+    assert.deepEqual(verdict({ ...both, artifacts: [skip, pass] }), []);
+    has(verdict({ ...both, artifacts: [skip] }), /win32 only was skipped/);
   });
 
   describe("the quarantine", () => {
@@ -709,4 +708,3 @@ describe("the gate step", () => {
     }
   });
 });
-

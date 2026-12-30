@@ -32,7 +32,7 @@ export const TIMINGS_SUFFIX = ".timings.json";
 export function openResults(runner, env = process.env, filters = []) {
   const dir = env[RESULTS_ENV];
   if (!dir) return { write: () => {}, file: undefined };
-  // A test that spawns its own runner (loopTestEnv.test.ts reuses loop:test's arguments) must not
+  // A test that spawns its own runner (ciSkipGuards.test.ts reuses `npm test`'s arguments) must not
   // add that run's planted failures to the job's: the runner opens this before it spawns a test.
   delete env[RESULTS_ENV];
   mkdirSync(dir, { recursive: true });

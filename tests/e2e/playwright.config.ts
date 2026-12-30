@@ -3,7 +3,6 @@ import { resolve } from "node:path";
 import os from "node:os";
 import { writeFileSync } from "node:fs";
 import { localGlobalTimeoutMs } from "../../tools/ci/e2eGlobalTimeout.mjs";
-import { CHECK_BASH_TIMEOUT_MS } from "../../tools/loop/limits.mjs";
 import { E2E_VOTE_DEADLINE_MS } from "./helpers/voteDeadline";
 import { NIGHTLY, PERF } from "./tiers.mjs";
 
@@ -35,7 +34,7 @@ export default defineConfig({
   // (larger player counts and multi-hand matches need more), since a real
   // played-to-completion game is genuinely slower with more seats.
   timeout: 10 * 60_000,
-  globalTimeout: localGlobalTimeoutMs(process.env, CHECK_BASH_TIMEOUT_MS),
+  globalTimeout: localGlobalTimeoutMs(process.env),
   fullyParallel: false,
   // One second try in CI, where it tells a flake from a break; CI gate names every test that needed it
   // (RULES.md 53). None here, so a flake is seen where it can be fixed.

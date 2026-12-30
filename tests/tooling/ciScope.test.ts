@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { STEPS } from "../../tools/loop/check-steps.mjs";
+import { STEPS } from "../../tools/agent/check-steps.mjs";
 import ts from "typescript";
 import { parse } from "yaml";
 import { JOBS, output, scopeOf } from "../../tools/ci/scope.mjs";
@@ -35,29 +35,6 @@ function docsTestsRead(): string[] {
   return tracked.filter(
     (f) => (/^(docs|legal|store|website)\//.test(f) || /^[\w-]+\.md$/.test(f)) && [...named].some((n) => f === n || f.startsWith(`${n}/`)),
   );
-}
-
-/** Every tracked file outside `tools/loop/` that `loop:test` loads, or a relative import from inside it reaches. */
-function reachedFromLoop(): string[] {
-  const seen = new Set<string>();
-  const scripts = JSON.parse(read("package.json")).scripts;
-  const commands = [scripts["preloop:test"], scripts["loop:test"]].join(" ");
-  const loaded = [...commands.matchAll(/(?:\.\/)?([\w./-]+\.m?[jt]s)\b/g)].map((m) => m[1]);
-  const queue = [
-    ...tracked.filter((f) => f.startsWith("tools/loop/") && SOURCE.test(f)),
-    ...loaded.filter((f) => tracked.includes(f)),
-  ];
-  while (queue.length) {
-    const file = queue.pop()!;
-    if (seen.has(file)) continue;
-    seen.add(file);
-    for (const edge of moduleEdges(file, read(file), { types: true }).filter((e) => e.local)) {
-      const target = ["", ".ts", ".tsx", ".mjs", ".js", ".cjs", "/index.ts", "/index.mjs"].map((x) => edge.to + x).find((c) => tracked.includes(c));
-      assert.ok(target, `${file} imports ${edge.spec}, which resolves to no tracked file`);
-      queue.push(target);
-    }
-  }
-  return [...seen].filter((f) => !f.startsWith("tools/loop/"));
 }
 
 /** `ls-files --others` lists only what git does not track, so `cli.mjs`'s `changedFiles` is not a lister. */
@@ -101,13 +78,12 @@ function conditionsOffJobs(workflow: string): string[] {
   ];
 }
 
-type Key = "app" | "harness" | "scans";
+type Key = "app" | "scans";
 
 /** The paths among `files` that, changed alone, would not run the suite behind `key`. */
 const skips = (key: Key, files: string[]) => files.filter((f) => !scopeOf([f])[key]);
 
 const PLANTED_DOC = path.posix.join("docs", "PLANTED-POLICY.md");
-const PLANTED_IMPORT = path.posix.join("scripts", "planted-helper.mjs");
 
 describe("scopeOf runs the suite that reads a change", () => {
   test("a doc a test reads runs the app suites", () => {
@@ -118,16 +94,6 @@ describe("scopeOf runs the suite that reads a change", () => {
 
   test("a doc a test reads that the allowlist misses is caught", () => {
     assert.deepEqual(skips("app", [...docsTestsRead(), PLANTED_DOC]), [PLANTED_DOC]);
-  });
-
-  test("a file the loop imports runs the loop's suite", () => {
-    const reached = reachedFromLoop();
-    assert.ok(reached.length >= 3, `only ${reached.length} files found reached from tools/loop`);
-    assert.deepEqual(skips("harness", reached), [], "a change to only these skips loop:test");
-  });
-
-  test("a file the loop imports that the allowlist misses is caught", () => {
-    assert.deepEqual(skips("harness", [...reachedFromLoop(), PLANTED_IMPORT]), [PLANTED_IMPORT]);
   });
 
   test("a test that lists the repository runs on a change to any tracked path", () => {
@@ -146,31 +112,29 @@ describe("scopeOf runs the suite that reads a change", () => {
 });
 
 describe("scopeOf, change by change", () => {
-  const rows: [string, string[], { app: boolean; harness: boolean; scans: boolean }][] = [
-    ["prose alone skips the app suites and still runs the scans", ["docs/research/a-note.md"], { app: false, harness: false, scans: true }],
-    ["a nested README is prose", ["tests/e2e/online-table-record/README.md"], { app: false, harness: false, scans: true }],
-    ["the root README is asserted on, by licence.test.ts", ["README.md"], { app: true, harness: false, scans: true }],
-    ["docs TypeScript is in tsconfig.json", ["docs/specs/a-note.ts"], { app: true, harness: false, scans: true }],
-    ["research TypeScript is excluded from tsconfig.json", ["docs/research/a-note.ts"], { app: false, harness: false, scans: true }],
-    ["a doc the suite asserts on is not prose", ["docs/product/GAME-RULES.md"], { app: true, harness: false, scans: true }],
-    ["the agent docs run both suites", ["docs/agents/RULES.md"], { app: true, harness: true, scans: true }],
-    ["the root CLAUDE.md runs both suites", ["CLAUDE.md"], { app: true, harness: true, scans: true }],
-    ["an area CLAUDE.md is read by the scans", ["components/CLAUDE.md"], { app: false, harness: false, scans: true }],
-    ["a command file runs both suites", [".claude/commands/queue.md"], { app: true, harness: true, scans: true }],
-    ["game code runs the app suites only", ["app/index.tsx"], { app: true, harness: false, scans: true }],
-    ["the loop's tests alone skip the app suites", ["tools/loop/tests/x.test.ts"], { app: false, harness: true, scans: true }],
-    ["the loop's source can reach the game", ["tools/loop/reap.mjs"], { app: true, harness: true, scans: true }],
-    ["this workflow runs both suites", [".github/workflows/ci.yml"], { app: true, harness: true, scans: true }],
-    ["the preload in every test file's process runs both suites", ["scripts/lib/blockingStdout.mjs"], { app: true, harness: true, scans: true }],
-    ["a path no rule names runs the app suites", ["newdir/thing.xyz"], { app: true, harness: false, scans: true }],
-    ["prose beside code is not prose alone", ["docs/research/a-note.md", "app/index.tsx"], { app: true, harness: false, scans: true }],
-    ["prose beside the loop's tests is neither alone", ["README.md", "tools/loop/tests/x.test.ts"], { app: true, harness: true, scans: true }],
-    ["no change runs the app suites and nothing that reads paths", [], { app: true, harness: false, scans: false }],
+  const rows: [string, string[], { app: boolean; scans: boolean }][] = [
+    ["prose alone skips the app suites and still runs the scans", ["docs/research/a-note.md"], { app: false, scans: true }],
+    ["a nested README is prose", ["tests/e2e/online-table-record/README.md"], { app: false, scans: true }],
+    ["the root README is asserted on, by licence.test.ts", ["README.md"], { app: true, scans: true }],
+    ["docs TypeScript is in tsconfig.json", ["docs/specs/a-note.ts"], { app: true, scans: true }],
+    ["research TypeScript is excluded from tsconfig.json", ["docs/research/a-note.ts"], { app: false, scans: true }],
+    ["a doc the suite asserts on is not prose", ["docs/product/GAME-RULES.md"], { app: true, scans: true }],
+    ["the agent docs run the app suites", ["docs/agents/RULES.md"], { app: true, scans: true }],
+    ["the root CLAUDE.md run the app suites", ["CLAUDE.md"], { app: true, scans: true }],
+    ["an area CLAUDE.md is read by the scans", ["components/CLAUDE.md"], { app: false, scans: true }],
+    ["a command file run the app suites", [".claude/commands/ticket.md"], { app: true, scans: true }],
+    ["game code runs the app suites only", ["app/index.tsx"], { app: true, scans: true }],
+    ["the agent tools run the app suites", ["tools/agent/reap.mjs"], { app: true, scans: true }],
+    ["this workflow run the app suites", [".github/workflows/ci.yml"], { app: true, scans: true }],
+    ["the preload in every test file's process run the app suites", ["scripts/lib/blockingStdout.mjs"], { app: true, scans: true }],
+    ["a path no rule names runs the app suites", ["newdir/thing.xyz"], { app: true, scans: true }],
+    ["prose beside code is not prose alone", ["docs/research/a-note.md", "app/index.tsx"], { app: true, scans: true }],
+    ["no change runs the app suites and nothing that reads paths", [], { app: true, scans: false }],
   ];
   for (const [name, changed, want] of rows) {
     test(name, () => {
-      const { app, harness, scans } = scopeOf(changed);
-      assert.deepEqual({ app, harness, scans }, want);
+      const { app, scans } = scopeOf(changed);
+      assert.deepEqual({ app, scans }, want);
     });
   }
 
@@ -180,10 +144,10 @@ describe("scopeOf, change by change", () => {
     ["the server, with its own tests", ["server/app.ts", "tests/server/x.test.ts"], ["browser", "build"]],
     ["the server beside a screen", ["server/app.ts", "app/index.tsx"], ["native", "browser", "build"]],
     ["a node test, a rule and a scheduled workflow", ["tests/tooling/x.test.ts", "docs/agents/RULES.md", ".github/workflows/soak.yml"], []],
-    ["the agents' own commands, hooks and lint", ["scripts/ci.mjs", "scripts/setup.mjs", ".githooks/pre-push", "eslint.config.js"], []],
+    ["the agents' own commands, hooks and lint", ["scripts/ci.mjs", "scripts/setup.mjs", ".githooks/pre-push", "tools/agent/reap.mjs", "eslint.config.js"], []],
     ["a page the server serves", ["legal/PRIVACY.md"], ["native", "browser", "build"]],
     ["this workflow", [".github/workflows/ci.yml"], ["native", "browser", "build"]],
-    ["the loop's source, which playwright.config.ts imports", ["tools/loop/limits.mjs"], ["native", "browser", "build"]],
+    ["a CI tool", ["tools/ci/e2eGlobalTimeout.mjs"], ["native", "browser", "build"]],
     ["no change", [], ["native", "browser", "build"]],
   ];
   for (const [name, changed, want] of suites) {
@@ -210,7 +174,7 @@ describe("every tracked source file under a code directory runs the app suites",
     assert.deepEqual(missed(scopeOf), []);
   });
   test("planted: a scope that exempts components/table/ is caught", () => {
-    const planted = ((changed: string[]) => (changed.every((f) => f.startsWith("components/table/")) ? { app: false, harness: false, scans: true } : scopeOf(changed))) as typeof scopeOf;
+    const planted = ((changed: string[]) => (changed.every((f) => f.startsWith("components/table/")) ? { app: false, scans: true } : scopeOf(changed))) as typeof scopeOf;
     assert.ok(missed(planted).includes("components/table/scorePillModel.ts"));
   });
 });
@@ -220,7 +184,7 @@ describe("the verdict's own test is in the suite no change can skip", () => {
   test("npm test lists it, and verify runs on a change of any single path, prose included", () => {
     assert.ok(tracked.includes(TEST));
     assert.ok(SUITES.find((s) => s.name === "npm test")!.lists(TEST));
-    for (const changed of [["docs/research/a-note.md"], ["tools/loop/tests/x.test.ts"], [TEST], ["lib/e2eTrace.ts"]]) assert.ok(JOBS.verify(scopeOf(changed)), changed.join());
+    for (const changed of [["docs/research/a-note.md"], [TEST], ["lib/e2eTrace.ts"]]) assert.ok(JOBS.verify(scopeOf(changed)), changed.join());
   });
 });
 

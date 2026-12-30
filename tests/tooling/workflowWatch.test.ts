@@ -4,7 +4,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadWorkflow, stepIn, workflowFiles } from "../helpers/workflow.ts";
-import { ciCall, fieldOf, restJobs, restRuns } from "../../tools/loop/tests/helpers/restCi.ts";
+import { ciCall, fieldOf, restJobs, restRuns } from "../helpers/restCi.ts";
 import { STUCK, titleOf, watchWorkflows, watched, WORKFLOW_RED_LABEL } from "../../tools/ci/watch-workflows.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");

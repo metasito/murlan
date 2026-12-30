@@ -8,16 +8,16 @@
  */
 import { readFileSync } from "node:fs";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
-import { changedFiles, git } from "../loop/cli.mjs";
+import { changedFiles, git } from "../../scripts/lib/cli.mjs";
 import { needsNative, patchReader } from "./nativeScope.mjs";
 import { jobsOf, scopeOf } from "./scopeOf.mjs";
 
-export { ASSERTED_PROSE, HARNESS, JOBS, jobsOf, PROSE, QUEUE_LOOP_TESTS, scopeOf } from "./scopeOf.mjs";
+export { ASSERTED_PROSE, JOBS, jobsOf, PROSE, scopeOf } from "./scopeOf.mjs";
 
 /** From `base` itself, not the merge base: a push's `before` is the commit it replaced. */
 export const SCOPE_CHANGES = Object.freeze({ range: "..", worktree: false, untracked: false });
 
-const EVERYTHING = { app: true, served: true, screens: true, harness: true, scans: true, native: true };
+const EVERYTHING = { app: true, served: true, screens: true, scans: true, native: true };
 
 /** @param {string} base */
 export function scopeAt(base, at = git()) {

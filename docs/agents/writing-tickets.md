@@ -7,7 +7,7 @@ and claiming are `docs/agents/issue-tracker.md`; the rules are `docs/agents/RULE
 
 ## Writing an issue body an agent can execute
 
-An agent working the queue cannot ask a follow-up question, so the issue is the whole
+An agent working a ticket cannot ask a follow-up question, so the issue is the whole
 specification. The test: a competent stranger could land the change without guessing.
 
 **Write the body to stand alone.** Rulings, triage decisions and traps found later arrive as
@@ -34,7 +34,7 @@ Eight sections, in this order. Drop any that would be empty — an empty heading
 - **Name the invariant *and* its enforcement.** "`CARD_W` is declared once, and
   `tests/ui-rules/layoutConstantsPinned.test.ts` source-scans for a second declaration" says both
   what not to do and what will catch it.
-- **Name the checks in two slots: the loop, and the gate.** `docs/agents/RULES.md` rule 3 has the
+- **Name the checks in two slots: while iterating, and once before pushing.** `docs/agents/RULES.md` rule 3 has the
   agent run only the tests its change adds or edits, leaving the covering suites to CI, and rule 5
   says when a browser spec needs a rebuild. You have read the change coming; it has not.
 
@@ -46,18 +46,15 @@ Eight sections, in this order. Drop any that would be empty — an empty heading
   Not `npm run test:native`: react-test-renderer never runs flexbox, so it cannot see this.
   ```
 
-  **The loop slot holds only a fast, non-rebuilding command.** A Playwright spec is minutes plus a
-  Metro rebuild for any change outside `tests/e2e/`; named as the loop, it becomes the loop. A
-  browser check goes in the gate slot, bounded to red once and green once, with CI carrying the
+  **The first slot holds only a fast, non-rebuilding command.** A Playwright spec is minutes plus a
+  Metro rebuild for any change outside `tests/e2e/`; named there, it runs on every edit. A
+  browser check goes in the second, bounded to red once and green once, with CI carrying the
   rest.
 - **An open box under `## What to settle` means the ticket is not `ready-for-agent`.** That label
   promises the decisions are made. Settle them and write the answers down, or label it
   `ready-for-human` and leave them open.
-- **A box a loop session is refused cannot be `ready-for-agent`.** The permission classifier
-  refuses a loop session's edits to `.claude/settings.json` as self-modification. Such a box is
-  the owner's: label the ticket `ready-for-human`, or move the box into a ticket of its own that is.
-- **Write a same-area defect into the Definition of done.** The queue fixes only defects in the
-  lines its diff changes (`queue.md` phase C) and files no agent work, so a defect in the ticket's
+- **Write a same-area defect into the Definition of done.** An agent fixes only what its
+  change touches (rule 34), so a defect in the ticket's
   area that the diff need not touch gets a box of its own, or nobody fixes it.
   `## Not this ticket` names only work another issue owns or a decision not yet made.
 - **Check every prescribed form against what already pins the current one.** Grep the tests and

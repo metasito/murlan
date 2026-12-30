@@ -1,13 +1,14 @@
 /**
- * Waits on GitHub Actions runs and returns before the default Bash timeout, so a device run's wait
+ * Waits on GitHub Actions runs and returns before the longest Bash timeout, so a device run's wait
  * is re-issued rather than killed mid-wait. Exit 0: every run passed. 1: one did not. 2: gh
  * cannot find a run. 3: still going.
  */
 import { execFileSync } from "node:child_process";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
-import { BASH_DEFAULT_TIMEOUT_MS } from "../loop/limits.mjs";
 
-export const BUDGET_MS = BASH_DEFAULT_TIMEOUT_MS - 60_000;
+/** Claude Code's longest foreground command. */
+export const BASH_MAX_TIMEOUT_MS = 10 * 60_000;
+export const BUDGET_MS = BASH_MAX_TIMEOUT_MS - 60_000;
 export const EVERY_MS = 30_000;
 
 const NOT_FOUND = /\b404\b|not found|could not find/i;

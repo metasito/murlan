@@ -23,7 +23,7 @@ function pointerTargets(claudeMd: string): string[] {
 const targets = pointerTargets(read("CLAUDE.md"));
 /** `CLAUDE.md` imports the map, so both are in every session's context; the rest are read when a change reaches them. */
 const LOADED = ["CLAUDE.md", "docs/MAP.md"];
-const mandatory = [...LOADED, ".claude/commands/queue.md", ...targets];
+const mandatory = [...LOADED, ".claude/commands/ticket.md", ...targets];
 
 test("the pointer list is read from the section itself, one target per bullet", () => {
   const fixture = [

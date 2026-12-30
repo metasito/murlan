@@ -1,7 +1,7 @@
 /**
  * Spawning a bin, relaying signals to it, and ending its tree: the only file that runs a shell or
  * `taskkill` (`tests/tooling/proc.test.ts` scans for both). Only `node:` imports;
- * `tools/loop/cli.mjs` stays independent of it.
+ * `scripts/lib/cli.mjs` stays independent of it.
  */
 import * as childProcess from "node:child_process";
 import { readFileSync } from "node:fs";

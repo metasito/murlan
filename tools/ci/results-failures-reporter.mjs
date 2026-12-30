@@ -24,7 +24,7 @@ async function* redFiles(/** @type {AsyncIterable<Event>} */ source) {
 
 /**
  * node's spec reporter over the files that failed: all each one printed and ran, then the recap
- * tools/loop/ciVerdict.ts reads test ids from. A green file prints nothing; what it skipped is
+ * tools/ci/ciVerdict.ts reads test ids from. A green file prints nothing; what it skipped is
  * results-node-reporter.mjs's to record, and the closing counts still say how many.
  * @param {AsyncIterable<Event>} source
  */

@@ -468,7 +468,7 @@ describe("proc.mjs is the only owner", () => {
     assert.ok(offends(readFileSync(path.join(ROOT, OWNER), "utf8")));
   });
 
-  test("tools/loop/cli.mjs does not import it", () => {
-    assert.doesNotMatch(readFileSync(path.join(ROOT, "tools", "loop", "cli.mjs"), "utf8"), /proc\.mjs/);
+  test("scripts/lib/cli.mjs does not import it", () => {
+    assert.doesNotMatch(readFileSync(path.join(ROOT, "scripts", "lib", "cli.mjs"), "utf8"), /proc\.mjs/);
   });
 });

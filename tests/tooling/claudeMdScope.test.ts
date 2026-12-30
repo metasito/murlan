@@ -15,7 +15,7 @@ const BUDGET: Record<string, number> = {
   "server/CLAUDE.md": 700,
   "tests/CLAUDE.md": 400,
   "docs/MAP.md": 600,
-  ".claude/commands/queue.md": 2200,
+  ".claude/commands/ticket.md": 500,
 };
 
 // A term belongs to the file whose directory its reader is already in: the root file is

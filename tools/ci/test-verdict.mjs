@@ -34,7 +34,6 @@ export const NON_TEST_JOBS = ["scope", "secrets", "lint", "browser-report", "bui
  */
 export const SUITES = [
   { name: "npm test", jobs: ["verify"], runner: "node", lists: (f) => /^tests\/.+\.test\.ts$/.test(f), floor: 400 },
-  { name: "npm run loop:test", jobs: ["harness", "harness-windows"], runner: "node", lists: (f) => /^tools\/loop\/tests\/.+\.test\.ts$/.test(f), floor: 30 },
   { name: "npm run test:native", jobs: ["native"], runner: "jest", lists: (f) => /^tests\/native\/.+\.test\.tsx$/.test(f), floor: 200 },
   { name: "npm run test:e2e", jobs: ["browser"], runner: "playwright", lists: (f) => f.startsWith("tests/e2e/") && prSpec(f.slice("tests/e2e/".length)), floor: 80 },
 ];
@@ -54,7 +53,7 @@ export const CONFIGS = Object.freeze(["jest.config.js", "tests/e2e/playwright*.c
 export const WORKFLOWS = Object.freeze([".github/workflows/ci.yml"]);
 const PACKAGE = "package.json";
 const configs = CONFIGS.map(matcher);
-const runsTests = (/** @type {string} */ name, /** @type {string} */ command) => /^(loop:)?test(:|$)/.test(name) || /reporter|jest|playwright|nodeTest/.test(command);
+const runsTests = (/** @type {string} */ name, /** @type {string} */ command) => /^test(:|$)/.test(name) || /reporter|jest|playwright|nodeTest/.test(command);
 const HOOK = /\b(reporters?|globalSetup|globalTeardown|testEnvironment|setupFiles(AfterEnv)?|moduleNameMapper|resolver|(test)?[rR]unner|testSequencer|transform|snapshotResolver)\s*:/g;
 const SOURCE = /\.(m?js|cjs|tsx?)$/;
 

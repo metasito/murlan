@@ -122,8 +122,8 @@ describe("node:test's reporter", () => {
     assert.deepEqual([...declaredTimeouts(source, "x.ts", ts)], [["1:1", 1], ["2:6", 2], ["3:34", 3]]);
   });
 
-  test("runs in npm test and loop:test, and warns of a slow test node really ran, by name, without failing it", () => {
-    for (const name of ["test", "loop:test"]) assert.ok(scripts[name].split(" ").includes(REPORTER), `${name} runs no timeout headroom reporter`);
+  test("runs in npm test, and warns of a slow test node really ran, by name, without failing it", () => {
+    for (const name of ["test", "test:tooling"]) assert.ok(scripts[name].split(" ").includes(REPORTER), `${name} runs no timeout headroom reporter`);
     const dir = mkdtempSync(path.join(tmpdir(), "timeout-headroom-"));
     try {
       writeFileSync(

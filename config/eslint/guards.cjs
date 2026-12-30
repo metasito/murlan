@@ -265,7 +265,7 @@ const GUARDS = [
       "CallExpression[callee.name=/^f(it|describe)$/]",
       'CallExpression > ObjectExpression > Property[key.name="only"][value.value=true]',
     ].join(", "),
-    files: ["tests/**/*.{ts,tsx,mjs}", "tools/loop/tests/**/*.{ts,mjs}"],
+    files: ["tests/**/*.{ts,tsx,mjs}"],
     plant: { file: "tests/ui-rules/plant.test.ts", code: [
       'it.only("x", () => {});',
       'test.describe.only("y", () => {});',

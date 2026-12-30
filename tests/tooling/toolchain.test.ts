@@ -63,11 +63,10 @@ test("a broken symlink among the sibling builds is a finding of its own, and the
   }
 });
 
-test("the startup hook prints the toolchain beside the loop's status, and never fails the session", () => {
+test("the startup hook prints the toolchain, and never fails the session", () => {
   const settings = JSON.parse(readFileSync(new URL("../../.claude/settings.json", import.meta.url), "utf8"));
   const startup = settings.hooks.SessionStart.find((h: { matcher: string }) => h.matcher === "startup").hooks as { args: string[] }[];
   const args = startup.map((h) => h.args.join(" "));
-  assert.ok(args.some((a) => a.endsWith("loop-status.mjs --startup")));
   assert.ok(args.some((a) => a.endsWith("scripts/toolchain.mjs --inform")));
 });
 

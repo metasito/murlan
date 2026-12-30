@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import ts from "typescript";
 import { minimatch } from "minimatch";
 import { localPath } from "../helpers/specifiers.ts";
-import { capNear, listedTests, LOCAL_PROJECTS, localProjectOf, NATIVE_TEST, nearTests, onLocalProjects } from "../../tools/loop/related-tests.mjs";
+import { capNear, listedTests, LOCAL_PROJECTS, localProjectOf, NATIVE_TEST, nearTests, onLocalProjects } from "../../tools/agent/related-tests.mjs";
 
 const repoRoot = resolve(import.meta.dirname, "..", "..");
 const T = (n: string) => `tests/native/${n}.test.tsx`;
@@ -27,8 +27,8 @@ describe("the native tests a change reaches first", () => {
     assert.deepEqual(near(["components/table/particleLayer.web.tsx"]), [T("particleLayerWeb")]));
   test("a name match jest's graph does not reach is dropped", () => assert.deepEqual(near(["lib/screenShake.ts"], [T("scorePill")]), []));
   test("a changed test file always runs", () => assert.deepEqual(near([T("brandNew")], []), [T("brandNew")]));
-  test("the command the loop runs selects jest projects only through onLocalProjects", () => {
-    const script = readFileSync(new URL("../../tools/loop/related-tests.mjs", import.meta.url), "utf8");
+  test("the command agent:check runs selects jest projects only through onLocalProjects", () => {
+    const script = readFileSync(new URL("../../tools/agent/related-tests.mjs", import.meta.url), "utf8");
     assert.equal(script.match(/--selectProjects/g)?.length, 1);
     assert.equal(script.match(/\[jest, \.\.\.onLocalProjects\(/g)?.length, 2);
   });

@@ -40,11 +40,8 @@ mixes in main's scheduled runs. Wait on runs with `node tools/ci/await-run.mjs <
 [<run-id>…]`, which exits 0 when all passed, 1 when one did not, 2 when `gh` cannot find a run id,
 and 3 when some are still going: then run the same command again.
 `CI gate`, the one check a merge waits on, needs every other `ci.yml` job, that one included, and is
-red unless each passed or was skipped by scope (`tools/ci/gate.mjs`). `await-run.mjs` returns before the default
-Bash timeout, so it needs no `timeout` of its own; a loop session's `gh run watch`, `gh pr checks
---watch` and a sleep loop over `gh run view|list`, `gh pr checks|view|status` or `gh api`
-`…actions/runs|check-runs` are refused because a device run
-outlasts any Bash timeout. `ios.yml` and `maestro.yml` run side by side,
+red unless each passed or was skipped by scope (`tools/ci/gate.mjs`). `await-run.mjs` returns before the longest
+Bash timeout, so give the call that; never `gh run watch` or a sleep loop, which a device run outlasts. `ios.yml` and `maestro.yml` run side by side,
 so dispatch both and wait on both run ids at once; a second dispatch of the same workflow on one
 branch cancels the first.
 

@@ -5,10 +5,7 @@
 // two of them with 0xC0000142 — Windows for "no memory to start a process" — read as a regression
 // (#625).
 //
-// It lives beside `jest.config.js`, `tests/e2e/playwright.config.ts` and `package.json` rather than
-// in the loop's suite, because those three are what it asserts on and a change to any of them runs
-// this suite. Read from `package.json` rather than listed here: a hand-written list is a claim that
-// nothing fails when a fourth runner is added, and `loop:test` was added as exactly that.
+// Read from `package.json` rather than listed here: nothing would fail when another runner is added.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

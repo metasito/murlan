@@ -1,4 +1,4 @@
-// The age the store's account tells, asked only where the law there makes Apple or Google tell it (docs/adr/0038).
+// The age the store's account tells, asked only where the law there makes Apple or Google tell it (docs/adr/0039).
 // Held in memory for this run of the app: never stored, sent or logged.
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
