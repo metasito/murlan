@@ -13,8 +13,8 @@ differs from the app it lists under "look at".
    `ASC_ISSUER_ID`, the issuer id above the list of keys; `ASC_PRIVATE_KEY`, the whole text of the `.p8` file.
 3. Run the last **Apple setup** run again, or push to `claude/game-center-release-2`. Its log lists what is missing and ends
    with one or two hashes: Sign in with Apple alone, and everything. Nothing has been sent.
-4. To accept one, commit its hash as the only line of `scripts/store/gameCenter/approved-plan`, in the last commit of a
-   push. If the plan has changed since, nothing is sent.
+4. To accept one, commit its hash as the only line of a new file beside this one, named approved-plan, in the last commit
+   of a push. If the plan has changed since, nothing is sent.
 5. For Game Center, push again some minutes later: that plan puts all eleven in the draft submission. Accept it the same way.
 6. Revoke the key and delete the secrets.
 
