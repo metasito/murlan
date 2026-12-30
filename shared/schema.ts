@@ -443,9 +443,9 @@ export const socketTicketNonces = pgTable("socket_ticket_nonces", {
  * docs/adr/0007-account-recovery-email-verification-and-password-reset.md, Box 2,
  * and for the account export's download link.
  * `account_export` mints a `randomBytes(32)` link token; `email_verify` (#925) and
- * `password_reset` mint a 6-digit code — see server/http/authTokens.ts for how each is
+ * `password_reset` mint a short code (`shared/mailedCode.ts`) — see server/http/authTokens.ts for how each is
  * hashed and redeemed. Neither raw value is ever persisted, only its
- * SHA-256 hash. `attempts` exists only for the code shape (`MAX_CODE_ATTEMPTS`).
+ * SHA-256 hash.
  *
  * Read by three plain HTTP routes only (verify-email, reset-password, the
  * export download) — never by the socket handshake in server/socket/ticket.ts,
@@ -461,7 +461,6 @@ export const authTokens = pgTable(
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
     purpose: text("purpose").$type<"email_verify" | "password_reset" | "account_export">().notNull(),
     tokenHash: text("token_hash").notNull(),
-    attempts: integer("attempts").default(0).notNull(),
     expiresAt: timestamp("expires_at").notNull(),
     usedAt: timestamp("used_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),

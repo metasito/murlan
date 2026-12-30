@@ -113,7 +113,7 @@ describe('app/verify-email', () => {
       fireEvent.changeText(screen.getByLabelText(locale['auth.emailLabel']), 'player@example.test');
     });
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['verifyEmail.codeA11yLabel']), '123456');
+      fireEvent.changeText(screen.getByLabelText(locale['verifyEmail.codeA11yLabel']), ' ABCD-2345 ');
     });
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: locale['verifyEmail.submit'] }));
@@ -121,7 +121,7 @@ describe('app/verify-email', () => {
 
     expect(accountCalls()).toContainEqual(['POST', '/api/auth/verify-email', {
       email: 'player@example.test',
-      code: '123456',
+      code: 'ABCD-2345',
     }]);
     await waitFor(() => expect(meAsked()).toBe(2)); // refreshUser's own fetchMe
 
@@ -152,7 +152,7 @@ describe('app/verify-email', () => {
       fireEvent.changeText(screen.getByLabelText(locale['auth.emailLabel']), 'player@example.test');
     });
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['verifyEmail.codeA11yLabel']), '123456');
+      fireEvent.changeText(screen.getByLabelText(locale['verifyEmail.codeA11yLabel']), ' ABCD-2345 ');
     });
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: locale['verifyEmail.submit'] }));
@@ -202,7 +202,7 @@ describe('app/verify-email', () => {
       fireEvent.changeText(screen.getByLabelText(locale['auth.emailLabel']), 'player@example.test');
     });
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['verifyEmail.codeA11yLabel']), '000000');
+      fireEvent.changeText(screen.getByLabelText(locale['verifyEmail.codeA11yLabel']), 'AAAAAAAA');
     });
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: locale['verifyEmail.submit'] }));
@@ -254,7 +254,7 @@ describe('app/verify-email', () => {
     serverAnswers({ status: 400, body: { code: 'VERIFICATION_CODE_INVALID', params: {} } });
     const view = await mount();
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['verifyEmail.codeA11yLabel']), '000000');
+      fireEvent.changeText(screen.getByLabelText(locale['verifyEmail.codeA11yLabel']), 'AAAAAAAA');
     });
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: locale['verifyEmail.submit'] }));
@@ -329,7 +329,7 @@ describe('app/recover', () => {
     // Step two — the code and new password fields only exist past the request.
     await waitFor(() => expect(screen.getByLabelText(locale['recover.codeA11yLabel'])).toBeTruthy());
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['recover.codeA11yLabel']), '123456');
+      fireEvent.changeText(screen.getByLabelText(locale['recover.codeA11yLabel']), ' ABCD-2345 ');
     });
     await act(async () => {
       fireEvent.changeText(screen.getByLabelText(locale['recover.newPasswordLabel']), 'a-new-password');
@@ -340,7 +340,7 @@ describe('app/recover', () => {
 
     expect(accountCalls()).toContainEqual(['POST', '/api/auth/reset-password', {
       email: 'player@example.test',
-      code: '123456',
+      code: 'ABCD-2345',
       newPassword: 'a-new-password',
     }]);
     // reset-password mints no session — back to sign-in with a notice, never

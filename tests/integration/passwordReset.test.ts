@@ -22,11 +22,11 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
 import { dropped, eventually, reconnectWith, register } from "../helpers/client.ts";
-import { MAX_CODE_ATTEMPTS, mintAuthToken, redeemAuthCode, redeemAuthToken, replaceAuthCode } from "../../server/http/authTokens.ts";
+import { mintAuthToken, redeemAuthCode, redeemAuthToken, replaceAuthCode } from "../../server/http/authTokens.ts";
 import { userStore } from "../../server/store/userStore.ts";
 import { db } from "../../server/store/db.ts";
 import { authTokens } from "../../shared/schema.ts";
-import { eq, and, isNull } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const script = path.join(repoRoot, "scripts", "database", "reset-password.mjs");
@@ -139,7 +139,7 @@ describe("password reset", { skip: hasDatabase() ? false : skipMessage() }, () =
     return { email, code: await replaceAuthCode({ userId, email, purpose: "password_reset", ttlMs }) };
   }
   const redeem = (to: { email: string; code: string }) => redeemAuthCode({ ...to, purpose: "password_reset" });
-  const wrong = (to: { email: string; code: string }) => ({ ...to, code: to.code === "000000" ? "000001" : "000000" });
+  const wrong = (to: { email: string; code: string }) => ({ ...to, code: to.code === "AAAAAAAA" ? "BBBBBBBB" : "AAAAAAAA" });
 
   test("an unverified account's reset request mints no token and answers like any other", async () => {
     const { user } = await register(server, "reset_unverified");
@@ -314,7 +314,7 @@ describe("password reset", { skip: hasDatabase() ? false : skipMessage() }, () =
   });
 
   test("an unknown token is rejected with the same generic error", async () => {
-    const res = await submitReset({ email: "nobody_reset_at_all@example.test", code: "000000" }, "whatever-pw-1");
+    const res = await submitReset({ email: "nobody_reset_at_all@example.test", code: "AAAAAAAA" }, "whatever-pw-1");
     const text = await res.text();
     assert.equal(res.status, 400, text);
     assert.equal(JSON.parse(text).code, "INVALID_RESET_TOKEN");
@@ -354,18 +354,11 @@ describe("password reset", { skip: hasDatabase() ? false : skipMessage() }, () =
     assert.equal((await submitReset(second, "sibling-test-pw-1")).status, 200);
   });
 
-  test("wrong guesses use the code up, so six digits cannot be walked through", async () => {
-    const { user, email } = await verifiedUser("reset_guessed");
+  test("wrong codes leave the right one good, however many were tried", async () => {
+    const { user, email } = await verifiedUser("reset_mistyped");
     const right = await codeFor(user.id, email);
-    for (let i = 0; i < MAX_CODE_ATTEMPTS; i++) assert.equal((await submitReset(wrong(right), "guessed-pw-123")).status, 400);
-    assert.equal((await submitReset(right, "guessed-pw-123")).status, 400);
-    assert.equal((await login(user.username, "murlan-test-pw")).status, 200);
-
-    const lockedUntil = async () =>
-      (await db().select().from(authTokens).where(and(eq(authTokens.userId, user.id), eq(authTokens.purpose, "password_reset"), isNull(authTokens.usedAt))))[0]!.expiresAt.getTime();
-    const before = await lockedUntil();
-    await codeFor(user.id, email, 30 * 60_000);
-    assert.equal(await lockedUntil(), before, "a resend must not restart the lock");
+    for (let i = 0; i < 6; i++) assert.equal((await submitReset(wrong(right), "chosen-pw-123")).status, 400, `try ${i}`);
+    assert.equal((await submitReset(right, "chosen-pw-123")).status, 200);
   });
 
   test("a shared IP hammering one address does not lock a different address out of its own reset request", async () => {

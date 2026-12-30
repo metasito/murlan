@@ -38,11 +38,11 @@ describe("auth token expiry is judged on the server clock", () => {
     judgesOnTheClock(statements[0]);
   });
 
-  test("a wrong code's attempt charge only counts codes live on the installed clock", async (t) => {
-    const code = { email: "a@b.c", purpose: "email_verify", code: "123456", holderId: "u1" } as const;
+  test("a code redeems only while it is live on the installed clock", async (t) => {
+    const code = { email: "a@b.c", purpose: "email_verify", code: "ABCD2345", holderId: "u1" } as const;
     const { statements, judgesOnTheClock } = await underSkewedClock(t, () => redeemAuthCode(code));
-    assert.equal(statements.length, 2);
-    statements.forEach(judgesOnTheClock);
+    assert.equal(statements.length, 1);
+    judgesOnTheClock(statements[0]);
   });
 
   test("the retention sweep drops tokens expired on the installed clock", async (t) => {

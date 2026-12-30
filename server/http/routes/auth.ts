@@ -149,25 +149,12 @@ export const passwordResetRequestLimiter = routeLimiter({
   message: payload("RATE_LIMITED"),
 });
 
-/**
- * Per-IP cap on POST /api/auth/reset-password against automated scanning; what
- * bounds guessing one account's six digits is MAX_CODE_ATTEMPTS and the limiter below.
- */
+/** Attempts at any reset code from one address. */
 export const resetPasswordLimiter = routeLimiter({
   name: "resetPassword",
   windowMs: 60 * 1000,
   defaultMax: 20,
   envVar: "MURLAN_RESET_PASSWORD_RATE_LIMIT",
-  message: payload("RATE_LIMITED"),
-});
-
-/** Counted atomically, so a burst of concurrent guesses cannot outrun the code's own attempt count. */
-export const passwordResetSubmitLimiter = routeLimiter({
-  name: "passwordResetSubmit",
-  windowMs: 15 * 60 * 1000,
-  defaultMax: 10,
-  envVar: "MURLAN_PASSWORD_RESET_SUBMIT_RATE_LIMIT",
-  keyBy: "email",
   message: payload("RATE_LIMITED"),
 });
 
@@ -221,10 +208,9 @@ const findCodeHolder: RequestHandler = async (req, res, next) => {
 const heldCode = (_req: Request, res: Response) => res.locals.codeHolderId !== undefined;
 
 /**
- * Wrong codes guessed at one address by anyone but its signed-in owner, whose
- * own guesses MAX_CODE_ATTEMPTS bounds. The client address is in the key so
- * that a stranger's guesses cannot lock out an owner who reads the mail on a
- * device with no session.
+ * Wrong codes for one address from anyone but its signed-in owner, whom `authLimiter` alone bounds.
+ * The client address is in the key so that nobody else's tries count against an owner who reads the
+ * mail on a device with no session.
  */
 export const verifyCodeLimiter = routeLimiter({
   name: "verifyCode",
@@ -237,17 +223,21 @@ export const verifyCodeLimiter = routeLimiter({
 });
 
 /**
- * The same guesses from every address together: a code is six digits, so a
- * budget per client address alone would be bought back with more addresses.
+ * Mail asked for from one address, whichever route sends it: an hour's worth for a household or an
+ * office. Last on each route, so a request an earlier layer refused counts nothing. A password reset counts
+ * whether or not its address has an account, since the answer may not tell. A sign-up past the limit
+ * still makes its account and only goes unmailed: the player can ask for the code again later.
  */
-export const verifyCodeCeilingLimiter = routeLimiter({
-  name: "verifyCodeCeiling",
-  windowMs: 15 * 60 * 1000,
-  defaultMax: 10,
-  keyBy: "email",
-  skipSuccessfulRequests: true,
-  skip: heldCode,
-  message: payload("RATE_LIMITED"),
+export const mailLimiter = routeLimiter({
+  name: "mail",
+  windowMs: 60 * 60 * 1000,
+  defaultMax: 20,
+  envVar: "MURLAN_MAIL_RATE_LIMIT",
+  handler: (req, res, next) => {
+    if (req.path !== "/api/auth/register") return void res.status(429).json({ ...payload("RATE_LIMITED") });
+    res.locals.unmailed = true;
+    next();
+  },
 });
 
 /**
@@ -321,7 +311,7 @@ export function mountAuth(app: Express): void {
   // seeing it means the database does not hold the baseline — that must fail
   // loudly (a 500) rather than degrade into a second, session-less
   // registration outcome that a client cannot tell apart from success.
-  on(app, "POST /api/auth/register", shedWhenHashQueueFull, authLimiter, validate(RegisterSchema), refuseTakenUsername, verificationMailLimiter, async (req, res) => {
+  on(app, "POST /api/auth/register", shedWhenHashQueueFull, authLimiter, validate(RegisterSchema), refuseTakenUsername, verificationMailLimiter, mailLimiter, async (req, res) => {
     const { username, password, email, locale } = req.body;
 
     const passwordHash = await hashPassword(password);
@@ -349,6 +339,7 @@ export function mountAuth(app: Express): void {
     // from this body — a user object in one branch and not the other is
     // the oracle restated (#897).
     res.status(202).json({ ...payload("CHECK_YOUR_EMAIL") });
+    if (res.locals.unmailed) return void logger.info({ userId: user.id }, "Registered past the mail limit, no code sent");
     // A provider outage must not block signup — mint and fire without
     // awaiting the send, and only after the reply: the mint is an INSERT,
     // and doing it before the reply would reopen the timing gap #897
@@ -453,7 +444,7 @@ export function mountAuth(app: Express): void {
   // the profile card that hides once it isn't) because the check and the
   // write below are not one transaction, and this is an authenticated
   // account overwriting its own row, not a public lookup.
-  onSignedIn(app, "POST /api/auth/add-email", validate(AddEmailSchema), verificationMailLimiter, async (req, res, userId) => {
+  onSignedIn(app, "POST /api/auth/add-email", validate(AddEmailSchema), verificationMailLimiter, mailLimiter, async (req, res, userId) => {
     const { email, locale } = req.body;
 
     if (signedInUser(res).email) {
@@ -474,7 +465,7 @@ export function mountAuth(app: Express): void {
   // as the redeem this replaces. A hit resolves the userId from the matched
   // row itself, and a signed-out miss does the same work whether or not the
   // address has an account.
-  on(app, "POST /api/auth/verify-email", authLimiter, validate(VerifyEmailSchema), findCodeHolder, verifyCodeLimiter, verifyCodeCeilingLimiter, async (req, res) => {
+  on(app, "POST /api/auth/verify-email", authLimiter, validate(VerifyEmailSchema), findCodeHolder, verifyCodeLimiter, async (req, res) => {
     const { email, code } = req.body;
     const userId = await redeemAuthCode({ email, purpose: "email_verify", code, holderId: res.locals.codeHolderId });
     if (!userId) {
@@ -518,6 +509,7 @@ export function mountAuth(app: Express): void {
     validate(ResendVerificationSchema),
     findUnverifiedEmail,
     verificationMailLimiter,
+    mailLimiter,
     async (req, res, userId) => {
       const { email, username } = res.locals as { email: string; username: string };
       const code = await replaceEmailVerifyCode({ userId, email, ttlMs: EMAIL_VERIFY_CODE_TTL_MS });
@@ -543,6 +535,7 @@ export function mountAuth(app: Express): void {
     authLimiter,
     validate(RequestPasswordResetSchema),
     passwordResetRequestLimiter,
+    mailLimiter,
     async (req, res) => {
       const { email, locale } = req.body;
       const user = await userStore.getVerifiedUserByEmail(email);
@@ -567,7 +560,6 @@ export function mountAuth(app: Express): void {
     shedWhenHashQueueFull,
     resetPasswordLimiter,
     validate(ResetPasswordSchema),
-    passwordResetSubmitLimiter,
     async (req, res) => {
       const { email, code, newPassword } = req.body;
       const credential = { email, code, purpose: "password_reset" as const };

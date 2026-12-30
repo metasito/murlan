@@ -1,5 +1,5 @@
 {
-  "id": "ec6ac0ef-466d-4938-b97f-f494b1d45467",
+  "id": "efa516db-dabd-47f6-9176-b26f73806e1c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -71,13 +71,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "attempts": {
-          "name": "attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         },
         "expires_at": {
           "name": "expires_at",
