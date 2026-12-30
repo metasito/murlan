@@ -78,8 +78,8 @@ describe('the store’s answer', () => {
     expect(await says()).toBe(under);
   });
 
-  it('is never asked for where the law does not', async () => {
-    required.mockResolvedValue(false);
+  it.each([false, null])('is never asked for where the platform says %s to whether the law does', async (law) => {
+    (required as typeof mockEligible).mockResolvedValue(law);
     expect(await says()).toBe(false);
     expect(mockAccess).not.toHaveBeenCalled();
     expect(mockRange).not.toHaveBeenCalled();
