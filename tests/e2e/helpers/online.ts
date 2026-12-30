@@ -47,7 +47,7 @@ export async function joinRoom(page: Page, code: string): Promise<void> {
 }
 
 /**
- * The room offers bots once its host has waited, and counts that wait down on `Date.now()`
+ * The room offers bots once its host's search for players has waited, and counts that wait down on `Date.now()`
  * (`BotsComingHint`, components/screens/WaitingRoomScreen.tsx). Sends the date on by the seconds the room says are left,
  * and puts it back once the offer stands: a page left ahead would misread every deadline the server
  * gives it. The wait itself is tests/native/roomMatchmakingToggle.test.tsx's.
@@ -68,6 +68,7 @@ async function waitOutBotOffer(page: Page): Promise<void> {
 
 /** Host-only: fills every empty seat with bots and starts immediately. */
 export async function fillWithBotsAndStart(page: Page): Promise<void> {
+  await page.getByRole("button", { name: it["room.findPlayers"], exact: true }).click();
   await waitOutBotOffer(page);
   // react-native-web's Switch renders both a wrapping div and an inner
   // checkbox input under the same role/label.

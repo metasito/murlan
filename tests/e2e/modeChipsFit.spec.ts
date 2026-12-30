@@ -232,7 +232,7 @@ test("the vs-bot lobby's mode and format chips all lie in the first view, with n
 });
 
 /** `BOTS_OFFERED_AFTER_MS` of components/screens/WaitingRoomScreen.tsx, which a spec cannot import, and a tick. */
-const BOTS_OFFERED_AFTER_MS = 31_000;
+const BOTS_OFFERED_AFTER_MS = 11_000;
 const TABLES = ["quickmatch.mode2Label", "quickmatch.modeTrioLabel", "quickmatch.mode4FreeLabel", "quickmatch.mode2v2Label"] as const;
 const DESKTOP = { width: 1440, height: 900 };
 
@@ -337,15 +337,12 @@ test("the landscape host sees every match length without scrolling, whatever kin
       }
     }
   };
-  /** Who may take the empty places is asked behind one of them. */
-  const openPlaces = async (L: Catalogue, open: boolean) => {
-    await page.getByRole("button", { name: L["room.invite"], exact: true }).first().click();
-    const matchmaking = page.getByRole("switch", { name: L["room.fillWithMatchmakingA11yLabel"] });
-    await matchmaking.waitFor();
-    if ((await matchmaking.isChecked()) !== open) await matchmaking.click();
-    await expect(matchmaking).toBeChecked({ checked: open });
-    await page.keyboard.press("Escape");
-    await expect(matchmaking).toHaveCount(0);
+  /** Opens or closes the room to players, on the host's one button. */
+  const search = async (L: Catalogue, open: boolean) => {
+    const [press, then] = open ? (["room.findPlayers", "room.stopSearching"] as const) : (["room.stopSearching", "room.findPlayers"] as const);
+    const done = page.getByRole("button", { name: L[then], exact: true });
+    if (!(await done.isVisible())) await page.getByRole("button", { name: L[press], exact: true }).click();
+    await done.waitFor();
   };
   /** Every key the room offers is whole on the screen, at each size. */
   const nothingBelowAFold = async () => {
@@ -360,14 +357,14 @@ test("the landscape host sees every match length without scrolling, whatever kin
     }
   };
   const isPrivate = async (L: Catalogue, name: string) => {
-    await openPlaces(L, false);
+    await page.getByTestId("room-body").waitFor();
+    await search(L, false);
     await read(L, `${name} private`);
   };
   const isPublic = async (L: Catalogue, name: string) => {
     await page.setViewportSize(SMALL_WINDOW);
-    // Past the wait for bots, and past the heartbeat with it: the socket drops, and every key waits for it to come back.
+    await search(L, true);
     await page.clock.fastForward(BOTS_OFFERED_AFTER_MS);
-    await openPlaces(L, true);
     const bots = page.getByRole("switch", { name: L["room.fillWithBotsA11yLabel"] });
     await bots.waitFor();
     if (L === sq) await nothingBelowAFold();

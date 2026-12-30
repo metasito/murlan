@@ -923,8 +923,6 @@ export const sq: Record<keyof typeof en, string> = {
   "room.inviteSentA11yLabel": "Ftesa u dërgua te {{username}}",
   "room.leaveA11yLabel": "Largohu nga dhoma",
   "room.codeLabel": "Kodi i dhomës",
-  "room.kindPrivateBody": "Hyn vetëm kush ka kodin.",
-  "room.kindPublicBody": "Mund të hyjë kushdo.",
   "room.share": "Ndaj",
   "room.shareFailed": "Kodi i dhomës nuk u nda dot.",
   "room.copyFailed": "Kodi i dhomës nuk u kopjua dot.",
@@ -953,9 +951,8 @@ export const sq: Record<keyof typeof en, string> = {
   "room.botsUnrecordedNote": "Shumë bot-ë: rezultati nuk do të regjistrohet.",
   "room.fillWithBotsA11yLabel": "Plotëso vendet e lira me bot-ë",
   "room.fillWithBotsA11yHint": "Aktivizoje që bot-ët të zënë vendet e lira kur fillon ndeshja",
-  "room.fillWithMatchmakingLabel": "Hape për të gjithë",
-  "room.fillWithMatchmakingA11yLabel": "Hape për të gjithë: plotëso vendet e lira me lojtarë të tjerë",
-  "room.fillWithMatchmakingA11yHint": "Aktivizoje për ta hapur dhomën edhe për lojtarë që nuk i njeh. Çaktivizoje për ta mbyllur sërish",
+  "room.findPlayers": "Gjej lojtarë",
+  "room.stopSearching": "Ndalo kërkimin",
 
   // ---------------------------------------------------------------- friends.*
   "friends.timeUnknown": "kohë më parë",
