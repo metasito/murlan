@@ -921,8 +921,6 @@ export const en = {
   "room.inviteSentA11yLabel": "Invite sent to {{username}}",
   "room.leaveA11yLabel": "Leave the room",
   "room.codeLabel": "Room code",
-  "room.kindPrivateBody": "Only with the code.",
-  "room.kindPublicBody": "Anyone can join.",
   "room.share": "Share",
   "room.shareFailed": "Couldn't share the room code.",
   "room.copyFailed": "Couldn't copy the room code.",
@@ -951,9 +949,8 @@ export const en = {
   "room.botsUnrecordedNote": "Too many bots: the result won't be recorded.",
   "room.fillWithBotsA11yLabel": "Fill empty seats with bots",
   "room.fillWithBotsA11yHint": "Turn on to have bots take the empty seats when the match starts",
-  "room.fillWithMatchmakingLabel": "Open to everyone",
-  "room.fillWithMatchmakingA11yLabel": "Fill empty seats with matchmaking",
-  "room.fillWithMatchmakingA11yHint": "Turn on to open the room so players you don't know can be seated. Turn off to close it again",
+  "room.findPlayers": "Find players",
+  "room.stopSearching": "Stop search",
 
   // ---------------------------------------------------------------- friends.*
   "friends.timeUnknown": "a while ago",

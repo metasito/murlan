@@ -102,7 +102,7 @@ test("the online room's places, lines and keys stand clear of each other and ins
       );
       const { back, format, line, code, share, bots, action } = room;
       standClear(`${name} for ${count}${pairs ? " in teams" : ""}`, window, { back, format, line, code, share, bots, action, ...seats }, ["back", "code", "share", "bots", "action"]);
-      standClear(`${name} for ${count} with nobody there yet`, window, { back, format, line, code, share, status: room.status, ...seats }, ["back", "code", "share"]);
+      standClear(`${name} for ${count} with nobody there yet`, window, { back, format, line, code, share, ...seats }, ["back", "code", "share"]);
     }
   }
 });

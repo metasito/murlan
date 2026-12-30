@@ -1,6 +1,5 @@
-// tests/native/roomMatchmakingToggle.test.tsx — the room screen's two host
-// switches: the one that opens the room to strangers, and the one that fills
-// it with bots.
+// tests/native/roomMatchmakingToggle.test.tsx — who takes the empty places: the one button on a
+// table of one's own, and the bot switch offered after a wait.
 //
 // A source scan cannot tell a rendered control from a defined one, and the
 // whole point of both is what they emit, so this renders the screen.
@@ -20,11 +19,11 @@ jest.mock('expo-router', () => ({
 
 jest.mock('expo-router/react-navigation', () => ({ ...jest.requireActual<object>('expo-router/react-navigation'), usePreventRemove: () => {} }));
 
-// The code card's note is a plain child the room screen draws on every render of its own, so its
+// The invite sheet is a plain child the room screen draws on every render of its own, so its
 // renders count the screen's without standing in for any state.
 let mockRoomScreenRenders = 0;
-jest.mock('@/components/RoomKindNote', () =>
-  (require('./helpers/renderCounts') as typeof import('./helpers/renderCounts')).renderCounts('@/components/RoomKindNote', ['RoomKindNote'], () => {
+jest.mock('@/components/rooms/InviteSheet', () =>
+  (require('./helpers/renderCounts') as typeof import('./helpers/renderCounts')).renderCounts('@/components/rooms/InviteSheet', ['InviteSheet'], () => {
     mockRoomScreenRenders += 1;
   })
 );
@@ -34,61 +33,75 @@ const { BOTS_OFFERED_AFTER_MS } = require('@/components/screens/WaitingRoomScree
 const COUNTDOWN_STEP_MS = 1_000;
 
 
-const MATCHMAKING = locale['room.fillWithMatchmakingA11yLabel'];
+const FIND = locale['room.findPlayers'];
+const STOP = locale['room.stopSearching'];
 const BOTS = locale['room.fillWithBotsA11yLabel'];
+const START = locale['lobby.start'];
 
-async function renderRoom(visibility: 'public' | 'private' = 'private') {
+async function renderRoom(visibility: 'public' | 'private' = 'private', autoStart = false) {
   route('GET', '/api/friends', { body: [] });
   await setWindow({ width: 390, height: 844 });
   const view = await renderApp(<RoomScreen />, { user: { id: 'host', username: 'Ana' }, online: true, connected: true });
-  await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', visibility }));
+  await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', visibility, autoStart }));
   view.socket().reset();
   return view;
 }
 
-/** Who may sit in the empty places is asked behind one of them. */
-const openPlaces = (view: Awaited<ReturnType<typeof renderRoom>>) => fireEvent.press(view.getAllByRole('button', { name: locale['room.invite'] })[0]!);
-
-describe('the room screen matchmaking toggle', () => {
-  it('reads off the room rather than off a local copy of it', async () => {
-    const closed = await renderRoom();
-    await openPlaces(closed);
-    expect(closed.getByRole('switch', { name: MATCHMAKING, checked: false })).toBeTruthy();
-    await closed.unmount();
-
-    const open = await renderRoom('public');
-    await openPlaces(open);
-    expect(open.getByRole('switch', { name: MATCHMAKING, checked: true })).toBeTruthy();
-    await open.unmount();
-  });
-
-  it('asks the server to open the room, and to close it again', async () => {
+describe('the host of a room of their own', () => {
+  it('has one button, which opens the room to players and closes it again', async () => {
     const view = await renderRoom();
-    await openPlaces(view);
-    await fireEvent.press(view.getByRole('switch', { name: MATCHMAKING }));
+    expect(view.queryByRole('button', { name: START })).toBeNull();
+    await fireEvent.press(view.getByRole('button', { name: FIND }));
     expect(view.socket().sentAs('room:setVisibility')).toEqual([expect.objectContaining({ visibility: 'public' })]);
     await view.unmount();
 
     const opened = await renderRoom('public');
-    await openPlaces(opened);
-    await fireEvent.press(opened.getByRole('switch', { name: MATCHMAKING }));
+    await fireEvent.press(opened.getByRole('button', { name: STOP }));
     expect(opened.socket().sentAs('room:setVisibility')).toEqual([expect.objectContaining({ visibility: 'private' })]);
     await opened.unmount();
+  });
+
+  it('starts the match once every place is taken', async () => {
+    const view = await renderRoom('public');
+    await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', visibility: 'public', players: seated(4) }));
+    expect(view.queryByRole('button', { name: STOP })).toBeNull();
+    await fireEvent.press(view.getByRole('button', { name: START }));
+    expect(view.socket().sentAs('room:start')).toEqual([expect.objectContaining({ fillWithBots: false })]);
+    await view.unmount();
+  });
+
+  it('offers bots only after a search has waited, and keeps searching until they are asked for', async () => {
+    jest.useFakeTimers();
+    try {
+      const closed = await renderRoom();
+      await tick(20);
+      expect(closed.queryByRole('switch', { name: BOTS })).toBeNull();
+      await closed.unmount();
+
+      const view = await renderRoom('public');
+      await tick(10);
+      expect(view.getByRole('button', { name: STOP })).toBeTruthy();
+      await fireEvent.press(view.getByRole('switch', { name: BOTS }));
+      expect(view.getByRole('button', { name: START })).toBeTruthy();
+      await view.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('says when bots will be offered, so the wait reads as finite', async () => {
     jest.useFakeTimers();
     try {
-      const view = await renderRoom();
+      const view = await renderRoom('private', true);
       const hint = (seconds: number) =>
         locale['room.botsComingIn'].replace('{{seconds}}', String(seconds));
 
       await act(async () => {
         jest.advanceTimersByTime(COUNTDOWN_STEP_MS);
       });
-      expect(view.getByText(hint(29))).toBeTruthy();
+      expect(view.getByText(hint(9))).toBeTruthy();
       // The number never starts a line of its own.
-      expect(view.getByText(hint(29)).props.children).toContain('\u00a029');
+      expect(view.getByText(hint(9)).props.children).toContain('\u00a09');
 
       await act(async () => {
         jest.advanceTimersByTime(BOTS_OFFERED_AFTER_MS - COUNTDOWN_STEP_MS);
@@ -105,7 +118,7 @@ describe('the room screen matchmaking toggle', () => {
   it('does not offer bots until the host has actually been kept waiting', async () => {
     jest.useFakeTimers();
     try {
-      const view = await renderRoom();
+      const view = await renderRoom('private', true);
       expect(view.queryByRole('switch', { name: BOTS })).toBeNull();
 
       await act(async () => {
@@ -127,11 +140,11 @@ describe('the room screen matchmaking toggle', () => {
   it('counts down without re-rendering the room screen', async () => {
     jest.useFakeTimers();
     try {
-      const view = await renderRoom();
+      const view = await renderRoom('private', true);
       const rendersBefore = mockRoomScreenRenders;
       expect(rendersBefore).toBeGreaterThan(0);
       await tick(5);
-      expect(view.getByText(hint(25))).toBeTruthy();
+      expect(view.getByText(hint(5))).toBeTruthy();
       expect(mockRoomScreenRenders).toBe(rendersBefore);
       await view.unmount();
     } finally {
@@ -145,7 +158,7 @@ describe('the room screen matchmaking toggle', () => {
       route('GET', '/api/friends', { body: [] });
       await setWindow({ width: 390, height: 844 });
       const view = await renderApp(<RoomScreen />, { user: { id: 'guest', username: 'Bo' }, online: true, connected: true });
-      await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', players: seated(2, 'guest') }));
+      await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', autoStart: true, players: seated(2, 'guest') }));
       const rendersBefore = mockRoomScreenRenders;
       expect(rendersBefore).toBeGreaterThan(0);
       await tick(5);
@@ -160,18 +173,18 @@ describe('the room screen matchmaking toggle', () => {
   it('keeps counting from when the room opened while the table fills and empties again', async () => {
     jest.useFakeTimers();
     try {
-      const view = await renderRoom();
-      await tick(10);
-      expect(view.getByText(hint(20))).toBeTruthy();
+      const view = await renderRoom('private', true);
+      await tick(3);
+      expect(view.getByText(hint(7))).toBeTruthy();
 
-      await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', players: seated(4) }));
+      await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', autoStart: true, players: seated(4) }));
       expect(view.queryByText(ANY_COUNTDOWN)).toBeNull();
 
-      await tick(5);
-      await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', players: seated(1) }));
-      expect(view.getByText(hint(15))).toBeTruthy();
+      await tick(2);
+      await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', autoStart: true, players: seated(1) }));
+      expect(view.getByText(hint(5))).toBeTruthy();
 
-      await tick(15);
+      await tick(5);
       expect(view.getByRole('switch', { name: BOTS })).toBeTruthy();
       await view.unmount();
     } finally {
@@ -209,7 +222,7 @@ describe('the room screen note about an unrecorded table', () => {
     route('GET', '/api/friends', { body: [] });
     await setWindow({ width: 390, height: 844 });
     const view = await renderApp(<RoomScreen />, { user: { id: 'host', username: 'Ana' }, online: true, connected: true });
-    await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', players }));
+    await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', visibility: 'public', players }));
     await act(async () => {
       jest.advanceTimersByTime(BOTS_OFFERED_AFTER_MS);
     });
@@ -250,7 +263,7 @@ describe('whether the room counts for the ranking', () => {
   const says = (view: Awaited<ReturnType<typeof renderRoom>>) =>
     view.queryByText(RANKED) ? 'ranked' : view.queryByText(NOT_RANKED) ? 'not ranked' : view.queryByText(mode) ? 'nothing' : 'no format';
   const saysRanked = async (overrides: Parameters<typeof room>[0]) => {
-    const view = await renderRoom();
+    const view = await renderRoom('private', true);
     await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', ...overrides }));
     return view;
   };

@@ -170,8 +170,6 @@ export interface WaitingLayout extends PlacesLayout {
   code: Box;
   share: Box;
   bots: Box;
-  /** What is waited for, where there is nothing to press yet. */
-  status: Box;
 }
 
 const CODE_W = 214;
@@ -194,7 +192,6 @@ export function waitingLayout(window: { width: number; height: number }, insets:
       share: { ...at, x: end - back.w, w: back.w },
       format: { ...format, x: table.x },
       bots: { ...table, x: bots },
-      status: { ...action, x: bots, w: end - bots },
     };
   }
   const share = Math.max(TOUCH_TARGET_MIN, table.h);
@@ -205,6 +202,5 @@ export function waitingLayout(window: { width: number; height: number }, insets:
     code: { ...table, w: code },
     share: { ...table, x: next, w: share },
     bots: { ...table, x: next + share + gap, w: table.x + table.w - next - share - gap },
-    status: action,
   };
 }

@@ -914,8 +914,6 @@ export const it: Record<keyof typeof en, string> = {
   "room.inviteSentA11yLabel": "Invito inviato a {{username}}",
   "room.leaveA11yLabel": "Lascia la stanza",
   "room.codeLabel": "Codice stanza",
-  "room.kindPrivateBody": "Entra solo chi ha il codice.",
-  "room.kindPublicBody": "Può entrare chiunque.",
   "room.share": "Condividi",
   "room.shareFailed": "Il codice della stanza non è stato condiviso.",
   "room.copyFailed": "Il codice della stanza non è stato copiato.",
@@ -944,9 +942,8 @@ export const it: Record<keyof typeof en, string> = {
   "room.botsUnrecordedNote": "Troppi bot: il risultato non verrà registrato.",
   "room.fillWithBotsA11yLabel": "Riempi i posti liberi con bot",
   "room.fillWithBotsA11yHint": "Attiva per far occupare ai bot i posti liberi quando la partita inizia",
-  "room.fillWithMatchmakingLabel": "Apri a tutti",
-  "room.fillWithMatchmakingA11yLabel": "Apri a tutti: riempi i posti liberi con altri giocatori",
-  "room.fillWithMatchmakingA11yHint": "Attiva per aprire la stanza a giocatori che non conosci. Disattiva per richiuderla",
+  "room.findPlayers": "Cerca giocatori",
+  "room.stopSearching": "Ferma ricerca",
 
   // ---------------------------------------------------------------- friends.*
   "friends.timeUnknown": "tempo fa",

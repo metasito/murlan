@@ -46,6 +46,7 @@ describe('the room host', () => {
       room({
         code: 'ABCDEF',
         hostUserId: 'host',
+        maxPlayers: 2,
         players: [
           { seatIndex: 0, userId: 'host', username: 'Ana' },
           { seatIndex: 1, userId: 'b', username: 'Besi' },
@@ -76,7 +77,7 @@ describe('the room host', () => {
     const view = await matchmade('host', 2);
     expect(screen.getByText(locale['room.lookingForPlayers'])).toBeTruthy();
     expect(screen.queryAllByRole('radio')).toEqual([]);
-    expect(screen.queryByRole('switch', { name: locale['room.fillWithMatchmakingA11yLabel'] })).toBeNull();
+    expect(screen.queryByRole('button', { name: locale['room.findPlayers'] })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: locale['room.startNow'] }));
     expect(view.socket().sentAs('room:start')).toEqual([expect.objectContaining({ matchLength: DEFAULT_MATCH_LENGTH })]);
     await view.unmount();
