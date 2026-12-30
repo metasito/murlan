@@ -131,21 +131,23 @@ const dirty = (git, worktreePath) => git(["-C", worktreePath, "status", "--porce
  * that cannot follow the install junction out of the tree.
  *
  * Refuses when the path is not a linked worktree of this repository, when the caller is standing
- * inside it, when it is locked, or when it holds work that is not committed. `force` waives the
+ * inside it, when another worktree is inside it, when it is locked, or when it holds work that is not committed. `force` waives the
  * last two and nothing else: the detaching is unconditional, because it protects a directory the
  * caller never named, and the cwd refusal is unconditional because a caller standing in the
  * worktree is the one process that will stop the directory being deleted.
  *
- * @returns {{ removed: boolean, why: string, detached?: string[] }}
+ * @returns {{ removed: boolean, would?: boolean, why: string, detached?: string[] }}
  */
 export function removeWorktree(target, { force = false, dryRun = false, git = /** @type {(args: string[]) => string} */ (gitAt(process.cwd())) } = {}) {
-  const match = parseWorktreeList(git(["worktree", "list", "--porcelain"]))
-    .slice(1)
-    .find((entry) => samePath(entry.path, target));
+  const linked = parseWorktreeList(git(["worktree", "list", "--porcelain"])).slice(1);
+  const match = linked.find((entry) => samePath(entry.path, target));
   if (!match) return { removed: false, why: `${target} is not a linked worktree of this repository.` };
   if (isAtOrUnder(process.cwd(), match.path)) {
     return { removed: false, why: `${match.path} is the worktree this command is running in; run it from the main checkout.` };
   }
+  // Git ignores `.worktrees/`, so the outer one reads clean whatever the inner one holds.
+  const inner = linked.find((entry) => entry !== match && isAtOrUnder(entry.path, match.path));
+  if (inner) return { removed: false, why: `the worktree ${inner.path} is inside ${match.path}; remove that one first.` };
   if (!force && match.locked) return { removed: false, why: `${match.path} is locked; pass --force to remove it anyway.` };
   if (!force && fs.existsSync(match.path)) {
     let unsaved;
@@ -221,14 +223,13 @@ export function sweep({ dryRun = false, git = /** @type {(args: string[]) => str
     if (!samePath(path.dirname(entry.path), dir) || isAtOrUnder(process.cwd(), entry.path)) continue;
     const name = path.basename(entry.path);
     try {
-      if (!entry.locked && !fs.existsSync(entry.path)) {
-        const out = dryRun ? { removed: true, why: "" } : removeWorktree(entry.path, { git });
-        said.push(out.removed ? `${name}: ${verb} from git's list, its directory is gone` : `${name}: kept, ${out.why}`);
+      if (!fs.existsSync(entry.path)) {
+        said.push(`${name}: kept in git's list, its directory is gone; \`git worktree prune\` forgets it`);
         continue;
       }
       const kept = keptBecause(entry, git, tracker);
-      const out = kept || dryRun ? { removed: !kept, why: kept } : removeWorktree(entry.path, { git });
-      said.push(out.removed ? `${name}: ${verb}, its pull request is finished` : `${name}: kept, ${out.why}`);
+      const out = kept ? { removed: false, why: kept } : removeWorktree(entry.path, { git, dryRun });
+      said.push(out.removed || out.would ? `${name}: ${verb}, its pull request is finished` : `${name}: kept, ${out.why}`);
     } catch (err) {
       said.push(`${name}: kept, ${firstLine(err)}`);
     }

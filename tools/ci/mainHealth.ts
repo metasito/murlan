@@ -147,7 +147,8 @@ interface Reading {
 
 /** Main's newest run that speaks for it, or its newest run when none does. */
 function readMain(t: Tracker): Reading {
-  const runs: MainRun[] = t.ciRuns({ branch: "main", limit: RUNS_BACK });
+  // A pull request from a fork's own `main` matches the branch too, and its job names are a stranger's words.
+  const runs: MainRun[] = t.ciRuns({ branch: "main", limit: RUNS_BACK }).filter((r) => r.event !== "pull_request");
   let newest: Reading | undefined;
   for (const run of runs) {
     const reading = { run, jobs: run.status === "completed" ? jobRows(t, run.databaseId) : [] };
