@@ -2,11 +2,11 @@ name: CI
 
 # Two lanes (docs/adr/0035-a-fast-pull-request-lane.md). A pull request runs everything but the
 # browser suite, of which it runs the specs its change can break (tests/e2e/tiers.mjs).
-# A push to main runs the whole browser suite, and no image is published without it. The device
-# compiles are native.yml's, after the merge.
+# A push to main or a release branch runs the whole browser suite, and no image is published without
+# it. The device compiles are native.yml's, after the merge.
 on:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
   pull_request:
   # Everything, on any branch: `gh workflow run ci.yml --ref <branch>`.
   workflow_dispatch:
@@ -70,13 +70,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # A push to main is scoped from the last main commit CI passed, not from the push before it:
+          # A push is scoped from the last commit of its branch CI passed, not from the push before it:
           # a superseded or red run in between leaves its changes untested.
           # When that is the push before this one, a tree its pull request already passed runs only
           # the browser suite, which the pull request did not. Any question that goes unanswered
           # leaves the suite running, which is the direction to fail in.
           if [ "${{ github.event_name }}" = "push" ]; then
-            base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
+            base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=$GITHUB_REF_NAME&event=push&status=success&per_page=1" \
               --jq '.workflow_runs[0].head_sha // empty' 2>/dev/null || true)
             pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
               --jq '.[0] // empty | "\(.number) \(.head.sha)"' 2>/dev/null || true)
@@ -364,9 +364,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # protocolVersion and storedShapeVersions compare their fixtures with main's (tests/helpers/appendOnly.ts).
-      - name: Fetch main
-        run: git fetch --depth=1 origin +refs/heads/main:refs/remotes/origin/main
+      # protocolVersion and storedShapeVersions compare their fixtures with main's and the release
+      # branch's they are for (tests/helpers/appendOnly.ts).
+      - name: Fetch main and the release branches
+        run: git fetch --depth=1 origin +refs/heads/main:refs/remotes/origin/main "+refs/heads/release/*:refs/remotes/origin/release/*"
       - uses: ./.github/actions/install
 
       # tests/server/backupDb.test.ts restores a real dump — needs the same client
@@ -904,7 +905,7 @@ jobs:
         run: |
           case "$EVENT $REF" in
             "pull_request "*) base=HEAD^1 ;;
-            "push refs/heads/main") base=HEAD ;;
+            "push refs/heads/main" | "push refs/heads/release/"*) base=HEAD ;;
             *) git fetch --no-tags --depth=1 origin main && base=$(git rev-parse FETCH_HEAD) ;;
           esac
           BASE=$base node tools/ci/test-verdict.mjs

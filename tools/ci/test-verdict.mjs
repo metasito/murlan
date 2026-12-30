@@ -129,7 +129,7 @@ export function wiringIn(changed, scripts, wired) {
 /** @typedef {{ name: string, runs: { file: string, records: any[] }[] }} Artifact */
 /** @typedef {{ open: boolean, labelled: boolean, created: number, body: string }} Ticket */
 /**
- * `scope` is null only on a push to main, whose scope job may skip a tree its pull request passed.
+ * `scope` is null only on a push to main or a release branch, whose scope job may skip a tree its pull request passed.
  * @typedef {{
  *   needs: Record<string, { result?: string, outputs?: Record<string, string> } | undefined>,
  *   artifacts: Artifact[],
@@ -431,7 +431,7 @@ function scriptsAt(at, rev) {
 
 /**
  * `HEAD` is the commit the run tested; `BASE` the base branch's tip it merges onto, main's tip for
- * a dispatch or a schedule, or `HEAD` on a push to main alone. `NEEDS` is the workflow's
+ * a dispatch or a schedule, or `HEAD` on a push to main or a release branch alone. `NEEDS` is the workflow's
  * `toJSON(needs)`; `EVENT` and `REF` are the run's `github.event_name` and `github.ref`.
  * @param {Record<string, string | undefined>} env
  * @param {{ gh?: Exec, git?: Exec, log?: (line: string) => void, sleep?: (seconds: number) => void }} [io]
@@ -443,9 +443,9 @@ export function run(env, { gh: hub = gh, git: at = git, log = console.log, sleep
     log("::error::GITHUB_REPOSITORY, GITHUB_RUN_ID and BASE must name the run and the base it merges onto.");
     return 1;
   }
-  const mainPush = env.EVENT === "push" && env.REF === "refs/heads/main";
-  if (env.BASE === "HEAD" && !mainPush) {
-    log(`::error::BASE is HEAD on a ${escape(env.EVENT)} of ${escape(env.REF)}; only a push to main is its own base.`);
+  const ownBase = env.EVENT === "push" && /^refs\/heads\/(main|release\/[^/]+)$/.test(env.REF ?? "");
+  if (env.BASE === "HEAD" && !ownBase) {
+    log(`::error::BASE is HEAD on a ${escape(env.EVENT)} of ${escape(env.REF)}; only a push to main or a release branch is its own base.`);
     return 1;
   }
   const dir = mkdtempSync(path.join(tmpdir(), "test-results-"));

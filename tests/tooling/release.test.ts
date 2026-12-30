@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { databaseFits, dropRefusal, rollbackRefusal, targetOf } from "../../tools/release/release.mjs";
+import { databaseFits, dropRefusal, forwardRefusal, isReleaseBranch, rollbackRefusal, targetOf } from "../../tools/release/release.mjs";
 
 describe("what a release refuses to do on its own", () => {
   it("reads `backend` as the game, and no other unknown target", () => {
@@ -11,10 +11,23 @@ describe("what a release refuses to do on its own", () => {
   });
 
   it("boots on a database only from a baseline the image knows, until launch", () => {
-    assert.equal(databaseFits("2", [2], false), true);
-    assert.equal(databaseFits("1", [2], false), false);
+    assert.equal(databaseFits("2", [2], [false, false]), true);
+    assert.equal(databaseFits("1", [2], [false, false]), false);
     // Launched: the server applies newer migrations, and a rollback finds newer ones applied.
-    assert.equal(databaseFits("1", [2], true), true);
+    assert.equal(databaseFits("1", [2], [true, true]), true);
+    assert.equal(databaseFits("1", [2], [false, true]), false, "a release branch does not launch on its own");
+  });
+
+  it("releases main and one level of release branches, and nothing else", () => {
+    assert.deepEqual(["main", "release/1.0", "release/", "release/a/b", "claude/release/1.0"].filter(isReleaseBranch), ["main", "release/1.0"]);
+  });
+
+  it("takes back what is live only when a commit is named", () => {
+    const ask = (version: string, contained: boolean, live: string | undefined = "aaa") => forwardRefusal({ version, live, next: "bbb", contained });
+    assert.equal(ask("latest", true), null);
+    assert.match(ask("latest", false) ?? "", /does not contain the live aaa.*--version=bbb/);
+    assert.equal(ask("bbb", false), null, "a rollback names its commit");
+    assert.equal(forwardRefusal({ version: "latest", live: undefined, next: "bbb", contained: false }), null, "a first release");
   });
 
   it("destroys a database only before launch, and only when told what it holds", () => {

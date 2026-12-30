@@ -522,15 +522,15 @@ describe("the gate step", () => {
     });
   });
 
-  test("a push to main whose test jobs were all skipped by scope has nothing to judge, and is green", () => {
+  test("a push to main or a release branch whose test jobs were all skipped by scope has nothing to judge, and is green", () => {
     const gh = (args: string[]) => (args[0] === "api" ? "" : assert.fail(`downloaded with no artifact: ${args.join(" ")}`));
     const git = () => "";
     const env = { GITHUB_REPOSITORY: "o/r", GITHUB_RUN_ID: "5", BASE: "HEAD", NEEDS: JSON.stringify(ran()) };
-    assert.equal(run({ ...env, EVENT: "push", REF: "refs/heads/main" }, { gh, git, log: () => {} }), 0);
+    for (const REF of ["refs/heads/main", "refs/heads/release/1.0"]) assert.equal(run({ ...env, EVENT: "push", REF }, { gh, git, log: () => {} }), 0, REF);
     for (const [EVENT, REF] of [["workflow_dispatch", "refs/heads/main"], ["schedule", "refs/heads/main"], ["push", "refs/heads/other"], ["pull_request", "refs/pull/1/merge"]]) {
       const said: string[] = [];
       assert.equal(run({ ...env, EVENT, REF }, { gh, git, log: (l: string) => void said.push(l) }), 1);
-      has(said, /BASE is HEAD on a .*; only a push to main is its own base/);
+      has(said, /BASE is HEAD on a .*; only a push to main or a release branch is its own base/);
     }
   });
 
@@ -694,7 +694,7 @@ describe("the gate step", () => {
     const jobs = parse(readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8")).jobs as Record<string, { steps?: { run?: string; uses?: string; with?: Record<string, unknown>; env?: Record<string, string>; if?: string }[]; env?: Record<string, string> }>;
     const gate = jobs["ci-gate"]!.steps!.map((s) => s.run ?? "").join("\n");
     assert.match(gate, /"pull_request "\*\) base=HEAD\^1 ;;/);
-    assert.match(gate, /"push refs\/heads\/main"\) base=HEAD ;;/);
+    assert.match(gate, /"push refs\/heads\/main" \| "push refs\/heads\/release\/"\*\) base=HEAD ;;/);
     assert.match(gate, /\*\) git fetch --no-tags --depth=1 origin main && base=\$\(git rev-parse FETCH_HEAD\) ;;/);
     assert.match(gate, /^BASE=\$base node tools\/ci\/test-verdict\.mjs$/m);
     const step = jobs["ci-gate"]!.steps!.find((s) => s.run?.includes("test-verdict.mjs"))!;

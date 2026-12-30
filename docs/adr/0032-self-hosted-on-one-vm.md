@@ -15,8 +15,8 @@ change things for better maintainability now instead of heavy rework later. We a
 1. **One EU VM running Coolify**, with Postgres, Valkey and the app as separate Coolify resources.
 2. **Cloudflare Tunnel** is the only way in for players; Tailscale is the only way in for us. No
    web port is open.
-3. **Merging builds, a person releases.** CI publishes an image per commit of `main`; production
-   changes only when someone runs the release workflow, which deploys by digest.
+3. **Merging builds, a person releases.** CI publishes an image per commit of `main` or a
+   `release/<name>` branch (owner, 2026-12-30); production changes only when someone runs the release workflow, which deploys by digest.
 4. **A release never ends a match.** The new build reads the previous stored-match version, and
    instance messages stay compatible one release back. This replaces "gate, do not translate" for
    stored matches and ADR-0014 decision 9's "no mixed-deploy compatibility".

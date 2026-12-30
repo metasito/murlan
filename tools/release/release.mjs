@@ -10,7 +10,8 @@
 //   site     rebuilds the website and pushes its repository.
 //   all      game, redis and site.
 //
-//   --version=<sha|latest>  a commit of main (default: latest); an older one rolls back
+//   --branch=release/<name> release from that branch (default: main)
+//   --version=<sha|latest>  a commit of the branch (default: latest); an older one rolls back
 //   --dry-run               every check, no change
 //   --prelaunch             needed while deploy/runtime.json says launched false
 //   --drop-accounts=N       allow a recreate, naming how many accounts it destroys
@@ -39,12 +40,20 @@ export function targetOf(word) {
   return TARGETS.includes(target) ? target : null;
 }
 
-/** Before launch the one migration is regenerated, so the image cannot boot on another baseline. */
-export function databaseFits(latest, known, launched) {
-  return launched || known.map(String).includes(latest);
+export const isReleaseBranch = (name) => /^(main|release\/[^/]+)$/.test(name);
+
+/** `latest` only moves forward, so a branch without the live hotfix is released only by naming its commit. */
+export function forwardRefusal({ version, live, next, contained }) {
+  if (version !== "latest" || !live || contained) return null;
+  return `${next} does not contain the live ${live}: merge that in first, or release without it with --version=${next}`;
 }
 
-/** `launched` is every word on it, main's and the released commit's: an old commit must not undo the launch. */
+/** Before launch the one migration is regenerated, so the image cannot boot on another baseline. `launched` as below. */
+export function databaseFits(latest, known, launched) {
+  return launched.every((value) => value === true) || known.map(String).includes(latest);
+}
+
+/** `launched` is every word on it, main's and the released commit's: neither an old commit nor a branch decides alone. */
 export function dropRefusal({ launched, accounts, accepted }) {
   if (launched.some((value) => value !== false)) return "launched: the database is never recreated";
   if (accepted !== String(accounts)) return `this destroys the database, ${accounts} accounts in it: to accept, pass --drop-accounts=${accounts}`;
@@ -156,6 +165,17 @@ function liveImage(tag) {
 }
 
 const at = (revision, name) => JSON.parse(run("git", ["show", `${revision}:${name}`]));
+const launchedAt = (revision) => ["origin/main", revision].map((commit) => at(commit, "deploy/runtime.json").launched);
+
+/** A commit this clone does not know, its branch deleted, counts as missing. */
+function contains(tip, revision) {
+  try {
+    run("git", ["merge-base", "--is-ancestor", revision, tip], { stdio: "pipe" });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const psql = (postgres, query) =>
   remote(`docker exec -i ${postgres} sh -c 'psql -v ON_ERROR_STOP=1 -At -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'\n${query}\nSQL`);
@@ -172,15 +192,14 @@ function database(postgres, revision) {
   ).split("|");
   const known = at(revision, "migrations/meta/_journal.json").entries.map((entry) => entry.when);
   return {
-    fits: databaseFits(latest, known, at(revision, "deploy/runtime.json").launched),
+    fits: databaseFits(latest, known, launchedAt(revision)),
     accounts: Number(accounts),
     summary: `${accounts} accounts, ${rounds} rounds, ${rooms} rooms; migration ${latest}`,
   };
 }
 
 function allowDrop(revision, state) {
-  const launched = ["origin/main", revision].map((commit) => at(commit, "deploy/runtime.json").launched);
-  const refused = dropRefusal({ launched, accounts: state.accounts, accepted: flags["drop-accounts"] });
+  const refused = dropRefusal({ launched: launchedAt(revision), accounts: state.accounts, accepted: flags["drop-accounts"] });
   if (refused) fail(refused);
 }
 
@@ -257,8 +276,9 @@ function checkout(revision) {
 }
 
 async function game(revision) {
-  const runs = JSON.parse(run("gh", ["run", "list", "-R", REPO, "--workflow", "publish-image.yml", "--commit", revision, "--json", "conclusion"]));
-  if (!runs.some((r) => r.conclusion === "success")) warn(`no successful Publish image run for ${revision}`);
+  const runs = JSON.parse(run("gh", ["run", "list", "-R", REPO, "--workflow", "publish-image.yml", "--limit", "300", "--json", "conclusion,displayTitle,headSha"]));
+  // By head for a run from before the title named its commit.
+  if (!runs.some((r) => r.conclusion === "success" && (r.displayTitle.endsWith(revision) || r.headSha === revision))) warn(`no successful Publish image run for ${revision}`);
   const app = await application();
   const tag = app.docker_registry_image_tag;
   const next = image(`${IMAGE}:${revision}`);
@@ -270,6 +290,8 @@ async function game(revision) {
     stdio: "inherit",
     env: { ...process.env, CANDIDATE_LABELS: JSON.stringify(next.labels), LIVE_LABELS: live ? JSON.stringify(live.labels) : "" },
   });
+  const behind = forwardRefusal({ version: flags.version, live: live?.revision, next: revision, contained: live && contains(revision, live.revision) });
+  if (behind) (dry ? warn : fail)(behind);
   if (at("origin/main", "deploy/runtime.json").launched !== true && !flags.prelaunch) {
     if (!dry) fail("not launched: pass --prelaunch for a rehearsal");
     say("not launched: a real release needs --prelaunch");
@@ -418,6 +440,7 @@ async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
+      branch: { type: "string", default: "main" },
       version: { type: "string", default: "latest" },
       "dry-run": { type: "boolean" },
       prelaunch: { type: "boolean" },
@@ -428,17 +451,22 @@ async function main() {
   });
   const target = targetOf(positionals[0]) ?? fail(`usage: npm run release -- <${TARGETS.join("|")}|backend> [flags]`);
   flags = values;
+  if (!isReleaseBranch(flags.branch)) fail(`only main and release/<name> are released, not '${flags.branch}'`);
   dry = Boolean(flags["dry-run"]) || target === "status";
   const file = path.join(homedir(), ".murlan-deploy.env");
   if (existsSync(file)) {
     saved = Object.fromEntries([...readFileSync(file, "utf8").matchAll(/^[ \t]*(\w+)[ \t]*=[ \t]*["']?([^"'\r\n]*)/gm)].map((m) => [m[1], m[2].trim()]));
   }
 
-  run("git", ["fetch", "--quiet", "origin", "main"]);
-  // The newest published image, not main's tip, whose CI may still be running.
-  const version = flags.version === "latest" ? image(`${IMAGE}:latest`).revision : flags.version;
+  // Every branch: the live commit may be another release branch's.
+  run("git", ["fetch", "--quiet", "origin"]);
+  const branch = `origin/${flags.branch}`;
+  // main's newest published image, not its tip, whose CI may still be running. A release branch's is
+  // its tip or nothing: the commit before it is the release without the hotfix.
+  const latest = () => (flags.branch === "main" ? image(`${IMAGE}:latest`).revision : branch);
+  const version = flags.version === "latest" ? latest() : flags.version;
   const revision = run("git", ["rev-parse", "--verify", `${version}^{commit}`]);
-  run("git", ["merge-base", "--is-ancestor", revision, "origin/main"]);
+  if (!contains(branch, revision)) fail(`${revision} is not on ${flags.branch}`);
   if (run("git", ["diff", "--name-only", "origin/main", "--", "tools/release", "deploy"])) {
     warn("tools/release or deploy/ differ from origin/main: the guards are this checkout's");
   }
