@@ -229,6 +229,13 @@ function bodyOf(page: Exclude<Page, "">, lang: Locale, up: string): string {
   return slab(note + linked(markdownToHtml(markdown.replace(/^# Murlan\b/m, `# ${BRAND}`)), up, at));
 }
 
+/** One of the site's pages but the home page: `file` is where it is written. */
+function innerPage(page: Exclude<Page, "">, lang: Locale): { file: string; html: string } {
+  const file = `${LANGS[lang].at}${page}index.html`;
+  const up = "../".repeat(file.split("/").length - 1);
+  return { file, html: siteShell({ lang, page, up, title: titleOf(page, lang), body: bodyOf(page, lang, up) }) };
+}
+
 /** What GitHub Pages answers any address it has no file for, at any depth: so every link starts at the root. */
 async function notFoundPage(): Promise<string> {
   const langs = Object.keys(LANGS) as Locale[];
@@ -267,4 +274,4 @@ ${[...Object.values(LANGS).flatMap(({ at }) => PAGES.map((page) => at + page)), 
 </urlset>
 `;
 
-export { BASE, bodyOf, CSS, FACES, KIT, LANGS, licencesPage, notFoundPage, PAGES, read, ROBOTS, ROOT, siteShell, SITEMAP, titleOf };
+export { BASE, CSS, FACES, innerPage, KIT, LANGS, licencesPage, notFoundPage, PAGES, read, ROBOTS, ROOT, siteShell, SITEMAP, titleOf };
