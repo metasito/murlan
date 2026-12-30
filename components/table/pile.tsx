@@ -736,7 +736,7 @@ export function usePileFlight({
       beatsRef.current = null;
       if (trickClosedBy !== null) {
         const dir = seatDirection(trickClosedBy, seating.viewerSeat, seating.players.length);
-        const hand = dir === "bottom" ? null : fanCard(dir, trickClosedBy, layout, seating);
+        const hand = dir === "bottom" && !layout.watched ? null : fanCard(dir, trickClosedBy, layout, seating);
         const origin = hand ? { dx: hand.x, dy: hand.y } : layout.seatPoint(dir);
         const collect = () => {
           trickHoldRef.current = null;

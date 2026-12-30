@@ -104,6 +104,9 @@ export const LAMP_ART: Record<FlyDirection, { shade: LampPiece; edges: readonly 
   bottom: { shade: lampShade(() => require("../../assets/images/table/lamp_hand.webp") as number), edges: [{ ...rimHand, over: false }, { ...rimHand, over: true }] },
 };
 
+/** The bottom lamp's shade over a table only watched: `lamp_hand` with its row 448 carried down to the foot, where a player's hand would lie in the dark and here somebody sits. */
+export const FOOT_SHADE = lampShade(() => require("../../assets/images/table/lamp_foot.webp") as number);
+
 /** The light that runs along the rim, in the picture's units. */
 export const GLINT_ART = { art: () => require("../../assets/images/table/lamp_glint.webp") as number, ...LAMP_GLINT };
 

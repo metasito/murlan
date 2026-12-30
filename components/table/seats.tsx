@@ -592,13 +592,16 @@ export const OpponentSeat = memo(function OpponentSeat({
   nameless = false,
   out,
   watched = false,
+  holds = !watched,
   lamps,
   ...marking
 }: SlotMark & {
   /** The table's, whose swell and dip its figure answers. */
   lamps?: Lamps;
-  /** The hand lies on the table beside it, before a viewer who only watches. */
+  /** The seat at the foot of a table only watched. */
   watched?: boolean;
+  /** Its cards are drawn in its hand; at a table only watched the count alone says them. */
+  holds?: boolean;
   /** The round's ending clock, which a finished seat's medal shines on. */
   ending?: SharedValue<number>;
   /** How many sit at the table: its last place wins no medal. */
@@ -697,8 +700,8 @@ export const OpponentSeat = memo(function OpponentSeat({
   return (
     <Animated.View testID={watched ? "watched-seat" : place === "top" ? "top-seat" : `side-seat-${place}`} {...a11yHidden(out !== undefined)} style={[!!reconnecting && seatStyles.seatDim, coming && come, out && away]}>
       {(reconnecting !== undefined || vacated) && <SeatAwaySpoken username={player.name} returning={reconnecting !== undefined} />}
-      {hand > 0 && !watched && <HeldHand count={hand} side={place} scale={stands} held={held} dealing={hand < held} onTurn={isActive} passed={passed} />}
-      {watched ? <View style={{ transformOrigin: "top left", transform: [...evenly(at.w / seatDisc(scale))] }}>{ring}</View> : ring}
+      {hand > 0 && holds && <HeldHand count={hand} side={place} scale={stands} held={held} dealing={hand < held} onTurn={isActive} passed={passed} />}
+      {ring}
       {!focusMode && partner && (
         <Animated.View
           testID="seat-partner"

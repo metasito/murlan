@@ -205,9 +205,8 @@ function OnlineGameScreen() {
   const anyVacatedSeat = gameState.players.some(vacatedOf);
 
   const myUserId = user?.id ?? "";
-  // A bot's seat is in no roster, and one a bot has taken over keeps its person's entry.
   const people = gameState.players.flatMap((player, seat) => {
-    const id = room?.players.find((account) => account.seatIndex === seat)?.userId;
+    const id = player.userId;
     return id && id !== myUserId && !vacatedOf(player) ? [{ id, username: player.name, seat }] : [];
   });
   const hasVotedToEndMatch = endMatchVoteState?.votes.includes(myUserId) ?? false;
@@ -270,9 +269,7 @@ function OnlineGameScreen() {
       matchRating={matchRating}
       unlocked={unlocked}
       // A spectator holds no seat, so the table is drawn from seat 0 and told
-      // it is being watched. Every hand arrives blank from the server either
-      // way; `spectating` is what makes the bottom one draw as backs rather
-      // than as an empty hand.
+      // it is being watched. Every hand arrives blank from the server either way.
       viewerSeat={viewerSeat}
       spectating={isSpectator}
       watcher={user?.username}
@@ -307,7 +304,7 @@ function OnlineGameScreen() {
       autoPassed={autoPassed}
       trickId={trickId}
       endMatchVote={
-        anyVacatedSeat && !gameState.roundOver
+        anyVacatedSeat && !gameState.roundOver && !isSpectator
           ? {
               voted: hasVotedToEndMatch,
               votes: endMatchVoteState?.votes.length ?? 0,

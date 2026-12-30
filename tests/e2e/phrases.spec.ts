@@ -87,7 +87,7 @@ test("a phrase is read by each player in their own language, by its speaker's se
         if (speaker === listener) mySeat = seat;
         const dir = seatDirection(seat, mySeat, 4);
         const where = `${size.width}x${size.height}, ${dir}`;
-        const { room, named } = phrasePlace(layout, dir, "play", false);
+        const { room, named } = phrasePlace(layout, dir, "play");
         expect(lines, `${where}: lines of ${text}`).toBe(named ? 2 : 1);
         expect(cut, `${where}: ${text} is cut`).toBe(false);
         expect(box.x, where).toBeGreaterThanOrEqual(room.x - 0.5);

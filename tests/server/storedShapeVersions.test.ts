@@ -89,7 +89,7 @@ test("the shape hash moves with the stored document and nothing else", () => {
     "an extra MatchState field"
   );
   assert.deepEqual(
-    moved(edit("shared/protocol.ts", "handCount: number; vacated: boolean }", "handCount: number; vacated: boolean; extra: number }")),
+    moved(edit("shared/protocol.ts", "handCount: number; vacated: boolean;", "handCount: number; vacated: boolean; extra: number;")),
     ["wire"],
     "an extra WirePlayer field"
   );

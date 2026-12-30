@@ -30,8 +30,8 @@ export interface Bubble {
 }
 
 /** One phrase's bubble in its room: broken between words only, and hugging its corner. `largest` is the OS text at the most the table allows. */
-export function phraseBubble(layout: TableLayout, dir: FlyDirection, stage: TableStage, phrase: Phrase, locale: NoticeLocale, o: { largest?: boolean; watching?: boolean } = {}): Bubble {
-  const place = phrasePlace(layout, dir, stage, o.watching ?? false);
+export function phraseBubble(layout: TableLayout, dir: FlyDirection, stage: TableStage, phrase: Phrase, locale: NoticeLocale, o: { largest?: boolean } = {}): Bubble {
+  const place = phrasePlace(layout, dir, stage);
   const { room, across, down, named, padY, grows } = place;
   const set = phraseSet(layout.scale);
   const padX = grows === 1 ? phrasePadX(place, set.fontSize, locale, translate(locale, `reactionLayer.phrase.${phrase}`)) : place.padX;
@@ -61,9 +61,9 @@ export function passaWord({ buttons: { passa }, scale }: TableLayout, locale: No
 const [LINE, CAPS] = [1.2, 0.72];
 
 /** The most a seat's phrase takes, whichever it is and in whichever language, its tail included. */
-export function phraseRect(layout: TableLayout, dir: FlyDirection, stage: TableStage = "play", watching = false): Rect {
-  const { tail } = phrasePlace(layout, dir, stage, watching);
-  const all = around(SUPPORTED_LOCALES.flatMap((locale) => PHRASES.map((phrase) => phraseBubble(layout, dir, stage, phrase, locale, { watching }).box)));
+export function phraseRect(layout: TableLayout, dir: FlyDirection, stage: TableStage = "play"): Rect {
+  const { tail } = phrasePlace(layout, dir, stage);
+  const all = around(SUPPORTED_LOCALES.flatMap((locale) => PHRASES.map((phrase) => phraseBubble(layout, dir, stage, phrase, locale).box)));
   return { ...all, x: all.x - (tail === "left" ? PHRASE_TAIL : 0), w: all.w + (tail ? PHRASE_TAIL : 0) };
 }
 

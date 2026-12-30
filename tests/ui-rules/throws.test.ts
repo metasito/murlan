@@ -2,9 +2,10 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { fanPoint } from "../../components/fanGeometry.ts";
-import { arrangeOpponents } from "../../components/seatLayout.ts";
-import { readThrownPlay } from "../../components/table/throws.ts";
-import { tableLayout } from "../../components/tableLayout.ts";
+import { arrangeOpponents, seatDisc } from "../../components/seatLayout.ts";
+import { dealLegs } from "../../components/table/dealSlots.ts";
+import { fanCard, readThrownPlay } from "../../components/table/throws.ts";
+import { tableLayout, type Seating } from "../../components/tableLayout.ts";
 import { handCountOf } from "../../shared/protocol.ts";
 import type { Card, Combination, Player } from "../../lib/game/gameEngine.ts";
 
@@ -119,4 +120,19 @@ describe("readThrownPlay", () => {
     assert.ok(origins[2]!.dx < 0, "the left seat throws from the left");
     assert.ok(Math.abs(origins[1]!.dx) < 1, "the top seat throws straight down the middle");
   });
+});
+
+test("at a table only watched, cards leave and reach every seat clear of its medal, the one at the foot too", () => {
+  const layout = tableLayout({ width: 844, height: 390, insets: { top: 0, bottom: 0, left: 0, right: 0 }, watching: true });
+  const players = Array.from({ length: 4 }, (_, i) => ({ id: `p${i}`, name: `p${i}`, hand: [] }) as unknown as Player);
+  const seating: Seating = { viewerSeat: 0, players, opponents: arrangeOpponents(players, 0) };
+  const legs = dealLegs(layout, seating, { key: 1, offsetMs: 0, counts: [13, 13, 14, 14] });
+  assert.equal(legs.length, 54, "every seat is dealt to, the watched one too");
+  for (const [seat, dir] of (["bottom", "right", "top", "left"] as const).entries()) {
+    const at = layout.seatPoint(dir);
+    const { x, y } = fanCard(dir, seat, layout, seating);
+    assert.ok(Math.hypot(at.dx - x, at.dy - y) > seatDisc(layout.stands.top) / 2, `${dir}: over its face`);
+    const dealt = legs.find((leg) => leg.key.startsWith(`1-${seat}-`))!.to;
+    assert.deepEqual([dealt.dx, dealt.dy], [x, y], `${dir}: dealt elsewhere than it throws from`);
+  }
 });

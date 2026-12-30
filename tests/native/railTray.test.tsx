@@ -268,9 +268,10 @@ describe('the people whose seats can be pressed', () => {
   const DORA = { seatIndex: 2, userId: 'dora', username: 'Dora' };
   const say = (key: 'playerMenu.openA11yLabel' | 'friends.acceptRequestA11yLabel' | 'playerMenu.reportTitle' | 'playerMenu.reportSendA11yLabel', username: string) => locale[key].replace('{{username}}', username);
   const offered = () => screen.queryAllByTestId(/^seat-key-/, hidden).map((key) => key.props.accessibilityLabel);
-  const dealt = async (vacated: number | null) => {
+  const IDS = ['alice', 'carl', 'dora', undefined];
+  const dealt = async (vacated: number | null, held: number | null = null) => {
     const state = wire(four, 0);
-    await view.socket().deliver('game:state', { ...state, players: state.players.map((p, i) => ({ ...p, vacated: i === vacated })) }, () => {});
+    await view.socket().deliver('game:state', { ...state, players: state.players.map((p, i) => ({ ...p, vacated: i === vacated, userId: i === held ? undefined : IDS[i] })) }, () => {});
   };
   const seated = async (players = [ALICE, CARL_SAT, DORA], beside: React.ReactNode = null) => {
     await mount(beside);
@@ -292,10 +293,25 @@ describe('the people whose seats can be pressed', () => {
     expect(offered()).toHaveLength(2);
   });
 
-  it('have back one whose seat a bot held when the roster was sent', async () => {
-    await seated([ALICE, CARL_SAT]);
+  it('are everybody with an account to whoever watches, the seat at the foot too, with no roster sent', async () => {
+    await mount();
+    const state = wire(four, null);
+    await view.socket().deliver('game:state', { ...state, roomId: 'watched', viewerSeatIndex: null, players: state.players.map((p, i) => ({ ...p, userId: IDS[i] && `w-${IDS[i]}` })) }, () => {});
+    expect(offered()).toEqual(['Alice', 'Carl', 'Dora'].map((name) => say('playerMenu.openA11yLabel', name)));
+    expect(screen.getByTestId('seat-key-bottom', hidden)).toBeTruthy();
+    const counts = () => screen.getAllByTestId('seat-line', hidden).length;
+    expect(counts()).toBe(4);
+    await pressMenuKnob();
+    await fireEvent.press(screen.getByTestId(`settings-row-${locale['gameSettingsSheet.focusMode']}`));
+    expect(counts()).toBe(4);
+    expect(screen.queryByTestId('hand-slot', hidden)).toBeNull();
+  });
+
+  it('have back one whose seat a bot held until they returned', async () => {
+    await seated();
+    await dealt(null, 2);
     expect(offered()).toHaveLength(1);
-    await view.socket().deliver('game:player_reconnected', { ...DORA, code: 'PLAYER_RECONNECTED', params: { username: 'Dora' }, message: 'Dora is back' });
+    await dealt(null);
     expect(offered()).toEqual(['Carl', 'Dora'].map((name) => say('playerMenu.openA11yLabel', name)));
   });
 
