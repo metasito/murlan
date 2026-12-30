@@ -7,6 +7,7 @@ import type { SocketServer as SocketIOServer } from "./socket/socketTypes.ts";
 import type { TableRuntime } from "./game/tableRuntime.ts";
 import { createRequestLogger } from "./http/logger.ts";
 import { logger } from "./shared/logger.ts";
+import { payload } from "./shared/payload.ts";
 import { createSessionMiddleware } from "./http/session.ts";
 import { openDatabase, watchConnectionBudget } from "./store/db.ts";
 import { markBooted, mountHealth } from "./http/health.ts";
@@ -104,6 +105,10 @@ function setupCors(app: express.Application) {
     }
     if (req.method === "OPTIONS") return res.sendStatus(200);
     next();
+  });
+  app.use(function refuseForeignWrites(req, res, next) {
+    if (["GET", "HEAD", "OPTIONS"].includes(req.method) || isAllowedOrigin(req.header("origin"))) return next();
+    res.status(403).json({ ...payload("UNAUTHORIZED") });
   });
 }
 
@@ -271,6 +276,8 @@ export async function createApp(): Promise<CreatedApp> {
       directives: cspDirectives(),
     },
     crossOriginEmbedderPolicy: false,
+    // Helmet's own `no-referrer` makes a browser send `Origin: null` with the admin page's forms.
+    referrerPolicy: { policy: "same-origin" },
   });
   app.use(function securityHeaders(req, res, next) {
     applySecurityHeaders(req, res, next);

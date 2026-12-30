@@ -8,6 +8,7 @@ import path from "node:path";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import express from "express";
+import { __testables } from "../../server/app.ts";
 import { isAllowedOrigin, trustProxySetting } from "../../server/http/cors.ts";
 
 // @types/node declares NODE_ENV readonly, so it needs the index signature.
@@ -74,6 +75,39 @@ describe("isAllowedOrigin", () => {
     setNodeEnv("production");
     assert.equal(isAllowedOrigin(undefined), true);
     assert.equal(isAllowedOrigin(null), true);
+  });
+});
+
+describe("a write that names its origin", () => {
+  afterEach(restore);
+
+  test("is answered from the app's own pages and from no other, and a read or a native client always", async (t) => {
+    setNodeEnv("production");
+    process.env.PUBLIC_HOST = "murlan.example.app";
+    delete process.env.ALLOWED_ORIGINS;
+    const app = express();
+    __testables.setupCors(app);
+    app.all("*path", (_req, res) => void res.sendStatus(204));
+    const server = app.listen(0, "127.0.0.1");
+    t.after(() => server.close());
+    await once(server, "listening");
+    const { port } = server.address() as AddressInfo;
+    const own = "https://murlan.example.app";
+    const other = "https://other.example.com";
+    for (const [method, path, origin, status] of [
+      ["POST", "/api/x", own, 204],
+      ["POST", "/api/x", undefined, 204],
+      ["GET", "/api/x", other, 204],
+      ["OPTIONS", "/api/x", other, 200],
+      ["POST", "/api/x", other, 403],
+      ["DELETE", "/api/x", other, 403],
+      ["POST", "/admin/x", own, 204],
+      ["POST", "/admin/x", other, 403],
+      ["POST", "/admin/x", "null", 403],
+    ] as const) {
+      const res = await fetch(`http://127.0.0.1:${port}${path}`, { method, headers: origin ? { origin } : {} });
+      assert.equal(res.status, status, `${method} ${path} from ${origin}`);
+    }
   });
 });
 
