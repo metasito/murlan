@@ -36,7 +36,7 @@ export const HARNESS =
  * (playwright.config.ts imports it) reach those suites, and the server serves two of the docs, so none of them is here.
  */
 export const BESIDE_THE_APP =
-  /^(?!docs\/(PRIVACY|TERMS)\.md$)(?:(tests\/(tooling|ui-rules|engine|bots|model|server|integration|differential|soak)|tools\/loop\/tests|infra|docs|\.claude|\.githooks|\.maestro|\.impeccable)\/|(\.gitignore|skills-lock\.json|stryker\.config\.mjs|eslint\.(config\.js|guards\.cjs))$|scripts\/(ci|cloud-session|ios-device|play-check|setup|shot|toolchain)\.mjs$|\.github\/(?!workflows\/ci\.yml$|actions\/)|.*\.md$)/;
+  /^(?!docs\/(PRIVACY|TERMS)\.md$)(?:(tests\/(tooling|ui-rules|engine|bots|model|server|integration|differential|soak)|tools\/loop\/tests|infra|docs|\.claude|\.githooks|\.maestro|\.impeccable)\/|(\.gitignore|skills-lock\.json|stryker\.config\.mjs|eslint\.config\.js)$|scripts\/(ci|cloud-session|ios-device|play-check|setup|shot|toolchain)\.mjs$|\.github\/(?!workflows\/ci\.yml$|actions\/)|.*\.md$)/;
 
 /** The server's own: no native test imports it (tests/tooling/ciScope.test.ts), and the browser suite plays against it. */
 export const SERVER_ONLY = /^(server|migrations)\//;

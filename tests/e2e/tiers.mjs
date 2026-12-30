@@ -50,11 +50,11 @@ const SHARED = (/** @type {string} */ f) => f === "package-lock.json" || f === "
 export const SERVER_SMOKE = Object.freeze(["accountRecovery.spec.ts", "online.spec.ts", "reconnect.spec.ts"]);
 
 /**
- * What decides a move, a turn or a message, and lays out nothing. Every path not named here may change
+ * What no component imports and no screen is made of. Every path not named here may change
  * what a player sees, and runs every spec: of December's 58 pull request commits red on a layout,
  * input or speed spec, SMOKE alone was green on 34 (docs/research/2026-12-30-delivery-speed.md).
  */
-const DRAWS_NOTHING = /^((lib\/game|context|shared|tests|tools|\.github)\/|docs\/(PRIVACY|TERMS)\.md$|jest\.config\.js$)/;
+const DRAWS_NOTHING = /^((tests|tools|\.github)\/|lib\/game\/(autoMove|bot|matchFlow|simulate)\.ts$|docs\/(PRIVACY|TERMS)\.md$|(jest\.config\.js|eslint\.guards\.cjs)$)/;
 
 /**
  * The specs a pull request runs: all when it can change what a player sees or what the specs share, else SMOKE (or

@@ -13,14 +13,14 @@ request runs were red, a branch took 5.7 runs, and one run took 34 jobs and 98 m
 ## Decision
 
 1. **A pull request runs the browser specs its change can break** (`tests/e2e/tiers.mjs`): all of them
-   when it can alter what a player sees, `SMOKE` when it changes only logic, three online specs when only
+   when it can alter what a player sees, `SMOKE` when it changes only the bot or the tooling, three online specs when only
    the server changed. `SMOKE` for every change was tried against December's failures and rejected: it
    was green on 34 of 58 commits a browser spec had caught. A change that cannot reach the app skips the native suite,
    the browser and the build (`tools/ci/scopeOf.mjs`).
 2. **main runs everything, after the merge.** Every push that reaches the app runs the whole browser
    suite; the device compiles are `native.yml`'s. A red main files an issue as its run ends, and is
-   fixed forward. No image is published from a red main, and no store build is made of a commit whose
-   `CI gate` is not green.
+   fixed forward. No image is published from a red main, and a store build is made only of main,
+   with its `CI gate` green.
 3. **CI retries a browser or native test once.** The flake is named on the run and stops nothing.
    Before, one flake cost a commit and a whole run. Failed jobs can be rerun on their own.
 4. **The gate judges with the branch's own copy of `test-verdict.mjs`.** The base's copy and the
@@ -40,7 +40,7 @@ request runs were red, a branch took 5.7 runs, and one run took 34 jobs and 98 m
 
 ## Consequences
 
-- A logic change that breaks a layout can reach main, though not a published image. `gh workflow run
+- A bot or server change that breaks a layout can reach main, though not a published image. `gh workflow run
   ci.yml --ref <branch>` runs everything before a risky merge.
 - A dependency that breaks a native build is found after the merge. The same goes for
   `native.yml`.

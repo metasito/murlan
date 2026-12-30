@@ -1,7 +1,7 @@
 // SessionStart hook for cloud containers: no process started by the environment's setup script
 // survives it, so the Docker daemon is started per session. A fresh clone has no hooks path either.
 import { execFileSync, spawn } from "node:child_process";
-import { openSync } from "node:fs";
+import { openSync, readFileSync } from "node:fs";
 
 const found = (command, args) => {
   try {
@@ -24,7 +24,15 @@ if (remote && found("which", ["dockerd"]) && !found("pgrep", ["-x", "dockerd"]))
 }
 
 // The environment's snapshot is older than main: agent:check refuses a tree whose packages lag the lockfile.
-if (remote) {
+// Only as a session starts: after a compaction, tests or agents may be running on these packages.
+const starting = () => {
+  try {
+    return JSON.parse(readFileSync(0, "utf8")).source === "startup";
+  } catch {
+    return false;
+  }
+};
+if (remote && !process.stdin.isTTY && starting()) {
   const root = new URL("..", import.meta.url).pathname;
   try {
     const { checkLockDrift } = await import("../tools/loop/workspace.mjs");

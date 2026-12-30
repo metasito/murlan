@@ -82,16 +82,16 @@ describe("what a pull request runs", () => {
 
   test("a change to the server alone runs the specs that play against it, and no layout spec", () => {
     assert.deepEqual(pullRequestSpecs(all, ["server/app.ts", "tests/server/x.test.ts"]), [...SERVER_SMOKE]);
-    assert.deepEqual(pullRequestSpecs(all, ["server/app.ts", "shared/protocol.ts"]), [...SMOKE].sort());
+    assert.deepEqual(pullRequestSpecs(all, ["server/app.ts", "lib/game/bot.ts"]), [...SMOKE].sort());
   });
 
   test("the smoke set alone, or with the specs it touches", () => {
-    assert.deepEqual(pullRequestSpecs(all, ["lib/game/bot.ts", "context/GameContext.tsx", "tests/e2e/timings.json"]), [...SMOKE].sort());
+    assert.deepEqual(pullRequestSpecs(all, ["lib/game/bot.ts", "tests/bots/botCardMemory.test.ts", "tests/e2e/timings.json"]), [...SMOKE].sort());
     assert.deepEqual(pullRequestSpecs(all, ["tests/e2e/cardRects.spec.ts"]), [...SMOKE, "cardRects.spec.ts"].sort());
   });
 
   test("all of them when it can change what a player sees, a path no rule names included", () => {
-    for (const f of ["components/PlayerMenu.tsx", "app/index.tsx", "lib/tokens.ts", "locales/en.ts", "assets/fonts/x.ttf", "metro.config.js", "newdir/thing.xyz"]) assert.deepEqual(pullRequestSpecs(all, ["server/app.ts", f]), all, f);
+    for (const f of ["components/PlayerMenu.tsx", "app/index.tsx", "lib/tokens.ts", "lib/game/scorePill.ts", "context/AppProviders.tsx", "shared/i18n.ts", "locales/en.ts", "assets/fonts/x.ttf", "metro.config.js", "newdir/thing.xyz"]) assert.deepEqual(pullRequestSpecs(all, ["server/app.ts", f]), all, f);
   });
 
   test("all of them when it touches what they share", () => {
