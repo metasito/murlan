@@ -26,7 +26,7 @@ import { MAX_CODE_ATTEMPTS, mintAuthToken, redeemAuthCode, redeemAuthToken, repl
 import { userStore } from "../../server/store/userStore.ts";
 import { db } from "../../server/store/db.ts";
 import { authTokens } from "../../shared/schema.ts";
-import { eq, and } from "drizzle-orm";
+import { eq, and, isNull } from "drizzle-orm";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const script = path.join(repoRoot, "scripts", "database", "reset-password.mjs");
@@ -360,6 +360,12 @@ describe("password reset", { skip: hasDatabase() ? false : skipMessage() }, () =
     for (let i = 0; i < MAX_CODE_ATTEMPTS; i++) assert.equal((await submitReset(wrong(right), "guessed-pw-123")).status, 400);
     assert.equal((await submitReset(right, "guessed-pw-123")).status, 400);
     assert.equal((await login(user.username, "murlan-test-pw")).status, 200);
+
+    const lockedUntil = async () =>
+      (await db().select().from(authTokens).where(and(eq(authTokens.userId, user.id), isNull(authTokens.usedAt))))[0]!.expiresAt.getTime();
+    const before = await lockedUntil();
+    await codeFor(user.id, email, 30 * 60_000);
+    assert.equal(await lockedUntil(), before, "a resend must not restart the lock");
   });
 
   test("a shared IP hammering one address does not lock a different address out of its own reset request", async () => {

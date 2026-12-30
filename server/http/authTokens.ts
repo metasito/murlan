@@ -103,10 +103,14 @@ export async function redeemAuthToken(rawToken: string, purpose: AuthTokenPurpos
  * resend cannot re-arm MAX_CODE_ATTEMPTS at will. Only a code still inside its
  * own TTL charges: an expired one could be guessed no further anyway, and
  * forgetting it is what keeps five typos from locking an account out for good.
+ * A used-up budget also keeps its expiry (`lockedUntil`), or each resend would
+ * restart the lock.
  */
-function spentAttempts(replaced: { attempts: number; expiresAt: Date }[]): number {
+function spentBudget(replaced: { attempts: number; expiresAt: Date }[]): { attempts: number; lockedUntil?: Date } {
   const at = now();
-  return Math.max(0, ...replaced.filter((r) => r.expiresAt.getTime() > at).map((r) => r.attempts));
+  const live = replaced.filter((r) => r.expiresAt.getTime() > at);
+  const attempts = Math.max(0, ...live.map((r) => r.attempts));
+  return { attempts, lockedUntil: live.find((r) => r.attempts >= MAX_CODE_ATTEMPTS)?.expiresAt };
 }
 
 /**
@@ -137,12 +141,13 @@ export async function replaceAuthCode(params: {
           .delete(authTokens)
           .where(and(eq(authTokens.userId, userId), eq(authTokens.purpose, purpose), isNull(authTokens.usedAt)))
           .returning({ attempts: authTokens.attempts, expiresAt: authTokens.expiresAt });
+        const { attempts, lockedUntil } = spentBudget(replaced);
         await insertCredential(tx, {
           userId,
           purpose,
           tokenHash: hashToken(codeHashInput(email, purpose, code)),
-          ttlMs,
-          attempts: spentAttempts(replaced),
+          ttlMs: lockedUntil ? lockedUntil.getTime() - now() : ttlMs,
+          attempts,
         });
       });
       return code;
