@@ -112,7 +112,7 @@ export function watchWorkflows({ gh, repo, dir = WORKFLOWS }: { gh: Gh; repo: st
   const open = t.labelled(WORKFLOW_RED_LABEL);
   const lines: string[] = [];
   const errors: string[] = [];
-  // Absent: not on main yet. Disabled by hand: the owner's own switch (health.yml until launch, #1303).
+  // Absent: not on main yet. Disabled by hand: the owner's own switch.
   const live = watched(dir).filter(({ file }) => states.has(file) && states.get(file) !== "disabled_manually");
   if (!live.some((w) => w.scheduled)) throw new Error("GitHub runs none of the tree's scheduled workflows");
   for (const workflow of live) {

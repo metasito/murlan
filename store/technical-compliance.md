@@ -16,7 +16,7 @@ Each point with its proof, read on 2026-12-29 at `2d4ae6647` and on a Release si
 | Minimum iOS 16.4 | OK | the built `Info.plist`; Apple asks for 13 or later |
 | Built with Xcode 26 or later and its SDK | OK | `eas.json` names the Xcode 27.2 image, the version the local build used. The first build's log confirms it |
 | `EXPO_PUBLIC_DOMAIN` in store builds | OK | `eas.json` sets it for both store profiles, held by `tests/tooling/appVersions.test.ts` |
-| `ascAppId` | **To fix** | `eas.json:45` (#27) |
+| `ascAppId` | OK | `eas.json:45` |
 
 ## Privacy
 
@@ -25,7 +25,7 @@ Each point with its proof, read on 2026-12-29 at `2d4ae6647` and on a Release si
 | App privacy manifest: file timestamp, boot time, user defaults | OK | `app.json:31` |
 | SDK manifests | OK | The built app carries 15 `PrivacyInfo.xcprivacy` files, none tracking |
 | Permission prompts | OK | One, for notifications, from Friends or Settings: `components/screens/FriendsScreen.tsx:313`, `components/LanguageTrack.tsx:22`, `lib/device/pushRegistration.ts:67`; the table's own settings never ask. No camera, photos, microphone, contacts, location or tracking |
-| Privacy policy reachable in the app | OK, once a server exists | `server/http/legalPages.ts`, opened from Settings and sign-up |
+| Privacy policy reachable in the app | OK | `server/http/legalPages.ts`, opened from Settings and sign-up |
 | Account deletion in the app (Guideline 5.1.1(v)) | OK | `components/SettingsModal.tsx:90`, `server/http/routes/account.ts:155` |
 
 ## Content and age
@@ -48,31 +48,6 @@ Each point with its proof, read on 2026-12-29 at `2d4ae6647` and on a Release si
 | No test screens | OK | `lib/captureRoute.ts:4`, `app/_layout.tsx:96`, `app/_layout.tsx:99`; `tests/tooling/appVersions.test.ts` keeps the flags out of `eas.json`. Nothing can read the EAS environment variables: never set a test flag there |
 | Plays with no server and no network | OK | The Release build was started with nothing listening at its server address: the tutorial, the home screen and a table of bots opened and played |
 | Tested on a real iPhone and a real iPad | **To fix** | Not done for this kit: simulator only. Apple expects it (Guideline 2.1(a)); it is the TestFlight step of [`README.md`](README.md) |
-
-## Without a production server (#1107)
-
-These do not work: sign-up, sign-in, rooms, quick match, friends, ranking, history, account deletion, the
-privacy and terms links inside the app. The home screen still shows "Online" and "With friends", so a reviewer
-taps them and meets an error. Guideline 2.1(a) asks for the back-end to be on. **Sent this way, expect a rejection.**
-
-| Choice | For | Against |
-| --- | --- | --- |
-| **A. Choose the host first, then submit** (recommended) | The app reviewed is the app described. Nothing here changes | The date depends on #1107 |
-| B. A small temporary host for the review | Quick. Everything can be tested | It must stay up after release too: the address is compiled into the build, so moving means a DNS name you own from the first day |
-| C. A first version without online play | No server to run | Needs a code change to hide online play, new texts, pictures and privacy answers, and a second review later. Murlan Cards already offers online play |
-
-With A or B, `EXPO_PUBLIC_DOMAIN` is `game.murlanroyale.com`, never the host's own address.
-
-## Without mail (#875)
-
-Sign-up and sign-in still work: nothing at the table asks for a confirmed address. Two things do not arrive: the
-confirmation code and the password-reset message (`server/http/mail.ts:70`). A reviewer who tries "Forgot
-password?" waits for nothing.
-
-| Choice | For | Against |
-| --- | --- | --- |
-| **A. Configure mail before submitting** (recommended) | Password recovery works for the first real players | A Resend account and DNS records |
-| B. Submit without, demo account ready | No extra step | A player who forgets the password loses the account, and the support page has to answer by hand |
 
 ## Before public release
 
