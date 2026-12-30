@@ -444,11 +444,12 @@ export async function handleSeatRelease(
   // A failed release says nothing about whether a game holds the seat, and a
   // held seat must still go to a bot; a room with no game answers the vacate
   // with a refusal and nothing else.
+  const left = opts.source === "leave";
   if (!released) {
-    await rt.route({ kind: "vacate", roomId, userId });
+    await rt.route({ kind: "vacate", roomId, userId, left });
     return;
   }
-  await announceRelease(rt, userId, released);
+  await announceRelease(rt, userId, released, left);
 }
 
 /**
@@ -465,13 +466,13 @@ export async function announceReleasedElsewhere(
     clearAutoStart(room.id);
   }
   for (const seat of released) {
-    await announceRelease(rt, userId, seat).catch((err: unknown) =>
+    await announceRelease(rt, userId, seat, true).catch((err: unknown) =>
       logger.warn({ err, roomId: seat.room.id, userId }, "Could not tell a room its player took a seat elsewhere")
     );
   }
 }
 
-async function announceRelease(rt: TableRuntime, userId: string, { room, remaining, emptied }: ReleasedSeat): Promise<void> {
+async function announceRelease(rt: TableRuntime, userId: string, { room, remaining, emptied }: ReleasedSeat, left: boolean): Promise<void> {
   const roomId = room.id;
   if (emptied) {
     await retireRoomInvites(rt, roomId, room.code);
@@ -486,6 +487,6 @@ async function announceRelease(rt: TableRuntime, userId: string, { room, remaini
     // Routed rather than read out of this process's own map: the seat is live
     // in whichever instance holds the game, and reading `activeGames` here
     // found nothing whenever the player's socket had landed anywhere else.
-    await rt.route({ kind: "vacate", roomId, userId });
+    await rt.route({ kind: "vacate", roomId, userId, left });
   }
 }

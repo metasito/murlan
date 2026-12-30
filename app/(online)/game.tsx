@@ -21,10 +21,11 @@ import {
 } from "@/context/onlineGameHooks";
 import { useAuth } from "@/context/AuthContext";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
-import { PlayerSheet, SheetSwitch } from "@/components/table/settingsSheetSlot";
+import { PlayerSheet } from "@/components/table/settingsSheetSlot";
 import type { PlayerStep } from "@/components/PlayerMenu";
-import type { SheetPeople } from "@/components/table/settingsSheet";
 import { atTable, GameTable } from "@/components/gameTableSlot";
+import { useTableChoices } from "@/context/SettingsContext";
+import type { TablePerson } from "@/components/GameTable";
 import { returnFocusToMenu } from "@/components/table/useTableKeys";
 import { linkNote } from "@/components/table/connectionNote";
 import { MatchStopped } from "@/components/table/MatchStopped";
@@ -111,26 +112,21 @@ function OnlineGameScreen() {
 
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
 
-  const [person, setPerson] = useState<SheetPeople["players"][number] | null>(null);
+  const [person, setPerson] = useState<TablePerson | null>(null);
   const [personStep, setPersonStep] = useState<PlayerStep | null>(null);
 
   const blocked = useBlockedIds();
-  const [phrasesHidden, setPhrasesHidden] = useState(false);
+  const { focusMode } = useTableChoices();
   const catchUp = useCatchUp(ownLink, gameState);
   const error = useServerError("table");
 
   // Every hook must run unconditionally, before the `if (!gameState)` guard below.
 
-  // Nobody left to play against, or everyone agreed to stop, before a round was counted: there is no result to show.
-  const uncounted = matchState.roundsPlayed === 0 && (matchState.over ? !matchState.continues : playerLeft !== null);
-  // The table is closed once somebody has left nobody to play against, whatever is missing to the target.
+  // Everybody left, or everyone agreed to stop, before anybody had a point: there is no result to show.
+  const uncounted = matchState.over && Object.values(cumulativeScores).every((points) => points === 0);
+  // The table is closed once somebody has walked out, whatever is missing to the target.
   const matchOver = matchState.over || (playerLeft !== null && placementPointsCurrent);
   const matchIsOver = matchOver || uncounted;
-  const [overSeen, setOverSeen] = useState(matchOver);
-  if (matchOver !== overSeen) {
-    setOverSeen(matchOver);
-    if (matchOver) setPhrasesHidden(false);
-  }
   const leaveRoom = useCallback(
     (to?: "menu") =>
       fromTable(() => {
@@ -139,10 +135,10 @@ function OnlineGameScreen() {
       }),
     [giveUpSeat, mode]
   );
-  // A match already decided is left without a question: there is nothing to discard.
+  // A match already decided, or only watched, is left without a question: there is nothing to discard.
   const requestLeave = useCallback(
     () =>
-      matchIsOver
+      matchIsOver || isSpectator
         ? leaveRoom()
         : setConfirming({
             title: t("onlineGame.quitConfirmTitle"),
@@ -153,7 +149,7 @@ function OnlineGameScreen() {
             onConfirm: leaveRoom,
             onDismiss: returnFocusToMenu,
           }),
-    [matchIsOver, t, leaveRoom]
+    [matchIsOver, isSpectator, t, leaveRoom]
   );
 
   // Off only once the table is gone: leaveRoom clears `gameState` before the router leaves,
@@ -212,7 +208,7 @@ function OnlineGameScreen() {
   // A bot's seat is in no roster, and one a bot has taken over keeps its person's entry.
   const people = gameState.players.flatMap((player, seat) => {
     const id = room?.players.find((account) => account.seatIndex === seat)?.userId;
-    return id && id !== myUserId && !vacatedOf(player) ? [{ id, username: player.name }] : [];
+    return id && id !== myUserId && !vacatedOf(player) ? [{ id, username: player.name, seat }] : [];
   });
   const hasVotedToEndMatch = endMatchVoteState?.votes.includes(myUserId) ?? false;
 
@@ -297,7 +293,6 @@ function OnlineGameScreen() {
         onDismiss: acknowledgeExchange,
       }}
       railExtra={isSpectator ? undefined : (knob, tray) => <ReactionTrigger tray={tray} {...knob} />}
-      sheetExtra={(scale) => <SheetSwitch icon="chatbubble-ellipses-outline" label={t("gameSettingsSheet.hidePhrases")} a11yHint={t("gameSettingsSheet.hidePhrasesA11yHint")} on={phrasesHidden} onChange={setPhrasesHidden} scale={scale} />}
       people={{
         players: people,
         onOpen: (player) => {
@@ -370,7 +365,7 @@ function OnlineGameScreen() {
           >
             <FloatingReactions
               blocked={blocked}
-              hidden={phrasesHidden}
+              hidden={focusMode}
               viewerSeat={viewerSeat}
               playerCount={gameState.players.length}
               watching={isSpectator}

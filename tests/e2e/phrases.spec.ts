@@ -175,15 +175,13 @@ test("the tray opens in one tap on the smallest phone, whole and thumb-sized, an
     await expect(page.getByTestId("settings-sheet")).toHaveCount(0);
     await expect(trigger(page)).toBeEnabled();
 
-    const menu = page.getByRole("button", { name: catalogs.it["gameTable.settingsA11yLabel"] });
     const report = page.getByRole("button", { name: /^Segnala / });
-    await menu.press("Enter");
-    await page.getByTestId("sheet-person").press("Enter");
+    const seat = page.locator('[data-testid^="seat-key-"]').first();
+    await seat.press("Enter");
     await expect(report).toBeVisible();
-    await expect(page.getByTestId("settings-sheet"), "the sheet stands behind the player's menu").toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(report).toHaveCount(0);
-    await expect(menu, "focus was dropped with the player's menu").toBeFocused();
+    await expect(seat, "focus was dropped with the player's menu").toBeFocused();
     expect(table.errors).toEqual([]);
   } finally {
     await table.close();

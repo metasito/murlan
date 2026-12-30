@@ -175,6 +175,13 @@ describe("resolveRoundEnd — gameResults shaping", () => {
     );
   });
 
+  test("a walkout marks cut short whoever still held cards, not who had gone out", () => {
+    const round = { playerMap: SEAT_ONE_EMPTY, abandonedSeats: new Map([[1, "bob"]]) };
+    const cut = (rest: Rest) => endRound([0, 4, 5, 6], [0, 2, 3, 1], { ...round, ...rest }).gameResults.filter((r) => r.cutShort).map((r) => r.userId);
+    assert.deepEqual(cut({ walkout: { out: ["p0"], winners: [0] } }), ["carl", "dee", "bob"]);
+    assert.deepEqual(cut({}), []);
+  });
+
   test("a bomb or joker is credited to the seat that played it, and to no other", () => {
     const result = endRound([0, 4, 5, 6], [0, 1, 2, 3], {
       roundFlags: { 1: { bomb: true, joker: false }, 2: { bomb: false, joker: true } },

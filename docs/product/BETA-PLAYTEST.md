@@ -37,7 +37,10 @@ Record the result next to each line: ✅, or what happened.
       Does the pause icon actually draw, rather than showing a blank box?
 
 ## Someone leaves mid-round
-- [ ] Mid-round, one player force-quits (close the tab / kill the app).
+- [ ] Mid-round, one player presses Leave. Does the match end for everyone at once, won by
+      whoever left at the table had the most points?
+- [ ] In a new match, mid-round, one player force-quits (close the tab / kill the app) and stays
+      away for over a minute.
 - [ ] The other three: does the table keep playing with a bot in that seat?
 - [ ] Is there a visible marker on that seat for the rest of the match — not just a banner
       that disappears?

@@ -19,7 +19,7 @@ const EXCHANGE = '[data-testid="exchange-prompt"]:has-text("Scegli da 3 a 10")';
 const motion = (pages: Page[], reducedMotion: "reduce" | "no-preference") => Promise.all(pages.map((page) => page.emulateMedia({ reducedMotion })));
 
 test("a match keeps every hand whole through a lost link and a page loaded again, from the podium to the next round's exchange", async ({ browser, baseURL }) => {
-  test.setTimeout(4 * 60_000);
+  test.setTimeout(6 * 60_000);
   const links = new Map<Page, Link>();
   const table = await openOnlineTable(browser, baseURL!, {
     playerCount: 4,
@@ -36,7 +36,8 @@ test("a match keeps every hand whole through a lost link and a page loaded again
 
     /** A round to its end with bots at two seats, which are quicker than pages, and the two players back at the podium. */
     const playRound = async () => {
-      await Promise.all([gone, back].map((page) => links.get(page)!.giveUpSeat()));
+      await Promise.all([gone, back].map((page) => links.get(page)!.cut()));
+      await expect(stays.getByTestId("seat-vacated-chip"), "a bot has each seat, the grace over").toHaveCount(2, { timeout: 60_000 });
       await driveSeats([away, stays], { isFinished: (page) => nextRound(page).isVisible() });
       const vacated = stays.getByTestId("round-podium").getByTestId("seat-vacated-chip");
       await expect(vacated, "the podium says whose seats bots have").toHaveCount(2);
