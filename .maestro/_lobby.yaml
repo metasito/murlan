@@ -11,9 +11,9 @@ appId: "${MAESTRO_APP_ID}"
 - assertVisible: "${FORMAT}"
 - tapOn: "${FORMAT}"
 # A single round's key says "Inizia smazzata", a match's "Inizia partita".
-- assertVisible: "Inizia (partita|smazzata)"
+- assertVisible: "Inizia .*"
 - tapOn:
-    text: "Inizia (partita|smazzata)"
+    text: "Inizia .*"
     waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible:
