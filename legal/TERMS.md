@@ -1,10 +1,8 @@
 # Murlan — Terms of Use
 
-*Last updated: 2026-12-28*
+*Last updated: 2026-12-30*
 
-> **Draft for the owner's legal review.** Nothing here has been checked by a lawyer.
-
-These terms apply when you use Murlan, the app and the online service behind it. By creating an
+These terms apply when you use Murlan Royale ("Murlan"), the app and the online service behind it. By creating an
 account or playing online you agree to them. How we handle your data is set out separately, in
 the privacy policy at `/privacy` on the same host as this page.
 
@@ -45,15 +43,23 @@ threatening or harassing usernames or words, and no harassment of other players.
 checked against a filter when they are chosen. If another player bothers you, use **Block** to
 stop them finding you, sending you friend requests or being seated with you by quick match, and
 **Report** to tell us about them; both are under the "…" beside the player in the Friends screen.
-Every report is reviewed, and an account found breaking these terms may be renamed, suspended or
-removed, without warning.
+The username filter is automatic. Reports are read by a person, and a person decides what happens to an
+account that breaks these terms: it may be renamed, suspended or removed, at once where other players
+need protecting.
 
 ## What we may do
 
 We may rename an account whose username breaks these terms, end an online game that is being
 abused, and suspend or delete an account that cheats, abuses the service or harasses others. We
-may change or stop any part of the service, and we may update these terms; the date at the top
-says when they last changed, and continuing to play online after a change means you accept it.
+choose the mildest of these that solves the problem. When we act against your account you can learn
+what we did, the reason and the rule it rests on, and have it looked at again: see "Ending your use".
+
+We may change the service to improve it, to keep it secure, to follow the law or because something it
+depends on has changed, and we may stop it. This never costs you anything. We may update these terms for
+the same reasons. If a change to the terms, or the end of the online service, affects you more than
+slightly, we say so in the app or on our website at least 30 days before, unless the law or an urgent
+security problem leaves no time. If you do not agree, you can delete your account at any time before
+or after the change. The date at the top says when the terms last changed.
 
 ## No warranty
 
@@ -86,21 +92,24 @@ their supervision.
 ## Ownership and your licence to use it
 
 Murlan Royale, including its name, art, music and code, belongs to its developer, except the
-third-party parts listed above. You may install and use it on your own devices for your own,
-non-commercial enjoyment. Copying, selling or modifying it is not allowed, except where the law or a
+third-party parts listed above. We give you a limited, non-transferable permission to install
+and use it, for your own non-commercial enjoyment, on devices you own or control, and as the store's
+family sharing allows. Copying, selling or modifying it is not allowed, except where the law or a
 third-party licence says otherwise.
 
 ## Ending your use
 
-You may stop at any time and delete your account. If we suspend or delete an account, you may ask us
-why, and ask us to look again, at the contact address.
+You may stop at any time and delete your account. If we rename, suspend or delete your account, write to
+the contact address: we tell you what we did and why, and a person looks at the decision again, free of
+charge. You keep the right to go to a court.
 
 ## Apps from the App Store and Google Play
 
 These terms are between you and the developer of Murlan Royale, not Apple or Google. Neither is
 responsible for the app, its support, or any claim about it, including product liability, legal
-compliance or intellectual property. Your use of a downloaded app also follows the store's own
-terms. For the iPhone app, Apple and its subsidiaries may enforce these terms against you as third
+compliance, consumer protection, privacy or intellectual property; the developer is. Your use of a
+downloaded app also follows the store's own terms, and any other terms that apply to you, such as those
+of your mobile data plan. For the iPhone app, Apple and its subsidiaries may enforce these terms against you as third
 party beneficiaries, and if the app fails to meet any warranty that applies, you may tell Apple,
 which may refund any price paid; Apple has no other warranty obligation. You confirm that you are
 not in a country under a United States embargo and are not on a United States list of restricted
