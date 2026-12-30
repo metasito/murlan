@@ -9,7 +9,7 @@ import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { SocketProvider } from "@/context/SocketContext";
 import { SettingsProvider } from "@/context/SettingsContext";
 import { NotificationProvider } from "@/context/NotificationContext";
-import { OrientationProvider } from "@/lib/device/orientation";
+import { OrientationProvider, TurnedInsets } from "@/lib/device/orientation";
 
 function AccountNotifications({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
@@ -29,6 +29,7 @@ export function AppProviders({ children, random }: { children: React.ReactNode; 
     <SettingsProvider>
       <QueryClientProvider client={queryClient}>
         <SafeAreaProvider>
+          <TurnedInsets>
           <ErrorBoundary>
             <GestureHandlerRootView style={{ flex: 1 }}>
               <OrientationProvider>
@@ -42,6 +43,7 @@ export function AppProviders({ children, random }: { children: React.ReactNode; 
               </OrientationProvider>
             </GestureHandlerRootView>
           </ErrorBoundary>
+          </TurnedInsets>
         </SafeAreaProvider>
       </QueryClientProvider>
     </SettingsProvider>

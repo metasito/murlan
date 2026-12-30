@@ -4,9 +4,8 @@
 // three nodes unless each is hidden behind the one label that names the cover.
 import { afterEach, beforeEach, describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, render } from '@testing-library/react-native';
 import { Platform } from 'react-native';
-import * as ScreenOrientation from 'expo-screen-orientation';
 
 import { RotateOverlay } from '@/components/table/rotateOverlay';
 import { DEFAULT_CARD_BACK, setCosmetics, TABLE_FELT_IDS } from '@/lib/cosmetics';
@@ -65,75 +64,14 @@ describe('the cover once the window has turned', () => {
   });
 });
 
-describe('what a browser player is told', () => {
+it('asks a desktop window to be made wider, and says so as one node', async () => {
   const os = Platform.OS;
-  const real = { window: globalThis.window, document: globalThis.document };
-  const navigatorOf = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
-  const requestFullscreen = jest.fn<() => Promise<void>>();
-  const browser = ({ touch, canLock }: { touch: boolean; canLock: boolean }) => {
-    Platform.OS = 'web';
-    Object.assign(globalThis, {
-      window: { matchMedia: () => ({ matches: touch, addEventListener: () => {}, removeEventListener: () => {} }), screen: { orientation: canLock ? { lock: () => {} } : {} } },
-      document: { fullscreenEnabled: canLock, fullscreenElement: null, documentElement: { requestFullscreen } },
-    });
-  };
-  const says = (view: Awaited<ReturnType<typeof render>>, key: keyof typeof locale) =>
-    view.queryAllByText(locale[key], { includeHiddenElements: true }).length > 0;
-
-  beforeEach(() => {
-    requestFullscreen.mockReset().mockResolvedValue(undefined);
-  });
-  afterEach(() => {
+  Platform.OS = 'web';
+  try {
+    const view = await render(<RotateOverlay up />);
+    expect(view.queryAllByText(locale['gameTable.widenTitle'], { includeHiddenElements: true })).toHaveLength(1);
+    expect(view.queryAllByLabelText(`${locale['gameTable.widenTitle']}. ${locale['gameTable.rotateBody']}`)).toHaveLength(1);
+  } finally {
     Platform.OS = os;
-    Object.assign(globalThis, real);
-    if (navigatorOf) Object.defineProperty(globalThis, 'navigator', navigatorOf);
-    jest.restoreAllMocks();
-  });
-
-  it('offers to turn the screen where the browser may', async () => {
-    browser({ touch: true, canLock: true });
-    const lock = jest.spyOn(ScreenOrientation, 'lockAsync').mockResolvedValue(undefined);
-    const view = await render(<RotateOverlay up />);
-    await fireEvent.press(view.getByTestId('turn-screen'));
-    expect(requestFullscreen).toHaveBeenCalled();
-    expect(lock).toHaveBeenCalledWith(ScreenOrientation.OrientationLock.LANDSCAPE);
-  });
-
-  it('falls back to the rotation lock hint when the browser refuses', async () => {
-    browser({ touch: true, canLock: true });
-    requestFullscreen.mockRejectedValue(new Error('refused'));
-    const view = await render(<RotateOverlay up />);
-    await fireEvent.press(view.getByTestId('turn-screen'));
-    expect(view.queryByTestId('turn-screen')).toBeNull();
-    expect(says(view, 'gameTable.rotateUnlockBody')).toBe(true);
-  });
-
-  it('names the rotation lock where no page can turn the screen', async () => {
-    browser({ touch: true, canLock: false });
-    const view = await render(<RotateOverlay up />);
-    expect(view.queryByTestId('turn-screen')).toBeNull();
-    expect(says(view, 'gameTable.rotateUnlockBody')).toBe(true);
-  });
-
-  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
-  it.each([
-    ['Safari in a tab', `${IPHONE} Version/18.5 Mobile/15E148 Safari/604.1`, false, true],
-    ['the page already on the Home Screen', `${IPHONE} Version/18.5 Mobile/15E148 Safari/604.1`, true, false],
-    ['Chrome on an iPhone', `${IPHONE} CriOS/138.0.7204.53 Mobile/15E148 Safari/604.1`, false, false],
-    ['Edge on an iPhone', `${IPHONE} Version/18.0 EdgiOS/138.0.3351.65 Mobile/15E148 Safari/604.1`, false, false],
-    ['a page inside another app', `${IPHONE} Mobile/15E148`, false, false],
-  ])('speaks of the Home Screen to %s only where it helps', async (_who, userAgent, standalone, told) => {
-    browser({ touch: true, canLock: false });
-    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent, standalone } });
-    const view = await render(<RotateOverlay up />);
-    expect(says(view, 'gameTable.addToHomeScreen')).toBe(told);
-    expect(view.queryAllByLabelText(locale['gameTable.addToHomeScreen'], { exact: false, includeHiddenElements: false })).toHaveLength(told ? 1 : 0);
-  });
-
-  it('asks a mouse for a wider window', async () => {
-    browser({ touch: false, canLock: true });
-    const view = await render(<RotateOverlay up />);
-    expect(view.queryByTestId('turn-screen')).toBeNull();
-    expect(says(view, 'gameTable.widenTitle')).toBe(true);
-  });
+  }
 });

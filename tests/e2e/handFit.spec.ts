@@ -251,7 +251,7 @@ test("every card is readable and reachable mid-exchange, on every phone", async 
   }
 });
 
-test("the table asks to be turned rather than fitting a hand, on every upright phone", async ({ page, baseURL }) => {
+test("the table asks to be widened rather than fitting a hand, in every upright window of a mouse", async ({ page, baseURL }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: LANDSCAPE[0].width, height: LANDSCAPE[0].height });
   await openSeededGame(page, baseURL!, 4, 13);

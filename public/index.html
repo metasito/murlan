@@ -32,6 +32,21 @@
         height: 100%;
         flex: 1;
       }
+      /* A phone or tablet held upright is drawn lying down (docs/adr/0035): the whole body, so dialogs with it.
+         lib/device/turned.ts asks the same question and answers pointers in the turned page's places. */
+      @media (pointer: coarse) and (orientation: portrait) {
+        body {
+          position: fixed;
+          top: 0;
+          left: 100vw;
+          width: 100vh;
+          width: 100dvh;
+          height: 100vw;
+          margin: 0;
+          transform: rotate(90deg);
+          transform-origin: 0 0;
+        }
+      }
       /* A dialog focuses its first key as it opens, and a browser rings that for a finger too. No weight, so
          every ring the app draws itself stands over it (lib/focus.ts sets the attribute). */
       :where(html:not([data-by-key]) :focus-visible) {
@@ -105,6 +120,15 @@
         }
         #first-paint img {
           top: calc(55.5 * var(--vh) - 463 * var(--u));
+        }
+      }
+      @media (pointer: coarse) and (orientation: portrait) {
+        #first-paint {
+          --u: min(calc(57 * var(--vh) / 2093), calc(76vw / 1363));
+        }
+        #first-paint img {
+          left: calc(50 * var(--vh) - 876 * var(--u));
+          top: calc(55.5vw - 463 * var(--u));
         }
       }
       noscript {
