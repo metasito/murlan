@@ -217,6 +217,15 @@ describe('the account controls', () => {
     await view.unmount();
   });
 
+  it('offer no change of password to an account that has none', async () => {
+    user = { id: 'u1', username: 'Ana', hasPassword: false };
+    const view = await show([]);
+    await openAccount(view);
+    expect(view.getByLabelText(t('settings.exportData'))).toBeTruthy();
+    expect(view.queryByLabelText(t('profile.changePasswordAction'))).toBeNull();
+    await view.unmount();
+  });
+
   it('state the new password rule, and put a refusal of it in its place', async () => {
     const refusal = { code: 'PASSWORD_TOO_SHORT', message: '', params: { min: PASSWORD_MIN } };
     route('POST', '/api/auth/change-password', { status: 400, body: { ...refusal, fields: { newPassword: refusal } } });

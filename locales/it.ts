@@ -144,6 +144,14 @@ export const it: Record<keyof typeof en, string> = {
   "auth.checkEmailVerifyNow": "Inserisci il codice ora",
   "auth.forgotPassword": "Password dimenticata?",
   "auth.passwordResetNotice": "Password reimpostata. Accedi con la nuova password.",
+  "auth.appleNameTitle": "Scegli il nome utente",
+  "auth.appleNameBody": "È il nome che vedranno gli altri giocatori.",
+  "auth.appleLinkTitle": "Hai già un account",
+  "auth.appleLinkBody": "Un account usa già questa email. Inserisci la sua password una volta sola: poi potrai accedere con Apple.",
+  "auth.missingUsername": "Inserisci un nome utente",
+  "auth.missingPassword": "Inserisci la password",
+  "auth.appleExpired": "È passato troppo tempo. Continua di nuovo con Apple.",
+  "auth.appleFailed": "L'accesso con Apple non è riuscito. Riprova o usa il nome utente.",
 
   // -------------------------------------------------------- verifyEmail.*
   "verifyEmail.title": "Verifica email",

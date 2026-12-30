@@ -162,6 +162,14 @@ export const sq: Record<keyof typeof en, string> = {
   "auth.checkEmailVerifyNow": "Shkruaj kodin tani",
   "auth.forgotPassword": "Harrove fjalëkalimin?",
   "auth.passwordResetNotice": "Fjalëkalimi u rivendos. Hyr me fjalëkalimin e ri.",
+  "auth.appleNameTitle": "Zgjidh emrin e përdoruesit",
+  "auth.appleNameBody": "Është emri që do të shohin lojtarët e tjerë.",
+  "auth.appleLinkTitle": "Ke tashmë një llogari",
+  "auth.appleLinkBody": "Një llogari e përdor tashmë këtë email. Shkruaj fjalëkalimin e saj vetëm një herë: më pas mund të hysh me Apple.",
+  "auth.missingUsername": "Shkruaj një emër përdoruesi",
+  "auth.missingPassword": "Shkruaj fjalëkalimin",
+  "auth.appleExpired": "Kaloi shumë kohë. Vazhdo përsëri me Apple.",
+  "auth.appleFailed": "Hyrja me Apple nuk funksionoi. Provo përsëri ose përdor emrin e përdoruesit.",
 
   // -------------------------------------------------------- verifyEmail.*
   "verifyEmail.title": "Verifiko email-in",

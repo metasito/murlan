@@ -151,6 +151,14 @@ export const en = {
   "auth.checkEmailVerifyNow": "Enter code now",
   "auth.forgotPassword": "Forgot password?",
   "auth.passwordResetNotice": "Password reset. Sign in with your new password.",
+  "auth.appleNameTitle": "Choose your username",
+  "auth.appleNameBody": "It's the name other players will see.",
+  "auth.appleLinkTitle": "You already have an account",
+  "auth.appleLinkBody": "An account already uses this email. Enter its password once, and from then on you can sign in with Apple.",
+  "auth.missingUsername": "Enter a username",
+  "auth.missingPassword": "Enter your password",
+  "auth.appleExpired": "Too much time has passed. Continue with Apple again.",
+  "auth.appleFailed": "Signing in with Apple didn't work. Try again, or use your username.",
 
   // -------------------------------------------------------- verifyEmail.*
   "verifyEmail.title": "Verify email",

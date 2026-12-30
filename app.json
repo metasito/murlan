@@ -16,6 +16,7 @@
       "requireFullScreen": true,
       "bundleIdentifier": "com.metasito.murlan",
       "appleTeamId": "G8M8Q6XC82",
+      "usesAppleSignIn": true,
       "associatedDomains": ["applinks:game.murlanroyale.com"],
       "entitlements": {
         "com.apple.developer.declared-age-range": true
@@ -107,6 +108,7 @@
         }
       ],
       "expo-localization",
+      "expo-apple-authentication",
       [
         "expo-build-properties",
         {

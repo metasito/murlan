@@ -123,6 +123,14 @@ export const LoginSchema = z.object({
   password: text().min(1).max(PASSWORD_MAX),
 });
 
+export const AppleSignInSchema = z.object({
+  identityToken: text().min(1).max(4096),
+  authorizationCode: text().min(1).max(1024).optional(),
+  username: RegisterSchema.shape.username.optional(),
+  password: LoginSchema.shape.password.optional(),
+  locale: RegisterSchema.shape.locale,
+});
+
 // currentPassword is bounded but not shape-validated, like LoginSchema's
 // password above — a wrong current password is refused by the check
 // against the stored hash, not by this schema. newPassword takes RegisterSchema's own rule.
