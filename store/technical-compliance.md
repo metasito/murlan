@@ -38,6 +38,7 @@ Each point with its proof, read on 2026-12-29 at `2d4ae6647` and on a Release si
 | Published contact | OK | the site's `support/` page |
 | "Timely responses" to reports | OK, once mail is configured | A report emails every administrator with a verified address (`server/http/reportMail.ts`), who suspends or renames the account from `/admin` (`server/http/routes/admin.ts`) |
 | Minimum age 13 for an account | OK | Stated and accepted at sign-up: `locales/en.ts:285`, `components/screens/AuthScreen.tsx:38`. Not verified, and not claimed to be |
+| Age signal where the law requires it (Texas, California, Brazil) | OK in code, **to try on a device** | `lib/device/ageSignal.ts`; what it leaves for later is in [ADR-0037](../docs/adr/0037-the-stores-age-signal-closes-online-play-under-13.md). The App ID needs the Declared Age Range capability before the first store build |
 | No gambling, purchases or ads | OK | [`STORE-LISTING.md`](STORE-LISTING.md) §2.4 |
 
 ## The build a player gets

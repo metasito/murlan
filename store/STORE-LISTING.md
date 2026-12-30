@@ -72,7 +72,7 @@ on 2026-12-29. Expected result: 4+, or 13+ if the ladder counts as a frequent co
 | Question | Answer | Basis |
 |---|---|---|
 | Parental controls | No | No such feature |
-| Age assurance | No | Sign-up asks the player to confirm they are 13 or older (`locales/en.ts` `legal.agreeOnRegister`); nothing verifies it, which is not a mechanism that confirms an age |
+| Age assurance | Yes | Apple's definition names its Declared Age Range API. Where the law requires it, the app asks Apple or Google for the age band and closes accounts and online play to a player under 13 ([ADR-0037](../docs/adr/0037-the-stores-age-signal-closes-online-play-under-13.md)). Elsewhere sign-up asks the player to confirm they are 13 or older (`locales/en.ts` `legal.agreeOnRegister`) |
 | Unrestricted web access | No | The app opens no in-app browser; links go to the system |
 | User-generated content | Yes (see note) | The username is the only content a player writes that others see; it is filtered, and players can report and block one another. Otherwise fixed emoji and ready-made phrases only; no free text, images or uploads |
 | Social media | No | No feed, no likes, comments or shares |
@@ -213,6 +213,8 @@ Reasoning for the contentious items:
   app and has ids, email and network addresses removed before it is written, so it is not a label item.
 - **Crash data is linked.** `PRIVACY.md` says reports are tied to the signed-in account, so the
   "linked to identity" box is ticked even though it is a diagnostic.
+- **The age band is not collected.** Apple defines collecting as sending data off the device. The band Apple
+  gives (ADR-0037) is read in memory on the device and never sent, so it is no label item.
 - **Optional data.** Everything above exists only if the user creates an account (the push token
   only if they also enable notifications), apart from the update check. A player who has no account sends only the update check; a signed-in one still sends crash reports while playing offline.
 - Third parties (Resend for email, Expo for app updates and for push, which hands each notification to Apple's push
@@ -284,6 +286,9 @@ Not collected: Location, Financial info, Health and fitness, Messages (no chat; 
 and ready-made phrases are transient table events), Photos and videos, Audio, Files and docs, Calendar, Web
 browsing. Name, Address, Phone number, Race, Political or religious beliefs, Sexual orientation
 and Other personal info are not collected; the username is a handle, declared as User IDs.
+
+**Age band.** Play Age Signals' answer is used on the device and never sent, so it is not "Collected"; Google
+states its library collects nothing. Its terms allow the band for age-appropriate experiences only.
 
 **Passwords.** Google has no credentials category. The password is stored only as a salted hash
 and never read back; no separate declaration.
