@@ -33,13 +33,13 @@ npm run store:site -- <folder>   writes the public site into its own repository
 | 1 | Publish the site at <https://murlanroyale.com/>, the address in `metadata/*/` | Agent | § The public site | #2404 | Done |
 | 2 | Read the terms with a lawyer, or accept them, and remove the draft notice from them and both translations. Then generate and push the site again: `store:check` does not see that the published terms still show it | Owner, then agent | `legal/TERMS.md`, `website/*/terms.md` | #44 | Open |
 | 3 | Read-through by native speakers | Owner | § Sentences to read again | #44 | Open |
-| 4 | Choose the host, put the server on a domain of yours, HTTPS only. A rehearsal machine serves `game.murlanroyale.com` | Owner | `docs/operations/HOSTING.md` § Addresses | #1107 | Production machine open |
-| 5 | Turn on mail | Owner | `docs/operations/DEPLOY-RUNBOOK.md` | #875 | Open |
-| 6 | Confirm the administrator account's email, so that reports reach it, and decide who else reads them | Owner | `/admin` on the server | #44 | After 5 |
+| 4 | Choose the host, put the server on a domain of yours, HTTPS only. A rehearsal machine serves `game.murlanroyale.com` | Owner | `docs/operations/HOSTING.md` § Addresses | #1107 | Done |
+| 5 | Turn on mail | Owner | `docs/operations/DEPLOY-RUNBOOK.md` | #875 | Done |
+| 6 | Confirm the administrator account's email, so that reports reach it, and decide who else reads them | Owner | `/admin` on the server | #44 | Open |
 | 7 | Accept Apple's agreement and declare the EU trader status | Owner | [§1](app-store-connect.md) | #44 | Open |
-| 8 | Create the app record, and copy its Apple ID into `ascAppId`. `eas submit` reads your Apple account from `EXPO_APPLE_ID` in your terminal | Owner | [§2](app-store-connect.md), `eas.json` | #27 | Open |
+| 8 | Create the app record, and copy its Apple ID into `ascAppId`. `eas submit` reads your Apple account from `EXPO_APPLE_ID` in your terminal | Owner | [§2](app-store-connect.md), `eas.json` | #27 | Done |
 | 9 | Set `EXPO_PUBLIC_DOMAIN` in the EAS `preview` and `production` environments. Builds have it from `eas.json`; app updates read it only there | Owner | expo.dev | #1107 | Before the first update |
-| 10 | `npm run store:check -- --live` says the kit is complete | Agent | | #2400 | After 1, 2 and 8 |
+| 10 | `npm run store:check -- --live` says the kit is complete | Agent | | #2400 | After 1 and 2 |
 | 11 | Build: `eas build --platform ios --profile production`. It uses paid build credit. First, at developer.apple.com, Identifiers, the App ID: enable Declared Age Range, or signing fails | Owner | `eas.json` | #27 | After 4 and 8 |
 | 12 | Upload: `eas submit --platform ios --profile production` | Owner | `eas.json` | #27 | After 11 |
 | 13 | TestFlight on a real iPhone and on a real iPad, which [ADR-0034](../docs/adr/0034-the-ios-app-runs-natively-on-ipad.md) still owes: the review notes step by step, one online match with a second person, sound, rotation, no network, account deletion, and each [sandbox age](https://developer.apple.com/documentation/storekit/testing-age-assurance-in-sandbox) | Owner | `metadata/review_information/notes.txt` | #44 | After 12. Up to 100 people of your own App Store Connect team test at once. Anyone else is an external tester: the first build then goes through Apple's beta review, which asks for a beta description and a feedback email |

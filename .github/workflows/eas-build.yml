@@ -1,7 +1,7 @@
 name: EAS Build (manual)
 
 # Builds consume paid EAS credits, and the `submit` credentials in eas.json
-# are still placeholders (see eas.json: ascAppId/serviceAccountKeyPath).
+# are not complete (serviceAccountKeyPath names a file not in the repo).
 # This workflow only ever builds, never submits, and only ever runs when a
 # human explicitly triggers it — never on push or pull_request.
 on:

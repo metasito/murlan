@@ -339,7 +339,6 @@ Apple asks about Guideline 1.2, the note under section 2.2 names where each safe
 - Play's target-audience answer: 13-15, 16-17 and 18+, nothing under 13 (accounts start at 13, and
   choosing a younger bracket brings Play's Families policy). The content rating stays suitable for
   all ages.
-- Mail in production (#875), so a player can confirm an address and reset a password.
 - FCM credentials for the Android build, without which no push reaches an Android phone.
 - A contact phone number for App Review and Play. The email is support@murlanroyale.com.
 - Demo account credentials for App Review (section 5), created on the production server before
@@ -359,7 +358,7 @@ Apple asks about Guideline 1.2, the note under section 2.2 names where each safe
   the online table's settings.
 - The Apple App Privacy "Device ID" classification of the Expo push token is a judgement, explained
   in section 3.
-- HTTPS-only is assumed of the production machine, which is not set up yet (#1107).
+- HTTPS-only is assumed of the production machine; the code does not show it.
 - Whether a Swiss developer offering the service in the EU must appoint an EU representative
   (GDPR Article 27) is not settled here; ask the lawyer who reads the texts.
 - The claim that push permission is requested only from Friends and Settings is read from the call sites
