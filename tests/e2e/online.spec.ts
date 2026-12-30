@@ -270,5 +270,5 @@ test("online — a link to a room that is gone says why it cannot be joined", as
   await openApp(page, baseURL!);
   await registerNewAccount(page, uniqueUsername("e2edead"));
   await page.goto(`${baseURL}/join/QQQQQQ`);
-  await expect(page.getByText(it["server.ROOM_NOT_FOUND"])).toBeVisible();
+  await expect(page.getByRole("alert", { name: it["server.ROOM_NOT_FOUND"] })).toBeVisible();
 });
