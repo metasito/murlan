@@ -172,7 +172,7 @@ export default function HomeScreen() {
   // The table's first and last moves change it while home stands behind them: a whole screen nobody sees, drawn in their frame.
   const [hasSavedGame, setHasSavedGame] = useState(savedNow);
   if (homeFocused && hasSavedGame !== savedNow) setHasSavedGame(savedNow);
-  const brand = useNamePlace(homeFocused, brandPlace(layout, width, insets));
+  const brand = useNamePlace(homeFocused, brandPlace(layout, insets));
   useEffect(() => {
     let cancelled = false;
     const read = homeFocused && user ? holdsLiveTable() : Promise.resolve(false);
@@ -427,7 +427,7 @@ export default function HomeScreen() {
     <HomeOfflineNotice title={lost} layout={layout} refused={refused} />
   ) : menu.offersOwnRoom ? (
     <View style={[styles.wordKeys, { marginTop: layout.words.under }]}>
-      {(!layout.landscape || layout.k > OWN_ROOM_FROM) && <WordKey testID="home-own-room" k={layout.k} text={t("home.ownRoom")} onPress={go.friends} />}
+      {layout.k > OWN_ROOM_FROM &&<WordKey testID="home-own-room" k={layout.k} text={t("home.ownRoom")} onPress={go.friends} />}
       <WordKey testID="home-not-now" k={layout.k} text={t("home.inviteNotNow")} label={`${t("home.inviteNotNow")}. ${t("friends.dismissInviteA11yLabel", { username: invite?.from ?? "" })}`} onPress={() => invite && dismissInvite(invite.roomCode)} />
     </View>
   ) : menu.offersNewMatch ? (

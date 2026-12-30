@@ -1,9 +1,11 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Platform, View, StyleSheet, useWindowDimensions, type LayoutChangeEvent, type ViewStyle } from "react-native";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { useIsFocused, type NativeStackNavigationProp } from "expo-router";
 import { NavigationContext, type ParamListBase } from "expo-router/react-navigation";
+import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import nativeOrientation from "@/modules/murlan-orientation";
+import { useTurned } from "@/lib/device/turned";
 import { useOrientationRows } from "@/lib/diagnostics";
 import { leaveHidden, rememberFocus } from "@/lib/focus";
 import { Colors } from "@/lib/theme";
@@ -15,51 +17,7 @@ const lockLandscape = () => {
   nativeOrientation?.holdLandscape().catch(() => {});
 };
 
-/**
- * What stands between a player holding the table upright and a landscape one: nothing, the system
- * is already turning it (`wait`); one tap, which a browser demands before it lets a page turn the
- * screen (`turn`); their own hands, in a browser that never does (`unlock`); or a window to widen.
- */
-export type LandscapeHelp = "wait" | "turn" | "unlock" | "widen";
-
-export function landscapeHelp(): LandscapeHelp {
-  // An iPad's window can be resized upright, and holding landscape does not widen it (ADR-0034).
-  if (Platform.OS === "ios" && Platform.isPad) return "widen";
-  if (Platform.OS !== "web") return "wait";
-  if (!window.matchMedia("(pointer: coarse)").matches) return "widen";
-  return document.fullscreenEnabled && "lock" in (window.screen.orientation ?? {}) ? "turn" : "unlock";
-}
-
-/** Safari itself and no browser or in-app page built on it, whose agents put a name of their own around this. */
-const IPHONE_SAFARI = /\(iPhone;.* Version\/\S+ Mobile\/\S+ Safari\/\S+$/;
-
-/** Whether a player loses the browser's bars only by adding the page to the Home Screen, and has not yet. */
-export function gainsFromHomeScreen(): boolean {
-  return Platform.OS === "web" && IPHONE_SAFARI.test(navigator.userAgent) && !(navigator as { standalone?: boolean }).standalone;
-}
-
-let tookFullscreen = false;
-
-const leaveFullscreen = () => {
-  if (!tookFullscreen) return;
-  tookFullscreen = false;
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-};
-
-/** Turns the screen from a tap on web, where only a fullscreen page may; false where the browser refused. */
-export async function turnToLandscape(): Promise<boolean> {
-  try {
-    await document.documentElement.requestFullscreen({ navigationUI: "hide" });
-    tookFullscreen = true;
-    await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
-    return true;
-  } catch {
-    leaveFullscreen();
-    return false;
-  }
-}
-
-/** The phone app is landscape on every screen. A browser is held only by the table, which is let to by a tap. */
+/** The app is landscape on every screen, and an upright browser window is turned by public/index.html (ADR-0037). */
 export function useLandscapeApp(): void {
   useEffect(() => {
     if (Platform.OS !== "web") lockLandscape();
@@ -67,7 +25,7 @@ export function useLandscapeApp(): void {
 }
 
 /**
- * Keeps the table in landscape while mounted; in a browser it lets go on unmount. Read from the navigator
+ * Keeps the app's table in landscape while mounted. Read from the navigator
  * above it, if any; a rejected lock or release is swallowed, since fast game -> menu -> game
  * navigation makes them cancel each other and an unhandled rejection is fatal on device.
  */
@@ -75,14 +33,6 @@ export function useLandscapeLock(): void {
   const navigation = useContext(NavigationContext) as NativeStackNavigationProp<ParamListBase> | undefined;
   const { width, height } = useOrientedWindow();
   useOrientationRows(width, height);
-  useEffect(
-    () => () => {
-      if (Platform.OS !== "web") return;
-      ScreenOrientation.unlockAsync().catch(() => {});
-      leaveFullscreen();
-    },
-    []
-  );
   // A portrait-only lock from UIKit can land after ours with no rotation to report
   // it, so an upright window keeps re-asking until it turns (#1378).
   const upright = width < height;
@@ -112,6 +62,9 @@ const portraitOf = (o: ScreenOrientation.Orientation) =>
       : null;
 
 /**
+ * Whether the table is to be covered: an upright window of an app not yet turned. A browser is
+ * never upright (ADR-0037).
+ *
  * Portrait only while the measured window is portrait and, on iOS, UIKit has
  * not reported landscape. Either source can go stale (#1378): the measurement
  * behind a presented modal, and expo-screen-orientation's report, which is
@@ -139,6 +92,24 @@ export function usePortraitInterface(): boolean {
 
 type WindowSize = { width: number; height: number };
 
+/** The window, its sides changed over while a browser's page is drawn turned. */
+function useTurnedDimensions(): WindowSize {
+  const { width, height } = useWindowDimensions();
+  const turned = useTurned();
+  return useMemo(() => (turned ? { width: height, height: width } : { width, height }), [turned, width, height]);
+}
+
+/** The safe area of a turned page: its left edge lies along the screen's top, and so on round. */
+export function TurnedInsets({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const turned = useTurned();
+  const seen = useMemo(
+    () => (turned ? { left: insets.top, top: insets.right, right: insets.bottom, bottom: insets.left } : insets),
+    [turned, insets]
+  );
+  return <SafeAreaInsetsContext.Provider value={seen}>{children}</SafeAreaInsetsContext.Provider>;
+}
+
 /**
  * `null` until a provider is mounted above — a component under test in
  * isolation, most often — falls back to the window instead.
@@ -160,7 +131,7 @@ const OrientationContext = createContext<WindowSize | null>(null);
  * layout pass regardless of what the bridge handed over.
  */
 export function OrientationProvider({ children, testID = "orientation-root" }: { children: ReactNode; testID?: string }) {
-  const fallback = useWindowDimensions();
+  const fallback = useTurnedDimensions();
   const enclosing = useContext(OrientationContext);
   const [measured, setMeasured] = useState<WindowSize | null>(null);
 
@@ -184,14 +155,13 @@ const styles = StyleSheet.create({ fill: { flex: 1 }, zoomed: { flex: 1, pointer
 
 /** The window a menu is designed for at most: past it on both sides, a browser draws the menu larger rather than emptier. Web only: a tablet app is held as near as a phone. */
 const MENU_WINDOW: WindowSize = { width: 1152, height: 720 };
-/** The same for a page of one slab, whose words fill a phone: from here on it grows with the window, as a room does. Lying down, and turned for upright. */
+/** The same for a page of one slab, whose words fill a phone: from here on it grows with the window, as a room does. */
 const PAGE_WINDOW: WindowSize = { width: 844, height: 560 };
 const MAX_ZOOM = 2;
 
 export function windowZoom({ width, height }: WindowSize, page = false): number {
   if (Platform.OS !== "web") return 1;
-  const { width: long, height: short } = PAGE_WINDOW;
-  const drawn = !page ? MENU_WINDOW : width > height ? PAGE_WINDOW : { width: short, height: long };
+  const drawn = page ? PAGE_WINDOW : MENU_WINDOW;
   return Math.min(MAX_ZOOM, Math.max(1, Math.min(width / drawn.width, height / drawn.height)));
 }
 
@@ -264,7 +234,7 @@ export function useOrientedWindow(): WindowSize {
   const ctx = useContext(OrientationContext);
   // Called unconditionally, so this hook's own order never depends on
   // whether a provider happens to be mounted above it.
-  const fallback = useWindowDimensions();
+  const fallback = useTurnedDimensions();
   return ctx ?? fallback;
 }
 

@@ -12,6 +12,7 @@ import { beginOpening } from "@/components/openingStage";
 import { isTableRoute } from "@/components/tableFrame";
 import { SCREENS, STILL_SCREENS, useLandscapeApp, zoomedScreen } from "@/lib/device/orientation";
 import { followAgeSignal } from "@/lib/device/ageSignal";
+import { installTurnedCoordinates } from "@/lib/device/turned";
 import { followInviteTaps } from "@/lib/device/inviteTaps";
 import { initLocale } from "@/lib/i18n";
 import { useFonts } from "expo-font";
@@ -29,6 +30,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import "@/lib/e2eConfig";
 
 SplashScreen.preventAutoHideAsync();
+installTurnedCoordinates();
 
 /**
  * Which loop belongs to a screen. Both are the same composition, so a

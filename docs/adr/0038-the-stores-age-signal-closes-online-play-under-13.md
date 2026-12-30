@@ -1,4 +1,4 @@
-# 0037. The stores' age signal closes online play to a player under 13
+# 0038. The stores' age signal closes online play to a player under 13
 
 **Status:** Accepted
 **Date:** 2026-12-30

@@ -11,20 +11,17 @@ export const FINISHED: Quad = [-216, -345, 2093, 1363];
 export const WORD: Quad = [124, 92, 1752, 926];
 
 /** How much of the window the finished logo may take, and how far down the word's middle stands: the hat needs room over it. */
-const LYING = { ofWidth: 0.57, ofHeight: 0.76, y: 0.555 };
-const UPRIGHT = { ofWidth: 0.82, ofHeight: 0.6, y: 0.48 };
+const ROOM = { ofWidth: 0.57, ofHeight: 0.76, y: 0.555 };
 
 /** Points to one unit of the logo, and the finished logo's middle: the word stands in the middle of the window, the hat to its left. */
 export function openingPlace({ width, height }: { width: number; height: number }) {
-  const { ofWidth, ofHeight, y } = width > height ? LYING : UPRIGHT;
   const [fx, fy, fw, fh] = FINISHED;
-  const u = Math.min((width * ofWidth) / fw, (height * ofHeight) / fh);
-  return { u, cx: width / 2 + (fx + fw / 2 - WORD[0] - WORD[2] / 2) * u, cy: height * y + (fy + fh / 2 - WORD[1] - WORD[3] / 2) * u };
+  const u = Math.min((width * ROOM.ofWidth) / fw, (height * ROOM.ofHeight) / fh);
+  return { u, cx: width / 2 + (fx + fw / 2 - WORD[0] - WORD[2] / 2) * u, cy: height * ROOM.y + (fy + fh / 2 - WORD[1] - WORD[3] / 2) * u };
 }
 
 export function wordBox(window: { width: number; height: number }) {
-  const { y } = window.width > window.height ? LYING : UPRIGHT;
   const { u } = openingPlace(window);
   const [, , w, h] = WORD;
-  return { left: (window.width - w * u) / 2, top: window.height * y - (h * u) / 2, width: w * u, height: h * u };
+  return { left: (window.width - w * u) / 2, top: window.height * ROOM.y - (h * u) / 2, width: w * u, height: h * u };
 }

@@ -72,7 +72,7 @@ on 2026-12-29. Expected result: 4+, or 13+ if the ladder counts as a frequent co
 | Question | Answer | Basis |
 |---|---|---|
 | Parental controls | No | No such feature |
-| Age assurance | Yes | Apple's definition names its Declared Age Range API. Where the law requires it, the app asks Apple or Google for the age band and closes accounts and online play to a player under 13 ([ADR-0037](../docs/adr/0037-the-stores-age-signal-closes-online-play-under-13.md)). Elsewhere sign-up asks the player to confirm they are 13 or older (`locales/en.ts` `legal.agreeOnRegister`) |
+| Age assurance | Yes | Apple's definition names its Declared Age Range API. Where the law requires it, the app asks Apple or Google for the age band and closes accounts and online play to a player under 13 ([ADR-0038](../docs/adr/0038-the-stores-age-signal-closes-online-play-under-13.md)). Elsewhere sign-up asks the player to confirm they are 13 or older (`locales/en.ts` `legal.agreeOnRegister`) |
 | Unrestricted web access | No | The app opens no in-app browser; links go to the system |
 | User-generated content | Yes (see note) | The username is the only content a player writes that others see; it is filtered, and players can report and block one another. Otherwise fixed emoji and ready-made phrases only; no free text, images or uploads |
 | Social media | No | No feed, no likes, comments or shares |
@@ -214,7 +214,7 @@ Reasoning for the contentious items:
 - **Crash data is linked.** `PRIVACY.md` says reports are tied to the signed-in account, so the
   "linked to identity" box is ticked even though it is a diagnostic.
 - **The age band is not collected.** Apple defines collecting as sending data off the device. The band Apple
-  gives (ADR-0037) is read in memory on the device and never sent, so it is no label item.
+  gives (ADR-0038) is read in memory on the device and never sent, so it is no label item.
 - **Optional data.** Everything above exists only if the user creates an account (the push token
   only if they also enable notifications), apart from the update check. A player who has no account sends only the update check; a signed-in one still sends crash reports while playing offline.
 - Third parties (Resend for email, Expo for app updates and for push, which hands each notification to Apple's push

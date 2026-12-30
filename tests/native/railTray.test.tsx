@@ -3,10 +3,11 @@
 // the people the sheet offers to report or block.
 import { afterEach, beforeEach, describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
-import { AccessibilityInfo, BackHandler, Platform } from 'react-native';
+import { AccessibilityInfo, BackHandler, Platform, Text } from 'react-native';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import type { Card, GameState, Player } from '@/lib/game/gameEngine';
 import { PlayerMenu } from '@/components/PlayerMenu';
+import { useBanner } from '@/context/NotificationContext';
 import { queryClient } from '@/lib/query-client';
 import { clearReactions } from '@/lib/reactions';
 import { en as locale } from '@/locales/en';
@@ -248,8 +249,8 @@ describe('the people the settings sheet offers', () => {
     const state = wire(four, 0);
     await view.socket().deliver('game:state', { ...state, players: state.players.map((p, i) => ({ ...p, vacated: i === vacated })) }, () => {});
   };
-  const seated = async (players = [ALICE, CARL_SAT, DORA]) => {
-    await mount();
+  const seated = async (players = [ALICE, CARL_SAT, DORA], beside: React.ReactNode = null) => {
+    await mount(beside);
     await view.socket().deliver('room:state', room({ status: 'in_progress', players }));
     await dealt(null);
     await pressMenuKnob();
@@ -339,5 +340,17 @@ describe('the people the settings sheet offers', () => {
     expect(details().props.value).toBe('half a sentence');
     await fireEvent.press(screen.getByTestId('modal-backdrop', hidden));
     await waitFor(() => expect(send()).toBeNull());
+  });
+
+  it('are thanked for a report sent once the match has stopped, on the page that is left', async () => {
+    const Banner = () => <Text testID="banner">{useBanner().notification?.title}</Text>;
+    route('POST', '/api/player-reports/carl', () => ({ body: { ok: true } }));
+    await seated(undefined, <Banner />);
+    await openReport();
+    await view.socket().deliver('game:player_left', CARL_SAT);
+    await fireEvent.press(send()!);
+    await waitFor(() => expect(send()).toBeNull());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(screen.getByTestId('banner', hidden)).toHaveTextContent(locale['playerMenu.reportedTitle']);
   });
 });

@@ -392,7 +392,7 @@ app. `/admin` lists each report with Suspend or Restore, and Reset name; its "Su
 accounts" panel restores one whose report is gone.
 
 `/privacy` and `/terms` serve `legal/PRIVACY.md` and `legal/TERMS.md`, read once at boot from the
-`docs/` folder beside `server_dist/` (`server/http/legalPages.ts`). A deploy ships `docs/` with
+`legal/` folder beside `server_dist/` (`server/http/legalPages.ts`). A deploy ships `legal/` with
 the bundle, or the server refuses to start.
 
 ## The service worker

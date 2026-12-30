@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -28,8 +28,10 @@ export function MatchStopped({ seats, gone, sentence, onHome }: { seats: readonl
   const { width, height } = useOrientedWindow();
   const insets = useSafeAreaInsets();
   const reduceMotion = usePrefersReducedMotion();
-  // Who went and what became of their seat is what this page says.
-  const { notice, take } = useTableNotice(true);
+  // Who went and what became of their seat is what this page says. Any other news, such as a report that was sent, is the banner's.
+  const [taking, setTaking] = useState(true);
+  const { notice, take } = useTableNotice(taking);
+  if (notice && notice.type !== "game_info") setTaking(false);
   useEffect(() => {
     if (notice?.type === "game_info") take(notice);
   }, [notice, take]);
