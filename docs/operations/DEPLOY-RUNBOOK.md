@@ -546,8 +546,8 @@ so take one before a destructive migration: `npm run db:backup`, and `npm run db
 read from the timestamp already in each dump's filename. It never deletes the most recent
 dump regardless of age — a lapsed schedule must not leave zero backups behind.
 
-A restore brings back every account deleted since that dump was taken: re-run those deletions
-before the restored database serves anyone.
+A plain `npm run db:backup` dump, restored, brings back every account deleted since it was taken: re-run
+those deletions, listed in the old database's `account_deletions`, before the restored one serves anyone.
 
 ## Store build numbers
 

@@ -200,7 +200,8 @@ and from any report another player made about you, which keeps the username it w
 until its 90 days are up. Server logs are the exception, to the limited extent described
 above. So are our database backups: a deleted account stays in the backups taken before it
 was deleted until each is deleted, 14 days after it was made; the newest backup is always kept,
-however old.
+however old. So that restoring one does not bring your account back, we keep its number and the time
+of deletion for 30 days.
 
 One thing is anonymised rather than deleted. A replay belongs to everyone who played that hand,
 so deleting yours would take the other players' copy with it. Instead your account id and your
@@ -281,6 +282,7 @@ it.
 | Rate-limit counts | Each is kept twice, against your IP address, email address, username, account or a pair of these: in the store our servers share, until its window ends, 24 hours at most, under a keyed hash of that value and never the value itself; and in that server's own memory, for up to twice its window, 48 hours at most, under the value itself |
 | Email confirmation and password-reset codes | Until they expire, minutes after being sent |
 | Database backups | 14 days after each is made, except that the newest is always kept; deleted accounts included until then |
+| Number of a deleted account, and when it was deleted | 30 days after the deletion |
 | Push token | Until you sign out, register a sixth device (we keep your five most recent), give the device to someone who signs in on it, delete your account, or a later notification finds the device gone |
 | Browser push subscription | Until you sign out, subscribe a sixth browser (we keep your five most recent), sign in as someone else on that browser, delete your account, or a later notification finds the subscription gone |
 | Session cookie | 30 days, or until you sign out or delete your account. Changing your password ends your other sessions; resetting it ends all of them |

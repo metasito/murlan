@@ -83,6 +83,23 @@ test("replay covers deletions after the dump, deduped; no dump time replays all"
   );
 });
 
+test("deletions are read from a dump's own table only, never from text a player stored", () => {
+  const read = ops.copiedTombstones();
+  const script = [
+    "SET x = 1;",
+    "COPY public.push_tokens (token, user_id) FROM stdin;",
+    "COPY public.account_deletions (user_id, deleted_at) FROM stdin;",
+    `${B}\t2026-12-02 00:00:00`,
+    "\\.",
+    "COPY public.account_deletions (user_id, deleted_at) FROM stdin;",
+    `${A}\t2026-12-01 10:00:00.123456`,
+    "\\.",
+    "",
+  ];
+  script.forEach(read.line);
+  assert.deepEqual(ops.parseTombstones(read.ledger()), { entries: [{ userId: A, deletedAt: "2026-12-01T10:00:00.123Z" }], errors: [] });
+});
+
 test("replay SQL deletes sessions before the user, and refuses a non-uuid", () => {
   const sql = ops.tombstoneSql(A);
   const sessionAt = sql.findIndex((s: string) => s.includes("DELETE FROM session"));

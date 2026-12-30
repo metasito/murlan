@@ -74,7 +74,7 @@ password hashes, emails and live sessions.
   each kind. Plain `npm run db:backup` remains the pre-deploy dump of
   `docs/operations/DEPLOY-RUNBOOK.md`.
 - Verify: `npm run db:restore:verify -- --dump <file> --scratch-url
-  <url> --tombstones <ledger> [--dry-run]` — `--tombstones` and the
+  <url> --tombstones <ledger> [--newest-dump <file>] [--dry-run]` — `--tombstones` and the
   manifest are both required, dry run included (an empty ledger file is
   how "no deletions" is said). Checksum and manifest HMAC, a full
   decrypt-to-discard pass so the GCM tag verifies before any byte
@@ -87,14 +87,16 @@ password hashes, emails and live sessions.
   the error log. Timed, so a drill produces RTO evidence. Schedule it
   against the newest dump; drill quarterly and once before launch.
 - Deletion tombstones: a restore resurrects every account deleted after
-  the dump. The ledger is append-only JSONL **outside the database** —
-  `{"userId":"<uuid>","deletedAt":"<ISO with zone>"}` per deletion,
-  written by the deletion path (wiring that write is a server change,
-  not in this harness) and shipped with the backups. Replay applies
-  deletions at or after the dump's taken-at, in FK order mirroring
-  `server/http/deleteAccount.ts`, including `round_replays`. Malformed or zone-less lines fail the verify rather
-  than being skipped. Until the write is wired: re-run post-dump
-  deletions before a restored database serves anyone.
+  the dump. `deleteUser` (`server/http/deleteAccount.ts`) records each in
+  `account_deletions`, kept for `ACCOUNT_DELETION_RETENTION_DAYS`
+  (`server/game/retention.ts`), and
+  `--newest-dump <file>` replays the newest dump's rows into an older one.
+  `--tombstones` is a JSONL ledger for what no dump knows yet —
+  `{"userId":"<uuid>","deletedAt":"<ISO with zone>"}` per deletion;
+  `murlan-db restore` fills it from the live database when that answers.
+  Replay applies deletions at or after the dump's taken-at, less five
+  minutes, in FK order mirroring `deleteUser`, including `round_replays`.
+  Malformed or zone-less lines fail the verify rather than being skipped.
 - Not covered: PITR/WAL archiving and EU residency are host properties.
   Backup-age alerting is in § SLOs.
 

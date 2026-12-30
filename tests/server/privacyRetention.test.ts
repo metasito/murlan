@@ -13,7 +13,7 @@ import { ERROR_GROUP_RETENTION_DAYS } from "../../server/http/serverErrors.ts";
 import { USAGE_RETENTION_DAYS } from "../../server/shared/usage.ts";
 import { BUG_REPORT_RETENTION_DAYS } from "../../server/http/bugReports.ts";
 import { PLAYER_REPORT_RETENTION_DAYS } from "../../server/store/playerReports.ts";
-import { STALE_ROOM_MAX_AGE_MS, ABANDONED_GAME_MAX_AGE_MS } from "../../server/game/retention.ts";
+import { ACCOUNT_DELETION_RETENTION_DAYS, STALE_ROOM_MAX_AGE_MS, ABANDONED_GAME_MAX_AGE_MS } from "../../server/game/retention.ts";
 import { SESSION_MAX_AGE_MS } from "../../server/http/session.ts";
 import { MAX_DEVICES_PER_USER } from "../../server/socket/push.ts";
 import { limiterRetentionMs } from "../../server/http/rateLimit.ts";
@@ -33,6 +33,7 @@ describe("legal/PRIVACY.md states the retention the code enforces", () => {
     ["usage counts", () => `totals are deleted after ${USAGE_RETENTION_DAYS} days`],
     ["bug reports", () => `${BUG_REPORT_RETENTION_DAYS} days`],
     ["player reports", () => `reports are deleted after ${PLAYER_REPORT_RETENTION_DAYS} days`],
+    ["deleted accounts' numbers", () => `when it was deleted | ${ACCOUNT_DELETION_RETENTION_DAYS} days`],
     ["stale rooms", () => `${hours(STALE_ROOM_MAX_AGE_MS)} hours`],
     ["abandoned games", () => `${hours(ABANDONED_GAME_MAX_AGE_MS)} hours`],
     ["the session cookie", () => `${days(SESSION_MAX_AGE_MS)} days`],
@@ -56,6 +57,7 @@ describe("legal/PRIVACY.md states the retention the code enforces", () => {
     const source = readFileSync("scripts/database/prune-backups.mjs", "utf8");
     const match = source.match(/BACKUP_RETENTION_DAYS \?\? "(\d+)"/);
     assert.ok(match, "scripts/database/prune-backups.mjs no longer reads BACKUP_RETENTION_DAYS with a literal default");
+    assert.ok(ACCOUNT_DELETION_RETENTION_DAYS >= 2 * Number(match[1]), "a backup can outlive the record of a deletion it predates");
     const stated = `${match[1]} days after each is made`;
     assert.ok(
       POLICY.includes(`| Database backups | ${stated}`) && POLICY.includes(`deleted, ${match[1]} days after it was made`),
@@ -67,9 +69,9 @@ describe("legal/PRIVACY.md states the retention the code enforces", () => {
     const backups = readFileSync("scripts/database/prune-backups.mjs", "utf8").match(/BACKUP_RETENTION_DAYS \?\? "(\d+)"/)?.[1];
     const counts = hours(limiterRetentionMs().local);
     const stated = {
-      en: [`${REPLAY_RETENTION_DAYS} days after the round`, `${PLAYER_REPORT_RETENTION_DAYS} days after the report`, `${backups} days after each was made`, `${counts} hours at most`],
-      it: [`${REPLAY_RETENTION_DAYS} giorni dopo la smazzata`, `${PLAYER_REPORT_RETENTION_DAYS} giorni dopo la segnalazione`, `${backups} giorni dopo che ciascuna`, `Al massimo ${counts} ore`],
-      sq: [`${REPLAY_RETENTION_DAYS} ditë pas dorës`, `${PLAYER_REPORT_RETENTION_DAYS} ditë pas raportimit`, `${backups} ditë pasi u bë secila`, `E shumta ${counts} orë`],
+      en: [`${REPLAY_RETENTION_DAYS} days after the round`, `${PLAYER_REPORT_RETENTION_DAYS} days after the report`, `${backups} days after each was made`, `${ACCOUNT_DELETION_RETENTION_DAYS} days after the deletion`, `${counts} hours at most`],
+      it: [`${REPLAY_RETENTION_DAYS} giorni dopo la smazzata`, `${PLAYER_REPORT_RETENTION_DAYS} giorni dopo la segnalazione`, `${backups} giorni dopo che ciascuna`, `${ACCOUNT_DELETION_RETENTION_DAYS} giorni dopo l'eliminazione`, `Al massimo ${counts} ore`],
+      sq: [`${REPLAY_RETENTION_DAYS} ditë pas dorës`, `${PLAYER_REPORT_RETENTION_DAYS} ditë pas raportimit`, `${backups} ditë pasi u bë secila`, `${ACCOUNT_DELETION_RETENTION_DAYS} ditë pas fshirjes`, `E shumta ${counts} orë`],
     };
     for (const [lang, figures] of Object.entries(stated)) {
       const page = readFileSync(`website/${lang}/delete-account.md`, "utf8");

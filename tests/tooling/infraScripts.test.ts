@@ -32,10 +32,10 @@ test("a restore with no users is not promoted unless forced", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "restore-"));
   try {
     mkdirSync(path.join(dir, "scripts", "database"), { recursive: true });
-    writeFileSync(path.join(dir, "scripts", "database", "restore-verify.mjs"), "");
-    writeFileSync(path.join(dir, "tombstones.jsonl"), "");
-    writeFileSync(path.join(dir, "rclone"), '#!/bin/sh\n[ "$1" != lsf ] || echo murlan-1.dump.enc\n', { mode: 0o755 });
-    writeFileSync(path.join(dir, "psql"), '#!/bin/sh\ncase "$*" in *count*) echo "$USERS" ;; *RENAME*) echo renamed >>log ;; esac\n', { mode: 0o755 });
+    writeFileSync(path.join(dir, "scripts", "database", "restore-verify.mjs"), 'import { readFileSync, writeFileSync } from "node:fs"; writeFileSync("verified", process.argv.join(" ") + readFileSync("restore/tombstones.jsonl"));');
+    writeFileSync(path.join(dir, "tombstones.jsonl"), "from-ledger\n");
+    writeFileSync(path.join(dir, "rclone"), '#!/bin/sh\n[ "$1" != lsf ] || printf "murlan-1.dump.enc\\nmurlan-2.dump.enc\\n"\n', { mode: 0o755 });
+    writeFileSync(path.join(dir, "psql"), '#!/bin/sh\ncase "$*" in *account_deletions*) echo from-live ;; *count*) echo "$USERS" ;; *RENAME*) echo renamed >>log ;; esac\n', { mode: 0o755 });
     const run = (users: string, ...args: string[]) => {
       rmSync(path.join(dir, "log"), { force: true });
       const { status } = spawnSync("sh", [path.join(root, "infra/backup/run.sh"), "restore", ...args], {
@@ -54,6 +54,12 @@ test("a restore with no users is not promoted unless forced", () => {
     assert.deepEqual(run("0", "--promote"), { ok: false, promoted: false });
     assert.deepEqual(run("0", "--promote", "--force"), { ok: true, promoted: true });
     assert.deepEqual(run("3", "--promote"), { ok: true, promoted: true });
+
+    // An older dump is restored with the deletions the ledger, the live database and the newest dump know of.
+    assert.equal(run("3", "murlan-1.dump.enc").ok, true);
+    const verified = readFileSync(path.join(dir, "verified"), "utf8");
+    assert.match(verified, /--dump restore\/murlan-1\.dump\.enc .*--newest-dump restore\/murlan-2\.dump\.enc/);
+    assert.match(verified, /from-ledger\n\nfrom-live\n$/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

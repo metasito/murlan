@@ -34,6 +34,7 @@ Do të na e kërkosh neve? Shkruaj te **[support@murlanroyale.com](mailto:suppor
 | Historiku i lojtarëve të tjerë, ku vendi yt mbetet pa emër | Derisa ata lojtarë të fshijnë llogaritë e tyre |
 | Një raportim që një lojtar tjetër bëri për ty, me emrin e përdoruesit kundër të cilit u bë | 90 ditë pas raportimit |
 | Kopjet e bazës së të dhënave të bëra para fshirjes, të koduara | 14 ditë pasi u bë secila. Kopja më e re ruhet gjithmonë, sado e vjetër të jetë |
+| Numri i llogarisë dhe koha e fshirjes, që rikthimi i një kopjeje të mos e sjellë llogarinë përsëri | 30 ditë pas fshirjes |
 | Rreshtat e regjistrave të serverit me numrin e llogarisë ose emrin e përdoruesit | Për aq kohë sa i ruan ofruesi ynë i hostimit |
 | Numërimet kundër abuzimit, sipas llogarisë, adresës së emailit ose adresës IP | E shumta 48 orë |
 

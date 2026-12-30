@@ -210,7 +210,7 @@ Schema and wire changes are expand, then migrate, then contract, in separate rel
 - Valkey is not backed up.
 - Replays are secondary (owner, 2026-12-29): if round_replays makes the database or backups heavy,
   prune it sooner or leave it out of the dumps; accounts and results are what must survive.
-- After a restore, re-run account deletions made since the dump.
+- A restore deletes again every account deleted since the dump (`BACKEND-HARNESS.md` § Backups).
 - Restore is new VM, setup script, Coolify restore, database restore (`OPERATIONS.md`). Rehearse
   before launch and quarterly.
 
