@@ -129,6 +129,13 @@ room, and a server that sends none reads as a hosted room. The countdown to that
 process (`scheduleAutoStart`), so a restart loses it: the first player back at the full table arms it again.
 Quick match offers first the rooms whose match can still count for the ladder, then its other rooms,
 then the ones a player opened to anybody (`findQuickMatchCandidates`).
+A room is opened only when none is waiting: openings of one mode and size take turns on an advisory
+lock (`openQuickMatch`, `server/store/roomStore.ts`), so players pressing together meet in one room.
+Two quick matches can still both be short of players, when one was full as the other opened. Every
+few seconds each instance moves its own players from the later into the earlier by the claim an
+arrival makes (`mergeQuickMatches`, `server/socket/socketRooms.ts`), and they are told by the
+`room:state` of the room they are now in. Not moved: friends who met there by a code, a player who has
+just invited somebody, and anybody blocked by a player in the other room.
 
 **The server says whom a match counts for:** `rankedFor` on `room:state` and `game:match_state` lists
 the accounts the match counts for on the ladder (`server/game/ladderTerms.ts`). It is a list and not

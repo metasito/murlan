@@ -21,7 +21,7 @@ import { admitSocket, socketAuthenticated } from "./connectionCaps.ts";
 import { createSocketAdapter } from "./socketAdapter.ts";
 import { startInbox } from "../store/instanceInbox.ts";
 import { openTableOwners } from "../store/tableOwners.ts";
-import { registerRoomHandlers } from "./socketRooms.ts";
+import { registerRoomHandlers, startMergingQuickMatches } from "./socketRooms.ts";
 import { registerGameplayHandlers } from "./socketGameplay.ts";
 import {
   announcePresence,
@@ -251,6 +251,7 @@ export function setupSocket(httpServer: HttpServer, sessionMiddleware: RequestHa
   });
 
   startSweeper(rt, resumeOrphanedTables);
+  httpServer.once("close", startMergingQuickMatches(rt));
   // The timers of every table a dead instance owned died with it.
   onInstanceGone(wakeOrphans);
 
