@@ -1,4 +1,4 @@
-# 0037. The ticket loop is retired
+# 0038. The ticket loop is retired
 
 **Status:** Accepted
 **Date:** 2026-12-30

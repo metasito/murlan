@@ -1,6 +1,6 @@
 # 0010. The loop on the 5.5 family: no Haiku executor, effort by round, Opus review
 
-**Status:** Superseded by ADR-0037 (decision 3 by ADR-0011 before it)
+**Status:** Superseded by ADR-0038 (decision 3 by ADR-0011 before it)
 **Date:** 2026-10-10
 
 ## Context
