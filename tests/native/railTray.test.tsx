@@ -1,9 +1,9 @@
 // tests/native/railTray.test.tsx — the online table's reactions tray beside what else can close, cover
 // or silence it: the settings sheet it is never open with, the match ending under it, and a block. And
-// the people the sheet offers to report or block.
+// the people whose seats open what can be done about them.
 import { afterEach, beforeEach, describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
-import { AccessibilityInfo, BackHandler, Platform, Text } from 'react-native';
+import { BackHandler, Platform, Text } from 'react-native';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import type { Card, GameState, Player } from '@/lib/game/gameEngine';
 import { PlayerMenu } from '@/components/PlayerMenu';
@@ -235,7 +235,7 @@ describe('a player this one has blocked', () => {
   });
 });
 
-describe('the people the settings sheet offers', () => {
+describe('the people whose seats can be pressed', () => {
   const four: GameState = {
     ...table,
     players: [seat('player_0', 'Alice'), seat('player_1', 'Carl'), seat('player_2', 'Dora'), { ...seat('player_3', 'Luan'), type: 'bot' }],
@@ -244,7 +244,7 @@ describe('the people the settings sheet offers', () => {
   const CARL_SAT = { seatIndex: 1, userId: 'carl', username: 'Carl' };
   const DORA = { seatIndex: 2, userId: 'dora', username: 'Dora' };
   const say = (key: 'playerMenu.openA11yLabel' | 'friends.acceptRequestA11yLabel' | 'playerMenu.reportTitle' | 'playerMenu.reportSendA11yLabel', username: string) => locale[key].replace('{{username}}', username);
-  const offered = () => screen.queryAllByTestId('sheet-person', hidden).map((key) => key.props.accessibilityLabel);
+  const offered = () => screen.queryAllByTestId(/^seat-key-/, hidden).map((key) => key.props.accessibilityLabel);
   const dealt = async (vacated: number | null) => {
     const state = wire(four, 0);
     await view.socket().deliver('game:state', { ...state, players: state.players.map((p, i) => ({ ...p, vacated: i === vacated })) }, () => {});
@@ -253,7 +253,6 @@ describe('the people the settings sheet offers', () => {
     await mount(beside);
     await view.socket().deliver('room:state', room({ status: 'in_progress', players }));
     await dealt(null);
-    await pressMenuKnob();
   };
   const openReport = async () => {
     await fireEvent.press(screen.getByLabelText(say('playerMenu.openA11yLabel', 'Carl')));
@@ -277,11 +276,10 @@ describe('the people the settings sheet offers', () => {
     expect(offered()).toEqual(['Carl', 'Dora'].map((name) => say('playerMenu.openA11yLabel', name)));
   });
 
-  it('open the same from their seat, as nobody else there does, and a friend request goes to who is no friend yet', async () => {
+  it('send a friend request from their seat, which goes to who is no friend yet', async () => {
     route('GET', '/api/friends', () => ({ body: [{ id: 'dora', username: 'Dora' }] }));
     route('POST', '/api/friends/add', () => ({ body: { ok: true } }));
     await seated();
-    await pressMenuKnob();
     const seats = () => screen.queryAllByTestId(/^seat-key-/, hidden);
     const add = (username: string) => screen.queryByLabelText(locale['friends.sendRequestA11yLabel'].replace('{{username}}', username), hidden);
     const seatOf = (username: string) => seats().find((key) => key.props.accessibilityLabel === say('playerMenu.openA11yLabel', username))!;
@@ -306,7 +304,6 @@ describe('the people the settings sheet offers', () => {
     route('GET', '/api/friends/requests', () => ({ body: [{ id: 'r1', userId: 'carl', username: 'Carl', createdAt: new Date(0).toISOString() }] }));
     route('POST', '/api/friends/accept/r1', () => ({ body: { ok: true } }));
     await seated();
-    await pressMenuKnob();
     const seat = screen.queryAllByTestId(/^seat-key-/, hidden).find((key) => key.props.accessibilityLabel === say('playerMenu.openA11yLabel', 'Carl'))!;
     await fireEvent.press(seat);
     await fireEvent.press(await screen.findByLabelText(say('friends.acceptRequestA11yLabel', 'Carl'), hidden));
@@ -315,11 +312,10 @@ describe('the people the settings sheet offers', () => {
     expect(httpRequests().some((r) => r.path === '/api/friends/add')).toBe(false);
   });
 
-  it('are reported by their account from a dialog that takes the place of the sheet, and the match goes on', async () => {
+  it('are reported by their account from a dialog over the table, and the match goes on', async () => {
     route('POST', '/api/player-reports/carl', () => ({ body: { ok: true } }));
     await seated();
     await openReport();
-    expect(sheet()).toBeNull();
     await fireEvent.press(send()!);
     await waitFor(() => expect(screen.getByText(locale['playerMenu.reportedTitle'], hidden)).toBeTruthy());
     expect(httpRequests().some((r) => r.path === '/api/player-reports/carl')).toBe(true);
@@ -344,22 +340,12 @@ describe('the people the settings sheet offers', () => {
     await openReport();
     await fireEvent.press(send()!);
     await waitFor(() => expect(screen.getByText(locale['playerMenu.reportedTitle'], hidden)).toBeTruthy());
-    await pressMenuKnob();
     await fireEvent.press(screen.getByLabelText(say('playerMenu.openA11yLabel', 'Carl')));
     await fireEvent.press(screen.getByLabelText('Block Carl'));
     expect(within(screen.getByTestId('modal-orientation-root', hidden)).queryByText(locale['playerMenu.reportedTitle'], hidden)).toBeNull();
     await fireEvent.press(screen.getByLabelText('Confirm blocking Carl'));
     await waitFor(() => expect(screen.getByText(locale['playerMenu.blockedTitle'], hidden)).toBeTruthy());
     expect(screen.queryByText(locale['playerMenu.reportedTitle'], hidden)).toBeNull();
-  });
-
-  it('are in reach of the sheet at rest: its header goes to the first of them, and has no such key with nobody to report', async () => {
-    const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
-    await seated();
-    await fireEvent.press(screen.getByTestId('settings-people'));
-    expect(focus).toHaveBeenCalledWith(expect.anything(), 'focus');
-    await view.socket().deliver('room:state', room({ status: 'in_progress', players: [ALICE] }));
-    expect(screen.queryByTestId('settings-people', hidden)).toBeNull();
   });
 
   /** Everybody still there agreed to end the match before a round was counted. */

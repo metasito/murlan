@@ -569,7 +569,6 @@ export const en = {
   "gameSettingsSheet.playOnLeftA11yHint": "Swap PASS and PLAY so PLAY falls under your left thumb",
   "gameSettingsSheet.hidePhrases": "Hide phrases",
   "gameSettingsSheet.hidePhrasesA11yHint": "The phrases and reactions of the others stay hidden until the match ends",
-  "gameSettingsSheet.people": "Report or block a player",
   "gameSettingsSheet.exit": "Leave the match",
 
   // ------------------------------------------------------------- offlineGame.*
@@ -973,6 +972,7 @@ export const en = {
   "playerMenu.blockConfirmBody": "{{username}} will be removed from your friends. Neither of you will find the other in search or be able to send friend requests or invites to play, and matchmaking won't seat you at the same table. You can unblock them from the Friends screen.",
   "playerMenu.blockConfirmA11yLabel": "Confirm blocking {{username}}",
   "playerMenu.blockedTitle": "Player blocked",
+  "playerMenu.acceptFriend": "Accept friend request",
   "playerMenu.nowFriendsBody": "You and {{username}} are now friends.",
   "playerMenu.blockedBody": "You won't hear from {{username}} again.",
   "playerMenu.reportTitle": "Report {{username}}",

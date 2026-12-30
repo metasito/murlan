@@ -562,7 +562,6 @@ export const it: Record<keyof typeof en, string> = {
   "gameSettingsSheet.playOnLeftA11yHint": "Scambia PASSA e GIOCA in modo che GIOCA sia sotto il pollice sinistro",
   "gameSettingsSheet.hidePhrases": "Nascondi le frasi",
   "gameSettingsSheet.hidePhrasesA11yHint": "Le frasi e le reazioni degli altri restano nascoste fino alla fine della partita",
-  "gameSettingsSheet.people": "Segnala o blocca un giocatore",
   "gameSettingsSheet.exit": "Lascia la partita",
 
   // ------------------------------------------------------------- offlineGame.*
@@ -965,6 +964,7 @@ export const it: Record<keyof typeof en, string> = {
   "playerMenu.blockConfirmBody": "{{username}} non sarà più tra i tuoi amici. Nessuno dei due troverà l'altro nella ricerca né potrà inviare richieste di amicizia o inviti a giocare, e il gioco online non vi farà sedere allo stesso tavolo. Puoi annullare il blocco dalla schermata Amici.",
   "playerMenu.blockConfirmA11yLabel": "Conferma il blocco di {{username}}",
   "playerMenu.blockedTitle": "Giocatore bloccato",
+  "playerMenu.acceptFriend": "Accetta amicizia",
   "playerMenu.nowFriendsBody": "Ora tu e {{username}} siete amici.",
   "playerMenu.blockedBody": "Non riceverai più nulla da {{username}}.",
   "playerMenu.reportTitle": "Segnala {{username}}",

@@ -131,7 +131,6 @@ import { byTestId, restoreFocus } from "@/lib/focus";
 import { HandRow } from "@/components/table/handRow";
 import { RotateOverlay } from "@/components/table/rotateOverlay";
 import { MenuSheet } from "@/components/table/menuSheet";
-import type { SheetPeople } from "@/components/table/settingsSheet";
 import { clipOverflow } from "@/lib/platform";
 import { useShownTurn, useTableFeedback } from "@/components/useTableFeedback";
 import { useHandOrder } from "@/components/useHandOrder";
@@ -243,6 +242,12 @@ export interface RailTray {
   close: () => void;
 }
 
+export interface TablePerson {
+  id: string;
+  username: string;
+  seat: number;
+}
+
 export interface GameTableProps {
   /**
    * The game, from whichever authority owns it. Offline this is the local
@@ -331,8 +336,8 @@ export interface GameTableProps {
   ownClock?: boolean;
   /** A row the settings sheet shows at this table only, given the sheet's scale. */
   sheetExtra?: (scale: number) => React.ReactNode;
-  /** The other people at the table: a press on their seat, or their row in the settings sheet, opens what can be done about them (online only). */
-  people?: SheetPeople;
+  /** The other people at the table: a press on their seat opens what can be done about them (online only). */
+  people?: { players: readonly TablePerson[]; onOpen: (player: TablePerson) => void };
   /** Transient strips under the top bar (the replay's transport). */
   banners?: React.ReactNode;
   /** What stands under the whole table, `h` high to the window's edge with the home bar's margin in it: the table is laid out over it, and beside `aside`, which has `side` of the window's right. */
@@ -1557,7 +1562,6 @@ export function GameTable({
               {sheetExtra?.(keyScale(scale))}
             </>
           }
-          people={people && { ...people, onOpen: (player) => { closeSettings(); people.onOpen(player); } }}
           clock={ownClock}
           onClose={closeSettings}
           onExit={() => {

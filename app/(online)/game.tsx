@@ -23,8 +23,8 @@ import { useAuth } from "@/context/AuthContext";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { PlayerSheet, SheetSwitch } from "@/components/table/settingsSheetSlot";
 import type { PlayerStep } from "@/components/PlayerMenu";
-import type { SheetPeople } from "@/components/table/settingsSheet";
 import { atTable, GameTable } from "@/components/gameTableSlot";
+import type { TablePerson } from "@/components/GameTable";
 import { returnFocusToMenu } from "@/components/table/useTableKeys";
 import { linkNote } from "@/components/table/connectionNote";
 import { MatchStopped } from "@/components/table/MatchStopped";
@@ -111,7 +111,7 @@ function OnlineGameScreen() {
 
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
 
-  const [person, setPerson] = useState<SheetPeople["players"][number] | null>(null);
+  const [person, setPerson] = useState<TablePerson | null>(null);
   const [personStep, setPersonStep] = useState<PlayerStep | null>(null);
 
   const blocked = useBlockedIds();

@@ -340,7 +340,7 @@ function AddFriend({ username, loading, onPress }: { username: string; loading: 
   return (
     <MenuButton
       size="sm"
-      label={t(asked ? "friends.accept" : "friends.sectionAddFriend")}
+      label={t(asked ? "playerMenu.acceptFriend" : "friends.sectionAddFriend")}
       accessibilityLabel={t(asked ? "friends.acceptRequestA11yLabel" : "friends.sendRequestA11yLabel", { username })}
       loading={loading}
       onPress={onPress}
