@@ -480,8 +480,9 @@ test("scrolled to its end, the settings list shows its last row whole under no f
   const failures: string[] = [];
   await seedSave(page, offlineSave({ seats: 4 }), { holdTurn: true });
   for (const [name, L] of Object.entries({ it, sq }) as [string, typeof it][]) {
-    // A phone's browser with its bars out: every taller window shows the rows whole.
-    await openSheet(page, baseURL!, name, L, { width: 640, height: 200 });
+    await openSheet(page, baseURL!, name, L, { width: 640, height: 240 });
+    // Lower than any phone's browser: every taller window shows the rows whole, and the home screen has no way in here.
+    await page.setViewportSize({ width: 640, height: 200 });
     const rows = page.locator(ROWS);
     await rows.waitFor();
     const metrics = () =>
