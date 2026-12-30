@@ -54,6 +54,8 @@ and server tests need Docker. `play` reuses the last web build while nothing cha
 | **Store and website** | |
 | `npm run store:check` | What the App Store listing still lacks |
 | `npm run store:site -- <folder>` | Writes the website |
+| **Production** | |
+| `npm run release -- <target>` | Releases by hand: `status`, `game`, `db`, `redis`, `site` or `all` ([`HOSTING.md`](docs/operations/HOSTING.md) § Releasing) |
 | **Pinned records** | |
 | `npm run regen` | Rewrites what the tests pin, after a change made on purpose |
 

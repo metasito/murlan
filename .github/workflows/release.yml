@@ -22,6 +22,7 @@ on:
 permissions:
   contents: read
   packages: write
+  actions: read
 
 concurrency:
   group: release
@@ -31,7 +32,6 @@ env:
   IMAGE: ghcr.io/${{ github.repository }}
   VERSION: ${{ inputs.version }}
   COOLIFY_URL: ${{ vars.COOLIFY_URL }}
-  COOLIFY_APP_UUID: ${{ vars.COOLIFY_APP_UUID }}
   PUBLIC_URL: ${{ vars.PUBLIC_URL }}
 
 jobs:
@@ -54,7 +54,7 @@ jobs:
         run: |
           [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::run this workflow from main"; exit 1; }
           missing=0
-          for name in TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET COOLIFY_TOKEN METRICS_TOKEN COOLIFY_URL COOLIFY_APP_UUID PUBLIC_URL; do
+          for name in TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET COOLIFY_TOKEN METRICS_TOKEN COOLIFY_URL PUBLIC_URL; do
             [ -n "${!name}" ] || { echo "::error::$name is not set (docs/operations/HOSTING.md § Releasing)"; missing=1; }
           done
           exit $missing
@@ -72,112 +72,15 @@ jobs:
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:ci
 
-      - name: Find the image to release and the live one
-        id: images
-        env:
-          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
-        run: |
-          labels() { docker buildx imagetools inspect "$1" --format '{{json .Image}}' | jq -c '.config.Labels'; }
-          digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)
-          candidate=$(labels "$IMAGE@$digest")
-          revision=$(jq -r '."org.opencontainers.image.revision"' <<< "$candidate")
-          [[ $revision =~ ^[0-9a-f]{40}$ ]] || { echo "::error::$IMAGE:$VERSION names no commit"; exit 1; }
-          # What Coolify is set to run is the truth about production, a failed release included.
-          tag=$(curl -fsS --retry 5 --retry-all-errors --max-time 30 -H "Authorization: Bearer $COOLIFY_TOKEN" \
-            "$COOLIFY_URL/api/v1/applications/$COOLIFY_APP_UUID" | jq -r '.docker_registry_image_tag // ""')
-          live_image=''
-          live=''
-          if [[ $tag == sha256-* ]]; then
-            live_image="$IMAGE@sha256:${tag#sha256-}"
-            live=$(labels "$live_image")
-          elif docker buildx imagetools inspect "$IMAGE:live" > /dev/null 2>&1; then
-            echo "::error::a release exists, but Coolify runs tag '$tag', not a digest: set it back to the live digest"
-            exit 1
-          else
-            echo "::notice::first release: there is no live image to compare with"
-          fi
-          {
-            echo "digest=$digest"
-            echo "revision=$revision"
-            echo "candidate=$candidate"
-            echo "live=$live"
-            echo "live-image=$live_image"
-          } >> "$GITHUB_OUTPUT"
-      - name: Not launched means rehearsal only
-        if: ${{ !inputs.prelaunch }}
-        run: |
-          [ "$(jq -r .launched deploy/runtime.json)" = true ] || { echo "::error::deploy/runtime.json says launched false: set it before real players (docs/operations/HOSTING.md § Before launch), or tick prelaunch for a rehearsal"; exit 1; }
-      - name: Guards
-        env:
-          CANDIDATE_LABELS: ${{ steps.images.outputs.candidate }}
-          LIVE_LABELS: ${{ steps.images.outputs.live }}
-        run: node tools/release/guards.mjs check
-
-      # The guards above are main's; from here the clients are the released commit's own, so a
-      # rollback is not tested with a newer protocol.
-      - name: Check out the released commit
-        env:
-          REVISION: ${{ steps.images.outputs.revision }}
-        run: git checkout --quiet "$REVISION"
       - uses: ./.github/actions/install
-      - name: The live release and the candidate run side by side
-        if: steps.images.outputs.live-image != '' && !inputs.skip_side_by_side
-        env:
-          LIVE: ${{ steps.images.outputs.live-image }}
-          DIGEST: ${{ steps.images.outputs.digest }}
-        run: LIVE_IMAGE="$LIVE" CANDIDATE_IMAGE="$IMAGE@$DIGEST" node tools/release/two-version.ts
 
-      - name: Deploy through Coolify and wait
+      # Guards, the two versions side by side, the deploy, its checks, the smoke match, `:live`,
+      # and the rollback: tools/release/release.mjs, which a person runs too.
+      - name: Release
         env:
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
-          DIGEST: ${{ steps.images.outputs.digest }}
-        run: |
-          api() { curl -fsS --max-time 30 -H "Authorization: Bearer $COOLIFY_TOKEN" -H 'Content-Type: application/json' "$@"; }
-          # Coolify spells a digest as the tag `sha256-<hex>`.
-          api -X PATCH "$COOLIFY_URL/api/v1/applications/$COOLIFY_APP_UUID" \
-            -d "$(jq -nc --arg name "$IMAGE" --arg tag "sha256-${DIGEST#sha256:}" '{docker_registry_image_name: $name, docker_registry_image_tag: $tag}')"
-          reply=$(api -X POST "$COOLIFY_URL/api/v1/deploy?uuid=$COOLIFY_APP_UUID")
-          deployment=$(jq -r '.deployments[0].deployment_uuid // empty' <<< "$reply")
-          [ -n "$deployment" ] || { echo "::error::Coolify started no deployment: $reply"; exit 1; }
-          for _ in $(seq 1 90); do
-            status=$(api --retry 3 --retry-all-errors "$COOLIFY_URL/api/v1/deployments/$deployment" | jq -r .status)
-            echo "$status"
-            case $status in
-              finished) exit 0 ;;
-              queued | in_progress) sleep 10 ;;
-              *) echo "::error::Coolify deployment $deployment ended '$status': see its log in the dashboard, then release the previous version again"; exit 1 ;;
-            esac
-          done
-          echo "::error::Coolify deployment $deployment did not finish in 15 minutes"
-          exit 1
-      - name: Record what runs
-        env:
-          DIGEST: ${{ steps.images.outputs.digest }}
-        run: docker buildx imagetools create --tag "$IMAGE:live" "$IMAGE@$DIGEST"
-
-      - name: Production is ready and serves this commit
-        env:
           METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
-          REVISION: ${{ steps.images.outputs.revision }}
-        run: |
-          for _ in $(seq 1 24); do
-            ready=$(curl -sS --max-time 10 "$PUBLIC_URL/health/ready" || true)
-            served=$(curl -sS --max-time 10 -H "Authorization: Bearer $METRICS_TOKEN" "$PUBLIC_URL/metrics" || true)
-            if jq -e '.status == "ok" and .db == "connected" and .redis == "connected"' <<< "$ready" > /dev/null 2>&1 \
-              && grep -qF "murlan_build_info{commit=\"$REVISION\"}" <<< "$served"; then
-              exit 0
-            fi
-            sleep 5
-          done
-          echo "$ready"
-          grep '^murlan_build_info' <<< "$served" || true
-          echo "::error::$PUBLIC_URL is not ready on commit $REVISION"
-          exit 1
-      - name: Smoke match
-        run: node tools/release/match.ts "$PUBLIC_URL"
-
-      # The history: this workflow's runs, each naming what it released.
-      - name: Say what was released
-        env:
-          REVISION: ${{ steps.images.outputs.revision }}
-        run: echo "Released \`$REVISION\`. Run Release with this as the version to return to it." >> "$GITHUB_STEP_SUMMARY"
+          GH_TOKEN: ${{ github.token }}
+          PRELAUNCH: ${{ inputs.prelaunch && '--prelaunch' || '' }}
+          SKIP: ${{ inputs.skip_side_by_side && '--skip-side-by-side' || '' }}
+        run: node tools/release/release.mjs game --version="$VERSION" $PRELAUNCH $SKIP

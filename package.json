@@ -54,6 +54,7 @@
     "store:posters": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/posters.ts",
     "store:screens": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/screens.ts",
     "store:play": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/play.ts",
+    "release": "node tools/release/release.mjs",
     "store:site": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/site.ts",
     "store:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/check.ts"
   },
