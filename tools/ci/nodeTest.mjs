@@ -10,7 +10,9 @@ import { relay } from "../../scripts/lib/proc.mjs";
  */
 export const NO_BACKGROUND_JIT = ["--no-concurrent-recompilation", "--no-concurrent-sparkplug"];
 
+/** Every process --test-force-exit ends needs this, or the tail of its report can be lost. */
+export const BLOCKING_STDOUT = ["--import", new URL("../../scripts/lib/blockingStdout.mjs", import.meta.url).href];
+
 if (isInvokedDirectly(process.argv[1], import.meta.url)) {
-  const blockingStdout = new URL("../../scripts/lib/blockingStdout.mjs", import.meta.url).href;
-  relay(process.execPath, [...NO_BACKGROUND_JIT, "--import", blockingStdout, ...process.argv.slice(2)]);
+  relay(process.execPath, [...NO_BACKGROUND_JIT, ...BLOCKING_STDOUT, ...process.argv.slice(2)]);
 }

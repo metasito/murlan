@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { failingTestIds } from "../../tools/ci/ciVerdict.ts";
+import { nodeArgs } from "../../config/stryker.config.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const script = JSON.parse(readFileSync(path.join(repoRoot, "package.json"), "utf8")).scripts.test as string;
@@ -57,6 +58,32 @@ test("npm test prints a file's last failing test by name and message, though it 
     assert.ok(run.out.includes("✖ the planted last test fails"), tail);
     assert.ok(run.out.includes("planted failure message"), tail);
     assert.ok(/ℹ tests 2\b/.test(run.out), tail);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The tap runner is the parent of each file's process, so a process of its own stands in for it.
+const PIPING_PARENT =
+  'const { spawn } = require("node:child_process");\n' +
+  'spawn(process.execPath, process.argv.slice(1), { stdio: ["ignore", "pipe", "inherit"] }).stdout.pipe(process.stdout);\n';
+
+test("a mutation run's test file writes its whole report, though it is read late", { skip: process.platform === "win32" && "no SIGSTOP" }, async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "planted-report-"));
+  try {
+    const file = path.join(dir, "lastFailsUnread.test.mjs");
+    writeFileSync(file, LAST_FAILS_UNREAD);
+    const hook = nodeArgs.indexOf("{{hookFile}}");
+    const args = nodeArgs.filter((_, i) => i !== hook && i !== hook - 1).map((arg) => (arg === "{{testFile}}" ? file : arg));
+    const env = { ...process.env };
+    delete env.NODE_TEST_CONTEXT;
+    const out = await new Promise<string>((resolve) =>
+      execFile(process.execPath, ["-e", PIPING_PARENT, "--", ...args], { env, timeout: 60_000, maxBuffer: 16 * 1024 * 1024 }, (_, stdout) => resolve(stdout))
+    );
+    const tail = out.slice(-3000);
+    assert.ok(existsSync(path.join(dir, "filled")), `the planted test never filled its pipe, so nothing could go unread\n${tail}`);
+    assert.ok(tail.includes("planted failure message"), tail);
+    assert.match(tail, /# tests 2\b/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

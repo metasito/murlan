@@ -1,7 +1,7 @@
 // Mutation testing on demand (.github/workflows/mutation.yml): a measurement, never a gate.
 import { readdirSync } from "node:fs";
 import path from "node:path";
-import { NO_BACKGROUND_JIT } from "../tools/ci/nodeTest.mjs";
+import { BLOCKING_STDOUT, NO_BACKGROUND_JIT } from "../tools/ci/nodeTest.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -113,7 +113,7 @@ export const MUTATE = ["lib/game/**/*.ts", "server/game/**/*.ts"];
  * The tap runner spawns `node <these>` per test file and parses its stdout. Node prints the spec
  * reporter on a pipe, which parses as no test at all, and a file that keeps a handle open never exits.
  */
-export const nodeArgs = [...NO_BACKGROUND_JIT, "--test-force-exit", "--test-reporter=tap", "-r", "{{hookFile}}", "{{testFile}}"];
+export const nodeArgs = [...NO_BACKGROUND_JIT, ...BLOCKING_STDOUT, "--test-force-exit", "--test-reporter=tap", "-r", "{{hookFile}}", "{{testFile}}"];
 
 export default {
   testRunner: "murlan-tap",
