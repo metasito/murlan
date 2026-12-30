@@ -199,6 +199,16 @@ function begin(g: Graph, key: number, track: TrackId, element: DeckElement, fade
   if (DIAGNOSTICS) diag({ k: "music", t: performance.now(), track, at: performance.now() });
 }
 
+/** The tag never undoes a file URI's escapes, as `decodeAudioData` does: an update's files are under `Application%20Support`. */
+function tagUri(uri: string): string {
+  if (!uri.startsWith("file://")) return uri;
+  try {
+    return decodeURIComponent(uri);
+  } catch {
+    return uri;
+  }
+}
+
 async function start(): Promise<void> {
   listen();
   try {
@@ -217,7 +227,7 @@ async function start(): Promise<void> {
       effectUris.set(f, uris[i]);
       effects.set(f, effectOf(decoded[i]));
     });
-    TRACK_IDS.forEach((t, i) => trackUris.set(t, uris[FILES.length + i]));
+    TRACK_IDS.forEach((t, i) => trackUris.set(t, tagUri(uris[FILES.length + i])));
     ready = true;
     failed = false;
   } catch {
