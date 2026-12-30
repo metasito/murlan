@@ -27,6 +27,9 @@ test("one message per device, in the order the tokens were given", () => {
     // be able to take the player to the table that was waiting for them.
     assert.equal(r.data?.roomCode, "ABC123");
     assert.equal(r.data?.code, "FRIEND_INVITE");
+    // An hour to live, and one notification per room: Apple reads `collapseId`, Android `tag`.
+    assert.equal(r.ttl, 60 * 60);
+    assert.deepEqual([r.collapseId, r.tag], ["ABC123", "ABC123"]);
   }
 });
 

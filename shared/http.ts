@@ -50,6 +50,8 @@ export interface FriendInfo {
   id: string;
   username: string;
   lastSeen: string | null;
+  /** Whether any of their devices or browsers can be pushed to; only `GET friends` answers it, and only as a yes or no. */
+  notifiable?: boolean;
 }
 
 /** The recent free-for-all rounds two friends played at one table: `won` is where the reader placed better. */

@@ -309,8 +309,8 @@ export function FriendsScreen() {
 
   // Asked here rather than at launch: the only notification the app sends is
   // an invite from someone on this screen, so this is where the permission
-  // means something. Idempotent — a phone only prompts while the OS says the
-  // question is still open, and a browser only from the key below.
+  // means something. Mounting only re-registers a permission already given;
+  // the system is asked from the key below.
   const [offer, setOffer] = useState<PushOffer>(null);
   useEffect(() => {
     void registerForPush();

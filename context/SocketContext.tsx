@@ -423,6 +423,12 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
         listOverdue = null;
         markStale(qc, stale.onReconnect);
       }, ONLINE_LIST_OVERDUE_MS);
+      // The server takes a new connection for one in sight.
+      if (AppState.currentState === "background") reportHidden(true);
+    };
+    // Unsent while down, not buffered: the next connect says what is true then.
+    const reportHidden = (hidden: boolean) => {
+      if (socket.connected) socket.emit("socket:visibility", { hidden });
     };
 
     const onDisconnect = (reason: DisconnectReason) => {
@@ -447,6 +453,8 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
       });
     let awaySince: number | null = null;
     const onAppState = AppState.addEventListener("change", (state) => {
+      // "inactive" (a pulled shade, an incoming call) is still looked at.
+      if (state !== "inactive") reportHidden(state === "background");
       if (state !== "active") {
         if (awaySince === null) awaySince = Date.now();
         return;

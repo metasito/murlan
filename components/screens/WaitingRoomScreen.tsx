@@ -397,6 +397,7 @@ export function WaitingRoomScreen() {
         onClose={() => setInviting(false)}
         roomCode={room.code}
         playerUserIds={room.players.map((p) => p.userId)}
+        onShareLink={handleShare}
       />
       <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
     </RoomScreen>

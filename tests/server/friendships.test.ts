@@ -10,7 +10,8 @@ const alice = { id: "alice", username: "Alice" };
 const bob = { id: "bob", username: "Bob" };
 const users = new Map([alice, bob].map((u) => [u.id, u]));
 
-function harness(over: { online?: string[]; shown?: string[]; unconfirmed?: string[]; store?: Partial<FriendshipDeps["friendStore"]> } = {}) {
+function harness(over: { online?: string[]; shown?: string[]; unconfirmed?: string[]; hidden?: string[]; store?: Partial<FriendshipDeps["friendStore"]> } = {}) {
+  const claimed = new Set<string>();
   const sent: Sent[] = [];
   const announced: string[] = [];
   const pushed: [string, unknown][] = [];
@@ -47,6 +48,11 @@ function harness(over: { online?: string[]; shown?: string[]; unconfirmed?: stri
     announceRoomChanged: async (roomId) => void announced.push(roomId),
     notifyUser: (async (id: string, push: unknown) => void pushed.push([id, push])) as FriendshipDeps["notifyUser"],
     bumpSocial: (ids) => void bumped.push([...ids].sort()),
+    isHidden: async (id) => over.hidden?.includes(id) ?? false,
+    claimInvitePush: async (id, roomId) => {
+      const key = `${id} ${roomId}`;
+      return claimed.has(key) ? false : (claimed.add(key), true);
+    },
   };
   return { friendships: createFriendships(deps), sent, announced, pushed, bumped };
 }
@@ -154,6 +160,20 @@ for (const [where, unconfirmed] of [
     assert.equal(pushed.length, 1);
   });
 }
+
+test("invite to a friend whose app is in the background is emitted and pushed too", async () => {
+  const { friendships, sent, pushed } = harness({ online: ["bob"], hidden: ["bob"] });
+  assert.deepEqual(await friendships.invite("alice", "bob", "ABCDEF"), { ok: true, code: "INVITE_WAITING" });
+  assert.equal(sent.length, 1);
+  assert.equal(pushed.length, 1);
+});
+
+test("a second invite of the same friend to the same room pushes nothing more", async () => {
+  const { friendships, pushed } = harness();
+  await friendships.invite("alice", "bob", "ABCDEF");
+  assert.deepEqual(await friendships.invite("alice", "bob", "ABCDEF"), { ok: true, code: "INVITE_WAITING" });
+  assert.equal(pushed.length, 1);
+});
 
 test("invite refuses a stranger, a closed room, and a room the sender is not in — before writing anything", async () => {
   const recorded: string[] = [];

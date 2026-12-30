@@ -222,6 +222,16 @@ describe('the app coming back after a while in the background, its socket still 
     await unmount(view);
   });
 
+  it('tells the server when the app goes out of sight and comes back, and says nothing of "inactive"', async () => {
+    const view = await connected();
+    await appState('inactive');
+    await appState('background');
+    await appState('active');
+
+    expect(lastSocket().sentAs('socket:visibility')).toEqual([{ hidden: true }, { hidden: false }]);
+    await unmount(view);
+  });
+
   it('sends no probe after a short absence', async () => {
     const view = await connected();
     await awayFor(PROBE_AFTER_AWAY_MS - 1);

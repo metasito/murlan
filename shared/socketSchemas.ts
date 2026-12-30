@@ -122,3 +122,6 @@ export const FriendInviteSchema = z.object({
   friendUserId: rowId(),
   roomCode: IdSchema,
 });
+
+/** Whether the app is out of sight: a hidden friend's invite is pushed as well. */
+export const VisibilitySchema = z.object({ hidden: z.boolean() });

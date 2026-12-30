@@ -157,7 +157,7 @@ export function GameSettingsSheet({
         <Volume icon={sounds.value === 0 ? "volume-mute-outline" : "volume-high-outline"} {...sounds} k={scale} />
         <Volume icon="musical-notes-outline" {...music} k={scale} />
         {vibration && <SheetSwitch icon="phone-portrait-outline" {...vibration} scale={scale} />}
-        <LanguageTrack k={scale} height={Math.max(TRACK_H * scale, target)} ask={false} />
+        <LanguageTrack k={scale} height={Math.max(TRACK_H * scale, target)} />
       </>
       <>
         {clock && (

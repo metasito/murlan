@@ -37,7 +37,16 @@ export interface ExpoPushRequest {
   body: string;
   data?: Record<string, string>;
   sound: "default";
+  /** Seconds. */
+  ttl: number;
+  /** Replaces an undelivered push, and on iOS the one already shown. */
+  collapseId?: string;
+  /** Android's replacement of the one already shown. */
+  tag?: string;
 }
+
+/** An invite older than this names a table that has most likely started without the friend. */
+export const PUSH_TTL_SECONDS = 60 * 60;
 
 /** A ticket from Expo's response, in the same order the messages were sent. */
 export interface ExpoTicket {
@@ -53,12 +62,15 @@ export function buildPushRequest(
   devices: PushDevice[],
   message: PushMessage
 ): ExpoPushRequest[] {
+  const room = message.data?.roomCode?.toUpperCase();
   return devices.map(({ token, locale }) => ({
     to: token,
     title: message.title,
     body: renderBody(message, locale),
     data: { ...message.data, code: message.code },
     sound: "default",
+    ttl: PUSH_TTL_SECONDS,
+    ...(room && { collapseId: room, tag: room }),
   }));
 }
 

@@ -10,7 +10,7 @@ import { logger } from "../shared/logger.ts";
 import { notifyUser } from "./push.ts";
 import { announceRoom, emitToUser, isOnline, isShownOnline } from "./socketRegistry.ts";
 import { confirmedThere } from "../game/presenceAnswer.ts";
-import { bumpSocial } from "../store/presence.ts";
+import { bumpSocial, claimInvitePush, isHidden } from "../store/presence.ts";
 import { track } from "../shared/inFlight.ts";
 
 export interface FriendshipDeps {
@@ -37,6 +37,8 @@ export interface FriendshipDeps {
   isOnline: (userId: string) => Promise<boolean | null>;
   announceRoomChanged: (roomId: string) => Promise<void>;
   notifyUser: typeof notifyUser;
+  isHidden: typeof isHidden;
+  claimInvitePush: typeof claimInvitePush;
   /** Marks each account's friend and invite lists as changed (`server/store/presence.ts`). */
   bumpSocial: (userIds: readonly string[]) => void;
 }
@@ -231,7 +233,7 @@ export function createFriendships(deps: FriendshipDeps) {
       const host = (await deps.roomStore.getRoomPlayers(room.id)).find((p) => p.userId === fromId);
       if (!host) return { ok: false, code: "NOT_IN_ROOM" };
 
-      // Written before it is announced. The emit and the push are both ways
+      // Written before it is announced.The emit and the push are both ways
       // of saying "look now"; the row is what makes the invite exist, and it
       // is the only one of the three that survives the friend being away.
       await deps.friendStore.recordGameInvite(room.id, fromId, friendUserId);
@@ -246,9 +248,10 @@ export function createFriendships(deps: FriendshipDeps) {
       // name a stranger may have registered since.
       const { username } = host.user;
       const friendIsHere = confirmedThere(await deps.isOnline(friendUserId));
-      if (friendIsHere) {
-        deps.emitToUser(friendUserId, "friend:invite", { from: username, roomCode });
-      } else {
+      // A backgrounded app is connected but not looking: it is told both ways.
+      const looking = friendIsHere && !(await deps.isHidden(friendUserId));
+      if (friendIsHere) deps.emitToUser(friendUserId, "friend:invite", { from: username, roomCode });
+      if (!looking && (await deps.claimInvitePush(friendUserId, room.id))) {
         // Not awaited: the invite must not be held up by a push, and the row
         // above already means a failed push costs nothing.
         void track(deps.notifyUser(friendUserId, {
@@ -260,7 +263,7 @@ export function createFriendships(deps: FriendshipDeps) {
       }
       // Not "delivered or lost" — the invite is written down either way, so
       // what the host learns is whether their friend is looking right now.
-      return { ok: true, code: friendIsHere ? "INVITE_SHOWN" : "INVITE_WAITING" };
+      return { ok: true, code: looking ? "INVITE_SHOWN" : "INVITE_WAITING" };
     },
   };
 }
@@ -274,5 +277,7 @@ export const friendships = createFriendships({
   isOnline,
   announceRoomChanged: announceRoom,
   notifyUser,
+  isHidden,
+  claimInvitePush,
   bumpSocial,
 });

@@ -1,8 +1,8 @@
 // Registering this device for notifications, and forgetting it again.
 //
 // The only notification the app sends is a friend's game invite that arrived
-// while the player was not connected (server/socket/push.ts). Permission is therefore
-// asked on the Friends screen rather than at launch: iOS asks once and
+// while the player was not looking (server/socket/friendships.ts). Permission is therefore
+// asked from a tap on the Friends screen (webPush.ts) rather than at launch: iOS asks once and
 // remembers the answer forever, and a launch-time prompt for a game the player
 // has not yet decided to play with anyone is the one most reliably denied.
 import { Platform } from "react-native";
@@ -41,16 +41,15 @@ function projectId(): string | undefined {
 }
 
 /**
- * Asks for permission if it has not been asked before, and registers the
- * resulting token with the server.
+ * Registers this device's token with the server, where permission is already given or, with `ask`,
+ * is given now. `ask` is a tap's alone.
  *
  * Returns quietly on every path that cannot produce a token — web, a build
  * with no EAS project, a denied prompt — because none of them is an error the
  * player should be told about. Safe to call on every visit to the screen:
- * permission is only requested when the OS says it has not been decided, and
  * re-registering an unchanged token is one idempotent upsert.
  */
-export async function registerForPush({ ask = true }: { ask?: boolean } = {}): Promise<void> {
+export async function registerForPush({ ask = false }: { ask?: boolean } = {}): Promise<void> {
   if (!supported()) return;
 
   const id = projectId();
@@ -64,6 +63,10 @@ export async function registerForPush({ ask = true }: { ask?: boolean } = {}): P
     // canAskAgain is false once the player has said no. Asking anyway is a
     // no-op on iOS and a second dialog nobody wants on Android.
     if (ask && !granted && existing.canAskAgain) {
+      // Android 13 shows no prompt until the app has a notification channel.
+      if (Platform.OS === "android") {
+        await Notifications.setNotificationChannelAsync("default", { name: "Murlan Royale", importance: Notifications.AndroidImportance.HIGH });
+      }
       granted = (await Notifications.requestPermissionsAsync()).granted;
     }
     if (!granted) return;

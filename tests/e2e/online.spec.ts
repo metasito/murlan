@@ -221,3 +221,49 @@ test("online — a session replaced by a second tab is stated, and re-entering t
   await expect(first.getByText(it["sessionReplaced.title"])).toHaveCount(0);
   await context.close();
 });
+
+test("online — an offline friend is listed, found by name and sent the room's link", async ({
+  page,
+  baseURL,
+  browser,
+}) => {
+  test.setTimeout(2 * 60_000);
+  await openApp(page, baseURL!);
+  const host = uniqueUsername("e2ehost");
+  await registerNewAccount(page, host);
+
+  const friend = uniqueUsername("e2eaway");
+  const other = await browser.newContext({ locale: "it-IT" });
+  try {
+    const otherPage = await other.newPage();
+    await openApp(otherPage, baseURL!);
+    await registerNewAccount(otherPage, friend);
+    expect((await otherPage.request.post(`${baseURL}/api/friends/add`, { data: { username: host } })).status()).toBe(200);
+    const incoming = (await (await page.request.get(`${baseURL}/api/friends/requests`)).json()) as { id: string }[];
+    expect((await page.request.post(`${baseURL}/api/friends/accept/${incoming[0].id}`)).status()).toBe(200);
+  } finally {
+    await other.close();
+  }
+
+  await goToOnlineLobby(page);
+  await createRoom(page, { playerCount: 2, gameMode: "free_for_all" });
+  await page.getByRole("button", { name: it["room.invite"] }).click();
+  const sheet = page.getByRole("dialog", { name: it["room.inviteFriendsTitle"] });
+  await expect(sheet.getByText(friend, { exact: true })).toBeInViewport();
+
+  const search = sheet.getByRole("textbox", { name: it["room.friendsSearch"] });
+  await search.fill("nessuno");
+  await expect(sheet.getByText(it["room.friendsNoMatch"])).toBeVisible();
+  await search.fill(friend);
+
+  // No browser of theirs ever asked for notifications: only the link can reach them.
+  await sheet.getByRole("button", { name: it["room.sendLinkA11yLabel"].replace("{{username}}", friend) }).click();
+  await expect(sheet.getByRole("button", { name: it["room.inviteSentA11yLabel"].replace("{{username}}", friend) })).toBeDisabled();
+});
+
+test("online — a link to a room that is gone says why it cannot be joined", async ({ page, baseURL }) => {
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("e2edead"));
+  await page.goto(`${baseURL}/join/QQQQQQ`);
+  await expect(page.getByText(it["server.ROOM_NOT_FOUND"])).toBeVisible();
+});

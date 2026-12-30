@@ -105,7 +105,7 @@ describe('the invite panel waits for the server', () => {
     const asked = friendsAsked();
     await fireEvent.press(view.getByLabelText(locale['friends.loadRetryA11yLabel']));
     expect(friendsAsked()).toBe(asked + 1);
-    expect(view.queryByLabelText(locale['room.noFriendsOnline'])).toBeNull();
+    expect(view.queryByLabelText(locale['friends.emptyFriendsTitle'])).toBeNull();
     await view.unmount();
   });
 
@@ -126,7 +126,7 @@ describe('the invite panel waits for the server', () => {
   it('says the friends list is loading rather than empty', async () => {
     let answer = (_reply: HttpReply) => {};
     const view = await renderRoom(() => new Promise<HttpReply>((resolve) => (answer = resolve)));
-    expect(view.queryByLabelText(locale['room.noFriendsOnline'])).toBeNull();
+    expect(view.queryByLabelText(locale['friends.emptyFriendsTitle'])).toBeNull();
     expect(view.getAllByLabelText(locale['common.loading']).length).toBeGreaterThan(0);
     await act(async () => answer({ body: BESI }));
     await view.unmount();
@@ -136,26 +136,57 @@ describe('the invite panel waits for the server', () => {
 describe('who the invite panel offers', () => {
   const EIGHT = Array.from({ length: 8 }, (_, i) => ({ id: `f${i + 1}`, username: `Miku${i + 1}`, lastSeen: null }));
 
-  it('every online friend who is not in the room', async () => {
+  const [before, after] = locale['room.inviteA11yLabel'].split('{{username}}');
+  const offeredIn = (view: Awaited<ReturnType<typeof renderRoom>>) =>
+    view.getAllByLabelText(new RegExp(`^${before}Miku.*${after}$`)).map((row) => row.props.accessibilityLabel);
+  const named = (...ids: number[]) => ids.map((i) => `${before}Miku${i}${after}`);
+
+  it('every friend who is not in the room, those online first and then by name', async () => {
     const window = { width: 844, height: 390 };
-    const online = EIGHT.slice(0, 7).map((f) => f.id);
-    const view = await renderRoom({ body: EIGHT }, { window, onlineIds: online, joined: ['f1'] });
-    const [before, after] = locale['room.inviteA11yLabel'].split('{{username}}');
-    const offered = view.getAllByLabelText(new RegExp(`^${before}Miku.*${after}$`)).map((row) => row.props.accessibilityLabel);
-    expect(offered).toEqual(EIGHT.slice(1, 7).map((f) => `${before}${f.username}${after}`));
+    const view = await renderRoom({ body: [...EIGHT].reverse() }, { window, onlineIds: ['f7', 'f3'], joined: ['f1'] });
+    expect(offeredIn(view)).toEqual(named(3, 7, 2, 4, 5, 6, 8));
     await view.unmount();
   });
 
-  it('says the online friends are all here, not that there are none', async () => {
-    const view = await renderRoom({ body: EIGHT }, { onlineIds: ['f1', 'f2'], joined: ['f1', 'f2'] });
-    expect(view.queryByLabelText(locale['room.noFriendsOnline'])).toBeNull();
+  it('only those the search names, and says when it names nobody', async () => {
+    const view = await renderRoom({ body: EIGHT });
+    await fireEvent.changeText(view.getByLabelText(locale['room.friendsSearch']), ' KU5 ');
+    expect(offeredIn(view)).toEqual(named(5));
+    await fireEvent.changeText(view.getByLabelText(locale['room.friendsSearch']), 'zz');
+    expect(view.getByLabelText(locale['room.friendsNoMatch'])).toBeTruthy();
+    await view.unmount();
+  });
+
+  it('says the friends are all here, not that there are none', async () => {
+    const view = await renderRoom({ body: EIGHT.slice(0, 2) }, { joined: ['f1', 'f2'] });
+    expect(view.queryByLabelText(locale['friends.emptyFriendsTitle'])).toBeNull();
     expect(view.getByLabelText(locale['room.friendsAllHere'])).toBeTruthy();
     await view.unmount();
   });
 
-  it('says none is online while the only friend in the room is offline', async () => {
-    const view = await renderRoom({ body: EIGHT }, { onlineIds: [], joined: ['f1'] });
-    expect(view.getByLabelText(locale['room.noFriendsOnline'])).toBeTruthy();
+  it('says there are no friends where there are none', async () => {
+    const view = await renderRoom({ body: [] });
+    expect(view.getByLabelText(locale['friends.emptyFriendsTitle'])).toBeTruthy();
+    await view.unmount();
+  });
+
+  it('keeps saying invited after the sheet is closed and opened again', async () => {
+    const view = await renderRoom();
+    await fireEvent.press(view.getByLabelText(INVITE));
+    await act(async () => inviteAck(view).answer({ ok: true }));
+    await fireEvent.press(view.getByLabelText(locale['common.close']));
+    await fireEvent.press(view.getAllByRole('button', { name: locale['room.invite'] })[0]);
+    expect(view.getByLabelText(SENT)).toBeTruthy();
+    await view.unmount();
+  });
+
+  it('gives an offline friend nothing can reach the room link, along with the invite', async () => {
+    const spy = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+    const view = await renderRoom({ body: [{ ...BESI[0], notifiable: false }] }, { onlineIds: [] });
+    await fireEvent.press(view.getByLabelText(locale['room.sendLinkA11yLabel'].replace('{{username}}', 'Besi')));
+    expect((spy.mock.calls[0]![0] as { message: string }).message).toContain('/join/ABCDEF');
+    expect(view.socket().acks.some((a) => a.event === 'friend:invite')).toBe(true);
+    spy.mockRestore();
     await view.unmount();
   });
 });

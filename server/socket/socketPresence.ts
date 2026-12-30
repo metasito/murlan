@@ -28,9 +28,9 @@ import { clearDisconnectGrace } from "../game/gameTimers.ts";
 import { heldRoundFor } from "../game/gameTurn.ts";
 import { announceRejoin } from "./socketTable.ts";
 import { seatDropped, seatSocket, stopSpectating, unseatSocket } from "./seating.ts";
-import { NoPayloadSchema, FriendInviteSchema } from "../../shared/socketSchemas.ts";
+import { NoPayloadSchema, FriendInviteSchema, VisibilitySchema } from "../../shared/socketSchemas.ts";
 import { isShownOnline, shownOnlineAmong } from "./socketRegistry.ts";
-import { forgetPresence, onPresenceLost, onPresenceRestored, socialAgeMs, socialVersion, type LostHandler } from "../store/presence.ts";
+import { forgetPresence, onPresenceLost, onPresenceRestored, setHidden, socialAgeMs, socialVersion, type LostHandler } from "../store/presence.ts";
 import type { OnlineList } from "../../shared/protocol.ts";
 import { payload } from "../shared/payload.ts";
 import { OK, refuse } from "../shared/refusal.ts";
@@ -50,6 +50,18 @@ export function answerProbes(socket: Socket): void {
 }
 
 export function registerFriendHandlers({ socket, userId }: HandlerContext) {
+
+    onEvent(
+      socket,
+      "socket:visibility",
+      VisibilitySchema,
+      ({ hidden }) => {
+        setHidden(userId, hidden);
+        return OK;
+      },
+      // One per change of the app's state; unqueued, so it is not held behind a slow intent.
+      { limit: 60, windowMs: 60_000, unqueued: true }
+    );
 
     onEvent(
       socket,
