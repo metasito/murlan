@@ -1,6 +1,6 @@
 # Murlan — Privacy Policy
 
-*Last updated: 2026-12-29*
+*Last updated: 2026-12-30*
 
 Murlan is a card game. This policy describes what the app and its server collect, why, how long
 it is kept, and how to have it deleted. It matches the code that runs the service as of the date
@@ -19,10 +19,12 @@ The developer of Murlan Royale is the controller of the personal data described 
 password is stored only as a salted hash — we never hold the password itself. Alongside those we
 store whether your email has been confirmed, the date you registered, when you were last seen
 online, whether the tutorial has been offered to you, whether the account is an administrator of
-the service, and a six-character friend code generated at signup that no feature uses yet.
+the service, the date it was suspended if it is, and a six-character friend code generated at
+signup that no feature uses yet.
 
 **Email.** Your address is used for exactly two things: confirming the address is yours, and
-resetting your password if you forget it. We send no newsletters, no marketing, and no game
+resetting your password if you forget it. The one exception is an administrator of the service, whose
+address also receives the notices of player reports described below. We send no newsletters, no marketing, and no game
 notifications by email, and we never sell or share your address. While a confirmation or reset is
 outstanding we hold a hashed copy of the one-time code. Using the code marks it spent; the hash
 itself is deleted when it expires, which is minutes later.
@@ -57,7 +59,11 @@ automatically.
 **Blocks and reports.** If you block a player, we keep a record of the block until you unblock
 them or either account is deleted. If you report a player, we keep the reason you chose, any words
 you add, and the reported account and its username as it read at the time, so that an
-administrator of the service can review the report and act on it.
+administrator of the service can review the report and act on it. The
+administrators are told by email only that a report is waiting, with no name and none of your words. An
+administrator can replace an offensive username with a neutral one, or suspend the account:
+that ends its sessions, gives up its seat, deletes its push tokens, and refuses every sign-in until
+the suspension is lifted.
 Player reports are deleted after 90 days, or sooner if you delete your account. A report about an
 account deleted since is kept, with the username it was made against, until its 90 days are up.
 
@@ -132,10 +138,20 @@ settings — sound and music volumes, haptics, reduced motion, and your chosen c
 felt. The installation number described under App updates is kept there too. Deleting the app removes all of it. On the web, your browser also keeps the game's own files, so that
 it opens without a connection; clearing the site's data removes them.
 
+**The age your store account tells.** In places whose law requires it, such as Texas, California and
+Brazil, the iPhone and Android app asks Apple or Google which age band the store account on your
+device is in. They answer with a band, such as 13 to 15, never a date of birth, and may ask you
+first. We use it for one thing: if it is under 13, you cannot sign in or play online on that device,
+and an account signed in there is signed out. It stays in the app's memory until the app closes: we
+do not store it, send it to our server or anyone else, or use it for anything else. Elsewhere, and
+on the web, the app does not ask.
+
 ## Third parties
 
 - **Resend** delivers our verification and password-reset email. Your address and the contents of
-  that message pass through Resend so it can be sent. Resend receives nothing else about you.
+  that message pass through Resend so it can be sent. It also delivers the email that tells our
+  administrators a player report is waiting, which names nobody.
+  Resend receives nothing else about you.
 - **Expo** delivers push notifications. Your push token and the notification's text pass through
   Expo's push service, which hands them to Apple's push service on an iPhone or to Google's
   Firebase Cloud Messaging on Android to reach your device. None of them receives an email address,
@@ -154,7 +170,8 @@ neither exists in the app.
 
 ## Your data, your control
 
-You can delete your account at any time from Settings. It is permanent and immediate, with no
+You can delete your account at any time from Settings, in the app or in the web game, or ask us to by
+email: [how to delete your account](https://murlanroyale.com/delete-account/) gives the steps. It is permanent and immediate, with no
 recovery period: your account, friends list, invites, seat in any room, any room you host along
 with the round being played in it, match history, stats, ratings, achievements, blocks you made
 and blocks against you, the player reports you made, crash and bug reports, push
@@ -184,8 +201,8 @@ once and for five minutes. Other players appear in it by username only. Outstand
 and download links are left out: only a hash of each is stored, which cannot be turned back into
 the code. So are a block or a
 report another player made against you: it is theirs, and handing it over would tell you who
-blocked or reported you. If you cannot sign in, write to us at the address below and we will send you
-the same copy.
+blocked or reported you. If you cannot sign in, because your account is suspended or for any other
+reason, write to us at the address below: we will send you the same copy, or delete the account.
 
 ## Why we are allowed to use it
 
@@ -216,7 +233,8 @@ clauses or an equivalent adequacy decision.
 
 The game itself is suitable for all ages, but the online service is not directed at children. You
 must be at least 13, or older where your country's law asks
-for it, to create an account. Offline play needs no account. If you believe a child has created an
+for it, to create an account. Where Apple or Google tells the app that you are under 13, it does not
+let you sign in. Offline play needs no account. If you believe a child has created an
 account without a parent's permission, write to us and we will delete it.
 
 ## Changes to this policy
@@ -235,6 +253,7 @@ it.
 | Replays | 14 days after the round |
 | Crash reports, bug reports | 90 days, or until you delete your account |
 | Installation number for app updates | On your device, until you delete the app; Expo keeps what it receives for as long as its privacy policy says |
+| Age band from Apple or Google | In the app's memory, until the app closes |
 | Usage counts | 90 days. Totals only, not linked to an account |
 | Server error records | 30 days after the error last happened. Not linked to an account |
 | Blocks | Until the block is lifted, or either account is deleted |

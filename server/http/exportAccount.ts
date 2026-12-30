@@ -135,7 +135,7 @@ export const EXPORT_SECTIONS: Record<string, (userId: string) => Promise<Rows>> 
   client_errors: own(clientErrors, clientErrors.userId, "id", "userId"),
   bug_reports: own(bugReports, bugReports.userId, "id", "userId"),
   user_blocks: blockRows,
-  player_reports: own(playerReports, playerReports.reporterId, "id", "reporterId", "reportedId"),
+  player_reports: own(playerReports, playerReports.reporterId, "id", "reporterId", "reportedId", "mailedAt"),
 };
 
 /** A whole table, or `table.column` for the rows an exported table holds about the caller under that column. */

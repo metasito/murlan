@@ -96,14 +96,15 @@ footer a { color: ${Menu.words}; }
 @media (max-width: 360px) { header { gap: 14px; font-size: 0.88rem; } header > nav { gap: 0 9px; } }
 ${HOME_CSS}`;
 
-type Page = "" | "support/" | "privacy/" | "terms/";
-const PAGES: readonly Page[] = ["", "support/", "privacy/", "terms/"];
+const INNER = ["support/", "privacy/", "terms/", "delete-account/"] as const;
+type Page = "" | (typeof INNER)[number];
+const PAGES: readonly Page[] = ["", ...INNER];
 
 const read = (...at: string[]) => readFileSync(path.join(...at), "utf8").trim();
 /** Where the site is published, for what must name it in full: https://ogp.me takes no relative address. */
 const BASE = read(KIT, "metadata/en-US/marketing_url.txt");
 const titleOf = (page: Page, lang: Locale) =>
-  page === "support/" ? WORDS[lang].support : page === "" ? BRAND : translate(lang, page === "privacy/" ? "legal.privacyPolicy" : "legal.terms");
+  page === "support/" ? WORDS[lang].support : page === "" ? BRAND : translate(lang, page === "privacy/" ? "legal.privacyPolicy" : page === "terms/" ? "legal.terms" : "settings.deleteAccount");
 
 function shell({ lang, page, title, body, up, licences = false }: { lang: Locale; page: Page; title: string; body: string; up: string; licences?: boolean }): string {
   const { at } = LANGS[lang];
@@ -115,7 +116,7 @@ function shell({ lang, page, title, body, up, licences = false }: { lang: Locale
   const about = home ? read(KIT, LANGS[lang].texts, "promotional_text.txt") : slogan;
   const address = `${BASE}${licences ? "licences/" : `${at}${page}`}`;
   const w = WORDS[lang];
-  const short: Record<Exclude<Page, "">, string> = { "support/": w.support, "privacy/": translate(lang, "legal.privacyShort"), "terms/": translate(lang, "legal.termsShort") };
+  const short: Record<Exclude<Page, "">, string> = { "support/": w.support, "privacy/": translate(lang, "legal.privacyShort"), "terms/": translate(lang, "legal.termsShort"), "delete-account/": translate(lang, "settings.deleteAccount") };
   const linkTo = (to: Exclude<Page, "">) => `<a href="${link(to)}"${here(to === page)}>${escapeHtml(short[to])}</a>`;
   return `<!doctype html>
 <html lang="${lang}">
@@ -156,7 +157,7 @@ ${body}
 </main>
 <footer>
 <nav aria-label="${BRAND}">
-${(["support/", "privacy/", "terms/"] as const).map(linkTo).join("\n")}
+${INNER.map(linkTo).join("\n")}
 </nav>
 <p>${w.who} <a href="mailto:${EMAIL}">${EMAIL}</a></p>
 <p>${w.hosted} (<a href="${HOSTED_POLICY}">GitHub</a>).</p>
@@ -167,20 +168,20 @@ ${(["support/", "privacy/", "terms/"] as const).map(linkTo).join("\n")}
 }
 
 /** A link to a document's file, as the repository reads it, becomes the server's path to it. */
-const served = (markdown: string) => markdown.replace(/\]\((?:[./]*|(?:\.\.\/)+legal\/)(privacy|terms)\.md\)/gi, (_, to: string) => `](/${to.toLowerCase()})`);
+const served = (markdown: string) => markdown.replace(/\]\((?:[./]*|(?:\.\.\/)+legal\/)(privacy|terms|delete-account)\.md\)/gi, (_, to: string) => `](/${to.toLowerCase()})`);
 
 /** The legal documents name their siblings by the server's paths; here each is a folder beside this one. */
 const linked = (html: string, up: string, at: string) =>
   html
     .replace(/<code>\/(privacy|terms|licences)<\/code>/g, '<a href="/$1">/$1</a>')
-    .replace(/href="\/(privacy|terms|licences)"/g, (_, to: string) => `href="${up}${to === "licences" ? "" : at}${to}/"`);
+    .replace(/href="\/(privacy|terms|licences|delete-account)"/g, (_, to: string) => `href="${up}${to === "licences" ? "" : at}${to}/"`);
 
 const slab = (html: string) => `<div class="slab">\n${html}\n</div>`;
 
 function bodyOf(page: Exclude<Page, "">, lang: Locale, up: string): string {
   const { at } = LANGS[lang];
   const name = page.slice(0, -1);
-  if (name === "support") return slab(linked(markdownToHtml(served(read(ROOT, "website", lang, "support.md"))), up, at));
+  if (page === "support/" || page === "delete-account/") return slab(linked(markdownToHtml(served(read(ROOT, "website", lang, `${name}.md`))), up, at));
   const source = LEGAL_SOURCES[name as keyof typeof LEGAL_SOURCES];
   const markdown = lang === "en" ? read(ROOT, "legal", source) : read(ROOT, "website", lang, `${name}.md`).replace(/^<!--.*-->\s*/, "");
   const note = WORDS[lang].translated && `<p>${WORDS[lang].translated} <a href="${up}${page}" lang="en" hreflang="en">English</a></p>\n`;

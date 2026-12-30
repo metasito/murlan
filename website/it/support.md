@@ -14,7 +14,7 @@ Nella schermata di accesso scegli "Password dimenticata?" e inserisci l'indirizz
 
 ## Come elimino il mio account?
 
-Nell'app: Impostazioni → "Elimina account", poi conferma. L'account e i suoi dati vengono eliminati subito e non si possono recuperare. L'[informativa sulla privacy](privacy.md) elenca il poco che resta, e per quanto. Se non riesci ad accedere, scrivici dall'indirizzo email dell'account.
+Nell'app o nel gioco web: Impostazioni → "Elimina account", poi conferma. Puoi anche chiederlo a noi per email. [Elimina il tuo account](delete-account.md) spiega ogni passaggio, che cosa viene eliminato, il poco che resta, e per quanto.
 
 ## Come ottengo una copia dei miei dati?
 

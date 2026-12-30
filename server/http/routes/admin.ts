@@ -3,6 +3,11 @@ import { requireAdmin } from "../access.ts";
 import { adminSnapshot } from "../admin.ts";
 import { renderAdminPage } from "../adminPage.ts";
 import { runningCommitSha } from "../buildInfo.ts";
+import { readParam } from "../validate.ts";
+import { userStore } from "../../store/userStore.ts";
+import { evictUser } from "../../socket/socketRegistry.ts";
+import { friendships } from "../../socket/friendships.ts";
+import { track } from "../../shared/inFlight.ts";
 import { logger } from "../../shared/logger.ts";
 import { PROVISIONAL_ROUNDS } from "../../../lib/game/rating.ts";
 
@@ -19,6 +24,36 @@ export function mountAdmin(app: Express): void {
       logger.error({ err }, "Failed to build the admin snapshot");
       res.status(500).type("text/plain").send("Snapshot failed");
     }
+  });
+
+  app.post("/admin/users/:userId/suspend", requireAdmin, async (req, res) => {
+    const userId = readParam(res, req.params.userId);
+    if (userId === null) return;
+    const seatedRoomIds = await userStore.suspend(userId);
+    if (!seatedRoomIds) {
+      res.status(409).type("text/plain").send("Not suspended: no such account, or an administrator's");
+      return;
+    }
+    await evictUser(userId, seatedRoomIds);
+    logger.info({ adminId: req.session.userId, userId }, "Account suspended");
+    res.redirect(303, "/admin");
+  });
+
+  app.post("/admin/users/:userId/restore", requireAdmin, async (req, res) => {
+    const userId = readParam(res, req.params.userId);
+    if (userId === null) return;
+    await userStore.restore(userId);
+    logger.info({ adminId: req.session.userId, userId }, "Account restored");
+    res.redirect(303, "/admin");
+  });
+
+  app.post("/admin/users/:userId/reset-name", requireAdmin, async (req, res) => {
+    const userId = readParam(res, req.params.userId);
+    if (userId === null) return;
+    await userStore.resetUsername(userId);
+    void track(friendships.shownTo(userId).then(friendships.changedFor));
+    logger.info({ adminId: req.session.userId, userId }, "Username reset");
+    res.redirect(303, "/admin");
   });
 
   app.get("/api/admin/version", requireAdmin, (_req, res) => {

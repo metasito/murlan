@@ -53,6 +53,7 @@
     "store:shots": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/shots.ts",
     "store:posters": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/posters.ts",
     "store:screens": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/screens.ts",
+    "store:play": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/play.ts",
     "store:site": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/site.ts",
     "store:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/check.ts"
   },
@@ -69,6 +70,7 @@
     "connect-pg-simple": "^10.0.0",
     "drizzle-orm": "^0.45.4",
     "expo": "~58.1.5",
+    "expo-age-range": "~58.0.3",
     "expo-asset": "~58.0.21",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.16",

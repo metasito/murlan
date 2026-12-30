@@ -932,9 +932,16 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     };
 
     const onPlayerReconnected = (
-      payload: ServerPayload & { userId: string; seatIndex?: number | null }
+      payload: ServerPayload & { userId: string; username: string; seatIndex?: number | null }
     ) => {
-      clearDisconnectedSeat(payload.seatIndex);
+      const { seatIndex, username } = payload;
+      const known = roomRef.current;
+      // A roster sent while a bot held their seat is without them, and none is sent on their return.
+      if (known && typeof seatIndex === "number" && !known.players.some((p) => p.userId === payload.userId)) {
+        roomRef.current = { ...known, players: [...known.players, { seatIndex, userId: payload.userId, username }] };
+        setRoom(roomRef.current);
+      }
+      clearDisconnectedSeat(seatIndex);
       // The room is told, the returner included; their own link already says it (`linkPill`).
       if (payload.userId === userId) return;
       const notice = { payload, back: true };

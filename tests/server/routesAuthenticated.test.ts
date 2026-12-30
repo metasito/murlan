@@ -62,7 +62,13 @@ const SIGNED_IN = [
   "GET /api/stats/achievements",
 ];
 
-const ADMIN = ["GET /admin", "GET /api/admin/version"];
+const ADMIN = [
+  "GET /admin",
+  "POST /admin/users/:userId/suspend",
+  "POST /admin/users/:userId/restore",
+  "POST /admin/users/:userId/reset-name",
+  "GET /api/admin/version",
+];
 
 const sorted = (list: string[]) => [...list].sort();
 const noop: RequestHandler = (_req, _res, next) => next();

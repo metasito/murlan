@@ -1,8 +1,8 @@
-<!-- translates legal/PRIVACY.md at 579d8de8dccd -->
+<!-- translates legal/PRIVACY.md at 227071bc2ce4 -->
 
 # Murlan — Politika e privatësisë
 
-*Përditësuar më: 2026-12-29*
+*Përditësuar më: 2026-12-30*
 
 Murlani është një lojë letrash. Kjo politikë përshkruan çfarë mbledhin aplikacioni dhe serveri i tij, pse, për sa kohë ruhet dhe si mund të fshihet. Ajo përputhet me kodin që e mban në punë shërbimin në datën e mësipërme. Publikohet te `/privacy`, në adresën e vetë shërbimit me të cilin lidhet aplikacioni, dhe pranë saj kushtet e përdorimit te `/terms`; të dyja hapen nga Cilësimet e aplikacionit dhe nga formulari i regjistrimit.
 
@@ -12,9 +12,9 @@ Përgjegjës për të dhënat personale të përshkruara këtu është zhvillues
 
 ## Çfarë mbledhim
 
-**Llogaria jote.** Për të krijuar një llogari duhen një emër përdoruesi, një fjalëkalim dhe një adresë emaili. Fjalëkalimi ruhet vetëm si hash me salt: vetë fjalëkalimin nuk e kemi kurrë. Bashkë me to ruajmë nëse emaili është konfirmuar, datën e regjistrimit, herën e fundit që ishe online, nëse të është ofruar udhëzuesi, nëse llogaria është administrator i shërbimit, dhe një kod shoku prej gjashtë karakteresh, i krijuar në regjistrim, që ende nuk e përdor asnjë funksion.
+**Llogaria jote.** Për të krijuar një llogari duhen një emër përdoruesi, një fjalëkalim dhe një adresë emaili. Fjalëkalimi ruhet vetëm si hash me salt: vetë fjalëkalimin nuk e kemi kurrë. Bashkë me to ruajmë nëse emaili është konfirmuar, datën e regjistrimit, herën e fundit që ishe online, nëse të është ofruar udhëzuesi, nëse llogaria është administrator i shërbimit, datën kur u pezullua, nëse është e pezulluar, dhe një kod shoku prej gjashtë karakteresh, i krijuar në regjistrim, që ende nuk e përdor asnjë funksion.
 
-**Emaili.** Adresa jote përdoret saktësisht për dy gjëra: për të konfirmuar se është e jotja dhe për të vendosur një fjalëkalim të ri nëse e harron. Nuk dërgojmë buletine, reklama ose njoftime loje me email, dhe nuk e shesim e nuk e ndajmë kurrë adresën tënde. Sa kohë një konfirmim ose rivendosje është në pritje, ruajmë hash-in e kodit njëpërdorimsh. Kur e përdor kodin, ai shënohet si i përdorur; hash-i fshihet kur skadon, pak minuta më vonë.
+**Emaili.** Adresa jote përdoret saktësisht për dy gjëra: për të konfirmuar se është e jotja dhe për të vendosur një fjalëkalim të ri nëse e harron. I vetmi përjashtim janë administratorët e shërbimit, adresa e të cilëve merr edhe njoftimet për raportimet, të përshkruara më poshtë. Nuk dërgojmë buletine, reklama ose njoftime loje me email, dhe nuk e shesim e nuk e ndajmë kurrë adresën tënde. Sa kohë një konfirmim ose rivendosje është në pritje, ruajmë hash-in e kodit njëpërdorimsh. Kur e përdor kodin, ai shënohet si i përdorur; hash-i fshihet kur skadon, pak minuta më vonë.
 
 **Njoftimet push.** Nëse i aktivizon, pajisja jote regjistron një token te shërbimi push i Expo-s, që të të tregojmë kur një shok të fton në një lojë. Është i vetmi njoftim që dërgojmë: asnjë kujtesë për radhën dhe asnjë rezultat. Ruajmë token-in, platformën (iOS ose Android) dhe gjuhën e aplikacionit, dhe asgjë tjetër për pajisjen tënde. Për t'u regjistruar, aplikacioni i jep Expo-s edhe token-in që Apple ose Google i ka dhënë pajisjes dhe një numër të rastësishëm të krijuar për këtë instalim; iPhone e ruan atë numër te keychain, të cilin fshirja e aplikacionit mund të mos e pastrojë.
 
@@ -24,7 +24,7 @@ Kur shërbimi punon në më shumë se një server dhe ti je lidhur me një tjet�
 
 **Të dhënat shoqërore dhe lojërat e mbaruara.** Lista e shokëve, ftesat në pritje, historiku i ndeshjeve, vlerësimet, statistikat dhe arritjet ruhen te llogaria jote që loja të punojë dhe ti të shohësh përparimin tënd. Çdo dorë e mbaruar ruhet edhe si përsëritje për 14 ditë, që lojtarët e saj ta shohin sërish (një ndeshje me disa duar lë disa përsëritje); pastaj fshihet automatikisht.
 
-**Bllokimet dhe raportimet.** Nëse bllokon një lojtar, e ruajmë bllokimin derisa ta heqësh ose derisa të fshihet njëra nga llogaritë. Nëse raporton një lojtar, ruajmë arsyen që zgjodhe, fjalët që shton dhe llogarinë e raportuar me emrin e përdoruesit që kishte në atë kohë, që një administrator i shërbimit ta shqyrtojë raportimin dhe të veprojë. Raportimet fshihen pas 90 ditësh, ose më herët nëse e fshin llogarinë tënde. Një raportim për një llogari të fshirë ndërkohë ruhet, me emrin kundër të cilit u bë, derisa të mbushen 90 ditët.
+**Bllokimet dhe raportimet.** Nëse bllokon një lojtar, e ruajmë bllokimin derisa ta heqësh ose derisa të fshihet njëra nga llogaritë. Nëse raporton një lojtar, ruajmë arsyen që zgjodhe, fjalët që shton dhe llogarinë e raportuar me emrin e përdoruesit që kishte në atë kohë, që një administrator i shërbimit ta shqyrtojë raportimin dhe të veprojë. Administratorët njoftohen me email vetëm se ka një raportim për të lexuar, pa asnjë emër dhe pa fjalët e tua. Një administrator mund ta zëvendësojë një emër fyes me një emër asnjanës, ose ta pezullojë llogarinë: pezullimi i mbyll sesionet e saj, e liron vendin e saj, i fshin token-ët e saj push dhe e refuzon çdo hyrje derisa të hiqet. Raportimet fshihen pas 90 ditësh, ose më herët nëse e fshin llogarinë tënde. Një raportim për një llogari të fshirë ndërkohë ruhet, me emrin kundër të cilit u bë, derisa të mbushen 90 ditët.
 
 **Raportet e gabimeve dhe të problemeve.** Kur aplikacioni ka një gabim, ose humb lidhjen në një mënyrë që e sheh vetëm pajisja jote, na dërgon një raport me mesazhin e gabimit, gjurmën e stack-ut (bashkë me përbërësit që ishin në ekran), versionin e aplikacionit, platformën dhe ekranin ku ishe: kurrë letrat e tua ose gjendjen e lojës. Raportet dërgohen vetëm kur ke hyrë në llogari, prandaj lidhen me llogarinë tënde. Formulari në aplikacion për të raportuar një problem dërgon vetëm atë që shkruan, plus ekranin ku ishe, versionin e aplikacionit, platformën dhe gjuhën: asnjë mesazh gabimi dhe asnjë gjurmë. Të dyja ruhen për 90 ditë dhe pastaj fshihen automatikisht.
 
@@ -43,9 +43,11 @@ Rreshta të tjerë të të njëjtit regjistër e përmendin një llogari: çdo m
 
 **Në pajisjen tënde.** Aplikacioni ruan disa gjëra te ti, dhe nuk na i dërgon: të dhënat e llogarisë me të cilën ke hyrë, një lojë offline në vazhdim, dhomën e fundit online ku ishe, gjuhën e zgjedhur, nëse e ke parë udhëzuesin dhe deri ku, dhe cilësimet e tua: volumin e tingujve dhe të muzikës, dridhjen, lëvizjen e pakësuar, kurrizin e letrave dhe cohën e tavolinës që ke zgjedhur. Aty ruhet edhe numri i instalimit i përshkruar te Përditësimet e aplikacionit. Fshirja e aplikacionit i heq të gjitha. Në web, shfletuesi yt mban edhe skedarët e vetë lojës, që ajo të hapet pa lidhje; pastrimi i të dhënave të faqes i heq.
 
+**Mosha që tregon llogaria e dyqanit.** Aty ku e kërkon ligji, për shembull në Teksas, në Kaliforni dhe në Brazil, aplikacioni për iPhone dhe Android pyet Apple-in ose Google-in në cilën grupmoshë është llogaria e dyqanit në pajisjen tënde. Ata përgjigjen me një grupmoshë, për shembull nga 13 deri në 15 vjeç, kurrë me datëlindjen, dhe mund të të pyesin më parë. E përdorim vetëm për një gjë: nëse je nën 13 vjeç, në atë pajisje nuk mund të hysh në llogari e as të luash online, dhe një llogari e hapur atje mbyllet. Mbetet në kujtesën e aplikacionit derisa ai të mbyllet: nuk e ruajmë, nuk ia dërgojmë serverit tonë ose dikujt tjetër dhe nuk e përdorim për asgjë tjetër. Gjetkë, dhe në web, aplikacioni nuk pyet.
+
 ## Palët e treta
 
-- **Resend** dorëzon emailet tona të verifikimit dhe të rivendosjes së fjalëkalimit. Adresa jote dhe përmbajtja e atij mesazhi kalojnë përmes Resend-it që të dërgohen. Resend nuk merr asgjë tjetër për ty.
+- **Resend** dorëzon emailet tona të verifikimit dhe të rivendosjes së fjalëkalimit. Adresa jote dhe përmbajtja e atij mesazhi kalojnë përmes Resend-it që të dërgohen. Ai dorëzon edhe emailin që i njofton administratorët tanë se ka një raportim për të lexuar, pa përmendur askënd. Resend nuk merr asgjë tjetër për ty.
 - **Expo** dorëzon njoftimet push. Token-i yt push dhe teksti i njoftimit kalojnë përmes shërbimit push të Expo-s, që ia jep shërbimit push të Apple-it në iPhone ose Firebase Cloud Messaging të Google-it në Android, që të arrijnë te pajisja jote. Asnjëri prej tyre nuk merr adresë emaili, fjalëkalim ose të dhëna loje. Expo dorëzon edhe përditësimet e aplikacionit dhe merr atë që renditet më lart te Përditësimet e aplikacionit. Të dyja i bën për ne, siç e përshkruan [politika e saj e privatësisë](https://expo.dev/privacy).
 - **Cloudflare** e përcjell, për ne, trafikun mes teje dhe serverit tonë. Ajo e sheh adresën tënde IP dhe gjithçka që kalon, edhe fjalëkalimin kur hyn në llogari.
 - **Një kompani ruajtjeje në BE**, e ndryshme nga ofruesi ynë i hostimit, mban kopje të koduara të kopjeve të bazës së të dhënave. Ajo nuk e ka çelësin për t'i lexuar.
@@ -55,13 +57,13 @@ Nuk shfaqim reklama dhe nuk ofrojmë lojë me para të vërteta, prandaj asgjë 
 
 ## Të dhënat e tua, kontrolli yt
 
-Mund ta fshish llogarinë në çdo kohë te Cilësimet. Fshirja është e përhershme dhe e menjëhershme, pa periudhë rikthimi: llogaria, shokët, ftesat, vendi në çdo dhomë, çdo dhomë ku je hosti bashkë me dorën që luhet aty, historiku i ndeshjeve, statistikat, vlerësimet, arritjet, bllokimet që ke bërë dhe ato kundër teje, raportimet e lojtarëve që ke bërë, raportet e gabimeve dhe të problemeve, token-ët push, kodet e emailit në pritje dhe sesionet fshihen të gjitha me një hap. Numri i llogarisë tënde hiqet edhe nga historiku i lojtarëve të tjerë, ku vendi yt mbetet pa emër, dhe nga çdo raportim që një lojtar tjetër bëri për ty, i cili mban emrin e përdoruesit kundër të cilit u bë derisa të mbushen 90 ditët. Përjashtim bëjnë regjistrat e serverit, në masën e kufizuar të përshkruar më sipër, dhe kopjet e bazës së të dhënave: një llogari e fshirë mbetet në kopjet e bëra para fshirjes derisa secila të fshihet, 14 ditë pasi u bë; kopja më e re ruhet gjithmonë, sado e vjetër të jetë.
+Mund ta fshish llogarinë në çdo kohë te Cilësimet, në aplikacion ose në lojën web, ose të na e kërkosh me email: [si ta fshish llogarinë](https://murlanroyale.com/sq/delete-account/) i tregon hapat. Fshirja është e përhershme dhe e menjëhershme, pa periudhë rikthimi: llogaria, shokët, ftesat, vendi në çdo dhomë, çdo dhomë ku je hosti bashkë me dorën që luhet aty, historiku i ndeshjeve, statistikat, vlerësimet, arritjet, bllokimet që ke bërë dhe ato kundër teje, raportimet e lojtarëve që ke bërë, raportet e gabimeve dhe të problemeve, token-ët push, kodet e emailit në pritje dhe sesionet fshihen të gjitha me një hap. Numri i llogarisë tënde hiqet edhe nga historiku i lojtarëve të tjerë, ku vendi yt mbetet pa emër, dhe nga çdo raportim që një lojtar tjetër bëri për ty, i cili mban emrin e përdoruesit kundër të cilit u bë derisa të mbushen 90 ditët. Përjashtim bëjnë regjistrat e serverit, në masën e kufizuar të përshkruar më sipër, dhe kopjet e bazës së të dhënave: një llogari e fshirë mbetet në kopjet e bëra para fshirjes derisa secila të fshihet, 14 ditë pasi u bë; kopja më e re ruhet gjithmonë, sado e vjetër të jetë.
 
 Një gjë bëhet anonime në vend që të fshihet. Një përsëritje u përket të gjithëve që luajtën atë dorë, prandaj fshirja e sates do t'ua hiqte edhe të tjerëve. Në vend të kësaj, nga përsëritja fshihen id-ja e llogarisë dhe emri yt (të tjerët shohin një vend pa emër), dhe hedhjet mbeten derisa përsëritja të skadojë, 14 ditë pas dorës. Një përsëritje pa asnjë lojtar të mbetur fshihet krejtësisht.
 
 Numërimet e përdorimit dhe regjistri i gabimeve të serverit nuk hiqen kur fshin llogarinë, sepse asnjëri nuk thotë për llogarinë e kujt bëhet fjalë.
 
-Mund të shkarkosh një kopje të të dhënave të tua në çdo kohë, pasi të kesh hyrë, te Cilësimet → "Shkarko të dhënat e mia": një skedar me të dhënat e llogarisë (kurrë fjalëkalimin), shokët dhe ftesat, dhomat ku je hosti dhe vendet e tua, statistikat, vlerësimet, arritjet, historikun e ndeshjeve, përsëritjet e duarve që ke luajtur, token-ët push, raportet e gabimeve dhe të problemeve, lojtarët që ke bllokuar dhe raportimet që ke bërë. Në telefon aplikacioni e hap skedarin në shfletues me një lidhje që punon vetëm një herë dhe për pesë minuta. Lojtarët e tjerë shfaqen aty vetëm me emrin e përdoruesit. Lihen jashtë kodet e emailit në pritje dhe lidhjet e shkarkimit: nga secila ruhet vetëm një hash, nga i cili kodi nuk mund të nxirret. Lihet jashtë edhe një bllokim ose raportim që një lojtar tjetër bëri kundër teje: është i tij, dhe po të ta jepnim do të të tregonte kush të ka bllokuar ose raportuar. Nëse nuk hyn dot, na shkruaj te adresa më poshtë dhe do të të dërgojmë të njëjtën kopje.
+Mund të shkarkosh një kopje të të dhënave të tua në çdo kohë, pasi të kesh hyrë, te Cilësimet → "Shkarko të dhënat e mia": një skedar me të dhënat e llogarisë (kurrë fjalëkalimin), shokët dhe ftesat, dhomat ku je hosti dhe vendet e tua, statistikat, vlerësimet, arritjet, historikun e ndeshjeve, përsëritjet e duarve që ke luajtur, token-ët push, raportet e gabimeve dhe të problemeve, lojtarët që ke bllokuar dhe raportimet që ke bërë. Në telefon aplikacioni e hap skedarin në shfletues me një lidhje që punon vetëm një herë dhe për pesë minuta. Lojtarët e tjerë shfaqen aty vetëm me emrin e përdoruesit. Lihen jashtë kodet e emailit në pritje dhe lidhjet e shkarkimit: nga secila ruhet vetëm një hash, nga i cili kodi nuk mund të nxirret. Lihet jashtë edhe një bllokim ose raportim që një lojtar tjetër bëri kundër teje: është i tij, dhe po të ta jepnim do të të tregonte kush të ka bllokuar ose raportuar. Nëse nuk hyn dot, sepse llogaria jote është e pezulluar ose për çdo arsye tjetër, na shkruaj te adresa më poshtë: do të të dërgojmë të njëjtën kopje, ose do ta fshijmë llogarinë.
 
 ## Pse kemi të drejtë t'i përdorim
 
@@ -79,7 +81,7 @@ Resend, Expo dhe Cloudflare janë kompani në Shtetet e Bashkuara, prandaj të d
 
 ## Fëmijët
 
-Vetë loja është e përshtatshme për të gjitha moshat, por shërbimi online nuk u drejtohet fëmijëve. Për të krijuar një llogari duhet të kesh të paktën 13 vjeç, ose më shumë aty ku e kërkon ligji i vendit tënd. Për të luajtur offline nuk duhet llogari. Nëse beson se një fëmijë ka krijuar një llogari pa lejen e një prindi, na shkruaj dhe do ta fshijmë.
+Vetë loja është e përshtatshme për të gjitha moshat, por shërbimi online nuk u drejtohet fëmijëve. Për të krijuar një llogari duhet të kesh të paktën 13 vjeç, ose më shumë aty ku e kërkon ligji i vendit tënd. Kur Apple ose Google i tregon aplikacionit se je nën 13 vjeç, ai nuk të lë të hysh në llogari. Për të luajtur offline nuk duhet llogari. Nëse beson se një fëmijë ka krijuar një llogari pa lejen e një prindi, na shkruaj dhe do ta fshijmë.
 
 ## Ndryshimet e kësaj politike
 
@@ -96,6 +98,7 @@ Nëse kjo politikë ndryshon, teksti i ri publikohet në këtë faqe dhe bashkë
 | Përsëritjet | 14 ditë pas dorës |
 | Raportet e gabimeve dhe të problemeve | 90 ditë, ose derisa të fshish llogarinë |
 | Numri i instalimit për përditësimet | Në pajisjen tënde, derisa të fshish aplikacionin; Expo e ruan atë që merr për aq kohë sa thotë politika e saj |
+| Grupmosha nga Apple ose Google | Në kujtesën e aplikacionit, derisa ai të mbyllet |
 | Numërimet e përdorimit | 90 ditë. Vetëm totale, të palidhura me një llogari |
 | Regjistri i gabimeve të serverit | 30 ditë pasi gabimi ndodhi për herë të fundit. I palidhur me një llogari |
 | Bllokimet | Derisa të hiqet bllokimi, ose të fshihet njëra nga llogaritë |

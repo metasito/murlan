@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
 import { act, render } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 
 import { RotateOverlay } from '@/components/table/rotateOverlay';
 import { DEFAULT_CARD_BACK, setCosmetics, TABLE_FELT_IDS } from '@/lib/cosmetics';
@@ -33,6 +34,13 @@ describe('the portrait cover', () => {
     expect(view.queryAllByText(locale['gameTable.rotateTitle'], { includeHiddenElements: true })).toHaveLength(1);
     expect(view.queryAllByText(locale['gameTable.rotateBody'], { includeHiddenElements: true })).toHaveLength(0);
   });
+});
+
+(Platform.OS === 'ios' ? it : it.skip)('asks for a wider window on an iPad, where one can be made narrow', async () => {
+  jest.spyOn(Platform as { isPad: boolean }, 'isPad', 'get').mockReturnValue(true);
+  const view = await render(<RotateOverlay up />);
+  expect(view.queryAllByText(locale['gameTable.widenTitle'], { includeHiddenElements: true })).toHaveLength(1);
+  jest.restoreAllMocks();
 });
 
 it.each(TABLE_FELT_IDS)('the cover draws the %s table to a player who chose it', async (felt) => {

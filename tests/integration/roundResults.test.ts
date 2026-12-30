@@ -276,6 +276,36 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
     assert.deepEqual(await recorded([ids[1]!]), { stats: 0, history: 0, ratings: 0, replays: 0 });
   });
 
+  test("a deletion that commits beside the round leaves its account in neither the replay nor the history", async () => {
+    const [stays, plays, left] = await users(3, "beside");
+    await Promise.all([stays!, plays!, left!].map(waitForPendingCode));
+    // `left` gave up the seat in an earlier round, so only the seat names them; `plays` finished this one.
+    const deletion = await holdRowLock("DELETE FROM users WHERE id = ANY($1)", [[plays, left]]);
+    try {
+      const commit = recordRound([seat(stays!, 1, 3), seat(plays!, 2, 3)], "free_for_all", new Date(), {
+        seats: [
+          { seatIndex: 0, userId: stays!, vacatedBy: null, name: "Stays" },
+          { seatIndex: 1, userId: plays!, vacatedBy: null, name: "Plays" },
+          { seatIndex: 2, userId: null, vacatedBy: left!, name: "Left" },
+        ],
+        moves: [A_MOVE],
+      });
+      await deletion.waitForBlocked(1, /ORDER BY id FOR NO KEY UPDATE/);
+      await deletion.release();
+      assert.equal((await commit).kind, "committed");
+    } finally {
+      await deletion.release();
+    }
+    const [replay] = await server.query<{ seats: unknown }>("SELECT seats FROM round_replays WHERE seats @> $1::jsonb", [JSON.stringify([{ userId: stays }])]);
+    assert.deepEqual(replay?.seats, [
+      { seatIndex: 0, userId: stays, vacatedBy: null, name: "Stays" },
+      { seatIndex: 1, userId: null, vacatedBy: null, name: "" },
+      { seatIndex: 2, userId: null, vacatedBy: null, name: "" },
+    ]);
+    const [history] = await server.query<{ opponents: string[] }>("SELECT opponents FROM round_history WHERE user_id = $1", [stays]);
+    assert.deepEqual(history?.opponents, [""]);
+  });
+
   test("a first round starts a streak for its winner alone, and one nobody moved in leaves no replay", async () => {
     const ids = await users(2, "first");
     await recordRound([seat(ids[0]!, 1), seat(ids[1]!, 2)], "free_for_all", new Date(), {

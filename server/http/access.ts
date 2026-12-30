@@ -3,13 +3,26 @@ import type { User } from "../../shared/schema.ts";
 import { userStore } from "../store/userStore.ts";
 import { payload } from "../shared/payload.ts";
 
-export function requireAuth(req: Request, res: Response, next: NextFunction): void {
-  if (!req.session.userId) {
+/**
+ * A session is not enough: one can outlive its account, or be written back by a request in flight
+ * when a suspension deleted it. The row it reads is `signedInUser`'s.
+ */
+export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const user = req.session.userId ? await userStore.getUser(req.session.userId) : undefined;
+  if (!user) {
     res.status(401).json({ ...payload("NOT_AUTHENTICATED") });
     return;
   }
+  if (user.suspendedAt) {
+    refuseSuspended(res);
+    return;
+  }
+  res.locals.user = user;
   next();
 }
+
+/** The caller's row, on a route behind `requireAuth`. */
+export const signedInUser = (res: Response): User => res.locals.user as User;
 
 /**
  * The owner, and nobody else. `requireAuth` alone is not enough here: this is
@@ -33,12 +46,7 @@ export async function requireAdmin(req: Request, res: Response, next: NextFuncti
   next();
 }
 
-/** The signed-in account's row, or null after replying 401 NOT_AUTHENTICATED: its session outlived it. */
-export async function loadUser(res: Response, userId: string): Promise<User | null> {
-  const user = await userStore.getUser(userId);
-  if (!user) {
-    res.status(401).json({ ...payload("NOT_AUTHENTICATED") });
-    return null;
-  }
-  return user;
+/** 401, never 403: it is the one status a client ends its session on, instead of asking again. */
+export function refuseSuspended(res: Response): void {
+  res.status(401).json({ ...payload("ACCOUNT_SUSPENDED") });
 }

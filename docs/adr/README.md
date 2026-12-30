@@ -44,6 +44,7 @@ An ADR is history and is never rewritten. A decision that no longer holds gets
 | [0036](0036-one-place-for-each-kind-of-thing.md) | One place for each kind of thing | Accepted | `store/`, `website/`, `legal/` and `config/` beside the code; `docs/` and `scripts/` in folders; the README is the front door. |
 | [0037](0037-every-touch-screen-is-landscape.md) | The app is landscape everywhere, its browser too | Accepted | A browser window taller than wide has its `body` turned by CSS, pointers and insets with it, computers included. |
 | [0038](0038-the-ticket-loop-is-retired.md) | The ticket loop is retired | Accepted | No supervisor works the queue: its good parts are `tools/agent/`, `/ticket` and one reviewer |
+| [0039](0039-the-stores-age-signal-closes-online-play-under-13.md) | The stores' age signal closes online play to a player under 13 | Accepted | Asked only where Apple or Google says the law requires it, held in memory; under 13 there is no signing in and offline play is whole; every other answer, and none, changes nothing. |
 
 Number 0027 is reserved by work not yet in this tree (Skia): never reuse it, nor cite it before its
 record lands. A new record takes the next number after the highest.

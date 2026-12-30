@@ -26,6 +26,19 @@ export function replayPlayerIdsOf(seats: ReplaySeat[]): string[] {
   return seats.map((s) => s.userId).filter((id): id is string => id !== null);
 }
 
+/** What a deleted account's seat becomes. The client renders its own label for the empty name. */
+export const ERASED_SEAT = { userId: null, vacatedBy: null, name: "" } as const;
+
+/** Every account the seats name, the leavers of vacated ones included. */
+export function namedInSeats(seats: ReplaySeat[]): string[] {
+  return seats.map((s) => s.userId ?? s.vacatedBy).filter((id): id is string => !!id);
+}
+
+/** The seats with every account not in `live` erased. */
+export function liveSeatsOf(seats: ReplaySeat[], live: ReadonlySet<string>): ReplaySeat[] {
+  return seats.map((s) => (namedInSeats([s]).every((id) => live.has(id)) ? s : { ...s, ...ERASED_SEAT }));
+}
+
 /**
  * Records one move, if the round still has a usable log. `null` means the log
  * was abandoned — a round rehydrated after a restart never had one, and one

@@ -13,7 +13,7 @@ import {
 import { routeLimiter } from "../rateLimit.ts";
 import { on, onSignedIn } from "../mount.ts";
 import { validate } from "../validate.ts";
-import { loadUser } from "../access.ts";
+import { refuseSuspended, signedInUser } from "../access.ts";
 import { sessionUser, signIn, SignInError } from "../accountSession.ts";
 import {
   argon2QueueFull,
@@ -259,9 +259,8 @@ const refuseTakenUsername: RequestHandler = async (req, res, next) => {
 };
 
 /** Resolves the unverified address a resend would mail, for `verificationMailLimiter` to key on. */
-const findUnverifiedEmail: RequestHandler = async (req, res, next) => {
-  const user = await loadUser(res, req.session.userId as string);
-  if (!user) return;
+const findUnverifiedEmail: RequestHandler = (_req, res, next) => {
+  const user = signedInUser(res);
   if (!user.email) {
     res.status(409).json({ ...payload("EMAIL_NOT_SET") });
     return;
@@ -371,6 +370,10 @@ export function mountAuth(app: Express): void {
       res.status(401).json({ ...payload("INVALID_CREDENTIALS") });
       return;
     }
+    if (user.suspendedAt) {
+      refuseSuspended(res);
+      return;
+    }
 
     try {
       await signIn(req, user.id);
@@ -409,10 +412,8 @@ export function mountAuth(app: Express): void {
     });
   });
 
-  onSignedIn(app, "GET /api/auth/me", async (_req, res, userId) => {
-    const user = await loadUser(res, userId);
-    if (!user) return;
-    res.json(sessionUser(user));
+  onSignedIn(app, "GET /api/auth/me", (_req, res) => {
+    res.json(sessionUser(signedInUser(res)));
   });
 
   // A live session alone is not proof of intent to change a credential. Whoever asks is already
@@ -420,9 +421,7 @@ export function mountAuth(app: Express): void {
   onSignedIn(app, "POST /api/auth/change-password", shedWhenHashQueueFull, changePasswordLimiter, validate(ChangePasswordSchema), async (req, res, userId) => {
     const { currentPassword, newPassword } = req.body;
 
-    const user = await loadUser(res, userId);
-    if (!user) return;
-
+    const user = signedInUser(res);
     const { ok } = await verifyPassword(currentPassword, user.password);
     if (!ok) {
       res.status(401).json({ ...fieldPayloads({ currentPassword: payload("WRONG_CURRENT_PASSWORD") }) });
@@ -452,9 +451,7 @@ export function mountAuth(app: Express): void {
   onSignedIn(app, "POST /api/auth/add-email", validate(AddEmailSchema), verificationMailLimiter, async (req, res, userId) => {
     const { email, locale } = req.body;
 
-    const existing = await loadUser(res, userId);
-    if (!existing) return;
-    if (existing.email) {
+    if (signedInUser(res).email) {
       res.status(409).json({ ...payload("EMAIL_ALREADY_SET") });
       return;
     }
@@ -550,7 +547,7 @@ export function mountAuth(app: Express): void {
       // a rejection here has no caller left to reach it except this catch.
       void track(
         mintAuthToken(user.id, "password_reset", PASSWORD_RESET_TOKEN_TTL_MS)
-          .then((token) => sendPasswordResetEmail(user.email!, token, user.id, mailLocale(locale)))
+          .then((token) => sendPasswordResetEmail(user.email!, user.username, token, user.id, mailLocale(locale)))
           .catch((err) => logger.error({ err, userId: user.id }, "Failed to mint the reset token"))
       );
     }
@@ -569,6 +566,10 @@ export function mountAuth(app: Express): void {
       const { token, newPassword } = req.body;
       const ownerId = await authTokenOwner(token, "password_reset");
       const owner = ownerId ? await userStore.getUser(ownerId) : undefined;
+      if (owner?.suspendedAt) {
+        refuseSuspended(res);
+        return;
+      }
       if (owner && passwordProblem(newPassword, owner.username) === "matchesUsername") {
         res.status(400).json({ ...fieldPayloads({ newPassword: payload("PASSWORD_MATCHES_USERNAME") }) });
         return;

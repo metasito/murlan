@@ -14,9 +14,9 @@ Each point with its proof, read on 2026-12-29 at `2d4ae6647` and on a Release si
 | Local networking allowed | OK | `app.json:28`. Unused by a store build, and the local-network prompt text the Expo tools add is stripped from the Release build (its `Info.plist` has no usage description at all) |
 | Icon 1024 x 1024, no alpha | OK | `assets/images/icon.png` |
 | Minimum iOS 16.4 | OK | the built `Info.plist`; Apple asks for 13 or later |
-| Built with Xcode 26 or later and its SDK | Check on EAS | Local build: Xcode 27.2, SDK 27.2. `eas.json` names no image, so read the version in the first build's log |
-| `EXPO_PUBLIC_DOMAIN` in the EAS production environment | **To fix** | `lib/query-client.ts:11`. Without it the app has no server (#1107) |
-| `ascAppId` | **To fix** | `eas.json:37` (#27) |
+| Built with Xcode 26 or later and its SDK | OK | `eas.json` names the Xcode 27.2 image, the version the local build used. The first build's log confirms it |
+| `EXPO_PUBLIC_DOMAIN` in store builds | OK | `eas.json` sets it for both store profiles, held by `tests/tooling/appVersions.test.ts` |
+| `ascAppId` | **To fix** | `eas.json:45` (#27) |
 
 ## Privacy
 
@@ -33,11 +33,12 @@ Each point with its proof, read on 2026-12-29 at `2d4ae6647` and on a Release si
 | Point | State | Proof |
 | --- | --- | --- |
 | Filter on usernames (Guideline 1.2) | OK | `shared/username.ts:54`, applied at `shared/httpSchemas.ts:65` |
-| Report a player | OK | `components/PlayerMenu.tsx`, `server/http/routes/reports.ts:110` |
+| Report a player | OK | `components/PlayerMenu.tsx`, `server/http/routes/reports.ts:112` |
 | Block a player | OK | `server/http/routes/friends.ts:152`, `server/store/friendStore.ts:400` |
-| Published contact | OK, once the site is up | the site's `support/` page |
-| "Timely responses" to reports | **Owner decides** | Nothing alerts anyone: a report waits on `/admin` (`server/http/adminPage.ts`). Decide who looks, and how often |
+| Published contact | OK | the site's `support/` page |
+| "Timely responses" to reports | OK, once mail is configured | A report emails every administrator with a verified address (`server/http/reportMail.ts`), who suspends or renames the account from `/admin` (`server/http/routes/admin.ts`) |
 | Minimum age 13 for an account | OK | Stated and accepted at sign-up: `locales/en.ts:285`, `components/screens/AuthScreen.tsx:38`. Not verified, and not claimed to be |
+| Age signal where the law requires it (Texas, California, Brazil) | OK in code, **to try on a device** | `lib/device/ageSignal.ts`; what it leaves for later is in [ADR-0039](../docs/adr/0039-the-stores-age-signal-closes-online-play-under-13.md). The App ID needs the Declared Age Range capability before the first store build |
 | No gambling, purchases or ads | OK | [`STORE-LISTING.md`](STORE-LISTING.md) §2.4 |
 
 ## The build a player gets

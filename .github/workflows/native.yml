@@ -94,6 +94,10 @@ jobs:
           if grep -qE "FOREGROUND_SERVICE|CentralizedForegroundService|usesCleartextTraffic" "$RUNNER_TEMP/manifest.txt"; then
             echo "::error::The merged manifest carries a foreground service or cleartext traffic."; exit 1
           fi
+          # store/STORE-LISTING.md answers No to the advertising ID, and exact alarms need a declaration of their own.
+          if grep -qE "permission.AD_ID|_EXACT_ALARM" "$RUNNER_TEMP/manifest.txt"; then
+            echo "::error::The merged manifest asks for the advertising ID or exact alarms."; exit 1
+          fi
           lib=node_modules/react-native-audio-api
           test -d "$lib/android/src/main"
           test -d "$lib/common/cpp/audioapi/external/include_ffmpeg"
@@ -108,6 +112,24 @@ jobs:
             grep -qw "$name" "$list" || { echo "::error::$name is not registered, so it never runs."; exit 1; }
           done
           if grep -qE "expo\.modules\.(audio|haptics)\." "$list"; then echo "::error::expo-audio or expo-haptics is still registered."; exit 1; fi
+      # Google Play refuses an app that cannot run on 16 KB memory pages:
+      # https://developer.android.com/guide/practices/page-sizes
+      - name: Every native library loads on 16 KB pages
+        run: |
+          apk=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          zipalign=$(find "$ANDROID_HOME/build-tools" -name zipalign | sort -V | tail -1)
+          "$zipalign" -c -P 16 4 "$apk" || { echo "::error::A library in the APK is not aligned to 16 KB."; exit 1; }
+          unzip -q -o "$apk" "lib/*" -d "$RUNNER_TEMP/apk"
+          libs=$(find "$RUNNER_TEMP/apk/lib" -name "*.so")
+          [ -n "$libs" ] || { echo "::error::The release APK holds no native library."; exit 1; }
+          for so in $libs; do
+            loads=$(readelf -lW "$so" | awk '$1 == "LOAD" { print $NF }')
+            [ -n "$loads" ] || { echo "::error::$(basename "$so") has no LOAD segment to read."; exit 1; }
+            for align in $loads; do
+              (( align % 16384 == 0 )) || { echo "::error::$(basename "$so") is linked for $align byte pages."; exit 1; }
+            done
+          done
+          echo "$(wc -w <<< "$libs") libraries checked"
 
   ios-build:
     name: iOS compiles

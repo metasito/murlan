@@ -9,6 +9,7 @@ import { Font, FontSize, Menu, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from 
 import { EmailInput, FieldInput, FormField, FormLink } from "@/components/FormField";
 import { Track } from "@/components/parts/Track";
 import { MenuButton } from "@/components/MenuButton";
+import { useUnder13 } from "@/lib/device/ageSignal";
 import { useFontScale } from "@/lib/device/orientation";
 import { useTranslation } from "@/lib/i18n";
 import { useFormErrors } from "@/lib/useFormErrors";
@@ -97,6 +98,7 @@ export function AuthScreen() {
   /** The name has been typed in, so what it may be is said in its field. */
   const [naming, setNaming] = useState(false);
   const consent = useConsent();
+  const under13 = useUnder13();
   const registers = tab === "register";
   const usernameRef = useRef<TextInputInstance>(null);
   const emailRef = useRef<TextInputInstance>(null);
@@ -151,6 +153,16 @@ export function AuthScreen() {
     setCheckEmail(null);
     setPassword("");
     setTab("login");
+  }
+
+  if (under13) {
+    return (
+      <AccountPage title={t("auth.under13Title")} room={reason?.room}>
+        <CardTold title={t("auth.under13Title")} body={t("auth.under13Body")}>
+          <MenuButton label={t("lobby.titleVsBot")} onPress={() => router.replace({ pathname: "/lobby", params: { mode: "bot" } })} variant="primary" />
+        </CardTold>
+      </AccountPage>
+    );
   }
 
   const tabs = checkEmail ? null : (
