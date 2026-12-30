@@ -14,6 +14,7 @@ import { seat, state } from '../support/game';
 import { renderAppHook } from './harness/renderApp';
 import { room, wire } from './harness/wire';
 import type { FakeSocket } from './mocks/socketIo';
+import { ACTIVE_ROOM_KEY, WATCHED_ROOM_KEY } from '@/lib/storageKeys';
 import { useOnlineGame } from './onlineSurface';
 
 let live: FakeSocket;
@@ -159,6 +160,49 @@ describe('a refused spectate', () => {
   // The flag still has to do its job for someone who really is watching —
   // `room:leave` from a spectator runs the seated teardown for a table this
   // socket holds no seat at.
+  describe('a table watched when the page was loaded again', () => {
+    const keptCode = () => AsyncStorage.getItem(WATCHED_ROOM_KEY);
+    const loadedAgain = async () => {
+      const before = await watching();
+      // Answered, or the ask is sent again on its own clock.
+      await act(async () => live.acks.forEach((ack) => ack.answer({ ok: true })));
+      await waitFor(async () => expect(await keptCode()).toBe('ABCDEF'));
+      await before.unmount();
+      live.reset();
+      const again = await mountProvider();
+      await waitFor(() => expect(spectates()).toContainEqual(expect.objectContaining({ code: 'ABCDEF' })));
+      return again;
+    };
+
+    it('is watched again, until it is left', async () => {
+      const { result, unmount } = await loadedAgain();
+      await live.deliver('game:state', spectatorState(), () => {});
+      expect(result.current).toMatchObject({ hasGame: true, isSpectator: true });
+      await act(async () => result.current.leaveRoom());
+      await waitFor(async () => expect(await keptCode()).toBeNull());
+      await unmount();
+    });
+
+    it('is forgotten without a word when its match is gone', async () => {
+      const { result, unmount } = await loadedAgain();
+      await live.deliver('room:error', { code: 'GAME_NOT_FOUND', message: 'Game not found' });
+      expect(result.current).toMatchObject({ isSpectator: false, error: null, rejoinFailed: true });
+      expect(await keptCode()).toBeNull();
+      await reconnect();
+      expect(spectates()).toEqual([]);
+      await unmount();
+    });
+
+    it('gives way to a seat the player holds', async () => {
+      await AsyncStorage.setItem(WATCHED_ROOM_KEY, 'ABCDEF');
+      await AsyncStorage.setItem(ACTIVE_ROOM_KEY, 'r1');
+      const { unmount } = await mountProvider();
+      await waitFor(() => expect(sentEvents()).toContain('game:rejoin'));
+      expect(spectates()).toEqual([]);
+      await unmount();
+    });
+  });
+
   it('leaves a table it is genuinely watching with room:unspectate', async () => {
     const { result, unmount } = await mountProvider();
 

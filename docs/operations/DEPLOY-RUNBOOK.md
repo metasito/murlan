@@ -315,7 +315,7 @@ The server refuses to boot without these (`server/http/bootEnv.ts`):
   `METRICS_TOKEN_PREVIOUS` is the same window for `/metrics`.
 - `PUBLIC_HOST` — production only: the bare hostname the app is served from. Browsers on
   `https://$PUBLIC_HOST` and on each origin in the optional comma-separated `ALLOWED_ORIGINS`
-  may call the API
+  may call the API; a write naming any other origin is answered 403
 - `METRICS_TOKEN` — production only: the bearer token `/metrics` answers (§ Health and
   metrics). Elsewhere it is optional, and while it is unset `/metrics` answers 401 to everyone
 

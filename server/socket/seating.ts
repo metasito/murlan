@@ -107,6 +107,14 @@ export function unseatSocket(socketId: string): string | undefined {
   return roomId;
 }
 
+/** The sockets this instance has seated in a room. */
+export function socketsSeatedHere(rt: TableRuntime, roomId: string): Socket[] {
+  return [...socketRoomMap].flatMap(([socketId, seated]) => {
+    const socket = seated === roomId ? rt.transport.sockets.sockets.get(socketId) : undefined;
+    return socket ? [socket] : [];
+  });
+}
+
 const STOP_SPECTATING = "stop-spectating";
 /** As long as a forwarded table action's try (`server/game/tableRouter.ts`). */
 const TELL_WITHIN_MS = 1_500;

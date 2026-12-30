@@ -14,7 +14,10 @@ import {
   skipMessage,
   type TestServer,
 } from "../helpers/testServer.ts";
-import { connectAs, intent, leaveRooms, nothingArrives, sendMove, type TestSocket, waitFor } from "../helpers/client.ts";
+import { connectAs, intent, leaveRooms, nothingArrives, sendMove, type TestSocket, waitFor, waitForWhere } from "../helpers/client.ts";
+import { playRoundOut } from "../helpers/gameDriver.ts";
+import { activeGames } from "../../server/game/gameRoom.ts";
+import { closeMatch } from "../../server/game/matchLedger.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 import type { WireGameState } from "../../shared/protocol.ts";
 
@@ -153,6 +156,35 @@ describe("spectator mode", { skip: hasDatabase() ? false : skipMessage() }, () =
       "a spectator's play or pass must not advance the table"
     );
     assert.deepEqual(after.openingCard, before.openingCard, "a spectator opened the game");
+  });
+
+  test("a watcher who comes between two rounds is shown the result, no hand, and has no vote; a finished match is refused", async () => {
+    const { room, alice, bob } = await seatedGame("spec_between");
+    const watcher = await connectAs(server, "spec_between_eve");
+    sockets.push(watcher.socket);
+    // Each seat is sent its state again, which is what the driver moves on.
+    const over = await playRoundOut([alice, bob], () => {
+      for (const { socket } of [alice, bob]) socket.emit("game:rejoin", { roomId: room.roomId });
+    });
+    assert.equal(over.matchOver, false, "one round ended the match, so nothing here is between rounds");
+
+    const told = (["game:state", "game:round_over", "game:vote_state"] as const).map((event) => waitFor(watcher.socket, event));
+    assert.deepEqual(await intent(watcher.socket, "room:spectate", { code: room.code }), { ok: true });
+    const [seen, result] = (await Promise.all(told)) as [WireGameState, typeof over, unknown];
+    assert.equal(seen.viewerSeatIndex, null);
+    assert.equal(seen.roundOver, true);
+    for (const p of seen.players) assert.deepEqual(p.hand, [], `${p.name}'s hand leaked between rounds`);
+    assert.deepEqual(result.scores, over.scores);
+
+    assert.equal((await intent(watcher.socket, "game:rematch_vote", { wants: true })).ok, false, "a watcher voted for the next round");
+    const next = waitForWhere(watcher.socket, "game:state", (state) => !state.roundOver);
+    for (const { socket } of [alice, bob]) await intent(socket, "game:rematch_vote", { wants: true });
+    for (const p of (await next).players) assert.deepEqual(p.hand, [], `${p.name}'s hand leaked at the next deal`);
+
+    await intent(watcher.socket, "room:unspectate");
+    activeGames.get(room.roomId)!.gameState.roundOver = true;
+    closeMatch(activeGames.get(room.roomId)!, { endedByVote: true });
+    assert.equal((await intent(watcher.socket, "room:spectate", { code: room.code })).code, "GAME_NOT_FOUND");
   });
 
   test("spectating a room that does not exist is refused", async () => {

@@ -76,6 +76,8 @@ export default defineConfig({
     timeout: 3 * 60_000,
     env: {
       MURLAN_MAIL_SINK: MAIL_SINK,
+      // Every account in the suite registers from one address.
+      MURLAN_MAIL_RATE_LIMIT: "1000",
       // The server defaults this to 5s under E2E so nothing waits on it. That
       // is shorter than socket.io's own reconnect backoff, so a client that
       // drops would have its seat vacated before it could possibly return —

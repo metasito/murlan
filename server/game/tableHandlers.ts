@@ -21,18 +21,21 @@ import { track } from "../shared/inFlight.ts";
 import { gracesExpired } from "../shared/metrics.ts";
 import { activeGames, isShuttingDown, seatName } from "./gameRoom.ts";
 import type { OnlineGameState } from "./gameRoom.ts";
-import { publishState, sendGameStateTo } from "./gamePersistence.ts";
+import { publishState } from "./gamePersistence.ts";
 import { armTurnIfIdle, vacateSeat } from "./gameTurn.ts";
 import { disconnectGraceMs, clearDisconnectGrace, clearLobbyGrace, pending, seatKey } from "./gameTimers.ts";
 import { seatOfUser } from "./onlineGameLogic.ts";
 import { reclaim, vacatedSeatOf } from "./seatLedger.ts";
-import { announceRejoin, announceReleasedElsewhere, armLobbyGrace } from "../socket/socketTable.ts";
+import { announceRejoin, announceReleasedElsewhere, armLobbyGrace, showTable } from "../socket/socketTable.ts";
 import type { TableAction } from "./tableActions.ts";
 import type { AwaySummary } from "../../shared/protocol.ts";
 import { UNKNOWN_ACTION } from "./tableRouter.ts";
 import { moveAction } from "./tableMoves.ts";
 import { dealIfSeatLeftGateClosed, endMatchVoteAction, rematchVoteAction } from "./tableVotes.ts";
 import { startMatchAction } from "./tableLifecycle.ts";
+
+/** How many may watch one table at once. */
+const MAX_SPECTATORS = 8;
 
 /** By table, when the newest socket each player rejoined it with connected. */
 const rejoinedWith = new WeakMap<OnlineGameState, Map<string, number>>();
@@ -224,14 +227,17 @@ export async function applyTableAction(rt: TableRuntime, action: TableAction): P
     case "rejoin":
       return rejoinAction(rt, game, action);
     case "spectate": {
-      if (game.gameState.roundOver) return { ok: false, code: "GAME_NOT_FOUND" };
+      if (game.matchOver) return { ok: false, code: "GAME_NOT_FOUND" };
       // A seated player watching their own table would be handed the seatless
       // view and lose sight of their own hand.
       if (seatOfUser(game.playerMap, action.userId) !== null) {
         return { ok: false, code: "ALREADY_IN_ROOM" };
       }
+      if (game.spectators.size >= MAX_SPECTATORS && !game.spectators.has(action.userId)) {
+        return { ok: false, code: "SPECTATORS_FULL" };
+      }
       game.spectators.add(action.userId);
-      sendGameStateTo(rt, action.userId, game, { asked: true });
+      showTable(rt, action.userId, game);
       logger.info({ roomId: action.roomId, userId: action.userId }, "Spectator joined");
       return OK;
     }

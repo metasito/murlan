@@ -46,9 +46,13 @@ function fakePort(opts: {
     store: {
       createRoom: async (
         host: string,
-        { gameMode, maxPlayers, visibility = "private", autoStart = false }: Record<string, unknown>
+        { gameMode, maxPlayers }: Record<string, unknown>
       ) => {
-        calls.push(`createRoom ${host} ${gameMode} ${maxPlayers} ${visibility} ${autoStart}`);
+        calls.push(`createRoom ${host} ${gameMode} ${maxPlayers}`);
+        return opts.creates?.shift() ?? { ok: true, room: ROOM, released: [] };
+      },
+      openQuickMatch: async (host: string, { gameMode, maxPlayers }: Record<string, unknown>, tried: ReadonlySet<string>) => {
+        calls.push(`openQuickMatch ${host} ${gameMode} ${maxPlayers} tried ${[...tried]}`);
         return opts.creates?.shift() ?? { ok: true, room: ROOM, released: [] };
       },
       getRoomPlayers: async () => (opts.seated ?? ["u0", "u1"]).map((userId) => ({ userId })),
@@ -56,6 +60,7 @@ function fakePort(opts: {
         calls.push(`getRoomByCode ${code}`);
         return room;
       },
+      seatedRoom: async (_id: string, userId: string) => ((opts.seated ?? ["u0", "u1"]).includes(userId) ? room : undefined),
       getRoomById: async (id: string) => {
         calls.push(`getRoomById ${id}`);
         return room;
@@ -125,7 +130,7 @@ describe("room:create", () => {
     const { port, calls, seats } = fakePort({});
     assert.deepEqual(await createRoomIntent(port, { gameMode: "free_for_all", maxPlayers: 4 }), { ok: true });
     assert.deepEqual(calls, [
-      "createRoom u1 free_for_all 4 private false",
+      "createRoom u1 free_for_all 4",
       "seat room-1",
       "sendState room-1",
     ]);
@@ -228,7 +233,7 @@ describe("a claim by an account seated in another room", () => {
     for (const code of ["NO_LIVE_GAME", "NOT_SEATED", "UNAUTHORIZED", "GAME_NO_LONGER_VALID"]) {
       const { port, calls } = fakePort({ creates: [LIVE], held: { ok: false, code } });
       assert.deepEqual(await createRoomIntent(port, { gameMode: "free_for_all", maxPlayers: 4 }), { ok: true });
-      assert.deepEqual(calls.slice(1, 5), ["seatHeld live-1", "leaveSeat live-1", "createRoom u1 free_for_all 4 private false", "seat room-1"], code);
+      assert.deepEqual(calls.slice(1, 5), ["seatHeld live-1", "leaveSeat live-1", "createRoom u1 free_for_all 4", "seat room-1"], code);
     }
   });
 
@@ -255,9 +260,10 @@ describe("room:spectate", () => {
     assert.deepEqual(calls.slice(1), []);
   });
 
-  test("a table refusal is told ALREADY_IN_ROOM by name and the rest as GAME_NOT_FOUND", async () => {
+  test("a table refusal is told ALREADY_IN_ROOM and SPECTATORS_FULL by name and the rest as GAME_NOT_FOUND", async () => {
     for (const [code, sent] of [
       ["ALREADY_IN_ROOM", "ALREADY_IN_ROOM"],
+      ["SPECTATORS_FULL", "SPECTATORS_FULL"],
       ["NO_GAME", "GAME_NOT_FOUND"],
     ] as const) {
       const { port, calls, watching } = fakePort({ admit: { ok: false, code } });
@@ -384,7 +390,7 @@ describe("room:quickmatch", () => {
       "findQuickMatchCandidates u1 free_for_all 4",
       "candidate lost",
       "claimRoomSeat lost u1 by matchmaking",
-      "createRoom u1 free_for_all 4 public true",
+      "openQuickMatch u1 free_for_all 4 tried lost",
       "seat room-1",
       "sendState room-1",
     ]);

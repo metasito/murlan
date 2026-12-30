@@ -46,7 +46,7 @@ npm run store:site -- <folder>   writes the public site into its own repository
 | 14 | Make the demo account on the production server and confirm its email | Owner | App Store Connect only | #44 | After 4 |
 | 15 | Type in texts and answers, upload the pictures | Owner | [`app-store-connect.md`](app-store-connect.md) | #44 | After 8 |
 | 16 | Submit for review, with manual release | Owner | [§6](app-store-connect.md) | #44 | Last |
-| 17 | Release. Then add the App Store id to `lib/storeListing.ts`, so the app can offer its own update | Owner, then agent | | #27 | After approval |
+| 17 | Release. The "Update" button (`lib/storeListing.ts`) opens the App Store page from then on; before it, that address leads nowhere | Owner | | #27 | After approval |
 
 **Google Play** follows [`play-console.md`](play-console.md), top to bottom, with steps 2 to 6, 9 and 14 above shared. Start its § 1 early: a new personal
 account needs 12 testers for 14 days in a row before it may publish.

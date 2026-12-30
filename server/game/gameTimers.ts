@@ -157,6 +157,8 @@ export const sweepIntervalMs = () => timeoutFromEnv("MURLAN_SWEEP_INTERVAL_MS", 
  * round already in flight, short enough that nobody reads it as a stall.
  */
 export const autoStartDelayMs = () => timeoutFromEnv("MURLAN_AUTOSTART_DELAY_MS", 4_000);
+/** How often waiting quick matches are looked over for two that could be one. */
+export const quickMatchMergeMs = () => timeoutFromEnv("MURLAN_QUICK_MATCH_MERGE_MS", 3_000);
 /** docs/product/GAME-RULES.md § Decisions, "The next-round vote deadline". */
 export const voteDeadlineMs = () => timeoutFromEnv("MURLAN_VOTE_DEADLINE_MS", 30_000, CLOCK_CEILING_MS);
 

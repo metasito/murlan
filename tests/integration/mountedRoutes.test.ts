@@ -37,6 +37,8 @@ const PASS_THROUGH = new Set([
   // pino-http's request logger.
   "result",
   "corsHeaders",
+  // Answers 403 only to a write another origin's page sends.
+  "refuseForeignWrites",
   "jsonParser",
   "compression",
   "session",

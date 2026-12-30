@@ -26,18 +26,17 @@ these by box number; the numbering below is that citation's target.
   > now()` guard. Expiry: 30 minutes for `password_reset`, 24 hours for `email_verify`. Redeeming a
   `password_reset` token invalidates every other outstanding one for that user, in the same
   statement, paired with Box 6's session clear.
-  Since 2026-12-30 the reset credential is a six-digit code, typed beside its address, replaced by the
-  next request and counted like the verification code (Box 4); it is no longer `randomBytes(32)`, and
-  there are no sibling tokens left to invalidate (Box 6). Five misses lock until that code's own expiry.
+  Since 2026-12-30 the reset credential is a short code like the verification one (`shared/mailedCode.ts`),
+  typed beside its address and replaced by the next request; it is no longer `randomBytes(32)`, and
+  there are no sibling tokens left to invalidate (Box 6). Either is read in any case, with or without
+  the dash the mail shows it with.
 - **Box 3 — The sender.** One `server/http/mail.ts` module calling a transactional-email
   provider's HTTP API via `fetch`, no SDK dependency; credentials read via `process.env`.
 - **Box 4 — Rate limiting.** Reset-request: a per-email limiter plus the existing per-IP
-  `authLimiter` backstop, mirroring #41's two-tier login shape. Reset-submit: a modest per-IP cap
-  as defense-in-depth, and a per-email one. Every wrong reset code is charged to the account whoever
-  sends it, so a stranger who knows an address can use its code up until it expires.
-  A verification code is six digits, so guesses are counted: against the code itself when its own
-  signed-in account makes them, and otherwise per email and client address under a per-email
-  ceiling, so that a stranger who knows an address cannot spend its owner's guesses.
+  `authLimiter` backstop, mirroring #41's two-tier login shape. Reset-submit: a per-IP cap. A
+  wrong code of either kind counts against the address that sent it, never against the code or its
+  account, so only expiry, use or a newer code ends one. Mail has one more per-IP cap, shared by every
+  route that sends a code (`mailLimiter`); a sign-up past it makes the account and mails nothing.
 - **Box 5 — Enumeration.** `POST /api/auth/request-password-reset` returns the same `200 { ok:
   true }` in the same time whether or not the address exists: the handler replies before
   dispatching the send, so the outbound mail call (the actual timing oracle) never gates the

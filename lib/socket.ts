@@ -44,6 +44,9 @@ interface SocketEntry {
   retire: () => void;
 }
 
+/** Room for the handshakes of a poor mobile link, which would otherwise never connect; socket.io's own 20 s is most of a turn. */
+const OPEN_TIMEOUT_MS = 12_000;
+
 const socketMap = new Map<string, SocketEntry>();
 
 /**
@@ -127,6 +130,7 @@ export function connectSocket(userId: string, { onAuthFailure }: { onAuthFailure
     // Socket.io's own backoff draws one random number for both the sign and the
     // size of its jitter, so a dropped crowd comes back in ten 50 ms teeth.
     reconnection: false,
+    timeout: OPEN_TIMEOUT_MS,
   });
   if (Platform.OS === "web") {
     socket.on("connect_error", (err) => {

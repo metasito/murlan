@@ -64,6 +64,9 @@ process.env.MURLAN_CHANGE_PASSWORD_RATE_LIMIT ??= "5";
  */
 process.env.MURLAN_VERIFICATION_MAIL_RATE_LIMIT ??= "5";
 
+/** One address asks for 20 mails an hour in production; a suite registers more accounts than that from its one. */
+process.env.MURLAN_MAIL_RATE_LIMIT ??= "1000";
+
 /**
  * The retention sweep (#895) shares startSweeper's 5-minute interval. A test
  * that ages a fixture row and asserts it survives a write is asserting

@@ -533,7 +533,7 @@ describe("email at signup", { skip: hasDatabase() ? false : skipMessage() }, () 
     const res = await fetch(`${server.url}/api/auth/verify-email`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: user.email, code: "000000" }),
+      body: JSON.stringify({ email: user.email, code: "AAAAAAAA" }),
     });
     assert.equal(res.status, 400, await res.text());
 

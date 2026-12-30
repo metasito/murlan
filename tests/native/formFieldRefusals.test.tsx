@@ -207,7 +207,7 @@ describe('a refused form', () => {
     await press('button', en('recover.haveCodeAlready'));
     await act(async () => fireEvent(screen.getByLabelText(en('recover.newPasswordLabel')), 'focus'));
     expect(screen.getByText(en('auth.passwordRuleShort', { min: PASSWORD_MIN }), { includeHiddenElements: true })).toBeTruthy();
-    await type(en('recover.codeA11yLabel'), '123456');
+    await type(en('recover.codeA11yLabel'), 'ABCD-2345');
     await type(en('recover.newPasswordLabel'), 'abc');
     await press('button', en('common.save'));
     await waitFor(() => expect(shownErrors()).toEqual([en('server.PASSWORD_TOO_SHORT', { min: PASSWORD_MIN })]));

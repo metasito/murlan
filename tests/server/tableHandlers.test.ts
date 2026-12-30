@@ -125,12 +125,12 @@ describe("watching a table", () => {
     const game = live();
     assert.deepEqual(await applyTableAction(rt, act({ kind: "spectate", userId: "guest" })), { ok: true });
     assert.deepEqual([...game.spectators], ["guest"]);
-    assert.deepEqual(sent.map((e) => [e.to, e.event]), [[{ user: "guest" }, "game:state"]]);
+    assert.deepEqual(sent.map((e) => [e.to, e.event]), ["game:state", "game:match_state", "game:end_match_vote_state"].map((event) => [{ user: "guest" }, event]));
   });
 
-  test("is refused between rounds, with no one added", async () => {
+  test("is refused once the match is over, with no one added", async () => {
     const { rt, sent } = recordingRuntime();
-    const game = live({}, between());
+    const game = live({ matchOver: true }, between());
     assert.deepEqual(await applyTableAction(rt, act({ kind: "spectate", userId: "guest" })), {
       ok: false,
       code: "GAME_NOT_FOUND",
@@ -148,6 +148,18 @@ describe("watching a table", () => {
     });
     assert.equal(game.spectators.size, 0);
     assert.deepEqual(sent, []);
+  });
+
+  test("eight may watch: one of them may ask again, and a ninth waits for a place", async () => {
+    const { rt } = recordingRuntime();
+    const game = live({ spectators: new Set(Array.from({ length: 7 }, (_, i) => `guest${i}`)) });
+    const watch = (userId: string) => applyTableAction(rt, act({ kind: "spectate", userId }));
+    assert.deepEqual(await watch("guest7"), { ok: true });
+    assert.deepEqual(await watch("ninth"), { ok: false, code: "SPECTATORS_FULL" });
+    assert.deepEqual(await watch("guest0"), { ok: true });
+    assert.equal(game.spectators.size, 8);
+    await applyTableAction(rt, act({ kind: "unspectate", userId: "guest0" }));
+    assert.deepEqual(await watch("ninth"), { ok: true });
   });
 
   test("stopping removes the viewer and keeps the others", async () => {
