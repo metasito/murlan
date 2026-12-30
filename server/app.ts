@@ -19,6 +19,7 @@ import { connectRateLimits } from "./http/rateLimit.ts";
 import { ensureSchema } from "./store/migrate.ts";
 import { ALLOWED_METHODS, allowedOrigins, isAllowedOrigin, publicOrigin, trustProxySetting } from "./http/cors.ts";
 import { checkMailConfigOnBoot } from "./http/mail.ts";
+import { checkAppleConfigOnBoot } from "./http/appleTokens.ts";
 import { ANSWERED_BY_SHELL, CONTENT_HASHED, isUnservedAsset } from "./http/staticPaths.ts";
 import { isClientRoute } from "./http/clientRoutes.ts";
 import { servePrecompressed } from "./http/precompressed.ts";
@@ -118,8 +119,8 @@ function setupCors(app: express.Application) {
 export const BODY_LIMIT_BYTES = 32 * 1024;
 
 function setupBodyParsing(app: express.Application) {
+  // JSON alone: a browser sends it across origins only after a preflight, a form with none.
   app.use(express.json({ limit: BODY_LIMIT_BYTES }));
-  app.use(express.urlencoded({ extended: false, limit: BODY_LIMIT_BYTES }));
 }
 
 /** The opening pictures `public/index.html` names by a fixed address. Not a font by its fixed name: a new build's words may need a letter the old subset lacks. */
@@ -292,6 +293,7 @@ export async function createApp(): Promise<CreatedApp> {
   // the schema rather than after it; both still finish before anything listens.
   await Promise.all([ensureSchema(), watchConnectionBudget(ownershipConnected)]);
   checkMailConfigOnBoot();
+  checkAppleConfigOnBoot();
 
   // The only paths that carry the session, beside the socket handshake below:
   // a static file, the probes and the SPA shell never ask who is signed in, and

@@ -37,7 +37,7 @@ import { seatNameRow } from "../../components/table/seatWords.ts";
 import { SUPPORTED_LOCALES, translate } from "../../shared/i18n.ts";
 import { transportSize } from "../../components/replayDock.ts";
 import { pileSlots } from "../../components/flightPose.ts";
-import { ownSlotFrom, PILE_HAND_GAP, PILE_MIN_H, pileScale, seatLines, sentencePlace, tableLayout, watchedSeat, WIDEST_DEAL, type Delta, type TableLayout } from "../../components/tableLayout.ts";
+import { ownSlotFrom, PILE_HAND_GAP, PILE_MIN_H, pileScale, seatLines, sentencePlace, tableLayout, WIDEST_DEAL, type Delta, type TableLayout } from "../../components/tableLayout.ts";
 import { dealCards, type Card, type Combination, type Player } from "../../lib/game/gameEngine.ts";
 import { intersects } from "../../components/tableRects.ts";
 import { phoneTable } from "../helpers/phoneTable.ts";
@@ -155,16 +155,17 @@ test("seats and the side hands stand outside the rim, and the top hand over its 
     }
 });
 
-test("the words of a seat only watched end short of the table's rim, on either side", () => {
+test("a table only watched has a seat at its foot: whole, off the pile, its words beside it on the cloth, its cards leaving from it", () => {
   for (const { width, height } of WINDOWS)
-    for (const insets of Object.values(INSETS))
-      for (const playOnLeft of [false, true]) {
-        const layout = tableLayout({ width, height, insets, playOnLeft });
-        const { left, right } = watchedSeat(layout).line;
-        const { rim } = layout;
-        const off = right < width / 2 ? rim.x - right : left - rim.x - rim.w;
-        assert.ok(off >= 0 && right > left, `${width}x${height}: ${off.toFixed(1)} off the rim, ${(right - left).toFixed(0)} wide`);
-      }
+    for (const [name, insets] of Object.entries(INSETS)) {
+      const l = tableLayout({ width, height, insets, watching: true });
+      const { at, line, stands } = l.watched!;
+      const say = `${width}x${height} at ${name}`;
+      assert.ok(at.y + at.h + SEAT_RING * keyScale(stands) <= height - insets.bottom * OVER_INSET, `${say}: the seat at the foot is cut`);
+      assert.ok(at.y - (figureReach(l.scale, "top", at.w).over - at.h / 2) >= l.underPile.y, `${say}: its hat is on the pile`);
+      assert.ok(line.left > at.x + at.w && line.right <= l.rim.x + l.rim.w && line.right > line.left, `${say}: its words run ${line.left} to ${line.right}`);
+      assert.deepEqual([l.anchors.bottom.x, l.anchors.bottom.y], [at.x + at.w / 2, at.y + at.h / 2], `${say}: its cards do not leave from it`);
+    }
 });
 
 test("a seat's two lines keep to the window, and the top seat's run to the reactions key or the margin", () => {
@@ -321,22 +322,21 @@ describe("the table over the replay's bar", () => {
     }
   });
   for (const [width, windowH] of [[568, 320], [667, 375], [844, 390], [956, 440], [1112, 834]] as const) {
-    test(`${width}×${windowH}: every play clears the watched hand, and every seat stands over the bar`, () => {
+    test(`${width}×${windowH}: every play clears the seat at the foot, and every seat stands over the bar`, () => {
       const height = windowH - transportSize({ width, height: windowH, bottom: 0 }).h;
-      const l = phoneTable(width, height, NO_INSETS);
-      const size = handCardSize(l.scale, false, true);
-      const watched = layoutHandRow({ ids: Array.from({ length: WIDEST_DEAL }, (_, n) => String(n)), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, ceiling: Infinity });
-      const backs = l.handZone.y + l.handZone.h - watched.reach;
+      const l = tableLayout({ width, height, insets: NO_INSETS, watching: true });
+      const { at } = l.watched!;
+      const hat = at.y + at.h / 2 - figureReach(l.scale, "top", at.w).over;
       for (let n = 1; n <= WIDEST_DEAL; n++) {
         const [w, h] = [CARD_W(l.scale * pileScale(n)), CARD_H(l.scale * pileScale(n))];
         for (const slot of pileSlots(n, w, l.frame.fieldRoomW, h)) {
           const r = (slot.rot * Math.PI) / 180;
           const foot = l.anchors.pile.y + slot.y + (h * Math.cos(r) + w * Math.abs(Math.sin(r))) / 2;
-          assert.ok(backs >= foot - 1e-6, `${n} cards: a card's corner reaches ${foot - backs} into the watched hand`);
+          assert.ok(hat >= foot - 1e-6, `${n} cards: a card's corner reaches ${foot - hat} into the hat under it`);
         }
       }
       for (const side of ["left", "right"] as const) assert.ok(l.seats[side].y + l.seats[side].h <= height, `the ${side} seat reaches under the bar`);
-      assert.ok(l.buttons.passa.y + l.buttons.passa.h <= height, "the watched player's name reaches under the bar");
+      assert.ok(at.y + at.h <= height, "the seat at the foot reaches under the bar");
     });
   }
 });

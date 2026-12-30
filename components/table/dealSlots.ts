@@ -2,6 +2,7 @@ import { DEAL_FLIGHT_MS, dealLeaveMs } from "../../lib/timeline/dealTimeline.ts"
 import { BACK_SCALE, CARD_BACK_H } from "../cardFaceModel.ts";
 import { fanSlots, heldCardH } from "../fanGeometry.ts";
 import { OPPONENT_SIDES as SLOTS, seatDirection } from "../seatLayout.ts";
+import { fanCard } from "./throws.ts";
 import type { Seating, TableLayout } from "../tableLayout.ts";
 
 /** One card's flight from the pile to an opponent's seat, on the deal's clock. */
@@ -21,9 +22,22 @@ export function dealSlotOf(seat: number, viewerSeat: number, players: number): n
   return dir === "bottom" ? null : SLOTS.indexOf(dir);
 }
 
-/** Every opponent card's leg, round-robin: `counts` by seat index. */
+/** Every opponent card's leg, round-robin, and at a table only watched every seat's, to the seat itself: `counts` by seat index. */
 export function dealLegs(layout: TableLayout, seating: Seating, deal: { key: number; offsetMs: number; counts: readonly number[] }): DealLeg[] {
   const rounds = Math.max(...deal.counts);
+  if (layout.watched) {
+    return seating.players.flatMap((_, seat) => {
+      const slot = dealSlotOf(seat, seating.viewerSeat, seating.players.length);
+      const { x, y } = fanCard(seatDirection(seat, seating.viewerSeat, seating.players.length), seat, layout, seating);
+      const scale = heldCardH("top", layout.stands.top) / CARD_BACK_H(layout.scale * BACK_SCALE);
+      return Array.from({ length: deal.counts[seat] }, (_, round) => ({
+        key: `${deal.key}-${seat}-${round}`,
+        leaveMs: deal.offsetMs + dealLeaveMs(round, slot, rounds),
+        flightMs: DEAL_FLIGHT_MS,
+        to: { dx: x, dy: y, rot: 0, scale },
+      }));
+    });
+  }
   return SLOTS.flatMap((side, slot) => {
     const o = seating.opponents[side];
     if (!o) return [];

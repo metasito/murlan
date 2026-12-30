@@ -26,6 +26,7 @@ describe("a player's data export", { skip: hasDatabase() ? false : skipMessage()
     const { user: me, cookie } = await register(server, "export_me");
     const { user: other, cookie: otherCookie } = await register(server, "export_other");
 
+    await server.query(`UPDATE users SET apple_sub = 'secret-of-apple', apple_refresh_token = 'secret-of-apple' WHERE id = $1`, [me.id]);
     await server.query(`INSERT INTO friends (user_id, friend_user_id, status) VALUES ($1, $2, 'accepted'), ($2, $1, 'accepted')`, [me.id, other.id]);
     for (const [userId, opponent] of [[me.id, other.id], [other.id, me.id]]) {
       await server.query(
@@ -58,6 +59,8 @@ describe("a player's data export", { skip: hasDatabase() ? false : skipMessage()
     assert.equal(account[0]!.username, me.username);
     assert.equal(account[0]!.email, "export_me@example.test");
     assert.equal("password" in account[0]!, false);
+    assert.equal(account[0]!.appleLinked, true);
+    assert.equal(text.includes("secret-of-apple"), false, "Apple's token or subject is in the export");
     assert.equal(/\$2[aby]\$/.test(text), false, "a password hash is in the export");
 
     for (const table of ["friends", "round_history", "bug_reports", "client_errors", "push_tokens", "web_push_subscriptions", "user_achievements", "round_replays"]) {
@@ -162,5 +165,12 @@ describe("a player's data export", { skip: hasDatabase() ? false : skipMessage()
     assert.equal(text.includes("filed about me"), false, "a report about the caller is in their export");
     assert.equal(text.includes("harassment"), false, "a report about the caller is in their export");
     assert.equal(text.includes(other.id), false, "the other player's account id is in the export");
+  });
+
+  test("one address may try only so many download links a minute", async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 21; i++) statuses.push((await download(`/api/users/me/export/download?token=forged-${i}`)).status);
+    assert.equal(statuses[0], 400);
+    assert.equal(statuses.at(-1), 429);
   });
 });

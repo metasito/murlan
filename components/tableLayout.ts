@@ -7,7 +7,7 @@
 import type { Player } from "@/lib/game/gameEngine";
 import { CARD_H, FIELD_SCALE, HAND_SCALE, HAND_SCALE_ON_TURN, handCardSize, tableScale, type HandCardSize } from "./cardFaceModel.ts";
 import type { CardFrom } from "./flightPose.ts";
-import { CHIP_H, CLEAR, actionBtnSize, figureReach, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_RING_REACH, keyFoot, keyScale, OVER_INSET, SEAT_LINE, SEAT_SECONDS, seatDisc, scaleFor, seatRise, SIDE_SEAT_IN, TOP_SEAT_LEAST, SLAB_SIDE, topRowH, topRowTouch, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
+import { CHIP_H, CLEAR, actionBtnSize, figureReach, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_RING_REACH, keyFoot, keyScale, SEAT_LINE, SEAT_RING, SEAT_SECONDS, seatDisc, scaleFor, seatRise, SIDE_SEAT_IN, TOP_SEAT_LEAST, SLAB_SIDE, topRowH, topRowTouch, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import { lapsKey, OWN_WORDS_OFF, ownWordsH } from "./phraseSet.ts";
 import { chosenLift, layoutHandRow, type HandRow } from "./handLayout.ts";
@@ -145,6 +145,8 @@ export interface TableLayout {
   midBand: Rect;
   /** The scale each player across the table and the hand they hold are drawn at: the table's own, or less for the top one where the table is too low for it. */
   stands: Record<OpponentSide, number>;
+  /** The seat at the foot of the table where nobody plays from it: its medal, its scale and its words' line. Every seat then holds no cards, only its count. */
+  watched: { at: Rect; stands: number; line: SeatLine } | null;
   /** How much higher each figure stands while it is on move: none for the top one, whose hat is under the glass's edge. */
   rises: Record<OpponentSide, number>;
   /** Each seat's medal; its fan, name and marks are placed from it. */
@@ -187,12 +189,15 @@ export interface TableLayout {
   standings: { right: number; foot: number };
 }
 
+/** A side seat's two lines: under the hand it holds, or right under its medal where no hand is drawn. */
+const sideLines = (watching: boolean) => (watching ? SEAT_LINE.bare : SEAT_LINE.side);
+
 /**
  * The bands are the drawn cap's (`topBandHeight`), never a count's, so no seat moves as a hand
  * shrinks. docs/adr/0002-a-play-leaves-the-seat-it-was-thrown-from.md §1.
  */
-export function tableLayout(i: { width: number; height: number; insets: EdgeInsets; playOnLeft?: boolean; reactions?: boolean; margin?: number }): TableLayout {
-  const { width, height, playOnLeft = false, reactions = false } = i;
+export function tableLayout(i: { width: number; height: number; insets: EdgeInsets; playOnLeft?: boolean; reactions?: boolean; watching?: boolean; margin?: number }): TableLayout {
+  const { width, height, playOnLeft = false, reactions = false, watching = false } = i;
   const scale = tableScale(i);
   const frame = computeTableFrame({ ...i, scale });
   const handCardH = CARD_H(scale * HAND_SCALE);
@@ -211,9 +216,10 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const handGap = PILE_HAND_GAP * scale;
   const chosenTop = handFloor - handReach - chosenLift(lifted.h, Infinity);
   const liftClear = chosenTop - handGap - pileHalfH;
+  const medalFoot = seatDisc(scale) / 2 + SEAT_RING * u;
   // As large as the side seats, but no larger than leaves its hand clear of the pile.
   const underHand = liftClear - pileHalfH - UNDER_HAND * CLEAR.apart - topSeatEdge(frame);
-  const top = scaleFor(u * Math.max(TOP_SEAT_LEAST, Math.min(1, underHand / (figureReach(scale, "top").over + drawnFanBounds(scale).topReach))));
+  const top = scaleFor(u * Math.max(TOP_SEAT_LEAST, Math.min(1, underHand / (figureReach(scale, "top").over + (watching ? medalFoot : drawnFanBounds(scale).topReach)))));
   const topH = topBandHeight(frame, top);
   const midTop = frame.tableTop + topH;
   const topBand = { x: frame.tableLeft, y: frame.tableTop, w: tableW, h: topH };
@@ -228,7 +234,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const btn = actionBtnSize(scale);
   const btnY = tableFloor - keyFoot(frame.bottomPad, scale) - btn;
   const { topW, topReach } = drawnFanBounds(top);
-  const seatFoot = (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u;
+  const seatFoot = (sideLines(watching).mark + SEAT_LINE.markH / 2) * u;
   const row = topRowH(u);
   const touch = topRowTouch(u);
   const topRow = { x: frame.tableLeft, y: Math.max(frame.topPad + frame.surplus + CLEAR.edge, frame.tableTop + TOP_ROW_FOOT * u - row), w: tableW, h: row };
@@ -249,10 +255,21 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const rightBtn = { x: width - frame.keyIn - keyW, y: btnY, w: keyW, h: btn };
   const [passa, gioca] = playOnLeft ? [rightBtn, leftBtn] : [leftBtn, rightBtn];
   const [passaSide, giocaSide]: Span[] = playOnLeft ? ["end", "start"] : ["start", "end"];
+  // The top seat's own place turned over: on the foot of the table, its words beside it, under everything that stands over a hand.
+  const footStands = scaleFor(u * Math.max(TOP_SEAT_LEAST, Math.min(1, (handReach - CLEAR.edge) / (figureReach(scale, "top").over + medalFoot))));
+  const footDisc = seatDisc(footStands);
+  const footY = handFloor - CLEAR.edge - SEAT_RING * keyScale(footStands) - footDisc / 2;
+  const watched = watching
+    ? {
+        at: { x: x - footDisc / 2, y: footY - footDisc / 2, w: footDisc, h: footDisc },
+        stands: footStands,
+        line: { left: x + SEAT_LINE.top.x * keyScale(footStands), right: rim.x + rim.w - frame.pad, centre: null, y: footY },
+      }
+    : null;
   const anchors: Record<FlyDirection | "pile", Point> = {
     pile: { x, y: pileY },
     top: { x, y: topSeatY(frame, top) },
-    bottom: { x, y: handFloor - handZoneH / 2 },
+    bottom: { x, y: watched ? watched.at.y + watched.at.h / 2 : handFloor - handZoneH / 2 },
     left: { x: frame.tableLeft + SIDE_SEAT_IN * u, y: sideY },
     right: { x: width - frame.tableRight - SIDE_SEAT_IN * u, y: sideY },
   };
@@ -322,6 +339,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     tableCentre: { x: (frame.tableLeft + width - frame.tableRight) / 2, y: (frame.tableTop + height - frame.surplus) / 2 },
     furniture: u,
     stands,
+    watched,
     rises,
     rim,
     turnLight: {
@@ -375,7 +393,8 @@ export const sentencePlace = ({ sentence, voteCall, furniture }: TableLayout, te
  * the safe edge to its own hand; the top seat's from its medal to the reactions key, to the margin where there is none, or to what is said in the table's place for sentences.
  */
 export function seatLines(layout: TableLayout, dir: OpponentSide, said: Rect | null = null): { name: SeatLine; mark: SeatLine } {
-  const { anchors, corners, frame, furniture: u, stands, topRow, window } = layout;
+  const { anchors, corners, frame, furniture: u, stands, topRow, watched, window } = layout;
+  const lines = sideLines(watched !== null);
   const at = anchors[dir];
   if (dir === "top") {
     const room = { left: at.x + SEAT_LINE.top.x * keyScale(stands.top), right: said ? said.x - CLEAR.apart : corners.reactions ? corners.reactions.x - SEAT_LINE.top.toKey * u : window.width - frame.tableRight, centre: null, y: topRow.y + topRow.h / 2 };
@@ -386,27 +405,7 @@ export function seatLines(layout: TableLayout, dir: OpponentSide, said: Rect | n
     dir === "left"
       ? { left: frame.leftPad + CLEAR.edge, right: rim.x - CLEAR.apart, centre: at.x }
       : { left: rim.x + rim.w + CLEAR.apart, right: window.width - frame.rightPad - CLEAR.edge, centre: at.x };
-  return { name: { ...room, y: at.y + SEAT_LINE.side.name * u }, mark: { ...room, y: at.y + SEAT_LINE.side.mark * u } };
-}
-
-/** Under a watched seat's medal: its name's middle, and that one over the table's foot, in points of the furniture; and what the outer card of a wide hand turns past its window. */
-const WATCHED = { name: 15, foot: 11, turned: 3 };
-
-/** The viewer's own seat where the viewer only watches: in PASSA's place, its name right under its medal, since its hand lies beside it. Where the table is too low for that under the side seat's words, it stands lower, and then smaller. */
-export function watchedSeat({ anchors, buttons: { passa }, seats, handWindow, rim, frame, window, furniture: u, scale }: TableLayout): { at: Rect; line: SeatLine } {
-  const above = anchors.left.y + (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u + CLEAR.apart;
-  const tall = 0.5 + figureReach(scale, "left", 1).over;
-  const stands = passa.y + passa.h - WATCHED.foot * u;
-  const lowest = window.height - frame.surplus - frame.bottomPad * OVER_INSET - CLEAR.edge - (SEAT_LINE.nameH / 2) * u;
-  const y = Math.max(stands, Math.min(lowest, above + tall * seats.left.w + WATCHED.name * u));
-  const w = Math.min(seats.left.w, (y - WATCHED.name * u - above) / tall);
-  // The bead of its last seconds stands off its side, clear of the glass.
-  const reach = CLEAR.edge + (0.5 + (SEAT_SECONDS.out * u) / seats.left.w) * w;
-  const centre = Math.min(Math.max(passa.x + passa.w / 2, frame.leftPad + reach), window.width - frame.rightPad - reach);
-  const left = passa.x < handWindow.x;
-  const off = CLEAR.apart + WATCHED.turned * u;
-  const room = left ? { left: frame.leftPad + CLEAR.edge, right: Math.min(handWindow.x - off, rim.x - CLEAR.apart) } : { left: Math.max(handWindow.x + handWindow.w + off, rim.x + rim.w + CLEAR.apart), right: window.width - frame.rightPad - CLEAR.edge };
-  return { at: { x: centre - w / 2, y: y - WATCHED.name * u - w, w, h: w }, line: { ...room, centre, y, beside: true } };
+  return { name: { ...room, y: at.y + lines.name * u }, mark: { ...room, y: at.y + lines.mark * u } };
 }
 
 export interface Seating {

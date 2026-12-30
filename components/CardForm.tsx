@@ -60,7 +60,7 @@ const KEEPS_FOCUS = Platform.OS === "web" ? ({ onMouseDown: (e: { preventDefault
  * key keep their places however many fields there are. In the strip a keyboard leaves the fields stand side by side; where
  * there is no room for that only the field in use is seen, the key beside it goes on to the next, and all of them stay there to be filled.
  */
-export function CardForm({ place, head, headH = FORM.head, title, fields, rows = 3, refused, submit, link, foot }: {
+export function CardForm({ place, head, headH = FORM.head, title, fields, rows = 3, refused, submit, link, foot, other }: {
   place: CardPlace;
   /** Over the fields: the views' track, or the title. */
   head: ReactNode;
@@ -77,6 +77,8 @@ export function CardForm({ place, head, headH = FORM.head, title, fields, rows =
   link?: ReactNode;
   /** Beside the key, or under it on a card that stands upright, for the room there: how tall it is, and it. */
   foot?: (w: number) => { h: number; node: ReactNode };
+  /** Another way in, on a line of its own under all of that and as tall as the key; not in the strip. */
+  other?: ReactNode;
 }) {
   const { t } = useTranslation();
   const text = useFontScale();
@@ -96,10 +98,11 @@ export function CardForm({ place, head, headH = FORM.head, title, fields, rows =
   const keyW = upright ? column.w : Math.max(KEY_LEAST, KEY_SHARE * (column.w - Spacing.cosy));
   const footed = foot?.(upright ? keyW : column.w - Spacing.cosy - keyW);
   const underKey = upright && footed ? Spacing.sm + footed.h : 0;
-  const small = strip || column.h < headH + KEY.md + underKey + rows * KEY.sm + (rows + 1) * Spacing.sm;
+  const otherH = (key: number) => (other && !strip ? key + Spacing.cosy : 0);
+  const small = strip || column.h < headH + KEY.md + underKey + otherH(KEY.md) + rows * KEY.sm + (rows + 1) * Spacing.sm;
   const keyH = small ? KEY.sm : KEY.md;
   const footH = upright ? keyH + underKey : Math.max(keyH, footed?.h ?? 0);
-  const { row, gap } = formRows(rows, column.h, headH, footH);
+  const { row, gap } = formRows(rows, column.h, headH, footH + otherH(keyH));
   const step = strip ? 0 : row + gap;
 
   const inputs = useRef(fields);
@@ -144,6 +147,7 @@ export function CardForm({ place, head, headH = FORM.head, title, fields, rows =
           {footed && !strip && <View style={!upright && styles.share}>{footed.node}</View>}
         </View>
       </View>
+      {other && !strip && <View style={{ height: keyH }}>{other}</View>}
     </ScrollView>
   );
 }

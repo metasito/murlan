@@ -48,7 +48,8 @@ const COPY = {
 } as const;
 
 export function CaptureHarness() {
-  const { state: stateId } = useLocalSearchParams<{ state?: string }>();
+  // `watch=1`: the same table as somebody without a seat sees it.
+  const { state: stateId, watch } = useLocalSearchParams<{ state?: string; watch?: string }>();
   const picked = captureStateById(stateId);
   // Before the null guard: a hook that runs on one render and not the next is
   // the error this ordering exists to prevent.
@@ -70,6 +71,7 @@ export function CaptureHarness() {
     <GameTable
       gameState={gameState}
       viewerSeat={CAPTURE_VIEWER_SEAT}
+      spectating={watch !== undefined}
       ownLink={picked.link}
       // A capture is of a frame, not of a hand being played: the table stays on
       // the state it was asked for until the swing knob moves it.
@@ -81,7 +83,7 @@ export function CaptureHarness() {
       // between two lamp positions is a state of its own and the only one that
       // needs an input to reach, so it takes a control that is already part of
       // the chrome rather than an overlay that would sit in the photograph.
-      railExtra={() => (
+      railExtra={watch !== undefined ? undefined : () => (
         <View style={styles.knobs}>
           <Pressable
             accessibilityRole="button"

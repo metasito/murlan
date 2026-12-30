@@ -340,6 +340,13 @@ Missing either only logs a warning and skips the send (`server/http/mail.ts`):
 - `RESEND_API_KEY` — Resend API key for `server/http/mail.ts`
 - `MAIL_FROM_ADDRESS` — the verified "from" address Resend sends as
 
+Without both, Sign in with Apple works but deleting an account does not revoke Apple's authorization,
+which App Store 5.1.1(v) asks for; boot logs one warning (`server/http/appleTokens.ts`):
+
+- `APPLE_KEY_ID` — the id of a key made for Sign in with Apple in the Apple Developer portal
+- `APPLE_PRIVATE_KEY` — that key's `.p8` file, whole; a literal `\n` is read as a line break. Apple
+  lets it be downloaded once: keep it in the password manager
+
 These send a friend's invite to the web game as a push (`server/socket/webPush.ts`). Without both
 keys the server boots, offers browsers nothing and sends nothing:
 

@@ -3,14 +3,25 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { forgetWay } from "@/components/rooms/way";
 import { setReportingAccount } from "@/lib/errorReporting";
 import NetInfo from "@react-native-community/netinfo";
+import { ApiError } from "@/lib/apiError";
 import { api, requestOf, withTimeout, type Reply } from "@/lib/query-client";
 import { useUnder13 } from "@/lib/device/ageSignal";
+import type { AppleProof } from "@/lib/device/appleSignIn";
 import { forgetPushRegistration } from "@/lib/device/pushRegistration";
 import { ACCOUNT_KEYS, AUTH_USER_KEY as STORAGE_KEY } from "@/lib/storageKeys";
 import { parseCachedUser, type AuthUser } from "@/lib/authUser";
 import { getLocale } from "@/lib/i18n";
 
 export type { AuthUser };
+
+/** What came of Apple's proof: signed in, one thing more to ask for, or a proof the server no longer takes. */
+export type AppleOutcome = "in" | "username" | "password" | "expired";
+
+const APPLE_OUTCOMES: Record<string, AppleOutcome | undefined> = {
+  APPLE_USERNAME_REQUIRED: "username",
+  APPLE_LINK_REQUIRED: "password",
+  APPLE_TOKEN_INVALID: "expired",
+};
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -20,6 +31,8 @@ interface AuthContextValue {
   /** The server did not say who this is when the app asked, and is being asked again. */
   unanswered: boolean;
   login: (username: string, password: string) => Promise<void>;
+  /** `more` answers what the last outcome asked for, with the same proof. Throws `ApiError` for any other refusal. */
+  loginWithApple: (proof: AppleProof, more?: { username?: string; password?: string }) => Promise<AppleOutcome>;
   /**
    * Resolves to the signed-in account, null when the follow-up
    * `GET auth/me` confirmed no session, or undefined when that
@@ -187,6 +200,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await cacheUser(data);
   }, []);
 
+  const loginWithApple = useCallback(async (proof: AppleProof, more?: { username?: string; password?: string }): Promise<AppleOutcome> => {
+    let data;
+    try {
+      data = await api("POST auth/apple", { body: { ...proof, ...more } });
+    } catch (e: unknown) {
+      const outcome = e instanceof ApiError ? APPLE_OUTCOMES[e.payload?.code ?? ""] : undefined;
+      if (outcome) return outcome;
+      throw e;
+    }
+    generation.current++;
+    setUnanswered(false);
+    setUser(data);
+    await cacheUser(data);
+    return "in";
+  }, []);
+
   // The response body carries no user (#897 — it is the same neutral
   // { ok: true, code: "CHECK_YOUR_EMAIL" } whether or not the address was
   // already taken, and a user object in one case and not the other would
@@ -266,8 +295,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [under13, userId, forgetSession]);
 
   const contextValue = useMemo(
-    () => ({ user, loading, remembering, unanswered, login, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout }),
-    [user, loading, remembering, unanswered, login, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout]
+    () => ({ user, loading, remembering, unanswered, login, loginWithApple, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout }),
+    [user, loading, remembering, unanswered, login, loginWithApple, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout]
   );
 
   return (

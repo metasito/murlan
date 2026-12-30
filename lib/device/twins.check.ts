@@ -2,6 +2,8 @@
 // satisfy its native module's type, or a caller compiles against an export web does not have.
 import type * as ageSignal from "./ageSignal";
 import * as ageSignalWeb from "./ageSignal.web";
+import type * as appleSignIn from "./appleSignIn";
+import * as appleSignInWeb from "./appleSignIn.web";
 import type * as audioEngine from "./audioEngine";
 import * as audioEngineWeb from "./audioEngine.web";
 import type * as deviceLocale from "./deviceLocale";
@@ -33,6 +35,7 @@ import * as saveAccountExportWeb from "../saveAccountExport.web";
 
 export const twins: [
   typeof ageSignal,
+  typeof appleSignIn,
   typeof audioEngine,
   typeof deviceLocale,
   typeof fonts,
@@ -47,4 +50,4 @@ export const twins: [
   typeof flushSync,
   typeof saveAccountExport,
   typeof webPush,
-] = [ageSignalWeb, audioEngineWeb, deviceLocaleWeb, fontsWeb, freshReloadWeb, hapticsEngineWeb, inviteTapsWeb, keepAwakeWeb, musicTracksWeb, pushRegistrationWeb, serviceWorkerWeb, storeReviewWeb, flushSyncWeb, saveAccountExportWeb, webPushWeb];
+] = [ageSignalWeb, appleSignInWeb, audioEngineWeb, deviceLocaleWeb, fontsWeb, freshReloadWeb, hapticsEngineWeb, inviteTapsWeb, keepAwakeWeb, musicTracksWeb, pushRegistrationWeb, serviceWorkerWeb, storeReviewWeb, flushSyncWeb, saveAccountExportWeb, webPushWeb];

@@ -27,17 +27,18 @@ test("every auth route and every limited route names exactly its written limiter
 const UNLIMITED_READS = [
   // The app asks it to learn whether it is signed in at all, and it reads one row by its key.
   "GET /api/auth/me",
-  // Opened by a single-use link, which is its own limit.
-  "GET /api/users/me/export/download",
   // The owner's alone, and it reads two constants.
   "GET /api/admin/version",
 ];
 
-test("every write under /api/friends names a limiter", () => {
-  const writes = allRouteCalls().filter((m) => /^(POST|PUT|PATCH|DELETE) \/api\/friends/.test(m.route));
-  assert.ok(writes.length >= 6, `only ${writes.length} friend writes were found`);
+/** Destroys the caller's own session, and a caller without one costs no query. */
+const UNLIMITED_WRITES = ["POST /api/auth/logout"];
+
+test("every write under /api names a limiter", () => {
+  const writes = allRouteCalls().filter((m) => /^(POST|PUT|PATCH|DELETE) \/api\//.test(m.route));
+  assert.ok(writes.length >= 25, `only ${writes.length} writes were found`);
   const unlimited = writes.filter((m) => !m.middleware.some((name) => /Limiter$/.test(name))).map((m) => m.route);
-  assert.deepEqual(unlimited, []);
+  assert.deepEqual(unlimited, UNLIMITED_WRITES);
 });
 
 test("every GET under /api names a limiter", () => {

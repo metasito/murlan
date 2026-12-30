@@ -135,8 +135,9 @@ describe("every route limiter counts in Redis, under a key that names nobody", {
       assert.equal(typeof limiter, "function", `${variable} is not exported from routes/${file}`);
       const app = express();
       app.use(express.json());
-      app.use((req, _res, next) => {
+      app.use((req, res, next) => {
         (req as { session?: unknown }).session = { userId: `uid-${variable}` };
+        res.locals.email = `${variable}@example.test`;
         next();
       });
       // Refused, so a limiter skipping successful requests still keeps its count.
@@ -148,7 +149,7 @@ describe("every route limiter counts in Redis, under a key that names nobody", {
         const res = await fetch(url, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ email: `${variable}@example.test`, username: `user-${variable}` }),
+          body: JSON.stringify({ email: `${variable}@example.test`, username: `user-${variable}`, password: "a-wrong-guess" }),
         });
         assert.equal(res.status, 400);
         const { keys, counts } = await shared(name!);

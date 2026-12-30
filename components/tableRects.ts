@@ -14,7 +14,7 @@ import { sentencePlate, type NoticeContent, type NoticeLocale } from "./table/no
 import { besidePartner, marksSeat, roomBeside, seatMarkRow, seatNameRow, type SeatMarkState } from "./table/seatWords.ts";
 import { pillAround, scorePillBox, type PillWords } from "./table/scorePillModel.ts";
 import type { EdgeInsets } from "./tableFrame.ts";
-import { pileScale, seatLines, tableLayout, watchedSeat, type Rect, type TableLayout } from "./tableLayout.ts";
+import { pileScale, seatLines, tableLayout, type Rect, type TableLayout } from "./tableLayout.ts";
 
 export type { Rect };
 
@@ -49,7 +49,7 @@ export interface TableState {
   /** Who sits each side and the cards they hold, 0 once they have gone out; null for a side no one sits. */
   seats: Record<OpponentSide, { name: string; cards: number; badge?: SeatMarkState; partner?: boolean; /** On move: its hand is held up. */ onTurn?: boolean } | null>;
   hand: { cards: number; onTurn: boolean; faceDown: boolean };
-  /** The viewer only watches: who sits where they look from, in PASSA's place beside the hand, which lies face down. No key stands on the table. */
+  /** The viewer only watches: who sits where they look from, at the foot of the table, with `hand.cards` in the count. No key stands on the table, and no hand is drawn. */
   watched?: { name: string; badge?: SeatMarkState };
   /** Cards in the combination on top of the pile, 0 on an empty table; and the side it came from, toward which it lies turned. */
   pile: number;
@@ -126,7 +126,7 @@ export function tableRects(input: {
   reactions?: boolean;
 }): TableRects {
   const { width, height, insets, locale, state, playOnLeft, reactions } = input;
-  const layout = tableLayout({ width, height, insets, playOnLeft, reactions });
+  const layout = tableLayout({ width, height, insets, playOnLeft, reactions, watching: state.watched !== undefined });
   const { scale, frame, anchors, furniture: u, corners, handZone, buttons } = layout;
 
   const { sentence } = layout;
@@ -143,7 +143,7 @@ export function tableRects(input: {
 
   const fan = (dir: OpponentSide): Card[] => {
     const who = state.seats[dir];
-    if (!who || who.cards === 0) return [];
+    if (!who || who.cards === 0 || layout.watched) return [];
     return fanCorners(layout.seatPoint(dir), dir, who.cards, layout.stands[dir], { lift: who.onTurn ? 1 : 0, low: who.badge?.kind === "passed" ? 1 : 0 }).map((card) => card.map(([x, y]): [number, number] => [anchors.pile.x + x, anchors.pile.y + y]));
   };
   const fans = { top: fan("top"), left: fan("left"), right: fan("right") };
@@ -172,7 +172,7 @@ export function tableRects(input: {
   const pileCards = (state.pile > 0 ? fieldSlots(state.pile, state.pileFrom ?? "bottom", fieldW, fieldH, frame.fieldRoomW).slots : []).map((at) => turned(anchors.pile.x + at.x, anchors.pile.y + at.y, fieldW, fieldH, at.rot));
 
   const row = layoutHandRow({
-    ids: Array.from({ length: state.hand.cards }, (_, i) => String(i)),
+    ids: Array.from({ length: layout.watched ? 0 : state.hand.cards }, (_, i) => String(i)),
     size: handCardSize(scale, state.hand.onTurn, state.hand.faceDown),
     roomW: frame.handRoomW,
     availW: layout.handWindow.w,
@@ -214,10 +214,10 @@ export function tableRects(input: {
   };
   const sits = (dir: OpponentSide) => reaches(dir, state.seats[dir] && layout.seats[dir], state.seats[dir]?.onTurn);
   const seen = { top: sits("top"), left: sits("left"), right: sits("right") };
-  const own = state.watched && watchedSeat(layout);
+  const own = layout.watched;
   const beside = own && seatNameRow(roomBeside(own.line, state.watched!.badge ?? null, scale, locale), state.watched!.name, state.hand.cards, scale, locale).rect;
   const ownSeat = {
-    ...reaches("left", own?.at ?? null),
+    ...reaches("top", own?.at ?? null),
     call: beside ?? null,
     mark: own && beside && state.watched!.badge ? seatMarkRow(own.line, beside, state.watched!.badge, scale, locale).rect : null,
   };

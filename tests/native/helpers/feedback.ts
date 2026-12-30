@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import { SOUNDS, SOUND_FILES, TAKES, type SoundFile, type SoundId } from '@/lib/device/soundAssets';
 import { TRACKS } from '@/lib/device/musicTracks';
 import { turboHapticsState } from '../mocks/turboHaptics';
-import { audioApiState, valueAt, type MockNode } from '../mocks/audioApi';
+import { audioApiState, mediaElement, valueAt, type MockNode } from '../mocks/audioApi';
 
 const KEYS = [...Object.keys(SOUND_FILES), ...Object.keys(TRACKS)];
 
@@ -19,6 +19,8 @@ const sources = () =>
 
 export const effects = () => sources().filter((n) => !n.loop);
 export const loops = () => sources().filter((n) => n.loop);
+/** Loops still on their way to the speaker: neither let go by the engine nor unmounted. */
+export const sounding = () => loops().filter((n) => !n.unmounted && !n.outputs[0]?.disconnected);
 export const fileOf = (n: MockNode) => {
   const buffer = n.startedWith ?? n.buffer;
   return buffer ? KEYS[Number(buffer.path.slice('file:///asset-'.length))] : undefined;
@@ -67,7 +69,27 @@ export const settle = (ms = 0) =>
 export const hapticCalls = () => turboHapticsState().calls;
 export const haptics = () => hapticCalls().map((c) => c.type);
 
-export async function bootFeedback(): Promise<void> {
+const hosted = new WeakSet<object>();
+
+/** Stands in for `MusicHost`: opens each deck the engine asks for, a turn later. Pass the registry's own store. */
+export function hostMusic(store: typeof import('@/lib/device/deckStore')): void {
+  if (hosted.has(store)) return;
+  hosted.add(store);
+  const opened = new Set<number>();
+  const open = () => {
+    for (const deck of store.mountedDecks()) {
+      if (opened.has(deck.key) || !deck.uri) continue;
+      opened.add(deck.key);
+      void Promise.resolve().then(() => deck.ready(mediaElement(deck.uri) as never, 60));
+    }
+  };
+  store.subscribeDecks(open);
+  open();
+}
+
+/** `host: false` for a test that renders the real `MusicHost`. */
+export async function bootFeedback({ host = true } = {}): Promise<void> {
+  if (host) hostMusic(require('@/lib/device/deckStore'));
   const feedback = require('@/lib/device/feedback') as typeof import('@/lib/device/feedback');
   feedback.resetFeedback();
   await act(() => feedback.startFeedback());

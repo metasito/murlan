@@ -11,6 +11,7 @@ export function sessionUser(user: User): SessionUserDto {
     tutorialSeenAt: user.tutorialSeenAt ? user.tutorialSeenAt.toISOString() : null,
     email: user.email,
     emailVerified: user.emailVerifiedAt !== null,
+    hasPassword: user.password !== null,
   };
 }
 

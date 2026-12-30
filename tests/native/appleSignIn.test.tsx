@@ -1,0 +1,179 @@
+// tests/native/appleSignIn.test.tsx — Apple's button is there only where Apple is and never for a player under 13, and each
+// answer of `POST /api/auth/apple` leads where it should: in, to the one thing still asked, or back to the button.
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import React from 'react';
+import { Platform } from 'react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+
+const mockAvailable = jest.fn<() => Promise<boolean>>();
+const mockSignIn = jest.fn<(options: unknown) => Promise<{ identityToken: string; authorizationCode: string }>>();
+jest.mock('expo-apple-authentication', () => ({
+  isAvailableAsync: () => mockAvailable(),
+  signInAsync: (options: unknown) => mockSignIn(options),
+  AppleAuthenticationScope: { FULL_NAME: 0, EMAIL: 1 },
+  AppleAuthenticationButtonType: { CONTINUE: 1 },
+  AppleAuthenticationButtonStyle: { WHITE: 0 },
+  AppleAuthenticationButton: (props: object) => {
+    const { Pressable } = require('react-native') as typeof import('react-native');
+    return (require('react') as typeof React).createElement(Pressable, { ...props, testID: 'apple' });
+  },
+}));
+let mockUnder13 = false;
+jest.mock('@/lib/device/ageSignal', () => ({ useUnder13: () => mockUnder13, followAgeSignal: () => () => {} }));
+const mockReplace = jest.fn();
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({
+  router: { replace: (...args: unknown[]) => mockReplace(...args), push: (...args: unknown[]) => mockPush(...args), back: jest.fn(), canGoBack: () => false },
+  useLocalSearchParams: () => ({}),
+  useFocusEffect: (on: () => void) => (require('react') as typeof React).useEffect(on, [on]),
+}));
+
+import AuthScreen from '@/app/auth';
+import { en } from '@/locales/en';
+import { renderApp } from './harness/renderApp';
+import { httpRequests, route, type HttpReply } from './mocks/http';
+
+const ANA = { id: 'u1', username: 'ana', tutorialSeenAt: null, email: 'ana@example.test', emailVerified: true, hasPassword: false };
+const PROOF = { identityToken: 'token', authorizationCode: 'code' };
+const refused = (status: number, code: string, field?: string): HttpReply => ({ status, body: { code, ...(field && { fields: { [field]: { code } } }) } });
+const sent = () => httpRequests().filter(({ path }) => path === '/api/auth/apple').map(({ body }) => body);
+
+/** The server's answers to the app, one after the other. */
+function answers(...replies: HttpReply[]) {
+  route('POST', '/api/auth/apple', () => replies.shift() ?? { status: 500, body: 'one too many' });
+}
+const press = (name: string) => act(async () => void fireEvent.press(screen.getByRole('button', { name })));
+const pressApple = () => act(async () => void fireEvent.press(screen.getByTestId('apple')));
+
+async function onForm() {
+  const view = await renderApp(<AuthScreen />);
+  await waitFor(() => expect(screen.getByTestId('apple')).toBeTruthy());
+  return view;
+}
+
+beforeEach(() => {
+  mockUnder13 = false;
+  mockReplace.mockClear();
+  mockPush.mockClear();
+  mockAvailable.mockReset().mockResolvedValue(true);
+  mockSignIn.mockReset().mockResolvedValue(PROOF);
+});
+
+describe('Apple’s button', () => {
+  it('stands on both tabs', async () => {
+    const view = await onForm();
+    await act(async () => void fireEvent.press(screen.getByRole('tab', { name: en['auth.tabRegister'] })));
+    expect(screen.getByLabelText(en['auth.emailLabel'])).toBeTruthy();
+    expect(screen.getByTestId('apple')).toBeTruthy();
+    await view.unmount();
+  });
+
+  it('is not there where Apple is not', async () => {
+    // Android answers for itself, through the package as it is shipped.
+    const { isAvailableAsync } = jest.requireActual<typeof import('expo-apple-authentication')>('expo-apple-authentication');
+    mockAvailable.mockImplementation(Platform.OS === 'android' ? isAvailableAsync : async () => false);
+    const view = await renderApp(<AuthScreen />);
+    expect(screen.getByLabelText(en['auth.usernameLabel'])).toBeTruthy();
+    expect(screen.queryByTestId('apple')).toBeNull();
+    await view.unmount();
+  });
+
+  it('is never shown to a player under 13', async () => {
+    mockUnder13 = true;
+    const view = await renderApp(<AuthScreen />);
+    expect(mockAvailable).toHaveBeenCalled();
+    expect(screen.queryByTestId('apple')).toBeNull();
+    await view.unmount();
+  });
+});
+
+it('signs a known player in, asking Apple for the address and nothing else', async () => {
+  answers({ body: ANA });
+  const view = await onForm();
+  await pressApple();
+  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+  expect(mockSignIn).toHaveBeenCalledWith({ requestedScopes: [1] });
+  expect(sent()).toEqual([{ ...PROOF }]);
+  await view.unmount();
+});
+
+it('says nothing when the player closes Apple’s sheet, and says so when Apple fails', async () => {
+  mockSignIn.mockRejectedValueOnce(Object.assign(new Error('closed'), { code: 'ERR_REQUEST_CANCELED' }));
+  const view = await onForm();
+  await pressApple();
+  expect(screen.queryByTestId('form-error')).toBeNull();
+
+  mockSignIn.mockRejectedValueOnce(Object.assign(new Error('broke'), { code: 'ERR_REQUEST_UNKNOWN' }));
+  await pressApple();
+  expect(screen.getByTestId('form-error')).toHaveTextContent(en['auth.appleFailed']);
+  expect(sent()).toEqual([]);
+  await view.unmount();
+});
+
+describe('a new player', () => {
+  it('chooses a name with the same proof, and a taken one is refused in its field', async () => {
+    answers(refused(409, 'APPLE_USERNAME_REQUIRED'), refused(409, 'USERNAME_TAKEN', 'username'), { body: ANA });
+    const view = await onForm();
+    await pressApple();
+    const name = await screen.findByLabelText(en['auth.usernameLabel']);
+    expect(screen.queryByLabelText(en['auth.passwordLabel'])).toBeNull();
+    expect(screen.getByTestId('consent')).toBeTruthy();
+
+    await press(en['auth.submitRegister']);
+    expect(screen.getAllByText(en['auth.missingUsername'], { includeHiddenElements: true }).length).toBeGreaterThan(0);
+    expect(sent()).toHaveLength(1);
+
+    await act(async () => void fireEvent.changeText(name, ' ana '));
+    await press(en['auth.submitRegister']);
+    await waitFor(() => expect(screen.getAllByText(en['server.USERNAME_TAKEN'], { includeHiddenElements: true }).length).toBeGreaterThan(0));
+    expect(screen.queryByTestId('form-error')).toBeNull();
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    await press(en['auth.submitRegister']);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+    expect(sent()[2]).toEqual({ ...PROOF, username: 'ana' });
+    await view.unmount();
+  });
+
+  it('can go back to signing in', async () => {
+    answers(refused(409, 'APPLE_USERNAME_REQUIRED'));
+    const view = await onForm();
+    await pressApple();
+    await press(en['auth.checkEmailBackToSignIn']);
+    expect(screen.getByLabelText(en['auth.passwordLabel'])).toBeTruthy();
+    expect(screen.getByTestId('apple')).toBeTruthy();
+    await view.unmount();
+  });
+});
+
+it('links an account by its password, a wrong one refused in its field and a forgotten one recovered', async () => {
+  answers(refused(409, 'APPLE_LINK_REQUIRED'), refused(401, 'INVALID_CREDENTIALS', 'password'), { body: ANA });
+  const view = await onForm();
+  await pressApple();
+  const password = await screen.findByLabelText(en['auth.passwordLabel']);
+  expect(screen.queryByLabelText(en['auth.usernameLabel'])).toBeNull();
+  await press(en['auth.forgotPassword']);
+  expect(mockPush).toHaveBeenCalledWith('/recover');
+
+  await act(async () => void fireEvent.changeText(password, 'river-lantern'));
+  await press(en['auth.submitLogin']);
+  await waitFor(() => expect(screen.getAllByText(en['server.INVALID_CREDENTIALS'], { includeHiddenElements: true }).length).toBeGreaterThan(0));
+  expect(screen.queryByTestId('form-error')).toBeNull();
+
+  await press(en['auth.submitLogin']);
+  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+  expect(sent()[2]).toEqual({ ...PROOF, password: 'river-lantern' });
+  await view.unmount();
+});
+
+it('goes back to the button, and says why, once the proof is too old', async () => {
+  answers(refused(409, 'APPLE_USERNAME_REQUIRED'), refused(401, 'APPLE_TOKEN_INVALID'));
+  const view = await onForm();
+  await pressApple();
+  await act(async () => void fireEvent.changeText(await screen.findByLabelText(en['auth.usernameLabel']), 'ana'));
+  await press(en['auth.submitRegister']);
+  await waitFor(() => expect(screen.getByTestId('apple')).toBeTruthy());
+  expect(screen.getByTestId('form-error')).toHaveTextContent(en['auth.appleExpired']);
+  expect(mockReplace).not.toHaveBeenCalled();
+  await view.unmount();
+});
