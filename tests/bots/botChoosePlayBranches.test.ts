@@ -44,19 +44,19 @@ test("no legal play passes", () => {
 
 describe("a lead nothing can answer", () => {
   for (const personality of ["besnik", "gent"] as const) {
-    test(`${personality} leads the cheaper of two certain singles, whatever the hand order`, () => {
-      const hand = [c("2", "hearts"), c("A", "clubs"), c("4", "diamonds"), c("7", "spades")];
+    test(`${personality} leads the cheaper of two certain singles once one other card is left, whatever the hand order`, () => {
+      const hand = [c("2", "hearts"), c("A", "clubs"), c("4", "diamonds")];
       const choice = botChoosePlay(view(personality, hand, { playedRanks: aceIsTop(hand) }), KEEP);
       assert.equal(ids(choice), "A_clubs");
     });
 
-    test(`${personality} leads the certain single, not a straight that starts on it`, () => {
+    test(`${personality} keeps a certain single and a straight on a 2 while low cards are left`, () => {
       const hand = [
         c("A", "clubs"), c("2", "diamonds"), c("3", "hearts"), c("4", "spades"),
         c("5", "clubs"), c("9", "diamonds"), c("J", "hearts"),
       ];
       const choice = botChoosePlay(view(personality, hand, { playedRanks: aceIsTop(hand) }), KEEP);
-      assert.equal(ids(choice), "A_clubs");
+      assert.equal(ids(choice), "9_diamonds");
     });
 
     test(`${personality} answering a trick still answers as cheaply as it can, certain card or not`, () => {
@@ -67,6 +67,40 @@ describe("a lead nothing can answer", () => {
   }
 });
 
+test("an unbeatable card that a straight needs is not led out of it", () => {
+  const hand = [c("10", "clubs"), c("J", "diamonds"), c("Q", "hearts"), c("K", "spades"), c("A", "clubs"), c("4", "diamonds")];
+  for (const tier of ["besnik", "gent"] as const) {
+    const choice = botChoosePlay(view(tier, hand, { playedRanks: aceIsTop(hand), opponentHandCounts: [8] }), KEEP);
+    assert.equal(choice?.type, "straight", tier);
+  }
+});
+
+test("against one card a bomb is led before a royal straight", () => {
+  const royal = (["5", "6", "7", "8", "9"] as const).map((r) => c(r, "hearts"));
+  const kings = (["hearts", "diamonds", "clubs", "spades"] as const).map((s) => c("K", s));
+  const choice = botChoosePlay(view("gent", [...royal, ...kings, c("3", "clubs")], { opponentHandCounts: [1, 8] }), KEEP);
+  assert.equal(choice?.type, "bomb");
+});
+
+test("the hard tier answers with an Ace rather than pass to keep its straight", () => {
+  const hand = [c("3", "clubs"), c("4", "clubs"), c("5", "diamonds"), c("6", "hearts"), c("7", "spades"), c("3", "diamonds"), c("4", "diamonds"), c("A", "clubs"), c("A", "diamonds")];
+  const choice = botChoosePlay(view("gent", hand, { toBeat: combo(c("4", "hearts")), opponentHandCounts: [9] }), KEEP);
+  assert.deepEqual(choice?.cards.map((x) => x.rank), ["A"]);
+});
+
+test("the hard tier takes the trick with its Joker rather than break the straight that then goes out", () => {
+  const hand = [c("8", "clubs"), c("9", "diamonds"), c("10", "hearts"), c("J", "spades"), c("Q", "clubs"), j("colored")];
+  const choice = botChoosePlay(view("gent", hand, { toBeat: combo(c("9", "hearts")), opponentHandCounts: [8] }), KEEP);
+  assert.equal(ids(choice), "joker_colored");
+  const low = [c("2", "hearts"), c("3", "clubs"), c("4", "diamonds"), c("5", "spades"), c("6", "clubs")];
+  assert.equal(botChoosePlay(view("gent", low, { toBeat: combo(c("5", "hearts")), opponentHandCounts: [8] }), KEEP), null, "nor break it with its own 2");
+});
+
+test("a player who is out does not hide another on one card", () => {
+  const hand = [c("3", "clubs"), c("6", "diamonds"), c("9", "hearts"), c("K", "clubs")];
+  assert.equal(ids(botChoosePlay(view("besnik", hand, { opponentHandCounts: [0, 1, 8] }), KEEP)), "K_clubs");
+});
+
 describe("medium tier", () => {
   const eight = [
     c("10", "hearts"), c("10", "diamonds"), c("10", "clubs"),
@@ -74,8 +108,8 @@ describe("medium tier", () => {
     c("5", "hearts"), c("3", "clubs"),
   ];
 
-  test("at 8 cards it leads its lowest single", () => {
-    assert.equal(ids(botChoosePlay(view("besnik", eight), KEEP)), "3_clubs");
+  test("at 8 cards it leads its longest set too, the cheaper of two", () => {
+    assert.equal(ids(botChoosePlay(view("besnik", eight), KEEP)), "8_clubs,8_diamonds,8_hearts");
   });
 
   test("at 9 cards it leads its longest set, the cheaper of two", () => {
@@ -104,13 +138,13 @@ describe("medium tier", () => {
     assert.equal(ids(choice), "joker_bw");
   });
 
-  test("spends its only answer, a 2, with no one close to out, where hard holds it", () => {
+  test("holds its only answer, a 2, with no one close to out, as hard does", () => {
     const hand = [
       c("2", "spades"), c("3", "clubs"), c("4", "diamonds"), c("6", "hearts"), c("8", "clubs"),
       c("10", "hearts"), c("Q", "diamonds"), c("3", "hearts"), c("5", "spades"), c("7", "diamonds"),
     ];
     const over = { toBeat: SINGLE_K, opponentHandCounts: [13] };
-    assert.equal(ids(botChoosePlay(view("besnik", hand, over), PASSIVE)), "2_spades");
+    assert.equal(botChoosePlay(view("besnik", hand, over), PASSIVE), null);
     assert.equal(botChoosePlay(view("gent", hand, over), PASSIVE), null);
   });
 });
@@ -132,15 +166,15 @@ describe("hard tier: emergency bomb", () => {
     assert.equal(ids(choice), "4_clubs");
   });
 
-  test("on a lead the emergency does not apply", () => {
+  test("on a lead a bomb goes before a loose single one card could answer", () => {
     const choice = botChoosePlay(view("gent", twoBombs, { opponentHandCounts: [1, 13] }), KEEP);
-    assert.equal(ids(choice), "4_clubs");
+    assert.equal(ids(choice), "5_clubs,5_diamonds,5_hearts,5_spades");
   });
 
-  test("with no bomb and two opponents it answers plainly", () => {
+  test("with no bomb it answers with its highest", () => {
     const hand = [c("7", "clubs"), c("3", "diamonds"), c("9", "hearts"), c("10", "spades"), c("J", "clubs")];
     const choice = botChoosePlay(view("gent", hand, { toBeat: SINGLE_6, opponentHandCounts: [1, 13] }), PASSIVE);
-    assert.equal(ids(choice), "7_clubs");
+    assert.equal(ids(choice), "J_clubs");
   });
 });
 
@@ -179,9 +213,11 @@ describe("hard tier: the only opponent is on one card", () => {
     assert.equal(ids(botChoosePlay(view("gent", even, { opponentHandCounts: [2] }), KEEP)), "3_clubs");
   });
 
-  test("the normal tier does none of it", () => {
-    assert.equal(ids(botChoosePlay(view("besnik", withPair, duel), KEEP)), "3_clubs");
-    assert.equal(ids(botChoosePlay(view("besnik", loose, { ...duel, toBeat: SINGLE_6 }), KEEP)), "9_hearts");
+  test("every tier does the same", () => {
+    for (const tier of ["luan", "besnik"] as const) {
+      assert.equal(ids(botChoosePlay(view(tier, withPair, duel), KEEP)), "6_clubs,6_diamonds");
+      assert.equal(ids(botChoosePlay(view(tier, loose, { ...duel, toBeat: SINGLE_6 }), KEEP)), "K_clubs");
+    }
   });
 });
 
@@ -224,7 +260,7 @@ describe("hard tier: a held bomb", () => {
   test("a straight through it that saves a single play is not worth it", () => {
     const paired = [...middle, c("5", "hearts"), c("6", "clubs"), c("K", "clubs")];
     const choice = botChoosePlay(view("gent", [...bomb, ...paired]), KEEP);
-    assert.deepEqual(ranksOf(choice), ["5", "5"]);
+    assert.deepEqual(ranksOf(choice), ["5"]);
   });
 
   test("lets a trick go while every opponent holds 7 cards, and is thrown whole once one is under", () => {

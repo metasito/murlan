@@ -160,19 +160,16 @@ function leadWith(hand: Card[], played: Partial<Record<Rank, number>>, personali
 }
 
 describe("the hard bot plays what it knows", () => {
-  test("leads a card nothing outstanding can beat, instead of sitting on it", () => {
+  test("keeps a card nothing can beat while low cards are left, and leads it once it carries the hand out", () => {
     // Every 2 and the black-and-white joker are gone; I hold the coloured
-    // joker. Nothing left in the game beats it, so leading it takes the round
-    // for free — hoarding it wins nothing.
+    // joker. Led now it leaves six low cards; led with one left, that one goes out behind it.
     const hand = [j("colored"), c("4", "hearts"), c("5", "spades"), c("7", "clubs"),
                   c("9", "hearts"), c("J", "spades"), c("Q", "clubs")];
-    const { me, playedRanks } = leadWith(hand, { "2": 4, joker_bw: 1 }, "gent");
-
-    const choice = botChoosePlay(viewOf(me, { opponentHandCounts: [8, 8, 8], playedRanks }), () => 0.5);
-
-    assert.ok(choice, "the bot must lead something");
-    assert.equal(choice!.cards.length, 1);
-    assert.equal(choice!.cards[0].rank, "joker_colored");
+    for (const [held, rank] of [[hand, "4"], [hand.slice(0, 2), "joker_colored"]] as const) {
+      const { me, playedRanks } = leadWith([...held], { "2": 4, joker_bw: 1 }, "gent");
+      const choice = botChoosePlay(viewOf(me, { opponentHandCounts: [8, 8, 8], playedRanks }), () => 0.5);
+      assert.deepEqual(choice?.cards.map((x) => x.rank), [rank]);
+    }
   });
 
   test("holds it back while a bomb could still be out there", () => {
@@ -214,9 +211,9 @@ describe("the hard bot plays what it knows", () => {
   });
 });
 
-describe("the medium bot takes an unbeatable lead and nothing more", () => {
-  test("leads the unbeatable card", () => {
-    const hand = [j("colored"), c("4", "hearts"), c("5", "spades"), c("7", "clubs")];
+describe("the medium bot times an unbeatable lead", () => {
+  test("leads the unbeatable card when one low card is left behind it", () => {
+    const hand = [j("colored"), c("4", "hearts")];
     const { me, playedRanks } = leadWith(hand, { "2": 4, joker_bw: 1 }, "besnik");
 
     const choice = botChoosePlay(viewOf(me, { opponentHandCounts: [8, 8, 8], playedRanks }), () => 0.5);

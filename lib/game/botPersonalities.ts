@@ -25,7 +25,7 @@ export interface BotPersonality {
 /**
  * Exactly three, one per BotDifficulty tier (#904) — a difficulty ladder needs
  * a worse policy at each step, which lib/game/gameEngine.ts's tiers already are
- * (only "hard" counts cards, protects 2s/jokers, and branches in the
+ * (only "hard" keeps its bombs and straights whole, and bombs in the
  * endgame), not the same policy with aggression/unpredictability turned down.
  */
 export const BOT_PERSONALITIES: readonly BotPersonality[] = [

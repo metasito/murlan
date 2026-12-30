@@ -38,7 +38,7 @@ export const D = { x: 0, y: 1, w: 2, h: 3, scos: 4, ssin: 5, tx: 6, ty: 7, r: 8,
 export const DRAW_STRIDE = 12;
 
 /** How many views of each stand ready in the app: what the fullest play throws and what is left of the one before it. Over that the oldest go (`keepNewest`). */
-export const POOLS = { dust: 12, grains: 12, pieces: 24 } as const;
+export const POOLS = { dust: 16, grains: 20, pieces: 28 } as const;
 
 /** Writes each live particle's draw into `out`: a suit piece shrinks as it goes. */
 export function layout(s: Particles, out: Float32Array): void {

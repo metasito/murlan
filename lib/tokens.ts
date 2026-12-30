@@ -261,7 +261,7 @@ export const Handoff = {
 
 // The bomb's beat after its landing: the mockup's `bombFx` (#1263).
 export const BombFx = {
-  pieceCount: 14,
+  pieceCount: 18,
   /** Their radii: one in every `nearEvery` is near the eye. */
   pieceSizes: [10, 13],
   nearSizes: [18, 23],
@@ -272,8 +272,11 @@ export const BombFx = {
 /** What comes off a straight's edges in the lamps' own light, from its first card to its last. */
 export const RunFx = { cardsEach: 2, overSec: 0.2, sizes: [20, 27], grow: 30, lifeSec: [0.4, 0.8], colour: '#FFE9BE' } as const;
 /** A bomb's pieces in little: off three of a kind, and off a Joker. */
-export const TripleFx = { pieceCount: 5, sizes: [7.5, 10.5], lifeSec: [0.6, 0.8], speed: [230, 330], from: 0.52 } as const;
-export const JokerFx = { pieceCount: 7, sizes: [8, 12], lifeSec: [0.6, 0.85], speed: [210, 340], from: 0.4 } as const;
+export const TripleFx = { pieceCount: 7, sizes: [8, 12], lifeSec: [0.7, 0.95], speed: [230, 330], from: 0.52 } as const;
+export const JokerFx = { pieceCount: 8, sizes: [9, 14], lifeSec: [0.75, 1.05], speed: [210, 340], from: 0.4 } as const;
+
+/** Gold sparks, in clusters, by what throws them. */
+export const SparkFx = { bomb: 8, bombOnBomb: 12, royal: 6, joker: 4, sizes: [36, 50], grow: 40, lifeSec: [0.6, 1.1], speed: [300, 620], colour: '#FFC84A' } as const;
 
 /** A royal straight's own suit: `deep` in the cloth, `piece` as it flies. */
 const ROYAL_SUITS = {

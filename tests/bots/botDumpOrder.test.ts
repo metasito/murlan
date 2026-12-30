@@ -11,10 +11,10 @@ const lead = (hand: Card[]) =>
     () => 0.99
   )?.cards.map((x) => x.id).sort();
 
-test("the hard tier sheds a pair of Kings before its lowest single", () => {
+test("the hard tier leads its lowest single before a pair of Kings", () => {
   const hand = [c("K", "clubs"), c("3", "clubs"), c("5", "diamonds"), c("7", "spades"),
     c("9", "hearts"), c("J", "diamonds"), c("A", "spades"), c("K", "hearts")];
-  assert.deepEqual(lead(hand), ["K_clubs", "K_hearts"]);
+  assert.deepEqual(lead(hand), ["3_clubs"]);
 });
 
 test("between two pairs the hard tier sheds the lower", () => {

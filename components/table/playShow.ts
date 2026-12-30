@@ -51,8 +51,8 @@ const breath = (light: number, ms: number): readonly Key[] => [[0, 0], [30, ligh
 const run = (way: RimRun["way"], reach: number, runMs: number, light: number, more: Partial<RimRun> = {}): RimRun => ({ way, metal: "steel", reach, fromMs: 10, runMs, staysMs: 320, light, ...more });
 const show = (s: Partial<Show>): Show => ({ leadMs: 0, rolls: false, endMs: 480, dip: NEVER, swell: NEVER, own: NEVER, pile: NEVER, cloth: NEVER, rim: [], back: null, ...s });
 
-const low = show({ endMs: 260, pile: breath(0.3, 260) });
-const court = show({ endMs: 360, pile: breath(0.58, 360), cloth: breath(0.14, 360) });
+const low = show({ endMs: 300, pile: breath(0.44, 300), cloth: breath(0.08, 300) });
+const court = show({ endMs: 360, pile: breath(0.62, 360), cloth: breath(0.17, 360) });
 const high = show({ endMs: 520, own: [[0, 0], [90, 0.4, "out"], [520, 0, "cools"]], pile: breath(0.8, 480), cloth: breath(0.3, 480), rim: [run("both", 0.5, 180, 0.9)] });
 const joker = show({ endMs: 760, own: [[0, 0], [80, 0.5, "out"], [700, 0, "cools"]], swell: [[0, 0], [90, 0.22, "out"], [560, 0, "cools"]], pile: breath(0.9, 640), cloth: breath(0.42, 640), rim: [run("both", 1, 280, 1, { metal: "gold", staysMs: 420 })] });
 
