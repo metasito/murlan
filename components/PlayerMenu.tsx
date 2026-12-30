@@ -10,7 +10,7 @@ import { Track } from "@/components/parts/Track";
 import { FriendRecord } from "@/components/FriendRecord";
 import { IconButton } from "@/components/IconButton";
 import { MenuButton } from "@/components/MenuButton";
-import { useNotification } from "@/context/NotificationContext";
+import { useNotification, useOverTable } from "@/context/NotificationContext";
 import { serverErrorMessage } from "@/lib/apiError";
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import { useTranslation } from "@/lib/i18n";
@@ -54,6 +54,7 @@ export function PlayerSheet({
   onBlocked,
   onRemoveFriend,
   onInvite,
+  onDismiss,
 }: {
   player: Player;
   /** `record`, the rounds the two played together, is a friend's; null is closed. */
@@ -64,6 +65,8 @@ export function PlayerSheet({
   onRemoveFriend?: () => void;
   /** While they can be asked to a table. */
   onInvite?: () => void;
+  /** Once it is gone: where focus goes back to when what opened it has gone too. */
+  onDismiss?: () => void;
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -71,6 +74,7 @@ export function PlayerSheet({
   const [reason, setReason] = useState<PlayerReportReason>("offensive_username");
   const [details, setDetails] = useState("");
   const close = () => onStep(null);
+  useOverTable(step !== null);
   const { username } = player;
 
   const { busy: blocking, submit: block } = useGuardedSubmit(async () => {
@@ -122,7 +126,7 @@ export function PlayerSheet({
   const more = step === "record" && <IconButton name="ellipsis-horizontal-outline" label={t("playerMenu.openA11yLabel", { username })} onPress={() => onStep("menu")} testID="player-menu" />;
 
   return (
-    <AppModal visible={step !== null} onRequestClose={close} onBackdropPress={close} accessibilityLabel={username}>
+    <AppModal visible={step !== null} onRequestClose={close} onDismiss={onDismiss} onBackdropPress={close} accessibilityLabel={username}>
       <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={[styles.backdrop, step === "report" && styles.reportBackdrop]} pointerEvents="box-none">
         {step !== null && (
         <DialogCard

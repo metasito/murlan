@@ -573,6 +573,7 @@ export const en = {
   "gameSettingsSheet.playOnLeftA11yHint": "Swap PASS and PLAY so PLAY falls under your left thumb",
   "gameSettingsSheet.hidePhrases": "Hide phrases",
   "gameSettingsSheet.hidePhrasesA11yHint": "The phrases and reactions of the others stay hidden until the match ends",
+  "gameSettingsSheet.people": "Report or block a player",
   "gameSettingsSheet.exit": "Leave the match",
 
   // ------------------------------------------------------------- offlineGame.*

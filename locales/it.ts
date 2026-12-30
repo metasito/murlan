@@ -566,6 +566,7 @@ export const it: Record<keyof typeof en, string> = {
   "gameSettingsSheet.playOnLeftA11yHint": "Scambia PASSA e GIOCA in modo che GIOCA sia sotto il pollice sinistro",
   "gameSettingsSheet.hidePhrases": "Nascondi le frasi",
   "gameSettingsSheet.hidePhrasesA11yHint": "Le frasi e le reazioni degli altri restano nascoste fino alla fine della partita",
+  "gameSettingsSheet.people": "Segnala o blocca un giocatore",
   "gameSettingsSheet.exit": "Lascia la partita",
 
   // ------------------------------------------------------------- offlineGame.*

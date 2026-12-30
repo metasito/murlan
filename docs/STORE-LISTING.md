@@ -378,8 +378,8 @@ Apple asks about Guideline 1.2, the note under section 2.2 names where each safe
 
 - Usernames are answered as Guideline 1.2 user-generated content (section 2.2); whether Apple
   agrees is a judgement the code does not settle. The safeguards exist either way. A player can be
-  reported and blocked from the Friends screen, a room's seats and the ranking, not from a seat at
-  the table during play.
+  reported and blocked from the Friends screen, a room's seats, the ranking and, during a match,
+  the online table's settings.
 - The Apple App Privacy "Device ID" classification of the Expo push token is a judgement, explained
   in section 3.
 - HTTPS-only on the production host is assumed, not verified: the host is undecided (#1107).

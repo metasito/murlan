@@ -575,6 +575,7 @@ export const sq: Record<keyof typeof en, string> = {
   "gameSettingsSheet.playOnLeftA11yHint": "Këmbe PAS dhe LUAJ që LUAJ të bjerë nën gishtin e madh të majtë",
   "gameSettingsSheet.hidePhrases": "Fshih frazat",
   "gameSettingsSheet.hidePhrasesA11yHint": "Frazat dhe reagimet e të tjerëve mbeten të fshehura deri në fund të ndeshjes",
+  "gameSettingsSheet.people": "Raporto ose blloko një lojtar",
   "gameSettingsSheet.exit": "Largohu nga ndeshja",
 
   // ------------------------------------------------------------- offlineGame.*

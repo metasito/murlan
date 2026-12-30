@@ -130,6 +130,16 @@ export function useTableNotice(onTable: boolean, held = false): { notice: Notifi
   return { notice: onTable && !held ? (ctx?.notice ?? null) : null, take: ctx?.take ?? noop };
 }
 
+/** While `over`, a dialog with its own banner stands over the table: what is said then is said there, not under it. */
+export function useOverTable(over: boolean): void {
+  const claimTable = useContext(TableContext)?.claimTable;
+  useEffect(() => {
+    if (!over || !claimTable) return;
+    claimTable(-1);
+    return () => claimTable(1);
+  }, [over, claimTable]);
+}
+
 export function NotificationProvider({
   accountId,
   children,
