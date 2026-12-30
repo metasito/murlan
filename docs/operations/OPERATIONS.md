@@ -55,6 +55,10 @@ Keep every password and key in a password manager.
        `APPLE_TEAM_ID`, `ANDROID_CERT_SHA256` (`DEPLOY-RUNBOOK.md` says what each does).
        For web push, on your own computer run `npx web-push generate-vapid-keys` once, save the pair
        in your password manager, add it as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, and redeploy.
+       For Sign in with Apple, in the Apple Developer portal turn the capability on for the app's
+       identifier, then under Keys make a key for it, and add its id as `APPLE_KEY_ID` and the
+       downloaded file's text as `APPLE_PRIVATE_KEY`. Under Services > Sign in with Apple for Email
+       Communication, register the domain of `MAIL_FROM_ADDRESS`, or mail to hidden addresses bounces.
 9. [ ] **Traefik must believe the tunnel.** Servers > your server > Proxy > Configuration: add under
        `command:`, save and restart the proxy:
 

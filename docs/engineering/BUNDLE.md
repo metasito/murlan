@@ -38,6 +38,7 @@ Total: **127.85 MB** across 54 declared dependencies.
 | expo-splash-screen | 297.7 KB |
 | react-native-safe-area-context | 285.2 KB |
 | expo-clipboard | 262.1 KB |
+| jose | 220.8 KB |
 | expo-asset | 218.5 KB |
 | expo-screen-orientation | 185.5 KB |
 | source-map | 181.3 KB |
@@ -52,6 +53,7 @@ Total: **127.85 MB** across 54 declared dependencies.
 | web-push | 113.2 KB |
 | helmet | 101.5 KB |
 | pg | 100.2 KB |
+| expo-apple-authentication | 96.1 KB |
 | expo-system-ui | 86.6 KB |
 | pino-http | 83.7 KB |
 | compression | 76.3 KB |

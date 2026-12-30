@@ -91,6 +91,7 @@ jobs:
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -1)
           "$aapt" dump xmltree --file AndroidManifest.xml "$apk" > "$RUNNER_TEMP/manifest.txt"
           grep -q "android.permission.VIBRATE" "$RUNNER_TEMP/manifest.txt"
+          grep -q "android.game_mode_config" "$RUNNER_TEMP/manifest.txt"
           if grep -qE "FOREGROUND_SERVICE|CentralizedForegroundService|usesCleartextTraffic" "$RUNNER_TEMP/manifest.txt"; then
             echo "::error::The merged manifest carries a foreground service or cleartext traffic."; exit 1
           fi

@@ -157,8 +157,15 @@ export async function hashPassword(plain: string): Promise<string> {
   return `${header(COST)}${unpadded(nonce)}$${unpadded(tag)}`;
 }
 
-/** `outdated` asks a caller that has the right password in hand to store `hashPassword` of it. */
-export async function verifyPassword(plain: string, stored: string): Promise<{ ok: boolean; outdated: boolean }> {
+/**
+ * `outdated` asks a caller that has the right password in hand to store `hashPassword` of it.
+ * An account with no password (`null`) fails in the time a wrong one takes.
+ */
+export async function verifyPassword(plain: string, stored: string | null): Promise<{ ok: boolean; outdated: boolean }> {
+  if (stored === null) {
+    await spendVerifyCost();
+    return { ok: false, outdated: false };
+  }
   const [, memory, passes, parallelism, nonce, tag] = ARGON2ID.exec(stored) ?? [];
   if (!nonce || !tag) return { ok: false, outdated: true };
   const salt = Buffer.from(nonce, "base64");

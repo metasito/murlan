@@ -3,6 +3,7 @@
 export const LIMITERS: Record<string, string[]> = {
   "POST /api/auth/register": ["authLimiter", "verificationMailLimiter"],
   "POST /api/auth/login": ["authLimiter", "loginUsernameLimiter", "loginCeilingLimiter"],
+  "POST /api/auth/apple": ["authLimiter", "appleLinkLimiter"],
   // Destroys the session; there is nothing here to amplify or brute-force.
   "POST /api/auth/logout": [],
   // A read of the caller's own session — cheap, and answers 401 for anyone without one.

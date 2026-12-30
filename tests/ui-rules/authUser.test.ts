@@ -24,6 +24,7 @@ describe("parseCachedUser", () => {
       tutorialSeenAt: "2026-01-01T00:00:00.000Z",
       email: "ana@example.test",
       emailVerified: false,
+      hasPassword: false,
     };
     assert.deepEqual(parseCachedUser(JSON.stringify(current)), current);
     assert.deepEqual(parseCachedUser(JSON.stringify({ ...current, email: null })), { ...current, email: null });

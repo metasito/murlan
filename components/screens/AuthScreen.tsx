@@ -8,8 +8,10 @@ import { useAuth } from "@/context/AuthContext";
 import { Font, FontSize, Menu, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { EmailInput, FieldInput, FormField, FormLink } from "@/components/FormField";
 import { Track } from "@/components/parts/Track";
+import { AppleStep, useAppleSignIn } from "@/components/screens/AppleStep";
 import { MenuButton } from "@/components/MenuButton";
 import { useUnder13 } from "@/lib/device/ageSignal";
+import { AppleButton } from "@/lib/device/appleSignIn";
 import { useFontScale } from "@/lib/device/orientation";
 import { useTranslation } from "@/lib/i18n";
 import { useFormErrors } from "@/lib/useFormErrors";
@@ -102,6 +104,7 @@ export function AuthScreen() {
   const consent = useConsent();
   const under13 = useUnder13();
   const registers = tab === "register";
+  const apple = useAppleSignIn(errors, done);
   const usernameRef = useRef<TextInputInstance>(null);
   const emailRef = useRef<TextInputInstance>(null);
   const pwdRef = useRef<TextInputInstance>(null);
@@ -172,6 +175,8 @@ export function AuthScreen() {
       </AccountPage>
     );
   }
+
+  if (apple.ask) return <AppleStep key={apple.ask.asks} ask={apple.ask} room={reason?.room} consent={consent} onOutcome={apple.settle} onBack={apple.back} />;
 
   const tabs = checkEmail ? null : (
     <Track
@@ -267,9 +272,10 @@ export function AuthScreen() {
           { name: "password", ref: pwdRef, node: passwordField, error: errors.fields.password },
         ],
         refused: errors.first,
-        submit: { label: t(registers ? "auth.submitRegister" : "auth.submitLogin"), onPress: handleSubmit, loading },
+        submit: { label: t(registers ? "auth.submitRegister" : "auth.submitLogin"), onPress: handleSubmit, loading: loading || apple.busy },
         link: registers ? undefined : <FormLink label={t("auth.forgotPassword")} onPress={() => router.push("/recover")} />,
         foot: registers ? consent : undefined,
+        other: apple.available && <AppleButton onPress={() => { if (loading) return; errors.dismiss(); setNotice(null); void apple.start(); }} />,
       }}
     />
   );

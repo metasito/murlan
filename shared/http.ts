@@ -123,6 +123,8 @@ export interface SessionUserDto {
   tutorialSeenAt: string | null;
   email: string | null;
   emailVerified: boolean;
+  /** False for an account that has only ever signed in with Apple. */
+  hasPassword: boolean;
 }
 
 export interface GameInviteDto {
@@ -206,6 +208,7 @@ const ep =
 export const HTTP = {
   "POST /api/auth/register": ep<ErrorBody>()({ body: S.RegisterSchema }),
   "POST /api/auth/login": ep<SessionUserDto>()({ body: S.LoginSchema }),
+  "POST /api/auth/apple": ep<SessionUserDto>()({ body: S.AppleSignInSchema }),
   "POST /api/auth/logout": ep<Ok>()(),
   "POST /api/push/token": ep<Ok>()({ body: S.PushTokenSchema }),
   "GET /api/push/web": ep<WebPushKeyDto>()(),

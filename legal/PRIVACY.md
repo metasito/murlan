@@ -22,6 +22,13 @@ online, whether the tutorial has been offered to you, whether the account is an 
 the service, the date it was suspended if it is, and a six-character friend code generated at
 signup that no feature uses yet.
 
+**Sign in with Apple.** On an iPhone or iPad you can sign in with Apple instead, and then the account
+has no password unless you set one. Apple tells us an identifier it made for you in our apps, and the
+email address you chose to share, which can be one that hides your own; we never see your Apple
+password, and we do not ask for your name. We store the identifier, so that you come back to the same
+account, the address, and a token whose only use is asking Apple to end the link when you delete your
+account.
+
 **Email.** Your address is used for exactly two things: confirming the address is yours, and
 resetting your password if you forget it. The one exception is an administrator of the service, whose
 address also receives the notices of player reports described below. We send no newsletters, no marketing, and no game
@@ -155,6 +162,8 @@ on the web, the app does not ask.
   that message pass through Resend so it can be sent. It also delivers the email that tells our
   administrators a player report is waiting, which names nobody.
   Resend receives nothing else about you.
+- **Apple** confirms who you are when you use Sign in with Apple, so it knows that you use the game. We
+  send it back only the codes and tokens it gave us. It delivers mail to an address that hides yours.
 - **Expo** delivers push notifications. Your push token and the notification's text pass through
   Expo's push service, which hands them to Apple's push service on an iPhone or to Google's
   Firebase Cloud Messaging on Android to reach your device. None of them receives an email address,
@@ -181,7 +190,8 @@ email: [how to delete your account](https://murlanroyale.com/delete-account/) gi
 recovery period: your account, friends list, invites, seat in any room, any room you host along
 with the round being played in it, match history, stats, ratings, achievements, blocks you made
 and blocks against you, the player reports you made, crash and bug reports, push
-tokens and browser subscriptions, outstanding email codes, and sessions are all deleted in one step. Your account number is
+tokens and browser subscriptions, outstanding email codes, and sessions are all deleted in one step. If you signed in
+with Apple, we also ask Apple to end the link. Your account number is
 also removed from other players' match history, where the seat you sat in stays as an unnamed one,
 and from any report another player made about you, which keeps the username it was made against
 until its 90 days are up. Server logs are the exception, to the limited extent described
@@ -199,7 +209,7 @@ Usage counts and server error records are not removed by deleting your account, 
 says whose account was involved.
 
 You can download a copy of your data at any time, while signed in, from Settings → "Download my
-data": a file holding your account details (never your password), friends and invites, any room
+data": a file holding your account details (whether Apple is linked, but never your password or Apple's token), friends and invites, any room
 you host and your seats, stats, ratings, achievements, match history, the replays you played in,
 push tokens and browser subscriptions, crash and bug reports, the players you have blocked, and the player
 reports you made. On a phone the app opens the file in your browser through a link that works
