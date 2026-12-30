@@ -118,8 +118,8 @@ function setupCors(app: express.Application) {
 export const BODY_LIMIT_BYTES = 32 * 1024;
 
 function setupBodyParsing(app: express.Application) {
+  // JSON alone: a browser sends it across origins only after a preflight, a form with none.
   app.use(express.json({ limit: BODY_LIMIT_BYTES }));
-  app.use(express.urlencoded({ extended: false, limit: BODY_LIMIT_BYTES }));
 }
 
 /** The opening pictures `public/index.html` names by a fixed address. Not a font by its fixed name: a new build's words may need a letter the old subset lacks. */
