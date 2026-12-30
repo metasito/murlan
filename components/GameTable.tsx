@@ -209,6 +209,8 @@ const OPENING_ROOM = 0.92;
 const NO_DISMISS = () => {};
 /** With this many cards left somebody may soon be out, and the medals are fetched. */
 const NEARLY_OUT = 4;
+/** Longer than a press: the touch that settles the board may be on the key that leaves it. */
+const RATING_ASK_MS = 1000;
 const { landed: FRAME_LANDED } = matchEndingOnsets(0);
 const NOBODY: readonly Leaving[] = [];
 const NO_POINTS: Record<string, number> = {};
@@ -952,13 +954,23 @@ export function GameTable({
     }
   );
   const boardSettled = matchEndingOnsets(players.length).settled;
+  const [boardRead, setBoardRead] = useState(false);
   useAnimatedReaction(
     () => matchEnding.clock.value >= boardSettled,
     (settled, before) => {
-      // A shared device's table has no viewer: the winner it celebrates may be anybody.
-      if (settled && before === false && wonMatch && !shared) scheduleOnRN(askForRating);
+      if (before !== null && settled !== before) scheduleOnRN(setBoardRead, settled);
     }
   );
+  // A shared device's table has no viewer: the winner it celebrates may be anybody.
+  const ratingDue = boardRead && wonMatch && !shared && !leaving && !matchActions?.again?.tally?.voted;
+  useEffect(() => {
+    if (!ratingDue) return;
+    const ask = setTimeout(() => {
+      setBoardRead(false);
+      askForRating();
+    }, RATING_ASK_MS);
+    return () => clearTimeout(ask);
+  }, [ratingDue]);
   const roundSpoken = roundPlace > 0 ? roundResultSpoken(roundPlace, pillStandings?.rows.find((r) => r.mine), t, tn, roundName) : "";
   const [leftTableLive, setLeftTableLive] = useState(false);
   useAnimatedReaction(

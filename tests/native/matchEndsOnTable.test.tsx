@@ -486,7 +486,7 @@ describe('the rating prompt', () => {
     const view = await mount(where, won);
     await advance(closing - 400);
     expect(requestReview).not.toHaveBeenCalled();
-    await advance(settled);
+    await advance(settled + 2000);
     expect(screen.getByTestId('winner-glint', HIDDEN)).toBeTruthy();
     expect(requestReview).toHaveBeenCalledTimes(1);
     await view.unmount();
@@ -498,8 +498,30 @@ describe('the rating prompt', () => {
     ['a device passed between people', 'offline', { scores: ANA_AHEAD, saved: { ...ENDING, players: ENDING.players.map((p) => ({ ...p, type: 'human' as const })) } }],
   ])('is not asked for after %s', async (_name, where, options) => {
     const view = await mount(where, options);
-    await advance(settled + 1000);
+    await advance(settled + 2000);
     expect(screen.getByTestId('match-winner-name', HIDDEN)).toBeTruthy();
+    expect(requestReview).not.toHaveBeenCalled();
+    await view.unmount();
+  });
+
+  // Any touch on the table skips the ending to its settled board, the one on a board key included.
+  it.each<[Screen, string, Parameters<typeof mount>[1]]>([
+    ['offline', 'btn-new-match', { scores: ANA_AHEAD }],
+    ['offline', 'btn-home', { scores: ANA_AHEAD }],
+    ['online', 'btn-rivincita', { round: anaWins }],
+  ])('is not asked for when, %s, %s is pressed before the board has settled', async (where, key, won) => {
+    const view = await mount(where, won);
+    // To the frame the keys take a press, which is before the board has settled.
+    for (let ms = 0; !pressable(key) && ms < settled; ms += 16) await advance(16);
+    expect(pressable(key)).toBe(true);
+    expect(requestReview).not.toHaveBeenCalled();
+    await touch(screen.getByTestId(key, HIDDEN));
+    // The finger is still down: a press is not over in the frame it began.
+    await advance(160);
+    await act(async () => void fireEvent.press(screen.getByTestId(key, HIDDEN)));
+    // The server answers a vote with the table's tally, and deals only after that.
+    if (where === 'online') await live.deliver('game:vote_state', { votes: ['alice'], total: 4 });
+    await advance(5000);
     expect(requestReview).not.toHaveBeenCalled();
     await view.unmount();
   });
