@@ -223,7 +223,9 @@ async function main() {
   let newestLedger = "";
   if (newestPath && newestPath !== dumpPath) {
     console.log(`restore-verify: reading the deletions since from the newest dump, ${newestPath}`);
-    const newest = await openDump(newestPath, key, env);
+    const newest = await openDump(newestPath, key, env).catch((err) =>
+      refuse(`${newestPath}, asked only for the deletions since: ${err.message} To restore without it: murlan-db restore <dump> --skip-newest`)
+    );
     closeSync(newest.fd);
     newestLedger = newest.ledger;
   }
@@ -279,10 +281,14 @@ async function main() {
   console.log(`restore-verify: restored into scratch — ${counts}`);
 
   if (replay.length) {
+    // A dump from before the table has none until the server migrates it.
+    const recorded = psql("SELECT to_regclass('account_deletions') IS NOT NULL") === "t";
     const statements = replay.flatMap((entry) => [
       ...tombstoneSql(entry.userId),
       // Kept in the restored database too, for the next restore of a dump older than this one.
-      `INSERT INTO account_deletions (user_id, deleted_at) VALUES ('${entry.userId}', '${entry.deletedAt}') ON CONFLICT DO NOTHING`,
+      ...(recorded
+        ? [`INSERT INTO account_deletions (user_id, deleted_at) VALUES ('${entry.userId}', '${entry.deletedAt}') ON CONFLICT DO NOTHING`]
+        : []),
     ]);
     psql(`BEGIN; ${statements.join("; ")}; COMMIT`);
     for (const entry of replay) {

@@ -465,6 +465,13 @@ test("a multi-megabyte encrypted dump restores through restore-verify, without t
     assert.equal((await restored.query("SELECT count(*)::int AS n FROM client_errors")).rows[0].n, 300);
     assert.deepEqual((await restored.query("SELECT id FROM users")).rows, [{ id: kept }]);
     assert.equal((await restored.query("SELECT count(*)::int AS n FROM account_deletions")).rows[0].n, 99, "the next restore of an older dump would not know these");
+
+    await live.query("DROP TABLE account_deletions");
+    const before = path.join(dir, "before-the-table.dump.enc");
+    await runScript("backup-encrypted.mjs", [before]);
+    writeFileSync(ledger, JSON.stringify({ userId: kept, deletedAt: new Date().toISOString() }));
+    await runScript("restore-verify.mjs", ["--dump", before, "--scratch-url", urlFor(configuredUrl, scratch), "--tombstones", ledger]);
+    assert.deepEqual((await restored.query("SELECT id FROM users")).rows, []);
   } finally {
     await live.end().catch(() => {});
     await restored.end().catch(() => {});

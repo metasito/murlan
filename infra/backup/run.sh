@@ -2,10 +2,11 @@
 # Entry point of the backup image (env: infra/backup/backup.env.example).
 #   backup                      encrypted dump of DATABASE_URL, copied to the bucket
 #   list                        the dumps in the bucket, oldest first
-#   restore [dump] [--promote] [--force]
+#   restore [dump] [--promote] [--force] [--skip-newest]
 #                               newest dump (or the named one) into <db>_restore_verify, verified,
 #                               deletions replayed; --promote swaps it in as <db>, keeping the old one.
-#                               A dump with no users is not promoted without --force.
+#                               A dump with no users is not promoted without --force. --skip-newest is for
+#                               a damaged newest dump: the deletions only it knows of are not replayed.
 set -eu
 cd "${MURLAN_WORKDIR:-/w}" # overridden by the test only
 ledger="${MURLAN_LEDGER:-/ledger/tombstones.jsonl}"
@@ -32,10 +33,12 @@ restore)
   dump=""
   promote=""
   force=""
+  skip_newest=""
   for arg in "$@"; do
     case "$arg" in
     --promote) promote=1 ;;
     --force) force=1 ;;
+    --skip-newest) skip_newest=1 ;;
     *) dump=$arg ;;
     esac
   done
@@ -47,6 +50,10 @@ restore)
     echo "no /etc/murlan/tombstones.jsonl: create it, empty if no account was deleted since the dump" >&2
     exit 1
   }
+  if [ -n "$skip_newest" ]; then
+    echo "WARNING: $newest is not read: accounts deleted since $dump come back unless the live database or /etc/murlan/tombstones.jsonl names them" >&2
+    newest=$dump
+  fi
   mkdir -p restore
   rclone copy "$remote" restore --include "$dump*" --include "$newest*"
   # The live database, while it still answers, knows of deletions later than any dump.
@@ -77,7 +84,7 @@ restore)
   echo "Promoted. The previous database is kept as $kept; drop it once the game is checked."
   ;;
 *)
-  echo "usage: backup | list | restore [dump-name] [--promote] [--force]" >&2
+  echo "usage: backup | list | restore [dump-name] [--promote] [--force] [--skip-newest]" >&2
   exit 2
   ;;
 esac

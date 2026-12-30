@@ -60,6 +60,9 @@ test("a restore with no users is not promoted unless forced", () => {
     const verified = readFileSync(path.join(dir, "verified"), "utf8");
     assert.match(verified, /--dump restore\/murlan-1\.dump\.enc .*--newest-dump restore\/murlan-2\.dump\.enc/);
     assert.match(verified, /from-ledger\n\nfrom-live\n$/);
+
+    assert.equal(run("3", "murlan-1.dump.enc", "--skip-newest").ok, true);
+    assert.doesNotMatch(readFileSync(path.join(dir, "verified"), "utf8"), /murlan-2/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

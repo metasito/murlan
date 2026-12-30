@@ -195,7 +195,8 @@ murlan-db restore                 # newest dump; or: murlan-db restore murlan-YY
 murlan-db restore --promote       # same, then swaps it in; the old database is kept, renamed
 ```
 
-`--promote` refuses a dump with no users unless you add `--force`.
+`--promote` refuses a dump with no users unless you add `--force`. If the newest dump is damaged, name an
+older one and add `--skip-newest`.
 
 Then start the app. Accounts deleted after the dump are deleted again, read from the live database
 if it still answers and from the newest dump. If it does not answer the run warns you: a deletion
