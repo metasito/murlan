@@ -57,9 +57,9 @@ function* cases(): Generator<Case> {
     }
 }
 
-const bubbles = (c: Case, dir: FlyDirection, stage: TableStage, text: "drawn" | "largest", watching = false) => {
+const bubbles = (c: Case, dir: FlyDirection, stage: TableStage, text: "drawn" | "largest") => {
   const layout = tableLayout(c);
-  return PHRASES.map((p) => phraseBubble(layout, dir, stage, p, c.locale, { largest: text === "largest", watching }));
+  return PHRASES.map((p) => phraseBubble(layout, dir, stage, p, c.locale, { largest: text === "largest" }));
 };
 
 const noteFrom = (layout: ReturnType<typeof tableLayout>) => {
@@ -124,7 +124,7 @@ describe("a phrase on the table", () => {
       const layout = tableLayout({ ...c, reactions: true });
       const safe = c.width - c.insets.left - c.insets.right;
       const boxOf = (dir: FlyDirection, stand?: Rect): Rect => {
-        const { x, y, size } = reactionPlace(layout, dir, "play", false, stand);
+        const { x, y, size } = reactionPlace(layout, dir, "play", stand);
         return { x, y, w: size, h: size };
       };
       const say = (what: string) => broken.push(`${c.label}: ${what}`);
@@ -167,7 +167,7 @@ describe("a phrase on the table", () => {
     const broken: string[] = [];
     for (const c of cases()) {
       const layout = tableLayout(c);
-      const place = phrasePlace(layout, "bottom", "play", false);
+      const place = phrasePlace(layout, "bottom", "play");
       const { fontSize } = phraseSet(layout.scale);
       for (const p of PHRASES) {
         const words = translate(c.locale, `reactionLayer.phrase.${p}`);
@@ -265,7 +265,7 @@ describe("a phrase on the table", () => {
     const broken: string[] = [];
     for (const c of cases()) {
       const layout = tableLayout(c);
-      const places = DIRECTIONS.map((dir) => phrasePlace(layout, dir, "board", false));
+      const places = DIRECTIONS.map((dir) => phrasePlace(layout, dir, "board"));
       assert.ok(places.every((p) => p.named), c.label);
       const rooms = places.map((p) => p.room);
       rooms.forEach((a, i) => rooms.slice(i + 1).forEach((b) => assert.equal(intersects(a, b), false, c.label)));
@@ -277,11 +277,21 @@ describe("a phrase on the table", () => {
     assert.deepEqual(broken.slice(0, SHOWN), [], `${broken.length} broken`);
   });
 
-  test("the seat a watcher sits over says its name, and a seat with its name beside it does not", () => {
-    const layout = tableLayout({ width: 844, height: 390, insets: INSETS["0/0"] });
-    const named = (watching: boolean) => DIRECTIONS.filter((dir) => phrasePlace(layout, dir, "play", watching).named);
-    assert.deepEqual(named(false), []);
-    assert.deepEqual(named(true), ["bottom"]);
+  test("at a table only watched, what the seat at the foot says or shows stands beside it, off everybody and the pile", () => {
+    const broken: string[] = [];
+    const who = { name: NAME, cards: 13, badge: { kind: "passed" } } as const;
+    for (const c of cases()) {
+      if (c.playOnLeft) continue;
+      const layout = tableLayout({ ...c, watching: true });
+      const { drawn } = tableRects({ ...c, state: { seats: { top: who, left: who, right: who }, hand: { cards: 13, onTurn: false, faceDown: true }, watched: who, pile: 13, chips: { turn: [] } } });
+      const { x, y, size } = reactionPlace(layout, "bottom", "play");
+      const boxes = [{ x, y, w: size, h: size }, ...PHRASES.map((p) => phraseBubble(layout, "bottom", "play", p, c.locale).box)];
+      for (const box of boxes) {
+        for (const [name, r] of Object.entries(drawn)) if (r && intersects(box, r)) broken.push(`${c.label}: covers ${name}`);
+        if (box.x < layout.rim.x || box.y + box.h > c.height) broken.push(`${c.label}: leaves the cloth`);
+      }
+    }
+    assert.deepEqual(broken.slice(0, SHOWN), [], `${broken.length} broken`);
   });
 });
 

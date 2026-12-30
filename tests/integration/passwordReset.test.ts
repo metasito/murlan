@@ -362,7 +362,7 @@ describe("password reset", { skip: hasDatabase() ? false : skipMessage() }, () =
     assert.equal((await login(user.username, "murlan-test-pw")).status, 200);
 
     const lockedUntil = async () =>
-      (await db().select().from(authTokens).where(and(eq(authTokens.userId, user.id), isNull(authTokens.usedAt))))[0]!.expiresAt.getTime();
+      (await db().select().from(authTokens).where(and(eq(authTokens.userId, user.id), eq(authTokens.purpose, "password_reset"), isNull(authTokens.usedAt))))[0]!.expiresAt.getTime();
     const before = await lockedUntil();
     await codeFor(user.id, email, 30 * 60_000);
     assert.equal(await lockedUntil(), before, "a resend must not restart the lock");

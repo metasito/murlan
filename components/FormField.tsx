@@ -27,6 +27,8 @@ export interface FieldLay {
   inside?: boolean;
   /** Another field stands in front of it: what is said about it is said there. */
   away?: boolean;
+  /** What is said in it has all of the row that its name and the control at its end leave before it breaks. */
+  spares?: boolean;
   onTyping?: () => void;
 }
 const Lay = createContext<FieldLay>({});
@@ -75,7 +77,7 @@ export function FormField({
   children: ReactNode;
 }) {
   const [focused, setFocused] = useState(false);
-  const { tall, inside = false, away = false } = use(Lay);
+  const { tall, inside = false, away = false, spares = false } = use(Lay);
   const refused = marked ?? error;
   const text = useFontScale();
   const no = useShake(refused);
@@ -83,7 +85,7 @@ export function FormField({
     <View style={styles.field}>
       <Animated.View testID="field-row" style={[styles.row, { minHeight: label ? fieldH(text, tall) : FIELD_H }, focused && styles.rowFocused, no]} {...focusWithin(setFocused)}>
         <Label value={label}>{children}</Label>
-        {inside && !away && (error ? <FieldError inside text={error} testID={errorTestID} /> : rule && <RuleLine inside {...rule} />)}
+        {inside && !away && (error ? <FieldError inside text={error} testID={errorTestID} /> : rule && <RuleLine inside spares={spares} ends={end !== undefined} {...rule} />)}
         {end}
         <View style={styles.glyph} pointerEvents="none">
           <Ionicons name={icon} size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
@@ -98,7 +100,8 @@ export function FormField({
 /** The input of a labelled field: its label stands where the words will, and goes over them once there are any or it is typed in. */
 export function FieldInput({ value, placeholder, style, ref, onFocus, onBlur, ...input }: Omit<TextInputProps, "value"> & { value: string; ref?: Ref<TextInputInstance> }) {
   const label = use(Label);
-  const { tall, inside, away, onTyping } = use(Lay);
+  const { tall, inside, away, spares, onTyping } = use(Lay);
+  const [named, setNamed] = useState(0);
   const reduceMotion = usePrefersReducedMotion();
   const text = useFontScale();
   const [typing, setTyping] = useState(false);
@@ -121,7 +124,7 @@ export function FieldInput({ value, placeholder, style, ref, onFocus, onBlur, ..
         ref={ref}
         value={value}
         placeholder={typing ? placeholder : undefined}
-        style={[fieldStyles.input, { paddingTop: wordsTop(text) }, inside && !away && label !== undefined && { minWidth: TEXT_INSET + nameWidth(label, FontSize.sm) * (over ? 1 : AT_REST) * text + Spacing.sm }, style]}
+        style={[fieldStyles.input, { paddingTop: wordsTop(text) }, inside && !away && label !== undefined && { minWidth: TEXT_INSET + ((spares && named) || nameWidth(label, FontSize.sm) * text) * (over ? 1 : AT_REST) + Spacing.sm }, style]}
         onFocus={(e) => {
           setTyping(true);
           onTyping?.();
@@ -132,7 +135,7 @@ export function FieldInput({ value, placeholder, style, ref, onFocus, onBlur, ..
           onBlur?.(e);
         }}
       />
-      <Animated.View testID="field-label" style={[styles.label, moved]} {...a11yHidden()}>
+      <Animated.View testID="field-label" onLayout={spares ? (e) => setNamed(e.nativeEvent.layout.width) : undefined} style={[styles.label, moved]} {...a11yHidden()}>
         <Text style={styles.labelWords} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{label}</Text>
       </Animated.View>
     </>
@@ -152,6 +155,7 @@ export function EmailInput({ value, style, ref, ...input }: Omit<TextInputProps,
       <FieldInput
         autoCapitalize="none"
         autoCorrect={false}
+        spellCheck={false}
         keyboardType="email-address"
         {...input}
         ref={ref}
@@ -197,11 +201,12 @@ export function FieldError({ text, testID = "field-error", inside = false }: { t
 }
 
 /** What the field asks for, which turns green as soon as it has it. */
-function RuleLine({ text, kept = false, inside = false }: Rule & { inside?: boolean }) {
+export function RuleLine({ text, kept = false, inside = false, spares = false, ends = false }: Rule & { inside?: boolean; spares?: boolean; /** A control stands after it. */ ends?: boolean }) {
   return (
-    <View style={inside ? styles.told : styles.ruled} testID={kept ? "rule-kept" : "rule"}>
+    <View style={inside ? [styles.told, spares && styles.toldSpares] : styles.ruled} testID={kept ? "rule-kept" : "rule"}>
       {kept && <Ionicons name="checkmark-outline" size={IconSize.m} color={Colors.onlineDot} {...a11yHidden()} />}
       <Text style={[styles.toldWords, !inside && styles.onWall, kept && styles.toldKept]} {...a11yHidden()}>{text}</Text>
+      {spares && <View style={[styles.spared, ends && styles.sparedLast]} />}
     </View>
   );
 }
@@ -246,7 +251,7 @@ const FIELD_H = 52;
 const TYPED_LEADING = 1.3;
 const LABEL_TOP = 5;
 /** As high as the label over a line of what is typed, both as large as the player's text. */
-const fieldH = (text: number, tall = FIELD_H) => tall + Math.max(0, text - 1) * (LABEL_H + FontSize.md * TYPED_LEADING);
+export const fieldH = (text: number, tall = FIELD_H) => tall + Math.max(0, text - 1) * (LABEL_H + FontSize.md * TYPED_LEADING);
 const wordsTop = (text: number) => LABEL_TOP + LABEL_H * text - Spacing.xs;
 /** How much larger the label is in the empty field, as large as what is typed there. */
 const AT_REST = FontSize.md / FontSize.sm;
@@ -297,6 +302,10 @@ const styles = StyleSheet.create({
   error: { ...Type.body, color: Colors.dangerDim, paddingHorizontal: Spacing.xxs },
   onWall: { color: Menu.words },
   told: { flexShrink: 1, maxWidth: TOLD_MOST, flexDirection: "row", alignItems: "center", gap: Spacing.xs, paddingRight: Spacing.cosy },
+  toldSpares: { paddingRight: 0, maxWidth: "100%" },
+  spared: { width: Spacing.cosy - Spacing.xs, flexShrink: 0 },
+  /** All of it gives way before any of the words do: a hundredth of a point off those breaks them. */
+  sparedLast: { flexShrink: 1_000_000 },
   toldWords: { flexShrink: 1, fontFamily: Font.text, fontSize: FontSize.sm, lineHeight: TOLD_LINE, color: Enamel.track.ink },
   toldRefused: { color: Enamel.redOff.ink },
   toldKept: { color: Colors.onlineDot },

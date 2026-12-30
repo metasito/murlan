@@ -4,9 +4,8 @@
 // The estimate this replaces put decoded audio at 20–43 MB with nothing
 // measuring it. Measured: the 37 effects are 27.53 frame-seconds of mono
 // (5.04 MiB as float32 at the native engine's 48 kHz, 10.08 MiB if a decoder
-// upmixes), and the music loops are the large resident — 14.65 and 21.97 MiB
-// stereo — of which the engines hold one, plus a fading one through a
-// crossfade. This file inventories the real files so the numbers cannot
+// upmixes), and the music loops decode to 14.65 and 21.97 MiB stereo — which
+// the web engine holds and the native one streams (lib/device/audioEngine.ts). This file inventories the real files so the numbers cannot
 // drift, and holds the effects cache to its cap and its eviction order.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
@@ -89,7 +88,7 @@ describe("the decoded audio inventory", () => {
     assert.ok(largest.seconds * 48000 * 2 * 4 < EFFECT_CACHE_CAP_BYTES / 4);
   });
 
-  test("each music loop's decoded size is the resident the engines bound to one", () => {
+  test("each music loop's decoded size is bounded, and its length loops without a gap", () => {
     // FLAC STREAMINFO, as tests/tooling/musicAssets.test.ts reads it.
     const expected: Record<string, number> = { menu: 40, hand: 60 };
     for (const [track, seconds] of Object.entries(expected)) {
@@ -99,6 +98,8 @@ describe("the decoded audio inventory", () => {
       const channels = ((b[12] >> 1) & 0x07) + 1;
       const samples = (b[13] & 0x0f) * 2 ** 32 + b.readUInt32BE(14);
       assert.equal(samples / sampleRate, seconds, track);
+      // Native streams the loop in 128-frame blocks and seeks to 0 only between them: a remainder is a gap at the seam.
+      assert.equal(samples % 128, 0, `${track} would loop with a gap`);
       const decoded = samples * channels * 4;
       assert.ok(decoded < 22 * MiB, `${track}: ${(decoded / MiB).toFixed(2)} MiB decoded`);
     }

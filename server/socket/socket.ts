@@ -62,7 +62,8 @@ const HANDSHAKE_WINDOW_MS = 60_000;
 
 /**
  * The wire bounds, named so a test holds them: no per-message deflate,
- * which fails its load run (docs/operations/BACKEND-HARNESS.md § perMessageDeflate); a
+ * which fails its load run (docs/operations/BACKEND-HARNESS.md § perMessageDeflate); no
+ * client script over HTTP, since the app bundles its own; a
  * heartbeat inside one turn (docs/product/DISCONNECT-POLICY.md § 2), where a dead
  * link is found within interval + timeout and a slow one survives any stall
  * shorter than the timeout; and a 16 KiB inbound cap. The largest legitimate
@@ -74,6 +75,7 @@ const HANDSHAKE_WINDOW_MS = 60_000;
  */
 export const SOCKET_WIRE_OPTIONS = {
   perMessageDeflate: false,
+  serveClient: false,
   maxHttpBufferSize: 16_384,
   pingInterval: 10_000,
   pingTimeout: 15_000,

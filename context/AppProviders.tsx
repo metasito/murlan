@@ -12,6 +12,7 @@ import { NotificationProvider } from "@/context/NotificationContext";
 import { useUnder13 } from "@/lib/device/ageSignal";
 import { GameCenterSync } from "@/lib/device/gameCenter";
 import { OrientationProvider, TurnedInsets } from "@/lib/device/orientation";
+import { MusicHost } from "@/lib/device/musicHost";
 import gameCenter from "@/modules/murlan-game-center";
 
 function AccountNotifications({ children }: { children: React.ReactNode }) {
@@ -55,6 +56,8 @@ export function AppProviders({ children, random }: { children: React.ReactNode; 
           </ErrorBoundary>
           </TurnedInsets>
         </SafeAreaProvider>
+        {/* Outside the ErrorBoundary: a crash screen must not unmount the loop that is playing. */}
+        <MusicHost />
       </QueryClientProvider>
     </SettingsProvider>
   );

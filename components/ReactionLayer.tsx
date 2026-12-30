@@ -124,11 +124,11 @@ const TAIL_AT = {
 const POP = { comes: 280, stands: 1500, goes: 180, scale: 0.3, tilt: -16 };
 const POPPED = POP.comes + POP.stands + POP.goes;
 
-function FloatingReaction({ reaction, direction, layout, stage, watching, stand }: { reaction: TableEmoji; direction: FlyDirection; stand?: Rect } & PhraseTable) {
+function FloatingReaction({ reaction, direction, layout, stage, stand }: { reaction: TableEmoji; direction: FlyDirection; stand?: Rect } & PhraseTable) {
   const { t } = useTranslation();
   const still = usePrefersReducedMotion();
   // It stays where it popped up, whatever its sender does next.
-  const [{ x, y, size, named, from }] = useState(() => reactionPlace(layout, direction, stage, watching, stand));
+  const [{ x, y, size, named, from }] = useState(() => reactionPlace(layout, direction, stage, stand));
   const clock = useOwnedValue(0);
   useEffect(() => {
     clock.set(withTiming(POPPED, { duration: POPPED, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
@@ -204,7 +204,7 @@ function FloatingPhrase({ said, direction, layout, stage, watching }: { said: Ta
     opacity: opacity.value,
   }));
 
-  const place = phrasePlace(layout, direction, stage, watching);
+  const place = phrasePlace(layout, direction, stage);
   const { room, across, down, named, tail, padY, grows } = place;
   const { fontSize, lineHeight, name } = phraseSet(layout.scale);
   const padX = grows === 1 ? phrasePadX(place, fontSize, locale, words) : place.padX;

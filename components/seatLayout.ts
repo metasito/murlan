@@ -286,6 +286,7 @@ export const KEY_SIDE = 5;
 export const SEAT_LINE = {
   top: { x: 49, toKey: 12 },
   side: { name: 94.5, mark: 114.5 },
+  bare: { name: 51, mark: 71 },
   nameH: 20,
   markH: 16,
 } as const;

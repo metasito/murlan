@@ -68,7 +68,7 @@ function response(status: number, body: unknown) {
 }
 
 /** The app's `fetch`. A request no test routed rejects as React Native's fetch does with no network. */
-export async function fakeFetch(input: unknown, init: { method?: string; body?: unknown } = {}) {
+export async function fakeFetch(input: unknown, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}) {
   const url = typeof input === 'string' ? input : String((input as { url?: string }).url ?? input);
   const method = (init.method ?? 'GET').toUpperCase();
   const request: HttpRequest = { method, url, path: new URL(url, 'http://localhost').pathname, body: parseBody(init.body) };
@@ -76,5 +76,6 @@ export async function fakeFetch(input: unknown, init: { method?: string; body?: 
   const answer = state().routes.get(key(method, request.path));
   if (!answer) throw new TypeError('Network request failed');
   const reply = typeof answer === 'function' ? await answer(request) : answer;
+  if (init.signal?.aborted) throw Object.assign(new Error('Aborted'), { name: 'AbortError' });
   return response(reply.status ?? 200, reply.body);
 }

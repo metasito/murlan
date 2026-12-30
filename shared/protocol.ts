@@ -23,7 +23,8 @@ export const CLIENT_OUTDATED = "CLIENT_OUTDATED";
 export const AUTH_UNAVAILABLE = "AUTH_UNAVAILABLE";
 
 /** A seat as one viewer receives it: every hand but theirs is blanked. */
-export type WirePlayer = Player & { handCount: number; vacated: boolean };
+/** `userId`: the account sitting there now, for whoever is not told the room's roster; none for a bot. */
+export type WirePlayer = Player & { handCount: number; vacated: boolean; userId?: string };
 
 /** An exchange as one viewer receives it; who sees which card is `visibleExchangePhase`'s (server/game/onlineGameLogic.ts). */
 export type WireExchangePhase =

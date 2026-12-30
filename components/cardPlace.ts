@@ -47,7 +47,7 @@ const GAP = { least: Spacing.xs, most: Spacing.cosy };
 /** Lower than this the rows of a form no longer stand over each other. */
 const stacked = (rows: number) => 2 * PAD.low + FORM.head + FORM.foot + rows * ROW.least + (rows + 1) * GAP.least;
 /** What a column of fields with their reasons in them takes, and the least a figure is still seen in. */
-const COLUMN = { w: 364, stripW: 520 };
+const COLUMN = { w: 364, stripW: 520, stripOfThree: 662 };
 const LEAF = { least: 110, upright: 0.8 };
 const PAD = { beside: Spacing.wide, end: Spacing.roomy, y: Spacing.md, low: Spacing.snug, strip: Spacing.cosy };
 /** Between the card and a keyboard, or the window's edge over it. */
@@ -59,8 +59,8 @@ export const FORM_NEEDS = 350;
 /** And two lines of words under that key, with what they lack of a finger's height for what is pressed in them. */
 export const FOOT_NEEDS = 57;
 
-/** `needs` is how tall the words stand where they are under the figure, `headed` for a page that keeps its title row, `rows` for one that is typed in, with as many of them, `foot` for what one of its views has under the key: the figure leaves room for it in all of them, and the card is as much shorter where it is not `stands`. */
-export function cardPlace(page: Page, { needs, headed = false, rows = 0, text = 1, left = null, foot }: { needs: number; headed?: boolean; rows?: number; text?: number; left?: Left | null; foot?: { h: number; stands: boolean } }): CardPlace {
+/** `needs` is how tall the words stand where they are under the figure, `headed` for a page that keeps its title row, `rows` for one that is typed in, with as many of them, `abreast` for how many fields a strip sets side by side before the figure has any of it, `foot` for what one of its views has under the key: the figure leaves room for it in all of them, and the card is as much shorter where it is not `stands`. */
+export function cardPlace(page: Page, { needs, headed = false, rows = 0, abreast = 1, text = 1, left = null, foot }: { needs: number; headed?: boolean; rows?: number; abreast?: number; text?: number; left?: Left | null; foot?: { h: number; stands: boolean } }): CardPlace {
   const { lying, head, across } = page;
   const window = page.top + page.h + page.foot;
   const to = left ? left.to - EDGE : window - page.foot;
@@ -84,9 +84,10 @@ export function cardPlace(page: Page, { needs, headed = false, rows = 0, text = 
   const strip = rows > 0 && most < stacked(rows);
   const h = Math.min(most, MOST.h);
   const w = strip ? room : Math.min(room, h * MOST.across);
-  const words = (strip ? COLUMN.stripW : COLUMN.w) * text;
+  const stripW = abreast > 2 ? COLUMN.stripOfThree : COLUMN.stripW;
+  const words = (strip ? stripW : COLUMN.w) * text;
   const wished = Math.min(h / FRAME_TALL, Math.max(LEAF.least, w - words));
-  const leafW = strip ? (w - h >= COLUMN.stripW ? h : 0) : w - wished >= Math.min(words, w - LEAF.least) ? wished : 0;
+  const leafW = strip ? (w - h >= stripW ? h : 0) : w - wished >= Math.min(words, w - LEAF.least) ? wished : 0;
   const leaf = leafW > 0 ? { w: leafW, h } : null;
   const x = leafW > 0 ? leafW + PAD.beside : PAD.end;
   const y = strip ? PAD.strip : h < LOW ? PAD.low : PAD.y;
@@ -106,9 +107,9 @@ function noticeIn({ left, head }: Page, card: { head: number; x: number; y: numb
 /** How far the leaf's window reaches before the metal that goes with the other half. */
 export const leafWindow = (leaf: { w: number; h: number }, along: "x" | "y") => (along === "x" ? leaf.w - FRAME_WINDOW.inset * leaf.w : leaf.h - FRAME_WINDOW.inset * Math.min(leaf.w, leaf.h / FRAME_TALL));
 
-/** How tall, in whole points, `rows` of a form are and what is between them, where `head` and `foot` stand over and under them. */
-export function formRows(rows: number, h: number, head: number, foot: number): { row: number; gap: number } {
-  const row = Math.min(ROW.most, Math.max(ROW.least, Math.floor((h - head - foot - (rows + 1) * GAP.least) / rows)));
+/** How tall, in whole points, `rows` of a form are and what is between them, where `head` and `foot` stand over and under them; a row grows once there is `air` between them. */
+export function formRows(rows: number, h: number, head: number, foot: number, air: number = GAP.least): { row: number; gap: number } {
+  const row = Math.min(ROW.most, Math.max(ROW.least, Math.floor((h - head - foot - (rows + 1) * air) / rows)));
   return { row, gap: Math.min(GAP.most, Math.max(GAP.least, Math.floor((h - head - foot - rows * row) / (rows + 1)))) };
 }
 

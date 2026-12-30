@@ -24,6 +24,7 @@ import { fakeClock } from "../helpers/fakeClock.ts";
 import { idFor } from "../helpers/idFor.ts";
 
 const ROOM = idFor("room");
+const LIMIT = { limit: 100, windowMs: 10_000 };
 
 interface Recorded {
   level: string;
@@ -141,7 +142,7 @@ describe("onEvent leaves every refusal in the log", () => {
     onEvent(socket as any, "game:rejoin", Payload, async () => ({
       ok: false,
       code: "NOT_AT_A_TABLE",
-    }));
+    }), LIMIT);
 
     assert.deepEqual(await socket.send("game:rejoin", { roomId: ROOM }), {
       ok: false,
@@ -155,7 +156,7 @@ describe("onEvent leaves every refusal in the log", () => {
 
   test("a returned refusal is logged once, told once on its channel, and acked without its notice", async () => {
     const socket = fakeSocket();
-    onEvent(socket as any, "room:join", RoomJoinSchema, async () => refuse("ROOM_FULL"));
+    onEvent(socket as any, "room:join", RoomJoinSchema, async () => refuse("ROOM_FULL"), LIMIT);
 
     const reply = await socket.send("room:join", { code: "ABCDEF" });
     assert.deepEqual(reply, { ok: false, code: "ROOM_FULL" });
@@ -167,6 +168,7 @@ describe("onEvent leaves every refusal in the log", () => {
   test("a refusal sink that throws still leaves the intent answered, once, and logged", async () => {
     const socket = fakeSocket();
     onEvent(socket as any, "room:join", RoomJoinSchema, async () => refuse("ROOM_FULL"), {
+      ...LIMIT,
       refuse: () => {
         throw new Error("sink down");
       },
@@ -178,7 +180,7 @@ describe("onEvent leaves every refusal in the log", () => {
 
   test("a silent refusal is acked and logged, and tells the socket nothing", async () => {
     const socket = fakeSocket();
-    onEvent(socket as any, "game:pass", GamePassSchema, async () => ({ ok: false, code: "NOT_YOUR_TURN" }));
+    onEvent(socket as any, "game:pass", GamePassSchema, async () => ({ ok: false, code: "NOT_YOUR_TURN" }), LIMIT);
 
     assert.deepEqual(await socket.send("game:pass", { turn: "0" }), { ok: false, code: "NOT_YOUR_TURN" });
     assert.equal(lines.filter((l) => l.fields.code === "NOT_YOUR_TURN").length, 1);
@@ -187,7 +189,7 @@ describe("onEvent leaves every refusal in the log", () => {
 
   test("a malformed packet is named in the log", async () => {
     const socket = fakeSocket();
-    onEvent(socket as any, "game:rejoin", Payload, async () => OK);
+    onEvent(socket as any, "game:rejoin", Payload, async () => OK, LIMIT);
 
     assert.deepEqual(await socket.send("game:rejoin", { roomId: "" }), {
       ok: false,
@@ -203,7 +205,7 @@ describe("onEvent leaves every refusal in the log", () => {
     const socket = fakeSocket();
     onEvent(socket as any, "game:rejoin", Payload, async () => {
       throw new Error("boom");
-    });
+    }, LIMIT);
 
     assert.deepEqual(await socket.send("game:rejoin", { roomId: ROOM }), {
       ok: false,
@@ -221,7 +223,7 @@ describe("onEvent leaves every refusal in the log", () => {
     onEvent(socket as any, "game:rejoin", Payload, async () => ({
       ok: false,
       code: "UNAUTHORIZED",
-    }));
+    }), LIMIT);
 
     await socket.send("game:rejoin", { roomId: ROOM });
 

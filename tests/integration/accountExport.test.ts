@@ -166,4 +166,11 @@ describe("a player's data export", { skip: hasDatabase() ? false : skipMessage()
     assert.equal(text.includes("harassment"), false, "a report about the caller is in their export");
     assert.equal(text.includes(other.id), false, "the other player's account id is in the export");
   });
+
+  test("one address may try only so many download links a minute", async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 21; i++) statuses.push((await download(`/api/users/me/export/download?token=forged-${i}`)).status);
+    assert.equal(statuses[0], 400);
+    assert.equal(statuses.at(-1), 429);
+  });
 });

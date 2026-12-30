@@ -31,6 +31,11 @@ describe("sanitizeStateForPlayer carries `vacated` as a boolean, never a message
   });
 });
 
+test("every seat an account sits in names it, to a watcher too, and a bot's names none", () => {
+  const seen = sanitizeStateForPlayer(withGhost(), "eve", { 0: "alice" });
+  assert.deepEqual([seen.viewerSeatIndex, seen.players.map((p) => p.userId)], [null, ["alice", undefined]]);
+});
+
 describe("sanitizeStateForPlayer shows each viewer only the hand they hold", () => {
   const table = () =>
     state({

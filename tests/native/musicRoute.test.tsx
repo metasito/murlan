@@ -28,6 +28,7 @@ jest.mock('expo-router', () => {
 });
 import { NotificationProvider } from '@/context/NotificationContext';
 import { RootLayoutNav } from '@/app/_layout';
+import { MusicHost } from '@/lib/device/musicHost';
 import { setMotion } from './harness/env';
 
 const METRICS = {
@@ -40,6 +41,7 @@ function Harness() {
     <SafeAreaProvider initialMetrics={METRICS}>
       <NotificationProvider>
         <RootLayoutNav />
+        <MusicHost />
       </NotificationProvider>
     </SafeAreaProvider>
   );
@@ -57,7 +59,7 @@ describe('music follows the route', () => {
   beforeEach(async () => {
     jest.useFakeTimers();
     setMusicVolume(0);
-    await bootFeedback();
+    await bootFeedback({ host: false });
     mockPathname = '/';
   });
   afterEach(() => {

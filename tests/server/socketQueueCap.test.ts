@@ -7,7 +7,7 @@ import { __resetRateLimits, MAX_QUEUED_INTENTS, onEvent } from "../../server/soc
 
 beforeEach(() => __resetRateLimits());
 
-function heldSocket(limit?: number) {
+function heldSocket(limit = 1_000) {
   const listeners = new Map<string, (...args: unknown[]) => void>();
   const socket = {
     data: { userId: "flooder" } as Record<string, unknown>,
@@ -24,7 +24,7 @@ function heldSocket(limit?: number) {
     ran += 1;
     await held;
     return { ok: true };
-  }, { limit });
+  }, { limit, windowMs: 10_000 });
   const replies: { ok: boolean; code?: string }[] = [];
   const send = () => listeners.get("room:leave")!({}, (reply: { ok: boolean; code?: string }) => replies.push(reply));
   return { socket, send, replies, release, ran: () => ran };

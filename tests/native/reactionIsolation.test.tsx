@@ -68,7 +68,7 @@ describe('a reaction re-renders the emoji layer and nothing above it', () => {
 
     const anchorOf = (seat: number) => StyleSheet.flatten(screen.getByTestId(`reaction-from-${seat}`).props.style);
     const at = (dir: 'bottom' | 'top' | 'left', stand?: typeof STAND) => {
-      const { x, y, size } = reactionPlace(TABLE.layout, dir, 'play', false, stand);
+      const { x, y, size } = reactionPlace(TABLE.layout, dir, 'play', stand);
       return { left: x, top: y, width: size };
     };
     const STAND = { x: 200, y: 100, w: 90, h: 126 };

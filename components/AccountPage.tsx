@@ -15,10 +15,10 @@ import { useTranslation } from "@/lib/i18n";
 import { Colors, IconSize, pressDim, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 /** Every screen about an account: one framed card, whose it is on the one half and what is asked on the other. `form` asks; without it `children` tell. */
-export function AccountPage({ title, tabs, room = "online", name = "", mood, said, form, foot, children }: { title: string; tabs?: ReactNode; room?: HomeMode; name?: string; mood?: Mood; said?: Said | null; form?: Asked; foot?: "here" | "elsewhere"; children?: ReactNode }) {
-  const place = useCardPlace({ rows: form ? (form.rows ?? 3) : 0, foot });
+export function AccountPage({ title, tabs, room = "online", name = "", mood, said, form, foot, onBack, children }: { title: string; /** Defaults to leaving the screen. */ onBack?: () => void; tabs?: ReactNode; room?: HomeMode; name?: string; mood?: Mood; said?: Said | null; form?: Asked; foot?: "here" | "elsewhere"; children?: ReactNode }) {
+  const place = useCardPlace({ rows: form ? (form.rows ?? 3) : 0, abreast: form?.fields.length, foot });
   return (
-    <MenuLayout room={room} open card={place} header={<ScreenHeader bare={place.beside} />}>
+    <MenuLayout room={room} open card={place} header={<ScreenHeader bare={place.beside} onBack={onBack} />}>
       {form ? (
         <AskCard place={place} title={title} tabs={tabs} name={name} mood={mood} said={said} form={form} />
       ) : (

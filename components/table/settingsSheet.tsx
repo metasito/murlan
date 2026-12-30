@@ -57,6 +57,8 @@ export interface GameSettingsSheetProps {
   extra?: ReactNode;
   /** The table keeps its own time, so the player sets it. */
   clock?: boolean;
+  /** The viewer holds no hand here, so nothing is asked about playing one. */
+  watching?: boolean;
   /** Closed it is on its way out: still drawn, and out of every player's reach. */
   open?: boolean;
   light?: AnimatedStyle<ViewStyle>;
@@ -98,6 +100,7 @@ export function GameSettingsSheet({
   onExit,
   extra,
   clock = false,
+  watching = false,
   open = true,
   light,
 }: GameSettingsSheetProps) {
@@ -120,7 +123,7 @@ export function GameSettingsSheet({
         <Volume icon={sounds.value === 0 ? "volume-mute-outline" : "volume-high-outline"} {...sounds} k={scale} />
         <Volume icon="musical-notes-outline" {...music} k={scale} />
         {vibration && <SheetSwitch icon="phone-portrait-outline" {...vibration} scale={scale} />}
-        <SheetSwitch icon="hand-left-outline" label={t("gameSettingsSheet.playOnLeft")} a11yHint={t("gameSettingsSheet.playOnLeftA11yHint")} on={playOnLeft} onChange={setPlayOnLeft} scale={scale} />
+        {!watching && <SheetSwitch icon="hand-left-outline" label={t("gameSettingsSheet.playOnLeft")} a11yHint={t("gameSettingsSheet.playOnLeftA11yHint")} on={playOnLeft} onChange={setPlayOnLeft} scale={scale} />}
         <SheetSwitch icon="eye-outline" label={t("gameSettingsSheet.focusMode")} a11yHint={t("gameSettingsSheet.focusModeA11yHint")} on={focusMode} onChange={setFocusMode} scale={scale} />
         {clock && (
           <Named label={t("settings.turnClock")} k={scale}>
