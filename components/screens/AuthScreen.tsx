@@ -1,7 +1,7 @@
-import React, { useState, useRef, type ReactNode } from "react";
+import React, { useCallback, useState, useRef, type ReactNode } from "react";
 import { StyleSheet, Text, View, type TextInputInstance } from "react-native";
 import { Pressable } from "@/components/parts/Pressable";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { AccountPage, PasswordField } from "@/components/AccountPage";
 import { CardTold, type Said } from "@/components/CardTold";
 import { useAuth } from "@/context/AuthContext";
@@ -64,6 +64,9 @@ function useConsent(): (w: number) => { h: number; node: ReactNode } {
 
 type Tab = "login" | "register";
 
+/** To what asked for an account, and otherwise back to where the player stood as they came to sign in. */
+const leaveFor = (to: string) => (to === "/" ? leaveScreen() : router.replace(to as Parameters<typeof router.replace>[0]));
+
 /** Whether registration signed this device in — see AuthContext.register. */
 interface CheckEmailState {
   signedIn: boolean;
@@ -74,8 +77,7 @@ export function AuthScreen() {
   const { login, register, user } = useAuth();
   const params = useLocalSearchParams<{ notice?: string; next?: string }>();
   const afterAuth = destinationAfterAuth(params.next);
-  /** To what asked for an account, and otherwise back to where the player stood as they came to sign in. */
-  const done = () => (afterAuth === "/" ? leaveScreen() : router.replace(afterAuth as Parameters<typeof router.replace>[0]));
+  const done = () => leaveFor(afterAuth);
   const reason = authReasonFor(params.next);
   const [tab, setTab] = useState<Tab>("login");
   const [username, setUsername] = useState("");
@@ -155,6 +157,12 @@ export function AuthScreen() {
     setTab("login");
   }
 
+  // Back from /verify-email with the code redeemed, its own "done" was the last thing to confirm.
+  const proved = checkEmail !== null && user?.emailVerified === true;
+  useFocusEffect(useCallback(() => {
+    if (proved) leaveFor(afterAuth);
+  }, [proved, afterAuth]));
+
   if (under13) {
     return (
       <AccountPage title={t("auth.under13Title")} room={reason?.room}>
@@ -178,24 +186,12 @@ export function AuthScreen() {
   );
 
   if (checkEmail) {
-    // Read from the account rather than from what was true when this state was set: returning
-    // here after verifying must not still ask for something already done.
-    const verified = user?.emailVerified;
     const on = t(checkEmail.signedIn ? "auth.checkEmailContinue" : "auth.checkEmailBackToSignIn");
     return (
-      <AccountPage title={t("auth.tabRegister")} room={reason?.room} name={username.trim()} mood={verified ? "glad" : undefined}>
-        <CardTold
-          title={t(verified ? "auth.checkEmailVerifiedTitle" : "auth.checkEmailTitle")}
-          body={t(verified ? "auth.checkEmailVerifiedBody" : "auth.checkEmailBody")}
-        >
-          {verified ? (
-            <MenuButton label={on} onPress={continueFromCheckEmail} variant="primary" />
-          ) : (
-            <>
-              <MenuButton label={t("auth.checkEmailVerifyNow")} onPress={() => router.push({ pathname: "/verify-email", params: { email } })} variant="primary" />
-              <FormLink label={on} onPress={continueFromCheckEmail} />
-            </>
-          )}
+      <AccountPage title={t("auth.tabRegister")} room={reason?.room} name={username.trim()}>
+        <CardTold title={t("auth.checkEmailTitle")} body={t("auth.checkEmailBody")}>
+          <MenuButton label={t("auth.checkEmailVerifyNow")} onPress={() => router.push({ pathname: "/verify-email", params: { email } })} variant="primary" />
+          <FormLink label={on} onPress={continueFromCheckEmail} />
         </CardTold>
       </AccountPage>
     );

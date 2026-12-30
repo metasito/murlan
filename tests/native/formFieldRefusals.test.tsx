@@ -8,6 +8,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => ({}),
+  useFocusEffect: (on: () => void) => (require('react') as typeof React).useEffect(on, [on]),
 }));
 
 import AuthScreen from '@/app/auth';

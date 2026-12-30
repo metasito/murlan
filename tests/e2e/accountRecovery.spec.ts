@@ -40,14 +40,8 @@ test("account recovery — verify a fresh address, then reset a forgotten passwo
   await expect(done).toBeVisible();
   await done.click();
 
-  // Back on the interstitial, which now reads the account rather than the
-  // state it was created in — so it no longer offers a code already
-  // redeemed. Registration signed this device in (a fresh, unclaimed
-  // address), so it offers "Continua".
-  await page.waitForURL(/\/auth/);
-  await expect(page.getByRole("button", { name: "Inserisci il codice ora" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Continua" }).click();
-  await page.waitForURL((url) => !url.pathname.startsWith("/auth"));
+  // Nothing more to confirm: the sign-up screen under this one leaves on its own.
+  await page.waitForURL((url) => !url.pathname.startsWith("/auth") && !url.pathname.startsWith("/verify-email"));
 
   // ── sign out ──────────────────────────────────────────────────────────
   await page.goto(baseURL!);

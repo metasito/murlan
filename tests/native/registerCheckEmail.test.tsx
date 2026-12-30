@@ -14,6 +14,7 @@ const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({
   router: { replace: (...args: unknown[]) => mockReplace(...args), push: jest.fn(), back: jest.fn(), canGoBack: () => false },
   useLocalSearchParams: () => ({}),
+  useFocusEffect: (on: () => void) => (require('react') as typeof React).useEffect(on, [on]),
 }));
 
 import AuthScreen from '@/app/auth';
