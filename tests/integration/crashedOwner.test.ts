@@ -175,10 +175,10 @@ describe("a table whose owner was killed", { skip: hasDatabase() ? false : skipM
     const takeoversBefore = await scraped("table_takeovers_total");
 
     await stopInstance(owner.child);
-    // The guest never votes, so the deadline releases that seat (docs/product/GAME-RULES.md § Decisions): the sign its clock ran.
-    await eventually(async () => !(await seated()).includes(guestId!), "the vote deadline to run out after the owner died", RESUMED_WITHIN_MS + VOTE_DEADLINE_MS);
-    await eventually(() => deals.length > 0, "the host, who voted before the owner died, to be dealt the next round", 10_000);
-    assert.deepEqual(await seated(), [hostId], "the deadline released the host, who had voted");
+    // Only the deadline deals: the guest never votes. It is connected, so it is dealt in, and goes at its first missed turn.
+    await eventually(() => deals.length > 0, "the vote deadline to deal after the owner died", RESUMED_WITHIN_MS + VOTE_DEADLINE_MS);
+    await eventually(async () => !(await seated()).includes(guestId!), "the silent guest's first clock to run out", 30_000);
+    assert.deepEqual(await seated(), [hostId], "the host, who had voted, lost the seat");
     assert.equal(await scraped("table_takeovers_total") - takeoversBefore, 1, "the peer did not take the table over exactly once");
   });
 });

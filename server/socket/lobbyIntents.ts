@@ -3,8 +3,9 @@
 // `node --test` can drive them with no socket and no Postgres. Not a
 // TableAction: those route to the instance holding a live game, and a lobby has
 // no game to hold.
-import type { ReleasedSeat, roomStore, SeatClaim, SeatedLive } from "../store/roomStore.ts";
-import type { roomStatePayload, announceIfFilled, scheduleAutoStart } from "./socketTable.ts";
+import type { Room } from "../../shared/schema.ts";
+import type { ReleasedSeat, roomStore, SeatClaim, SeatedLive, SeatedUser } from "../store/roomStore.ts";
+import type { announceIfFilled, scheduleAutoStart } from "./socketTable.ts";
 import type { TableActionDraft } from "../game/tableActions.ts";
 import type { WireRoomState } from "../../shared/protocol.ts";
 import type { z } from "zod";
@@ -49,7 +50,8 @@ export interface LobbyPort {
   broadcastState(roomId: string, state: WireRoomState): void;
   join(roomId: string): void;
   leave(roomId: string): void;
-  roomState: typeof roomStatePayload;
+  /** `server/socket/socketTable.ts` `roomStatePayload`. */
+  roomState(room: Room, players: SeatedUser[]): Promise<WireRoomState>;
   table(draft: TableActionDraft): Promise<Outcome>;
   announceFilled(room: Parameters<typeof announceIfFilled>[1], seated: number): Promise<void>;
   /** `server/socket/socketTable.ts` `scheduleAutoStart`. */
@@ -208,7 +210,7 @@ export async function spectateRoomIntent(
 
 /**
  * Coming back to a waiting lobby on a new socket. The seat row is the whole
- * proof of membership: it outlives a disconnect for LOBBY_GRACE_MS, so a
+ * proof of membership: it outlives a disconnect for the lobby grace, so a
  * caller still holding one dropped and returned, and anyone else holding the
  * code is arriving, which is `room:join`.
  */

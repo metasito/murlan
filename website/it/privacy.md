@@ -1,4 +1,4 @@
-<!-- translates legal/PRIVACY.md at 227071bc2ce4 -->
+<!-- translates legal/PRIVACY.md at f37ad21b98b6 -->
 
 # Murlan — Informativa sulla privacy
 
@@ -81,7 +81,7 @@ Resend, Expo e Cloudflare sono società degli Stati Uniti, quindi i dati indicat
 
 ## Minori
 
-Il gioco in sé è adatto a tutte le età, ma il servizio online non è rivolto ai bambini. Per creare un account devi avere almeno 13 anni, o di più dove la legge del tuo Paese lo richiede. Se Apple o Google comunica all'app che hai meno di 13 anni, l'app non ti fa accedere. Per giocare offline non serve un account. Se credi che un bambino abbia creato un account senza il permesso di un genitore, scrivici e lo elimineremo.
+Il gioco in sé è adatto a tutte le età, ma il servizio online non è rivolto ai bambini. Per creare un account devi avere almeno 13 anni, o di più dove la legge del tuo Paese lo richiede. Se Apple o Google comunica all'app che hai meno di 13 anni, l'app non ti fa accedere. Un genitore o tutore può far giocare un bambino più piccolo con il proprio account e sul proprio dispositivo, seguendolo: non inserire il nome o altri dati del bambino. Per giocare offline non serve un account. Se credi che un bambino sotto quell'età abbia creato un account, scrivici e lo elimineremo.
 
 ## Modifiche a questa informativa
 

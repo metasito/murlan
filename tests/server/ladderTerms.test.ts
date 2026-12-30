@@ -18,6 +18,8 @@ import { onlineTable } from "../helpers/onlineTable.ts";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 
+const NOBODY_ASKED = { tablePresence: async () => null };
+
 const ROOM = "ladder-terms-room";
 const USERS = ["ana", "besi", "carl", "drita"];
 
@@ -179,7 +181,7 @@ describe("what the room is told", () => {
   const lobby = async (t: TestContext, over: Partial<Room>, ids: string[], pairs: () => Promise<Pairs> = async () => []) => {
     t.mock.method(roomStore, "getRoomSeatHolds", async () => []);
     t.mock.method(friendStore, "pairsAmong", pairs);
-    return (await roomStatePayload(room(over), people(ids))).rankedFor;
+    return (await roomStatePayload(NOBODY_ASKED, room(over), people(ids))).rankedFor;
   };
 
   test("a lobby counts for everyone while a stranger can still sit, and full for those with one to play", async (t) => {
@@ -201,7 +203,7 @@ describe("what the room is told", () => {
     t.mock.method(friendStore, "pairsAmong", async () => FRIENDS);
     const game = onlineTable({ roomId: ROOM, playerMap: { 0: "ana", 1: "carl" }, ladder: { friends: [] } });
     const running = room({ status: "in_progress" });
-    assert.deepEqual((await roomStatePayload(running, people(["ana", "carl"]), game)).rankedFor, ["ana", "carl"]);
-    assert.equal((await roomStatePayload(running, people(["ana", "carl"]))).rankedFor, undefined);
+    assert.deepEqual((await roomStatePayload(NOBODY_ASKED, running, people(["ana", "carl"]), game)).rankedFor, ["ana", "carl"]);
+    assert.equal((await roomStatePayload(NOBODY_ASKED, running, people(["ana", "carl"]))).rankedFor, undefined);
   });
 });

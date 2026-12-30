@@ -5,7 +5,7 @@
 // disconnect path alike, so they live apart from all three: leaving them in
 // socket.ts while socket.ts imports the room family would be a cycle.
 import { now } from "../http/clock.ts";
-import type { TableRuntime } from "../game/tableRuntime.ts";
+import type { Presence, TableRuntime } from "../game/tableRuntime.ts";
 import { friendStore } from "../store/friendStore.ts";
 import { roomStore, type ReleasedSeat } from "../store/roomStore.ts";
 import { logger } from "../shared/logger.ts";
@@ -47,6 +47,7 @@ import { gracesExpired } from "../shared/metrics.ts";
  * at its deal. A room past its lobby with no game in hand says nothing of it.
  */
 export async function roomStatePayload(
+  presence: Pick<Presence, "tablePresence">,
   room: {
     id: string;
     code: string;
@@ -62,7 +63,7 @@ export async function roomStatePayload(
   game?: OnlineGameState
 ): Promise<WireRoomState> {
   const waiting = room.status === "waiting";
-  const [holds, rankedFor] = await Promise.all([
+  const [holds, rankedFor, here] = await Promise.all([
     waiting
       ? roomStore.getRoomSeatHolds(room, players, seatHoldMs()).catch((err: unknown) => {
           logger.warn({ err, roomId: room.id }, "seat holds read failed; the lobby shows none");
@@ -70,6 +71,7 @@ export async function roomStatePayload(
         })
       : [],
     game ? rankedInMatch(game) : waiting ? rankedInLobby(friendStore, room, players.map((p) => p.userId)) : undefined,
+    waiting ? presence.tablePresence(room.id, players.map((p) => p.userId)) : null,
   ]);
   const at = now();
   return {
@@ -86,6 +88,7 @@ export async function roomStatePayload(
       seatIndex: p.seatIndex,
       userId: p.userId,
       username: p.user.username,
+      ...(here && !here.atTable.has(p.userId) && { away: true as const }),
     })),
     // Remaining, never a wall-clock deadline: the client's clock is not the
     // server's, and the difference is the whole length of a short hold.
@@ -163,6 +166,7 @@ export async function emitRoomStateTo(
   // A running game always seats at least one human, so an empty roster is the
   // rows being gone rather than the table being empty.
   const payload = await roomStatePayload(
+    rt.presence,
     room ?? roomOf(game),
     players.length > 0 ? players : seatedHumansOf(game),
     game
@@ -242,14 +246,13 @@ export async function announceRejoin(
 /**
  * Holds a lobby seat open for the lobby grace, then releases it.
  *
- * Nothing is broadcast when the timer is armed. A blip the player recovers
- * from should be invisible to the rest of the room, and the seat row staying
- * put is what makes `room:rejoin` work without a memory of who dropped.
+ * The seat row staying put is what makes `room:rejoin` work without a memory of who dropped.
  */
 export function armLobbyGrace(
   rt: TableRuntime,
   roomId: string,
-  userId: string
+  userId: string,
+  graceMs = lobbyGraceMs()
 ): Promise<void> | void {
   // A shutdown is not a blip. Holding the seat would leave a `waiting` lobby
   // full of players who are already gone, and the next process has no memory
@@ -260,7 +263,7 @@ export function armLobbyGrace(
   // Back in *this* room, not merely back online: a player who reconnects
   // straight into a different lobby is no longer holding this seat, and
   // asking only whether they have a socket would leave it held.
-  armSeatAsking("lobbyGrace", seatKey(roomId, userId), lobbyGraceMs(), () => rt.presence.isAtTable(userId, roomId), {
+  armSeatAsking("lobbyGrace", seatKey(roomId, userId), graceMs, () => rt.presence.isAtTable(userId, roomId), {
     back: async () => {},
     away: async () => {
       gracesExpired.inc({ grace: "lobby" });
@@ -307,7 +310,7 @@ export async function announceRoomChanged(rt: TableRuntime, roomId: string): Pro
     }),
   ]);
   if (!room || !players) return;
-  rt.out.room(roomId).emit("room:state", await roomStatePayload(room, players));
+  rt.out.room(roomId).emit("room:state", await roomStatePayload(rt.presence, room, players));
 }
 
 /** Retires every invite pointing at a room that can no longer be joined. */
@@ -473,7 +476,7 @@ async function announceRelease(rt: TableRuntime, userId: string, { room, remaini
   if (emptied) {
     await retireRoomInvites(rt, roomId, room.code);
   } else if (room.status === "waiting") {
-    rt.out.room(roomId).emit("room:state", await roomStatePayload(room, remaining));
+    rt.out.room(roomId).emit("room:state", await roomStatePayload(rt.presence, room, remaining));
     // Only the edge, matching the filling side: a 4-seat lobby going 2 → 1 was
     // joinable before and after, and its invitees have nothing to re-ask.
     if (remaining.length === room.maxPlayers - 1) {

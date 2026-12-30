@@ -5,6 +5,7 @@
 // increment/decrement path a screen reader uses is exercised directly.
 import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
+import { Platform } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { createGestureController, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
@@ -118,6 +119,22 @@ describe('Slider', () => {
     expect(screen.getByLabelText('Sound effect volume').props.accessibilityValue.now).toBe(100);
     await increment();
     expect(screen.getByLabelText('Sound effect volume').props.accessibilityValue.now).toBe(100);
+  });
+
+  it('on the web, Home and End go to the ends without scrolling the page, and Tab is left alone', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'web');
+    await render(<Probe initial={0.42} />);
+    const control = () => screen.getByLabelText('Sound effect volume');
+    const preventDefault = jest.fn();
+    const key = (name: string) => act(async () => void fireEvent(control(), 'keyDown', { nativeEvent: { key: name }, preventDefault }));
+    await key('End');
+    expect(control().props.accessibilityValue.now).toBe(100);
+    await key('Home');
+    expect(control().props.accessibilityValue.now).toBe(0);
+    expect(preventDefault).toHaveBeenCalledTimes(2);
+    await key('Tab');
+    expect(preventDefault).toHaveBeenCalledTimes(2);
+    os.restore();
   });
 
   it('decrement never drops below zero', async () => {

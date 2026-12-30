@@ -29,7 +29,7 @@ export function playNeedLabel(refusal: PlayButtonLabel, demand: TableDemand, t: 
       return t("gameTable.need.card", { card: card ? `${getCardDisplayRank(card.rank)}${getSuitSymbol(card.suit)}` : "" });
     case "wrongType":
     case "notACombination":
-      return toBeat && toBeat.type in NEED_TYPE ? t(NEED_TYPE[toBeat.type as keyof typeof NEED_TYPE]) : null;
+      return toBeat && t(NEED_TYPE[toBeat.type]);
     case "wrongLength":
       return t("gameTable.need.length", { n: toBeat?.cards.length ?? 0 });
     case "tooLow":
@@ -46,7 +46,9 @@ const NEED_TYPE = {
   pair: "gameTable.need.pair",
   triple: "gameTable.need.triple",
   straight: "gameTable.need.straight",
-} as const satisfies Partial<Record<CombinationType, TranslationKey>>;
+  bomb: "gameTable.need.bomb",
+  royal_straight: "gameTable.need.royal",
+} as const satisfies Record<CombinationType, TranslationKey>;
 
 /** Why PASSA refuses a press: the viewer leads, so passing is not allowed. */
 export function passRefusalLabel(t: TFn): string {

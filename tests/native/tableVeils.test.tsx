@@ -10,7 +10,7 @@ const LANDSCAPE = { width: 844, height: 390, scale: 2, fontScale: 1 };
 const PORTRAIT = { width: 390, height: 844, scale: 2, fontScale: 1 };
 import { GameTable } from '@/components/GameTable';
 import { t } from '@/lib/i18n';
-import { SettingsProvider } from '@/context/SettingsContext';
+import { TableProviders } from './harness/tableProviders';
 import { RANK_SLOTS, type Card, type GameState, type Player } from '@/lib/game/gameEngine';
 import { setStoredMotion, setWindow } from './harness/env';
 
@@ -58,7 +58,7 @@ async function mount(fixture: Fixture, reason: Reason): Promise<RenderResult> {
   await setWindow(reason === 'portrait' ? PORTRAIT : LANDSCAPE);
   const settled = (table: React.ReactNode) => (
     <SafeAreaProvider initialMetrics={METRICS}>
-      <SettingsProvider>{table}</SettingsProvider>
+      <TableProviders>{table}</TableProviders>
     </SafeAreaProvider>
   );
   // The app's SettingsProvider has read the stored motion long before a table mounts under it.

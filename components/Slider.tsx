@@ -29,6 +29,9 @@ const KEY_DELTA: Record<string, number> = {
   ArrowUp: STEP,
   ArrowLeft: -STEP,
   ArrowDown: -STEP,
+  // The whole range, which `step` stops at the end.
+  Home: -1,
+  End: 1,
 };
 /** Horizontal travel before the pan claims the touch from the sheet's scroll. */
 const ACTIVATE_DX = 10;

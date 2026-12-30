@@ -58,7 +58,7 @@ export function registerRoomHandlers({ rt, socket, userId }: HandlerContext) {
       broadcastState: (roomId, state) => rt.out.room(roomId).emit("room:state", state),
       join: (roomId) => socket.join(roomId),
       leave: (roomId) => socket.leave(roomId),
-      roomState: roomStatePayload,
+      roomState: (room, players) => roomStatePayload(rt.presence, room, players),
       table: (draft) => rt.route(draft),
       announceFilled: (room, seated) => announceIfFilled(rt, room, seated),
       armAutoStart: (room, seated) => scheduleAutoStart(rt, room, seated),

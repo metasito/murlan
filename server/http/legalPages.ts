@@ -75,6 +75,14 @@ ${markdownToHtml(branded).replace(SIBLING, (_, path: string) => `<a href="${path
 </html>`;
 }
 
+/** The language a browser asks for: what is answered in it says `Vary: Accept-Language`. */
+export function acceptedLocale(req: Request): Locale {
+  // The default is offered first: a missing or `*` Accept-Language accepts
+  // everything, so list order is the tie-breaker and must name the default.
+  const offered = [DEFAULT_LOCALE, ...SUPPORTED_LOCALES.filter((locale) => locale !== DEFAULT_LOCALE)];
+  return (req.acceptsLanguages(offered) || DEFAULT_LOCALE) as Locale;
+}
+
 /** Reads each document once, at boot: a deploy that left docs/ behind fails to start rather than serving nothing. */
 export function registerLegalPages(app: express.Application, docs: URL): void {
   const written = (page: LegalPage, locale: Locale): [Locale, string] => {
@@ -92,10 +100,7 @@ export function registerLegalPages(app: express.Application, docs: URL): void {
     );
     app.get(LEGAL_PAGES[page], (req: Request, res: Response) => {
       const asked = SUPPORTED_LOCALES.find((locale) => locale === req.query.lang);
-      // The default is offered first: a missing or `*` Accept-Language accepts
-      // everything, so list order is the tie-breaker and must name the default.
-      const offered = [DEFAULT_LOCALE, ...SUPPORTED_LOCALES.filter((locale) => locale !== DEFAULT_LOCALE)];
-      const locale = asked ?? ((req.acceptsLanguages(offered) || DEFAULT_LOCALE) as Locale);
+      const locale = asked ?? acceptedLocale(req);
       res.set({ "Cache-Control": "no-cache", Vary: "Accept-Language" }).type("html").send(byLocale.get(locale));
     });
   }

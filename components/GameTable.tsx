@@ -105,6 +105,7 @@ import { playerLabel } from "@/components/table/noticeModel";
 import { canBeatPileOf, type TableFacts } from "@/lib/table/stagedPlay";
 import {
   createSelectionStore,
+  NO_SELECTION,
   press,
   settle,
   type Selection,
@@ -334,6 +335,8 @@ export interface GameTableProps {
   error?: ServerError | null;
   /** How many times the viewer's turn was passed for them: each new count floats the pass under its own title. */
   autoPassed?: number;
+  /** Which trick is on, where more states can arrive than are drawn. */
+  trickId?: number;
   /** The table that keeps its own clock is holding it: a standing pass waits with it, though the player keeps no clock. */
   passHeld?: boolean;
   /** The vote to end a match a seat has left, under the score pill (online only). */
@@ -409,6 +412,7 @@ export function GameTable({
   dock,
   error = null,
   autoPassed = 0,
+  trickId,
   passHeld = false,
   endMatchVote = null,
   roundVote = null,
@@ -586,7 +590,7 @@ export function GameTable({
   );
   // A memo so the compiler sees `isMyTurn` frozen before an object carries it into a call: bare,
   // every later memo on `isMyTurn` fails to preserve and GameTable goes uncompiled.
-  const passStands = useStandingPass({ table: gameState, seat: concealed || linkHeld(ownLink) ? null : viewerSeat, held: passHeld, selection, onPass });
+  const passStands = useStandingPass({ table: gameState, trickId, seat: concealed || linkHeld(ownLink) ? null : viewerSeat, held: passHeld, selection, onPass });
   const passKey = React.useMemo(
     () => passKeyOf({ isMyTurn, isFinished, isNewTrick, exchangeOpen: exchange.open }),
     [isMyTurn, isFinished, isNewTrick, exchange.open]
@@ -1046,14 +1050,23 @@ export function GameTable({
     event([{ kind: "deselect" }]);
     selection.set({ ...settle(selection.get(), heldIds, selectionMode), ids: [] });
   }, [selection, heldIds, selectionMode]);
+  // The turn went by without them: what they had chosen for it, and the mates of a card played for them, go down.
+  const clearedAt = useRef(autoPassed);
+  useEffect(() => {
+    if (clearedAt.current === autoPassed) return;
+    clearedAt.current = autoPassed;
+    selection.set(NO_SELECTION);
+  }, [autoPassed, selection]);
   const [refused, setRefused] = useState<Refused | null>(null);
   const showRefusal = useCallback(
     (text: string, need?: string) => {
       raiseFloat("reject", text);
-      setRefused(need === undefined ? null : { need });
+      // A bare cloth has room for the whole reason; over a play, or while the exchange is speaking there, the key says what is needed.
+      setRefused(need === undefined || (pileOpen && !exchangeIsMine) ? null : { need });
     },
-    [raiseFloat]
+    [raiseFloat, pileOpen, exchangeIsMine]
   );
+  const saidOnCloth = refuses(float) && refused === null;
   // Asked again rather than closing over `canPass`: with `canPass` as the
   // dependency, `react-hooks/preserve-manual-memoization` refuses this memo and
   // React Compiler skips the whole component.
@@ -1286,7 +1299,7 @@ export function GameTable({
             <WithTurn>
               {({ mine, countdown }) => (
                 <>
-            <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) && refused === null : noteUp} scale={furniture} turn={mine ? turnCalled : null} stuck={onlyPass} taken={opening !== null || shownExchange !== null} after={top && playWordOf(top.combo.type, playGrade(top.combo)) !== null ? top.key : null} landing={landingSignal} clock={countdown} timed={clockActive} touched={touchedTurn} />
+            <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? saidOnCloth : noteUp} scale={furniture} turn={mine ? turnCalled : null} stuck={onlyPass} taken={opening !== null || shownExchange !== null} after={top && playWordOf(top.combo.type, playGrade(top.combo)) !== null ? top.key : null} landing={landingSignal} clock={countdown} timed={clockActive} touched={touchedTurn} />
             {keys.gioca && clockActive && (mine || exchange.open) && <LastSeconds clock={countdown} at={exchange.open ? underAsk : layout.turnWord[pileOpen ? "open" : "under"]} scale={furniture} />}
                 </>
               )}
@@ -1741,6 +1754,7 @@ export function GameTable({
                       lit={handUp}
                       rejectX={giocaRejectX}
                       refused={refuses(float) ? refused : null}
+                      saidOnCloth={pileOpen && saidOnCloth}
                       onPress={pressGioca}
                       clock={keys.gioca && (mine || exchange.open) ? { countdown, timed: clockActive } : null}
                       size={actionBtn}

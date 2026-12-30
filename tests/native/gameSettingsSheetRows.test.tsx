@@ -2,15 +2,27 @@
 // settings menu, and neither the row set nor the volume wiring is reachable from
 // the Playwright spec: vibration is native-only, and a browser cannot read the
 // glyph an icon name resolves to.
-import { describe, it, expect } from '@jest/globals';
+import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import glyphMap from '@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Ionicons.json';
 
 import { GameSettingsSheet } from '@/components/table/settingsSheet';
-import { SettingsProvider, useSettings, useTableChoices } from '@/context/SettingsContext';
+import { useGameTable } from '@/context/GameContext';
+import { useSettings, useTableChoices } from '@/context/SettingsContext';
+import { registerForPush } from '@/lib/device/pushRegistration';
+import { buildCombination, type Card } from '@/lib/game/gameEngine';
+import { LOCALE_LABELS, setLocale } from '@/lib/i18n';
 import { en as locale } from '@/locales/en';
+import { it as italian } from '@/locales/it';
+import { aThreePlayed, state } from '../support/game';
+import { offlineSave, renderAppHook } from './harness/renderApp';
+import { TableProviders } from './harness/tableProviders';
+import GameScreen from '@/app/game';
+
+jest.mock('expo-router', () => ({ router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() } }));
+jest.mock('@/lib/device/pushRegistration', () => ({ registerForPush: jest.fn(async () => {}), forgetPushRegistration: jest.fn() }));
 
 const METRICS = {
   frame: { x: 0, y: 0, width: 568, height: 320 },
@@ -36,7 +48,7 @@ function TableProbe() {
 async function mount() {
   return render(
     <SafeAreaProvider initialMetrics={METRICS}>
-      <SettingsProvider>
+      <TableProviders>
         <Probe />
         <TableProbe />
         <GameSettingsSheet
@@ -48,7 +60,7 @@ async function mount() {
           onClose={() => {}}
           onExit={() => {}}
         />
-      </SettingsProvider>
+      </TableProviders>
     </SafeAreaProvider>
   );
 }
@@ -127,7 +139,12 @@ describe('in-game settings sheet rows', () => {
   it('flips the sound glyph when the volume reaches zero', async () => {
     const view = await mount();
     expect(glyphsOf(view)).toEqual(
-      charsFor(['log-out-outline', 'volume-high-outline', 'musical-notes-outline', 'phone-portrait-outline', 'hand-left-outline', 'eye-outline'])
+      charsFor([
+        'log-out-outline',
+        'volume-high-outline',
+        'musical-notes-outline',
+        ...(['phone-portrait-outline', 'hand-left-outline', 'eye-outline'] as const).flatMap((icon) => [icon, 'close', 'checkmark'] as const),
+      ])
     );
 
     await act(async () => settings.setSoundVolume(0));
@@ -154,6 +171,49 @@ describe('in-game settings sheet rows', () => {
       await view.unmount();
     });
   }
+
+  it('changes the language of the table behind it, with the turn as it stood and no question from the system', async () => {
+    const c = (rank: Card['rank']): Card => ({ id: `${rank}_spades`, rank, suit: 'spades', isJoker: false });
+    const following = state({
+      players: [
+        { id: 'player_0', name: 'Ana', hand: [c('6'), c('7')], type: 'human' },
+        { id: 'player_1', name: 'Luan', hand: [c('8'), c('9')], type: 'bot' },
+      ],
+      currentTurnIndex: 0,
+      lastPlayedCombination: buildCombination([c('5')]),
+      lastPlayedBy: 1,
+      passCount: 0,
+      gameMode: 'free_for_all',
+      roundOver: false,
+      finishingOrder: [],
+      openingCard: null,
+      playedRanks: aThreePlayed(),
+      lastMove: { seq: 1, kind: 'play', seat: 1 },
+    });
+    const hidden = { includeHiddenElements: true };
+    const view = await renderAppHook(useGameTable, {
+      offline: offlineSave(following),
+      wrap: (probe) => (
+        <SafeAreaProvider initialMetrics={METRICS}>
+          {probe}
+          <GameScreen />
+        </SafeAreaProvider>
+      ),
+    });
+    await act(async () => fireEvent.press(screen.getByLabelText(locale['gameTable.settingsA11yLabel'], hidden)));
+    expect(screen.getAllByText(locale['gameTable.passLabel'], hidden).length).toBeGreaterThan(0);
+    const before = view.result.current.gameState;
+
+    await act(async () => fireEvent.press(screen.getByLabelText(LOCALE_LABELS.it)));
+    expect(screen.getAllByText(italian['gameTable.passLabel'], hidden).length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(locale['gameTable.passLabel'], hidden)).toEqual([]);
+    expect(screen.getByTestId(`settings-row-${italian['gameSettingsSheet.focusMode']}`)).toBeTruthy();
+    expect(view.result.current.gameState).toBe(before);
+    expect(jest.mocked(registerForPush).mock.calls).toEqual([[{ ask: false }]]);
+
+    await act(async () => setLocale('en'));
+    await view.unmount();
+  });
 
   it('exposes one accessible node per row', async () => {
     const view = await mount();

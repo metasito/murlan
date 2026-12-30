@@ -3,7 +3,7 @@
 // The route list itself is pinned to app/ in tests/tooling/bundleRoutes.test.ts.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import http from "node:http";
@@ -55,14 +55,22 @@ after(async () => {
   rmSync(root, { recursive: true, force: true });
 });
 
-function get(target: string, port = ports.bare) {
-  return new Promise<{ status: number; type: string; cache: string; body: Buffer }>((resolve, reject) => {
+function get(target: string, port = ports.bare, headers: http.OutgoingHttpHeaders = {}) {
+  return new Promise<{ status: number; type: string; cache: string; etag: string; vary: string; robots: unknown; body: Buffer }>((resolve, reject) => {
     http
-      .get({ host: "127.0.0.1", port, path: target, agent: false }, (res) => {
+      .get({ host: "127.0.0.1", port, path: target, headers, agent: false }, (res) => {
         const chunks: Buffer[] = [];
         res.on("data", (chunk: Buffer) => chunks.push(chunk));
         res.on("end", () =>
-          resolve({ status: res.statusCode ?? 0, type: res.headers["content-type"] ?? "", cache: res.headers["cache-control"] ?? "", body: Buffer.concat(chunks) })
+          resolve({
+            status: res.statusCode ?? 0,
+            type: res.headers["content-type"] ?? "",
+            cache: res.headers["cache-control"] ?? "",
+            etag: res.headers.etag ?? "",
+            vary: res.headers.vary ?? "",
+            robots: res.headers["x-robots-tag"],
+            body: Buffer.concat(chunks),
+          })
         );
       })
       .on("error", reject);
@@ -134,8 +142,46 @@ test("the page describes itself for a link preview, with an absolute picture onl
     for (const at of ["/", "/index.html", "/join/ABC123"]) {
       const page = (await get(at, port)).body.toString();
       assert.match(page, /<meta name="description" content="[^"]+" \/>/);
-      assert.match(page, /<meta property="og:title"/);
       assert.ok(page.includes(`<meta property="og:image" content="${image}" />`), `${at}: ${page.match(/og:image" content="[^"]*"/)?.[0]}`);
     }
+  }
+});
+
+test("every page stays out of search results, and a crawler may read that it does", async () => {
+  for (const at of ["/", "/index.html", "/join/ABC123", "/no-such-screen", "/privacy", "/terms", "/licences"])
+    assert.equal((await get(at)).robots, "noindex", at);
+  assert.doesNotMatch((await get("/robots.txt")).body.toString(), /^Disallow: \/$/m);
+});
+
+const preview = (body: Buffer) => ["title", "url"].map((name) => body.toString().match(new RegExp(`<meta property="og:${name}" content="([^"]*)"`))?.[1]);
+const PLAIN = ["Murlan Royale – The ultimate card game", `https://${HOST}/`];
+
+test("Expo's placeholders are each there once, as many as it fills in", () => {
+  const found = readFileSync(path.join(publicDir, "index.html"), "utf8").match(/%[A-Z_]+%/g) ?? [];
+  assert.ok(found.length > 0);
+  assert.deepEqual(found, [...new Set(found)]);
+});
+
+test("a link to a room is previewed by its code, in the language asked for, and any other page by the game's name", async () => {
+  for (const [language, title] of [
+    [undefined, "Join my room: ABC123"],
+    ["en-GB,en;q=0.9", "Join my room: ABC123"],
+    ["it-IT,it;q=0.9,en;q=0.5", "Entra nella mia stanza: ABC123"],
+    ["sq", "Hajde në dhomën time: ABC123"],
+  ] as const) {
+    const asked = language ? { "Accept-Language": language } : {};
+    for (const at of ["/join/ABC123", "/join/abc123", "/join/ABC123?from=chat"]) {
+      const { body, vary, cache, etag } = await get(at, ports.hosted, asked);
+      assert.deepEqual(preview(body), [title, `https://${HOST}/join/ABC123`], `${at} ${language}`);
+      assert.match(vary, /Accept-Language/);
+      assert.equal(cache, "no-cache");
+      assert.equal((await get(at, ports.hosted, { ...asked, "If-None-Match": etag })).status, 304);
+      assert.equal((await get(at, ports.hosted, { "Accept-Language": language === "sq" ? "it" : "sq", "If-None-Match": etag })).status, 200);
+    }
+  }
+  assert.deepEqual(preview((await get("/join/ABC123")).body), ["Join my room: ABC123", "/join/ABC123"]);
+  for (const at of ["/", "/lobby", "/join/ABC12", "/join/ABC1234", "/join/%22%3E%3Cb%3E", "/join/$1$1$1", "/join/ABC123/more"]) {
+    const { body } = await get(at, ports.hosted, { "Accept-Language": "it" });
+    assert.deepEqual(preview(body), PLAIN, at);
   }
 });

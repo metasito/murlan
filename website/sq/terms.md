@@ -1,12 +1,10 @@
-<!-- translates legal/TERMS.md at 558049c77454 -->
+<!-- translates legal/TERMS.md at 9d435e13dba6 -->
 
 # Murlan — Kushtet e përdorimit
 
-*Përditësuar më: 2026-12-28*
+*Përditësuar më: 2026-12-30*
 
-> **Draft për shqyrtimin ligjor nga pronari.** Asgjë këtu nuk është kontrolluar nga një avokat.
-
-Këto kushte vlejnë kur përdor Murlanin, pra aplikacionin dhe shërbimin online pas tij. Duke krijuar një llogari ose duke luajtur online, i pranon ato. Si i trajtojmë të dhënat e tua shpjegohet veçmas, te politika e privatësisë në `/privacy`, në të njëjtën faqe me këtë.
+Këto kushte vlejnë kur përdor Murlan Royale ("Murlan"), pra aplikacionin dhe shërbimin online pas tij. Duke krijuar një llogari ose duke luajtur online, i pranon ato. Si i trajtojmë të dhënat e tua shpjegohet veçmas, te politika e privatësisë në `/privacy`, në të njëjtën faqe me këtë.
 
 ## Loja
 
@@ -31,11 +29,13 @@ Kur luan online, mos:
 
 ## Zero tolerancë për përmbajtje të papranueshme dhe përdorues abuzivë
 
-Në Murlan nuk ka vend për përmbajtje të papranueshme ose sjellje abuzive: asnjë emër përdoruesi a fjalë me urrejtje, seksuale, kërcënuese ose ngacmuese, dhe asnjë ngacmim ndaj lojtarëve të tjerë. Emrat e përdoruesve kalojnë nëpër një filtër kur zgjidhen. Nëse një lojtar tjetër të shqetëson, përdor **Blloko** që të mos të gjejë, të mos të dërgojë kërkesa dhe të mos ulet me ty në lojën e shpejtë, dhe **Raporto** për të na treguar; të dyja janë te "…" pranë lojtarit në ekranin Shokët. Çdo raportim shqyrtohet, dhe një llogari që shkel këto kushte mund të riemërtohet, të pezullohet ose të hiqet pa paralajmërim.
+Në Murlan nuk ka vend për përmbajtje të papranueshme ose sjellje abuzive: asnjë emër përdoruesi a fjalë me urrejtje, seksuale, kërcënuese ose ngacmuese, dhe asnjë ngacmim ndaj lojtarëve të tjerë. Emrat e përdoruesve kalojnë nëpër një filtër kur zgjidhen. Nëse një lojtar tjetër të shqetëson, përdor **Blloko** që të mos të gjejë, të mos të dërgojë kërkesa dhe të mos ulet me ty në lojën e shpejtë, dhe **Raporto** për të na treguar; të dyja janë te "…" pranë lojtarit, në ekranin Shokët dhe, gjatë një ndeshjeje, te cilësimet e tavolinës. Filtri i emrave është automatik. Raportimet i lexon një person, dhe një person vendos çfarë ndodh me një llogari që shkel këto kushte: mund të riemërtohet, të pezullohet ose të hiqet, menjëherë kur duhen mbrojtur lojtarët e tjerë.
 
 ## Çfarë mund të bëjmë
 
-Mund ta riemërtojmë një llogari emri i së cilës shkel këto kushte, ta mbyllim një ndeshje online me të cilën abuzohet, dhe ta pezullojmë ose ta fshijmë një llogari që mashtron, abuzon me shërbimin ose ngacmon të tjerët. Mund të ndryshojmë ose të ndalojmë çdo pjesë të shërbimit dhe t'i përditësojmë këto kushte; data në krye tregon kur ndryshuan për herë të fundit, dhe nëse vazhdon të luash online pas një ndryshimi, do të thotë se e pranon.
+Mund ta riemërtojmë një llogari emri i së cilës shkel këto kushte, ta mbyllim një ndeshje online me të cilën abuzohet, dhe ta pezullojmë ose ta fshijmë një llogari që mashtron, abuzon me shërbimin ose ngacmon të tjerët. Nëse pyet, të tregojmë pse dhe e shohim sërish vendimin: shih "Ndërprerja e përdorimit".
+
+Mund ta ndryshojmë ose ta ndalojmë shërbimin, ose t'i ndryshojmë këto kushte, për ta përmirësuar lojën, për ta mbajtur të sigurt ose për të zbatuar ligjin. Nëse një ndryshim ka rëndësi për ty, ose loja online do të mbarojë, e themi në aplikacion ose në faqen tonë të paktën 30 ditë përpara, përveç kur ligji ose një problem sigurie nuk lë kohë. Nëse nuk je dakord, mund ta fshish llogarinë në çdo kohë. Data në krye tregon kur ndryshuan kushtet për herë të fundit.
 
 ## Pa garanci
 
@@ -53,19 +53,19 @@ Aplikacioni dhe shërbimi janë ndërtuar me softuer dhe shkronja me burim të h
 
 ## Kush mund të luajë
 
-Kushdo mund të luajë pa llogari: loja është e përshtatshme për të gjitha moshat. Për të krijuar një llogari duhet të kesh të paktën 13 vjeç, ose më shumë aty ku e kërkon ligji i vendit tënd. Një fëmijë më i vogël mund të përdorë një llogari vetëm me lejen dhe nën mbikëqyrjen e një prindi ose kujdestari.
+Kushdo mund të luajë pa llogari: loja është e përshtatshme për të gjitha moshat. Për të pasur një llogari duhet të kesh të paktën 13 vjeç, ose më shumë aty ku e kërkon ligji i vendit tënd. Prindi ose kujdestari mund ta lërë një fëmijë më të vogël të luajë me llogarinë dhe pajisjen e vet: e mbikëqyr dhe mban përgjegjësi për llogarinë.
 
 ## Pronësia dhe leja për ta përdorur
 
-Murlan Royale, me emrin, grafikën, muzikën dhe kodin, i përket zhvilluesit të tij, përveç pjesëve të të tretëve të përmendura më sipër. Mund ta instalosh dhe ta përdorësh në pajisjet e tua për kënaqësinë tënde, pa qëllim fitimi. Nuk lejohet kopjimi, shitja ose modifikimi, përveç kur ligji ose një licencë e të tretëve thotë ndryshe.
+Murlan Royale, me emrin, grafikën, muzikën dhe kodin, i përket zhvilluesit të tij, përveç pjesëve të të tretëve të përmendura më sipër. Të japim një leje të kufizuar dhe të patransferueshme për ta instaluar dhe përdorur, për kënaqësinë tënde dhe pa qëllim fitimi, në pajisjet që zotëron ose kontrollon dhe siç e lejon ndarja familjare e dyqanit. Nuk lejohet kopjimi, shitja ose modifikimi, përveç kur ligji ose një licencë e të tretëve thotë ndryshe.
 
 ## Ndërprerja e përdorimit
 
-Mund të ndalosh në çdo kohë dhe ta fshish llogarinë. Nëse pezullojmë ose fshijmë një llogari, mund të na pyesësh pse, dhe të kërkosh ta shohim sërish, te adresa e kontaktit.
+Mund të ndalosh në çdo kohë dhe ta fshish llogarinë. Nëse e riemërtojmë, e pezullojmë ose e fshijmë llogarinë tënde, na shkruaj te adresa e kontaktit: të tregojmë çfarë bëmë dhe pse, dhe një person e shqyrton sërish vendimin, falas. E ruan të drejtën t'i drejtohesh gjykatës.
 
 ## Aplikacionet nga App Store dhe Google Play
 
-Këto kushte janë mes teje dhe zhvilluesit të Murlan Royale, jo me Apple ose Google. Asnjëra prej tyre nuk mban përgjegjësi për aplikacionin, mbështetjen e tij ose ndonjë pretendim për të, përfshirë përgjegjësinë për produktin, pajtueshmërinë me ligjin ose pronësinë intelektuale. Përdorimi i një aplikacioni të shkarkuar ndjek edhe kushtet e vetë dyqanit. Për aplikacionin për iPhone, Apple dhe degët e saj mund t'i zbatojnë këto kushte ndaj teje si përfitues të tretë, dhe nëse aplikacioni nuk plotëson një garanci që vlen, mund t'ia tregosh Apple-it, i cili mund të kthejë çmimin e paguar, nëse ka; Apple nuk ka detyrime të tjera garancie. Konfirmon se nuk je në një vend nën embargo të Shteteve të Bashkuara dhe se nuk je në një listë amerikane të palëve të kufizuara.
+Këto kushte janë mes teje dhe zhvilluesit të Murlan Royale, jo me Apple ose Google. Asnjëra prej tyre nuk mban përgjegjësi për aplikacionin, mbështetjen e tij ose ndonjë pretendim për të, përfshirë përgjegjësinë për produktin, pajtueshmërinë me ligjin, mbrojtjen e konsumatorit, privatësinë ose pronësinë intelektuale: përgjigjet zhvilluesi. Përdorimi i një aplikacioni të shkarkuar ndjek edhe kushtet e vetë dyqanit dhe kushtet e tjera që vlejnë për ty, si ato të planit tënd të internetit celular. Për aplikacionin për iPhone, Apple dhe degët e saj mund t'i zbatojnë këto kushte ndaj teje si përfitues të tretë, dhe nëse aplikacioni nuk plotëson një garanci që vlen, mund t'ia tregosh Apple-it, i cili mund të kthejë çmimin e paguar, nëse ka; Apple nuk ka detyrime të tjera garancie. Konfirmon se nuk je në një vend nën embargo të Shteteve të Bashkuara dhe se nuk je në një listë amerikane të palëve të kufizuara.
 
 ## Kontakti
 

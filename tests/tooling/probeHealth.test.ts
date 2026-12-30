@@ -15,7 +15,7 @@ function probe(env: Record<string, string | undefined>): Promise<number | null> 
   return once(child, "exit").then(([code]) => code as number | null);
 }
 
-const UP = { status: "ok", db: "connected", redis: "connected", uptime: 1 };
+const UP = { status: "ok", db: "connected", redis: "connected" };
 
 test("an unset PROD_URL fails", async () => {
   assert.equal(await probe({}), 1);

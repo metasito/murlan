@@ -1,13 +1,17 @@
-// #1731: the next-round vote deadline hands a silent, still-connected player's seat to a bot. That
+// #1731: a silent, still-connected player is dealt in at the next-round vote deadline, and loses the
+// seat to a bot when the first turn's clock runs out too. That
 // player is told so and takes the seat back only by pressing for it, and comes back with a hand.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { createRoom, goToOnlineLobby, joinRoom, startRoom } from "./helpers/online";
-import { driveSeats } from "./helpers/bot";
+import { driveGameToCompletion, driveSeats } from "./helpers/bot";
 import { HAND_CARDS } from "./helpers/selectors";
 import { E2E_VOTE_DEADLINE_MS } from "./helpers/voteDeadline";
 import { it as copy } from "../../locales/it";
+
+/** The e2e server's MURLAN_AFK_TIMEOUT_MS. */
+const AFK_MS = 30_000;
 
 const PHONE = { width: 844, height: 390 };
 
@@ -16,7 +20,7 @@ const nextRoundVote = (page: Page) =>
 const reclaim = (page: Page) => page.getByRole("button", { name: copy["onlineGame.leftTableReclaim"], exact: true });
 const leave = (page: Page) => page.getByRole("button", { name: copy["onlineGame.leftTableLeave"], exact: true });
 
-test("online — a player vacated by the vote deadline takes the seat back, with a hand", async ({
+test("online — a player dealt in who misses the first turn takes the seat back, with a hand", async ({
   browser,
   baseURL,
 }) => {
@@ -40,7 +44,10 @@ test("online — a player vacated by the vote deadline takes the seat back, with
     await driveSeats([voter, silent], { isFinished: (p) => nextRoundVote(p).isVisible() });
     await nextRoundVote(voter).click();
 
-    await expect(silent.getByTestId("left-table")).toBeVisible({ timeout: E2E_VOTE_DEADLINE_MS + 30_000 });
+    await driveGameToCompletion(voter, {
+      isFinished: () => silent.getByTestId("left-table").isVisible(),
+      stallMs: E2E_VOTE_DEADLINE_MS + 2 * AFK_MS,
+    });
     await expect(silent.getByTestId("left-table").getByText(copy["onlineGame.leftTableTitle"], { exact: true })).toBeVisible();
     await expect(nextRoundVote(silent), "the panel stands in the vote's place").toHaveCount(0);
     for (const button of [reclaim(silent), leave(silent)]) {

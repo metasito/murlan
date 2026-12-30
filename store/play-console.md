@@ -93,7 +93,7 @@ subjects at that size, with no device. You choose when you upload: take one set 
 
 ## 5. Countries
 
-Set per track. **Owner decides**; suggested: the App Store's list ([§ 4](app-store-connect.md)). Give the closed test every country a tester's Google account is in.
+Set per track: the App Store's list ([§ 4](app-store-connect.md)). Give the closed test every country a tester's Google account is in.
 
 ## 6. Testing, then production
 

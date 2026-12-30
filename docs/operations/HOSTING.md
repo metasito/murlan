@@ -15,6 +15,9 @@ health paths, the container) is `DEPLOY-RUNBOOK.md`.
 | Server | Coolify, on the tailnet only | the VM; today a rehearsal Hetzner machine |
 | Images | `ghcr.io/metasito/murlan` | GitHub |
 
+Searches land on `murlanroyale.com`: the game's host answers every page with `X-Robots-Tag: noindex`, and its
+`robots.txt` lets crawlers in so that they read it.
+
 Set up so far (2026-12-29): the server, both addresses, the website and the uptime check. Not yet: game mail,
 backups, Coolify notifications, and the GitHub settings the Release button needs.
 

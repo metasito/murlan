@@ -9,6 +9,7 @@ import { renderApp } from "./harness/renderApp";
 
 import { RoomSeatList } from "@/components/RoomSeatList";
 import { t } from "@/lib/i18n";
+import type { WireRoomState } from "@/shared/protocol";
 import { bootFeedback, sounds } from "./helpers/feedback";
 import { setStoredMotion } from "./harness/env";
 
@@ -21,9 +22,7 @@ const BEN = { seatIndex: 1, userId: "u_ben", username: "Ben" };
 const CEM = { seatIndex: 2, userId: "u_cem", username: "Cem" };
 const DRI = { seatIndex: 3, userId: "u_dri", username: "Dri" };
 
-type Seated = typeof ANA;
-
-function seatList(players: Seated[], onlineIds?: ReadonlySet<string>, friendIds: ReadonlySet<string> = new Set([BEN.userId])) {
+function seatList(players: WireRoomState["players"]) {
   return (
     <RoomSeatList
       maxSeats={SEATS}
@@ -31,8 +30,6 @@ function seatList(players: Seated[], onlineIds?: ReadonlySet<string>, friendIds:
       players={players}
       hostUserId={ANA.userId}
       myUserId={ANA.userId}
-      onlineIds={onlineIds}
-      friendIds={friendIds}
     />
   );
 }
@@ -100,23 +97,17 @@ describe("a seat filling in the room", () => {
   });
 });
 
-describe("a friend in the room whose line drops", () => {
+describe("a player in the room whose line drops", () => {
   const OFF = t("seat.offline");
-  it("is named as such until it stands again, and only where it once stood", async () => {
-    // Cem is no friend: nobody is told of his line, so nothing is said of it.
-    const view = await renderApp(seatList([ANA, BEN, CEM], new Set([BEN.userId])));
+  it("is named as such until it stands again", async () => {
+    const view = await renderApp(seatList([ANA, BEN]));
     expect(screen.queryAllByLabelText(new RegExp(OFF))).toHaveLength(0);
 
-    await view.rerender(seatList([ANA, BEN, CEM], new Set()));
+    await view.rerender(seatList([ANA, { ...BEN, away: true }]));
     expect(screen.getByLabelText(`Ben. ${OFF}`)).toBeTruthy();
-    expect(screen.getByLabelText("Cem")).toBeTruthy();
     expect(screen.getByText(`Ben: ${OFF}`, { includeHiddenElements: true })).toBeTruthy();
 
-    await view.rerender(seatList([ANA, BEN, CEM], new Set([BEN.userId])));
-    expect(screen.queryAllByLabelText(new RegExp(OFF))).toHaveLength(0);
-
-    // No friend any more, and presence stops telling of him.
-    await view.rerender(seatList([ANA, BEN, CEM], new Set(), new Set()));
+    await view.rerender(seatList([ANA, BEN]));
     expect(screen.queryAllByLabelText(new RegExp(OFF))).toHaveLength(0);
     await view.unmount();
   });

@@ -15,9 +15,9 @@ import {
   skipMessage,
   type TestServer,
 } from "../helpers/testServer.ts";
-import { connectAs, eventually, leaveRooms, nothingArrives, reconnectWith, type TestSocket, waitFor } from "../helpers/client.ts";
+import { connectAs, connectSocket, eventually, leaveRooms, reconnectWith, socketTicket, type TestSocket, waitFor, waitForWhere } from "../helpers/client.ts";
 import { uniqueUsername } from "../helpers/uniqueUsername.ts";
-import { lobbyGraceMs, pending, seatKey } from "../../server/game/gameTimers.ts";
+import { openedRoomGraceMs, pending, seatKey } from "../../server/game/gameTimers.ts";
 import { installClock } from "../../server/http/clock.ts";
 import { fakeClock, type FakeClock } from "../helpers/fakeClock.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
@@ -94,8 +94,8 @@ describe("lobby disconnect grace", { skip: hasDatabase() ? false : skipMessage()
     let released!: Promise<WireRoomState>;
     await onServerTime(async (clock) => {
       await drop();
-      released = waitFor(host, "room:state");
-      clock.advance(lobbyGraceMs());
+      released = waitForWhere(host, "room:state", (state) => state.players.length === 1);
+      clock.advance(openedRoomGraceMs());
     });
     return released;
   }
@@ -111,24 +111,32 @@ describe("lobby disconnect grace", { skip: hasDatabase() ? false : skipMessage()
     return heard;
   }
 
-  test("a guest who blinks keeps their seat, and the others never see them go", async () => {
+  test("a guest whose connection drops keeps their seat, shown away until they are back", async () => {
     const { host, guest, room } = await lobby("blink");
+    const awayIn = (state: WireRoomState) => state.players.filter((p) => p.away).map((p) => p.userId);
 
-    // Anything the host hears before the grace runs out would be the seat being
-    // released — the whole point is that nothing happens.
     await onServerTime(async (clock) => {
-      const churn = nothingArrives(host.socket, "room:state", { why: "a blip must not tell the room that someone left" });
+      const told = waitForWhere(host.socket, "room:state", (state) => awayIn(state).length > 0);
       guest.socket.close();
       await graceArmed(room.roomId, guest.user.id);
-      clock.advance(lobbyGraceMs() - 1);
-      await churn;
+      const held = await told;
+      assert.deepEqual(awayIn(held), [guest.user.id]);
+      assert.equal(held.players.length, 2, "the seat must survive the disconnect");
+      clock.advance(openedRoomGraceMs() - 1);
+
+      const back = waitForWhere(host.socket, "room:state", (state) => awayIn(state).length === 0);
+      const second = await reconnect(guest.cookie);
+      second.emit("room:rejoin", { code: room.code });
+      assert.equal((await back).players.length, 2, "and it must still be the same player's seat");
     });
-    const seats = await roomStore.getRoomPlayers(room.roomId);
-    assert.equal(seats.length, 2, "the seat row must survive the disconnect");
-    assert.ok(
-      seats.some((s) => s.userId === guest.user.id),
-      "and it must still be the same player's seat"
-    );
+  });
+
+  test("a device that never saw the room is told of the seat its account holds", async () => {
+    const { guest, room } = await lobby("device");
+
+    const socket = await connectSocket(server, { ticket: await socketTicket(server, guest.cookie) });
+    sockets.push(socket);
+    assert.deepEqual(await waitFor(socket, "seat:held"), { roomId: room.roomId, code: room.code, live: false });
   });
 
   test("the seat is released once the grace expires, so a blip is not a lease", async () => {
@@ -170,7 +178,7 @@ describe("lobby disconnect grace", { skip: hasDatabase() ? false : skipMessage()
       const elsewhere = waitFor(second, "room:state");
       second.emit("room:create", { gameMode: "free_for_all", maxPlayers: 4 });
       await elsewhere;
-      clock.advance(lobbyGraceMs() * 2);
+      clock.advance(openedRoomGraceMs() * 2);
     });
 
     await eventually(

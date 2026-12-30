@@ -13,7 +13,7 @@ import { CLEAR, actionBtnSize, KEY_ASPECT, keyScale, topRowTouch } from '@/compo
 import { physicalTouchTarget } from '@/components/cardFaceModel';
 import { TOUCH_TARGET_MIN } from '@/lib/tokens';
 import { t } from '@/lib/i18n';
-import { SettingsProvider } from '@/context/SettingsContext';
+import { TableProviders } from './harness/tableProviders';
 import { RANK_SLOTS, type Card, type GameState, type Player } from '@/lib/game/gameEngine';
 import { setStoredMotion, setWindow } from './harness/env';
 
@@ -49,9 +49,9 @@ async function mount({ width, height, insets }: (typeof SCREENS)[number]) {
   await setWindow({ width, height, scale: 2, fontScale: 1 });
   await render(
     <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width, height }, insets }}>
-      <SettingsProvider>
+      <TableProviders>
         <GameTable gameState={STATE} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} />
-      </SettingsProvider>
+      </TableProviders>
     </SafeAreaProvider>
   );
   const gate = screen.queryByTestId('start-reason-gate', { includeHiddenElements: true });

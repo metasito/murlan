@@ -3,6 +3,7 @@ import { eq, and, asc, inArray, ne, or, isNotNull, sql } from "drizzle-orm";
 import { db, transaction, type Database, type Tx } from "./db.ts";
 import { users, rooms, roomPlayers, gameInvites, activeGames, activeGameSettled } from "../../shared/schema.ts";
 import type { User, Room, RoomPlayer, RoomVisibility } from "../../shared/schema.ts";
+import type { HeldSeat } from "../../shared/protocol.ts";
 import { heldSeats, renumbering, seatForClaim, settleRelease, startRefusal } from "../game/seatAllocation.ts";
 import type { SeatHold, SeatInvite, SeatedPlayer, SeatingRoom } from "../game/seatAllocation.ts";
 import { generateRoomCode } from "./codes.ts";
@@ -35,7 +36,7 @@ export type SeatClaim =
   | { ok: false; reason: "no_room" | "not_waiting" | "full" | "held" | "not_public" | "empty" | "blocked" };
 
 /** A seat and the only user fields a roster shows: never the hash or the email. */
-type SeatedUser = RoomPlayer & { user: Pick<User, "id" | "username"> };
+export type SeatedUser = RoomPlayer & { user: Pick<User, "id" | "username"> };
 
 export type StartClose =
   | { ok: true; room: Room; roster: SeatedUser[] }
@@ -99,7 +100,7 @@ const matchStillRuns = sql<boolean>`(${rooms.status} = 'in_progress'
  */
 async function seatsElsewhere(tx: Tx | Database, userId: string, exceptRoomId: string | null) {
   return tx
-    .select({ roomId: rooms.id, live: matchStillRuns })
+    .select({ roomId: rooms.id, code: rooms.code, status: rooms.status, live: matchStillRuns, dealt: sql<boolean>`${activeGames.roomId} is not null` })
     .from(roomPlayers)
     .innerJoin(rooms, eq(rooms.id, roomPlayers.roomId))
     .leftJoin(activeGames, eq(activeGames.roomId, rooms.id))
@@ -295,6 +296,14 @@ export const roomStore = {
   async liveSeatElsewhere(userId: string, roomId: string): Promise<Room | undefined> {
     const live = (await seatsElsewhere(db(), userId, roomId)).find((s) => s.live);
     return live && this.getRoomById(live.roomId);
+  },
+
+  /** The seat the account can go back to: in a running match before a waiting room, and none at a match that is over. */
+  async heldSeat(userId: string): Promise<HeldSeat | null> {
+    const seats = await seatsElsewhere(db(), userId, null);
+    // A room a restart stranded `in_progress` has no table to go back to.
+    const held = seats.find((s) => s.live && s.dealt) ?? seats.find((s) => s.status === "waiting");
+    return held ? { roomId: held.roomId, code: held.code, live: held.live } : null;
   },
 
   /**

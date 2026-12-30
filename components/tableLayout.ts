@@ -107,7 +107,7 @@ export interface TableLayout {
   floatTop: number;
   /** The keys' top as a distance from the window's bottom. */
   keysTop: number;
-  /** Where a refused move says why with nothing on the pile: where the turn is called, clear of the chosen cards it leaves up. Over a play there is no room between the pile and the hand, and the key says it. */
+  /** Where a refused move says why with nothing on the pile: where the turn is called, clear of the chosen cards it leaves up. Over a play there is no room between the pile and the hand, and the key says what is needed. */
   refusal: Rect;
   /** Bottom edge of the top row: the banner band's top, and the notification banner's in landscape. */
   chipsBottom: number;

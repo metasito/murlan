@@ -5,7 +5,8 @@ import { OK, refuse, type Outcome } from "../shared/refusal.ts";
 import { logger } from "../shared/logger.ts";
 import { activeGames, seatedVoters, type OnlineGameState } from "./gameRoom.ts";
 import { armVoteDeadline, endMatchByAgreement } from "./roundOver.ts";
-import { vacateSeat } from "./gameTurn.ts";
+import { handSeatToBot } from "./gameTurn.ts";
+import { knownAway } from "./presenceAnswer.ts";
 import { seatOfUser } from "./onlineGameLogic.ts";
 import { castEndMatchVote } from "./seatLedger.ts";
 import { castRematchVote, clearRematchVotes, isDealing, settleLadder, withdrawRematchVote } from "./matchLedger.ts";
@@ -136,6 +137,8 @@ export async function rematchVoteAction(
   if (!wants && (!game.gameState.roundOver || isDealing(game))) return OK;
   if (!game.gameState.roundOver || isDealing(game)) return { ok: false, code: "NO_LIVE_GAME" };
   if (seatOfUser(game.playerMap, userId) === null) return { ok: false, code: "NOT_SEATED" };
+  // Pressed, either way: the player is there, whatever the deadline had to assume.
+  game.carriedIn.delete(userId);
 
   if (!wants) {
     withdrawRematchVote(game, userId);
@@ -198,45 +201,42 @@ export async function dealIfSeatLeftGateClosed(
 }
 
 /**
- * Every seated human who has not voted goes as a disconnect's grace expiry
- * takes a seat — connected or not, which is the ruling — and the rest deal.
+ * The next round deals without waiting for anyone else. A silent player who is at the table and
+ * whose last turn was their own is dealt in, on the first turn's trial (`carriedIn`); any other goes
+ * as a disconnect's grace expiry takes a seat.
  */
 export async function expireVoteDeadline(rt: TableRuntime, roomId: string): Promise<void> {
   try {
     const game = activeGames.get(roomId);
     if (!game || !game.gameState.roundOver || game.matchOver || rematchRefused(game)) return;
     const silent = Object.values(game.playerMap).filter((userId) => !game.rematchVotes.has(userId));
-    // Votes keep landing through every await below, so each seat is judged
-    // again just before it goes, and leaves the map before its row is released.
+    const away = new Set(
+      (await Promise.all(silent.map(async (userId) => (knownAway(await rt.presence.isAtTable(userId, roomId)) ? [userId] : [])))).flat()
+    );
+    const carried: string[] = [];
+    // Votes keep landing through every await, so each seat is judged again just before it goes.
     for (const userId of silent) {
       if (activeGames.get(roomId) !== game || !game.gameState.roundOver) break;
       if (game.rematchVotes.has(userId)) continue;
-      await vacateSeat(rt, roomId, userId);
-      const released = await rt.store.rooms.releaseSeat(roomId, userId).catch((err) => {
-        logger.warn(
-          { err, roomId, userId },
-          "Failed to delete the room_players row after the vote deadline — the seat stays counted as taken"
-        );
-        return null;
-      });
-      // A rejoin inside the release reclaims the seat and upserts before the delete commits.
-      const reclaimed = seatOfUser(game.playerMap, userId);
-      if (reclaimed !== null) {
-        await rt.store.rooms
-          .restoreSeat(roomId, userId, reclaimed, released?.wasHost ?? false)
-          .catch((err: unknown) =>
-            logger.warn({ err, roomId, userId }, "Failed to restore a seat reclaimed during the vote deadline's release")
-          );
+      if (!away.has(userId) && !game.timedOut.has(userId)) carried.push(userId);
+      else await handSeatToBot(rt, roomId, userId);
+    }
+    if (activeGames.get(roomId) === game && game.gameState.roundOver && !isDealing(game)) {
+      for (const userId of carried) {
+        if (seatOfUser(game.playerMap, userId) === null || game.rematchVotes.has(userId)) continue;
+        castRematchVote(game, userId);
+        game.carriedIn.add(userId);
       }
     }
     await dealIfSeatLeftGateClosed(rt, roomId);
-    logger.info({ roomId, vacated: silent }, "Next-round vote deadline expired");
+    logger.info({ roomId, silent, carried }, "Next-round vote deadline expired");
   } catch (err) {
     logger.error({ err, roomId }, "Vote deadline handler failed");
-    // Every seat left may have voted already, so no vote, leave or other timer is due to deal this table.
-    const game = activeGames.get(roomId);
-    if (!game || !game.gameState.roundOver || isDealing(game) || game.matchOver || rematchRefused(game)) return;
-    armVoteDeadline(rt, roomId);
-    emitVoteState(rt.out.room(roomId), game);
   }
+  // Not dealt: the database failed, or a vote was withdrawn under the deal. Every seat left may have
+  // voted already, so no vote, leave or other timer is due to deal this table.
+  const game = activeGames.get(roomId);
+  if (!game || !game.gameState.roundOver || isDealing(game) || game.matchOver || rematchRefused(game)) return;
+  armVoteDeadline(rt, roomId);
+  emitVoteState(rt.out.room(roomId), game);
 }

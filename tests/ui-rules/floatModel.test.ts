@@ -44,6 +44,13 @@ describe("nextFloat", () => {
     assert.deepEqual(["", "x".repeat(20), "x".repeat(200)].map(refusalMs), [1200, 2400, 4000]);
   });
 
+  test("a note the queue took back is over; any other float stands", () => {
+    const note = { ...raised(null, "note", "+3 pts"), note: { type: "game_info", title: null, hold: 4000 } } as const;
+    assert.deepEqual(nextFloat(note, { ...quiet, note: null }, LABELS), { ...note, live: false, over: true });
+    const pass = raised(null, "pass", "PASSED");
+    assert.equal(nextFloat(pass, { ...quiet, note: null }, LABELS), pass);
+  });
+
   test("an auto-pass notice re-titles only a live pass", () => {
     const toast = raised(null, "toast", "Nope");
     assert.equal(nextFloat(toast, { ...quiet, autoPassed: true }, LABELS), toast);

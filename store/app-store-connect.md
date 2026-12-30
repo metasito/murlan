@@ -39,7 +39,7 @@ The page then shows the **Apple ID** of the app, a number. It goes in `eas.json`
 | Subtitle | `subtitle.txt` of each |
 | Category | Games, then Card and Board. No secondary category |
 | Content rights | "Yes, it contains third-party content, and I have the rights". See § Licences below |
-| Age rating | [`STORE-LISTING.md`](STORE-LISTING.md) §2.2. **Owner decides** "Contests" |
+| Age rating | [`STORE-LISTING.md`](STORE-LISTING.md) §2.2 |
 | Licence agreement | Apple's standard one. The game's own terms sit beside it at the site's `terms/` page |
 | App encryption | Nothing to upload: `app.json` declares `usesNonExemptEncryption: false`, since the app only uses HTTPS |
 | Regulated medical device | No |
@@ -47,10 +47,11 @@ The page then shows the **Apple ID** of the app, a number. It goes in `eas.json`
 ## 4. Pricing and Availability
 
 - **Price:** free.
-- **Countries: owner decides.** Suggested: all but mainland China, which asks a game for an approval number, and
-  Vietnam, which asks for a game licence
+- **Countries:** all but mainland China, which asks a game for an approval number, and Vietnam, which asks
+  for a game licence
   ([Apple's list](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information/)).
-  South Korea asks a classification number of some games: read what the page says when you tick it.
+  South Korea stays in: it asks a classification number of games with gambling, sex, drugs or realistic
+  violence, and this has none.
 - **Tax category:** App Store software, games. It only matters for a paid app.
 - **Pre-order:** no.
 - **iPhone apps on Mac and Vision Pro:** turn both off for 1.0.0. Nobody has tested the game there.

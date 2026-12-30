@@ -86,6 +86,8 @@ function midMatch(): OnlineGameState {
     moveLog: [{ seat: 1, combo: null, handCounts: [13, 13, 13, 13] }],
     replayOpening: { seq: 1, kind: "giveback", seat: 0 },
     turnDeadlineMs: 123,
+    timedOut: new Set(["alice"]),
+    carriedIn: new Set(["carl"]),
     lastRoundOverPayload: {} as RoundOverPayload,
     unlocked: { alice: ["first_win"] },
     matchRatings: { after: 0, deltas: { alice: 12 } },

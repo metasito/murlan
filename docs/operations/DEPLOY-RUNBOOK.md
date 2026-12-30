@@ -487,7 +487,7 @@ logs, or waits on Postgres/Redis: readiness answers from the last bounded backgr
 | `GET /health` | the same as `/health/ready`, with the same body | `.github/workflows/health.yml`, CI's boot step and § Before a destructive schema change, until the host probe is switched |
 | `GET /metrics` | the request carries `Authorization: Bearer $METRICS_TOKEN`; 401 with no body otherwise | a Prometheus scraper |
 
-Ready body: `{status, db, redis, probedMsAgo, uptime}`, plus `reason` on a 503. `db` and
+Ready body: `{status, db, redis}`, plus `reason` on a 503. `db` and
 `redis` are `connected`/`down` as of the last probe and **never change the status code**:
 both are fleet-shared, so failing on them empties rotation at once.
 

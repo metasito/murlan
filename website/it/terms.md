@@ -1,12 +1,10 @@
-<!-- translates legal/TERMS.md at 558049c77454 -->
+<!-- translates legal/TERMS.md at 9d435e13dba6 -->
 
 # Murlan — Condizioni d'uso
 
-*Ultimo aggiornamento: 2026-12-28*
+*Ultimo aggiornamento: 2026-12-30*
 
-> **Bozza per la revisione legale del titolare.** Nulla di quanto segue è stato verificato da un avvocato.
-
-Queste condizioni valgono quando usi Murlan, cioè l'app e il servizio online che la sostiene. Creando un account o giocando online le accetti. Come trattiamo i tuoi dati è spiegato a parte, nell'informativa sulla privacy a `/privacy` sullo stesso sito di questa pagina.
+Queste condizioni valgono quando usi Murlan Royale ("Murlan"), cioè l'app e il servizio online che la sostiene. Creando un account o giocando online le accetti. Come trattiamo i tuoi dati è spiegato a parte, nell'informativa sulla privacy a `/privacy` sullo stesso sito di questa pagina.
 
 ## Il gioco
 
@@ -31,11 +29,13 @@ Quando giochi online, non:
 
 ## Tolleranza zero per contenuti inaccettabili e utenti molesti
 
-In Murlan non c'è posto per contenuti inaccettabili o comportamenti molesti: niente nomi utente o parole che incitano all'odio, sessuali, minacciosi o vessatori, e nessuna molestia verso altri giocatori. I nomi utente passano da un filtro quando vengono scelti. Se un altro giocatore ti dà fastidio, usa **Blocca** perché non possa trovarti, mandarti richieste di amicizia o finire al tavolo con te nel gioco rapido, e **Segnala** per farcelo sapere; entrambi sono sotto "…" accanto al giocatore nella schermata Amici. Ogni segnalazione viene esaminata, e un account che viola queste condizioni può essere rinominato, sospeso o rimosso senza preavviso.
+In Murlan non c'è posto per contenuti inaccettabili o comportamenti molesti: niente nomi utente o parole che incitano all'odio, sessuali, minacciosi o vessatori, e nessuna molestia verso altri giocatori. I nomi utente passano da un filtro quando vengono scelti. Se un altro giocatore ti dà fastidio, usa **Blocca** perché non possa trovarti, mandarti richieste di amicizia o finire al tavolo con te nel gioco rapido, e **Segnala** per farcelo sapere; entrambi sono sotto "…" accanto al giocatore, nella schermata Amici e, durante una partita, nelle impostazioni del tavolo. Il filtro dei nomi utente è automatico. Le segnalazioni le legge una persona, ed è una persona a decidere che cosa succede a un account che viola queste condizioni: può essere rinominato, sospeso o rimosso, subito quando serve a proteggere gli altri giocatori.
 
 ## Che cosa possiamo fare
 
-Possiamo rinominare un account il cui nome utente viola queste condizioni, chiudere una partita online di cui si abusa e sospendere o eliminare un account che bara, abusa del servizio o molesta altri. Possiamo cambiare o interrompere qualsiasi parte del servizio e aggiornare queste condizioni; la data in alto dice quando sono cambiate l'ultima volta, e continuare a giocare online dopo una modifica significa accettarla.
+Possiamo rinominare un account il cui nome utente viola queste condizioni, chiudere una partita online di cui si abusa e sospendere o eliminare un account che bara, abusa del servizio o molesta altri. Se lo chiedi ti diciamo perché, e riesaminiamo la decisione: vedi "Smettere di usarlo".
+
+Possiamo cambiare o interrompere il servizio, o cambiare queste condizioni, per migliorare il gioco, mantenerlo sicuro o rispettare la legge. Se una modifica è importante per te, o se il gioco online sta per finire, lo comunichiamo nell'app o sul nostro sito almeno 30 giorni prima, a meno che la legge o un problema di sicurezza non lascino il tempo. Se non sei d'accordo, puoi eliminare il tuo account in qualsiasi momento. La data in alto dice quando le condizioni sono cambiate l'ultima volta.
 
 ## Nessuna garanzia
 
@@ -53,19 +53,19 @@ L'app e il servizio sono costruiti con software e font open source. I loro nomi 
 
 ## Chi può giocare
 
-Chiunque può giocare senza account: il gioco è adatto a tutte le età. Per creare un account devi avere almeno 13 anni, o di più dove la legge del tuo Paese lo richiede. Un minore di età inferiore può usare un account solo con il permesso di un genitore o tutore e sotto la sua supervisione.
+Chiunque può giocare senza account: il gioco è adatto a tutte le età. Per avere un account devi avere almeno 13 anni, o di più dove la legge del tuo Paese lo richiede. Un genitore o tutore può far giocare un bambino più piccolo con il proprio account e sul proprio dispositivo: lo segue mentre gioca ed è responsabile dell'account.
 
 ## Proprietà e licenza d'uso
 
-Murlan Royale, compresi nome, grafica, musica e codice, appartiene al suo sviluppatore, tranne le parti di terzi elencate sopra. Puoi installarlo e usarlo sui tuoi dispositivi per il tuo divertimento, senza scopi commerciali. Non è consentito copiarlo, venderlo o modificarlo, salvo dove la legge o una licenza di terzi dica altrimenti.
+Murlan Royale, compresi nome, grafica, musica e codice, appartiene al suo sviluppatore, tranne le parti di terzi elencate sopra. Ti concediamo un permesso limitato e non trasferibile di installarlo e usarlo, per il tuo divertimento e senza scopi commerciali, sui dispositivi che possiedi o controlli e come consente la condivisione familiare dello store. Non è consentito copiarlo, venderlo o modificarlo, salvo dove la legge o una licenza di terzi dica altrimenti.
 
 ## Smettere di usarlo
 
-Puoi smettere in qualsiasi momento ed eliminare il tuo account. Se sospendiamo o eliminiamo un account, puoi chiederci perché, e chiederci di riesaminare la decisione, all'indirizzo di contatto.
+Puoi smettere in qualsiasi momento ed eliminare il tuo account. Se rinominiamo, sospendiamo o eliminiamo il tuo account, scrivi all'indirizzo di contatto: ti diciamo che cosa abbiamo fatto e perché, e una persona riesamina la decisione, gratis. Conservi il diritto di rivolgerti a un tribunale.
 
 ## App dall'App Store e da Google Play
 
-Queste condizioni sono tra te e lo sviluppatore di Murlan Royale, non con Apple o Google. Nessuna delle due risponde dell'app, della sua assistenza o di eventuali reclami che la riguardano, compresi quelli per responsabilità del prodotto, conformità alla legge o proprietà intellettuale. L'uso di un'app scaricata segue anche le condizioni dello store. Per l'app per iPhone, Apple e le sue società controllate possono far valere queste condizioni nei tuoi confronti come terzi beneficiari e, se l'app non rispetta una garanzia applicabile, puoi segnalarlo ad Apple, che può rimborsare l'eventuale prezzo pagato; Apple non ha altri obblighi di garanzia. Confermi di non trovarti in un Paese soggetto a embargo degli Stati Uniti e di non essere in un elenco statunitense di soggetti sottoposti a restrizioni.
+Queste condizioni sono tra te e lo sviluppatore di Murlan Royale, non con Apple o Google. Nessuna delle due risponde dell'app, della sua assistenza o di eventuali reclami che la riguardano, compresi quelli per responsabilità del prodotto, conformità alla legge, tutela dei consumatori, privacy o proprietà intellettuale: ne risponde lo sviluppatore. L'uso di un'app scaricata segue anche le condizioni dello store e le altre che ti riguardano, come quelle del tuo piano dati. Per l'app per iPhone, Apple e le sue società controllate possono far valere queste condizioni nei tuoi confronti come terzi beneficiari e, se l'app non rispetta una garanzia applicabile, puoi segnalarlo ad Apple, che può rimborsare l'eventuale prezzo pagato; Apple non ha altri obblighi di garanzia. Confermi di non trovarti in un Paese soggetto a embargo degli Stati Uniti e di non essere in un elenco statunitense di soggetti sottoposti a restrizioni.
 
 ## Contatti
 

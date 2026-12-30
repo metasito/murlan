@@ -1,7 +1,6 @@
 import type express from "express";
 import type { Request, Response } from "express";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { performance } from "node:perf_hooks";
 import { register } from "@prometheus-io/client";
 import { pingDatabase } from "../store/db.ts";
 import { openRedis, type RedisClient } from "../store/redis.ts";
@@ -55,7 +54,7 @@ let refresher: ReturnType<typeof setInterval> | null = null;
 let storePoller: ReturnType<typeof setInterval> | null = null;
 /** Cleared at every connect, so a failover to a store set up otherwise is named too. */
 let storeChecked = false;
-const links: { db: Link; redis: Link; at: number | null } = { db: "down", redis: "down", at: null };
+const links: { db: Link; redis: Link } = { db: "down", redis: "down" };
 
 /** One probe in flight per dependency, however often it is asked: a hung one never queues another behind it. */
 function singleFlight(ping: () => Promise<unknown>): () => Promise<Link> {
@@ -94,7 +93,7 @@ async function refreshLinks(): Promise<void> {
   refreshing = true;
   try {
     const [db, redisLink] = await Promise.all([link(probeDatabase), link(probeRedis)]);
-    Object.assign(links, { db, redis: redisLink, at: performance.now() });
+    Object.assign(links, { db, redis: redisLink });
   } finally {
     refreshing = false;
   }
@@ -120,8 +119,6 @@ function ready(_req: Request, res: Response): void {
     ...(reason ? { reason } : {}),
     db: links.db,
     redis: links.redis,
-    probedMsAgo: links.at === null ? null : Math.round(performance.now() - links.at),
-    uptime: Math.floor(process.uptime()),
   });
 }
 

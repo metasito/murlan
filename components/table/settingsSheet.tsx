@@ -1,5 +1,5 @@
-// The rail's settings sheet — focus mode, the mid-round subset of sound,
-// music and vibration, the left-handed swap, and the exit flow. Anchored
+// The rail's settings sheet — focus mode, the language, the mid-round subset
+// of sound, music and vibration, the left-handed swap, and the exit flow. Anchored
 // beside the rail rather than as a React Native Modal: the rail's own menu
 // knob has to stay tappable to close it, and a full-screen modal would take
 // the tap away from it along with everything else.
@@ -16,8 +16,9 @@ import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import { TableText } from "./TableText";
 import { Gradient } from "@/components/parts/Gradient";
 import { Colors, Enamel, Font, FontSize, IconSize, Layer, Radius, Scrim, Spacing, Surface, withAlpha } from "@/lib/theme";
+import { LanguageTrack } from "@/components/LanguageTrack";
 import { SheetIn } from "@/components/sheetMotion";
-import { Named, SwitchKey, Volume } from "@/components/SettingsParts";
+import { Named, SwitchKey, TRACK_H, Volume } from "@/components/SettingsParts";
 import { SettingsColumns, useSound } from "@/components/SettingsRows";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { TurnClockTrack } from "@/components/TurnClockRow";
@@ -156,6 +157,7 @@ export function GameSettingsSheet({
         <Volume icon={sounds.value === 0 ? "volume-mute-outline" : "volume-high-outline"} {...sounds} k={scale} />
         <Volume icon="musical-notes-outline" {...music} k={scale} />
         {vibration && <SheetSwitch icon="phone-portrait-outline" {...vibration} scale={scale} />}
+        <LanguageTrack k={scale} height={Math.max(TRACK_H * scale, target)} ask={false} />
       </>
       <>
         {clock && (

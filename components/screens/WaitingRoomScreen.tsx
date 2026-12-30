@@ -23,7 +23,6 @@ import { RoomStage, type StageAction } from "@/components/rooms/RoomStage";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { useAuth } from "@/context/AuthContext";
 import { useNotification } from "@/context/NotificationContext";
-import { usePresence } from "@/context/SocketContext";
 import { useOnlineConnection, useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
 import { guardsRoomBack } from "@/context/onlineRouting";
 import { useSeatBackGuard } from "@/context/useSeatBackGuard";
@@ -40,7 +39,6 @@ import { goHome } from "@/lib/goHome";
 import { useTranslation } from "@/lib/i18n";
 import { MATCH_LENGTH_START, matchLengthOptions } from "@/lib/matchLengthLabel";
 import { modeLabel } from "@/lib/modeLabel";
-import { queryKey, useApi } from "@/lib/queries";
 import { getApiUrl } from "@/lib/query-client";
 import { useInFront } from "@/lib/useInFront";
 import { Enamel, Font, Highlight, IconSize, Menu, Motion, Spacing, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
@@ -118,8 +116,6 @@ function CodeKey({ code, copied, k, box, onPress }: { code: string; copied: bool
 export function WaitingRoomScreen() {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const { onlineIds } = usePresence();
-  const friends = useApi(queryKey("friends")).data;
   const { room, hasGame, isSpectator, leaveRoom, startGame, setRoomVisibility } = useOnlineRoom();
   const { connected, rejoinFailed, clearError } = useOnlineConnection();
   const link = useLinkWords();
@@ -179,7 +175,7 @@ export function WaitingRoomScreen() {
   const showInvitePanel = room.status === "waiting" && hasEmptySeats && !!user;
   // Bots fill every empty seat, so a single host is enough to start —
   // otherwise at least 2 seated humans are required.
-  const notEnoughPlayers = !fillWithBots && room.players.length < 2;
+  const notEnoughPlayers = !fillWithBots && room.players.filter((p) => !p.away).length < 2;
   const seatsAtStart = fillWithBots ? maxSeats : room.players.length;
   const unrecorded = fillWithBots && !isContestedTable(room.players.length, maxSeats - room.players.length);
   const teamsNeedFour = !modeFits(room.gameMode, seatsAtStart);
@@ -312,8 +308,6 @@ export function WaitingRoomScreen() {
             onInvite={showInvitePanel ? () => setInviting(true) : undefined}
             seeking={(dealsItself || (searching && !fillWithBots)) && hasEmptySeats && !underway}
             linked={!dealsItself}
-            onlineIds={onlineIds}
-            friendIds={new Set(friends?.map(({ id }) => id))}
           />
           <Leaves>
           {isHost && setting && !dealsItself ? (

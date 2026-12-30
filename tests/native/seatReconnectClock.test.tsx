@@ -86,7 +86,7 @@ describe("a seat's time to come back in (#850 clause 1)", () => {
 describe('a vacated seat (#850 clause 2)', () => {
   it('is named through t(), never server-written text', async () => {
     const r = await render(seat({ vacated: true }));
-    expect(screen.getByTestId('seat-vacated-chip').props.accessibilityLabel).toBe(t('game.seatLeft', { username: 'Besi' }));
+    expect(screen.getByTestId('seat-vacated-chip').props.accessibilityLabel).toBe(t('server.PLAYER_LEFT_BOT_TAKEOVER', { username: 'Besi' }));
     await r.unmount();
   });
 

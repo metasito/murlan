@@ -186,6 +186,15 @@ function handleAutoPass(
   return auto.move.kind === "play" || auto.move.kind === "pass" ? "move" : "exchange";
 }
 
+/** A seat dealt in by the vote deadline whose first clock ran out: its player is not there after all. */
+function endTrial(rt: TableRuntime, roomId: string, userId: string): void {
+  void track(
+    handSeatToBot(rt, roomId, userId, { playOn: true }).catch((err: unknown) =>
+      logger.error({ err, roomId, userId }, "Handing over a seat dealt in by the vote deadline failed")
+    )
+  );
+}
+
 function startAfkTimer(
   rt: TableRuntime,
   roomId: string,
@@ -195,13 +204,20 @@ function startAfkTimer(
 ) {
   arm("afk", seatKey(roomId, userId), timeoutMs, () => {
     safeTimer(rt, "afkAutoPass", roomId, () => {
+      const game = activeGames.get(roomId);
+      if (game?.carriedIn.has(userId) && seatOfUser(game.playerMap, userId) !== null) return endTrial(rt, roomId, userId);
+      const timedOut = game?.timedOut;
       const acted = handleAutoPass(rt, roomId, userId);
       // Only announce when something actually happened, not on an early
       // return that did nothing.
       if (acted) {
         afkMoves.inc({ move: acted });
         const exchanged = acted === "exchange";
-        rt.out.room(roomId).emit("game:notification", {
+        // The room hears it once a run, and never of a seat it already sees offline; the player's own
+        // table hears each, which is what tells it that its turn was taken.
+        const news = !timedOut?.has(userId) && !pending("disconnect", seatKey(roomId, userId));
+        timedOut?.add(userId);
+        (news ? rt.out.room(roomId) : rt.out.user(userId)).emit("game:notification", {
           type: "afk",
           ...payload(exchanged ? "PLAYER_AFK_AUTO_EXCHANGE" : "PLAYER_AFK_AUTO_PASS", { username }),
         });
@@ -219,9 +235,16 @@ function startAfkTimer(
  * be removed from `playerMap` *and* marked bot-controlled together, or the table
  * deadlocks as soon as the turn comes round to it.
  */
-export async function vacateSeat(rt: TableRuntime, roomId: string, userId: string) {
+export async function vacateSeat(
+  rt: TableRuntime,
+  roomId: string,
+  userId: string,
+  /** Whether one player left goes on against the bots mid-round, as between rounds, or the match is over. */
+  { playOn = false }: { playOn?: boolean } = {}
+) {
   const game = activeGames.get(roomId);
   if (!game) return;
+  game.carriedIn.delete(userId);
 
   withdrawRematchVote(game, userId);
   const seat = seatOfUser(game.playerMap, userId);
@@ -252,7 +275,7 @@ export async function vacateSeat(rt: TableRuntime, roomId: string, userId: strin
     return;
   }
 
-  if (remaining <= 1) {
+  if (remaining === 0 || (remaining === 1 && !playOn)) {
     // Genuinely unplayable: no live player left to continue against.
     rt.out.room(roomId).emit("game:player_left", { userId, username, seatIndex: seat });
     rt.out.room(roomId).emit("game:notification", {
@@ -297,6 +320,28 @@ export async function vacateSeat(rt: TableRuntime, roomId: string, userId: strin
 
   armTurn(rt, roomId, false);
   void track(publishState(rt, game));
+}
+
+/** Takes a seat from a player who may still be connected, and its row with it. */
+export async function handSeatToBot(
+  rt: TableRuntime,
+  roomId: string,
+  userId: string,
+  options?: { playOn?: boolean }
+): Promise<void> {
+  const game = activeGames.get(roomId);
+  if (!game) return;
+  await vacateSeat(rt, roomId, userId, options);
+  const released = await rt.store.rooms.releaseSeat(roomId, userId).catch((err) => {
+    logger.warn({ err, roomId, userId }, "Failed to delete the room_players row of a seat handed to a bot — it stays counted as taken");
+    return null;
+  });
+  // A rejoin inside the release reclaims the seat and upserts before the delete commits.
+  const reclaimed = seatOfUser(game.playerMap, userId);
+  if (reclaimed === null) return;
+  await rt.store.rooms
+    .restoreSeat(roomId, userId, reclaimed, released?.wasHost ?? false)
+    .catch((err: unknown) => logger.warn({ err, roomId, userId }, "Failed to restore a seat reclaimed during its release"));
 }
 
 function announceBotTakeover(rt: TableRuntime, roomId: string, userId: string, username: string, seat: number) {

@@ -127,6 +127,16 @@ export interface OnlineGameState {
    */
   turnDeadlineMs?: number;
   /**
+   * userIds whose last turn ran out: the room is told of the first in a run, not of each. Memory
+   * only, since a table that changes instances at worst says it once more.
+   */
+  timedOut: Set<string>;
+  /**
+   * userIds the vote deadline dealt in unasked, until they act: one whose clock runs out first goes to
+   * a bot. Memory only, so a restart forgives one missed turn.
+   */
+  carriedIn: Set<string>;
+  /**
    * The seat the next round deals from. The two extra cards of a 54-card deal
    * land on it and its neighbour, so it advances every round — seat 0 is always
    * the host, and a fixed origin would favour the host's half all match.

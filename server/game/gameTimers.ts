@@ -126,6 +126,11 @@ export const disconnectGraceMs = () => timeoutFromEnv("MURLAN_DISCONNECT_GRACE_M
  */
 export const lobbyGraceMs = () => timeoutFromEnv("MURLAN_LOBBY_GRACE_MS", 20_000);
 /**
+ * A room a player opened: its people know each other, and its host leaves the app to send the code.
+ * A phone closes the connection while they do. A quick match keeps the short grace: strangers are waiting to fill it.
+ */
+export const openedRoomGraceMs = () => timeoutFromEnv("MURLAN_LOBBY_GRACE_MS", 120_000);
+/**
  * How long a seat invited into a room is held before a stranger may take it.
  *
  * Not derived from any of the graces above: every one of those guards a seat

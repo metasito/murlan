@@ -77,6 +77,7 @@ function OnlineGameScreen() {
     sendPhrase,
     disconnectedSeats,
     autoPassed,
+    trickId,
     leftTable,
     reclaimSeat,
   } = useOnlineTable();
@@ -309,6 +310,7 @@ function OnlineGameScreen() {
       catchUp={catchUp}
       connection={linkNote(pill, reconnectNotice?.payload ?? null, { t, translateServerPayload, retry: retryConnection })}
       autoPassed={autoPassed}
+      trickId={trickId}
       endMatchVote={
         anyVacatedSeat && !gameState.roundOver
           ? {

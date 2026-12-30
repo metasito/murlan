@@ -9,7 +9,7 @@ import { getAnimatedStyle } from './harness/animatedStyle';
 import { touch } from './harness/touch';
 import { GameTable } from '@/components/GameTable';
 import { setMotionPreference } from '@/lib/accessibility';
-import { SettingsProvider } from '@/context/SettingsContext';
+import { TableProviders } from './harness/tableProviders';
 import { podiumGone, PODIUM_FROM } from '@/components/table/roundPodiumModel';
 import { roundEndingOnsets } from '@/lib/timeline/roundEnding';
 import type { GameState, Player } from '@/lib/game/gameEngine';
@@ -141,7 +141,7 @@ describe('the round result, held offline', () => {
   });
 
   it('reads each player out with their place, what the round gave and the total, in place of their seat, and nobody behind the settings', async () => {
-    const view = await render(<SettingsProvider>{table(jest.fn(), LAST)}</SettingsProvider>);
+    const view = await render(<TableProviders>{table(jest.fn(), LAST)}</TableProviders>);
     await advance(16);
     await advance(close);
     const read = () => screen.queryAllByLabelText(/^P1\. Finished 1st\. 2 points this round, 4 in all$/);
@@ -224,7 +224,7 @@ describe('the round result, held offline', () => {
 
   it('a touch a control takes is not a continue: the menu knob, the score pill, the open settings', async () => {
     const onContinue = jest.fn();
-    const view = await render(<SettingsProvider>{table(onContinue)}</SettingsProvider>);
+    const view = await render(<TableProviders>{table(onContinue)}</TableProviders>);
     await advance(close);
     await touch(screen.getByTestId('score-pill', HIDDEN));
     const knob = screen.getByRole('button', { name: 'Settings', ...HIDDEN });

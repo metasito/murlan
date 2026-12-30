@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from '@jest/globals';
+import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import React from 'react';
 import { act } from '@testing-library/react-native';
 import { bannerLog } from './harness/bannerLog';
@@ -8,6 +8,8 @@ import { nextSeq } from './harness/wire';
 import { t } from '@/lib/i18n';
 import type { GameState } from '@/lib/game/gameEngine';
 import type { WireGameState } from '@/shared/protocol';
+import { useStandingPass } from '@/components/table/useStandingPass';
+import { NO_SELECTION } from '@/components/table/selection';
 import { useOnlineTable } from '@/context/onlineGameHooks';
 import { aThreePlayed } from '../support/game';
 
@@ -107,5 +109,67 @@ describe('the server auto-passing', () => {
     expect(await said({ seq: 3, kind: 'play', seat: 0 })).toEqual([[t('game.autoPassTitle'), t('server.PLAYER_AFK_AUTO_PASS', { username: 'Besi' })]]);
     expect(await said({ seq: 4, kind: 'giveback', seat: 1 }, 'PLAYER_AFK_AUTO_EXCHANGE')).toEqual([[t('exchange.chipTitle'), t('server.PLAYER_AFK_AUTO_EXCHANGE', { username: 'Besi' })]]);
     await view.unmount();
+  });
+});
+
+describe('a pass that stands until the trick ends, over states that come together', () => {
+  afterEach(() => void jest.useRealTimers());
+
+  const HAND = [{ id: '4_spades', rank: '4' as const, suit: 'spades' as const, isJoker: false }];
+  const JOKER = { type: 'single' as const, cards: [{ id: 'joker_bw', suit: null, rank: 'joker_bw' as const, isJoker: true }], strength: 15 };
+  const NINE = { type: 'single' as const, cards: [{ id: '9_clubs', rank: '9' as const, suit: 'clubs' as const, isJoker: false }], strength: 9 };
+  const PLAYERS = ['Ana', 'Besi', 'Cimi', 'Drin'].map((name, i) => ({ id: `player_${i}`, name, hand: i === 0 ? HAND : [], type: 'human' as const, handCount: 5, vacated: false }));
+  const played = (seq: number, seat: number, currentTurnIndex: number, over: Partial<WireGameState> = {}): WireGameState =>
+    ({ ...DEALT, players: PLAYERS, lastPlayedCombination: NINE, lastPlayedBy: seat, currentTurnIndex, lastMove: { seq, kind: 'play', seat }, ...over }) as WireGameState;
+  const passed = (seq: number, seat: number, currentTurnIndex: number, over: Partial<WireGameState> = {}) =>
+    played(seq, 1, currentTurnIndex, { lastMove: { seq, kind: 'pass', seat, closedTrick: false }, ...over });
+  const store = { get: () => NO_SELECTION, set: () => {}, subscribe: () => () => {} };
+
+  const armedAt = async () => {
+    jest.useFakeTimers();
+    const onPass = jest.fn<() => void>();
+    const view = await renderAppHook(
+      () => {
+        const { gameState, trickId } = useOnlineTable();
+        const pass = useStandingPass({ table: gameState ?? DEALT, trickId, seat: 0, held: false, selection: store as never, onPass });
+        return { ...pass, seq: gameState?.lastMove.seq };
+      },
+      { user: { id: 'u1', username: 'Ana' }, online: true, connected: true }
+    );
+    const deliver = async (...states: WireGameState[]) => {
+      const socket = view.socket();
+      await act(async () => {
+        for (const state of states) void socket.deliver('game:state', { ...state, seq: nextSeq() }, () => {});
+      });
+    };
+    await deliver(played(5, 1, 2));
+    await act(async () => void view.result.current.press());
+    expect(view.result.current.armed).toBe(true);
+    return { view, deliver, onPass };
+  };
+
+  it.each([
+    ['two passes', [passed(6, 2, 3), passed(7, 3, 0)]],
+    ['a lone joker and the pass after it', [played(6, 2, 3, { lastPlayedCombination: JOKER as never }), passed(7, 3, 0, { lastPlayedCombination: JOKER as never, lastPlayedBy: 2 })]],
+  ])('stands through %s in one burst, and passes the turn they bring', async (_, states) => {
+    const { view, deliver, onPass } = await armedAt();
+    await deliver(...states);
+    expect(view.result.current).toMatchObject({ armed: true, seq: 7 });
+    await act(async () => jest.advanceTimersByTime(5_000));
+    expect(onPass).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  });
+
+  it('ends where a state never came, and where the burst closed the trick and opened another', async () => {
+    const missed = await armedAt();
+    await missed.deliver(passed(7, 3, 0));
+    expect(missed.view.result.current.armed).toBe(false);
+    await missed.view.unmount();
+
+    const closed = await armedAt();
+    await closed.deliver(passed(6, 0, 1, { lastPlayedCombination: null, lastPlayedBy: -1 }), played(7, 1, 0));
+    expect(closed.view.result.current.armed).toBe(false);
+    expect(closed.onPass).not.toHaveBeenCalled();
+    await closed.view.unmount();
   });
 });

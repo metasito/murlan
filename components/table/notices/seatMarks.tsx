@@ -34,7 +34,7 @@ export function SeatAwaySpoken({ username, returning }: { username: string; retu
     <View
       testID={returning ? "seat-reconnect-chip" : "seat-vacated-chip"}
       pointerEvents="none"
-      {...a11yGroup(returning ? t("gameTable.seatReconnecting", { username }) : t("game.seatLeft", { username }))}
+      {...a11yGroup(returning ? t("gameTable.seatReconnecting", { username }) : t("server.PLAYER_LEFT_BOT_TAKEOVER", { username }))}
       style={StyleSheet.absoluteFill}
     />
   );

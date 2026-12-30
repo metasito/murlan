@@ -94,8 +94,8 @@ table counts the votes its row holds and deals at once on a closed gate, but the
 reaches the row only with the deal's own write, after every viewer is served
 (`tests/server/publishOrder.test.ts`); any write of the tally ahead of the deal lands before those
 serves, awaited or not. An owner dying between that vote and the deal's write — a room read and a
-row write, tens of milliseconds — leaves a row without it. Between rounds the restored deadline
-then vacates that voter unless they vote again; after a match there is no deadline, and the vote
+row write, tens of milliseconds — leaves a row without it. Between rounds that voter
+waits out the restored deadline unless they vote again; after a match there is no deadline, and the vote
 simply has to be cast again. That window is accepted.
 
 **Shutdown hands each table off (`server/game/tableHandOff.ts`, ADR-0014 decision 11):** before a
@@ -199,6 +199,9 @@ settles it in its own transaction, under the account's row lock (`lockForOnlySea
 - A seat left in a running match is taken back by joining its room again, by code, link or invite:
   `room:join` of a room already dealt asks the table as `game:rejoin` does (`takeSeatBack`,
   `server/socket/seating.ts`), and an account that left no seat there is told the match has started.
+- Every connecting device is told of the seat its account holds, if any (`seat:held`, from `heldSeat`,
+  `server/store/roomStore.ts`): it keeps the handle, so home offers the way back to a table another
+  device took. Presence says who in a waiting room is offline (`away` on `room:state`'s players).
 - A client at a table or in a waiting room asks its player before it sends any of these
   (`takeTable`, `context/OnlineGameContext.tsx`), whatever opened the other room, and sends nothing
   on a no. A yes leaves a running match first; a waiting room is left to the server's own rule
@@ -212,7 +215,9 @@ settles it in its own transaction, under the account's row lock (`lockForOnlySea
 **AFK (distinct from disconnect):** a connected-but-idle player gets a 30s-default
 (`afkTimeoutMs()`) auto-pass/auto-play timer, re-armed on every turn transition: every move,
 human or automated, lands through `tableMoves.ts` `commitMove`, which ends in `armTurn`, so it
-can't be armed once and then silently stop covering later turns.
+can't be armed once and then silently stop covering later turns. The player is told of each of
+their turns that ran out; the room hears of the first in a run only, and of none while the seat is
+shown offline.
 
 **A card crosses as its id.** `packCards` (`shared/packedCards.ts`) packs a `game:state` as it is
 rendered for its viewer, so the instance inbox carries the packed form too, and `gameStateSchema`

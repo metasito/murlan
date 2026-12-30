@@ -20,6 +20,7 @@ jest.mock('expo-router', () => ({
 
 import HomeScreen from '@/app/index';
 import { t } from '@/lib/i18n';
+import { keepHeldSeat } from '@/lib/tableHandles';
 import { ACTIVE_ROOM_KEY } from '@/lib/storageKeys';
 import { setMotion } from './harness/env';
 import { aThreePlayed, state } from '../support/game';
@@ -59,6 +60,13 @@ describe('the home screen and a table still holding a seat', () => {
       screen.getByText(t('home.resumeGame'), { includeHiddenElements: true })
     ).toBeTruthy();
 
+    await view.unmount();
+  });
+
+  it('offers the way back to a table taken on another device, once the server tells of it', async () => {
+    const view = await mount();
+    await act(async () => keepHeldSeat({ roomId: 'room-42', code: 'ABCDEF', live: true }));
+    expect(await screen.findByText(t('home.returnToTable'), { includeHiddenElements: true })).toBeTruthy();
     await view.unmount();
   });
 

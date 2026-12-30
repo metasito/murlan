@@ -1,8 +1,8 @@
 // What keeps the offline table moving with nobody else at it: the bot turn loop, the next deal once a
 // round has landed, the response deadline, and the bot's side of the exchange. The screen maps it onto
 // <GameTable>; the moves themselves are the provider's commands, and a bot's is chosen in lib/game/autoMove.ts.
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Platform } from "react-native";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { AppState, Platform } from "react-native";
 import { useLocalExchange, useLocalMatch, useLocalTable } from "@/context/gameHooks";
 import type { TableHand } from "@/components/GameTable";
 import { useCountdown, type CountdownClock } from "@/components/table/countdown";
@@ -17,6 +17,13 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTableChoices } from "@/context/SettingsContext";
 
 const EXCHANGE_HOLD = exchangeHold(Platform.OS);
+
+const onAppState = (changed: () => void) => {
+  const sub = AppState.addEventListener("change", changed);
+  return () => sub.remove();
+};
+/** Out of the player's sight. iOS's `inactive` is a call, the app switcher or a pulled-down panel over the table; at launch the state may be unknown, which holds nothing. */
+const outOfSight = () => AppState.currentState === "background" || AppState.currentState === "inactive";
 
 /** The device changing hands in pass and play: `to` must take it before their cards are shown. */
 export interface HandOff {
@@ -45,7 +52,7 @@ export interface OfflineDriver {
   roundResult: { onContinue: () => void; clock?: CountdownClock } | undefined;
   /** Absent while the player has the offline clock off. */
   turnTimer: { seconds: number; table: "offline"; onExpire: () => void; held: boolean } | undefined;
-  /** Whether the seat on move is held: by the menu, its question, or the device going from hand to hand. */
+  /** Whether the seat on move is held: by the menu, its question, the app being away, or the device going from hand to hand. */
   held: boolean;
   exchangeHold: ExchangeHold | undefined;
 }
@@ -78,7 +85,7 @@ export function gatesPast(gates: readonly Gate[], seen: GatesSeen): boolean {
   return gates.every((gate) => PAST[gate](seen));
 }
 
-/** Null-safe, so the screen calls it before its `if (!gameState)`. `asking`: a question the menu put, such as "Quit?", is still open, and holds the seat as the menu does. */
+/** Null-safe, so the screen calls it before its `if (!gameState)`. `asking`: a question the menu put, such as "Quit?", is still open, and holds the seat as the menu does; so does an app the player has left. */
 export function useOfflineDriver(asking = false): OfflineDriver {
   const { gameState, passTurn, runBotTurn } = useLocalTable();
   const { exchangeAnnouncing } = useLocalExchange();
@@ -102,7 +109,8 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   }, [passTurn, runBotTurn]);
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const asked = menuOpen || asking;
+  const away = useSyncExternalStore(onAppState, outOfSight, () => false);
+  const asked = menuOpen || asking || away;
   const [nextDeal, setNextDeal] = useState<{ landsAt: number; seconds: number } | null>(null);
   const reduceMotion = usePrefersReducedMotion();
   const dealAfter = roundResultDealMs(reduceMotion);

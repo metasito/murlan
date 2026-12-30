@@ -368,6 +368,23 @@ describe("no empty translations", () => {
   }
 });
 
+describe("a table key is spoken with the word it shows (WCAG 2.5.3)", () => {
+  const SPOKEN = {
+    "exchange.confirm": ["exchange.confirmA11yReady", "exchange.confirmA11yWaiting", "tutorial.giveback"],
+    "gameTable.playLabel": ["tutorial.playCombination", "tutorial.beat.exchange.cta"],
+    "gameTable.passLabel": ["gameTable.passA11yLabel", "tutorial.pass"],
+    "tutorial.skip": ["tutorial.skipA11yLabel"],
+  } as const;
+  for (const name of LOCALE_NAMES) {
+    test(name, () => {
+      const words = (key: keyof typeof en) => LOCALES[name][key].toLowerCase().split(/[^\p{L}]+/u);
+      for (const [shown, spoken] of Object.entries(SPOKEN) as [keyof typeof SPOKEN, readonly (keyof typeof en)[]][]) {
+        for (const key of spoken) assert.ok(words(key).includes(LOCALES[name][shown].toLowerCase()), `${key}: "${LOCALES[name][key]}" lacks "${LOCALES[name][shown]}"`);
+      }
+    });
+  }
+});
+
 // #806: the two-player deal moved from 21 each to 14 each (docs/product/GAME-RULES.md § Decisions,
 // 2026-08-31), and the in-app FAQ — "rules.faq.a15", read by a real player,
 // in all three locales — still said "21 cards each — 12 stay face down" long

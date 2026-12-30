@@ -25,11 +25,15 @@ const NON_API = new Set([
   "GET *path",
   "GET /",
   "GET /index.html",
+  // The same page, with an invite's own link preview.
+  "GET /join/:code",
 ]);
 
 /** Every `app.use` middleware createApp mounts, by function name; each passes a request on or answers only its own concern. */
 const PASS_THROUGH = new Set([
   "securityHeaders",
+  // Adds X-Robots-Tag and passes everything on.
+  "keepOutOfSearch",
   // pino-http's request logger.
   "result",
   "corsHeaders",

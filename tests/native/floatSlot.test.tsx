@@ -306,6 +306,7 @@ describe("a notification's note", () => {
     const r = await hook(false, take);
     expect(r.result.current.float).toMatchObject({ kind: 'note', live: true, note: { title: AWAY.title } });
     await advance(2 * life(AWAY));
+    expect(r.result.current.float).toMatchObject({ live: false });
     expect(take).not.toHaveBeenCalled();
     await act(async () => r.result.current.noteGone());
     expect(take).toHaveBeenCalledWith(AWAY);

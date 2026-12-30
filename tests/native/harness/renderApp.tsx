@@ -7,6 +7,7 @@ import { AppProviders } from '@/context/AppProviders';
 import { useAuth, type AuthUser } from '@/context/AuthContext';
 import { useGameSession, useGameTable, type LocalSession } from '@/context/GameContext';
 import { OnlineGameProvider } from '@/context/OnlineGameContext';
+import { useSessionReplaced } from '@/context/SocketContext';
 import { useOnlineRouting } from '@/context/useOnlineRouting';
 import type { GameState } from '@/lib/game/gameEngine';
 import type { MatchState } from '@/lib/game/matchState';
@@ -38,6 +39,16 @@ function AuthSettled() {
 
 function FollowTable() {
   useOnlineRouting();
+  return null;
+}
+
+/** The way home `app/(online)/_layout.tsx` claims, which is what tells the app an online screen is up. */
+function OnlineGroup() {
+  const { leaveWith } = useSessionReplaced();
+  useEffect(() => {
+    leaveWith(() => {});
+    return () => leaveWith(null);
+  }, [leaveWith]);
   return null;
 }
 
@@ -120,6 +131,7 @@ export async function renderApp(
   const screen = (node: React.ReactElement) =>
     online && user ? (
       <OnlineGameProvider userId={user.id}>
+        <OnlineGroup />
         {follow && <FollowTable />}
         {node}
       </OnlineGameProvider>

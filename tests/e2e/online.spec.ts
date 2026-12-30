@@ -206,6 +206,7 @@ test("online — a session replaced by a second tab is stated, and re-entering t
   const first = await context.newPage();
   await openApp(first, baseURL!);
   await registerNewAccount(first, uniqueUsername("e2erepl"));
+  await goToOnlineLobby(first);
 
   const second = await context.newPage();
   await openApp(second, baseURL!);

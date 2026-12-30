@@ -1,10 +1,8 @@
 # Murlan — Terms of Use
 
-*Last updated: 2026-12-28*
+*Last updated: 2026-12-30*
 
-> **Draft for the owner's legal review.** Nothing here has been checked by a lawyer.
-
-These terms apply when you use Murlan, the app and the online service behind it. By creating an
+These terms apply when you use Murlan Royale ("Murlan"), the app and the online service behind it. By creating an
 account or playing online you agree to them. How we handle your data is set out separately, in
 the privacy policy at `/privacy` on the same host as this page.
 
@@ -44,16 +42,22 @@ There is no place in Murlan for objectionable content or abusive behaviour: no h
 threatening or harassing usernames or words, and no harassment of other players. Usernames are
 checked against a filter when they are chosen. If another player bothers you, use **Block** to
 stop them finding you, sending you friend requests or being seated with you by quick match, and
-**Report** to tell us about them; both are under the "…" beside the player in the Friends screen.
-Every report is reviewed, and an account found breaking these terms may be renamed, suspended or
-removed, without warning.
+**Report** to tell us about them; both are under the "…" beside the player, in the Friends screen
+and, during a match, in the table's settings.
+The username filter is automatic. Reports are read by a person, and a person decides what happens to an
+account that breaks these terms: it may be renamed, suspended or removed, at once where other players
+need protecting.
 
 ## What we may do
 
 We may rename an account whose username breaks these terms, end an online game that is being
 abused, and suspend or delete an account that cheats, abuses the service or harasses others. We
-may change or stop any part of the service, and we may update these terms; the date at the top
-says when they last changed, and continuing to play online after a change means you accept it.
+tell you why if you ask, and look at it again: see "Ending your use".
+
+We may change or stop the service, or change these terms, to improve the game, keep it secure or follow
+the law. If a change matters to you, or online play is to end, we say so in the app or on our website at
+least 30 days before, unless the law or a security problem leaves no time. If you do not agree, you can
+delete your account at any time. The date at the top says when the terms last changed.
 
 ## No warranty
 
@@ -78,29 +82,31 @@ listed at `/licences` on the same host as this page.
 
 ## Who may play
 
-Anyone may play without an account: the game is suitable for all ages. You must be at least 13
-years old, or older where the law of your country asks for it, to create an
-account. A younger child may use an account only with a parent's or guardian's permission and under
-their supervision.
+Anyone may play without an account: the game is suitable for all ages. To have an account you must be at
+least 13, or older where the law of your country asks for it. A parent or guardian may let a younger
+child play on the parent's own account and device, supervises them and is responsible for the account.
 
 ## Ownership and your licence to use it
 
 Murlan Royale, including its name, art, music and code, belongs to its developer, except the
-third-party parts listed above. You may install and use it on your own devices for your own,
-non-commercial enjoyment. Copying, selling or modifying it is not allowed, except where the law or a
+third-party parts listed above. We give you a limited, non-transferable permission to install
+and use it, for your own non-commercial enjoyment, on devices you own or control, and as the store's
+family sharing allows. Copying, selling or modifying it is not allowed, except where the law or a
 third-party licence says otherwise.
 
 ## Ending your use
 
-You may stop at any time and delete your account. If we suspend or delete an account, you may ask us
-why, and ask us to look again, at the contact address.
+You may stop at any time and delete your account. If we rename, suspend or delete your account, write to
+the contact address: we tell you what we did and why, and a person looks at the decision again, free of
+charge. You keep the right to go to a court.
 
 ## Apps from the App Store and Google Play
 
 These terms are between you and the developer of Murlan Royale, not Apple or Google. Neither is
 responsible for the app, its support, or any claim about it, including product liability, legal
-compliance or intellectual property. Your use of a downloaded app also follows the store's own
-terms. For the iPhone app, Apple and its subsidiaries may enforce these terms against you as third
+compliance, consumer protection, privacy or intellectual property; the developer is. Your use of a
+downloaded app also follows the store's own terms, and any other terms that apply to you, such as those
+of your mobile data plan. For the iPhone app, Apple and its subsidiaries may enforce these terms against you as third
 party beneficiaries, and if the app fails to meet any warranty that applies, you may tell Apple,
 which may refund any price paid; Apple has no other warranty obligation. You confirm that you are
 not in a country under a United States embargo and are not on a United States list of restricted

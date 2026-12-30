@@ -68,12 +68,14 @@ const table = (opts: {
   gameState: GameState;
   spectating?: boolean;
   onPlay?: (ids: string[]) => void;
+  autoPassed?: number;
 }) => (
   <SafeAreaProvider initialMetrics={METRICS}>
     <GameTable
       gameState={opts.gameState}
       viewerSeat={0}
       spectating={opts.spectating}
+      autoPassed={opts.autoPassed}
       onPlay={opts.onPlay ?? noop}
       onPass={noop}
       onQuit={noop}
@@ -162,6 +164,25 @@ describe('selecting a card out of turn', () => {
     expect(screen.queryByTestId('btn-gioca')).toBeNull();
     expect(screen.queryByTestId('btn-passa')).toBeNull();
     expect(count('select')).toBe(0);
+
+    await r.unmount();
+  });
+});
+
+describe('a turn that ran out', () => {
+  it('drops the staged selection, the mate of a card the table played for the viewer too', async () => {
+    const r = await render(table({ gameState: state(0), autoPassed: 0 }));
+    await pressCard(SEVEN_H);
+    await pressCard(SEVEN_C);
+
+    const [viewer, other] = state(1).players;
+    const played = state(1, { players: [{ ...viewer, hand: HAND.filter((c) => c !== SEVEN_H) }, other], lastMove: { seq: 1, kind: 'play', seat: 0 } });
+    await act(async () => r.rerender(table({ gameState: played, autoPassed: 0 })));
+    await act(async () => r.rerender(table({ gameState: played, autoPassed: 1 })));
+    expect(selected(SEVEN_C)).toBe(false);
+
+    await pressCard(SEVEN_C);
+    expect(selected(SEVEN_C)).toBe(true);
 
     await r.unmount();
   });

@@ -4,20 +4,24 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRe
 /** One window counting down: `since` is when it last started running, null while held or ended. */
 export interface Countdown {
   key: string;
+  /** Its whole length, the longest it was told of. */
   totalMs: number;
+  /** What was left of it when it was last told. */
+  toldMs: number;
   ranMs: number;
   since: number | null;
   expired: boolean;
 }
 
-/** The window after `i`: a new key or a new length starts it over, a hold freezes what has run, and it ends once. */
+/** The window after `i`: a new key starts it over, a new length under the same key is what is left of it now, a hold freezes what has run, and it ends once. */
 export function countdownStep(
   c: Countdown | undefined,
-  i: { key: string; running: boolean; now: number; totalMs: number }
+  i: { key: string; running: boolean; now: number; toldMs: number }
 ): Countdown {
-  const totalMs = Number.isFinite(i.totalMs) ? Math.max(0, i.totalMs) : 0;
-  if (!c || c.key !== i.key || c.totalMs !== totalMs) {
-    return { key: i.key, totalMs, ranMs: 0, since: i.running ? i.now : null, expired: totalMs === 0 };
+  const toldMs = Number.isFinite(i.toldMs) ? Math.max(0, i.toldMs) : 0;
+  if (!c || c.key !== i.key || c.toldMs !== toldMs) {
+    const totalMs = c?.key === i.key ? Math.max(c.totalMs, toldMs) : toldMs;
+    return { key: i.key, totalMs, toldMs, ranMs: totalMs - toldMs, since: i.running ? i.now : null, expired: toldMs === 0 };
   }
   if (c.expired) return c;
   const ranMs = c.ranMs + (c.since === null ? 0 : i.now - c.since);
@@ -33,7 +37,10 @@ export function remainingMs(c: Countdown, now: number): number {
 /** A window as its readers see it: a new identity on each start, hold and resume, none in between. */
 export interface CountdownClock {
   key: string;
+  /** Its whole length, however often what is left of it was told again. */
   seconds: number;
+  /** What it was last told is left: a new one is a new identity, for readers to count on from. */
+  told: number;
   counting: boolean;
   elapsedMs: () => number;
 }
@@ -44,8 +51,8 @@ export interface CountdownClock {
  * `onExpire` fires once per window, never while held.
  *
  * A window is its `resetKey`: a new `seconds` under the same key is the same window re-synced, so
- * it counts on from the new length while the clock's key, and with it the ring's sweep and the
- * chip's sound, carry on.
+ * it counts on from there while its whole length, and with it the ring's share and the chip's sound,
+ * carry on.
  */
 export function useCountdown(o: {
   seconds: number;
@@ -55,11 +62,14 @@ export function useCountdown(o: {
   onExpire?: () => void;
   now?: () => number;
 }): CountdownClock {
-  const { seconds, resetKey, onExpire, now = Date.now } = o;
-  const totalMs = seconds * 1000;
+  const { seconds: told, resetKey, onExpire, now = Date.now } = o;
+  const toldMs = told * 1000;
   const counting = o.running && !o.held;
   const expires = onExpire !== undefined;
   const key = resetKey;
+  const [whole, setWhole] = useState({ key, seconds: told });
+  if (whole.key !== key || told > whole.seconds) setWhole({ key, seconds: told });
+  const { seconds } = whole;
   const state = useRef<Countdown | undefined>(undefined);
   const expire = useEffectEvent(() => onExpire?.());
 
@@ -68,7 +78,7 @@ export function useCountdown(o: {
     const step = (running: boolean) => {
       const was = state.current;
       const at = now();
-      state.current = countdownStep(was, { key, running, now: at, totalMs });
+      state.current = countdownStep(was, { key, running, now: at, toldMs });
       return { ended: state.current.expired && was?.key === key && !was.expired, ms: remainingMs(state.current, at) };
     };
     let id: ReturnType<typeof setTimeout> | undefined;
@@ -81,13 +91,13 @@ export function useCountdown(o: {
       clearTimeout(id);
       step(false);
     };
-  }, [key, counting, expires, totalMs, now]);
+  }, [key, counting, expires, toldMs, now]);
 
   const elapsedMs = useCallback(() => {
     const c = state.current;
     return c && c.key === key ? c.totalMs - remainingMs(c, now()) : 0;
   }, [key, now]);
-  return useMemo(() => ({ key, seconds, counting, elapsedMs }), [key, seconds, counting, elapsedMs]);
+  return useMemo(() => ({ key, seconds, told, counting, elapsedMs }), [key, seconds, told, counting, elapsedMs]);
 }
 
 /** The whole seconds a window shows with `ms` left: rounded up, so it reads 0 only once it has ended. */

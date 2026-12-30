@@ -16,7 +16,7 @@ import { NOTICES, type NoticeKind } from '@/components/table/noticeModel';
 import { GameTable } from '@/components/GameTable';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { en } from '@/locales/en';
-import { SettingsProvider } from '@/context/SettingsContext';
+import { TableProviders } from './harness/tableProviders';
 import { TurnChip } from '@/components/table/notices/hud';
 import type { ConnectionNote } from '@/components/table/connectionNote';
 import { CLOCK_RUNNING_OUT_SECONDS, urgentThresholdSeconds } from '@/components/turnTimerUi';
@@ -262,12 +262,12 @@ describe('the turn pill', () => {
   it('leaves the offline note to the pill off the table while focus mode hides the turn pill', async () => {
     const hidden = { includeHiddenElements: true };
     const r = await render(
-      <SettingsProvider>
+      <TableProviders>
         <SafeAreaProvider initialMetrics={METRICS}>
           <GameTable gameState={STATE} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} connection={null} />
           <OfflineBanner over="table" />
         </SafeAreaProvider>
-      </SettingsProvider>,
+      </TableProviders>,
     );
     const live = () => screen.getAllByTestId('offline-banner', hidden).at(-1)!.props.accessibilityLiveRegion;
     await setConnectivity(false);
@@ -283,13 +283,13 @@ describe('the turn pill', () => {
   it('takes the offline note back from the pill off the table once its own turn pill returns through focus mode', async () => {
     const hidden = { includeHiddenElements: true };
     const table = (ownLink: 'up' | 'reconnecting') => (
-      <SettingsProvider>
+      <TableProviders>
         <SafeAreaProvider initialMetrics={METRICS}>
           <GameTable gameState={STATE} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} ownLink={ownLink}
             connection={ownLink === 'reconnecting' ? { state: 'reconnecting', text: 'Riconnessione…' } : null} />
           <OfflineBanner over="table" />
         </SafeAreaProvider>
-      </SettingsProvider>
+      </TableProviders>
     );
     const r = await render(table('up'));
     const live = () => screen.getAllByTestId('offline-banner', hidden).at(-1)!.props.accessibilityLiveRegion;
@@ -309,12 +309,12 @@ describe('the turn pill', () => {
     const lost = { state: 'lost', text: 'Connessione persa', action: { label: 'Riprova', onPress: noop } } as const;
     const neverUp = { state: 'reconnecting', text: 'Riconnessione…' } as const;
     const table = (ownLink: 'up' | 'dropped' | 'lost', connection: typeof lost | typeof neverUp | null = ownLink === 'lost' ? lost : null) => (
-      <SettingsProvider>
+      <TableProviders>
         <SafeAreaProvider initialMetrics={METRICS}>
           <GameTable gameState={STATE} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop}
             ownLink={ownLink} connection={connection} />
         </SafeAreaProvider>
-      </SettingsProvider>
+      </TableProviders>
     );
     const r = await render(table('up'));
     const knob = screen.getByLabelText(en['gameTable.settingsA11yLabel'], hidden);
@@ -607,9 +607,9 @@ describe('the end-match vote', () => {
     const hidden = { includeHiddenElements: true };
     const table = (votes: number) => (
       <SafeAreaProvider initialMetrics={METRICS}>
-        <SettingsProvider>
+        <TableProviders>
         <GameTable gameState={STATE} viewerSeat={0} endMatchVote={{ voted: false, votes, total: 3, onPress: noop }} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} />
-        </SettingsProvider>
+        </TableProviders>
       </SafeAreaProvider>
     );
     const calls = () => screen.queryAllByTestId('end-match-call', hidden).length;
@@ -632,9 +632,9 @@ describe('the end-match vote', () => {
     const press = jest.fn();
     const table = (voted: boolean, votes: number) => (
       <SafeAreaProvider initialMetrics={METRICS}>
-        <SettingsProvider>
+        <TableProviders>
         <GameTable gameState={STATE} viewerSeat={0} endMatchVote={{ voted, votes, total: 3, onPress: press }} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} />
-        </SettingsProvider>
+        </TableProviders>
       </SafeAreaProvider>
     );
     const stands = (words: string) => within(screen.getByTestId('end-match-call', hidden)).getByText(words, hidden);

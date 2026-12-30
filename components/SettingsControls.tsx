@@ -4,19 +4,18 @@ import Svg, { Path } from "react-native-svg";
 import Animated, { useAnimatedStyle, withSequence, withTiming } from "react-native-reanimated";
 import { useSuitColors } from "@/components/CardView";
 import { suitMarksPath } from "@/components/cardFaceModel";
+import { LanguageTrack } from "@/components/LanguageTrack";
 import { Slab } from "@/components/parts/Slab";
 import { Track } from "@/components/parts/Track";
 import { large, Named, SIGN_W, STACKED_SWITCH, SwitchKey, TRACK_H, Volume } from "@/components/SettingsParts";
 import { useSound } from "@/components/SettingsRows";
 import { switchRow } from "@/components/switchRows";
 import { TurnClockTrack } from "@/components/TurnClockRow";
-import { useNotification } from "@/context/NotificationContext";
 import { useSettings } from "@/context/SettingsContext";
 import { usePrefersReducedMotion, type MotionPreference } from "@/lib/accessibility";
 import { useFontScale } from "@/lib/device/orientation";
-import { registerForPush } from "@/lib/device/pushRegistration";
 import type { Suit } from "@/lib/game/gameEngine";
-import { useTranslation, type Locale, type TranslationKey } from "@/lib/i18n";
+import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
 import { Motion, Radius, Spacing } from "@/lib/theme";
 
@@ -82,22 +81,9 @@ function ShakeKey({ k, style, stacked }: { k: number; style: object; stacked?: b
   );
 }
 
-async function handleLocale(setLocale: (next: Locale) => Promise<void>, next: Locale, missed: () => void) {
-  try {
-    await setLocale(next);
-  } catch {
-    return missed();
-  }
-  // The server renders a push with no client in the loop, so this device's
-  // language has to be re-registered here or the next invite arrives in the
-  // old one. A no-op on every platform that cannot receive a push.
-  void registerForPush();
-}
-
 /** Everything a player sets, at once: what is one of three on the left, what is more or less and on or off on the right. */
 export function SettingsControls({ lying, h, k }: { lying: boolean; /** The room there is, lying down. */ h: number; k: number }) {
-  const { t, locale, setLocale, locales, localeLabels } = useTranslation();
-  const { notifyError } = useNotification();
+  const { t } = useTranslation();
   const { motion, setMotion, fourColourSuits, setFourColourSuits, reduceFlashes, setReduceFlashes } = useSettings();
   const { sounds, music, vibration } = useSound();
   const text = Math.max(1, useFontScale());
@@ -130,7 +116,7 @@ export function SettingsControls({ lying, h, k }: { lying: boolean; /** The room
     <View style={[styles.console, lying && [styles.lying, { maxHeight: together }]]}>
       <View style={[styles.column, lying && styles.side]}>
         <Named label={t("settings.language")} k={k}>
-          <Track k={k} height={track} options={locales.map((code) => ({ value: code, label: localeLabels[code] }))} value={locale} onChange={(next) => void handleLocale(setLocale, next, () => notifyError(t("common.inlineError")))} a11yLabel={t("settings.language")} />
+          <LanguageTrack k={k} height={track} />
         </Named>
         <Named label={t("settings.turnClock")} note={t("settings.turnClockSubtitle")} k={k}>
           <TurnClockTrack k={k} height={clock} />

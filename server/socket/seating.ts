@@ -6,7 +6,8 @@ import type { GameSocket as Socket } from "./socketTypes.ts";
 import type { TableRuntime } from "../game/tableRuntime.ts";
 import { isShuttingDown, socketRoomMap, spectatorRoomMap, userRoom } from "../game/gameRoom.ts";
 import { roomStore } from "../store/roomStore.ts";
-import { armLobbyGrace } from "./socketTable.ts";
+import { lobbyGraceMs, openedRoomGraceMs } from "../game/gameTimers.ts";
+import { announceRoomChanged, armLobbyGrace } from "./socketTable.ts";
 import { logger } from "../shared/logger.ts";
 import type { Outcome } from "../shared/refusal.ts";
 import { seatPresence, unseatPresence } from "../store/presence.ts";
@@ -74,7 +75,8 @@ export async function seatDropped(rt: TableRuntime, roomId: string, userId: stri
   // read every table held elsewhere as a lobby and released the seat.
   // A lobby has no game anywhere, so a process on its way out need not
   // spend its last seconds asking.
-  const lobby = isShuttingDown() && (await roomStore.getRoomById(roomId))?.status === "waiting";
+  const leaving = isShuttingDown();
+  const lobby = leaving && (await roomStore.getRoomById(roomId))?.status === "waiting";
   const seat = lobby ? { ok: false, code: "NO_LIVE_GAME" } : await rt.route({ kind: "seatLost", roomId, userId, connectedAt });
   // Only "no game anywhere" is a lobby. `NOT_SEATED` is the owner
   // saying the table is live and this account holds no seat at it, and
@@ -86,7 +88,15 @@ export async function seatDropped(rt: TableRuntime, roomId: string, userId: stri
   // seat is still theirs: releasing it on the disconnect itself made a
   // two-second hiccup cost a player their place in a room they were
   // waiting in.
-  await armLobbyGrace(rt, roomId, userId);
+  const room = leaving
+    ? undefined
+    : await roomStore.getRoomById(roomId).catch((err: unknown) => {
+        logger.warn({ err, roomId, userId }, "Could not read whose room a lost seat is in; it is held for the short grace");
+        return undefined;
+      });
+  if (room?.status !== "waiting") return void (await armLobbyGrace(rt, roomId, userId));
+  await armLobbyGrace(rt, roomId, userId, room.autoStart ? lobbyGraceMs() : openedRoomGraceMs());
+  await announceRoomChanged(rt, roomId);
 }
 
 /** The room the socket was seated in, which it no longer is. */
