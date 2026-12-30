@@ -45,7 +45,7 @@ The design is `scripts/store/designs.ts`, drawn by `scripts/store/frame.ts`; the
 
 | When | Do | Done when |
 | --- | --- | --- |
-| 3 weeks before | Publish the site, claim the social handles, turn on App Store pre-order | Links work |
+| 3 weeks before | Publish the site, claim the social handles | Links work |
 | 2 weeks before | 20 testers on TestFlight, film real reactions (with their consent) | 10 clips |
 | 1 week before | Teaser a day: the crown, the bomb, each rival (Luan, Besnik, Gent) | 5 posts |
 | Launch day | Dare video, room codes live, everyone you know plays one match | Ratings start |

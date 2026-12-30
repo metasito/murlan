@@ -5,7 +5,10 @@
   },
   "build": {
     "base": {
-      "node": "26.15.1"
+      "node": "26.15.1",
+      "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.2"
+      }
     },
     "development": {
       "extends": "base",

@@ -23,9 +23,9 @@ Release build:
 
 1. `ios.supportsTablet` is `true`, one app for iPhone and iPad.
 2. `ios.requireFullScreen` is `true`, so decision 2 of ADR-0026 (landscape on every screen) holds on
-   iPad too. Apple has deprecated the key and says a future release will ignore it
-   ([TN3192](https://developer.apple.com/documentation/technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key));
-   on iOS 27 it still honours the supported orientations.
+   iPad too. Apple has deprecated the key
+   ([TN3192](https://developer.apple.com/documentation/technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key)):
+   built with the iOS 27 SDK it still honours the supported orientations, but no longer keeps the window from being resized.
 3. The status bar is hidden (`UIStatusBarHidden`, not per view controller). An iPhone lying down shows
    none; an iPad does, and on the mini it was drawn over the table's menu and score.
 4. The App Store page carries iPad pictures: Apple requires the 13-inch size of an app that runs on
@@ -35,6 +35,7 @@ Release build:
 
 - **The real-iPad pass ADR-0026 asked for has not been done.** The runs above are simulator runs. It
   is a step before the release, on TestFlight, in `docs/app-store/README.md`.
-- When iPadOS stops honouring `UIRequiresFullScreen`, the table shows the turn-your-device prompt in
-  an upright window. Before that, the table needs an upright layout or another way to hold landscape.
+- A player can make the iPad window narrower than it is tall. The table then asks for a wider window
+  (`landscapeHelp`, `lib/device/orientation.tsx`), since turning the iPad would not help. Resizing has not
+  been run on an iPad: it belongs to the real-iPad pass above.
 - `tests/tooling/identityDecisions.test.ts` pins the tablet, full-screen and status bar keys.

@@ -37,6 +37,13 @@ describe('the portrait cover', () => {
   });
 });
 
+(Platform.OS === 'ios' ? it : it.skip)('asks for a wider window on an iPad, where one can be made narrow', async () => {
+  jest.spyOn(Platform as { isPad: boolean }, 'isPad', 'get').mockReturnValue(true);
+  const view = await render(<RotateOverlay up />);
+  expect(view.queryAllByText(locale['gameTable.widenTitle'], { includeHiddenElements: true })).toHaveLength(1);
+  jest.restoreAllMocks();
+});
+
 it.each(TABLE_FELT_IDS)('the cover draws the %s table to a player who chose it', async (felt) => {
   setCosmetics(DEFAULT_CARD_BACK, felt);
   const view = await render(<RotateOverlay up />);

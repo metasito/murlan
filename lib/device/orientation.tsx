@@ -23,6 +23,8 @@ const lockLandscape = () => {
 export type LandscapeHelp = "wait" | "turn" | "unlock" | "widen";
 
 export function landscapeHelp(): LandscapeHelp {
+  // An iPad's window can be resized upright, and holding landscape does not widen it (ADR-0034).
+  if (Platform.OS === "ios" && Platform.isPad) return "widen";
   if (Platform.OS !== "web") return "wait";
   if (!window.matchMedia("(pointer: coarse)").matches) return "widen";
   return document.fullscreenEnabled && "lock" in (window.screen.orientation ?? {}) ? "turn" : "unlock";
