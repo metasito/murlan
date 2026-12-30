@@ -156,6 +156,7 @@ pill names the format alone.
   meanwhile says they are being taken to the table, for any room that is no longer `waiting`.
 - A watcher holds no seat and no grace: their socket closing ends the watch, so the client repeats
   `room:spectate` on the next connect and goes back to the lobby when that is refused.
+  At most eight watch a table at once (`SPECTATORS_FULL`).
 - If the grace period expires, `vacateSeat()` runs: the seat's player row is removed, the
   seat's `type` flips to `"bot"` so the engine's own bot plays it, and the room is told via
   `game:seat_bot_takeover` — **not** `game:player_left`, which is reserved for genuine

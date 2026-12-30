@@ -20,7 +20,6 @@ CREATE TABLE "auth_tokens" (
 	"user_id" uuid NOT NULL,
 	"purpose" text NOT NULL,
 	"token_hash" text NOT NULL,
-	"attempts" integer DEFAULT 0 NOT NULL,
 	"expires_at" timestamp NOT NULL,
 	"used_at" timestamp,
 	"created_at" timestamp DEFAULT now() NOT NULL

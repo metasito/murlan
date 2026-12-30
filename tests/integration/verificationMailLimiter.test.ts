@@ -3,6 +3,7 @@
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
+import { settleInFlight } from "../../server/shared/inFlight.ts";
 import { register as registerUser } from "../helpers/client.ts";
 
 describe("verification mail to one address is capped across routes and accounts", { skip: hasDatabase() ? false : skipMessage() }, () => {
@@ -69,5 +70,48 @@ describe("verification mail to one address is capped across routes and accounts"
     const { cookie } = await register("mailbox_verified", "mailbox_verified@example.test");
     await server.query("UPDATE users SET email_verified_at = now() WHERE username = 'mailbox_verified'");
     for (let i = 0; i < 6; i++) assert.equal((await post("resend-verification", cookie, {})).status, 409);
+  });
+
+  test("one address asks for a bounded number of mails across every route, and still signs up past it", async (t) => {
+    const suiteBudget = process.env.MURLAN_MAIL_RATE_LIMIT;
+    t.after(() => void (process.env.MURLAN_MAIL_RATE_LIMIT = suiteBudget));
+    const bare = await withoutEmail("household_a");
+    const asked = await register("household_b", "household_b@example.test");
+    // Nothing this file asked for so far may count against the four below.
+    const from = (address: string) => (route: string, cookie: string, body: object) =>
+      fetch(`${server.url}/api/auth/${route}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie, "x-forwarded-for": address },
+        body: JSON.stringify(body),
+      });
+    server.app.set("trust proxy", 1);
+    t.after(() => server.app.set("trust proxy", false));
+    process.env.MURLAN_MAIL_RATE_LIMIT = "4";
+    const home = from("203.0.113.40");
+    const signUp = (username: string) => home("register", "", { username, password: "murlan-test-pw", email: `${username}@example.test` });
+
+    assert.equal((await signUp("household_c")).status, 202);
+    assert.equal((await home("add-email", bare, { email: "household_a@example.test" })).status, 200);
+    assert.equal((await home("resend-verification", asked.cookie, {})).status, 200);
+    assert.equal((await home("request-password-reset", "", { email: "household_x@example.test" })).status, 200);
+
+    for (const [route, cookie, body] of [
+      ["add-email", await withoutEmail("household_d"), { email: "household_d@example.test" }],
+      ["resend-verification", asked.cookie, {}],
+      ["request-password-reset", "", { email: "household_y@example.test" }],
+    ] as const) {
+      const res = await home(route, cookie, body);
+      assert.equal(res.status, 429, route);
+      assert.equal(((await res.json()) as { code: string }).code, "RATE_LIMITED");
+    }
+
+    const past = await signUp("household_e");
+    assert.equal(past.status, 202, await past.text());
+    await settleInFlight(5_000);
+    const codes = (username: string) =>
+      server.query("SELECT 1 FROM auth_tokens t JOIN users u ON u.id = t.user_id WHERE u.username = $1", [username]);
+    assert.deepEqual([(await codes("household_c")).length, (await codes("household_e")).length], [1, 0]);
+
+    assert.equal((await from("203.0.113.41")("resend-verification", past.headers.get("set-cookie")!, {})).status, 200);
   });
 });

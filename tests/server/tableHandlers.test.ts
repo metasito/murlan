@@ -150,6 +150,18 @@ describe("watching a table", () => {
     assert.deepEqual(sent, []);
   });
 
+  test("eight may watch: one of them may ask again, and a ninth waits for a place", async () => {
+    const { rt } = recordingRuntime();
+    const game = live({ spectators: new Set(Array.from({ length: 7 }, (_, i) => `guest${i}`)) });
+    const watch = (userId: string) => applyTableAction(rt, act({ kind: "spectate", userId }));
+    assert.deepEqual(await watch("guest7"), { ok: true });
+    assert.deepEqual(await watch("ninth"), { ok: false, code: "SPECTATORS_FULL" });
+    assert.deepEqual(await watch("guest0"), { ok: true });
+    assert.equal(game.spectators.size, 8);
+    await applyTableAction(rt, act({ kind: "unspectate", userId: "guest0" }));
+    assert.deepEqual(await watch("ninth"), { ok: true });
+  });
+
   test("stopping removes the viewer and keeps the others", async () => {
     const { rt } = recordingRuntime();
     const game = live({ spectators: new Set(["guest", "other"]) });

@@ -4,6 +4,7 @@ import { USERNAME_MAX, USERNAME_MIN, usernameProblem, type UsernameProblem } fro
 import { passwordProblem, type PasswordProblem } from "./password.ts";
 import { PASSWORD_MAX, PASSWORD_MIN } from "./passwordLength.ts";
 import { PLAYER_REPORT_DETAILS_MAX, PLAYER_REPORT_REASONS } from "./playerReport.ts";
+import { MAILED_CODE_LENGTH, normaliseMailedCode } from "./mailedCode.ts";
 import { ROOM_CODE_LENGTH } from "./roomCode.ts";
 import { rowId, text } from "./text.ts";
 import { isPushEndpoint } from "./pushEndpoint.ts";
@@ -84,10 +85,10 @@ export const RegisterSchema = z
     params: PASSWORD_REFUSAL.matchesUsername,
   });
 
-/** `code` is the 6-digit value mailed by replaceEmailVerifyCode — see server/http/authTokens.ts. */
+/** `code` is the value mailed by replaceEmailVerifyCode — see server/http/authTokens.ts. */
 export const VerifyEmailSchema = z.object({
   email: RegisterSchema.shape.email,
-  code: text().regex(/^\d{6}$/, "6 digits"),
+  code: text().overwrite(normaliseMailedCode).regex(/^[A-Z0-9]+$/).length(MAILED_CODE_LENGTH),
 });
 
 /** The locale is optional; the body is not. */
@@ -104,7 +105,7 @@ export const AddEmailSchema = z.object({
   locale: RegisterSchema.shape.locale,
 });
 
-/** `code` is the 6-digit value mailed by replaceAuthCode — see server/http/authTokens.ts. */
+/** `code` is the value mailed by replaceAuthCode — see server/http/authTokens.ts. */
 export const ResetPasswordSchema = z.object({
   email: RegisterSchema.shape.email,
   code: VerifyEmailSchema.shape.code,
