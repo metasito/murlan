@@ -27,7 +27,8 @@ these by box number; the numbering below is that citation's target.
   `password_reset` token invalidates every other outstanding one for that user, in the same
   statement, paired with Box 6's session clear.
   Since 2026-12-30 the reset credential is a six-digit code, typed beside its address, replaced by the
-  next request and counted like the verification code (Box 4); it is no longer `randomBytes(32)`.
+  next request and counted like the verification code (Box 4); it is no longer `randomBytes(32)`, and
+  there are no sibling tokens left to invalidate (Box 6). Five misses lock until that code's own expiry.
 - **Box 3 — The sender.** One `server/http/mail.ts` module calling a transactional-email
   provider's HTTP API via `fetch`, no SDK dependency; credentials read via `process.env`.
 - **Box 4 — Rate limiting.** Reset-request: a per-email limiter plus the existing per-IP
