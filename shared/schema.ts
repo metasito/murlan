@@ -15,7 +15,11 @@ export const users = pgTable(
   {
     id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
     username: text("username").notNull().unique(),
-    password: text("password").notNull(),
+    // Null: the account signs in with Apple only, until a reset by email sets one.
+    password: text("password"),
+    appleSub: text("apple_sub").unique(),
+    /** Kept to revoke Apple's authorization when the account is deleted. A secret: it never leaves the server. */
+    appleRefreshToken: text("apple_refresh_token"),
     friendCode: varchar("friend_code", { length: 6 }).notNull().unique(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     lastSeen: timestamp("last_seen"),
@@ -471,10 +475,10 @@ export const authTokens = pgTable(
   ]
 );
 
-// The three columns a signup supplies; every other column is defaulted or set
+// The columns a signup supplies; every other column is defaulted or set
 // by the store. `$inferInsert` already carries each one's optionality, so email
 // stays optional here the way the column is.
-export type InsertUser = Pick<typeof users.$inferInsert, "username" | "password" | "email">;
+export type InsertUser = Pick<typeof users.$inferInsert, "username" | "password" | "email" | "emailVerifiedAt" | "appleSub">;
 export type User = typeof users.$inferSelect;
 export type Room = typeof rooms.$inferSelect;
 export type RoomVisibility = (typeof roomVisibilityEnum.enumValues)[number];

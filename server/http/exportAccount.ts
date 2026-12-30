@@ -82,6 +82,12 @@ function seatRows(userId: string): Promise<Rows> {
     .where(eq(roomPlayers.userId, userId));
 }
 
+/** That Apple is linked is the player's data; the token is a secret, and Apple's id for them only the server reads. */
+async function userRows(userId: string): Promise<Rows> {
+  const rows = await own(users, users.id, "password", "appleRefreshToken")(userId);
+  return rows.map(({ appleSub, ...row }) => ({ ...row, appleLinked: appleSub !== null }));
+}
+
 /** A bot is "bot"; an account deleted since, or a seat erased by a deletion, is null. */
 async function historyRows(userId: string): Promise<Rows> {
   const rows = await own(roundHistory, roundHistory.userId, "id", "userId")(userId);
@@ -122,7 +128,7 @@ async function replayRows(userId: string): Promise<Rows> {
 
 /** Keyed by table name: `tests/server/accountExportCoverage.test.ts` holds every table naming an account to a key here or in NOT_EXPORTED. */
 export const EXPORT_SECTIONS: Record<string, (userId: string) => Promise<Rows>> = {
-  users: own(users, users.id, "password"),
+  users: userRows,
   friends: friendRows,
   game_invites: inviteRows,
   rooms: own(rooms, rooms.hostUserId, "id", "hostUserId"),

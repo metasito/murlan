@@ -87,6 +87,33 @@ export const userStore = {
     return user;
   },
 
+  async getUserByAppleSub(appleSub: string): Promise<User | undefined> {
+    const [user] = await db().select().from(users).where(eq(users.appleSub, appleSub));
+    return user;
+  },
+
+  /**
+   * Undefined when the account no longer holds `email` verified. Another account taking `appleSub`
+   * meanwhile is a unique violation. The refresh token is the previous Apple account's, so it goes.
+   */
+  async linkApple(userId: string, email: string, appleSub: string): Promise<User | undefined> {
+    const [user] = await db()
+      .update(users)
+      .set({ appleSub, appleRefreshToken: null })
+      .where(and(eq(users.id, userId), sql`lower(${users.email}) = lower(${email})`, isNotNull(users.emailVerifiedAt)))
+      .returning();
+    return user;
+  },
+
+  /** False when the account is gone or linked to another Apple account by now. */
+  async setAppleRefreshToken(userId: string, appleSub: string, token: string): Promise<boolean> {
+    const { rowCount } = await db()
+      .update(users)
+      .set({ appleRefreshToken: token })
+      .where(and(eq(users.id, userId), eq(users.appleSub, appleSub)));
+    return rowCount === 1;
+  },
+
   async createUser(insertUser: InsertUser): Promise<User> {
     for (let attempt = 0; attempt < 10; attempt++) {
       try {

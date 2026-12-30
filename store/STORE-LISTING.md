@@ -176,8 +176,8 @@ Collected data types (all "linked to the user's identity" except Product Interac
 
 | Apple data type | Collected | Linked to identity | Tracking | Purposes | What it is |
 |---|---|---|---|---|---|
-| Contact Info: Email Address | Yes | Yes | No | App Functionality | Registration email, used only to confirm the address and reset a forgotten password (Resend sends it). Not used for marketing |
-| Identifiers: User ID | Yes | Yes | No | App Functionality | Username (the screen name other players see) and the internal account id; session cookie |
+| Contact Info: Email Address | Yes | Yes | No | App Functionality | Registration email, used only to confirm the address and reset a forgotten password (Resend sends it); or the address, possibly a private relay one, that Sign in with Apple shares. Not used for marketing |
+| Identifiers: User ID | Yes | Yes | No | App Functionality | Username (the screen name other players see) and the internal account id; session cookie; the identifier Sign in with Apple gives |
 | Identifiers: Device ID | Yes | Yes | No | App Functionality | The Expo push token, stored with platform and app language. Also the random installation id `expo-updates` sends Expo at each start (`EAS-Client-ID`), with or without an account; and the installation id `expo-notifications` sends Expo when registering for push |
 | Contacts | Yes | Yes | No | App Functionality | The friends list and blocks. Nothing is read from the phone's address book, but Apple's definition names the "social graph" |
 | User Content: Gameplay Content | Yes | Yes | No | App Functionality | Rooms and seats, the round in progress (cards), match history, replays kept 14 days, ratings, stats, achievements, streaks |
@@ -203,6 +203,8 @@ Reasoning for the contentious items:
 - **Password hash.** Apple's list has no credentials type. The password is stored only as a salted
   hash and is never read back; it falls under the account data already declared (Email Address and
   User ID). Nothing further to declare.
+- **Sign in with Apple.** The app asks for the email address only, so Name stays "not collected". The
+  refresh token is a credential like the password: nothing further to declare.
 - **IP address.** Not a type of its own on Apple's list, which says to declare it by how it is used. It is
   never logged or stored against the account; the rate limiter counts it (a keyed hash in a shared
   store, swept within 24 hours, and in server memory, swept within 48 hours). It locates nobody and

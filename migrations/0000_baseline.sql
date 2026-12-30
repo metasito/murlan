@@ -186,7 +186,9 @@ CREATE TABLE "user_stats" (
 CREATE TABLE "users" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"username" text NOT NULL,
-	"password" text NOT NULL,
+	"password" text,
+	"apple_sub" text,
+	"apple_refresh_token" text,
 	"friend_code" varchar(6) NOT NULL,
 	"created_at" timestamp DEFAULT now() NOT NULL,
 	"last_seen" timestamp,
@@ -196,6 +198,7 @@ CREATE TABLE "users" (
 	"email" text,
 	"email_verified_at" timestamp,
 	CONSTRAINT "users_username_unique" UNIQUE("username"),
+	CONSTRAINT "users_apple_sub_unique" UNIQUE("apple_sub"),
 	CONSTRAINT "users_friend_code_unique" UNIQUE("friend_code")
 );
 --> statement-breakpoint

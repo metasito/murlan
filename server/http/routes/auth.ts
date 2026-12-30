@@ -289,7 +289,7 @@ export const ticketLimiter = routeLimiter({
 // user row already exists, so either one failing leaves the same orphan: the
 // account is created but unreachable, and its username is permanently taken.
 // Both failure paths call this so the rollback isn't duplicated.
-async function rollbackRegistration(req: Request, userId: string, res: Response) {
+export async function rollbackRegistration(req: Request, userId: string, res: Response) {
   await deleteUser(userId).catch((cleanupErr) =>
     logger.error({ err: cleanupErr, userId }, "Failed to roll back orphaned registration")
   );
@@ -388,7 +388,7 @@ export function mountAuth(app: Express): void {
     if (outdated) {
       void track(
         hashPassword(password)
-          .then((hash) => userStore.upgradePasswordHash(user.id, user.password, hash))
+          .then((hash) => userStore.upgradePasswordHash(user.id, user.password!, hash))
           .catch((err) => logger.error({ err, userId: user.id }, "Failed to upgrade a password hash"))
       );
     }
