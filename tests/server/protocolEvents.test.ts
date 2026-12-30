@@ -125,6 +125,7 @@ const PROBE_HEADER = [
   `import { onEvent } from "../../server/socket/socketSafety.ts";`,
   `import { OK } from "../../server/shared/refusal.ts";`,
   `import { GamePlaySchema, GameRejoinSchema } from "../../shared/socketSchemas.ts";`,
+  `const LIMIT = { limit: 1, windowMs: 1 };`,
   `declare const client: Socket, io: SocketServer, socket: GameSocket;`,
   "",
 ].join("\n");
@@ -136,7 +137,7 @@ const ACCEPTED = [
   `void send(client, "game:rematch_vote", { wants: true });`,
   `void send(client, "room:start", undefined, { retry: false });`,
   `emitToUser("u", "friend:status", { userId: "u", online: true });`,
-  `onEvent(socket, "game:play", GamePlaySchema, () => OK);`,
+  `onEvent(socket, "game:play", GamePlaySchema, () => OK, LIMIT);`,
 ];
 
 const REFUSED = [
@@ -153,9 +154,12 @@ const REFUSED = [
   `socket.emit("game:vote_state", { votes: 1, total: 2 });`,
   `emitToUser("u", "friend:unlisted", {});`,
   `emitToUser("u", "friend:status", { userId: "u" });`,
-  `onEvent(socket, "game:unlisted", GamePlaySchema, () => OK);`,
-  `onEvent(socket, "game:play", GameRejoinSchema, () => OK);`,
-  `onEvent(socket, "game:play", GamePlaySchema, () => undefined);`,
+  `onEvent(socket, "game:unlisted", GamePlaySchema, () => OK, LIMIT);`,
+  `onEvent(socket, "game:play", GameRejoinSchema, () => OK, LIMIT);`,
+  `onEvent(socket, "game:play", GamePlaySchema, () => undefined, LIMIT);`,
+  // An intent that states no rate limit.
+  `onEvent(socket, "game:play", GamePlaySchema, () => OK);`,
+  `onEvent(socket, "game:play", GamePlaySchema, () => OK, {});`,
 ];
 
 test("every typed send and listen refuses a name or payload the maps do not hold", { timeout: 150_000 }, () => {

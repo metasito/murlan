@@ -38,7 +38,6 @@ const PASS_THROUGH = new Set([
   "result",
   "corsHeaders",
   "jsonParser",
-  "urlencodedParser",
   "compression",
   "session",
   "refuseSourceMaps",
