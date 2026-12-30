@@ -64,3 +64,37 @@ test("a restore with no users is not promoted unless forced", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a backup reports success or failure to the dead man's switch, and warns when there is none", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "backup-"));
+  try {
+    mkdirSync(path.join(dir, "scripts", "database"), { recursive: true });
+    writeFileSync(path.join(dir, "scripts", "database", "backup-encrypted.mjs"), "process.exit(Number(process.env.DUMP_EXIT));");
+    writeFileSync(path.join(dir, "rclone"), '#!/bin/sh\nexit "$COPY_EXIT"\n', { mode: 0o755 });
+    writeFileSync(path.join(dir, "wget"), '#!/bin/sh\nfor url; do :; done\necho "$url" >>pings\n', { mode: 0o755 });
+    const run = (dump: number, copy: number, ping: string) => {
+      rmSync(path.join(dir, "pings"), { force: true });
+      const { status, stderr } = spawnSync("sh", [path.join(root, "infra/backup/run.sh"), "backup"], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PATH: `${dir}${path.delimiter}${process.env.PATH}`,
+          MURLAN_WORKDIR: dir,
+          BACKUP_BUCKET: "b",
+          BACKUP_PING_URL: ping,
+          DUMP_EXIT: String(dump),
+          COPY_EXIT: String(copy),
+        },
+      });
+      const pings = path.join(dir, "pings");
+      return { status, warned: /WARNING: BACKUP_PING_URL/.test(stderr), pinged: existsSync(pings) ? readFileSync(pings, "utf8").trim() : null };
+    };
+    assert.deepEqual(run(0, 0, "https://hc.test/id"), { status: 0, warned: false, pinged: "https://hc.test/id" });
+    assert.deepEqual(run(3, 0, "https://hc.test/id"), { status: 3, warned: false, pinged: "https://hc.test/id/fail" });
+    assert.deepEqual(run(0, 4, "https://hc.test/id"), { status: 4, warned: false, pinged: "https://hc.test/id/fail" });
+    assert.deepEqual(run(0, 0, ""), { status: 0, warned: true, pinged: null });
+    assert.deepEqual(run(3, 0, ""), { status: 3, warned: true, pinged: null });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -14,9 +14,15 @@ remote="backup:${BACKUP_BUCKET:?}/postgres/"
 
 case "${1:-backup}" in
 backup)
-  node scripts/database/backup-encrypted.mjs
-  rclone copy backups "$remote" --s3-no-check-bucket
-  [ -z "${BACKUP_PING_URL:-}" ] || wget -q -O /dev/null "$BACKUP_PING_URL"
+  ping_url=${BACKUP_PING_URL:-}
+  [ -n "$ping_url" ] || echo "WARNING: BACKUP_PING_URL is empty: nobody is told when backups fail or stop" >&2
+  if node scripts/database/backup-encrypted.mjs && rclone copy backups "$remote" --s3-no-check-bucket; then
+    [ -z "$ping_url" ] || wget -q -O /dev/null "$ping_url"
+  else
+    status=$?
+    [ -z "$ping_url" ] || wget -q -O /dev/null "${ping_url%/}/fail" || true
+    exit "$status"
+  fi
   ;;
 list)
   rclone lsf "$remote" --include '*.dump.enc' | sort
