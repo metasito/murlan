@@ -165,7 +165,7 @@ export const sq: Record<keyof typeof en, string> = {
   "auth.appleNameTitle": "Zgjidh emrin e përdoruesit",
   "auth.appleNameBody": "Është emri që do të shohin lojtarët e tjerë.",
   "auth.appleLinkTitle": "Ke tashmë një llogari",
-  "auth.appleLinkBody": "Një llogari e përdor tashmë këtë email. Shkruaj fjalëkalimin e saj vetëm një herë: më pas mund të hysh me Apple.",
+  "auth.appleLinkBody": "Përdor të njëjtin email. Shkruaj fjalëkalimin e saj për ta lidhur me Apple.",
   "auth.missingUsername": "Shkruaj një emër përdoruesi",
   "auth.missingPassword": "Shkruaj fjalëkalimin",
   "auth.appleExpired": "Kaloi shumë kohë. Vazhdo përsëri me Apple.",

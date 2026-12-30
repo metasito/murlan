@@ -93,6 +93,7 @@ export function AppleStep({ ask: { proof, asks }, room, consent, onOutcome, onBa
                 {...typing}
                 autoCapitalize="none"
                 autoCorrect={false}
+                spellCheck={false}
                 autoComplete="username"
                 textContentType="username"
                 returnKeyType="done"

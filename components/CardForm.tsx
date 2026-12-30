@@ -98,11 +98,11 @@ export function CardForm({ place, head, headH = FORM.head, title, fields, rows =
   const keyW = upright ? column.w : Math.max(KEY_LEAST, KEY_SHARE * (column.w - Spacing.cosy));
   const footed = foot?.(upright ? keyW : column.w - Spacing.cosy - keyW);
   const underKey = upright && footed ? Spacing.sm + footed.h : 0;
-  const otherH = other && !strip ? KEY.sm + Spacing.sm : 0;
-  const small = strip || column.h < headH + KEY.md + underKey + otherH + rows * KEY.sm + (rows + 1) * Spacing.sm;
+  const otherH = (key: number) => (other && !strip ? key + Spacing.cosy : 0);
+  const small = strip || column.h < headH + KEY.md + underKey + otherH(KEY.md) + rows * KEY.sm + (rows + 1) * Spacing.sm;
   const keyH = small ? KEY.sm : KEY.md;
   const footH = upright ? keyH + underKey : Math.max(keyH, footed?.h ?? 0);
-  const { row, gap } = formRows(rows, column.h, headH, footH + otherH);
+  const { row, gap } = formRows(rows, column.h, headH, footH + otherH(keyH));
   const step = strip ? 0 : row + gap;
 
   const inputs = useRef(fields);

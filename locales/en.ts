@@ -154,7 +154,7 @@ export const en = {
   "auth.appleNameTitle": "Choose your username",
   "auth.appleNameBody": "It's the name other players will see.",
   "auth.appleLinkTitle": "You already have an account",
-  "auth.appleLinkBody": "An account already uses this email. Enter its password once, and from then on you can sign in with Apple.",
+  "auth.appleLinkBody": "It uses the same email. Enter its password to link it to Apple.",
   "auth.missingUsername": "Enter a username",
   "auth.missingPassword": "Enter your password",
   "auth.appleExpired": "Too much time has passed. Continue with Apple again.",

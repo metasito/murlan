@@ -147,7 +147,7 @@ export const it: Record<keyof typeof en, string> = {
   "auth.appleNameTitle": "Scegli il nome utente",
   "auth.appleNameBody": "È il nome che vedranno gli altri giocatori.",
   "auth.appleLinkTitle": "Hai già un account",
-  "auth.appleLinkBody": "Un account usa già questa email. Inserisci la sua password una volta sola: poi potrai accedere con Apple.",
+  "auth.appleLinkBody": "Usa la stessa email. Inserisci la sua password per collegarlo ad Apple.",
   "auth.missingUsername": "Inserisci un nome utente",
   "auth.missingPassword": "Inserisci la password",
   "auth.appleExpired": "È passato troppo tempo. Continua di nuovo con Apple.",
