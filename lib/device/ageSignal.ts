@@ -19,9 +19,10 @@ async function readUnder13(): Promise<boolean> {
   if (required !== true) return false;
   const access = await AgeRange.requestAgeSignalsAccessAsync();
   if (access !== null && access !== "SHARED") return false;
-  // Both stores' bounds are inclusive, and the law of the place may set other bands than the one asked for.
+  // The law of the place may set other bands than the one asked for. Google's bound is the last age inside the band;
+  // Apple's pages say both that and the gate above it, and there a band that ends at 13 is a child's either way.
   const { upperBound } = await AgeRange.requestAgeRangeAsync({ threshold1: ACCOUNT_AGE });
-  return typeof upperBound === "number" && upperBound < ACCOUNT_AGE;
+  return typeof upperBound === "number" && upperBound < ACCOUNT_AGE + (Platform.OS === "ios" ? 1 : 0);
 }
 
 /** Asks in the background, and again as the connection changes for as long as the question itself failed. */

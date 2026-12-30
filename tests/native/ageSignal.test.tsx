@@ -69,6 +69,8 @@ describe('the store’s answer', () => {
   it.each([
     ['12 and under', { lowerBound: null, upperBound: 12 }, true],
     ['0 to 12', { lowerBound: 0, upperBound: 12 }, true],
+    // Apple's pages disagree on whether the bound is the last age inside the band or the gate above it; Google's is inclusive.
+    ['up to 13', { lowerBound: null, upperBound: 13 }, IOS],
     ['13 to 15', { lowerBound: 13, upperBound: 15 }, false],
     ['a band the law draws across 13', { lowerBound: 12, upperBound: 15 }, false],
     ['an adult', { lowerBound: 18, upperBound: null }, false],
