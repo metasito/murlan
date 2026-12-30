@@ -57,7 +57,7 @@ export interface SimulatedRound {
   moves: number;
   /**
    * How many top cards each seat held the moment this round's hand was set — after
-   * `startRound`'s automatic loser-to-winner card (docs/GAME-RULES.md §10) for every round past
+   * `startRound`'s automatic loser-to-winner card (docs/product/GAME-RULES.md §10) for every round past
    * the first, before any card is played. The giveback leg never touches this: it is restricted
    * to ranks 3-10 (`EXCHANGE_VALID_RANKS`), so it cannot move a 2 or a Joker either way.
    */

@@ -1,4 +1,4 @@
-// The floor under eslint.guards.cjs: each point is a way a guard can report green without looking.
+// The floor under config/eslint/guards.cjs: each point is a way a guard can report green without looking.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -18,7 +18,7 @@ type Sample = { file: string; code: string };
 type Plant = Sample & { hits: number };
 type Guard = { id: string; why: string; selector: string; refine?: unknown; scoped?: unknown; files: string[]; ignores?: Ignore[]; plant: Plant | Plant[]; spare: Sample[] };
 type Block = { files?: string[]; ignores?: string[]; plugins?: Record<string, unknown>; rules?: Record<string, unknown> };
-const { GUARDS, CLIENT, SCREENS, plugin, guardBlocks } = require("../../eslint.guards.cjs") as {
+const { GUARDS, CLIENT, SCREENS, plugin, guardBlocks } = require("../../config/eslint/guards.cjs") as {
   GUARDS: Guard[];
   CLIENT: string[];
   SCREENS: string[];
@@ -333,12 +333,13 @@ describe("the guard registry's floor", () => {
   });
 
   test("the plugin's version moves with every guard, so eslint's content cache cannot serve a stale result", () => {
-    const source = readFileSync(path.join(ROOT, "eslint.guards.cjs"), "utf8");
+    const source = readFileSync(path.join(ROOT, "config/eslint/guards.cjs"), "utf8");
     const channels = readFileSync(path.join(ROOT, "lib", "harnessChannels.ts"), "utf8");
     const versionAfter = (edit: (src: string) => string, editChannels: (src: string) => string = (src) => src) => {
       const dir = mkdtempSync(path.join(tmpdir(), "murlan-guards-"));
       try {
-        const file = path.join(dir, "guards.cjs");
+        const file = path.join(dir, "config", "eslint", "guards.cjs");
+        mkdirSync(path.dirname(file), { recursive: true });
         mkdirSync(path.join(dir, "lib"));
         writeFileSync(path.join(dir, "lib", "harnessChannels.ts"), editChannels(channels));
         writeFileSync(file, edit(source));

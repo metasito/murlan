@@ -18,7 +18,7 @@
 /tests/tooling/regen.test.ts                         @rotonmeta
 /tests/tooling/testReportComplete.test.ts            @rotonmeta
 package.json                                         @rotonmeta
-/scripts/nodeTest.mjs                                @rotonmeta
+/tools/ci/nodeTest.mjs                                @rotonmeta
 jest.config.js                                       @rotonmeta
 /tests/e2e/playwright*.config.ts                     @rotonmeta
 /tools/ci/e2e-budget.mjs                             @rotonmeta
@@ -51,5 +51,5 @@ jest.config.js                                       @rotonmeta
 /tests/helpers/clothDepartures.ts                    @rotonmeta
 /tests/e2e/seatNameContrast.spec.ts                  @rotonmeta
 /tests/tooling/litFloor.test.ts                      @rotonmeta
-/docs/GAME-RULES.md                                  @rotonmeta
-/docs/GAME-DECISIONS.md                              @rotonmeta
+/docs/product/GAME-RULES.md                                  @rotonmeta
+/docs/product/GAME-DECISIONS.md                              @rotonmeta

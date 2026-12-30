@@ -33,7 +33,7 @@ test("an integration server listens on a port the OS chose", () => {
 const READY_LINE = "express server ready on port";
 
 test("the e2e webServer binds PORT=0 and Playwright waits for the server to say where", () => {
-  const server = readFileSync("scripts/e2e-server.mjs", "utf8");
+  const server = readFileSync("scripts/dev/e2e-server.mjs", "utf8");
   assert.match(server, /^const PORT = String\(PLAY \? PLAY_PORT : 0\);$/m, "the e2e server is told a port to bind other than 0");
   const assigned = server.split("\n").map((l) => l.trim()).filter((l) => /\bPORT\s*[:=](?!=)/.test(l));
   assert.deepEqual(

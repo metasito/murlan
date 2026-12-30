@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadFont, shapeRun } from "../../scripts/build-text-metrics.mjs";
+import { loadFont, shapeRun } from "../../scripts/fonts/build-text-metrics.mjs";
 import { SUPPORTED_LOCALES, catalogs, translate, type Locale, type TranslationKey } from "../../shared/i18n.ts";
 import { tableFontSize, tableScale } from "../../components/cardFaceModel.ts";
 import { OPEN_W, PILL_HEADER, pillUnit } from "../../components/table/scorePillModel.ts";

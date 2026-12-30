@@ -5,7 +5,7 @@ import appJson from "../../app.json" with { type: "json" };
 const { bundleIdentifier } = appJson.expo.ios;
 const { package: androidPackage } = appJson.expo.android;
 
-/** Each file answers 404 until the deploy sets its value: `docs/DEPLOY-RUNBOOK.md` § Secrets. */
+/** Each file answers 404 until the deploy sets its value: `docs/operations/DEPLOY-RUNBOOK.md` § Secrets. */
 export function registerAppLinks(app: express.Application) {
   app.get("/.well-known/apple-app-site-association", (_req: Request, res: Response) => {
     const team = process.env.APPLE_TEAM_ID?.trim();

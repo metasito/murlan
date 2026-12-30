@@ -9,7 +9,7 @@ const config = getDefaultConfig(__dirname);
 
 // @expo/vector-icons ships Ionicons whole — most of the font bytes the web
 // downloaded — for the few dozen glyphs this app draws.
-// scripts/build-icon-fonts.mjs writes the subsets; this is what makes the bundle
+// scripts/fonts/build-icon-fonts.mjs writes the subsets; this is what makes the bundle
 // use them. tests/tooling/iconSubset.test.ts fails if a new icon is used that the subsets
 // were not built with.
 const ICON_SUBSETS = {

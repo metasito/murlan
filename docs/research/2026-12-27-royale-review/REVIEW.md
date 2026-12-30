@@ -27,7 +27,7 @@ pictures are green because #2347 re-recorded them with the owner's approval;
 | A cancelled pan of home's cards committed as a flick | `panLanding` in `components/homeCardField.ts` decides; cancelled lands back at its aim, unit-tested |
 | `gameTable.playLabelGioca` named for one language | Renamed `gameTable.playLabel` in every catalogue and call site |
 | Pictures drawn larger than they ship; sources absent | Named debt in `tools/ci/pictureDebt.mjs`; its count is pinned in the list and asserted against it, so raising it is a review-visible edit, not a ratchet that only shrinks; re-export criteria below |
-| Bundle budget green at 99.6% with nothing said | The budget report warns under 2% headroom (`scripts/bundle-budget.mjs`) |
+| Bundle budget green at 99.6% with nothing said | The budget report warns under 2% headroom (`scripts/build/bundle-budget.mjs`) |
 | Perf tables hand-typed, inconsistent, simulator numbers unlabelled | Evidence format below; the tables in #2339 are superseded by it |
 | No auditable review record | This record |
 | Deleted specs, replacement unverified | The mapping below |

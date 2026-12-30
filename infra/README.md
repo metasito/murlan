@@ -1,0 +1,10 @@
+# Infra
+
+Scripts that build the server, run once by hand in the order of `docs/operations/OPERATIONS.md` § First-time setup.
+Why it is built this way: `docs/operations/HOSTING.md`. What a release must meet is `deploy/runtime.json`.
+
+| File | For |
+| --- | --- |
+| `setup-vm.sh` | A new machine: updates, firewall, kernel values, Coolify |
+| `coolify-resources.sh` | Postgres, Valkey and the app, in Coolify |
+| `install-backups.sh`, `backup/` | The hourly encrypted backup and its restore check |

@@ -70,8 +70,8 @@ export default defineConfig({
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
   ],
   webServer: {
-    command: `node ${JSON.stringify(resolve(__dirname, "../../scripts/e2e-server.mjs"))}`,
-    // The server binds PORT=0 and says where (scripts/e2e-server.mjs); Playwright puts the port it
+    command: `node ${JSON.stringify(resolve(__dirname, "../../scripts/dev/e2e-server.mjs"))}`,
+    // The server binds PORT=0 and says where (scripts/dev/e2e-server.mjs); Playwright puts the port it
     // captures in E2E_PORT, which the `baseURL` fixture reads (tests/e2e/fixtures.ts).
     wait: { stdout: /express server ready on port (?<e2e_port>\d+)/ },
     timeout: 3 * 60_000,

@@ -2,7 +2,7 @@
 // on /admin — never at insert, which is fire-and-forget on the crash path
 // (server/http/clientErrors.ts) and must stay cheap.
 //
-// Reads from sourcemaps/, where scripts/moveSourceMaps.mjs puts every .map
+// Reads from sourcemaps/, where scripts/build/moveSourceMaps.mjs puts every .map
 // after `expo export --source-maps` — never from dist/, which server/app.ts
 // serves wholesale. Maps are per-build: a frame from an older deploy has no
 // matching file on disk here and falls back to its raw minified text, same

@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { ensureEngine, dockerDesktopPaths, dockerInfo, pullImage } from "../../scripts/dockerEngine.mjs";
+import { ensureEngine, dockerDesktopPaths, dockerInfo, pullImage } from "../../scripts/dev/dockerEngine.mjs";
 
 const probe = (upAfter: number) => { let n = 0; return () => ++n > upAfter; };
 const base = (o: Record<string, unknown> = {}) => {

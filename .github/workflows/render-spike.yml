@@ -262,7 +262,7 @@ jobs:
             mkdir -p "$RUNNER_TEMP/apps/$1"
             cp -cR "$APP" "$RUNNER_TEMP/apps/$1/"
             tools/ci/rebundle-ios-app.sh "$RUNNER_TEMP/apps/$1/$name"
-            node scripts/e2eBuildMark.mjs --present "$RUNNER_TEMP/apps/$1/$name"
+            node scripts/dev/e2eBuildMark.mjs --present "$RUNNER_TEMP/apps/$1/$name"
           }
           put now
           if [ "$BEFORE" != none ]; then

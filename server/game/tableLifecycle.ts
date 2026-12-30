@@ -29,7 +29,7 @@ import { tableTakeovers } from "../shared/metrics.ts";
  * `forUserId` is the player whose action triggered the takeover, and they must
  * hold a seat in the persisted roster, or a seat the row records them as having
  * vacated — a reclaim is the one case where the person entitled to the table is
- * absent from `playerMap` (docs/GAME-RULES.md § Decisions), and they may well be the first
+ * absent from `playerMap` (docs/product/GAME-RULES.md § Decisions), and they may well be the first
  * to come back to it. Without that gate any authenticated account could name any
  * room id and pull that table into whichever instance it is connected to — where
  * `pruneStaleRooms` then skips it for holding a live game, and the sweeper only

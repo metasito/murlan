@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 import type { AddressInfo } from "node:net";
 
 function probe(env: Record<string, string | undefined>): Promise<number | null> {
-  const child = spawn(process.execPath, ["scripts/probe-health.mjs"], {
+  const child = spawn(process.execPath, ["tools/ci/probe-health.mjs"], {
     env: { ...process.env, PROD_URL: undefined, ...env },
     stdio: "ignore",
   });

@@ -9,15 +9,15 @@ import { dealCards } from "../../lib/game/gameEngine.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-// #806: the deal moved from 21 to 14 each at two seats (docs/GAME-RULES.md § Decisions,
-// 2026-08-31) and left a stale "12" behind in docs/GAME-RULES.md §4, next to a
+// #806: the deal moved from 21 to 14 each at two seats (docs/product/GAME-RULES.md § Decisions,
+// 2026-08-31) and left a stale "12" behind in docs/product/GAME-RULES.md §4, next to a
 // correct "26" three lines up in §3 — a number in a spec that disagrees with
 // itself is the kind of thing that gets read once and believed. This reads
 // both clauses back out of the file and checks them against `dealCards`'s
 // own arithmetic, rather than against each other, so a future deal-size
 // change that updates one clause and misses the other still reds here.
-describe("docs/GAME-RULES.md's undealt-card figure agrees with dealCards's own arithmetic (#806)", () => {
-  const rules = readFileSync(path.join(repoRoot, "docs", "GAME-RULES.md"), "utf8");
+describe("docs/product/GAME-RULES.md's undealt-card figure agrees with dealCards's own arithmetic (#806)", () => {
+  const rules = readFileSync(path.join(repoRoot, "docs", "product", "GAME-RULES.md"), "utf8");
 
   test("§3's own count of undealt cards matches what dealCards(2) actually excludes", () => {
     const clause = rules.match(/remaining (\d+) are left face down and unused/);

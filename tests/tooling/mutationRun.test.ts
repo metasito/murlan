@@ -10,7 +10,7 @@ import { Instrumenter } from "@stryker-mutator/instrumenter";
 import { TapTestRunner } from "@stryker-mutator/tap-runner";
 import { loadWorkflow, stepIn } from "../helpers/workflow.ts";
 import { DATABASE_BACKED_DIR, RANGE_MUTANTS, REFRESH_WEEKS, SHARDS, SLOW_RANGE_MUTANTS, baselineFor, budgetOf, continuationOf, hintsFor, merge, mutantKey, pack, ranges, summarize } from "../../tools/ci/mutation.mjs";
-import config, { MUTATE, nodeArgs } from "../../stryker.config.mjs";
+import config, { MUTATE, nodeArgs } from "../../config/stryker.config.mjs";
 import { ParallelTapRunner, orderFor } from "../../tools/ci/strykerTapRunner.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
@@ -471,7 +471,7 @@ test("mutation.yml hands each run's results to the next, weeks later", () => {
   const handed = steps.find((s) => s.with?.name === "mutation-shard-${{ matrix.slug }}");
   assert.equal(handed?.if, "always()", "a shard that runs out of time loses what it tested");
   assert.match(String(handed?.with?.path), /reports\/mutation\/mutation\.json\s+reports\/stryker-incremental\.json/);
-  assert.match(steps.find((s) => s.name === "Mutate")?.run ?? "", /npx stryker run --mutate "\$MUTATE" --incremental/);
+  assert.match(steps.find((s) => s.name === "Mutate")?.run ?? "", /npx stryker run config\/stryker\.config\.mjs --mutate "\$MUTATE" --incremental/);
 });
 
 test("mutation.yml files every run on the one issue, after every shard", () => {

@@ -30,5 +30,5 @@ to that choice, not a decision.
   `REPLIT_*` fallbacks in CORS and `safeHost`, `.replit` itself and the Replit section of
   `CLAUDE.md` — stays until #1104 and #1105 replace it. `.replit`'s Run-button workflow calls
   npm scripts this change removes; it has no Repl left to run on.
-- `docs/DEPLOY-RUNBOOK.md` still describes a deleted workflow and a dead host until the docs
+- `docs/operations/DEPLOY-RUNBOOK.md` still describes a deleted workflow and a dead host until the docs
   refresh rewrites it.

@@ -1,6 +1,6 @@
 /**
  * Every `dataSet` key a screen publishes for the browser suite or its own style sheet, and the attribute
- * react-native-web renders it as. eslint.guards.cjs requires this at config time, so it
+ * react-native-web renders it as. config/eslint/guards.cjs requires this at config time, so it
  * imports nothing.
  */
 export const CHANNELS = {

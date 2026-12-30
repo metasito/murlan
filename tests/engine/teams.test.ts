@@ -1,11 +1,11 @@
-// tests/engine/teams.test.ts — teams mode is scored as a *team* (docs/GAME-RULES.md §11,
+// tests/engine/teams.test.ts — teams mode is scored as a *team* (docs/product/GAME-RULES.md §11,
 // BRIEF §3.1): the two partners' placement points are summed and the team
 // races to 21. Two invariants are pinned here:
 //
 //  1. the match must resolve on the team's combined placement points, not
 //     per seat — a team holding 20 + 1 has won, and both partners must be
 //     reported as winners even though only one of them crossed the line;
-//  2. the round is played out (docs/GAME-RULES.md §9, § Decisions "Teams win
+//  2. the round is played out (docs/product/GAME-RULES.md §9, § Decisions "Teams win
 //     condition"): a team going out does not end it, and every seat is placed
 //     by the order it emptied its hand — the stats writer skips anyone absent
 //     from `finishingOrder`, and the exchange reads who came last.

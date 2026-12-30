@@ -2,7 +2,7 @@
 // character the app can render.
 //
 // public/fonts/*.woff2 are built from an explicit character set
-// (scripts/build-fonts.mjs) and committed, so a new string carrying a glyph
+// (scripts/fonts/build-fonts.mjs) and committed, so a new string carrying a glyph
 // they were not built with renders as tofu on the web and nowhere else — no
 // error, no warning, in a language most of the player base reads. This is the
 // only thing that says otherwise.
@@ -13,8 +13,8 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import subsetFont from "subset-font";
-import { loadFont, shapeRun } from "../../scripts/build-text-metrics.mjs";
-import { APP_FACES, FONT_SOURCE, subsetCharacters } from "../../scripts/fontSubsetChars.mjs";
+import { loadFont, shapeRun } from "../../scripts/fonts/build-text-metrics.mjs";
+import { APP_FACES, FONT_SOURCE, subsetCharacters } from "../../scripts/fonts/fontSubsetChars.mjs";
 import { cmapCodepoints } from "../helpers/cmap.ts";
 import { SUIT_GLYPHS } from "../../components/cardFaceModel.ts";
 import { SUPPORTED_LOCALES, catalogs } from "../../shared/i18n.ts";
@@ -27,7 +27,7 @@ const families = APP_FACES.map(({ family }) => family);
 const shippedFiles = families.flatMap((family) => [`public/fonts/${family}.woff2`, `assets/fonts/${family}.ttf`]);
 
 const manifest: { characters: string; files: string[] } = JSON.parse(
-  readFileSync(path.join(repoRoot, "scripts", "font-subset.json"), "utf8")
+  readFileSync(path.join(repoRoot, "scripts", "fonts", "font-subset.json"), "utf8")
 );
 
 /**
@@ -43,7 +43,7 @@ test("each shipped face draws every character the app can render that its source
   const needed = subsetCharacters(repoRoot) as string;
   for (const file of shippedFiles) {
     const missing = await tofu(fontSource, readFileSync(path.join(repoRoot, file)), needed);
-    assert.deepEqual(missing, [], `run \`node scripts/build-fonts.mjs\` — ${file} has no glyph for ${JSON.stringify(missing.join(""))}`);
+    assert.deepEqual(missing, [], `run \`node scripts/fonts/build-fonts.mjs\` — ${file} has no glyph for ${JSON.stringify(missing.join(""))}`);
   }
 });
 
@@ -56,7 +56,7 @@ test("each shipped face draws every catalogue string in the case the app draws i
   const needed = [...drawn].filter((ch) => !/\s/u.test(ch)).join("");
   for (const file of shippedFiles) {
     const missing = await tofu(fontSource, readFileSync(path.join(repoRoot, file)), needed);
-    assert.deepEqual(missing, [], `run \`node scripts/build-fonts.mjs\` — ${file} has no glyph for ${JSON.stringify(missing.join(""))}`);
+    assert.deepEqual(missing, [], `run \`node scripts/fonts/build-fonts.mjs\` — ${file} has no glyph for ${JSON.stringify(missing.join(""))}`);
   }
 });
 
@@ -147,7 +147,7 @@ test("the manifest lists every character the app can render", () => {
   assert.deepEqual(
     missing,
     [],
-    `run \`node scripts/build-fonts.mjs\` — these render as tofu on web: ${JSON.stringify(missing.join(""))}`
+    `run \`node scripts/fonts/build-fonts.mjs\` — these render as tofu on web: ${JSON.stringify(missing.join(""))}`
   );
 });
 

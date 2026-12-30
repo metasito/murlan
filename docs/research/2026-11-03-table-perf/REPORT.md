@@ -19,7 +19,7 @@ main thread (Chrome CPU throttled 4x), a table waiting on a turn runs at 15-17 f
 **The existing perf check never measured animation.** `npm run perf:web`
 (`tests/e2e/webPerf.spec.ts`) runs through the `consoleErrors` fixture, which forces reduced motion
 (`tests/e2e/fixtures.ts:131`), as does `openOnlineTable`. Under reduced motion there is no lamp
-sway, the motes sleep and the particle loop idles, so `docs/WEB-PERF.md`'s "a settled table holds
+sway, the motes sleep and the particle loop idles, so `docs/engineering/WEB-PERF.md`'s "a settled table holds
 60fps" never measured the table the owner plays.
 
 ## Instruments

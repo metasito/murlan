@@ -1,4 +1,4 @@
-# The server and the web app it serves, for any host that runs a container (docs/DEPLOY-RUNBOOK.md
+# The server and the web app it serves, for any host that runs a container (docs/operations/DEPLOY-RUNBOOK.md
 # § The container). tests/server/productionInstall.test.ts holds it to deploy/runtime.json.
 FROM mirror.gcr.io/library/node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS build
 WORKDIR /src
@@ -10,7 +10,7 @@ COPY scripts/postinstall.mjs scripts/
 RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run expo:web:build
-RUN npm run server:build && node scripts/assemble-server.mjs /app
+RUN npm run server:build && node scripts/build/assemble-server.mjs /app
 # V8's compiled code for what the server loads. With no env the server loads every module, then refuses to
 # boot. Node finds the code only at the same path, under the same user and Node as here.
 RUN install -d -o node /app/compile-cache \

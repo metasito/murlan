@@ -35,7 +35,7 @@ Verify against source before changing any.
 **UI components**
 
 - **Pass an icon name to `<Ionicons>` as a literal**, or a ternary between two literals, and every
-  wrapper passes props by name. `scripts/iconSubsetChars.mjs` cannot see through a JSX spread, so
+  wrapper passes props by name. `scripts/fonts/iconSubsetChars.mjs` cannot see through a JSX spread, so
   `<IconButton {...props} />` ships a blank box with no error (`tests/tooling/iconSubset.test.ts`).
 - **A labelled control exposes one accessible node**: hide its own words and glyphs with
   `a11yHidden()` (`tests/ui-rules/a11yOneNode.test.ts`). A web defect only — iOS makes the

@@ -4,7 +4,7 @@
 //
 // The card and combination terminology is sourced and owner-settled, attested
 // against primary Albanian-language sources for #29. Used verbatim below:
-//   - "shkallë" / "Shkalla" — straight (§5, §6 of docs/GAME-RULES.md quotes the
+//   - "shkallë" / "Shkalla" — straight (§5, §6 of docs/product/GAME-RULES.md quotes the
 //     Albanian text directly: "Shkalla duhet të ketë të paktën 5 letra")
 //   - "letër" / "letra" — card / cards
 //   - "Fanti" — Jack, "Çupa" — Queen, "Mbreti" — King, "Asi" — Ace
@@ -13,7 +13,7 @@
 //   - "Letër teke" / "dyshe" / "treshe" / "katërshe" — single / pair / triple
 //     / four-of-a-kind
 //   - "pas" / "luaj" / "dorë" / "shokë" — pass / play / a round / friends
-//     (docs/LOCALE-GLOSSARY.md)
+//     (docs/product/LOCALE-GLOSSARY.md)
 //
 // Everything else — general UI chrome, and all narrative/FAQ/tutorial/
 // achievement prose — remains a good-faith machine translation, NOT verified

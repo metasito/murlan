@@ -221,11 +221,11 @@ describe("what a completed request leaves in the log", () => {
     );
   });
 
-  test("docs/PRIVACY.md still claims what the line actually holds", () => {
+  test("legal/PRIVACY.md still claims what the line actually holds", () => {
     // The policy is written to be published, so every clause of it is one the
     // suite above also asserts. This cannot check the prose against the code —
     // it can only refuse to let a clause outlive the assertion that earns it.
-    const policy = readFileSync(path.join(repoRoot, "docs", "PRIVACY.md"), "utf8");
+    const policy = readFileSync(path.join(repoRoot, "legal", "PRIVACY.md"), "utf8");
     for (const claim of [
       /Your IP address is not written/,
       /neither are your request headers/,
@@ -238,6 +238,6 @@ describe("what a completed request leaves in the log", () => {
       /your username where the action was about it/,
       /no id from the address, which is written only when it matches one of our own routes and then only in that route's general form/,
     ])
-      assert.match(policy, claim, `docs/PRIVACY.md no longer states ${claim}`);
+      assert.match(policy, claim, `legal/PRIVACY.md no longer states ${claim}`);
   });
 });

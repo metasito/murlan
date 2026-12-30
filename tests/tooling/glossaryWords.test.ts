@@ -12,7 +12,7 @@ const read = (file: string) => readFileSync(path.join(repoRoot, file), "utf8");
 // Third-party text checked in as it was received: the design prototypes, the vendored skills, the lockfile.
 const VENDORED = ["tests/e2e/fixtures/", "package-lock.json"];
 // Italian and Albanian prose, as in locales/: the retired words are ordinary words there.
-const TRANSLATED = /^(?:locales|docs\/app-store\/(?:sq|site\/(?:it|sq)|metadata\/it))\//;
+const TRANSLATED = /^(?:locales|website\/(?:it|sq)|store\/(?:sq|metadata\/it))\//;
 const CODE = /\.(?:[cm]?[jt]sx?)$/;
 
 const AVOID_LINE = /^_Avoid_:\s*(.*)$/;
@@ -77,7 +77,7 @@ function findHits(file: string, text: string, words: RegExp[], locales: string):
   text.split("\n").forEach((line, i) => {
     if (file === "CONTEXT.md" && AVOID_LINE.test(line)) return;    for (const re of words) {
       for (const m of line.matchAll(re)) {
-        if (file === "docs/GAME-RULES.md" && insideSourceQuote(line, m.index!)) continue;
+        if (file === "docs/product/GAME-RULES.md" && insideSourceQuote(line, m.index!)) continue;
         if (quotesLocale(line, m.index!, locales)) continue;
         if (CODE.test(file) && /\s/.test(m[0]) && !inCodeProse(line, m.index!)) continue;
         hits.push(`${file}:${i + 1}: "${m[0]}" — ${line.trim().slice(0, 120)}`);

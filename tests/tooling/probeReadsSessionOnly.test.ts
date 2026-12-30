@@ -1,4 +1,4 @@
-// The floor under audio-engine-owner's exemption of the probe (eslint.guards.cjs): it may read the
+// The floor under audio-engine-owner's exemption of the probe (config/eslint/guards.cjs): it may read the
 // session's latency, never configure it.
 import { test } from "node:test";
 import assert from "node:assert/strict";

@@ -2,7 +2,7 @@
 --
 --   murlan_migrator  owns the schema and everything in it; the only role that
 --                    can run DDL, so the only one that applies migrations/
---                    (scripts/migrateSchema.ts, or a boot on its credential).
+--                    (scripts/database/migrateSchema.ts, or a boot on its credential).
 --   murlan_runtime   the server's day-to-day role: DML on the tables and
 --                    views, usage of the sequences, execute on the functions
 --                    in public. It boots on a database that already holds
@@ -28,7 +28,7 @@
 -- with no password can still authenticate wherever the server's pg_hba
 -- trusts the connection, so "no password yet" is not the safe side it
 -- reads as. Set each role's password from the secret store and only then
--- grant LOGIN (docs/DEPLOY-RUNBOOK.md § "Database roles"), one password per
+-- grant LOGIN (docs/operations/DEPLOY-RUNBOOK.md § "Database roles"), one password per
 -- role, so a leaked runtime credential is not also the migrator's. A re-run
 -- never touches an existing role's LOGIN or password, so re-provisioning a
 -- live database cannot lock the server out.

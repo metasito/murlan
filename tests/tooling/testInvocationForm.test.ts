@@ -42,7 +42,7 @@ test("no doc, script or workflow runs node --test on a directory, which fails on
     "node --test tools",
     "node --test --test-timeout=1 tests/tooling",
     "node --test --test-reporter spec tests/tooling",
-    "node scripts/nodeTest.mjs --import ./x.mjs --test --test-reporter spec --test-reporter-destination stdout tests/tooling",
+    "node tools/ci/nodeTest.mjs --import ./x.mjs --test --test-reporter spec --test-reporter-destination stdout tests/tooling",
     "node --test \\\n  tests/tooling",
   ];
   for (const form of dirs) assert.equal(directoryForms(form).length, 1, form);

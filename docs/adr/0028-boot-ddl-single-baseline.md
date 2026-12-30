@@ -29,7 +29,7 @@ deploy unbounded, and the day-to-day app role cannot change the schema it serves
 3. **Boot budget.** The whole run — schema lock wait included — shares one overall timeout
    (`MURLAN_SCHEMA_DDL_TIMEOUT_MS`, five minutes by default), enforced per statement through
    `statement_timeout`. A timeout names the expected cause and the way out: pre-create the big
-   index by hand before deploying (`docs/DEPLOY-RUNBOOK.md` § "Pre-create a big index"), or
+   index by hand before deploying (`docs/operations/DEPLOY-RUNBOOK.md` § "Pre-create a big index"), or
    raise the budget for that deploy.
 4. **Destructive change is deliberate.** Renames, drops and retypes remain `npm run db:push`'s
    job under the runbook's destructive procedure (backup first), never boot DDL's. Before the

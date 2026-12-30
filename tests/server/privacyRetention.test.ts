@@ -1,4 +1,4 @@
-// tests/server/privacyRetention.test.ts — docs/PRIVACY.md states a retention window for
+// tests/server/privacyRetention.test.ts — legal/PRIVACY.md states a retention window for
 // each thing the service stores, and every one of those windows is also a
 // constant. Nothing makes the two agree: changing REPLAY_RETENTION_DAYS leaves
 // the document saying 14 days, still green, and now a false statement in a
@@ -20,12 +20,12 @@ import { limiterRetentionMs } from "../../server/http/rateLimit.ts";
 import { CLUSTER_GAP_SECONDS, streamMaxLen } from "../../server/store/redis.ts";
 import "../../server/http/routes/index.ts";
 
-const POLICY = readFileSync("docs/PRIVACY.md", "utf8");
+const POLICY = readFileSync("legal/PRIVACY.md", "utf8");
 
 const hours = (ms: number) => ms / 3_600_000;
 const days = (ms: number) => ms / 86_400_000;
 
-describe("docs/PRIVACY.md states the retention the code enforces", () => {
+describe("legal/PRIVACY.md states the retention the code enforces", () => {
   const cases: [string, () => string][] = [
     ["replays", () => `${REPLAY_RETENTION_DAYS} days`],
     ["crash reports", () => `${CLIENT_ERROR_RETENTION_DAYS} days`],
@@ -47,19 +47,19 @@ describe("docs/PRIVACY.md states the retention the code enforces", () => {
       const stated = figure();
       assert.ok(
         POLICY.includes(stated),
-        `docs/PRIVACY.md no longer says "${stated}" for ${what}. The constant moved; the policy did not.`
+        `legal/PRIVACY.md no longer says "${stated}" for ${what}. The constant moved; the policy did not.`
       );
     });
   }
 
   test("database backups", () => {
-    const source = readFileSync("scripts/prune-backups.mjs", "utf8");
+    const source = readFileSync("scripts/database/prune-backups.mjs", "utf8");
     const match = source.match(/BACKUP_RETENTION_DAYS \?\? "(\d+)"/);
-    assert.ok(match, "scripts/prune-backups.mjs no longer reads BACKUP_RETENTION_DAYS with a literal default");
+    assert.ok(match, "scripts/database/prune-backups.mjs no longer reads BACKUP_RETENTION_DAYS with a literal default");
     const stated = `${match[1]} days after each is made`;
     assert.ok(
       POLICY.includes(`| Database backups | ${stated}`) && POLICY.includes(`deleted, ${match[1]} days after it was made`),
-      `docs/PRIVACY.md no longer says "${stated}" for database backups, in both the table and the deletion paragraph.`
+      `legal/PRIVACY.md no longer says "${stated}" for database backups, in both the table and the deletion paragraph.`
     );
   });
 
@@ -69,7 +69,7 @@ describe("docs/PRIVACY.md states the retention the code enforces", () => {
     assert.ok(spelled, `MAX_DEVICES_PER_USER is ${cap}, which this check cannot spell`);
     assert.ok(
       POLICY.includes(`your ${spelled} most recent`),
-      `docs/PRIVACY.md no longer says "your ${spelled} most recent" devices (MAX_DEVICES_PER_USER = ${cap}).`
+      `legal/PRIVACY.md no longer says "your ${spelled} most recent" devices (MAX_DEVICES_PER_USER = ${cap}).`
     );
   });
 });

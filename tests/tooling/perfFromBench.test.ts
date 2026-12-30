@@ -5,8 +5,8 @@
 // be worse than the gap.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { frameSummary, manifestFromBench } from "../../scripts/perf-from-bench.mjs";
-import { renderPrTable, validateManifest } from "../../scripts/perf-manifest.mjs";
+import { frameSummary, manifestFromBench } from "../../scripts/bench/perf-from-bench.mjs";
+import { renderPrTable, validateManifest } from "../../scripts/bench/perf-manifest.mjs";
 
 const SESSION = "s1";
 let seq = 0;

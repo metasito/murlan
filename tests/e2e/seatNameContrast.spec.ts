@@ -13,7 +13,7 @@ import { CAPTURE_STATES, type CaptureState } from "../../lib/captureStates";
 import { contrastRatio, type Rgb } from "../../lib/contrast";
 
 const BODY_MIN = 4.5;
-// A lit name in the halo of docs/GAME-RULES.md § Decisions, "The lit seat name's contrast", holds that row's floor (tests/tooling/litFloor.test.ts).
+// A lit name in the halo of docs/product/GAME-RULES.md § Decisions, "The lit seat name's contrast", holds that row's floor (tests/tooling/litFloor.test.ts).
 const LIT_FLOOR = 3.1;
 const NAME = '[data-testid="seat-name"]';
 const PAD = 8;

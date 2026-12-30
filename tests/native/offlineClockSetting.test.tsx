@@ -1,5 +1,5 @@
 // tests/native/offlineClockSetting.test.tsx — the offline table keeps the clock the player chose
-// (docs/GAME-RULES.md § Decisions, "The turn clock"): relaxed counts a follow down for twice the
+// (docs/product/GAME-RULES.md § Decisions, "The turn clock"): relaxed counts a follow down for twice the
 // standard window before it passes, and off never times it at all.
 import { describe, it, expect, jest, afterEach } from '@jest/globals';
 import React from 'react';

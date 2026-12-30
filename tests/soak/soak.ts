@@ -537,7 +537,7 @@ export class Seat {
       if (phase.winnerIdx !== seat) return null;
       const hand = s.players[seat]?.hand ?? [];
       // The engine's own list, which is what the server validates against and
-      // what the UI offers (docs/GAME-RULES.md §10).
+      // what the UI offers (docs/product/GAME-RULES.md §10).
       const giveable = getValidGivebackCards(hand, phase.cardFromLoser.id);
       const card = giveable[Math.floor(rng() * giveable.length)];
       if (!card) return null;

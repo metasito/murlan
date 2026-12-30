@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { OUT, TABLE_TEXT, renderTextMetrics, textMetrics } from "../../scripts/build-text-metrics.mjs";
+import { OUT, TABLE_TEXT, renderTextMetrics, textMetrics } from "../../scripts/fonts/build-text-metrics.mjs";
 import { TEXT_METRICS } from "../../components/table/textMetrics.generated.ts";
 import { RECONNECT_CODES } from "../../components/table/connectionNote.ts";
 import { clothFit, clothWidth } from "../../components/table/clothFit.ts";
@@ -54,8 +54,8 @@ function drift(a: unknown, b: unknown, at = ""): string[] {
 
 test("the committed metrics are what the served fonts and locales shape to now", async () => {
   const metrics = await fresh();
-  assert.deepEqual(drift(metrics, TEXT_METRICS), [], "run `node scripts/build-text-metrics.mjs`");
-  assert.equal(readFileSync(OUT, "utf8"), renderTextMetrics(metrics), "run `node scripts/build-text-metrics.mjs`");
+  assert.deepEqual(drift(metrics, TEXT_METRICS), [], "run `node scripts/fonts/build-text-metrics.mjs`");
+  assert.equal(readFileSync(OUT, "utf8"), renderTextMetrics(metrics), "run `node scripts/fonts/build-text-metrics.mjs`");
 });
 
 test("every locale is measured for every key the spec names, and the spec is not empty", () => {

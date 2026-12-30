@@ -1,5 +1,5 @@
 // tests/native/playingOut.test.tsx — offline, once no human holds a card the bots play the round out
-// quicker (docs/GAME-RULES.md § Decisions, "The turn clock"), each once the throw before it has landed.
+// quicker (docs/product/GAME-RULES.md § Decisions, "The turn clock"), each once the throw before it has landed.
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import React from 'react';
 import { AppState } from 'react-native';

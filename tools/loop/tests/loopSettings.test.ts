@@ -21,7 +21,7 @@ describe("loop-settings.json carries what a session no longer inherits from the 
   });
 
   test("resetting the database still asks", () => {
-    assert.ok(settings.autoMode.soft_deny.some((r: string) => r.includes("scripts/reset-db.mjs")));
+    assert.ok(settings.autoMode.soft_deny.some((r: string) => r.includes("scripts/database/reset-db.mjs")));
   });
 
   test("every npm script and script file the settings name exists", () => {

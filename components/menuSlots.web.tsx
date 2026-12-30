@@ -1,4 +1,4 @@
-// The rules and the tutorial stay out of the web first load (docs/BUNDLE.md): each is its own chunk, fetched at idle time or when opened, and so are the screens behind home together.
+// The rules and the tutorial stay out of the web first load (docs/engineering/BUNDLE.md): each is its own chunk, fetched at idle time or when opened, and so are the screens behind home together.
 import { createElement, type ComponentType } from "react";
 import { useLocalSearchParams } from "expo-router";
 import { innerChunk, rulesChunk, tutorialChunk } from "@/components/menuChunks";

@@ -6,7 +6,7 @@
  * Builds the player's Release app for the simulator, starts the real server on a throwaway schema, and
  * walks the screens on simulators of its own, so nobody's running simulator is touched. Needs macOS
  * with Xcode, Maestro on PATH (or MAESTRO=<its binary>), and DATABASE_URL and REDIS_URL; without
- * those two it starts the Docker stack of scripts/dev-stack.mjs.
+ * those two it starts the Docker stack of scripts/dev/dev-stack.mjs.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -28,7 +28,7 @@ import { writeAsyncStorage, writeCookie } from "./simStorage.ts";
 import { APP_PORT, offlineSaveOf, openTable, type StoreTable } from "./table.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const SHOTS_DIR = path.join(ROOT, "docs/app-store/screenshots");
+const SHOTS_DIR = path.join(ROOT, "store/screenshots");
 const BUNDLE = "com.metasito.murlan";
 const DAY_MS = 86_400_000;
 const RUNTIME = "com.apple.CoreSimulator.SimRuntime.iOS-27-2";
@@ -125,8 +125,8 @@ function simulator(size: SizeName, app: string): string {
 
 function databaseEnv(): void {
   if (process.env.DATABASE_URL && process.env.REDIS_URL) return;
-  run(process.execPath, ["scripts/dev-stack.mjs", "up"]);
-  for (const line of run(process.execPath, ["scripts/dev-stack.mjs", "env"]).split("\n")) {
+  run(process.execPath, ["scripts/dev/dev-stack.mjs", "up"]);
+  for (const line of run(process.execPath, ["scripts/dev/dev-stack.mjs", "env"]).split("\n")) {
     const [, key, value] = /^(?:export )?(DATABASE_URL|REDIS_URL)=["']?([^"'\s]+)/.exec(line) ?? [];
     if (key) process.env[key] = value;
   }

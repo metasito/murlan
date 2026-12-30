@@ -10,7 +10,7 @@ were handed to it, not fixed here.
 log line or a measurement. Inferred findings were dropped.
 
 - *Blind spots*: 17 defects planted against 16 invariants from `CLAUDE.md`, `components/CLAUDE.md`,
-  `server/CLAUDE.md` and `docs/GAME-RULES.md` § Decisions, one test file run per plant.
+  `server/CLAUDE.md` and `docs/product/GAME-RULES.md` § Decisions, one test file run per plant.
   **9 stayed green.**
 - *Flakiness*: 428 `ci.yml` runs over 14 days, every `Flaky, passed on retry` annotation, and every
   head SHA whose conclusion differed between attempts.

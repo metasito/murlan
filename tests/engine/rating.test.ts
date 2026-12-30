@@ -234,7 +234,7 @@ test("provisionalLeft counts the rounds a record still needs, and is undefined o
   assert.equal(provisionalLeft({ rounds: PROVISIONAL_ROUNDS + 7 }), undefined);
 });
 
-// docs/GAME-RULES.md has no ladder section; the K tiers are rating.ts's own convention.
+// docs/product/GAME-RULES.md has no ladder section; the K tiers are rating.ts's own convention.
 // At equal ratings a duel's winner takes K/2, so the delta names the K in force.
 test("a record's K steps down at exactly 2x the provisional gate and at 30 rounds", () => {
   const winnerGain = (rounds: number) =>

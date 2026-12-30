@@ -35,7 +35,7 @@ runs:
         apk=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
         [ -n "$apk" ] || { echo "::error::assembleRelease produced no APK."; exit 1; }
         unzip -q "$apk" -d "$RUNNER_TEMP/apk"
-        node scripts/e2eBuildMark.mjs --present "$RUNNER_TEMP/apk" --mark diagnostics
+        node scripts/dev/e2eBuildMark.mjs --present "$RUNNER_TEMP/apk" --mark diagnostics
         aapt=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -1)
         echo "APP_APK=$GITHUB_WORKSPACE/$apk" >> "$GITHUB_ENV"
         echo "APP_ID=$("$aapt" dump packagename "$apk")" >> "$GITHUB_ENV"
@@ -50,6 +50,6 @@ runs:
         OUT_DIR: ${{ inputs.out-dir }}
         RECORD: ${{ inputs.record }}
       run: |
-        nohup node scripts/diagnostics-collector.mjs "$OUT_DIR/$RECORD" > "$OUT_DIR/collector.log" 2>&1 &
+        nohup node scripts/bench/diagnostics-collector.mjs "$OUT_DIR/$RECORD" > "$OUT_DIR/collector.log" 2>&1 &
         for _ in $(seq 1 20); do curl -sf http://127.0.0.1:5099/ >/dev/null && break; sleep 1; done
         curl -sf http://127.0.0.1:5099/

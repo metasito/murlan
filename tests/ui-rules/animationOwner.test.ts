@@ -1,4 +1,4 @@
-// tests/ui-rules/animationOwner.test.ts — the exemptions to eslint.guards.cjs's `one-animation-owner`, pinned.
+// tests/ui-rules/animationOwner.test.ts — the exemptions to config/eslint/guards.cjs's `one-animation-owner`, pinned.
 //
 // The guard refuses a per-frame callback or an endless loop outside lib/motion.ts. Its `ignores` are
 // whole files, so this holds what a glob cannot: each exempt file still makes the call it was
@@ -12,7 +12,7 @@ import path from "node:path";
 import { sourcesUnder } from "../helpers/sourceScan.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const { GUARDS } = createRequire(import.meta.url)("../../eslint.guards.cjs") as {
+const { GUARDS } = createRequire(import.meta.url)("../../config/eslint/guards.cjs") as {
   GUARDS: { id: string; ignores?: { glob: string }[] }[];
 };
 

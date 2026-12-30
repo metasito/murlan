@@ -1,22 +1,9 @@
-# Dependency updates, once this file is active (it is not yet — see below),
-# land as pull requests into the redesign branch, never auto-merged: a human
-# (or the reviewing agent) merges, CI gates. Patch and minor updates will
-# arrive grouped into one PR per ecosystem; majors are left ungrouped so
-# each arrives alone with its own breaking-change reading. Exact pins in
-# package.json stay exact — Dependabot proposes the bump, it does not widen
-# a range. The docker ecosystem covers the Dockerfile's digest-pinned base
-# image, which neither npm nor github-actions can see.
-#
-# Inert until it lands on the default branch: GitHub reads
-# .github/dependabot.yml only from the default branch, so while this file
-# exists only on redesign/murlan-royale Dependabot raises nothing at all.
-# Once it reaches main (the redesign merge, or a cherry-pick ahead of it),
-# target-branch sends every update PR into redesign instead.
+# Weekly update pull requests against main. A person or the reviewing agent merges each one; CI gates it.
+# Patch and minor updates come as one pull request per ecosystem, a major one alone. Exact pins stay exact.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
-    target-branch: redesign/murlan-royale
     schedule:
       interval: weekly
       day: monday
@@ -25,10 +12,9 @@ updates:
     groups:
       patch-and-minor:
         update-types: [patch, minor]
-    labels: [dependencies]
   - package-ecosystem: github-actions
-    directory: /
-    target-branch: redesign/murlan-royale
+    # The composite actions carry pins of their own, and `/` covers the workflows only.
+    directories: ["/", "/.github/actions/*"]
     schedule:
       interval: weekly
       day: monday
@@ -37,10 +23,9 @@ updates:
     groups:
       patch-and-minor:
         update-types: [patch, minor]
-    labels: [dependencies, ci]
+  # The Dockerfile's base image, pinned by digest. infra/backup/Dockerfile takes its image from deploy/runtime.json.
   - package-ecosystem: docker
     directory: /
-    target-branch: redesign/murlan-royale
     schedule:
       interval: weekly
       day: monday
@@ -49,4 +34,3 @@ updates:
     groups:
       patch-and-minor:
         update-types: [patch, minor]
-    labels: [dependencies, docker]

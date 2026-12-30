@@ -1,5 +1,5 @@
 // tests/tooling/checkStrictIndexed.test.ts — the noUncheckedIndexedAccess ratchet
-// (tsconfig.strictIndexed.json + scripts/checkStrictIndexed.mjs) can only
+// (config/tsconfig.strictIndexed.json + tools/ci/checkStrictIndexed.mjs) can only
 // ever be as strong as its floor. An include list that matches nothing
 // typechecks clean, and that is indistinguishable from a real pass unless
 // something asserts it is not one — the self-defeating safeguard CLAUDE.md
@@ -8,7 +8,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
-import { REPO_ROOT, areasOf, runStrictIndexedCheck } from "../../scripts/checkStrictIndexed.mjs";
+import { REPO_ROOT, areasOf, runStrictIndexedCheck } from "../../tools/ci/checkStrictIndexed.mjs";
 
 // tsconfig `include` globs resolve relative to the config file's own
 // directory, so a scratch config has to live inside the repo — an OS temp
@@ -28,7 +28,7 @@ function checkScratch(name: string, contents: object): { ok: boolean; message: s
 
 describe("noUncheckedIndexedAccess ratchet", () => {
   test("areasOf reads the top-level directory off each include glob", () => {
-    assert.deepEqual(areasOf({ include: ["server/**/*.ts", "context/**/*.tsx"] }), [
+    assert.deepEqual(areasOf({ include: ["../server/**/*.ts", "../context/**/*.tsx"] }), [
       "server",
       "context",
     ]);
@@ -37,8 +37,8 @@ describe("noUncheckedIndexedAccess ratchet", () => {
   });
 
   test("the real config still covers every area it has ever proven clean", () => {
-    const config = JSON.parse(readFileSync(path.join(REPO_ROOT, "tsconfig.strictIndexed.json"), "utf8"));
-    for (const glob of ["server/**/*.ts", "context/**/*.tsx"]) assert.ok(config.include.includes(glob), `${glob} left the ratchet`);
+    const config = JSON.parse(readFileSync(path.join(REPO_ROOT, "config/tsconfig.strictIndexed.json"), "utf8"));
+    for (const glob of ["../server/**/*.ts", "../context/**/*.tsx"]) assert.ok(config.include.includes(glob), `${glob} left the ratchet`);
     assert.equal(config.exclude, undefined, "an exclude narrows an area without leaving the include list");
     assert.equal(config.files, undefined);
   });

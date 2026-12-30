@@ -1,4 +1,4 @@
-// No player opens the capture screen, so it stays out of the web first load (docs/BUNDLE.md).
+// No player opens the capture screen, so it stays out of the web first load (docs/engineering/BUNDLE.md).
 import { lazy, Suspense } from "react";
 import { tableChunk } from "@/components/tableChunk";
 import { SkiaLoadFailed } from "@/components/table/skiaLoadFailed";

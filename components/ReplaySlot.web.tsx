@@ -1,4 +1,4 @@
-// The replay stays out of the web first load (docs/BUNDLE.md): it is its own chunk.
+// The replay stays out of the web first load (docs/engineering/BUNDLE.md): it is its own chunk.
 import { createElement } from "react";
 import { View } from "react-native";
 import { PageFailed } from "@/components/PageFailed";
