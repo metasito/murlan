@@ -8,7 +8,7 @@ export interface EngineStats {
   plays: number;
   dropped: number;
   rebuilds: number;
-  /** Decoded music loops held; the engines keep at most the playing one and a fading one. */
+  /** Music loops held: decoded on web, open file streams on native. At most the playing, the fading and the opening one. */
   resident: number;
   /** Decoded effect bytes held, against `EFFECT_CACHE_CAP_BYTES`. */
   effectBytes: number;

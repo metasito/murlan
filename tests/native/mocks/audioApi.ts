@@ -54,6 +54,8 @@ interface AudioApiState {
   failResumes: number;
   failDecode: boolean;
   failSession: boolean;
+  /** A streamed loop that cannot be opened. */
+  failOpen: boolean;
   durationS: number;
   /** The decoded samples of the effect at `path`; by default sound from the first sample. */
   pcm: ((path: string) => Float32Array) | null;
@@ -61,7 +63,7 @@ interface AudioApiState {
 
 export function audioApiState(): AudioApiState {
   const g = globalThis as { __audioApi?: AudioApiState };
-  g.__audioApi ??= { log: [], session: [], contexts: [], decoded: [], nextId: 0, epoch: 0, failResumes: 0, failDecode: false, failSession: false, durationS: 1, pcm: null };
+  g.__audioApi ??= { log: [], session: [], contexts: [], decoded: [], nextId: 0, epoch: 0, failResumes: 0, failDecode: false, failSession: false, failOpen: false, durationS: 1, pcm: null };
   return g.__audioApi;
 }
 
@@ -176,6 +178,38 @@ export class MockContext {
   createBufferSource(): MockNode {
     return node("source", this);
   }
+  createMediaElementSource(element: MockElement): MockNode {
+    const n = node("source", this);
+    n.loop = true;
+    n.buffer = buffer(element.uri, this.sampleRate);
+    element.routed = { node: n, context: this };
+    return n;
+  }
+}
+
+/** What `<Audio>` hands out: a looping file that sounds once routed and played. */
+export interface MockElement {
+  uri: string;
+  routed?: { node: MockNode; context: MockContext };
+  play(): void;
+}
+
+export function mediaElement(uri: string): MockElement {
+  const element: MockElement = { uri, play: () => element.routed!.node.start(element.routed!.context.currentTime) };
+  return element;
+}
+
+function mockAudio() {
+  const React = require("react") as typeof import("react");
+  return React.forwardRef<MockElement, { source: string; onLoad(): void; onError(): void }>(function Audio({ source, onLoad, onError }, ref) {
+    React.useImperativeHandle(ref, () => mediaElement(source), [source]);
+    React.useEffect(() => {
+      if (audioApiState().failOpen) onError();
+      else onLoad();
+      // Once per mount, as the library loads a source once.
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    return null;
+  });
 }
 
 export function newEpoch(): void {
@@ -184,6 +218,7 @@ export function newEpoch(): void {
   s.failResumes = 0;
   s.failDecode = false;
   s.failSession = false;
+  s.failOpen = false;
   s.durationS = 1;
   s.pcm = null;
   s.log.length = 0;
@@ -203,6 +238,7 @@ export function audioApiModule() {
   return {
     __esModule: true,
     AudioContext: MockContext,
+    Audio: mockAudio(),
     AudioManager: {
       setAudioSessionOptions: (o: unknown) => {
         if (s.failSession) throw new Error("session busy");

@@ -20,6 +20,7 @@ import { APP_FONTS } from "@/lib/device/fonts";
 import { installKeyStyles } from "@/components/parts/keyInput";
 import { installGlobalErrorHandlers, setCurrentScreen } from "@/lib/errorReporting";
 import { backgroundMusic, startFeedback } from "@/lib/device/feedback";
+import { MusicHost } from "@/lib/device/musicHost";
 import { startServiceWorker } from "@/lib/device/serviceWorker";
 import type { TrackId } from "@/lib/device/musicTracks";
 import { comesFromRoom, flownScreen } from "@/components/rooms/flightPlan";
@@ -104,6 +105,7 @@ export function RootLayoutNav() {
           <Stack.Screen name="bench" />
         </Stack.Protected>
       </Stack>
+      <MusicHost />
       {opens && <Opening />}
       <NotificationBanner
         notification={notification}

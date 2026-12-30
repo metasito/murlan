@@ -57,7 +57,7 @@ describe('music follows the route', () => {
   beforeEach(async () => {
     jest.useFakeTimers();
     setMusicVolume(0);
-    await bootFeedback();
+    await bootFeedback({ host: false });
     mockPathname = '/';
   });
   afterEach(() => {

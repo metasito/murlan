@@ -117,7 +117,7 @@ describe('feedback', () => {
     appStateHandler()('active');
     await settle(2000);
     const now = ctxTime(performance.now());
-    expect(loops().filter((n) => (n.stoppedAt ?? Infinity) > now && gainAt(n.outputs[0], now) > 0.01).map(fileOf)).toEqual(['menu']);
+    expect(loops().filter((n) => !n.disconnected && gainAt(n.outputs[0], now) > 0.01).map(fileOf)).toEqual(['menu']);
   });
 
   it('a vote cue arriving over a sting starts when the sting ends, and over none starts at once', async () => {
