@@ -38,7 +38,7 @@ import {
   PASSWORD_RESET_TOKEN_TTL_MS,
 } from "../authTokens.ts";
 import { userStore, UsernameTakenError } from "../../store/userStore.ts";
-import { deletePushToken } from "../../socket/push.ts";
+import { deletePushToken, deleteWebPushSubscription } from "../../socket/push.ts";
 import { revokeAccountSockets } from "../../socket/socketRegistry.ts";
 import { mintSocketTicket } from "../../socket/ticket.ts";
 import { fieldPayloads, payload } from "../../shared/payload.ts";
@@ -395,11 +395,12 @@ export function mountAuth(app: Express): void {
   });
 
   on(app, "POST /api/auth/logout", async (req, res) => {
-    const { userId, pushToken } = req.session;
+    const { userId, pushToken, webPushEndpoint } = req.session;
     const sid = req.sessionID;
     // Before the destroy: a delete that throws must leave the session standing,
     // since the client then keeps both.
     if (userId && pushToken) await deletePushToken(userId, pushToken);
+    if (userId && webPushEndpoint) await deleteWebPushSubscription(userId, webPushEndpoint);
     req.session.destroy(async (destroyErr) => {
       // The session still stands, so the client keeps it — and its sockets.
       if (destroyErr) {

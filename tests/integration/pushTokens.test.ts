@@ -14,7 +14,7 @@ import {
   skipMessage,
   type TestServer,
 } from "../helpers/testServer.ts";
-import { connectAs, DEADLINE_SCALE, eventually, waitFor, type TestSocket } from "../helpers/client.ts";
+import { connectAs, DEADLINE_SCALE, eventually, register, waitFor, type TestSocket } from "../helpers/client.ts";
 import { isShownOnline } from "../../server/socket/socketRegistry.ts";
 import { translate } from "../../shared/i18n.ts";
 import { createServer, type Server } from "node:http";
@@ -400,5 +400,48 @@ describe("push token registry", { skip: hasDatabase() ? false : skipMessage() },
     } finally {
       ana.socket.close();
     }
+  });
+});
+
+describe("web push subscriptions", { skip: hasDatabase() ? false : skipMessage() }, () => {
+  let server: TestServer;
+  before(async () => {
+    server = await startTestServer();
+  });
+  after(async () => {
+    await server.stop();
+  });
+
+  const subscription = (name: string) => ({
+    endpoint: `https://fcm.googleapis.com/fcm/send/${name}`,
+    p256dh: "B".repeat(87),
+    auth: "a".repeat(22),
+  });
+  const post = (cookie: string, path: string, body?: unknown) =>
+    fetch(`${server.url}${path}`, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  const endpointsOf = async (userId: string) =>
+    (await server.query("SELECT endpoint FROM web_push_subscriptions WHERE user_id = $1", [userId])).map((r) => r.endpoint as string);
+
+  test("a server without keys boots, and offers none", async () => {
+    const { cookie } = await register(server, "web_nokey");
+    const res = await fetch(`${server.url}/api/push/web`, { headers: { cookie } });
+    assert.deepEqual(await res.json(), { publicKey: null });
+  });
+
+  test("a browser subscribes once, to a push service only, and logout forgets it", async () => {
+    const { user, cookie } = await register(server, "web_sub");
+    for (const endpoint of ["https://127.0.0.1/x", "http://fcm.googleapis.com/x"]) {
+      assert.equal((await post(cookie, "/api/push/web", { ...subscription("x"), endpoint })).status, 400, endpoint);
+    }
+    assert.equal((await post(cookie, "/api/push/web", subscription("one"))).status, 200);
+    assert.equal((await post(cookie, "/api/push/web", subscription("one"))).status, 200);
+    assert.deepEqual(await endpointsOf(user.id), [subscription("one").endpoint]);
+
+    assert.equal((await post(cookie, "/api/auth/logout")).status, 200);
+    assert.deepEqual(await endpointsOf(user.id), []);
   });
 });

@@ -17,6 +17,7 @@ import { usePage } from "@/components/pageFrame";
 import { Note } from "@/components/parts/Note";
 import { PlayerSheet, type PlayerStep } from "@/components/PlayerMenu";
 import { PresenceDot } from "@/components/PresenceDot";
+import { PushAsk } from "@/components/PushAsk";
 import { FIRST_QUICK_MODE, QUICK_MODES } from "@/components/rooms/quickModes";
 import { FreePlace, SunkPlace } from "@/components/rooms/SunkPlace";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -31,6 +32,7 @@ import { ApiError, serverErrorMessage } from "@/lib/apiError";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { registerForPush } from "@/lib/device/pushRegistration";
+import { askForPush, pushOffer, type PushOffer } from "@/lib/device/webPush";
 import { useTranslation } from "@/lib/i18n";
 import { markStale, queryKey, useApi, type ApiKey, type ListRead, type Row } from "@/lib/queries";
 import { api } from "@/lib/query-client";
@@ -307,11 +309,17 @@ export function FriendsScreen() {
 
   // Asked here rather than at launch: the only notification the app sends is
   // an invite from someone on this screen, so this is where the permission
-  // means something. Idempotent — it only prompts while the OS says the
-  // question is still open.
+  // means something. Idempotent — a phone only prompts while the OS says the
+  // question is still open, and a browser only from the key below.
+  const [offer, setOffer] = useState<PushOffer>(null);
   useEffect(() => {
     void registerForPush();
+    void pushOffer().then(setOffer);
   }, []);
+  const allowPush = () => {
+    void askForPush();
+    setOffer(null);
+  };
 
   const [drawn, setDrawn] = useState(DRAWN);
   const [showBlocked, setShowBlocked] = useState(false);
@@ -338,7 +346,9 @@ export function FriendsScreen() {
   // Without a connection the title says so, and pressing "again" would change nothing.
   const failed = offline && count > 0 ? [] : lists.filter((list) => list.isError);
   const missing = failed.some((list) => list.data === undefined);
-  const lineH = failed.length > 0 && !loading ? ERROR_H : 0;
+  // The same line carries the notifications key, where there is someone to be invited by and nothing has failed.
+  const pushAsk = offer && count > 0 && failed.length === 0 ? offer : null;
+  const lineH = (failed.length > 0 && !loading) || (pushAsk && !adding) ? ERROR_H : 0;
   const online = others.filter((friend) => onlineIds.has(friend.id));
   const { row, rows, w, between, places, abreast } = figureSize(page, text, count + 1, lineH);
   const nobody = !loading && count === 0;
@@ -428,7 +438,7 @@ export function FriendsScreen() {
         nonce={searchNonce}
         label={searchResult ? t("friends.foundA11yLabel", { username: searchResult.username }) : ""}
       />
-      {!asks && <View style={[styles.line, { minHeight: lineH }]}>{count > 0 && error}</View>}
+      {!asks && <View style={[styles.line, { minHeight: lineH }]}>{count > 0 && (pushAsk ? <PushAsk offer={pushAsk} onAllow={allowPush} /> : error)}</View>}
       {loading && count === 0 ? (
         <View style={row && styles.middle}>
           <View style={row && { height: figureTall(w), paddingTop: w * HAT }}>

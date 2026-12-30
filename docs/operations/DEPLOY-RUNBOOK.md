@@ -340,6 +340,14 @@ Missing either only logs a warning and skips the send (`server/http/mail.ts`):
 - `RESEND_API_KEY` — Resend API key for `server/http/mail.ts`
 - `MAIL_FROM_ADDRESS` — the verified "from" address Resend sends as
 
+These send a friend's invite to the web game as a push (`server/socket/webPush.ts`). Without both
+keys the server boots, offers browsers nothing and sends nothing:
+
+- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` — one pair, made once with `npx web-push generate-vapid-keys`
+  and kept in the password manager. A new pair ends every subscription until its browser next opens Friends.
+- `VAPID_SUBJECT` — optional, a `mailto:` or `https:` contact the push services may use; the support
+  address when unset.
+
 These prove the app owns `/join/<CODE>` links (`server/http/appLinks.ts`). Unset, its
 file answers 404 and that platform's links open the web app:
 

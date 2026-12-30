@@ -165,6 +165,7 @@ import { DealFlights, useDeal, type DealSound } from "@/components/table/deal";
 import { useRoundOutcome } from "@/components/table/useRoundOutcome";
 import { traceOnset } from "@/lib/e2eTrace";
 import { dealHeard, event, uiFeedback } from "@/lib/device/feedback";
+import { askForRating } from "@/lib/device/storeReview";
 import { useLandscapeLock, useOrientedWindow, usePortraitInterface } from "@/lib/device/orientation";
 import { useDensity } from "@/lib/sharp";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -211,6 +212,8 @@ const OPENING_ROOM = 0.92;
 const NO_DISMISS = () => {};
 /** With this many cards left somebody may soon be out, and the medals are fetched. */
 const NEARLY_OUT = 4;
+/** Longer than a press: the touch that settles the board may be on the key that leaves it. */
+const RATING_ASK_MS = 1000;
 const { landed: FRAME_LANDED } = matchEndingOnsets(0);
 const NOBODY: readonly Leaving[] = [];
 const NO_POINTS: Record<string, number> = {};
@@ -954,6 +957,24 @@ export function GameTable({
       if (landed && before === false && wonMatch) scheduleOnRN(rainPieces);
     }
   );
+  const boardSettled = matchEndingOnsets(players.length).settled;
+  const [boardRead, setBoardRead] = useState(false);
+  useAnimatedReaction(
+    () => matchEnding.clock.value >= boardSettled,
+    (settled, before) => {
+      if (before !== null && settled !== before) scheduleOnRN(setBoardRead, settled);
+    }
+  );
+  // A shared device's table has no viewer: the winner it celebrates may be anybody.
+  const ratingDue = boardRead && wonMatch && !shared && !leaving && !matchActions?.again?.tally?.voted;
+  useEffect(() => {
+    if (!ratingDue) return;
+    const ask = setTimeout(() => {
+      setBoardRead(false);
+      askForRating();
+    }, RATING_ASK_MS);
+    return () => clearTimeout(ask);
+  }, [ratingDue]);
   const roundSpoken = roundPlace > 0 ? roundResultSpoken(roundPlace, pillStandings?.rows.find((r) => r.mine), t, tn, roundName) : "";
   const [leftTableLive, setLeftTableLive] = useState(false);
   useAnimatedReaction(

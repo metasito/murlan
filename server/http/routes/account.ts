@@ -1,8 +1,9 @@
 import type { Express } from "express";
-import { AccountExportDownloadQuery, PushTokenSchema, RenameSchema } from "../../../shared/httpSchemas.ts";
+import { AccountExportDownloadQuery, PushTokenSchema, RenameSchema, WebPushSubscriptionSchema } from "../../../shared/httpSchemas.ts";
 import { accountExportName } from "../../../shared/accountExportName.ts";
 import { DEFAULT_LOCALE } from "../../../shared/i18n.ts";
 import { routeLimiter } from "../rateLimit.ts";
+import { readLimiter } from "./readLimiter.ts";
 import { on, onSignedIn } from "../mount.ts";
 import { validate, validateQuery } from "../validate.ts";
 import { ACCOUNT_EXPORT_LINK_TTL_MS, mintAuthToken, redeemAuthToken } from "../authTokens.ts";
@@ -11,7 +12,8 @@ import { deleteUser } from "../deleteAccount.ts";
 import { exportAccount } from "../exportAccount.ts";
 import { logger } from "../../shared/logger.ts";
 import { userStore, UsernameTakenError } from "../../store/userStore.ts";
-import { savePushToken } from "../../socket/push.ts";
+import { savePushToken, saveWebPushSubscription } from "../../socket/push.ts";
+import { webPushPublicKey } from "../../socket/webPush.ts";
 import { evictUser } from "../../socket/socketRegistry.ts";
 import { friendships } from "../../socket/friendships.ts";
 import { trackStep } from "../../shared/usage.ts";
@@ -78,6 +80,17 @@ export function mountAccount(app: Express): void {
     const { token, platform, locale } = req.body;
     await savePushToken(userId, token, platform, locale ?? DEFAULT_LOCALE);
     req.session.pushToken = token;
+    res.json({ ok: true });
+  });
+
+  onSignedIn(app, "GET /api/push/web", readLimiter, (_req, res) => {
+    res.json({ publicKey: webPushPublicKey() });
+  });
+
+  onSignedIn(app, "POST /api/push/web", pushLimiter, validate(WebPushSubscriptionSchema), async (req, res, userId) => {
+    const { endpoint, p256dh, auth, locale } = req.body;
+    await saveWebPushSubscription(userId, { endpoint, p256dh, auth, locale: locale ?? DEFAULT_LOCALE });
+    req.session.webPushEndpoint = endpoint;
     res.json({ ok: true });
   });
 

@@ -6,6 +6,7 @@ import { PASSWORD_MAX, PASSWORD_MIN } from "./passwordLength.ts";
 import { PLAYER_REPORT_DETAILS_MAX, PLAYER_REPORT_REASONS } from "./playerReport.ts";
 import { ROOM_CODE_LENGTH } from "./roomCode.ts";
 import { rowId, text } from "./text.ts";
+import { isPushEndpoint } from "./pushEndpoint.ts";
 
 /**
  * Caps, in characters, on a bug report — enforced by `BugReportSchema` below rather than by the
@@ -189,6 +190,16 @@ export const PushTokenSchema = z.object({
     message: "Invalid push token",
   }),
   platform: z.enum(["ios", "android"]),
+  // Optional: absent means English (server/http/routes/account.ts).
+  locale: z.enum(SUPPORTED_LOCALES as [Locale, ...Locale[]]).optional(),
+});
+
+/** A browser subscribing to web push: its `PushSubscription`, flattened. */
+export const WebPushSubscriptionSchema = z.object({
+  endpoint: text().max(2048).refine(isPushEndpoint, { message: "Not a push service address" }),
+  // An uncompressed P-256 point and a 16-byte secret, both base64url.
+  p256dh: text().regex(/^[A-Za-z0-9_-]{87}=?$/),
+  auth: text().regex(/^[A-Za-z0-9_-]{22}(==)?$/),
   // Optional: absent means English (server/http/routes/account.ts).
   locale: z.enum(SUPPORTED_LOCALES as [Locale, ...Locale[]]).optional(),
 });

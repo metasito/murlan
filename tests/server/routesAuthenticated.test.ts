@@ -24,6 +24,8 @@ const PUBLIC = [
 
 const SIGNED_IN = [
   "POST /api/push/token",
+  "GET /api/push/web",
+  "POST /api/push/web",
   "GET /api/auth/me",
   "POST /api/auth/change-password",
   "POST /api/auth/add-email",

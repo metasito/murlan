@@ -6,11 +6,11 @@ Regenerate with `node scripts/build/bundle-report.mjs > docs/engineering/BUNDLE.
 
 ## Production dependencies (installed size in `node_modules/`)
 
-Total: **127.64 MB** across 52 declared dependencies.
+Total: **127.85 MB** across 54 declared dependencies.
 
 | Package | Installed size |
 |---|---|
-| react-native | 20.66 MB |
+| react-native | 20.67 MB |
 | react-native-worklets | 17.37 MB |
 | @shopify/react-native-skia | 11.11 MB |
 | drizzle-orm | 10.03 MB |
@@ -26,7 +26,7 @@ Total: **127.64 MB** across 52 declared dependencies.
 | expo-font | 2.93 MB |
 | react-native-web | 2.87 MB |
 | expo | 2.00 MB |
-| @tanstack/react-query | 1.71 MB |
+| @tanstack/react-query | 1.75 MB |
 | expo-updates | 1.66 MB |
 | socket.io | 1.60 MB |
 | expo-notifications | 1.48 MB |
@@ -49,6 +49,7 @@ Total: **127.64 MB** across 52 declared dependencies.
 | express-session | 135.5 KB |
 | expo-age-range | 125.8 KB |
 | expo-constants | 117.7 KB |
+| web-push | 113.2 KB |
 | helmet | 101.5 KB |
 | pg | 100.2 KB |
 | expo-system-ui | 86.6 KB |
@@ -59,6 +60,7 @@ Total: **127.64 MB** across 52 declared dependencies.
 | expo-keep-awake | 67.8 KB |
 | react-native-turbo-haptics | 59.4 KB |
 | socket.io-adapter | 57.7 KB |
+| expo-store-review | 54.8 KB |
 | rate-limit-redis | 47.5 KB |
 | connect-pg-simple | 23.8 KB |
 | @socket.io/component-emitter | 8.8 KB |
