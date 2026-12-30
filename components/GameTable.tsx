@@ -165,6 +165,7 @@ import { DealFlights, useDeal, type DealSound } from "@/components/table/deal";
 import { useRoundOutcome } from "@/components/table/useRoundOutcome";
 import { traceOnset } from "@/lib/e2eTrace";
 import { dealHeard, event, uiFeedback } from "@/lib/device/feedback";
+import { askForRating } from "@/lib/device/storeReview";
 import { useLandscapeLock, useOrientedWindow, usePortraitInterface } from "@/lib/device/orientation";
 import { useDensity } from "@/lib/sharp";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -948,6 +949,14 @@ export function GameTable({
     () => matchEnding.clock.value >= FRAME_LANDED,
     (landed, before) => {
       if (landed && before === false && wonMatch) scheduleOnRN(rainPieces);
+    }
+  );
+  const boardSettled = matchEndingOnsets(players.length).settled;
+  useAnimatedReaction(
+    () => matchEnding.clock.value >= boardSettled,
+    (settled, before) => {
+      // A shared device's table has no viewer: the winner it celebrates may be anybody.
+      if (settled && before === false && wonMatch && !shared) scheduleOnRN(askForRating);
     }
   );
   const roundSpoken = roundPlace > 0 ? roundResultSpoken(roundPlace, pillStandings?.rows.find((r) => r.mine), t, tn, roundName) : "";
