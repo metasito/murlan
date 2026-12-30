@@ -21,7 +21,7 @@
 // join, deal, move ack, the ramp and the table-start phase as wholes — so a
 // hung server fails the run in bounded time instead of hanging the harness.
 // Runbook, including the server-side gates to read beside a run:
-// docs/BACKEND-HARNESS.md § Load.
+// docs/operations/BACKEND-HARNESS.md § Load.
 import type { PackedGameState, WireRoomState } from "../../shared/protocol.ts";
 import { connect, emitAck, legalMove, register, ticket, waitFor, type AnySocket } from "./blackBox.ts";
 import {

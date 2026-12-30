@@ -1,6 +1,6 @@
 // server/store/clusterPeak.ts — how much cross-instance traffic the streams are sized to hold.
 // deploy/runtime.json carries the launch default; the environment may move it inside the range
-// the sizing in docs/DEPLOY-RUNBOOK.md covers. Its own module so the boot check does not have
+// the sizing in docs/operations/DEPLOY-RUNBOOK.md covers. Its own module so the boot check does not have
 // to live in server/http/bootEnv.ts.
 import runtime from "../../deploy/runtime.json" with { type: "json" };
 
@@ -14,7 +14,7 @@ export const MAX_CLUSTER_MESSAGES_PER_SECOND = 1000;
 /** How long Redis may be unreachable before a stream starts dropping what it missed. */
 export const CLUSTER_GAP_SECONDS = 120;
 
-/** Measured on Valkey 9.1.3 with real inbox entries (docs/DEPLOY-RUNBOOK.md, key-value sizing). */
+/** Measured on Valkey 9.1.3 with real inbox entries (docs/operations/DEPLOY-RUNBOOK.md, key-value sizing). */
 const STREAM_ENTRY_BYTES = 1_821;
 /** Presence, table owners, limit counters and client output buffers. */
 const SMALL_KEYS_BYTES = 64 * 1024 * 1024;

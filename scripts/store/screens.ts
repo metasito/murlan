@@ -1,6 +1,6 @@
 /**
  * The app's own screens the public site shows in a phone, from the web build: `npm run store:screens`.
- * Any machine, no server. It writes docs/app-store/site/<language>/<screen>.webp, by the ids of shots.ts.
+ * Any machine, no server. It writes website/<language>/<screen>.webp, by the ids of shots.ts.
  */
 import { spawnSync } from "node:child_process";
 import { once } from "node:events";
@@ -12,7 +12,7 @@ import { chromium, type Page } from "@playwright/test";
 import { encodeStoredSettings } from "../../lib/settingsEnvelope.ts";
 import { OFFLINE_SAVE_KEY, SETTINGS_KEY, TUTORIAL_PROGRESS_KEY, TUTORIAL_SEEN_KEY } from "../../lib/storageKeys.ts";
 import { settled } from "../../tests/e2e/helpers/settle.ts";
-import { serve } from "../play-check.mjs";
+import { serve } from "../dev/play-check.mjs";
 import { SCREEN } from "./designs.ts";
 import { TABLE, TUTORIAL_STRAIGHT } from "./scenes.ts";
 import { offlineSaveOf } from "./table.ts";
@@ -54,7 +54,7 @@ const SCREENS: Record<string, { stored: Record<string, string>; walk: (page: Pag
   },
 };
 
-const built = spawnSync(process.execPath, [path.join(ROOT, "scripts/e2e-server.mjs"), "--export"], { cwd: ROOT, stdio: "inherit" });
+const built = spawnSync(process.execPath, [path.join(ROOT, "scripts/dev/e2e-server.mjs"), "--export"], { cwd: ROOT, stdio: "inherit" });
 if (built.status !== 0) throw new Error("the web export failed");
 const server = serve(path.join(ROOT, "dist-e2e"), 0);
 await once(server, "listening");
@@ -75,7 +75,7 @@ try {
       await page.mouse.move(0, 0);
       await page.evaluate(() => document.fonts.ready);
       await settled(page, SETTLE_CEILING_MS);
-      const out = path.join("docs/app-store/site", lang, `${name}.webp`);
+      const out = path.join("website", lang, `${name}.webp`);
       writeFileSync(path.join(ROOT, out), await webpOf(tab, await page.screenshot(), "png", SCREEN.w));
       console.log(out);
       await context.close();

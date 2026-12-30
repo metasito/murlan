@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 import { existsSync, globSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
-import { MUTATE } from "../../stryker.config.mjs";
+import { MUTATE } from "../../config/stryker.config.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 const DETECTED = ["Killed", "Timeout"];
@@ -27,7 +27,7 @@ const CONTINUED = "**Survivors, continued:**";
 export const RANGE_MUTANTS = 150;
 
 /**
- * Where the database-backed tests reach (EXTRA_TESTS in stryker.config.mjs): each integration file boots the
+ * Where the database-backed tests reach (EXTRA_TESTS in config/stryker.config.mjs): each integration file boots the
  * server, which runs every module under it, so a surviving mutant there reruns several server boots and
  * costs several times a unit-tested one. A directory, not a list of files: the tests reach files no list
  * would be kept in step with.
@@ -362,7 +362,7 @@ if (isInvokedDirectly(process.argv[1], import.meta.url)) {
   } else if (command === "measured" && input) {
     const nothing = unmeasured(readJson(input), required("MUTATE"));
     if (nothing.length > 0) {
-      console.error(`${nothing.join("\n")}\nNo test file in stryker.config.mjs runs these lines, or Stryker found nothing to mutate.`);
+      console.error(`${nothing.join("\n")}\nNo test file in config/stryker.config.mjs runs these lines, or Stryker found nothing to mutate.`);
       process.exitCode = 1;
     }
   } else if (command === "merge" && input && out) {

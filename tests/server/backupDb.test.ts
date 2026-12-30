@@ -1,7 +1,7 @@
 // tests/server/backupDb.test.ts — the backup script refuses loudly rather than quietly,
 // pruning never empties the directory, and a dump actually restores.
 //
-// docs/DEPLOY-RUNBOOK.md tells an operator to trust this file before a
+// docs/operations/DEPLOY-RUNBOOK.md tells an operator to trust this file before a
 // destructive migration, so the failure that matters is the silent one: exiting 0
 // having written nothing, or writing to a database that was never reachable.
 import { test } from "node:test";
@@ -18,11 +18,11 @@ import {
   startTestServer,
   type TestServer,
 } from "../helpers/testServer.ts";
-import { DUMP_NAME, dumpName } from "../../scripts/backupNaming.mjs";
+import { DUMP_NAME, dumpName } from "../../scripts/database/backupNaming.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const script = path.join(repoRoot, "scripts", "backup-db.mjs");
-const pruneScript = path.join(repoRoot, "scripts", "prune-backups.mjs");
+const script = path.join(repoRoot, "scripts", "database", "backup-db.mjs");
+const pruneScript = path.join(repoRoot, "scripts", "database", "prune-backups.mjs");
 
 interface Ran {
   status: number | null;
@@ -155,13 +155,13 @@ test("the password reaches pg_dump through its environment, never its arguments"
   }
 });
 
-// docs/DEPLOY-RUNBOOK.md drops the schema and restores in one command: half of it applied is a database lost.
+// docs/operations/DEPLOY-RUNBOOK.md drops the schema and restores in one command: half of it applied is a database lost.
 test("the runbook's restore command changes nothing when the dump fails partway, and restores a whole one", { skip: POSIX_ONLY }, async (t) => {
   if (!hasDatabase()) {
     t.skip(skipMessage());
     return;
   }
-  const runbook = readFileSync(path.join(repoRoot, "docs", "DEPLOY-RUNBOOK.md"), "utf8");
+  const runbook = readFileSync(path.join(repoRoot, "docs", "operations", "DEPLOY-RUNBOOK.md"), "utf8");
   const command = /^psql (?:[^\n]*\\\n)*[^\n]*backups\/murlan-<timestamp>\.sql$/m.exec(runbook)?.[0];
   assert.ok(command, "the runbook names no restore command");
   assert.equal(runbook.match(/DROP SCHEMA public/g)?.length, 1, "a second restore recipe is one this test does not run");
@@ -198,8 +198,8 @@ test("the runbook's restore command changes nothing when the dump fails partway,
   }
 });
 
-// scripts/prune-backups.mjs — retention, exercised against a scratch directory
-// full of empty files named the way scripts/backup-db.mjs names real dumps.
+// scripts/database/prune-backups.mjs — retention, exercised against a scratch directory
+// full of empty files named the way scripts/database/backup-db.mjs names real dumps.
 // Age comes from the filename, not the filesystem, so these need no clock
 // tricks: a fake "30 days ago" name is exactly as old as a real one.
 function daysAgo(n: number): Date {
@@ -251,7 +251,7 @@ test("prune refuses a nonsensical retention window rather than silently pruning 
   assert.match(stderr, /BACKUP_RETENTION_DAYS/);
 });
 
-// docs/DEPLOY-RUNBOOK.md's scheduled run command sets no BACKUP_RETENTION_DAYS,
+// docs/operations/DEPLOY-RUNBOOK.md's scheduled run command sets no BACKUP_RETENTION_DAYS,
 // so the default is the retention production actually gets. A default with no
 // test on it can drift to a value that never deletes anything (e.g. beyond
 // any real dump's age) and stay green.

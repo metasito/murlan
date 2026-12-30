@@ -43,7 +43,7 @@ export interface AppliedResults {
   failure?: unknown;
 }
 
-/** docs/GAME-RULES.md § Decisions, "The next-round vote deadline". The next deal clears it. */
+/** docs/product/GAME-RULES.md § Decisions, "The next-round vote deadline". The next deal clears it. */
 export function armVoteDeadline(rt: TableRuntime, roomId: string) {
   arm("voteDeadline", roomId, voteDeadlineMs(), () => void track(rt.expireVoteDeadline(roomId)));
 }
@@ -292,7 +292,7 @@ async function closeMatchWithoutScoring(
 }
 
 /**
- * A match abandoned before its first point (docs/GAME-RULES.md § Decisions): nothing
+ * A match abandoned before its first point (docs/product/GAME-RULES.md § Decisions): nothing
  * earned, nothing taken, rated for nobody — not even the seat that walked
  * out. The caller disposes the table; there is nobody left to show a
  * results screen to.
@@ -303,7 +303,7 @@ export async function voidAbandonedMatch(rt: TableRuntime, roomId: string, game:
 
 /**
  * The table's own unanimous vote to end a match a seat has been vacated
- * from (docs/GAME-RULES.md § Decisions) — penalty-free for everyone still present. Every
+ * from (docs/product/GAME-RULES.md § Decisions) — penalty-free for everyone still present. Every
  * round already finished stays exactly as recorded; only the one in progress,
  * if any, goes unscored. The table is left in place, at the results screen,
  * rather than disposed: the players who agreed to stop are still here.

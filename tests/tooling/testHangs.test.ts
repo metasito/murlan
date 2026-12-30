@@ -15,7 +15,7 @@ import { trackedFiles } from "../helpers/trackedFiles.ts";
 import { blankCommentsAndStrings, sourcesUnder } from "../helpers/sourceScan.ts";
 import { FORCED_EXIT_MS } from "../../server/http/shutdown.ts";
 import { gate } from "../soak/gateBudget.ts";
-import { NO_BACKGROUND_JIT } from "../../scripts/nodeTest.mjs";
+import { NO_BACKGROUND_JIT } from "../../tools/ci/nodeTest.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -414,7 +414,7 @@ describe("a test file that hangs on its way out fails npm test by name", () => {
   test("a run without the exit watch says nothing of it", async () => {
     const { dir, glob } = planted({ "exits.test.mjs": passes });
     try {
-      const argv = ["scripts/nodeTest.mjs", "--import", "./tests/helpers/fileDeadline.mjs", "--test", "--test-force-exit", "--test-reporter=spec", glob];
+      const argv = ["tools/ci/nodeTest.mjs", "--import", "./tests/helpers/fileDeadline.mjs", "--test", "--test-force-exit", "--test-reporter=spec", glob];
       const { code, out } = await run(argv, quiet());
       assert.equal(code, 0, out);
       assert.doesNotMatch(out, /unwatched|exit guard/);
@@ -428,7 +428,7 @@ describe("a test file that hangs on its way out fails npm test by name", () => {
     try {
       writeFileSync(path.join(dir, "notADirectory"), "");
       const env = { ...quiet(), [EXIT_MARKERS_ENV]: path.join(dir, "notADirectory", "markers") };
-      const argv = ["scripts/nodeTest.mjs", "--import", "./tests/helpers/fileDeadline.mjs", "--test", "--test-force-exit", "--test-reporter=spec", glob];
+      const argv = ["tools/ci/nodeTest.mjs", "--import", "./tests/helpers/fileDeadline.mjs", "--test", "--test-force-exit", "--test-reporter=spec", glob];
       const { code, out } = await run(argv, env);
       assert.equal(code, 0, out);
       assert.equal(out.match(/exits\.test\.mjs: its exit is unwatched/g)?.length, 1, out);
@@ -671,7 +671,7 @@ describe("a test file that passed always exits", () => {
   const FORCE_EXIT_ANY = new RegExp(`${FORCE_EXIT}(?:=\\S*)?`);
   const COMMENT = /^\s*(#|\/\/|\/?\*)/;
   const CONTINUATION = /\\\r?\n\s*/g;
-  const OWNER = /^(?:\.\/)?scripts\/nodeTest\.mjs$/;
+  const OWNER = /^(?:\.\/)?tools\/ci\/nodeTest\.mjs$/;
 
   /** The `run:` values of a workflow or action, each read as one shell script. */
   function runBlocks(text: string): string[] {
@@ -707,7 +707,7 @@ describe("a test file that passed always exits", () => {
     return invocation.slice(invocation.indexOf("node", node.index)).replace(/["'`,]+$/, "");
   }
 
-  /** Every run that force-exits, split into those through `scripts/nodeTest.mjs` and those around it. */
+  /** Every run that force-exits, split into those through `tools/ci/nodeTest.mjs` and those around it. */
   function scan(file: string, text: string): { routed: string[]; bypasses: string[] } {
     const routed: string[] = [];
     const bypasses: string[] = [];
@@ -738,7 +738,7 @@ describe("a test file that passed always exits", () => {
       .filter((f) => /\.(json|ya?ml|sh|md|[cm]?[jt]s)$/.test(f))
       .map((f) => [f, scan(f, readFileSync(path.join(repoRoot, f), "utf8"))] as const);
 
-  test("every command that force-exits a test run goes through scripts/nodeTest.mjs", () => {
+  test("every command that force-exits a test run goes through tools/ci/nodeTest.mjs", () => {
     const found = scanned();
     assert.ok(found.some(([f]) => f === ".claude/settings.json"), "the scan no longer reads .claude/");
     const routed = found.flatMap(([, s]) => s.routed);
@@ -747,7 +747,7 @@ describe("a test file that passed always exits", () => {
   });
 
   const FORCE_EXIT_OPTION = ["force", "Exit"].join("");
-  const ROUTED = "node scripts/nodeTest.mjs";
+  const ROUTED = "node tools/ci/nodeTest.mjs";
   const PLANTS: [string, string, string, { routed: number; bypasses: number }][] = [
     ["a comment naming a routed run", "scripts/x.mjs", `// runs as \`${ROUTED} --test ${FORCE_EXIT}\``, { routed: 0, bypasses: 0 }],
     ["a routed command", "package.json", `"t": "${ROUTED} --import ./x.mjs --test ${FORCE_EXIT} \\"g\\""`, { routed: 1, bypasses: 0 }],
@@ -762,7 +762,7 @@ describe("a test file that passed always exits", () => {
     ["a quoted argv", "tools/x.mjs", `spawn(process.execPath, ["--test", "${FORCE_EXIT}", file]);`, { routed: 0, bypasses: 1 }],
     ["a template-literal argv", "tools/x.ts", `spawn(process.execPath, [\`${FORCE_EXIT}\`, file]);`, { routed: 0, bypasses: 1 }],
     ["an argv with a value", "tools/x.mjs", `spawn(process.execPath, ["--test",\n  "${FORCE_EXIT}=true", file]);`, { routed: 0, bypasses: 1 }],
-    ["a routed argv", "tools/x.mjs", `spawn(process.execPath, ["scripts/nodeTest.mjs", "--test", "${FORCE_EXIT}", file]);`, { routed: 1, bypasses: 0 }],
+    ["a routed argv", "tools/x.mjs", `spawn(process.execPath, ["tools/ci/nodeTest.mjs", "--test", "${FORCE_EXIT}", file]);`, { routed: 1, bypasses: 0 }],
     ["node:test's run() forcing exit", "tools/x.mjs", `await run({ files, ${FORCE_EXIT_OPTION}: true });`, { routed: 0, bypasses: 1 }],
     ["node:test's run() not forcing exit", "tools/x.mjs", `await run({ files, ${FORCE_EXIT_OPTION}: false });`, { routed: 0, bypasses: 0 }],
     ["a hook in .claude", ".claude/settings.json", `{ "command": "node --test ${FORCE_EXIT} x.test.ts" }`, { routed: 0, bypasses: 1 }],

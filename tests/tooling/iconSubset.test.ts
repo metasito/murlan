@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { cmapCodepoints } from "../helpers/cmap.ts";
-import { analyzeIcons, analyzeSnippet, iconCharacters, iconGlyphs, vectorIconsVendorDir } from "../../scripts/iconSubsetChars.mjs";
+import { analyzeIcons, analyzeSnippet, iconCharacters, iconGlyphs, vectorIconsVendorDir } from "../../scripts/fonts/iconSubsetChars.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const glyphmapDir = vectorIconsVendorDir("glyphmaps");
@@ -40,7 +40,7 @@ const MAX_SUBSET_RATIO = 0.1;
 test("the subsets exist and are much smaller than the originals", () => {
   for (const family of ["Ionicons"] as const) {
     const subset = path.join(repoRoot, "assets", "fonts", `${family}.subset.ttf`);
-    assert.ok(existsSync(subset), `${subset} is missing — run node scripts/build-icon-fonts.mjs`);
+    assert.ok(existsSync(subset), `${subset} is missing — run node scripts/fonts/build-icon-fonts.mjs`);
     const original = path.join(fontsDir, `${family}.ttf`);
     const ratio = statSync(subset).size / statSync(original).size;
     assert.ok(
@@ -53,10 +53,10 @@ test("the subsets exist and are much smaller than the originals", () => {
 
 test("the shipped subset is the heavy one", () => {
   const font = readFileSync(path.join(repoRoot, "assets", "fonts", "Ionicons.subset.ttf"));
-  assert.ok(font.includes(Buffer.from("Murlan heavy", "utf16le").swap16()), "thin icons — run python3 scripts/embolden-icons.py after the build");
+  assert.ok(font.includes(Buffer.from("Murlan heavy", "utf16le").swap16()), "thin icons — run python3 scripts/fonts/embolden-icons.py after the build");
 });
 
-// One resolver, not two. scripts/iconSubsetChars.mjs's `resolveValues` is what
+// One resolver, not two. scripts/fonts/iconSubsetChars.mjs's `resolveValues` is what
 // both builds the manifest and answers this — the guard asks it "did you
 // resolve this expression", rather than judging the expression's shape on its
 // own, so the two cannot drift apart the way two independently written
@@ -134,7 +134,7 @@ test("the shipped subsets carry a glyph for every name the app renders", async (
       missing,
       [],
       `${family}.subset.ttf carries no glyph for U+${missing.join(", U+")} — ` +
-        `run node scripts/build-icon-fonts.mjs`
+        `run node scripts/fonts/build-icon-fonts.mjs`
     );
   }
 });
@@ -147,14 +147,14 @@ test("the glyph map the web ships holds the names the app renders, and no more",
   assert.deepEqual(
     JSON.parse(readFileSync(at("web"), "utf8")),
     iconGlyphs(repoRoot).Ionicons,
-    "run node scripts/build-icon-fonts.mjs && python3 scripts/embolden-icons.py"
+    "run node scripts/fonts/build-icon-fonts.mjs && python3 scripts/fonts/embolden-icons.py"
   );
   assert.equal(at("ios"), full);
 });
 
 test("no Feather font ships", () => {
   assert.equal(existsSync(path.join(repoRoot, "assets", "fonts", "Feather.subset.ttf")), false);
-  const manifest = JSON.parse(readFileSync(path.join(repoRoot, "scripts", "icon-subset.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(path.join(repoRoot, "scripts", "fonts", "icon-subset.json"), "utf8"));
   assert.deepEqual(Object.keys(manifest), ["Ionicons"]);
   assert.equal(Object.keys(iconCharacters(repoRoot)).includes("Feather"), false);
   assert.doesNotMatch(readFileSync(path.join(repoRoot, "metro.config.js"), "utf8"), /Feather/);

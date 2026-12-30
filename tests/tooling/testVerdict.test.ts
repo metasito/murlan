@@ -62,7 +62,7 @@ const TWINS = under("c/twins.test.ts");
 
 const nodeReporter = pathToFileURL(path.join(ci, "results-node-reporter.mjs")).href;
 const nodeTest = (...files: string[]) => () => [process.execPath, "--test", `--test-reporter=${nodeReporter}`, "--test-reporter-destination=stderr", ...files];
-const npmTest = (glob: string) => () => [process.execPath, path.join(root, "scripts", "nodeTest.mjs"), "--test", `--test-reporter=${nodeReporter}`, "--test-reporter-destination=stderr", glob];
+const npmTest = (glob: string) => () => [process.execPath, path.join(root, "tools", "ci", "nodeTest.mjs"), "--test", `--test-reporter=${nodeReporter}`, "--test-reporter-destination=stderr", glob];
 const resolve = createRequire(import.meta.url).resolve;
 const jestConfig = `module.exports = { rootDir: __dirname, testEnvironment: ${JSON.stringify(resolve("jest-environment-node"))}, transform: {}, reporters: [${JSON.stringify(path.join(ci, "results-jest-reporter.mjs"))}] };\n`;
 const jest = () => [process.execPath, resolve("jest/bin/jest"), "--config", "jest.config.js", "--ci=false"];
@@ -652,7 +652,7 @@ describe("the gate step", () => {
 
     test("every file of the runners' wiring is owned, and so is every file of the verdict over it", () => {
       const wiring = wiringOf(tracked, (f) => readFileSync(path.join(root, f), "utf8"), JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).scripts);
-      for (const f of ["tools/ci/e2e-budget.mjs", "tools/ci/native-budget.mjs", "tools/ci/preflightMemory.mjs", "tools/ci/results-writer.mjs", "scripts/nodeTest.mjs", "jest.config.js", "tests/native/harness/timeoutHeadroomEnvironment.mjs", "tests/native/setup.ts", "tests/native/mocks/http.ts", "tests/native/harness/assetRegistry.ts"]) assert.ok(wiring.includes(f), `${f} is not derived as wiring`);
+      for (const f of ["tools/ci/e2e-budget.mjs", "tools/ci/native-budget.mjs", "tools/ci/preflightMemory.mjs", "tools/ci/results-writer.mjs", "tools/ci/nodeTest.mjs", "jest.config.js", "tests/native/harness/timeoutHeadroomEnvironment.mjs", "tests/native/setup.ts", "tests/native/mocks/http.ts", "tests/native/harness/assetRegistry.ts"]) assert.ok(wiring.includes(f), `${f} is not derived as wiring`);
       const judge = [".github/CODEOWNERS", "package.json", "tests/e2e/tiers.mjs", "tests/tooling/testVerdict.test.ts", "tools/ci/codeowners.mjs", "tools/ci/gate.mjs", LEDGER, "tools/ci/scope.mjs", "tools/ci/scopeOf.mjs", "tools/ci/test-verdict.mjs"];
       const owned = ownedBy(text);
       assert.deepEqual([...wiring, ...judge].filter((f) => !owned(f)), []);
@@ -670,16 +670,15 @@ describe("the gate step", () => {
       "tools/ci/e2e-budget.mjs": "",
       "t/down.mjs": "",
       "t/setup.ts": "",
-      "scripts/nodeTest.mjs": 'import { x } from "./lib/proc.mjs";\n',
+      "tools/ci/nodeTest.mjs": 'import { x } from "../../scripts/lib/proc.mjs";\n',
       "scripts/lib/proc.mjs": "",
       "tools/ci/results-node-reporter.mjs": "",
       "unrelated.mjs": "",
     };
-    const scripts = { test: "node scripts/nodeTest.mjs --test-reporter=./tools/ci/results-node-reporter.mjs \"tests/**/*.test.ts\"", lint: "node unrelated.mjs" };
+    const scripts = { test: "node tools/ci/nodeTest.mjs --test-reporter=./tools/ci/results-node-reporter.mjs \"tests/**/*.test.ts\"", lint: "node unrelated.mjs" };
     assert.deepEqual(wiringOf(Object.keys(tree), (f) => tree[f] ?? null, scripts), [
       "jest.config.js",
       "scripts/lib/proc.mjs",
-      "scripts/nodeTest.mjs",
       "t/bare.ts",
       "t/down.mjs",
       "t/env.mjs",
@@ -687,6 +686,7 @@ describe("the gate step", () => {
       "t/setup.ts",
       "tools/ci/e2e-budget.mjs",
       "tools/ci/native-budget.mjs",
+      "tools/ci/nodeTest.mjs",
       "tools/ci/results-node-reporter.mjs",
     ]);
   });

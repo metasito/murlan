@@ -31,7 +31,7 @@ export function cacheBase(): string {
  */
 function keyInputs(root: string): string[] {
   const configs = trackedRootFiles(root).filter((name) => /^eslint\./.test(name));
-  return ["package-lock.json", "patches", "babel.config.js", ...configs];
+  return ["package-lock.json", "patches", "babel.config.js", "config/eslint", ...configs];
 }
 
 function filesUnder(file: string): string[] {

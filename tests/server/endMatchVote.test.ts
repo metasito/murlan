@@ -222,7 +222,7 @@ describe("a carried vote takes everyone to the board", () => {
   });
 });
 
-describe("a match ended by the vote is never rematched (docs/GAME-RULES.md § Decisions)", () => {
+describe("a match ended by the vote is never rematched (docs/product/GAME-RULES.md § Decisions)", () => {
   /** Two of the four seats finished before the table agreed to stop. */
   function partlyRanked(): OnlineGameState {
     const game = vacatedTable();

@@ -7,7 +7,9 @@ import { fileURLToPath } from "node:url";
 import { kitProblems, pictureOf, SITE_MARK, siteFolderProblem } from "../../scripts/store/kit.ts";
 import { staleTranslations } from "../../scripts/store/legal.ts";
 
-const REPO_KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../docs/app-store");
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const REPO_KIT = path.join(ROOT, "store");
+const REPO_SITE = path.join(ROOT, "website");
 
 /** A header-only JPEG: an APP0 segment, then the frame that carries the size. */
 function jpeg(w: number, h: number): Buffer {
@@ -33,8 +35,10 @@ describe("the App Store kit's check", () => {
   before(() => (dir = mkdtempSync(path.join(tmpdir(), "store-kit-"))));
   after(() => rmSync(dir, { recursive: true, force: true }));
   beforeEach(() => {
-    kit = mkdtempSync(path.join(dir, "kit-"));
-    for (const part of ["metadata", "sq", "site"]) cpSync(path.join(REPO_KIT, part), path.join(kit, part), { recursive: true });
+    const root = mkdtempSync(path.join(dir, "kit-"));
+    kit = path.join(root, "store");
+    for (const part of ["metadata", "sq"]) cpSync(path.join(REPO_KIT, part), path.join(kit, part), { recursive: true });
+    cpSync(REPO_SITE, path.join(root, "website"), { recursive: true });
     for (const lang of ["en-US", "en-GB", "it"]) {
       for (const field of ["support_url", "marketing_url", "privacy_url"]) put(`metadata/${lang}/${field}.txt`, "https://murlan.test/");
     }
@@ -61,7 +65,7 @@ describe("the App Store kit's check", () => {
     ["a space after a comma", "metadata/en-US/keywords.txt", "joker, friends", /a space beside a comma/],
     ["an address that is not https", "metadata/it/support_url.txt", "http://murlan.test/", /not an https address/],
     ["an empty Albanian text", "sq/description.txt", "", /sq\/description\.txt is missing or empty/],
-    ["a placeholder on a support page", "site/it/support.md", "TODO", /support\.md still holds a placeholder/],
+    ["a placeholder on a support page", "../website/it/support.md", "TODO", /support\.md still holds a placeholder/],
     ["a placeholder", "metadata/it/privacy_url.txt", "REPLACE_WITH_SITE_URL/it/privacy/", /placeholder: REPLACE_WITH/],
     ["another platform's name", "metadata/it/description.txt", "Anche su Android", /names another platform: Android/],
     ["release notes for a first version", "metadata/it/release_notes.txt", "Ciao", /takes no "What's New"/],
@@ -89,13 +93,13 @@ describe("the App Store kit's check", () => {
   });
 
   test("the translated legal pages follow the English ones", () => {
-    assert.deepEqual(staleTranslations(path.resolve(REPO_KIT, "../..")), []);
+    assert.deepEqual(staleTranslations(ROOT), []);
   });
 
   test("the site's home page has every one of its words in every language", () => {
     const shapeOf = (value: unknown): unknown =>
       typeof value === "string" ? value.trim() !== "" : Object.fromEntries(Object.entries(value as object).map(([key, inner]) => [key, shapeOf(inner)]));
-    const [en, ...translated] = ["en", "it", "sq"].map((lang) => shapeOf(JSON.parse(readFileSync(path.join(REPO_KIT, "site", lang, "home.json"), "utf8"))));
+    const [en, ...translated] = ["en", "it", "sq"].map((lang) => shapeOf(JSON.parse(readFileSync(path.join(REPO_SITE, lang, "home.json"), "utf8"))));
     assert.doesNotMatch(JSON.stringify(en), /false/);
     for (const words of translated) assert.deepEqual(words, en);
   });

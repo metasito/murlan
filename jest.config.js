@@ -56,7 +56,7 @@ const project = (platform) => ({
 
 // The app ships through the React Compiler and jest-expo's caller leaves it off, so a render count
 // taken in the two projects above is a tree the phone never runs. Asked of Metro's caller flag, as
-// scripts/reactCompilerOptions.mjs does, never configured beside it.
+// scripts/build/reactCompilerOptions.mjs does, never configured beside it.
 const compiled = {
   ...project('ios'),
   displayName: 'compiled',

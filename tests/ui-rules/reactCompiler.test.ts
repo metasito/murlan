@@ -23,7 +23,7 @@ import {
   reactCompiler,
   reactCompilerOptions,
   runtimeModule,
-} from "../../scripts/reactCompilerOptions.mjs";
+} from "../../scripts/build/reactCompilerOptions.mjs";
 import { scanSources, sourcesUnder } from "../helpers/sourceScan.ts";
 import { cacheFor, sharedCheckout } from "../helpers/cacheDir.ts";
 
@@ -102,7 +102,7 @@ const COMPILED = ["app", "components", "context", "lib"].flatMap(compiledUnder);
 
 const COMPILER_OPTIONS = reactCompilerOptions();
 
-const OPTIONS_OWNER = "scripts/reactCompilerOptions.mjs";
+const OPTIONS_OWNER = "scripts/build/reactCompilerOptions.mjs";
 
 // The field names come from the options themselves rather than a list here,
 // which is why the scan is narrowed to files that configure the compiler at
@@ -232,7 +232,7 @@ test("every screen and component compiles with no bailouts", { timeout: 240_000 
     [],
     "the React Compiler silently skipped these. In a production build they ship unmemoized and " +
       "the whole subtree is rebuilt on every render. Compile the file on its own with " +
-      "`node scripts/react-compiler-probe.mjs <file>` to see why"
+      "`node scripts/bench/react-compiler-probe.mjs <file>` to see why"
   );
 });
 

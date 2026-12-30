@@ -1,7 +1,7 @@
 *
-!scripts/backup-encrypted.mjs
-!scripts/restore-verify.mjs
-!scripts/backupOps.mjs
-!scripts/backupNaming.mjs
+!scripts/database/backup-encrypted.mjs
+!scripts/database/restore-verify.mjs
+!scripts/database/backupOps.mjs
+!scripts/database/backupNaming.mjs
 !deploy/runtime.json
 !infra/backup/run.sh

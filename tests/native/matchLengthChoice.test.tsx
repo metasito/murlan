@@ -1,6 +1,6 @@
 // tests/native/matchLengthChoice.test.tsx — the short match is chosen where the match length is:
 // the host's format picker in a created room, and the offline lobby.
-// Rule: docs/GAME-RULES.md § Decisions, "Short match".
+// Rule: docs/product/GAME-RULES.md § Decisions, "Short match".
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
 import { Text } from 'react-native';

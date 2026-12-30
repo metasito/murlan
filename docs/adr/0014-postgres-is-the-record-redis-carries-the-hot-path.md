@@ -131,7 +131,7 @@ Each decision, and why:
     released table never sits ownerless with its bot and AFK timers stopped, and the reconnect
     herd after a deploy is spread at its source.
 
-Nothing here changes a game rule; those are `docs/GAME-RULES.md`'s alone.
+Nothing here changes a game rule; those are `docs/product/GAME-RULES.md`'s alone.
 
 ## Consequences
 

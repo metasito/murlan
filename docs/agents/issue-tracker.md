@@ -19,7 +19,7 @@ every `tools/loop/brief.mjs` brief keep only those authors' (`tests/tooling/issu
 | `needs-triage`, or no label at all | Not yet a ticket | route `triage` |
 | `wayfinder:research` / `prototype` / `grilling` / `task` | A child of a wayfinder map | route `wayfinder` |
 | `wayfinder:map` | The map issue itself | never routed |
-| `ready-for-human` / `needs-info` / `rejected` | The owner's; wins over `ready-for-agent`. `rejected` stays open (`docs/BRIEF.md`) | owner |
+| `ready-for-human` / `needs-info` / `rejected` | The owner's; wins over `ready-for-agent`. `rejected` stays open (`docs/product/BRIEF.md`) | owner |
 | `deferred` | Decided against for now; the owner can lift it. Wins over `ready-for-agent` | owner, never named as waiting |
 | `in-progress` | Claimed | skipped, unless *stranded* (below) |
 | `blocked` | Ready and approved, but waiting on something external — a dead CI, an unreleased dependency | skipped |

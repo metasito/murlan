@@ -40,7 +40,7 @@ export function emitVoteState(to: Emitter, game: OnlineGameState) {
 /**
  * Who has voted to end the match outright, out of how many can answer — the
  * same unanimity-among-seated-humans shape as `emitVoteState`, kept apart
- * because it answers a different question (docs/GAME-RULES.md § Decisions).
+ * because it answers a different question (docs/product/GAME-RULES.md § Decisions).
  */
 export function emitEndMatchVoteState(to: Emitter, game: OnlineGameState) {
   to.emit("game:end_match_vote_state", {

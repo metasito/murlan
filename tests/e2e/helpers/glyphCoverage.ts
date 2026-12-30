@@ -1,6 +1,6 @@
 // Whether the icon fonts actually loaded in the browser cover every glyph
 // this screen renders — the check static analysis cannot do, because
-// scripts/iconSubsetChars.mjs can only say which names the source asks for,
+// scripts/fonts/iconSubsetChars.mjs can only say which names the source asks for,
 // never whether the shipped assets/fonts/*.subset.ttf still carries the
 // glyph for one of them. A missing glyph draws its font's .notdef box, which
 // has no DOM signal, no console warning, nothing an accessibility tree
@@ -143,7 +143,7 @@ export async function assertAllGlyphsRender(
     const detail = failures.map((f) => `${f.family} U+${f.codepoint}`).join(", ");
     throw new Error(
       `${screenLabel}: rendered icon glyph(s) not in the loaded font — ${detail}. ` +
-        `Run node scripts/build-icon-fonts.mjs if the name is legitimate.`
+        `Run node scripts/fonts/build-icon-fonts.mjs if the name is legitimate.`
     );
   }
   if (examined < minGlyphs) {

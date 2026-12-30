@@ -148,11 +148,11 @@ describe("scopeOf runs the suite that reads a change", () => {
 describe("scopeOf, change by change", () => {
   const rows: [string, string[], { app: boolean; harness: boolean; scans: boolean }][] = [
     ["prose alone skips the app suites and still runs the scans", ["docs/research/a-note.md"], { app: false, harness: false, scans: true }],
-    ["a nested README is prose", ["tests/e2e/57-polish-audit/README.md"], { app: false, harness: false, scans: true }],
+    ["a nested README is prose", ["tests/e2e/online-table-record/README.md"], { app: false, harness: false, scans: true }],
     ["the root README is asserted on, by licence.test.ts", ["README.md"], { app: true, harness: false, scans: true }],
     ["docs TypeScript is in tsconfig.json", ["docs/specs/a-note.ts"], { app: true, harness: false, scans: true }],
     ["research TypeScript is excluded from tsconfig.json", ["docs/research/a-note.ts"], { app: false, harness: false, scans: true }],
-    ["a doc the suite asserts on is not prose", ["docs/GAME-RULES.md"], { app: true, harness: false, scans: true }],
+    ["a doc the suite asserts on is not prose", ["docs/product/GAME-RULES.md"], { app: true, harness: false, scans: true }],
     ["the agent docs run both suites", ["docs/agents/RULES.md"], { app: true, harness: true, scans: true }],
     ["the root CLAUDE.md runs both suites", ["CLAUDE.md"], { app: true, harness: true, scans: true }],
     ["an area CLAUDE.md is read by the scans", ["components/CLAUDE.md"], { app: false, harness: false, scans: true }],
@@ -181,7 +181,7 @@ describe("scopeOf, change by change", () => {
     ["the server beside a screen", ["server/app.ts", "app/index.tsx"], ["native", "browser", "build"]],
     ["a node test, a rule and a scheduled workflow", ["tests/tooling/x.test.ts", "docs/agents/RULES.md", ".github/workflows/soak.yml"], []],
     ["the agents' own commands, hooks and lint", ["scripts/ci.mjs", "scripts/setup.mjs", ".githooks/pre-push", "eslint.config.js"], []],
-    ["a page the server serves", ["docs/PRIVACY.md"], ["native", "browser", "build"]],
+    ["a page the server serves", ["legal/PRIVACY.md"], ["native", "browser", "build"]],
     ["this workflow", [".github/workflows/ci.yml"], ["native", "browser", "build"]],
     ["the loop's source, which playwright.config.ts imports", ["tools/loop/limits.mjs"], ["native", "browser", "build"]],
     ["no change", [], ["native", "browser", "build"]],

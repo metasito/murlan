@@ -11,7 +11,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { expectedRouteKeys, missingRoutes } from "../../scripts/bundleRoutes.mjs";
+import { expectedRouteKeys, missingRoutes } from "../../scripts/build/bundleRoutes.mjs";
 import { CLIENT_ROUTES } from "../../server/http/clientRoutes.ts";
 
 function fakeAppDir(): string {

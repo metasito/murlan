@@ -5,8 +5,8 @@
 // Only a browser can answer either. react-test-renderer never runs flexbox, so
 // a native test cannot say how wide anything ended up — and width is the whole
 // question here: React Native defaults `flexShrink` to 0, so a row wider than
-// its parent overflows rather than shrinking, and the audit measured /rules
-// reaching x=612 in a 390px window (tests/e2e/57-polish-audit/content.txt).
+// its parent overflows rather than shrinking, and /rules once
+// reached x=612 in a 390px window.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp } from "./helpers/navigation";

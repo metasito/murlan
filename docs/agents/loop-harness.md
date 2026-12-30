@@ -45,7 +45,7 @@ The supervisor signs the loop's evidence (ledger rows, stream lines, report entr
 outside the repo: `LOOP_EVIDENCE_KEY_FILE` for the supervisor, else `%LOCALAPPDATA%\murlan-loop\evidence.key`
 on Windows or `$XDG_STATE_HOME`/`~/.local/state/murlan-loop/evidence.key`. A session is never handed it,
 and `guard-write.mjs` and `guard-bash.mjs` refuse a loop session's Read, Grep, Glob and shell commands
-that name it. Tests run it from a temp path (`scripts/nodeTest.mjs`, `clearLoopEnv.mjs`) and fail if one
+that name it. Tests run it from a temp path (`tools/ci/nodeTest.mjs`, `clearLoopEnv.mjs`) and fail if one
 resolves the real path.
 
 Known limits, none of which the guards can close: a process running as the same OS user can read the

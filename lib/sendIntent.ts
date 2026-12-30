@@ -13,7 +13,7 @@ import { resendIntent } from "../shared/rejoin.ts";
 export const INTENT_ACK_TIMEOUT_MS = 4000;
 const INTENT_ATTEMPTS = 3;
 
-/** A `room:` or `game:` intent emitted any other way: the `intents-through-send` guard in eslint.guards.cjs refuses it. */
+/** A `room:` or `game:` intent emitted any other way: the `intents-through-send` guard in config/eslint/guards.cjs refuses it. */
 export type { IntentEvent };
 
 /** The payload is optional only for an intent whose schema needs nothing in it. */

@@ -17,8 +17,8 @@ function sandbox() {
     "patches/some-lib+1.0.0.patch": "--- a\n+++ b\n",
     "babel.config.js": "module.exports = {};",
     "eslint.config.js": "module.exports = [];",
-    "eslint.guards.cjs": "module.exports = {};",
-    "eslint.selectors.cjs": "module.exports = {};",
+    "config/eslint/guards.cjs": "module.exports = {};",
+    "config/eslint/selectors.cjs": "module.exports = {};",
     [PROBE]: "transformSync(source, {});",
   };
   const write = (rel: string, text: string) => {
@@ -40,7 +40,7 @@ test("every key input moves the cache to a new directory", () => {
     const edits: [string, string][] = [
       ...Object.keys(box.files).map((rel): [string, string] => [rel, `${box.files[rel]}\n// edited`]),
       ["patches/another-lib+2.0.0.patch", "+ added\n"],
-      ["eslint.newrules.cjs", "module.exports = {};"],
+      ["config/eslint/newrules.cjs", "module.exports = {};"],
     ];
     for (const [rel, text] of edits) {
       box.write(rel, text);

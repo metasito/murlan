@@ -236,7 +236,7 @@ file:line each feature would touch, were in the product files (deleted once thei
 
 - **Adopt:**
   - Native type stripping instead of `tsx`: `server:dev` becomes `node --watch server/index.ts`
-    and `scripts/e2e-server.mjs:103` follows. There are no enums, namespaces or parameter
+    and `scripts/dev/e2e-server.mjs:103` follows. There are no enums, namespaces or parameter
     properties in `server/`, `shared/` or `lib/` (read).
   - `erasableSyntaxOnly` in `tsconfig.json`, so a future enum fails typecheck instead of failing
     at boot.

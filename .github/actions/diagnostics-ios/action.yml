@@ -44,7 +44,7 @@ runs:
       run: |
         xcrun simctl bootstatus "$SIMULATOR_UDID"
         xcrun simctl install "$SIMULATOR_UDID" "$APP_BUNDLE"
-        nohup node scripts/diagnostics-collector.mjs "$OUT_DIR/$RECORD" > "$OUT_DIR/collector.log" 2>&1 &
+        nohup node scripts/bench/diagnostics-collector.mjs "$OUT_DIR/$RECORD" > "$OUT_DIR/collector.log" 2>&1 &
         for _ in $(seq 1 20); do curl -sf http://127.0.0.1:5099/ >/dev/null && break; sleep 1; done
         curl -sf http://127.0.0.1:5099/
     - name: Install Maestro

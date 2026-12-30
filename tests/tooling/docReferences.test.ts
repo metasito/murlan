@@ -128,10 +128,10 @@ function decisionRows(rules: string): string[] {
 
 test("a decided rule is stated in GAME-DECISIONS.md alone", () => {
   assert.deepEqual(decisionRows("## Decisions\n\n| Rule | Decision |\n| **A row** | x |\n\n## Next\n| **Not one** | y |\n"), ["A row"]);
-  const rows = decisionRows(readFileSync(at("docs/GAME-DECISIONS.md"), "utf8"));
-  assert.deepEqual(decisionRows(readFileSync(at("docs/GAME-RULES.md"), "utf8")), [], "GAME-RULES.md grew a second decisions table");
+  const rows = decisionRows(readFileSync(at("docs/product/GAME-DECISIONS.md"), "utf8"));
+  assert.deepEqual(decisionRows(readFileSync(at("docs/product/GAME-RULES.md"), "utf8")), [], "GAME-RULES.md grew a second decisions table");
   assert.ok(rows.length >= 10 && rows.includes("The offline turn clock"), `read ${rows.length} decision rows: the table is not being parsed`);
-  const brief = readFileSync(at("docs/BRIEF.md"), "utf8");
+  const brief = readFileSync(at("docs/product/BRIEF.md"), "utf8");
   assert.deepEqual(rows.filter((row) => brief.includes(row)), [], "BRIEF.md restates these decision rows");
 });
 

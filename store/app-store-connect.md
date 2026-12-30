@@ -1,0 +1,113 @@
+# Filling in App Store Connect
+
+In the order its pages ask. Texts are the files of `metadata/`; questionnaire answers live in
+[`../STORE-LISTING.md`](STORE-LISTING.md), cited here by section and rechecked against the code on
+2026-12-29. **Private** marks what is typed on the site only: this repository is public.
+
+## 1. Agreements
+
+Business → Agreements. The free apps agreement is enough: the game costs nothing and sells nothing.
+
+**EU trader status** (Digital Services Act). Must be declared before an app is submitted, even one not sold in the EU.
+
+| If you are | Then |
+| --- | --- |
+| A trader: you publish in connection with a business or profession | Apple shows an address or P.O. box, a phone number and an email on the App Store page in the EU (**private** until then) |
+| Not a trader | No contact details are asked or shown |
+
+The game earns nothing, which points to "not a trader". The contact address is on a domain that may belong to a business of
+yours, which points the other way. Apple gives no legal advice on it, so neither does this file: **owner decides**, with a lawyer if in doubt.
+
+## 2. New app
+
+| Field | Value |
+| --- | --- |
+| Platform | iOS |
+| Name | `metadata/en-US/name.txt` |
+| Primary language | English (U.S.) |
+| Bundle ID | `com.metasito.murlan` |
+| SKU | `murlan-royale-ios` (yours to choose, never shown) |
+| User access | Full |
+
+The page then shows the **Apple ID** of the app, a number. It goes in `eas.json` as `ascAppId` (#27).
+
+## 3. App Information
+
+| Field | Value |
+| --- | --- |
+| Localizations | English (U.S.), English (U.K.), Italian |
+| Subtitle | `subtitle.txt` of each |
+| Category | Games, then Card and Board. No secondary category |
+| Content rights | "Yes, it contains third-party content, and I have the rights". See § Licences below |
+| Age rating | [`STORE-LISTING.md`](STORE-LISTING.md) §2.2. **Owner decides** "Contests" |
+| Licence agreement | Apple's standard one. The game's own terms sit beside it at the site's `terms/` page |
+| App encryption | Nothing to upload: `app.json` declares `usesNonExemptEncryption: false`, since the app only uses HTTPS |
+| Regulated medical device | No |
+
+## 4. Pricing and Availability
+
+- **Price:** free.
+- **Countries: owner decides.** Suggested: all but mainland China, which asks a game for an approval number, and
+  Vietnam, which asks for a game licence
+  ([Apple's list](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information/)).
+  South Korea asks a classification number of some games: read what the page says when you tick it.
+- **Tax category:** App Store software, games. It only matters for a paid app.
+- **Pre-order:** no.
+- **iPhone apps on Mac and Vision Pro:** turn both off for 1.0.0. Nobody has tested the game there.
+
+## 5. App Privacy
+
+Privacy policy URL: `privacy_url.txt`. Data types: [`STORE-LISTING.md`](STORE-LISTING.md) §3, nothing used
+for tracking. Rechecked: `package.json` has no advertising or analytics SDK, and every privacy manifest in the
+built app says `NSPrivacyTracking` false.
+
+## 6. The 1.0.0 page
+
+| Field | Value |
+| --- | --- |
+| Screenshots | `screenshots/<language>/iphone/`: `large-*` under the 6.9-inch display, `medium-*` under the 6.3-inch. `screenshots/<language>/ipad/`: `pad-*` under the 13-inch iPad display. In number order. English (U.K.) takes the en-US pictures |
+| Promotional text, description, keywords | the files of each language |
+| Support and marketing URL | the files of each language |
+| Version | 1.0.0 |
+| Copyright | `metadata/copyright.txt`. Apple adds the © |
+| What's New | Not offered for a first version |
+| Build | the one EAS uploaded |
+| Game Center | Off: the game has its own ranking |
+
+**App Review information**
+
+- Sign-in required: yes. Demo user name and password: **private**, made on the production server with its email confirmed.
+- Contact first name, last name, phone, email: **private**.
+- Notes: `metadata/review_information/notes.txt`. Follow its steps once on the build you send.
+
+**Release:** "Manually release this version", so that the day is yours and the server is watched.
+
+## 7. Accessibility Nutrition Labels
+
+Optional today. Leave them empty for 1.0.0: VoiceOver labels exist through the app, but nobody has done the
+common tasks with VoiceOver on a real iPhone, and Apple asks for exactly that before a label is claimed.
+
+## Licences
+
+What "content rights" rests on.
+
+| Content | Origin | Licence | Written in |
+| --- | --- | --- | --- |
+| Cards, backs, figures, rooms, reactions, icon | Modelled and rendered for this game | Own work | `docs/engineering/CARD-ART.md`, `scripts/art/README.md` |
+| Reaction pictures | Own renders, not Apple's emoji, which Guideline 5.2.5 forbids in apps | Own work | commit `18a15d50e` |
+| Music | Own composition, played on recorded instruments | CC0 1.0, and CC0 for music made with jRhodes3d | `docs/engineering/MUSIC.md` |
+| Sounds | Own synthesis and the same instruments | CC0 1.0 | `docs/engineering/SOUNDS.md` |
+| Font, Special Gothic | Alistair McCready | SIL OFL 1.1 | `assets/fonts/SpecialGothic.OFL.txt` |
+| Interface icons, Ionicons | Ionic | MIT | the app's licences page |
+| Code libraries | many | open source | `server/http/thirdPartyNotices.ts` |
+
+## Answers corrected on 2026-12-29
+
+| Was | Now |
+| --- | --- |
+| Review notes sent the reviewer to an "Offline" button | The card is called "Bots" |
+| "Three personalities and three difficulty levels" | Three bots, each with one of each |
+| "An invite that reaches you even when the app is closed" | Removed: push has no credentials yet (#32) |
+| "In about a minute" | Removed: nothing measures it |
+| Age questions of Apple's old form | Contests, loot boxes, social media, shared location, age assurance and the rest added |
+| Screenshots "6.9-inch and 6.5-inch" | 2868 x 1320 and 2622 x 1206 |

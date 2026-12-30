@@ -21,7 +21,7 @@ tests:
         alertname: MurlanScrapeTargetMissing
         exp_alerts:
           - exp_labels: { severity: page, metric: up, job: murlan }
-            exp_annotations: { summary: "No murlan scrape target at all; MurlanInstanceDown cannot fire on a target that vanished", runbook: "docs/BACKEND-HARNESS.md#slos" }
+            exp_annotations: { summary: "No murlan scrape target at all; MurlanInstanceDown cannot fire on a target that vanished", runbook: "docs/operations/BACKEND-HARNESS.md#slos" }
       - eval_time: 6m
         alertname: MurlanInstanceDown
         exp_alerts: []
@@ -29,28 +29,28 @@ tests:
         alertname: MurlanMetricMissing
         exp_alerts:
           - exp_labels: { severity: ticket, metric: event_loop_lag_p99_seconds }
-            exp_annotations: { summary: "event_loop_lag_p99_seconds is no longer exported; its alert is blind", runbook: "docs/BACKEND-HARNESS.md#slos" }
+            exp_annotations: { summary: "event_loop_lag_p99_seconds is no longer exported; its alert is blind", runbook: "docs/operations/BACKEND-HARNESS.md#slos" }
           - exp_labels: { severity: ticket, metric: state_acks_missed_total }
-            exp_annotations: { summary: "state_acks_missed_total is no longer exported; its alert is blind", runbook: "docs/BACKEND-HARNESS.md#slos" }
+            exp_annotations: { summary: "state_acks_missed_total is no longer exported; its alert is blind", runbook: "docs/operations/BACKEND-HARNESS.md#slos" }
           - exp_labels: { severity: ticket, metric: redis_stream_lag_seconds }
-            exp_annotations: { summary: "redis_stream_lag_seconds is no longer exported; its alert is blind", runbook: "docs/BACKEND-HARNESS.md#slos" }
+            exp_annotations: { summary: "redis_stream_lag_seconds is no longer exported; its alert is blind", runbook: "docs/operations/BACKEND-HARNESS.md#slos" }
           - exp_labels: { severity: ticket, metric: store_misconfigured_total }
-            exp_annotations: { summary: "store_misconfigured_total is no longer exported; its alert is blind", runbook: "docs/BACKEND-HARNESS.md#slos" }
+            exp_annotations: { summary: "store_misconfigured_total is no longer exported; its alert is blind", runbook: "docs/operations/BACKEND-HARNESS.md#slos" }
           - exp_labels: { severity: ticket, metric: store_evicted_keys }
-            exp_annotations: { summary: "store_evicted_keys is absent or NaN; the store is not answering INFO and eviction is unobserved", runbook: "docs/DEPLOY-RUNBOOK.md#health-and-metrics" }
+            exp_annotations: { summary: "store_evicted_keys is absent or NaN; the store is not answering INFO and eviction is unobserved", runbook: "docs/operations/DEPLOY-RUNBOOK.md#health-and-metrics" }
           - exp_labels: { severity: ticket, metric: pg_pool_waiting }
-            exp_annotations: { summary: "pg_pool_waiting is no longer exported; its alert is blind", runbook: "docs/BACKEND-HARNESS.md#slos" }
+            exp_annotations: { summary: "pg_pool_waiting is no longer exported; its alert is blind", runbook: "docs/operations/BACKEND-HARNESS.md#slos" }
           - exp_labels: { severity: ticket, metric: pg_connection_headroom }
-            exp_annotations: { summary: "pg_connection_headroom is absent or NaN for 10m; the connection budget is unobserved", runbook: "docs/BACKEND-HARNESS.md#slos" }
+            exp_annotations: { summary: "pg_connection_headroom is absent or NaN for 10m; the connection budget is unobserved", runbook: "docs/operations/BACKEND-HARNESS.md#slos" }
           - exp_labels: { severity: ticket, metric: presence_sweeps_failed_total }
-            exp_annotations: { summary: "presence_sweeps_failed_total is no longer exported; its alert is blind", runbook: "docs/DEPLOY-RUNBOOK.md#health-and-metrics" }
+            exp_annotations: { summary: "presence_sweeps_failed_total is no longer exported; its alert is blind", runbook: "docs/operations/DEPLOY-RUNBOOK.md#health-and-metrics" }
           - exp_labels: { severity: ticket, metric: round_results_pending_age_seconds }
-            exp_annotations: { summary: "round_results_pending_age_seconds is no longer exported; its alert is blind", runbook: "docs/DEPLOY-RUNBOOK.md#health-and-metrics" }
+            exp_annotations: { summary: "round_results_pending_age_seconds is no longer exported; its alert is blind", runbook: "docs/operations/DEPLOY-RUNBOOK.md#health-and-metrics" }
       - eval_time: 1m
         alertname: MurlanBackupAgeUnknown
         exp_alerts:
           - exp_labels: { severity: ticket, slo: rpo }
-            exp_annotations: { summary: "No backup-age metric; RPO is unproven until the backup job publishes one", runbook: "docs/BACKEND-HARNESS.md#backups" }
+            exp_annotations: { summary: "No backup-age metric; RPO is unproven until the backup job publishes one", runbook: "docs/operations/BACKEND-HARNESS.md#backups" }
 
   # A target that answers scrapes with up=0 pages; the missing rules stay
   # quiet for the metrics that are present.
@@ -65,7 +65,7 @@ tests:
         alertname: MurlanInstanceDown
         exp_alerts:
           - exp_labels: { severity: page, slo: availability, instance: a, job: murlan }
-            exp_annotations: { summary: "A murlan instance has not answered a scrape for 2m", runbook: "docs/BACKEND-HARNESS.md#slos" }
+            exp_annotations: { summary: "A murlan instance has not answered a scrape for 2m", runbook: "docs/operations/BACKEND-HARNESS.md#slos" }
       - eval_time: 3m
         alertname: MurlanScrapeTargetMissing
         exp_alerts: []
@@ -82,7 +82,7 @@ tests:
         alertname: MurlanStreamLag
         exp_alerts:
           - exp_labels: { severity: ticket, stream: adapter, instance: a }
-            exp_annotations: { summary: "Cross-instance stream lag above 1s in the last 10m; tables on other instances hear late", runbook: "docs/BACKEND-HARNESS.md#slos" }
+            exp_annotations: { summary: "Cross-instance stream lag above 1s in the last 10m; tables on other instances hear late", runbook: "docs/operations/BACKEND-HARNESS.md#slos" }
       - eval_time: 12m
         alertname: MurlanStreamLag
         exp_alerts: []
@@ -102,7 +102,7 @@ tests:
         alertname: MurlanStreamReaderStuck
         exp_alerts:
           - exp_labels: { severity: ticket }
-            exp_annotations: { summary: "No adapter-stream entry read for over 30s despite 3s heartbeats; the reader is stuck", runbook: "docs/BACKEND-HARNESS.md#slos" }
+            exp_annotations: { summary: "No adapter-stream entry read for over 30s despite 3s heartbeats; the reader is stuck", runbook: "docs/operations/BACKEND-HARNESS.md#slos" }
 
   # New evictions fire; a flat historical total does not page forever.
   - interval: 1m
@@ -114,7 +114,7 @@ tests:
         alertname: MurlanStoreEvicting
         exp_alerts:
           - exp_labels: { severity: page, instance: a }
-            exp_annotations: { summary: "Key-value store evicted keys in the last 15m; state was lost (policy must be noeviction)", runbook: "docs/DEPLOY-RUNBOOK.md#health-and-metrics" }
+            exp_annotations: { summary: "Key-value store evicted keys in the last 15m; state was lost (policy must be noeviction)", runbook: "docs/operations/DEPLOY-RUNBOOK.md#health-and-metrics" }
   - interval: 1m
     input_series:
       - series: 'store_evicted_keys{instance="a"}'
@@ -135,23 +135,23 @@ tests:
         alertname: MurlanMetricMissing
         exp_alerts:
           - exp_labels: { severity: ticket, metric: store_evicted_keys, instance: a }
-            exp_annotations: { summary: "store_evicted_keys is absent or NaN; the store is not answering INFO and eviction is unobserved", runbook: "docs/DEPLOY-RUNBOOK.md#health-and-metrics" }
+            exp_annotations: { summary: "store_evicted_keys is absent or NaN; the store is not answering INFO and eviction is unobserved", runbook: "docs/operations/DEPLOY-RUNBOOK.md#health-and-metrics" }
           - exp_labels: { severity: ticket, metric: event_loop_lag_p99_seconds }
-            exp_annotations: { summary: "event_loop_lag_p99_seconds is no longer exported; its alert is blind", runbook: "docs/BACKEND-HARNESS.md#slos" }
+            exp_annotations: { summary: "event_loop_lag_p99_seconds is no longer exported; its alert is blind", runbook: "docs/operations/BACKEND-HARNESS.md#slos" }
           - exp_labels: { severity: ticket, metric: state_acks_missed_total }
-            exp_annotations: { summary: "state_acks_missed_total is no longer exported; its alert is blind", runbook: "docs/BACKEND-HARNESS.md#slos" }
+            exp_annotations: { summary: "state_acks_missed_total is no longer exported; its alert is blind", runbook: "docs/operations/BACKEND-HARNESS.md#slos" }
           - exp_labels: { severity: ticket, metric: redis_stream_lag_seconds }
-            exp_annotations: { summary: "redis_stream_lag_seconds is no longer exported; its alert is blind", runbook: "docs/BACKEND-HARNESS.md#slos" }
+            exp_annotations: { summary: "redis_stream_lag_seconds is no longer exported; its alert is blind", runbook: "docs/operations/BACKEND-HARNESS.md#slos" }
           - exp_labels: { severity: ticket, metric: store_misconfigured_total }
-            exp_annotations: { summary: "store_misconfigured_total is no longer exported; its alert is blind", runbook: "docs/BACKEND-HARNESS.md#slos" }
+            exp_annotations: { summary: "store_misconfigured_total is no longer exported; its alert is blind", runbook: "docs/operations/BACKEND-HARNESS.md#slos" }
           - exp_labels: { severity: ticket, metric: pg_pool_waiting }
-            exp_annotations: { summary: "pg_pool_waiting is no longer exported; its alert is blind", runbook: "docs/BACKEND-HARNESS.md#slos" }
+            exp_annotations: { summary: "pg_pool_waiting is no longer exported; its alert is blind", runbook: "docs/operations/BACKEND-HARNESS.md#slos" }
           - exp_labels: { severity: ticket, metric: pg_connection_headroom }
-            exp_annotations: { summary: "pg_connection_headroom is absent or NaN for 10m; the connection budget is unobserved", runbook: "docs/BACKEND-HARNESS.md#slos" }
+            exp_annotations: { summary: "pg_connection_headroom is absent or NaN for 10m; the connection budget is unobserved", runbook: "docs/operations/BACKEND-HARNESS.md#slos" }
           - exp_labels: { severity: ticket, metric: presence_sweeps_failed_total }
-            exp_annotations: { summary: "presence_sweeps_failed_total is no longer exported; its alert is blind", runbook: "docs/DEPLOY-RUNBOOK.md#health-and-metrics" }
+            exp_annotations: { summary: "presence_sweeps_failed_total is no longer exported; its alert is blind", runbook: "docs/operations/DEPLOY-RUNBOOK.md#health-and-metrics" }
           - exp_labels: { severity: ticket, metric: round_results_pending_age_seconds }
-            exp_annotations: { summary: "round_results_pending_age_seconds is no longer exported; its alert is blind", runbook: "docs/DEPLOY-RUNBOOK.md#health-and-metrics" }
+            exp_annotations: { summary: "round_results_pending_age_seconds is no longer exported; its alert is blind", runbook: "docs/operations/DEPLOY-RUNBOOK.md#health-and-metrics" }
 
   # First offence of the labelled counter, from its seeded zero.
   - interval: 1m
@@ -163,7 +163,7 @@ tests:
         alertname: MurlanStoreMisconfigured
         exp_alerts:
           - exp_labels: { severity: page, reason: engine, instance: a }
-            exp_annotations: { summary: "Key-value store is not the one deploy/runtime.json names", runbook: "docs/DEPLOY-RUNBOOK.md#health-and-metrics" }
+            exp_annotations: { summary: "Key-value store is not the one deploy/runtime.json names", runbook: "docs/operations/DEPLOY-RUNBOOK.md#health-and-metrics" }
 
   # A backup stamp far in the past breaches the RPO page; a fresh one
   # silences both backup alerts. (promtool time starts at the epoch, so
@@ -177,7 +177,7 @@ tests:
         alertname: MurlanBackupStale
         exp_alerts:
           - exp_labels: { severity: page, slo: rpo }
-            exp_annotations: { summary: "Last successful backup over 2h old; RPO SLO (1h) breached", runbook: "docs/BACKEND-HARNESS.md#backups" }
+            exp_annotations: { summary: "Last successful backup over 2h old; RPO SLO (1h) breached", runbook: "docs/operations/BACKEND-HARNESS.md#backups" }
       - eval_time: 1m
         alertname: MurlanBackupAgeUnknown
         exp_alerts: []

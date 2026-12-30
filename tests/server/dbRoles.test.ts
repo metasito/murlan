@@ -7,7 +7,7 @@
 // tests/integration/dbRolesPg.test.ts, which verify runs in `npm test`
 // against a disposable database it creates and
 // .github/workflows/db-roles.yml runs against a Postgres service;
-// docs/DEPLOY-RUNBOOK.md § "Database roles"
+// docs/operations/DEPLOY-RUNBOOK.md § "Database roles"
 // gives the non-mutating checks to run on a deployed one.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -131,7 +131,7 @@ test("the roles workflow runs on every file that can change the split", () => {
     "deploy/db-roles.sql",
     "server/store/migrate.ts",
     "migrations/**",
-    "scripts/migrateSchema.ts",
+    "scripts/database/migrateSchema.ts",
     "tests/integration/dbRolesPg.test.ts",
     "tests/server/dbRoles.test.ts",
     ".github/workflows/db-roles.yml",
@@ -149,7 +149,7 @@ test("advisory locks stay available to the runtime role", () => {
 });
 
 test("the migrate entrypoint refuses to run without the migrator credential", () => {
-  const migrate = readFileSync(path.join(root, "scripts", "migrateSchema.ts"), "utf8");
+  const migrate = readFileSync(path.join(root, "scripts", "database", "migrateSchema.ts"), "utf8");
   assert.match(migrate, /MIGRATOR_DATABASE_URL/);
   assert.match(migrate, /ensureSchema\(\)/);
 });
@@ -166,7 +166,7 @@ test("the script is one transaction, guarded before it changes anything", () => 
 });
 
 test("the runbook provisions in order and proves it without mutating anything", () => {
-  const runbook = readFileSync(path.join(root, "docs", "DEPLOY-RUNBOOK.md"), "utf8");
+  const runbook = readFileSync(path.join(root, "docs", "operations", "DEPLOY-RUNBOOK.md"), "utf8");
   const roles = runbook.slice(runbook.indexOf("## Database roles"), runbook.indexOf("## Moving Postgres"));
   assert.ok(roles.length > 500, "the Database roles section was not found");
   const script = roles.indexOf("deploy/db-roles.sql");

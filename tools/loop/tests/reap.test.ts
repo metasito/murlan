@@ -169,7 +169,7 @@ describe("staleE2eServers", () => {
     commandLine: `node ${checkoutRoot()}/server/index.ts${owner === null ? "" : ` ${ownerArg(owner)}`}${extra}`,
     startedAt: NOW - HOUR,
   });
-  const wrapper = (pid: number) => ({ pid, ppid: 1, name: "node", commandLine: `node ${checkoutRoot()}/scripts/e2e-server.mjs`, startedAt: NOW - 2 * HOUR });
+  const wrapper = (pid: number) => ({ pid, ppid: 1, name: "node", commandLine: `node ${checkoutRoot()}/scripts/dev/e2e-server.mjs`, startedAt: NOW - 2 * HOUR });
   const init = { pid: 1, ppid: 0, name: "init", commandLine: "/sbin/init", startedAt: NOW - 100 * HOUR };
   const listening = (...pids: number[]) => pids.map((pid) => ({ pid, port: 40000 + pid }));
   const take = (table: ReturnType<typeof server>[], pids: number[]) =>
@@ -548,7 +548,7 @@ describe("the sweep, called in-process as housekeeping calls it", () => {
     assert.equal(took, 1);
   });
 
-  const RUN = { pid: 888, ppid: 1, name: "node", commandLine: `node ${checkoutRoot()}/scripts/e2e-server.mjs`, startedAt: Date.now() - 60_000 };
+  const RUN = { pid: 888, ppid: 1, name: "node", commandLine: `node ${checkoutRoot()}/scripts/dev/e2e-server.mjs`, startedAt: Date.now() - 60_000 };
   for (const [what, proc, port, others] of [
     ["a server whose run is alive", orphan(OURS().replace("999999", "888"), 888), 41233, [RUN]],
     ["an unmarked detached server on the app's own port", orphan(`node ${checkoutRoot()}/server/index.ts`), 5000, []],
@@ -646,7 +646,7 @@ describe("a real orphaned e2e server", () => {
       const unmarked = await leave(dir, entry);
       const wrapperDir = path.join(dir, "wrapper");
       mkdirSync(wrapperDir);
-      const live = await leave(wrapperDir, path.join(checkoutRoot(), "scripts", "e2e-server.mjs"));
+      const live = await leave(wrapperDir, path.join(checkoutRoot(), "scripts", "dev", "e2e-server.mjs"));
       const guarded = await leave(dir, entry, ownerArg(live));
       pids.push(marked, unmarked, live, guarded);
 

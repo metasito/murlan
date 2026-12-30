@@ -21,13 +21,13 @@ against after, never as what a host will do.
 | V8 compile cache in the image | Module load 790 to 640 ms of CPU |
 | `node_modules` an image layer of its own | A source-only rebuild changes 62 MB and reuses 64 MB, on a warm builder |
 | Idle HTTP connections kept 75 s; two Postgres connections kept | Longer than a proxy's; a reconnection cost about 13 ms |
-| A service worker keeping one build (ADR-0030) | The opening starts 26–32 % sooner on a repeat visit (`docs/WEB-PERF.md`) |
+| A service worker keeping one build (ADR-0030) | The opening starts 26–32 % sooner on a repeat visit (`docs/engineering/WEB-PERF.md`) |
 
 ## Refused
 
 | Tried | Result |
 | --- | --- |
-| Socket.IO `perMessageDeflate` | 6.8 to 2.7 KB a move, but ack p99 up at least 66 % in all six pairs, against a limit of 10 % (`docs/BACKEND-HARNESS.md`) |
+| Socket.IO `perMessageDeflate` | 6.8 to 2.7 KB a move, but ack p99 up at least 66 % in all six pairs, against a limit of 10 % (`docs/operations/BACKEND-HARNESS.md`) |
 | `--max-old-space-size` | Half the container is already the default up to 2 GB; the heap peaked at 106 MB |
 | `--max-semi-space-size` 16 and 32 MB | Less time in GC, median pause 3.5 to 10 and 15 ms, no gain in acks or CPU |
 | Buffered logs | 2.5 µs a line at most, and the last lines are lost on a kill |
@@ -40,7 +40,7 @@ against after, never as what a host will do.
 ## Not answered here
 
 - An EAS iPhone build: that it links and starts, and that the fonts show.
-- A phone at 120 Hz: the rate in motion, its fall at rest, energy on Android 15 (`docs/perf/DEVICE-MATRIX.md`).
+- A phone at 120 Hz: the rate in motion, its fall at rest, energy on Android 15 (`docs/engineering/perf/DEVICE-MATRIX.md`).
 - Taps in the second after a room opens, on a phone.
 - Safari on an iPhone: the service worker and the Home Screen hint.
 - Production: links wrongly dropped by the shorter heartbeat on mobile networks.

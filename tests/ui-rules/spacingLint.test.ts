@@ -6,7 +6,7 @@
 // `marginVertical` and negative literals came to be uncovered the first time.
 //
 // The selectors here are the ones `eslint.config.js` runs — imported from
-// eslint.selectors.cjs, which both read. A test that restated them would be a
+// config/eslint/selectors.cjs, which both read. A test that restated them would be a
 // copy, and a copy drifts: the same hole, in a new place.
 //
 // ESLint is driven through its own `Linter` rather than the project config, so
@@ -19,7 +19,7 @@ import { Linter } from "eslint";
 import tsParser from "@typescript-eslint/parser";
 
 const require = createRequire(import.meta.url);
-const selectors = require("../../eslint.selectors.cjs") as {
+const selectors = require("../../config/eslint/selectors.cjs") as {
   SCALED_LITERAL: string;
   TIMING_LITERAL: string;
   TOKEN_AS_STRING: string;

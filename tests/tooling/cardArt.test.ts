@@ -1,4 +1,4 @@
-// tests/tooling/cardArt.test.ts — the committed card art is exactly what scripts/bake-card-art.mjs
+// tests/tooling/cardArt.test.ts — the committed card art is exactly what scripts/art/bake-card-art.mjs
 // renders (#1418): a missing, stale or orphaned WebP fails here.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -20,7 +20,7 @@ const webps = (dir: string) => readdirSync(dir).filter((f) => f.endsWith(".webp"
 test("every committed card WebP is byte-identical to a fresh bake, and none is missing", () => {
   const out = mkdtempSync(path.join(tmpdir(), "card-art-"));
   try {
-    execFileSync(process.execPath, [path.join(repoRoot, "scripts", "bake-card-art.mjs"), out], { stdio: "pipe" });
+    execFileSync(process.execPath, [path.join(repoRoot, "scripts", "art", "bake-card-art.mjs"), out], { stdio: "pipe" });
     const backs = Object.keys(CardBacks).map((id) => `back_${id}`);
     const baked = webps(out);
     assert.deepEqual(baked, backs.flatMap((name) => ["", "@2x", "@3x"].map((s) => `${name}${s}.webp`)).sort());

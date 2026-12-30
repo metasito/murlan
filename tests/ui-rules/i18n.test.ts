@@ -368,10 +368,10 @@ describe("no empty translations", () => {
   }
 });
 
-// #806: the two-player deal moved from 21 each to 14 each (docs/GAME-RULES.md § Decisions,
+// #806: the two-player deal moved from 21 each to 14 each (docs/product/GAME-RULES.md § Decisions,
 // 2026-08-31), and the in-app FAQ — "rules.faq.a15", read by a real player,
 // in all three locales — still said "21 cards each — 12 stay face down" long
-// after docs/GAME-RULES.md itself was corrected. Deriving the expected numbers
+// after docs/product/GAME-RULES.md itself was corrected. Deriving the expected numbers
 // from `dealCards`'s own arithmetic, rather than hand-copying them again, is
 // what stops a future deal-size change from updating the doc and missing the
 // copy every player actually reads.
@@ -1091,7 +1091,7 @@ describe("Albanian card terminology", () => {
   /**
    * Attested against primary Albanian-language sources for #29. `Trefla` and `Pika`
    * were a calque of *trefoil* and a borrowing of German *Pik*, attested as card
-   * suits nowhere; docs/GAME-RULES.md's cited Albanian text opens the game with
+   * suits nowhere; docs/product/GAME-RULES.md's cited Albanian text opens the game with
    * "ai lojtar që ka 3 maç". `Kupë`, not `Kupa`, is the bare singular the
    * `{{rank}} {{suit}}` slot wants — `Kupa` is the noun's plural, per #29.
    */

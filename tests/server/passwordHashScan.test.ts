@@ -9,6 +9,6 @@ const REPO = path.resolve(import.meta.dirname, "..", "..");
 test("server/http/passwordHash.ts is the only file that hashes a password", () => {
   const sources = sourcesUnder(REPO, ["server", "scripts"], /\.(ts|mjs|js)$/);
   const hashes = sources.filter(([, text]) => /\b(argon2|scrypt|pbkdf2)(Sync)?\b/.test(text)).map(([file]) => file);
-  assert.ok(sources.some(([file]) => file === "scripts/reset-password.mjs"), "the scan never read the reset script");
+  assert.ok(sources.some(([file]) => file === "scripts/database/reset-password.mjs"), "the scan never read the reset script");
   assert.deepEqual(hashes, ["server/http/passwordHash.ts"]);
 });

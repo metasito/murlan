@@ -1,7 +1,7 @@
-// The exchange winner online is under the server's AFK deadline (docs/GAME-RULES.md § Decisions,
+// The exchange winner online is under the server's AFK deadline (docs/product/GAME-RULES.md § Decisions,
 // "The turn clock"), so the ring round their key counts it down and their seat's ring sweeps for everyone else. Two real accounts play a round out and vote;
 // whichever one the next deal makes the exchange winner is the one asked. A deal whose loser holds both Jokers has no
-// exchange at all (docs/GAME-RULES.md §10.1, about 6% of heads-up deals), so the round is played on to the next deal.
+// exchange at all (docs/product/GAME-RULES.md §10.1, about 6% of heads-up deals), so the round is played on to the next deal.
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";

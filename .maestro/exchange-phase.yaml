@@ -2,7 +2,7 @@
 # Exchange-phase flow: plays the first round of a real offline match
 # (match format, not the single-round one) until it ends on the table, which deals
 # the second round itself, and drives the exchange the engine runs on
-# that deal — see #55 and docs/GAME-RULES.md §10.
+# that deal — see #55 and docs/product/GAME-RULES.md §10.
 #
 # Strategy: same "pass whenever legal" play as offline-game.yaml for the
 # first round. The match format is the lobby's own default match length

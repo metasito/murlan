@@ -21,7 +21,7 @@ planted four regressions in `feltCanvas.tsx`:
 
 The fourth moved turn script ms from 17.4 to 17.8. Under the virtual clock, a frame's callbacks run
 inside `page.evaluate`, and `ScriptDuration` does not see that work. It was also the only
-wall-time threshold, which the reasons in `docs/WEB-PERF.md` § Why this recorder does not gate CI
+wall-time threshold, which the reasons in `docs/engineering/WEB-PERF.md` § Why this recorder does not gate CI
 rule out. The first plant passed every budget. The second failed only because it exhausted the
 WebGL contexts, so the felt stopped drawing: its 240 offscreen draws and 240 `readPixels` showed in
 no gated count.
@@ -112,7 +112,7 @@ The owner can overrule it in a pull request that touches only the targets.
    then come down to the new counts.
 
    - **The `domNodes` headroom is under one card.** A face card is 15 elements and a back is 17
-     (`docs/WEB-PERF.md` § What a card costs in the document). Ten over the measured count fails
+     (`docs/engineering/WEB-PERF.md` § What a card costs in the document). Ten over the measured count fails
      any added card, or a wrapper on every card.
      - A plant of one transformed `View` inside every card's box added 30 elements at rest and 33
        through the turn, and failed all four counts.

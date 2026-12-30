@@ -16,7 +16,7 @@ export interface TurnPolicy {
   thinks: boolean;
 }
 
-/** docs/GAME-RULES.md § Decisions, "The turn clock". */
+/** docs/product/GAME-RULES.md § Decisions, "The turn clock". */
 export const TURN_POLICY: Readonly<Record<TableKind, Readonly<Record<TurnAction, TurnPolicy>>>> = {
   online: {
     give: { timed: true, thinks: true },
@@ -40,7 +40,7 @@ export const BOT_THINK_MS = 1200;
 /** A bot's think while the round is `playingOut`, by what it follows; `moment` is a hand emptied. */
 export const PLAYING_OUT_THINK_MS = { play: 100, pass: 100, trickClosed: 450, moment: 500 } as const;
 
-/** docs/GAME-RULES.md § Decisions, "The turn clock": the offline player's own choice of how long the turns `TURN_POLICY` times there run. */
+/** docs/product/GAME-RULES.md § Decisions, "The turn clock": the offline player's own choice of how long the turns `TURN_POLICY` times there run. */
 export const OFFLINE_CLOCKS = ["standard", "relaxed", "off"] as const;
 export type OfflineClock = (typeof OFFLINE_CLOCKS)[number];
 
@@ -60,7 +60,7 @@ export function offlineTurnSeconds(clock: OfflineClock): number | null {
   return ms === null ? null : ms / 1000;
 }
 
-/** docs/GAME-RULES.md § Decisions, "The turn clock": whether the table's open menu holds the seat on move. */
+/** docs/product/GAME-RULES.md § Decisions, "The turn clock": whether the table's open menu holds the seat on move. */
 const MENU_HOLDS: Readonly<Record<TableKind, boolean>> = { online: false, offline: true };
 
 /** How long an offline round's result stays up untouched once it is open; `roundResultDealMs` (lib/timeline/roundEnding.ts) times it from the landing. */
@@ -88,7 +88,7 @@ const NO_GATES: readonly Gate[] = [];
 export const deviceIsShared = (state: GameState, isBot: (seat: number) => boolean): boolean =>
   state.players.filter((_, seat) => !isBot(seat)).length > 1;
 
-/** docs/GAME-RULES.md § Decisions, "The turn clock": no human at this offline table holds a card any more, so its bots play the round out at their quicker pace. */
+/** docs/product/GAME-RULES.md § Decisions, "The turn clock": no human at this offline table holds a card any more, so its bots play the round out at their quicker pace. */
 export function playingOut(state: GameState, table: TableKind, isBot: (seat: number) => boolean): boolean {
   const humans = state.players.filter((_, seat) => !isBot(seat));
   return table === "offline" && humans.length > 0 && humans.every((p) => p.hand.length === 0);

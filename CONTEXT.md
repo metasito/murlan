@@ -1,11 +1,11 @@
 # Context
 
 The glossary: what each term means here. A design decision goes in `docs/adr/`, a refused
-consolidation in `docs/ARCHITECTURE.md` §7.
+consolidation in `docs/engineering/ARCHITECTURE.md` §7.
 
 ## The game
 
-The rules themselves are `docs/GAME-RULES.md`; these are the words for them. The canonical word is English in code, docs and tickets; `docs/LOCALE-GLOSSARY.md` has each locale's.
+The rules themselves are `docs/product/GAME-RULES.md`; these are the words for them. The canonical word is English in code, docs and tickets; `docs/product/LOCALE-GLOSSARY.md` has each locale's.
 
 ### Scoring
 
@@ -85,7 +85,7 @@ A last seat holding both Jokers shows them and no exchange happens; the first se
 ### The table
 
 **Table**:
-The seats that stay together across matches; how long one lasts is `docs/GAME-RULES.md` §4.
+The seats that stay together across matches; how long one lasts is `docs/product/GAME-RULES.md` §4.
 _Avoid_: session (that is a login)
 
 **Free-for-all** / **Teams**:
@@ -111,7 +111,7 @@ _Avoid_: forfeit, rage-quit
 The one module that writes a group of a live table's fields, read-only everywhere else: `server/game/seatLedger.ts` for who holds each seat, `server/game/matchLedger.ts` for the match's totals, target, round count and votes.
 
 **Notice**:
-Anything the table tells a player in words on a plate of its own; its kinds and paint are `docs/ARCHITECTURE.md` §6. A banner over the app is not one.
+Anything the table tells a player in words on a plate of its own; its kinds and paint are `docs/engineering/ARCHITECTURE.md` §6. A banner over the app is not one.
 
 ## Working with this vocabulary
 

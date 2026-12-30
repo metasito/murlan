@@ -43,7 +43,7 @@ export function vacate(
   delete ledger.playerMap[seat];
   if (seatPlayer) seatPlayer.type = "bot";
 
-  // Reclaimable by this account for the life of the match (docs/GAME-RULES.md
+  // Reclaimable by this account for the life of the match (docs/product/GAME-RULES.md
   // § Decisions), and where `seatTotal` finds the person's frozen total.
   ledger.vacatedSeats.set(seat, { userId, username: seatName(game, seat), away: awayMark(game, midHand) });
   // A roster change makes "is the table still the one everyone joined" new again.

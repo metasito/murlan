@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
 const ts = require("typescript");
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const typecheck = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).scripts.typecheck as string;
-// `typecheck` runs TypeScript 7 and `typecheck:strict` runs 6 (scripts/checkStrictIndexed.mjs); both keep build info.
+// `typecheck` runs TypeScript 7 and `typecheck:strict` runs 6 (tools/ci/checkStrictIndexed.mjs); both keep build info.
 const COMPILERS = {
   typecheck: path.join(ROOT, /^node (\S+) /.exec(typecheck)![1]!),
   "typecheck:strict": require.resolve("typescript/bin/tsc"),
@@ -24,8 +24,8 @@ const options = (file = "tsconfig.json") => {
 };
 
 test("both typecheck configs are incremental, with their build info beside the config and ignored", () => {
-  assert.equal(options("tsconfig.strictIndexed.json").incremental, true);
-  assert.equal(options("tsconfig.strictIndexed.json").tsBuildInfoFile, undefined);
+  assert.equal(options("config/tsconfig.strictIndexed.json").incremental, true);
+  assert.equal(options("config/tsconfig.strictIndexed.json").tsBuildInfoFile, undefined);
   const o = options();
   assert.equal(o.incremental, true);
   assert.equal(o.noEmit, true);

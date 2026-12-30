@@ -1,4 +1,4 @@
-/** FLAC, decoded natively by react-native-audio-api on iOS and Android (docs/MUSIC.md). Web resolves musicTracks.web.ts. */
+/** FLAC, decoded natively by react-native-audio-api on iOS and Android (docs/engineering/MUSIC.md). Web resolves musicTracks.web.ts. */
 
 /**
  * Not read by the app at all — this and the matching export in

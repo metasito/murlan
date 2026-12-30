@@ -1,6 +1,6 @@
 // tests/server/sourceMaps.test.ts — a crash frame resolves to the file and line it
 // actually came from, using a build map on disk exactly where
-// scripts/moveSourceMaps.mjs leaves one; and degrades to the raw frame for
+// scripts/build/moveSourceMaps.mjs leaves one; and degrades to the raw frame for
 // everything that isn't that — a missing map, an unparsable frame, a
 // platform this app never ships web maps for.
 import { test, before, after } from "node:test";

@@ -23,16 +23,15 @@ describe("only what ships is shipped", () => {
   // The only scripts a build context may carry: postinstall, the Metro helpers
   // metro.config.js requires, and the server image's assembly steps.
   const BUILD_SCRIPTS = [
-    "scripts/postinstall.mjs", "scripts/assertNotE2EFast.js", "scripts/moveSourceMaps.mjs",
-    "scripts/precompressDist.mjs", "scripts/assemble-server.mjs", "scripts/health.mjs", "scripts/lib/entry.mjs",
+    "scripts/postinstall.mjs", "scripts/build/assertNotE2EFast.js", "scripts/build/moveSourceMaps.mjs",
+    "scripts/build/precompressDist.mjs", "scripts/build/assemble-server.mjs", "scripts/health.mjs", "scripts/lib/entry.mjs",
     "scripts/metro/minify.js", "scripts/metro/webExport.js", "scripts/metro/workletsVersionOk.js",
     "scripts/metro/ionicons.glyphs.json", "scripts/metro/rnwLeftOut.js", "scripts/metro/rnwStillAnimated.js", "scripts/metro/routerHead.js",
   ];
-  const SCRIPT_CONTAINERS = ["scripts", "scripts/lib", "scripts/metro"];
+  const SCRIPT_CONTAINERS = ["scripts", "scripts/build", "scripts/lib", "scripts/metro"];
   const allowlistLeaks = (lines: string[]) =>
     lines.filter((l) => l.startsWith("!")).map((l) => l.slice(1)).filter((k) =>
-      ["tools", "tests", "docs", ".claude", ".github", ".maestro", ".impeccable"].some((d) => k === d || k.startsWith(`${d}/`)) &&
-        !["docs/PRIVACY.md", "docs/TERMS.md"].includes(k) ||
+      ["tools", "tests", "docs", ".claude", ".github", ".maestro", ".impeccable"].some((d) => k === d || k.startsWith(`${d}/`)) ||
       (k.startsWith("scripts/") && !SCRIPT_CONTAINERS.includes(k) && !BUILD_SCRIPTS.includes(k)),
     );
 
@@ -40,7 +39,7 @@ describe("only what ships is shipped", () => {
     // Planted: a bare !docs and one extra script both leak, the named legal
     // page and build script do not.
     assert.deepEqual(
-      allowlistLeaks(["*", "!docs", "!docs/PRIVACY.md", "!scripts", "scripts/*", "!scripts/evil.mjs", "!scripts/postinstall.mjs"]),
+      allowlistLeaks(["*", "!docs", "!legal/PRIVACY.md", "!scripts", "scripts/*", "!scripts/evil.mjs", "!scripts/postinstall.mjs"]),
       ["docs", "scripts/evil.mjs"],
     );
     for (const file of [".dockerignore", ".easignore"]) {

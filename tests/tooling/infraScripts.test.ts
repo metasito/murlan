@@ -1,4 +1,4 @@
-// The VM's scripts (infra/, docs/OPERATIONS.md) run nowhere in CI: a syntax error or a script missing
+// The VM's scripts (infra/, docs/operations/OPERATIONS.md) run nowhere in CI: a syntax error or a script missing
 // from the backup image would be found on the server, during a setup or a restore.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -19,8 +19,8 @@ test("the infra shell scripts parse", () => {
 test("the backup image holds every file its scripts import", () => {
   const dockerfile = read("infra/backup/Dockerfile");
   const allowed = read("infra/backup/Dockerfile.dockerignore");
-  for (const entry of ["scripts/backup-encrypted.mjs", "scripts/restore-verify.mjs"]) {
-    const imported = [...read(entry).matchAll(/from "\.\/([^"]+)"/g)].map((m) => `scripts/${m[1]}`);
+  for (const entry of ["scripts/database/backup-encrypted.mjs", "scripts/database/restore-verify.mjs"]) {
+    const imported = [...read(entry).matchAll(/from "\.\/([^"]+)"/g)].map((m) => `scripts/database/${m[1]}`);
     for (const file of [entry, ...imported]) {
       assert.ok(dockerfile.includes(file), `${file} is not copied into the image`);
       assert.ok(allowed.includes(`!${file}`), `${file} is kept out of the build context`);
@@ -31,8 +31,8 @@ test("the backup image holds every file its scripts import", () => {
 test("a restore with no users is not promoted unless forced", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "restore-"));
   try {
-    mkdirSync(path.join(dir, "scripts"));
-    writeFileSync(path.join(dir, "scripts", "restore-verify.mjs"), "");
+    mkdirSync(path.join(dir, "scripts", "database"), { recursive: true });
+    writeFileSync(path.join(dir, "scripts", "database", "restore-verify.mjs"), "");
     writeFileSync(path.join(dir, "tombstones.jsonl"), "");
     writeFileSync(path.join(dir, "rclone"), '#!/bin/sh\n[ "$1" != lsf ] || echo murlan-1.dump.enc\n', { mode: 0o755 });
     writeFileSync(path.join(dir, "psql"), '#!/bin/sh\ncase "$*" in *count*) echo "$USERS" ;; *RENAME*) echo renamed >>log ;; esac\n', { mode: 0o755 });

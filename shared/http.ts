@@ -112,7 +112,7 @@ export interface RoundHistoryDto {
   replayId: string | null;
   /** Null for a round the ladder did not rate — never 0, which is a rated round that moved nobody. */
   ratingDelta: number | null;
-  /** True when this seat left before the round finished — docs/GAME-RULES.md § Decisions. */
+  /** True when this seat left before the round finished — docs/product/GAME-RULES.md § Decisions. */
   abandoned: boolean;
 }
 

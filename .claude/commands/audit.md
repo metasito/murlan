@@ -105,7 +105,7 @@ Run this instead of Steps 2–3 when the owner asks to calibrate the audit, and 
 - Murlan is **not live**. There are no real accounts and no player data to preserve.
 - The owner tests on **iOS, on a build of the app itself**. Chromium evidence about native rendering is only an
   inference.
-- The quality bar is `docs/FEEL-BAR.md`. The prototype is the floor; top mobile card games
+- The quality bar is `docs/product/FEEL-BAR.md`. The prototype is the floor; top mobile card games
   and casino games are the ceiling.
 - The priority order is stability first, then design.
 - **The Replit subscription has ended.** The owner wants a more mature host: free at the start,

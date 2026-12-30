@@ -19,13 +19,13 @@ to CI is rules 1–3 in `docs/agents/RULES.md`.
   database that has never seen it. `tests/helpers/gameDriver.ts` is the shared "play a real hand
   to completion" machinery every suite needing `handleRoundOver`'s writes rides.
   ```sh
-  node scripts/dev-stack.mjs up
-  export $(node scripts/dev-stack.mjs env | grep -E '^(DATABASE|REDIS)_URL=')
+  node scripts/dev/dev-stack.mjs up
+  export $(node scripts/dev/dev-stack.mjs env | grep -E '^(DATABASE|REDIS)_URL=')
   node --test tests/integration/<file>.test.ts
   ```
   An empty `DATABASE_URL` or `REDIS_URL` means every test silently skips. Each server takes its
   own schema, and the Redis keyspace named after it, and drops both, so runs don't collide and the container can stay up between runs of one sitting
-  (`node scripts/dev-stack.mjs down` when you're done).
+  (`node scripts/dev/dev-stack.mjs down` when you're done).
 - **Web e2e** plays real matches, offline and online, against the real server, in Italian, and
   rebuilds the bundle first; `E2E_SKIP_BUILD=1` reuses the last one (rule 5). Two
   runs at once are safe, each takes its own port (#491). Reach a table without playing to one:
@@ -36,7 +36,7 @@ to CI is rules 1–3 in `docs/agents/RULES.md`.
 
 ## Mutation
 
-`npx stryker run --mutate <file>` (`stryker.config.mjs`) finds a mutant of `lib/game/` or
+`npx stryker run config/stryker.config.mjs --mutate <file>` finds a mutant of `lib/game/` or
 `server/game/` no node test notices; never a gate. `.github/workflows/mutation.yml`, started by
 hand (`gh workflow run mutation.yml`), runs every file, cut into line ranges spread over `SHARDS` jobs (`tools/ci/mutation.mjs`), and
 files the survivors under `mutation`. A run starts from the last one's results and measures every
@@ -92,7 +92,7 @@ git bisect start <head> <baseline> && git bisect run sh -c 'node $H/tests/differ
 ```
 
 An entry is accepted only with the first commit the bisect names and that commit's issue or
-`docs/GAME-RULES.md` § Decisions row; a new wave's baseline is one commit, the new `baseline` and
+`docs/product/GAME-RULES.md` § Decisions row; a new wave's baseline is one commit, the new `baseline` and
 emptied `entries`.
 
 It catches a seeded match playing differently from the baseline with no entry naming why, an
@@ -181,7 +181,7 @@ browser suite alone on a tree its pull request already passed. The verdict, the 
 `::error::` line. `tests/tooling/testVerdict.test.ts` plants every bypass in a scratch project, runs
 the real runner over it with its real reporter, and asserts the verdict over that output is red.
 
-What still runs early, before any test: `murlan/no-focused-test` in `eslint.guards.cjs` and
+What still runs early, before any test: `murlan/no-focused-test` in `config/eslint/guards.cjs` and
 Playwright's `forbidOnly` on CI. Both are cheap signals; the gate is the guarantee.
 
 **Limits.** The judge, `ci.yml` and the reporters are all the head's, so the gate catches accidents

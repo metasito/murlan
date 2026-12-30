@@ -40,7 +40,7 @@ const LENSES = [
   },
   {
     key: 'network', model: 'opus', skills: ['react-native-best-practices'],
-    start: 'lib/socket.ts, lib/sendIntent.ts, context/SocketContext.tsx, context/OnlineGameContext.tsx, server/socket/*.ts, server/game/game{Room,Turn,Timers,Ownership}.ts, server/game/tableBroadcasts.ts, server/game/tableRouter.ts, server/store/roomStore.ts, server/http/shutdown.ts, server/store/drainPool.ts, docs/DISCONNECT-POLICY.md, docs/adr/0003-*',
+    start: 'lib/socket.ts, lib/sendIntent.ts, context/SocketContext.tsx, context/OnlineGameContext.tsx, server/socket/*.ts, server/game/game{Room,Turn,Timers,Ownership}.ts, server/game/tableBroadcasts.ts, server/game/tableRouter.ts, server/store/roomStore.ts, server/http/shutdown.ts, server/store/drainPool.ts, docs/product/DISCONNECT-POLICY.md, docs/adr/0003-*',
     refs: 'socket.io/docs/v4: delivery-guarantees (at-most-once by default), connection-state-recovery (maxDisconnectionDuration), using-multiple-nodes, adapter; Nielsen heuristic 1 (visibility of system status) for reconnect states.',
     ask: `Build a table of every client<->server event: name, direction, acked?, idempotent?, and what happens if it is lost, duplicated or reordered.
 - Listeners are registered before any await.
@@ -53,9 +53,9 @@ const LENSES = [
   },
   {
     key: 'game-logic', model: 'opus', skills: [],
-    start: 'lib/game/gameEngine.ts, docs/GAME-RULES.md, docs/GAME-RULES.md § Decisions, lib/game/autoMove.ts, lib/game/botSeat.ts, server/game/dealRound.ts, lib/timeline/exchangeTimeline.ts, lib/placement.ts, lib/game/standings.ts, lib/game/rating.ts, server/game/ratings.ts, lib/game/replay.ts, lib/game/matchState.ts, lib/offlineSave.ts, lib/game/sharedGameFlow.ts, server/game/roundOver.ts',
-    refs: 'docs/GAME-RULES.md is the specification; docs/GAME-RULES.md § Decisions records every rule change.',
-    ask: `Build a matrix: rule in docs/GAME-RULES.md -> engine code -> pinning test. Report every row with a gap on any side.
+    start: 'lib/game/gameEngine.ts, docs/product/GAME-RULES.md, docs/product/GAME-RULES.md § Decisions, lib/game/autoMove.ts, lib/game/botSeat.ts, server/game/dealRound.ts, lib/timeline/exchangeTimeline.ts, lib/placement.ts, lib/game/standings.ts, lib/game/rating.ts, server/game/ratings.ts, lib/game/replay.ts, lib/game/matchState.ts, lib/offlineSave.ts, lib/game/sharedGameFlow.ts, server/game/roundOver.ts',
+    refs: 'docs/product/GAME-RULES.md is the specification; docs/product/GAME-RULES.md § Decisions records every rule change.',
+    ask: `Build a matrix: rule in docs/product/GAME-RULES.md -> engine code -> pinning test. Report every row with a gap on any side.
 Edge cases to cover:
 - the last card; passes wrapping round the table; bombs; ties;
 - the end of a match; a vacated seat; a bot taking over mid-turn;
@@ -70,11 +70,11 @@ Invariants to confirm:
   },
   {
     key: 'data', model: 'sonnet', skills: [],
-    start: 'shared/schema.ts, server/store/migrate.ts, migrations/, server/store/db.ts, drizzle.config.ts, server/store/*Store.ts, server/store/friendRows.ts, server/game/retention.ts, server/game/replays.ts, server/game/stats.ts, server/http/deleteAccount.ts, scripts/backup-db.mjs, docs/PRIVACY.md, docs/DEPLOY-RUNBOOK.md',
+    start: 'shared/schema.ts, server/store/migrate.ts, migrations/, server/store/db.ts, config/drizzle.config.ts, server/store/*Store.ts, server/store/friendRows.ts, server/game/retention.ts, server/game/replays.ts, server/game/stats.ts, server/http/deleteAccount.ts, scripts/database/backup-db.mjs, legal/PRIVACY.md, docs/operations/DEPLOY-RUNBOOK.md',
     refs: 'node-postgres pooling (max, idleTimeoutMillis, connectionTimeoutMillis, one shared pool); GDPR data minimisation, export and erasure (Usercentrics mobile-games checklist).',
     ask: `- Every query has an index for its WHERE and ORDER BY.
 - Multi-row writes run in a transaction. Races on unique constraints.
-- Pool sizing: no host is chosen yet (ADR-0006, #1105), so state the Postgres connections one instance opens (pool, adapter, ownership) for the host choice to check against max_connections.
+- Pool sizing: the host is one VM (docs/operations/HOSTING.md), so check the Postgres connections one instance opens (pool, adapter, ownership) against its max_connections.
 - Unbounded tables have retention.
 - DDL is additive and idempotent (single baseline, no ledger).
 - The session table is handled correctly.
@@ -97,7 +97,7 @@ Invariants to confirm:
   },
   {
     key: 'perf-client', model: 'opus', skills: ['react-native-best-practices', 'performance', 'core-web-vitals'],
-    start: 'components/GameTable.tsx, components/table/, components/CardView.tsx, context/, lib/device/audioEngine.ts, lib/device/feedback.ts, lib/device/fonts*.ts, metro.config.js, babel.config.js, docs/WEB-PERF.md, docs/BUNDLE.md, scripts/bundle-budget.mjs',
+    start: 'components/GameTable.tsx, components/table/, components/CardView.tsx, context/, lib/device/audioEngine.ts, lib/device/feedback.ts, lib/device/fonts*.ts, metro.config.js, babel.config.js, docs/engineering/WEB-PERF.md, docs/engineering/BUNDLE.md, scripts/build/bundle-budget.mjs',
     refs: 'Reanimated performance and worklets guides (no large captures, no functions in shared values); react.dev React Compiler; web.dev Core Web Vitals (LCP < 2.5 s, INP < 200 ms, CLS < 0.1).',
     ask: `- Re-render storms: context value identity, prop churn during card flights.
 - React Compiler bailouts.
@@ -118,12 +118,12 @@ Quote measured numbers from the docs, and name what is still unmeasured.`,
 - Event-loop blocking: sync crypto, large JSON.
 - Compression and cache headers on the static web.
 - Timers per room. Adapter overhead.
-Estimate how many concurrent tables one server instance can carry per unit of CPU and memory — no host is chosen yet (ADR-0006, #1105) — and state what that estimate rests on.`,
+Estimate how many concurrent tables one server instance can carry per unit of CPU and memory — the host is one VM, sized in docs/operations/HOSTING.md — and state what that estimate rests on.`,
   },
   {
     key: 'ui-visual', model: 'opus', skills: ['expo-design-system', 'game-ui-design', 'frontend-design:frontend-design'],
-    start: 'lib/theme.ts, lib/tokens.ts, components/, components/table/, app/, docs/FEEL-BAR.md, tests/e2e/57-polish-audit/captures/, tests/ui-rules/tokenRoles.test.ts, docs/agents/traps.md (renderer table)',
-    refs: 'docs/FEEL-BAR.md; top mobile card and casino games as the ceiling.',
+    start: 'lib/theme.ts, lib/tokens.ts, components/, components/table/, app/, docs/product/FEEL-BAR.md, tests/e2e/online-table-record/captures/, tests/ui-rules/tokenRoles.test.ts, docs/agents/traps.md (renderer table)',
+    refs: 'docs/product/FEEL-BAR.md; top mobile card and casino games as the ceiling.',
     ask: `Judge against FEEL-BAR, not against "fine".
 - Tokens used in their named role. Layer zIndex.
 - Shared components reused rather than copied or shadowed by name.
@@ -136,7 +136,7 @@ Any claim about native pixels is inferred.`,
   },
   {
     key: 'ux-flows', model: 'opus', skills: ['game-ui-design'],
-    start: 'app/ (index, auth, lobby, (online), game, result, tutorial, rules, profile, recover, verify-email), components/StateBlock.tsx, components/NotificationBanner.tsx, context/NotificationContext.tsx, docs/BETA-PLAYTEST.md',
+    start: 'app/ (index, auth, lobby, (online), game, result, tutorial, rules, profile, recover, verify-email), components/StateBlock.tsx, components/NotificationBanner.tsx, context/NotificationContext.tsx, docs/product/BETA-PLAYTEST.md',
     refs: 'Nielsen Norman 10 usability heuristics (weight: visibility of status, error prevention and recovery).',
     ask: `Walk each journey as a new player and as a returning one:
 - install -> first game;
@@ -156,7 +156,7 @@ List what BETA-PLAYTEST found that is still unaddressed.`,
   },
   {
     key: 'polish', kind: 'opportunities', model: 'opus', skills: ['game-feel', 'game-ui-design', 'react-native-best-practices'],
-    start: 'docs/FEEL-BAR.md, components/useTableFeedback.ts, components/impact.ts, components/table/, components/ReactionLayer.tsx, lib/device/feedback.ts, lib/device/moments.ts, lib/device/audioEngine.ts, lib/device/hapticsEngine.ts, lib/theme.ts (Motion), assets/sounds/, assets/music/, app/index.tsx',
+    start: 'docs/product/FEEL-BAR.md, components/useTableFeedback.ts, components/impact.ts, components/table/, components/ReactionLayer.tsx, lib/device/feedback.ts, lib/device/moments.ts, lib/device/audioEngine.ts, lib/device/hapticsEngine.ts, lib/theme.ts (Motion), assets/sounds/, assets/music/, app/index.tsx',
     refs: 'game-feel skill (hit-stop, easing, squash and stretch, layered feedback); FEEL-BAR references per moment.',
     ask: `You propose improvements; you do not hunt defects.
 Cover every FEEL-BAR moment (Deal, Card landing, Bomb, Pass, Turn hand-off, Win, Loss, Reconnect, Idle table), plus menus, lobby, results and transitions.
@@ -197,7 +197,7 @@ Check:
   },
   {
     key: 'architecture', model: 'opus', skills: ['mattpocock-skills:codebase-design', 'ponytail:ponytail-audit'],
-    start: 'CONTEXT.md, docs/ARCHITECTURE.md, docs/adr/, shared/, server/, lib/, context/, components/, tools/loop/, scripts/',
+    start: 'CONTEXT.md, docs/engineering/ARCHITECTURE.md, docs/adr/, shared/, server/, lib/, context/, components/, tools/loop/, scripts/',
     refs: 'Ousterhout deep modules (interface size vs depth); ISO/IEC 25010 maintainability (modularity, reusability, analysability).',
     ask: `Classify modules as deep or shallow. Then check:
 - the seams among the server/socket/ and server/game/ files;
@@ -213,9 +213,9 @@ Propose the simpler shape for each finding.`,
   },
   {
     key: 'code-quality', model: 'sonnet', skills: [],
-    start: 'tsconfig*.json, eslint.config.js, eslint.selectors.cjs, then app/ components/ context/ lib/ server/ shared/',
+    start: 'tsconfig*.json, eslint.config.js, config/eslint/selectors.cjs, then app/ components/ context/ lib/ server/ shared/',
     refs: 'CLAUDE.md "Comments" and "Design system" sections; CONTEXT.md glossary.',
-    ask: `Run \`npx tsc --noEmit\` and \`node scripts/checkStrictIndexed.mjs\`, and report the output.
+    ask: `Run \`npx tsc --noEmit\` and \`node tools/ci/checkStrictIndexed.mjs\`, and report the output.
 Grep for \`as any\`, \`as unknown as\`, non-null \`!\`, \`@ts-\` and \`eslint-disable\`, and judge each hit.
 Also check:
 - floating promises;
@@ -269,26 +269,17 @@ Then check:
   },
   {
     key: 'infra', kind: 'research', model: 'opus', skills: ['eas-app-stores'],
-    start: 'deploy/runtime.json, docs/adr/0001-*, docs/adr/0003-*, docs/DEPLOY-RUNBOOK.md, docs/adr/0006-*, server/index.ts, server/socket/socketAdapter.ts, package.json scripts, eas.json, app.json',
+    start: 'deploy/runtime.json, docs/adr/0001-*, docs/adr/0003-*, docs/operations/, docs/adr/0032-*, infra/, server/index.ts, server/socket/socketAdapter.ts, package.json scripts, eas.json, app.json',
     refs: 'Use WebSearch and WebFetch. Official pricing pages only; record the URL and the date read for every price.',
-    ask: `The Replit subscription has ended (ADR-0006); the next host is undecided (#1105). Research where the app should live next.
-Requirements: free at the start, reasonable cost as it grows, mature and boring. \`deploy/runtime.json\` is the contract any host must meet — read it first, then confirm the host also runs:
-- Socket.IO WebSockets on more than one instance (ADR-0003);
-- the socket.io postgres adapter and connect-pg-simple sessions;
-- static web hosting;
-- secrets, logs and deploys from GitHub.
-Compare at least: Fly.io, Render, Railway, Koyeb, Google Cloud Run, Northflank, Oracle Cloud Always Free, and a Hetzner-class VPS with Coolify or Dokku.
-For Postgres, compare at least: Neon, Supabase, Aiven, and each host's own offering.
-For each option record:
-- what the free tier really includes: sleep or cold starts, WebSocket limits, hours, egress;
-- the monthly cost at 100, 1k and 10k DAU, stating your assumptions;
-- the multi-instance story; lock-in; maturity; the migration steps from this repo.
-List every place the code or CI assumes Replit, with path:line.
+    ask: `The server runs on one VM with Coolify (ADR-0032, docs/operations/HOSTING.md). Check that choice as built:
+- what a machine failure, a bad release and a full disk each cost, and whether the documented recovery would work;
+- the monthly cost at 100, 1k and 10k DAU, stating your assumptions, and the load at which one VM stops being enough;
+- what in infra/, deploy/ and .github/workflows/ disagrees with the documents, with path:line.
 Then assess the EAS build path the owner tests on (a build of the app, never a host client):
 - the EAS free-tier limits;
 - what it costs in workflow;
 - how a build reaches the owner's iPhone.
-Finish with one recommended stack and a phased migration.`,
+Finish with what to change now, and what to change at which size.`,
   },
 ]
 const ACTIVE = onlyLenses ? LENSES.filter(l => onlyLenses.includes(l.key)) : LENSES
@@ -305,7 +296,7 @@ const COMMON = `You are one specialist in a READ-ONLY audit of Murlan (${REPO}) 
 - Load every skill named for your lens with the Skill tool first, and apply its checklist.
 - Every finding cites path:line with the quoted line and is marked measured (you ran it or traced the full path) or inferred.
   Native rendering claims reasoned from source or Chromium are inferred.
-- Before calling a choice a defect, check docs/adr, docs/GAME-RULES.md § Decisions and the test that pins it.
+- Before calling a choice a defect, check docs/adr, docs/product/GAME-RULES.md § Decisions and the test that pins it.
   If you still disagree with a recorded decision, report it as info and name the decision.
 - Name the defect class, the smallest root-cause fix, and the check that would catch the next instance while failing on a planted one.
 - Skip what tsc and eslint already enforce.
@@ -313,7 +304,7 @@ const COMMON = `You are one specialist in a READ-ONLY audit of Murlan (${REPO}) 
 - Set "tracked" when an open issue already covers the finding: ${JSON.stringify(openIssues)}
 ${webUrl
   ? `- A live web build is at ${webUrl}; inspect it with the claude-in-chrome tools, and never trigger a dialog.`
-  : '- No live build is available: use source, tests/e2e/57-polish-audit/captures/ and test-results/.'}`
+  : '- No live build is available: use source, tests/e2e/online-table-record/captures/ and test-results/.'}`
 
 const LOCATION = {
   type: 'object',
@@ -465,7 +456,7 @@ const INVESTIGATION = {
 // finder's narrative anchors whoever reads it, and an anchored skeptic agrees.
 const SKEPTICS = {
   code: 'Read every cited line and its callers. Refute if the code does not do what is claimed, or no real entry point reaches the failure.',
-  intent: 'Refute if the behaviour is deliberate (ADR, docs/GAME-RULES.md § Decisions, CLAUDE.md, a pinning test) or a guard elsewhere already prevents it.',
+  intent: 'Refute if the behaviour is deliberate (ADR, docs/product/GAME-RULES.md § Decisions, CLAUDE.md, a pinning test) or a guard elsewhere already prevents it.',
   impact: 'Judge the severity: who hits this, how often, and what do they lose? Give the severity you would defend.',
 }
 const SKEPTICS_BY_SEVERITY = { info: [], low: ['code'], medium: ['code'], high: ['code', 'intent'], critical: ['code', 'intent', 'impact'] }

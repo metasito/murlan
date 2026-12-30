@@ -3,7 +3,7 @@
 // list has no `accessibilityState`, no `accessibilityHint` and no
 // `accessibilityElementsHidden`, so a control declaring its state through them
 // reaches the shipped platform with none of it. lib/a11y.tsx emits the `aria-*`
-// twin alongside; the `web-drops-a11y-prop` guard in eslint.guards.cjs refuses the bare prop, and
+// twin alongside; the `web-drops-a11y-prop` guard in config/eslint/guards.cjs refuses the bare prop, and
 // this pins that every call through the helpers delivers what it claims.
 //
 // Structural, like tests/ui-rules/reducedMotion.test.ts: the property is about how the

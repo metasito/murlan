@@ -17,7 +17,7 @@ import {
   isPostgresReply,
   sslRequestPacket,
   startOnFreePort,
-} from "../../scripts/devStackPort.mjs";
+} from "../../scripts/dev/devStackPort.mjs";
 
 /** Every attempt succeeds and Postgres answers — the uneventful case. */
 const OK = { status: 0, stderr: "" };
@@ -198,7 +198,7 @@ test("the SSLRequest probe is the packet Postgres answers, and only its reply co
 
 test("the database and Redis containers are published on loopback only", async () => {
   const { readFileSync } = await import("node:fs");
-  const src = readFileSync(new URL("../../scripts/dev-stack.mjs", import.meta.url), "utf8");
+  const src = readFileSync(new URL("../../scripts/dev/dev-stack.mjs", import.meta.url), "utf8");
   const publish = [...src.matchAll(/"-p",\s*`([^`]+)`/g)].map((m) => m[1]);
   assert.deepEqual(publish, ["127.0.0.1:${p}:6379", "127.0.0.1:${p}:5432"]);
 });

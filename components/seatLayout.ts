@@ -317,7 +317,7 @@ export interface SeatLine {
  * seat is a real player they are not, so every question of identity answers no
  * for them. Questions of *geometry* — which side a seat draws on — still use
  * `viewerSeat` raw, because a watcher's table is laid out from a seat all the
- * same. The `seat-identity` guard in eslint.guards.cjs pins that identity never asks directly.
+ * same. The `seat-identity` guard in config/eslint/guards.cjs pins that identity never asks directly.
  * A null `viewerSeat` is a watcher too, for callers handed a seat already nulled for one.
  */
 export function viewerOwnsSeat(

@@ -1,9 +1,9 @@
-// What `tests/e2e/57-polish-audit/online-table.txt` holds and how rows merge into it: one module,
+// What `tests/e2e/online-table-record/online-table.txt` holds and how rows merge into it: one module,
 // read by the survey that writes the record and by `scripts/regen.ts`, which applies the rows a
 // CI run measured. Free of Playwright so `node` can load it (docs/agents/checks.md § Node's
 // TypeScript loader reaches plain `.ts` only).
 
-export const ONLINE_TABLE = "tests/e2e/57-polish-audit/online-table.txt";
+export const ONLINE_TABLE = "tests/e2e/online-table-record/online-table.txt";
 /** The survey leaves its measured rows under this name in each test's output dir, beside the capture. */
 export const MEASURED_ROWS = "online-table.rows.txt";
 /** Where CI keeps that output dir when the browser suite goes red: ci.yml's upload, held to these by tests/tooling/regen.test.ts. */
@@ -26,7 +26,7 @@ export function parseMeasured(text: string): { tree: string | undefined; rows: s
   return { tree, rows: tree === undefined ? lines : lines.slice(1) };
 }
 
-/** The audit's own four, named as `content.txt` and `table.txt` name them. */
+/** The four viewports the record holds. */
 export const VIEWPORTS = [
   { name: "phone-se", width: 568, height: 320 },
   { name: "phone-12", width: 844, height: 390 },
