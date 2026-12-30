@@ -717,8 +717,6 @@ export const it: Record<keyof typeof en, string> = {
   "ladder.friendsEmptyTitle": "Ancora nessun amico",
   "ladder.friendsEmptyBody": "Aggiungi amici per vedere chi è più avanti in classifica.",
   "ladder.friendsEmptyAction": "Trova amici",
-  "ladder.gameCenter": "Game Center",
-  "ladder.gameCenterSignIn": "Accedi dalle Impostazioni del dispositivo.",
 
   // -------------------------------------------------------------------- bot.*
   // The names are proper nouns and stay as they are; only the play style is translated.

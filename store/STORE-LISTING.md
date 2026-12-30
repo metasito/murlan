@@ -218,8 +218,6 @@ Reasoning for the contentious items:
   "linked to identity" box is ticked even though it is a diagnostic.
 - **The age band is not collected.** Apple defines collecting as sending data off the device. The band Apple
   gives (ADR-0039) is read in memory on the device and never sent, so it is no label item.
-- **Game Center.** On a device signed in to it, the app hands Apple the rating and the unlocked achievements,
-  which are the Gameplay Content already declared, linked to the player. Nothing from Game Center reaches our server.
 - **Optional data.** Everything above exists only if the user creates an account (the push token
   only if they also enable notifications), apart from the update check. A player who has no account sends only the update check; a signed-in one still sends crash reports while playing offline.
 - Third parties (Resend for email, Expo for app updates and for push, which hands each notification to Apple's push

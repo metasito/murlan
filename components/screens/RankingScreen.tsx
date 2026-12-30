@@ -25,7 +25,6 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { ErrorBlock, LoadingBlock } from "@/components/StateBlock";
 import { useTextRoom } from "@/components/textRoom";
 import { useAuth } from "@/context/AuthContext";
-import { useNotification } from "@/context/NotificationContext";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { PROVISIONAL_ROUNDS } from "@/lib/game/rating";
 import { useFontScale } from "@/lib/device/orientation";
@@ -34,7 +33,6 @@ import { podiumMetal } from "@/lib/placement";
 import { ladderBoards, queryKey, useApi } from "@/lib/queries";
 import { ratingWords } from "@/lib/ratingWords";
 import { Colors, Enamel, Font, FontSize, Radius, Spacing, TOUCH_TARGET_MIN, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
-import gameCenter from "@/modules/murlan-game-center";
 import type { LeaderboardEntryDto, RatingDto } from "@/shared/http";
 
 /** Beside the list the podium has this share of the page, and more where its names need it and the list has its least to spare. */
@@ -209,17 +207,6 @@ function OnPodium({ me, w }: { me: RatingDto; w: number }) {
   );
 }
 
-/** Opens Game Center's own pages, or says where to sign in once it no longer asks. */
-function GameCenterKey() {
-  const { t } = useTranslation();
-  const { showNotification } = useNotification();
-  const open = async () => {
-    if (await gameCenter!.openDashboard().catch(() => false)) return;
-    showNotification({ type: "game_info", title: t("ladder.gameCenter"), message: t("ladder.gameCenterSignIn") });
-  };
-  return <IconButton name="trophy-outline" label={t("ladder.gameCenter")} onPress={open} />;
-}
-
 /** The current season's ranking: who leads it, everybody after them, and where the player stands. */
 export function RankingScreen() {
   const { t, tn } = useTranslation();
@@ -309,7 +296,6 @@ export function RankingScreen() {
       header={
         <ScreenHeader
           title={t("ladder.title")}
-          right={gameCenter && <GameCenterKey />}
           tabs={
             <Track
               views
