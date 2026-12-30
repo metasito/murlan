@@ -27,7 +27,7 @@ The *why* lives in `CLAUDE.md` and `docs/agents/`. A prompt disagreeing with a r
 11. **Stage by pathspec: `git add -- <files>`** — sessions share an index.
 12. **Never push to `main`.** Branch, open a pull request, let CI speak.
 13. **`Closes #NN` goes in the pull request body, never in a commit message.**
-14. **Merge only once `CI gate` is green, with a merge commit, never a squash, and confirm the remote branch is actually gone** (`git ls-remote origin <branch>` returns nothing). `node tools/agent/tracker.mjs pr-merge <pr>` does it.
+14. **Merge only once `CI gate` is green, with a merge commit, never a squash, and confirm the remote branch is actually gone** (`git ls-remote origin <branch>` returns nothing). `node tools/agent/tracker.mjs pr-merge <pr>` merges it.
 15. **Update a branch from main only when it conflicts.** A branch that is merely behind merges as it is: updating it buys a second CI run, and main's own run tests the merged tree.
 
 ## Reading and writing code
