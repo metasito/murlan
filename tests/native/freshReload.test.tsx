@@ -10,6 +10,7 @@ import { en as locale } from '@/locales/en';
 const mockSteps: string[] = [];
 jest.mock('expo', () => ({ ...jest.requireActual<object>('expo'), reloadAppAsync: async () => void mockSteps.push('reload') }));
 jest.mock('@/lib/device/freshReload', () => jest.requireActual<object>('../../lib/device/freshReload.web'));
+jest.mock('@/lib/device/getUpdate', () => jest.requireActual<object>('../../lib/device/getUpdate.web'));
 
 import { ErrorFallback } from '@/components/ErrorFallback';
 import { PageFailed } from '@/components/PageFailed';

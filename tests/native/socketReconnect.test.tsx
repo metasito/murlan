@@ -286,8 +286,10 @@ describe('an attempt that hangs while the device changes under it', () => {
       .map(([, handler]) => handler as (state: string) => void);
     return act(async () => handlers.forEach((handler) => handler(state)));
   };
-  const network = (type: string, isConnected = true) =>
-    act(async () => [...netInfoListeners()].forEach((listener) => listener({ isConnected, type })));
+  const network = (type: string, isConnected = true) => {
+    const state = { isConnected, type };
+    return act(async () => [...netInfoListeners()].forEach((listener) => listener(state)));
+  };
   /** Mounted with its attempt neither open nor failed. */
   async function attempting() {
     const view = await connected();
