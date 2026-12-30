@@ -5,9 +5,9 @@ The *why* lives in `CLAUDE.md` and `docs/agents/`. A prompt disagreeing with a r
 
 ## Checking your work
 
-1. **Run `npm run agent:check` before you push.** `tools/loop/check-steps.mjs` is the list of what runs there and what `ci.yml` carries; the check prints both and replays on an unchanged, committed HEAD. **Push finished work, once**: review it first (rule 54), then push. When CI is red, read every failure of the run and fix them all in one push, never one push per failure.
-2. **Never run a whole suite by hand** — not `npm run verify`, `npm test`, `npm run loop:test`, `npm run test:native`, `npm run test:e2e`: `ci.yml` runs them on your push.
-3. **Before you push, run every test your change adds or edits, one file at a time**, which is where rule 6's red-then-green is watched: `node --test --test-reporter=dot tests/x.test.ts`, which prints only failures (`node --import ./tools/loop/tests/helpers/clearLoopEnv.mjs --test --test-reporter=dot tools/loop/tests/x.test.ts` for the loop's own, so it runs without the caller's `LOOP_*`), `npx jest tests/native/a.test.tsx`, a browser spec alone with `npx playwright test --config tests/e2e/playwright.config.ts one.spec.ts`. The tests covering the code it changed are CI's: `npm run agent:check` runs the nearest ten native ones, and the pull request runs the rest. When something fails, here or in CI, run that one file again until it passes, not its suite, and push once it does. A test you add and push unrun is named in the PR body with the reason.
+1. **Run `npm run agent:check` once, before you push.** It runs the typechecks, lint and only the tests that can see the change; `ci.yml` runs every one (`tools/loop/check-steps.mjs` lists both). **Push finished work, once.** When CI is red, read every failure of the run and fix them all in one push.
+2. **Never run a whole suite by hand** — not `npm run verify`, `npm test`, `npm run loop:test`, `npm run test:native`, `npm run test:e2e`: `ci.yml` runs them on your push. `npm run test:related` runs the node tests your change can break.
+3. **While you work, run only the test of what you are changing**, one file at a time, and when something fails, here or in CI, that one file again until it passes: `node --test --test-reporter=dot tests/x.test.ts` (`node --import ./tools/loop/tests/helpers/clearLoopEnv.mjs --test --test-reporter=dot tools/loop/tests/x.test.ts` for the loop's own), `npx jest tests/native/a.test.tsx`, `npx playwright test --config tests/e2e/playwright.config.ts one.spec.ts`. A test you add and push unrun is named in the PR body with the reason.
 4. *(retired)*
 5. **Add `E2E_SKIP_BUILD=1` only when your edit is confined to a spec file.** Any change under `app/`, `components/` or `lib/` needs a rebuild, or the run tests a stale bundle.
 6. **A new test must fail before your fix, and a scan must fail on a planted defect** — and it must fail *for the reason you claim*. Read the message, not the exit code. Assert the intermediate state as well as the outcome, because a helper that silently does nothing passes. Undo a planted defect with the Edit tool, the same replacement backwards: `git checkout HEAD -- <path>` and `git show <rev>:<path> > <path>` are refused on it.
@@ -69,10 +69,7 @@ The *why* lives in `CLAUDE.md` and `docs/agents/`. A prompt disagreeing with a r
     shared checkout.
 33. **Outstanding work goes in a GitHub issue**, never a `TODO` or a markdown backlog: a new one labelled
     `ready-for-human`, or a comment on the open `noticed` issue. A ticket's session never adds `ready-for-agent`. A symptom fix links its root-cause issue and, in a comment there, asks the owner to re-rank it.
-34. **Fix it in this session before you file it.** A defect you hit in your own tools, checks or
-    worktree is yours to close, not to hand on — outside a review round, which fixes only its review's or CI's
-    Blocking findings and the same defect elsewhere in its diff. File an issue (rule 33's channels) only for what you tried and could
-    not finish, saying what you tried.
+34. **Fix what blocks you; note the rest.** A defect in your own tools, checks or worktree that stops this change is yours to close now. Any other goes to rule 33's channels in one line, and the work goes on. A review round fixes only its review's or CI's Blocking findings and the same defect elsewhere in its diff.
 35. **File what you measured, not what you concluded.** If two explanations survive, write both and mark it unsettled. A rule written from one observation is how a wrong rule gets pinned.
 36. **A defect seen on iOS is closed on an iOS capture, never on a Chromium run** — unless you
     have watched it reproduce in Chromium, and then either proof closes it.
@@ -107,9 +104,14 @@ Another agent may be working in this repository, on this machine, right now.
 
 ## How every change is made
 
-The owner's standing instructions, 2026-12-25, for the loop and every other session.
+The owner's standing instructions, 2026-12-25 and -30, for the loop and every other session: the process is never the bottleneck.
 
-54. **An agent that did not write a code change reviews it before its first push**: `loop-review` in the loop, `/code-review medium` elsewhere, once. Fix each confirmed bug; only a fix that adds new logic is reviewed again. A change to prose alone is read by its author.
-55. **A change a player can see also passes `ui-review`** (`.claude/agents/ui-review.md`, the Impeccable critique and audit) before it is pushed, on captures of each changed screen at rest, in motion and interrupted. Its P0 and P1 findings are fixed; the rest go in the PR body.
-56. **Plan a large job whole, then split its independent parts across sub-agents that run at once**, each in its own worktree, briefed with goal, files, limits and report length. The main session keeps its context for deciding, reads each result before merging it and never redoes the work. A job of a few calls is done directly.
+54. **Match the process to the size of the change.** The size is what it can break, not how many lines it has; unsure is normal.
+    - **Small**: one behaviour, its place already known, and none of the game rules, the socket protocol, storage, accounts, releases or CI. Edit, run its test, `agent:check`, push. No plan, no sub-agent, no review agent: you read your own diff once.
+    - **Normal**: the same, and an agent that did not write it reviews it once before the first push (`/code-review medium`). Fix each confirmed bug; only a fix that adds new logic is reviewed again.
+    - **Large**: storage, the socket protocol, or many files. A short plan first, then rule 56, then the review.
+
+    The loop merges with nobody watching, so there `loop-review` reads every change. A change to prose alone is read by its author.
+55. **Look at what a player will see before you push it.** A tweak: one capture of the changed screen (`node scripts/shot.mjs`), read by you. A new screen, a redesign or new motion: `ui-review` (`.claude/agents/ui-review.md`) on captures at rest, in motion and interrupted; its P0 and P1 findings are fixed, the rest go in the PR body.
+56. **Split a large job's independent parts across sub-agents that run at once**, each in its own worktree, briefed with goal, files, limits and report length. The main session reads each result before merging it and never redoes the work. Anything less is done directly.
 57. **Spend tokens on the decision, not on finding it**: start from `docs/MAP.md`, search before opening, read ranges, print only failures. Write down what the next session would have to work out again, in the one doc that owns it.

@@ -13,8 +13,9 @@ request runs were red, a branch took 5.7 runs, and one run took 34 jobs and 98 m
 ## Decision
 
 1. **A pull request runs the fast, reliable tests.** Of the browser suite it runs `SMOKE` and the specs
-   it touches (`tests/e2e/tiers.mjs`), or three online specs when only the server changed; and a change that cannot reach the app skips the native suite, the
-   browser and the build (`tools/ci/scopeOf.mjs`).
+   it touches (`tests/e2e/tiers.mjs`), or three
+   online specs when only the server changed. A change that cannot reach the app skips the native suite,
+   the browser and the build (`tools/ci/scopeOf.mjs`).
 2. **main runs everything else, after the merge.** Every push that reaches the app runs the whole browser
    suite; the device compiles are `native.yml`'s. A red main files an issue as its run ends, and is
    fixed forward. No image is published from a red main.
@@ -26,6 +27,11 @@ request runs were red, a branch took 5.7 runs, and one run took 34 jobs and 98 m
 5. **An advisory stops no merge.** `audit.yml` runs daily and on lockfile changes.
 6. **Bookkeeping tests go**: folder layout, a count of timing constants, icon weights and a scan for
    unmeasured phrases. A new test of that kind is refused by `tests/CLAUDE.md`.
+7. **The local check runs what the change can break** (`tools/loop/related-node-tests.mjs`), not the whole
+   node suite, which took as long as the CI run after it.
+8. **The process matches the size of the change** (rule 54). A small change has no plan, sub-agent or
+   review agent; the loop scopes and completeness-checks only `size:M` and up. This changes the owner's
+   instruction of 2026-12-25 that every change is reviewed.
 
 ## Consequences
 
@@ -33,5 +39,6 @@ request runs were red, a branch took 5.7 runs, and one run took 34 jobs and 98 m
   --ref <branch>` runs everything before a risky merge.
 - A dependency that breaks a native build is found after the merge. The same goes for
   `native.yml`.
+- A small change that breaks something no test sees is found by its author or on main.
 - A test that passes only on its second try can hide a real race. The warning is what is left; the
   tests that need it most leave `SMOKE`.
