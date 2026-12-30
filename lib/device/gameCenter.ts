@@ -3,12 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Query } from "@tanstack/react-query";
 import { queryKey, useApi } from "@/lib/queries";
+import { LEADERBOARD, PREFIX } from "@/lib/device/gameCenterIds";
 import { GAME_CENTER_SENDERS_KEY } from "@/lib/storageKeys";
 import gameCenter from "@/modules/murlan-game-center";
-
-/** What App Store Connect calls the leaderboard and, with an achievement's own id after the prefix, each achievement. */
-const PREFIX = "com.metasito.murlan.";
-const LEADERBOARD = `${PREFIX}rating`;
 
 /**
  * Whether this account is the one that sends to this Game Center player: the first that had something to send.

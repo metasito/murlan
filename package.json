@@ -56,6 +56,8 @@
     "store:screens": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/screens.ts",
     "store:play": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/play.ts",
     "release": "node tools/release/release.mjs",
+    "store:game-center": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/gameCenter/setup.ts",
+    "store:achievements": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/gameCenter/art.ts",
     "store:site": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/site.ts",
     "store:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/check.ts"
   },

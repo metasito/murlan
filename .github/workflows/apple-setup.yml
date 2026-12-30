@@ -1,0 +1,40 @@
+name: Apple setup
+
+# A push prints the plan and sends Apple nothing. Only a push whose last commit changes approved-plan may write,
+# and only if that file holds the hash of the plan as it stands then (scripts/store/gameCenter/README.md).
+# On push, because workflow_dispatch needs the file on main.
+on:
+  push:
+    branches: [claude/game-center-release-2]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-setup
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    name: Apple setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - uses: ./.github/actions/install
+
+      - name: Plan, and carry out what was approved
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          apply=()
+          changed=$(git diff --name-only HEAD^ HEAD -- scripts/store/gameCenter/approved-plan)
+          [ -z "$changed" ] || apply=(--apply)
+          npm run --silent store:game-center -- "${apply[@]}"
