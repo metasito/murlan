@@ -58,6 +58,7 @@ try {
   const { id } = rows[0];
   await client.query("DELETE FROM session WHERE sess->>'userId' = $1", [id]);
   await client.query("DELETE FROM push_tokens WHERE user_id = $1", [id]);
+  await client.query("DELETE FROM web_push_subscriptions WHERE user_id = $1", [id]);
   await client.query(
     "UPDATE auth_tokens SET used_at = now() WHERE user_id = $1 AND purpose = 'password_reset' AND used_at IS NULL",
     [id]

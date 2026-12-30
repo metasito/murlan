@@ -15,6 +15,8 @@ export const LIMITERS: Record<string, string[]> = {
   "POST /api/auth/reset-password": ["resetPasswordLimiter"],
   "POST /api/auth/socket-ticket": ["ticketLimiter"],
   "POST /api/push/token": ["pushLimiter"],
+  "GET /api/push/web": ["readLimiter"],
+  "POST /api/push/web": ["pushLimiter"],
   "PATCH /api/users/me": ["renameLimiter"],
   "DELETE /api/users/me": ["deleteAccountLimiter"],
   "GET /api/users/me/export": ["accountExportLimiter"],

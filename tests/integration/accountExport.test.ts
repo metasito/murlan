@@ -35,6 +35,7 @@ describe("a player's data export", { skip: hasDatabase() ? false : skipMessage()
       await server.query(`INSERT INTO bug_reports (user_id, description) VALUES ($1, $2)`, [userId, `report by ${userId}`]);
       await server.query(`INSERT INTO client_errors (user_id, message, fingerprint) VALUES ($1, $2, md5($2))`, [userId, `crash of ${userId}`]);
       await server.query(`INSERT INTO push_tokens (token, user_id, platform, locale) VALUES ($1, $2, 'ios', 'en')`, [`ExponentPushToken[${userId}]`, userId]);
+      await server.query(`INSERT INTO web_push_subscriptions (endpoint, user_id, p256dh, auth, locale) VALUES ($1, $2, 'key-of-browser', 'secret-of-browser', 'en')`, [`https://fcm.googleapis.com/fcm/send/${userId}`, userId]);
       await server.query(`INSERT INTO user_achievements (user_id, achievement_id) VALUES ($1, 'first_win')`, [userId]);
     }
     const seats: ReplaySeat[] = [
@@ -59,7 +60,7 @@ describe("a player's data export", { skip: hasDatabase() ? false : skipMessage()
     assert.equal("password" in account[0]!, false);
     assert.equal(/\$2[aby]\$/.test(text), false, "a password hash is in the export");
 
-    for (const table of ["friends", "round_history", "bug_reports", "client_errors", "push_tokens", "user_achievements", "round_replays"]) {
+    for (const table of ["friends", "round_history", "bug_reports", "client_errors", "push_tokens", "web_push_subscriptions", "user_achievements", "round_replays"]) {
       assert.ok((body.tables[table]?.length ?? 0) >= 1, `${table} holds none of the caller's rows`);
     }
     assert.deepEqual(body.tables.friends!.map((f) => f.username), [other.username, other.username]);
@@ -76,6 +77,7 @@ describe("a player's data export", { skip: hasDatabase() ? false : skipMessage()
     assert.equal(text.includes(other.id), false, "the other player's account id is in the export");
     assert.equal(text.includes("export_other@example.test"), false, "the other player's email is in the export");
     assert.equal(text.includes(`ExponentPushToken[${other.id}]`), false);
+    assert.equal(text.includes("secret-of-browser"), false, "a browser's push secret is in the export");
 
     const theirs = await exportOf(otherCookie);
     assert.equal(JSON.stringify(theirs.body).includes(me.id), false, "the caller's id is in the other player's export");

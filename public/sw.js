@@ -90,6 +90,39 @@ const orHeld = (event, path) =>
     throw error;
   });
 
+/** A push must end in a notification, whatever it carried, or Safari withdraws the permission. */
+async function notify(data) {
+  let message = {};
+  try {
+    message = data.json() ?? {};
+  } catch {}
+  const { title = "Murlan Royale", body, tag, url } = message;
+  await self.registration.showNotification(title, { body, tag, icon: "/app-icon-192.png", data: { url } });
+}
+
+/** The invite's page, in the game's open window where there is one. */
+async function follow(path) {
+  const asked = new URL(path || "/", self.location.origin);
+  const href = asked.origin === self.location.origin ? asked.href : self.location.origin + "/";
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const open = windows.find(({ url }) => SCREENS.some((screen) => screen.test(new URL(url).pathname)));
+  if (open) {
+    try {
+      await open.focus();
+      await open.navigate(href);
+      return;
+    } catch {
+      // A window this worker does not control cannot be sent anywhere.
+    }
+  }
+  await self.clients.openWindow(href);
+}
+
+self.addEventListener("push", (event) => event.waitUntil(notify(event.data)));
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(follow(event.notification.data?.url));
+});
 self.addEventListener("install", (event) => event.waitUntil(install()));
 self.addEventListener("activate", (event) => event.waitUntil(activate()));
 self.addEventListener("message", (event) => event.waitUntil(holdEach(event.data.filter((path) => files.has(path)))));

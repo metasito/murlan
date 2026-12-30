@@ -48,3 +48,5 @@ table. The build's files are 14 MB, three languages, six cloths and every size o
 - About 8 MB of storage. A browser that refuses it plays as before, without the offline game.
 - A new file under `public/` that a page needs with no network has to be content-hashed, a font or a
   `.webp`, or it is not kept.
+- The same worker shows web push notifications and opens their page. Retiring it, or a reload that
+  unregisters it, ends the browser's subscription until the next visit to the Friends screen.

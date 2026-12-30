@@ -245,3 +245,52 @@ test("WEB_SERVICE_WORKER=off empties an installed worker's storage and removes i
   assert.deepEqual([...stores.keys()], ["another-app"]);
   assert.equal(w.net.unregistered, true);
 });
+
+/** The worker's push handlers against the windows it is given, and what it did with them. */
+function notifying(windows: string[] = [], steerable = true) {
+  const did: unknown[][] = [];
+  const listeners = new Map<string, (event: object) => void>();
+  const self = {
+    location: { origin: ORIGIN },
+    addEventListener: (type: string, listener: (event: object) => void) => void listeners.set(type, listener),
+    registration: { showNotification: async (title: string, options: object) => void did.push(["show", title, options]) },
+    clients: {
+      openWindow: async (url: string) => void did.push(["open", url]),
+      matchAll: async () =>
+        windows.map((at) => ({
+          url: ORIGIN + at,
+          focus: async () => void did.push(["focus", at]),
+          navigate: async (url: string) => {
+            if (!steerable) throw new TypeError("not controlled");
+            did.push(["navigate", url]);
+          },
+        })),
+    },
+  };
+  vm.runInNewContext(script, { self, URL });
+  const happens = async (type: string, event: object) => {
+    const waits: Promise<unknown>[] = [];
+    listeners.get(type)!({ ...event, waitUntil: (wait: Promise<unknown>) => waits.push(wait) });
+    await Promise.all(waits);
+    return did;
+  };
+  const click = (url?: string) => happens("notificationclick", { notification: { data: { url }, close: () => {} } });
+  return { happens, click };
+}
+
+test("every push shows a notification, whatever it carried", async () => {
+  const sent = { title: "Murlan Royale", body: "Ana invited you to play.", tag: "ABC234", url: "/join/ABC234" };
+  const unreadable = { json: () => JSON.parse("{") };
+  for (const [data, title] of [[{ json: () => sent }, sent.title], [unreadable, "Murlan Royale"], [null, "Murlan Royale"]] as const) {
+    const [shown] = await notifying().happens("push", { data });
+    assert.deepEqual(shown!.slice(0, 2), ["show", title]);
+  }
+});
+
+test("a tapped invite goes to the game's open window, else to a new one, and never off the site", async () => {
+  const invite = `${ORIGIN}/join/ABC234`;
+  assert.deepEqual(await notifying().click("/join/ABC234"), [["open", invite]]);
+  assert.deepEqual(await notifying(["/admin", "/lobby"]).click("/join/ABC234"), [["focus", "/lobby"], ["navigate", invite]]);
+  assert.deepEqual(await notifying(["/lobby"], false).click("/join/ABC234"), [["focus", "/lobby"], ["open", invite]]);
+  assert.deepEqual(await notifying().click("https://elsewhere.example.test/x"), [["open", `${ORIGIN}/`]]);
+});

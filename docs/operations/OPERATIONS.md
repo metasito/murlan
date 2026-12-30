@@ -53,6 +53,8 @@ Keep every password and key in a password manager.
        Storage), and that data survives a restart of the database.
 8. [ ] In Coolify, on the app, add `RESEND_API_KEY`, `MAIL_FROM_ADDRESS`, and for the store builds
        `APPLE_TEAM_ID`, `ANDROID_CERT_SHA256` (`DEPLOY-RUNBOOK.md` says what each does).
+       For web push, on your own computer run `npx web-push generate-vapid-keys` once, save the pair
+       in your password manager, add it as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, and redeploy.
 9. [ ] **Traefik must believe the tunnel.** Servers > your server > Proxy > Configuration: add under
        `command:`, save and restart the proxy:
 

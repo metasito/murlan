@@ -18,6 +18,7 @@ import {
   roundReplays,
   userRatings,
   pushTokens,
+  webPushSubscriptions,
   userBlocks,
   playerReports,
 } from "../../shared/schema.ts";
@@ -132,6 +133,7 @@ export const EXPORT_SECTIONS: Record<string, (userId: string) => Promise<Rows>> 
   round_history: historyRows,
   round_replays: replayRows,
   push_tokens: own(pushTokens, pushTokens.userId, "userId"),
+  web_push_subscriptions: own(webPushSubscriptions, webPushSubscriptions.userId, "userId", "p256dh", "auth"),
   client_errors: own(clientErrors, clientErrors.userId, "id", "userId"),
   bug_reports: own(bugReports, bugReports.userId, "id", "userId"),
   user_blocks: blockRows,

@@ -1,4 +1,4 @@
-// Push notifications: the token store, and the one request that delivers one.
+// Push notifications: the stores of native tokens and browser subscriptions, and what delivers to each.
 //
 // Wired to friend invites, deliberately, and not to turns — the reasoning
 // comes down to the two clocks in server/socket/socket.ts: a player is
@@ -8,7 +8,8 @@ import { now } from "../http/clock.ts";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, transaction } from "../store/db.ts";
 import { lockUsers } from "../store/userLock.ts";
-import { pushTokens } from "../../shared/schema.ts";
+import { pushTokens, webPushSubscriptions } from "../../shared/schema.ts";
+import { sendWebPushes, vapidKeys, type WebPushTarget } from "./webPush.ts";
 import type { Locale } from "../../shared/i18n.ts";
 import { logger } from "../shared/logger.ts";
 import { buildPushRequest, deadTokens, type ExpoTicket, type PushDevice, type PushMessage } from "./pushShape.ts";
@@ -86,6 +87,36 @@ export async function deletePushToken(userId: string, token: string): Promise<vo
     .where(and(eq(pushTokens.userId, userId), eq(pushTokens.token, token)));
 }
 
+/** `savePushToken` for a browser, under the same lock and the same cap. */
+export async function saveWebPushSubscription(userId: string, { endpoint, p256dh, auth, locale }: WebPushTarget): Promise<void> {
+  await transaction(async (tx) => {
+    await lockUsers(tx, [userId]);
+    const row = { userId, p256dh, auth, locale, updatedAt: new Date(now()) };
+    await tx
+      .insert(webPushSubscriptions)
+      .values({ endpoint, ...row })
+      .onConflictDoUpdate({ target: webPushSubscriptions.endpoint, set: row });
+    await tx.delete(webPushSubscriptions).where(
+      and(
+        eq(webPushSubscriptions.userId, userId),
+        sql`${webPushSubscriptions.endpoint} NOT IN (
+          SELECT ${webPushSubscriptions.endpoint} FROM ${webPushSubscriptions}
+          WHERE ${webPushSubscriptions.userId} = ${userId}
+          ORDER BY ${webPushSubscriptions.updatedAt} DESC, ${webPushSubscriptions.endpoint} DESC
+          LIMIT ${MAX_DEVICES_PER_USER}
+        )`
+      )
+    );
+  });
+}
+
+/** `deletePushToken` for a browser. */
+export async function deleteWebPushSubscription(userId: string, endpoint: string): Promise<void> {
+  await db()
+    .delete(webPushSubscriptions)
+    .where(and(eq(webPushSubscriptions.userId, userId), eq(webPushSubscriptions.endpoint, endpoint)));
+}
+
 async function tokensFor(userId: string): Promise<PushDevice[]> {
   return db()
     .select({ token: pushTokens.token, locale: pushTokens.locale })
@@ -104,6 +135,30 @@ async function tokensFor(userId: string): Promise<PushDevice[]> {
  * accepts the request and cannot deliver it. Everything here still runs.
  */
 export async function notifyUser(userId: string, message: PushMessage): Promise<void> {
+  await Promise.all([notifyDevices(userId, message), notifyBrowsers(userId, message)]);
+}
+
+async function notifyBrowsers(userId: string, message: PushMessage): Promise<void> {
+  const keys = vapidKeys();
+  if (!keys) return;
+  try {
+    const targets = await db()
+      .select({
+        endpoint: webPushSubscriptions.endpoint,
+        p256dh: webPushSubscriptions.p256dh,
+        auth: webPushSubscriptions.auth,
+        locale: webPushSubscriptions.locale,
+      })
+      .from(webPushSubscriptions)
+      .where(eq(webPushSubscriptions.userId, userId));
+    const dead = await sendWebPushes(targets, message, keys);
+    if (dead.length > 0) await db().delete(webPushSubscriptions).where(inArray(webPushSubscriptions.endpoint, dead));
+  } catch (err) {
+    logger.warn({ err, userId }, "Web push failed");
+  }
+}
+
+async function notifyDevices(userId: string, message: PushMessage): Promise<void> {
   try {
     const devices = await tokensFor(userId);
     if (devices.length === 0) return;
