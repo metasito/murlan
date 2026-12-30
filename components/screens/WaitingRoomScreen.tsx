@@ -286,8 +286,10 @@ export function WaitingRoomScreen() {
     : null;
   // Nothing to press under the places, so what is waited for stands there, large.
   const alone = !action && !!waitingFor && !hostIsWaiting;
+  // Upright, the bots' place is too narrow for the wait's sentence, so it takes the line.
+  const waitOnLine = !layout.landscape && hostIsWaiting && searching && !botsOffered;
   // One sentence, whatever there is to say: what is in the way, what comes with a choice, what is waited for, and else what is played for.
-  const said = link.words ? "link" : unrecorded ? "unrecorded" : fillWithBots && hasEmptySeats ? "bots" : dealsItself && waitingFor && !alone && !counting ? "waiting" : "format";
+  const said = link.words ? "link" : unrecorded ? "unrecorded" : fillWithBots && hasEmptySeats ? "bots" : dealsItself && waitingFor && !alone && !counting ? "waiting" : waitOnLine ? "soon" : "format";
   const { k, format, code, share, bots } = layout;
   const strip = { ...layout.line, y: layout.action.y, h: layout.action.h };
   // Until somebody or a bot sits down there is no other way on.
@@ -344,6 +346,8 @@ export function WaitingRoomScreen() {
               <RoomWords k={layout.lineK}>{botIntro(botPersonality, t(botBlurbKey(botPersonality)))}</RoomWords>
             ) : said === "waiting" && waitingFor ? (
               <RoomWords k={layout.lineK} testID="room-waiting-for">{waitingFor}</RoomWords>
+            ) : said === "soon" ? (
+              <BotsComingHint startedAt={botsClockStartedAt} onDue={showBots} k={layout.lineK} />
             ) : (
               <RoomWords k={layout.lineK}>{formatText}</RoomWords>
             )}
@@ -381,7 +385,7 @@ export function WaitingRoomScreen() {
                 <SwitchVisual on={fillWithBots} scale={narrow ? SWITCH_SMALL : SWITCH * Math.max(1, k)} />
               </View>
             </SlabKey>
-          ) : hostIsWaiting && (dealsItself || searching) ? (
+          ) : hostIsWaiting && (dealsItself || searching) && !waitOnLine ? (
             <RoomLine box={counting ? strip : bots}>
               <View style={[styles.status, stacked && styles.statusOver]}>
                 {counting && <RoomWords k={k} testID="room-waiting-for">{(dealsItself && waitingFor) || missing}</RoomWords>}
