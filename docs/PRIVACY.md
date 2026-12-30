@@ -136,6 +136,14 @@ settings — sound and music volumes, haptics, reduced motion, and your chosen c
 felt. The installation number described under App updates is kept there too. Deleting the app removes all of it. On the web, your browser also keeps the game's own files, so that
 it opens without a connection; clearing the site's data removes them.
 
+**The age your store account tells.** In places whose law requires it, such as Texas, California and
+Brazil, the iPhone and Android app asks Apple or Google which age band the store account on your
+device is in. They answer with a band, such as 13 to 15, never a date of birth, and may ask you
+first. We use it for one thing: if it is under 13, you cannot sign in or play online on that device,
+and an account signed in there is signed out. It stays in the app's memory until the app closes: we
+do not store it, send it to our server or anyone else, or use it for anything else. Elsewhere, and
+on the web, the app does not ask.
+
 ## Third parties
 
 - **Resend** delivers our verification and password-reset email. Your address and the contents of
@@ -222,7 +230,8 @@ clauses or an equivalent adequacy decision.
 
 The game itself is suitable for all ages, but the online service is not directed at children. You
 must be at least 13, or older where your country's law asks
-for it, to create an account. Offline play needs no account. If you believe a child has created an
+for it, to create an account. Where Apple or Google tells the app that you are under 13, it does not
+let you sign in. Offline play needs no account. If you believe a child has created an
 account without a parent's permission, write to us and we will delete it.
 
 ## Changes to this policy
@@ -241,6 +250,7 @@ it.
 | Replays | 14 days after the round |
 | Crash reports, bug reports | 90 days, or until you delete your account |
 | Installation number for app updates | On your device, until you delete the app; Expo keeps what it receives for as long as its privacy policy says |
+| Age band from Apple or Google | In the app's memory, until the app closes |
 | Usage counts | 90 days. Totals only, not linked to an account |
 | Server error records | 30 days after the error last happened. Not linked to an account |
 | Blocks | Until the block is lifted, or either account is deleted |

@@ -4,6 +4,7 @@ import { forgetWay } from "@/components/rooms/way";
 import { setReportingAccount } from "@/lib/errorReporting";
 import NetInfo from "@react-native-community/netinfo";
 import { api, requestOf, withTimeout, type Reply } from "@/lib/query-client";
+import { useUnder13 } from "@/lib/device/ageSignal";
 import { forgetPushRegistration } from "@/lib/device/pushRegistration";
 import { ACCOUNT_KEYS, AUTH_USER_KEY as STORAGE_KEY } from "@/lib/storageKeys";
 import { parseCachedUser, type AuthUser } from "@/lib/authUser";
@@ -257,6 +258,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUnanswered(false);
     await forgetSession();
   }, [forgetSession]);
+
+  // Whichever way they came to be signed in: a session kept from before, or a form sent before the answer.
+  const under13 = useUnder13();
+  useEffect(() => {
+    if (under13 && userId) void api("POST auth/logout").catch(() => {}).then(forgetSession);
+  }, [under13, userId, forgetSession]);
 
   const contextValue = useMemo(
     () => ({ user, loading, remembering, unanswered, login, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout }),

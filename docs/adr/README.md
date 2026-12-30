@@ -40,6 +40,7 @@ An ADR is history and is never rewritten. A decision that no longer holds gets
 | [0032](0032-self-hosted-on-one-vm.md) | Self-hosted on one VM, released on demand, built for two versions at once | Accepted; decision 4 built but for the two-version CI test, 6 not built | Coolify on one EU VM behind a Cloudflare Tunnel; merge builds, a person releases; a release never ends a match; migration files before launch. |
 | [0033](0033-the-schema-is-generated-migration-files.md) | The schema is generated migration files, applied at boot | Accepted | `migrations/` from `drizzle-kit generate`, applied by drizzle's migrator under an advisory lock; a database behind that the role cannot change, or with a file skipped, refuses boot; Squawk lints the SQL. Supersedes 0028. |
 | [0034](0034-the-ios-app-runs-natively-on-ipad.md) | The iOS app runs natively on iPad, in landscape | Accepted | `supportsTablet` and `requireFullScreen` on: landscape however the iPad is held; a real-iPad pass is owed before release. |
+| [0037](0037-the-stores-age-signal-closes-online-play-under-13.md) | The stores' age signal closes online play to a player under 13 | Accepted | Asked only where Apple or Google says the law requires it, held in memory; under 13 there is no signing in and offline play is whole; every other answer, and none, changes nothing. |
 
 Number 0027 is reserved by work not yet in this tree (Skia): never reuse it, nor cite it before its
 record lands. A new record takes the next number after the highest.

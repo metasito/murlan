@@ -1,4 +1,4 @@
-<!-- translates docs/PRIVACY.md at 5f2e742f1142 -->
+<!-- translates docs/PRIVACY.md at 4c8bd21fa912 -->
 
 # Murlan — Informativa sulla privacy
 
@@ -43,6 +43,8 @@ Altre righe dello stesso log nominano invece un account: ogni messaggio di gioco
 
 **Sul tuo dispositivo.** L'app conserva alcune cose in locale, che non ci manda: i dati dell'account con cui hai effettuato l'accesso, un'eventuale partita offline in corso, l'ultima stanza online in cui eri, la lingua scelta, se hai visto il tutorial e fino a che punto, e le tue impostazioni: volume di suoni e musica, vibrazione, movimento ridotto, dorso delle carte e panno del tavolo scelti. Lì sta anche il numero di installazione descritto in Aggiornamenti dell'app. Eliminando l'app si cancella tutto. Sul web il browser conserva anche i file del gioco, così si apre senza connessione; cancellare i dati del sito li rimuove.
 
+**L'età indicata dall'account dello store.** Dove la legge lo richiede, per esempio in Texas, in California e in Brasile, l'app per iPhone e Android chiede ad Apple o a Google in quale fascia di età rientra l'account dello store sul tuo dispositivo. La risposta è una fascia, per esempio da 13 a 15 anni, mai una data di nascita, e prima potrebbero chiederti il permesso. La usiamo per una cosa sola: se hai meno di 13 anni, su quel dispositivo non puoi accedere né giocare online, e un account già collegato viene scollegato. Resta nella memoria dell'app finché l'app si chiude: non la conserviamo, non la mandiamo al nostro server né a nessun altro e non la usiamo per altro. Altrove, e sul web, l'app non la chiede.
+
 ## Terze parti
 
 - **Resend** consegna le nostre email di verifica e di reimpostazione della password. Il tuo indirizzo e il contenuto di quel messaggio passano da Resend per poter essere inviati. Consegna anche l'email che avvisa i nostri amministratori di una segnalazione: il nome utente segnalato, il motivo e le parole di chi segnala. Resend non riceve altro su di te.
@@ -79,7 +81,7 @@ Resend, Expo e Cloudflare sono società degli Stati Uniti, quindi i dati indicat
 
 ## Minori
 
-Il gioco in sé è adatto a tutte le età, ma il servizio online non è rivolto ai bambini. Per creare un account devi avere almeno 13 anni, o di più dove la legge del tuo Paese lo richiede. Per giocare offline non serve un account. Se credi che un bambino abbia creato un account senza il permesso di un genitore, scrivici e lo elimineremo.
+Il gioco in sé è adatto a tutte le età, ma il servizio online non è rivolto ai bambini. Per creare un account devi avere almeno 13 anni, o di più dove la legge del tuo Paese lo richiede. Se Apple o Google comunica all'app che hai meno di 13 anni, l'app non ti fa accedere. Per giocare offline non serve un account. Se credi che un bambino abbia creato un account senza il permesso di un genitore, scrivici e lo elimineremo.
 
 ## Modifiche a questa informativa
 
@@ -96,6 +98,7 @@ Se questa informativa cambia, il nuovo testo viene pubblicato in questa pagina e
 | Replay | 14 giorni dopo la smazzata |
 | Rapporti di errore e di problemi | 90 giorni, o finché elimini il tuo account |
 | Numero di installazione per gli aggiornamenti | Sul tuo dispositivo, finché elimini l'app; Expo conserva ciò che riceve per il tempo indicato nella sua informativa |
+| Fascia di età comunicata da Apple o Google | Nella memoria dell'app, finché l'app si chiude |
 | Conteggi d'uso | 90 giorni. Solo totali, non collegati a un account |
 | Registro degli errori del server | 30 giorni dopo l'ultima volta che l'errore si è verificato. Non collegato a un account |
 | Blocchi | Finché il blocco è tolto o uno dei due account è eliminato |

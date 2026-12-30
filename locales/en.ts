@@ -121,6 +121,8 @@ export const en = {
   "auth.whyRanking": "Sign in to see the ranking",
   "auth.whyHistory": "Sign in to look back at your matches",
   "auth.keeps": "Your ranking and friends on every device",
+  "auth.under13Title": "Online play starts at 13",
+  "auth.under13Body": "The account on this device is for someone under 13, so you can't sign in or play online here. You can always play against bots, or with friends on this one device.\nIs the age wrong? Correct it in the device's account settings, then restart the game.",
   "auth.tabLogin": "Sign in",
   "auth.tabRegister": "Sign up",
   "auth.usernameLabel": "Username",

@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.murlanagefeatures'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.murlanagefeatures"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  // Newer than expo-age-range's own 0.0.4, whose public API it keeps: Gradle gives both this one.
+  implementation 'com.google.android.play:age-signals:0.0.6'
+}

@@ -1,4 +1,4 @@
-<!-- translates docs/PRIVACY.md at 5f2e742f1142 -->
+<!-- translates docs/PRIVACY.md at 4c8bd21fa912 -->
 
 # Murlan — Politika e privatësisë
 
@@ -43,6 +43,8 @@ Rreshta të tjerë të të njëjtit regjistër e përmendin një llogari: çdo m
 
 **Në pajisjen tënde.** Aplikacioni ruan disa gjëra te ti, dhe nuk na i dërgon: të dhënat e llogarisë me të cilën ke hyrë, një lojë offline në vazhdim, dhomën e fundit online ku ishe, gjuhën e zgjedhur, nëse e ke parë udhëzuesin dhe deri ku, dhe cilësimet e tua: volumin e tingujve dhe të muzikës, dridhjen, lëvizjen e pakësuar, kurrizin e letrave dhe cohën e tavolinës që ke zgjedhur. Aty ruhet edhe numri i instalimit i përshkruar te Përditësimet e aplikacionit. Fshirja e aplikacionit i heq të gjitha. Në web, shfletuesi yt mban edhe skedarët e vetë lojës, që ajo të hapet pa lidhje; pastrimi i të dhënave të faqes i heq.
 
+**Mosha që tregon llogaria e dyqanit.** Aty ku e kërkon ligji, për shembull në Teksas, në Kaliforni dhe në Brazil, aplikacioni për iPhone dhe Android pyet Apple-in ose Google-in në cilën grupmoshë është llogaria e dyqanit në pajisjen tënde. Ata përgjigjen me një grupmoshë, për shembull nga 13 deri në 15 vjeç, kurrë me datëlindjen, dhe mund të të pyesin më parë. E përdorim vetëm për një gjë: nëse je nën 13 vjeç, në atë pajisje nuk mund të hysh në llogari e as të luash online, dhe një llogari e hapur atje mbyllet. Mbetet në kujtesën e aplikacionit derisa ai të mbyllet: nuk e ruajmë, nuk ia dërgojmë serverit tonë ose dikujt tjetër dhe nuk e përdorim për asgjë tjetër. Gjetkë, dhe në web, aplikacioni nuk pyet.
+
 ## Palët e treta
 
 - **Resend** dorëzon emailet tona të verifikimit dhe të rivendosjes së fjalëkalimit. Adresa jote dhe përmbajtja e atij mesazhi kalojnë përmes Resend-it që të dërgohen. Ai dorëzon edhe emailin që i njofton administratorët tanë për një raportim: emrin e raportuar të përdoruesit, arsyen dhe fjalët e atij që raporton. Resend nuk merr asgjë tjetër për ty.
@@ -79,7 +81,7 @@ Resend, Expo dhe Cloudflare janë kompani në Shtetet e Bashkuara, prandaj të d
 
 ## Fëmijët
 
-Vetë loja është e përshtatshme për të gjitha moshat, por shërbimi online nuk u drejtohet fëmijëve. Për të krijuar një llogari duhet të kesh të paktën 13 vjeç, ose më shumë aty ku e kërkon ligji i vendit tënd. Për të luajtur offline nuk duhet llogari. Nëse beson se një fëmijë ka krijuar një llogari pa lejen e një prindi, na shkruaj dhe do ta fshijmë.
+Vetë loja është e përshtatshme për të gjitha moshat, por shërbimi online nuk u drejtohet fëmijëve. Për të krijuar një llogari duhet të kesh të paktën 13 vjeç, ose më shumë aty ku e kërkon ligji i vendit tënd. Kur Apple ose Google i tregon aplikacionit se je nën 13 vjeç, ai nuk të lë të hysh në llogari. Për të luajtur offline nuk duhet llogari. Nëse beson se një fëmijë ka krijuar një llogari pa lejen e një prindi, na shkruaj dhe do ta fshijmë.
 
 ## Ndryshimet e kësaj politike
 
@@ -96,6 +98,7 @@ Nëse kjo politikë ndryshon, teksti i ri publikohet në këtë faqe dhe bashkë
 | Përsëritjet | 14 ditë pas dorës |
 | Raportet e gabimeve dhe të problemeve | 90 ditë, ose derisa të fshish llogarinë |
 | Numri i instalimit për përditësimet | Në pajisjen tënde, derisa të fshish aplikacionin; Expo e ruan atë që merr për aq kohë sa thotë politika e saj |
+| Grupmosha nga Apple ose Google | Në kujtesën e aplikacionit, derisa ai të mbyllet |
 | Numërimet e përdorimit | 90 ditë. Vetëm totale, të palidhura me një llogari |
 | Regjistri i gabimeve të serverit | 30 ditë pasi gabimi ndodhi për herë të fundit. I palidhur me një llogari |
 | Bllokimet | Derisa të hiqet bllokimi, ose të fshihet njëra nga llogaritë |

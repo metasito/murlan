@@ -132,6 +132,8 @@ export const sq: Record<keyof typeof en, string> = {
   "auth.whyRanking": "Hyr për të parë renditjen",
   "auth.whyHistory": "Hyr për të parë sërish ndeshjet e tua",
   "auth.keeps": "Renditja dhe shokët në çdo pajisje",
+  "auth.under13Title": "Online luhet nga mosha 13 vjeç",
+  "auth.under13Body": "Llogaria e kësaj pajisjeje është e dikujt nën 13 vjeç, prandaj këtu nuk mund të hysh e as të luash online. Mund të luash gjithmonë kundër bot-ëve, ose me shokët në këtë pajisje.\nMosha është e gabuar? Ndreqe te cilësimet e llogarisë së pajisjes, pastaj rinise lojën.",
   "auth.tabLogin": "Hyr",
   "auth.tabRegister": "Krijo llogari",
   "auth.usernameLabel": "Përdoruesi",

@@ -1,5 +1,7 @@
 // Metro resolves a `.web.ts` twin on web, but tsc only ever sees the native file: each twin must
 // satisfy its native module's type, or a caller compiles against an export web does not have.
+import type * as ageSignal from "./ageSignal";
+import * as ageSignalWeb from "./ageSignal.web";
 import type * as audioEngine from "./audioEngine";
 import * as audioEngineWeb from "./audioEngine.web";
 import type * as deviceLocale from "./deviceLocale";
@@ -26,6 +28,7 @@ import type * as saveAccountExport from "../saveAccountExport";
 import * as saveAccountExportWeb from "../saveAccountExport.web";
 
 export const twins: [
+  typeof ageSignal,
   typeof audioEngine,
   typeof deviceLocale,
   typeof fonts,
@@ -38,4 +41,4 @@ export const twins: [
   typeof serviceWorker,
   typeof flushSync,
   typeof saveAccountExport,
-] = [audioEngineWeb, deviceLocaleWeb, fontsWeb, freshReloadWeb, hapticsEngineWeb, inviteTapsWeb, keepAwakeWeb, musicTracksWeb, pushRegistrationWeb, serviceWorkerWeb, flushSyncWeb, saveAccountExportWeb];
+] = [ageSignalWeb, audioEngineWeb, deviceLocaleWeb, fontsWeb, freshReloadWeb, hapticsEngineWeb, inviteTapsWeb, keepAwakeWeb, musicTracksWeb, pushRegistrationWeb, serviceWorkerWeb, flushSyncWeb, saveAccountExportWeb];

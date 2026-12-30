@@ -114,6 +114,8 @@ export const it: Record<keyof typeof en, string> = {
   "auth.whyRanking": "Accedi per vedere la classifica",
   "auth.whyHistory": "Accedi per rivedere le tue partite",
   "auth.keeps": "Classifica e amici su ogni dispositivo",
+  "auth.under13Title": "Online si gioca dai 13 anni",
+  "auth.under13Body": "L'account di questo dispositivo è di chi ha meno di 13 anni, quindi qui non puoi accedere né giocare online. Puoi sempre giocare contro i bot, o con gli amici su questo stesso dispositivo.\nL'età è sbagliata? Correggila nelle impostazioni dell'account del dispositivo, poi riavvia il gioco.",
   "auth.tabLogin": "Accedi",
   "auth.tabRegister": "Crea account",
   "auth.usernameLabel": "Nome utente",

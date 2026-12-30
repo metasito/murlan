@@ -16,6 +16,9 @@
       "requireFullScreen": true,
       "bundleIdentifier": "com.metasito.murlan",
       "associatedDomains": ["applinks:game.murlanroyale.com"],
+      "entitlements": {
+        "com.apple.developer.declared-age-range": true
+      },
       "config": {
         "usesNonExemptEncryption": false
       },

@@ -36,9 +36,9 @@ npm run store:site -- <folder>   writes the public site into its own repository
 | 8 | Create the app record, copy its Apple ID into `ascAppId`, and delete the `appleId` line: `eas submit` reads `EXPO_APPLE_ID` from your terminal | Owner | [§2](app-store-connect.md), `eas.json` | #27 | Open |
 | 9 | Set `EXPO_PUBLIC_DOMAIN` in the EAS production environment | Owner | expo.dev | #1107 | After 4 |
 | 10 | `npm run store:check -- --live` says the kit is complete | Agent | | #2400 | After 1, 2 and 8 |
-| 11 | Build: `eas build --platform ios --profile production`. It uses paid build credit | Owner | `eas.json` | #27 | After 9 |
+| 11 | Build: `eas build --platform ios --profile production`. It uses paid build credit. First, at developer.apple.com, Identifiers, the App ID: enable Declared Age Range, or signing fails | Owner | `eas.json` | #27 | After 9 |
 | 12 | Upload: `eas submit --platform ios --profile production` | Owner | `eas.json` | #27 | After 11 |
-| 13 | TestFlight on a real iPhone and on a real iPad, which [ADR-0034](../adr/0034-the-ios-app-runs-natively-on-ipad.md) still owes: the review notes step by step, one online match with a second person, sound, rotation, no network, account deletion | Owner | `metadata/review_information/notes.txt` | #44 | After 12 |
+| 13 | TestFlight on a real iPhone and on a real iPad, which [ADR-0034](../adr/0034-the-ios-app-runs-natively-on-ipad.md) still owes: the review notes step by step, one online match with a second person, sound, rotation, no network, account deletion, and each [sandbox age](https://developer.apple.com/documentation/storekit/testing-age-assurance-in-sandbox) | Owner | `metadata/review_information/notes.txt` | #44 | After 12 |
 | 14 | Make the demo account on the production server and confirm its email | Owner | App Store Connect only | #44 | After 4 |
 | 15 | Type in texts and answers, upload the pictures | Owner | [`app-store-connect.md`](app-store-connect.md) | #44 | After 8 |
 | 16 | Submit for review, with manual release | Owner | [§6](app-store-connect.md) | #44 | Last |
