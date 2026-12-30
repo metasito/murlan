@@ -6,6 +6,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { kitProblems, pictureOf, SITE_MARK, siteFolderProblem } from "../../scripts/store/kit.ts";
 import { staleTranslations } from "../../scripts/store/legal.ts";
+import { GAME_URL } from "../../scripts/store/siteHome.ts";
+import { licencesPage, notFoundPage, PAGES, ROBOTS, siteShell, SITEMAP } from "../../scripts/store/sitePages.ts";
+import { ico } from "../../scripts/store/webp.ts";
+import { loadCatalog } from "../../shared/i18n.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const REPO_KIT = path.join(ROOT, "store");
@@ -102,6 +106,67 @@ describe("the App Store kit's check", () => {
     const [en, ...translated] = ["en", "it", "sq"].map((lang) => shapeOf(JSON.parse(readFileSync(path.join(REPO_SITE, lang, "home.json"), "utf8"))));
     assert.doesNotMatch(JSON.stringify(en), /false/);
     for (const words of translated) assert.deepEqual(words, en);
+  });
+
+  test("the site's 404 page works from any depth, stays out of search and leads home in every language and to the game", async () => {
+    const html = await notFoundPage();
+    const links = [...html.matchAll(/\b(?:href|src)="([^"]*)"/g)].map(([, to]) => to);
+    assert.deepEqual(links.filter((to) => !/^(\/|https:|mailto:)/.test(to)), []);
+    for (const to of ["/", "/it/", "/sq/", GAME_URL, "/site.css"]) assert.ok(links.includes(to), `no link to ${to}`);
+    assert.match(html, /<meta name="robots" content="noindex">/);
+    assert.doesNotMatch(html, /rel="canonical"/);
+  });
+
+  const LANGUAGES = ["en", "it", "sq"] as const;
+  const pageOf = (lang: (typeof LANGUAGES)[number], page: (typeof PAGES)[number]) => siteShell({ lang, page, title: "", body: "", up: "" });
+  const dataOf = (html: string) => [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map(([, json]) => JSON.parse(json));
+
+  test("each page of the site says what it is about in words no other page has", async () => {
+    await Promise.all(LANGUAGES.map(loadCatalog));
+    const said = [...LANGUAGES.flatMap((lang) => PAGES.map((page) => pageOf(lang, page))), licencesPage()].map((html) => /<meta name="description" content="([^"]+)">/.exec(html)?.[1]);
+    assert.ok(said.every(Boolean));
+    assert.equal(new Set(said).size, said.length, said.join("\n"));
+  });
+
+  test("the game is described to search engines on the three home pages, and the site named on its root alone", async () => {
+    await Promise.all(LANGUAGES.map(loadCatalog));
+    for (const lang of LANGUAGES) {
+      const html = pageOf(lang, "");
+      const data = dataOf(html);
+      assert.deepEqual(data.map((of) => of["@type"]), [...(lang === "en" ? ["WebSite"] : []), ["VideoGame", "WebApplication"]]);
+      const game = data.at(-1);
+      assert.equal(game.url, GAME_URL);
+      assert.match(game.image, new RegExp(`^https://.*/share/${lang}\\.jpg$`));
+      assert.equal(game.offers.price, 0);
+      assert.match(html, /hreflang="x-default" href="https:\/\/murlanroyale\.com\/"/);
+      assert.deepEqual(dataOf(pageOf(lang, "support/")), []);
+    }
+  });
+
+  test("every page of the site links its icons", async () => {
+    await Promise.all(LANGUAGES.map(loadCatalog));
+    for (const html of [...LANGUAGES.flatMap((lang) => PAGES.map((page) => pageOf(lang, page))), licencesPage(), await notFoundPage()])
+      for (const link of [/<link rel="icon" href="[./]*icon\.webp">/, /<link rel="apple-touch-icon" href="[./]*apple-touch-icon\.png">/]) assert.match(html, link);
+  });
+
+  test("a favicon.ico names each picture's size and where in the file it lies", () => {
+    const pictures = [png(16, 16, 6), Buffer.concat([png(48, 48, 6), Buffer.alloc(9)])];
+    const file = ico(pictures);
+    assert.deepEqual([0, 2, 4].map((at) => file.readUInt16LE(at)), [0, 1, 2]);
+    pictures.forEach((picture, i) => {
+      const entry = 6 + 16 * i;
+      const at = file.readUInt32LE(entry + 12);
+      assert.deepEqual([file[entry], file[entry + 1]], [picture.readUInt32BE(16), picture.readUInt32BE(20)]);
+      assert.deepEqual(file.subarray(at, at + file.readUInt32LE(entry + 8)), picture);
+    });
+  });
+
+  test("the site's map holds every page once, by its full address, and robots.txt names the map", () => {
+    const at = [...SITEMAP.matchAll(/<loc>([^<]*)<\/loc>/g)].map(([, to]) => to);
+    assert.equal(at.length, PAGES.length * LANGUAGES.length + 1);
+    assert.equal(new Set(at).size, at.length);
+    for (const to of ["https://murlanroyale.com/", "https://murlanroyale.com/sq/privacy/", "https://murlanroyale.com/licences/"]) assert.ok(at.includes(to), to);
+    assert.match(ROBOTS, /^Sitemap: https:\/\/murlanroyale\.com\/sitemap\.xml$/m);
   });
 
   test("the site is written only to an empty folder or its own", () => {
