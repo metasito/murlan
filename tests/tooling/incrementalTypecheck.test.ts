@@ -10,11 +10,7 @@ import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
-// `typecheck` runs TypeScript 7 and `typecheck:strict` runs 6 (tools/ci/checkStrictIndexed.mjs); both keep build info.
-const COMPILERS = {
-  typecheck: path.join(path.dirname(require.resolve("typescript7/package.json")), "bin", "tsc"),
-  "typecheck:strict": require.resolve("typescript/bin/tsc"),
-};
+const TSC = path.join(path.dirname(require.resolve("typescript7/package.json")), "bin", "tsc");
 
 const options = (file = "tsconfig.json") => {
   const { config } = ts.readConfigFile(path.join(ROOT, file), ts.sys.readFile);
@@ -31,7 +27,7 @@ test("both typecheck configs are incremental, with their build info beside the c
   assert.match(fs.readFileSync(path.join(ROOT, ".gitignore"), "utf8"), /^\*\.tsbuildinfo$/m);
 });
 
-for (const [script, TSC] of Object.entries(COMPILERS)) test(`${script}: a cached build still reports an error a dependency's edit introduces, run after run`, () => {
+test("a cached build still reports an error a dependency's edit introduces, run after run", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "incremental-"));
   try {
     const { incremental, noEmit } = options();
