@@ -391,9 +391,14 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
         if (!socket.connected) reopenSocket(socket);
       }, delay);
     };
-    // A pending retry is what a dropped socket looks like between attempts.
-    const retryNow = () => {
-      if (!retryTimerRef.current || drainingUntilRef.current > Date.now()) return;
+    // A pending retry is what a dropped socket looks like between attempts; with none, `active` is an
+    // attempt under way. One begun on a network since left, or before the app slept, may never settle.
+    const retryNow = (staleAttempt: boolean) => {
+      if (drainingUntilRef.current > Date.now()) return;
+      if (!retryTimerRef.current) {
+        if (staleAttempt && socket.active && !isHalted(socket)) reconnectSocket(socket);
+        return;
+      }
       clearTimeout(retryTimerRef.current);
       retryTimerRef.current = null;
       reopenSocket(socket);
@@ -452,17 +457,21 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
         if (err && bound && socket.connected) reconnectSocket(socket);
       });
     let awaySince: number | null = null;
+    let slept = false;
     const onAppState = AppState.addEventListener("change", (state) => {
       // "inactive" (a pulled shade, an incoming call) is still looked at.
       if (state !== "inactive") reportHidden(state === "background");
       if (state !== "active") {
+        slept ||= state === "background";
         if (awaySince === null) awaySince = Date.now();
         return;
       }
       const away = awaySince === null ? 0 : Date.now() - awaySince;
+      const wasAsleep = slept;
       awaySince = null;
-      if (socket.connected && away > PROBE_AFTER_AWAY_MS) probe();
-      else retryNow();
+      slept = false;
+      if (!socket.connected) retryNow(wasAsleep);
+      else if (away > PROBE_AFTER_AWAY_MS) probe();
     });
     // A phone that moves from Wi-Fi to mobile data leaves a socket that still says it is connected
     // until the heartbeat gives up, most of a turn.
@@ -470,7 +479,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
     const stopNetInfo = NetInfo.addEventListener(({ type, isConnected }) => {
       const moved = network !== null && type !== network;
       network = type;
-      if (!socket.connected) retryNow();
+      if (!socket.connected) retryNow(moved && isConnected !== false);
       else if (moved && isConnected !== false) probe();
     });
 
