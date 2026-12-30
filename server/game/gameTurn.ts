@@ -186,6 +186,15 @@ function handleAutoPass(
   return auto.move.kind === "play" || auto.move.kind === "pass" ? "move" : "exchange";
 }
 
+/** A seat dealt in by the vote deadline whose first clock ran out: its player is not there after all. */
+function endTrial(rt: TableRuntime, roomId: string, userId: string): void {
+  void track(
+    handSeatToBot(rt, roomId, userId, { playOn: true }).catch((err: unknown) =>
+      logger.error({ err, roomId, userId }, "Handing over a seat dealt in by the vote deadline failed")
+    )
+  );
+}
+
 function startAfkTimer(
   rt: TableRuntime,
   roomId: string,
@@ -196,14 +205,7 @@ function startAfkTimer(
   arm("afk", seatKey(roomId, userId), timeoutMs, () => {
     safeTimer(rt, "afkAutoPass", roomId, () => {
       const game = activeGames.get(roomId);
-      if (game?.carriedIn.has(userId) && seatOfUser(game.playerMap, userId) !== null) {
-        void track(
-          handSeatToBot(rt, roomId, userId, { playOn: true }).catch((err: unknown) =>
-            logger.error({ err, roomId, userId }, "Handing over a seat dealt in by the vote deadline failed")
-          )
-        );
-        return;
-      }
+      if (game?.carriedIn.has(userId) && seatOfUser(game.playerMap, userId) !== null) return endTrial(rt, roomId, userId);
       const timedOut = game?.timedOut;
       const acted = handleAutoPass(rt, roomId, userId);
       // Only announce when something actually happened, not on an early

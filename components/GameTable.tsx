@@ -1051,7 +1051,10 @@ export function GameTable({
     selection.set({ ...settle(selection.get(), heldIds, selectionMode), ids: [] });
   }, [selection, heldIds, selectionMode]);
   // The turn went by without them: what they had chosen for it, and the mates of a card played for them, go down.
+  const clearedAt = useRef(autoPassed);
   useEffect(() => {
+    if (clearedAt.current === autoPassed) return;
+    clearedAt.current = autoPassed;
     selection.set(NO_SELECTION);
   }, [autoPassed, selection]);
   const [refused, setRefused] = useState<Refused | null>(null);

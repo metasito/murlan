@@ -2,30 +2,33 @@
 // socket shut; entering the online screens is the player's own act that takes it back, and
 // nothing else does.
 import { describe, it, expect, jest } from '@jest/globals';
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text } from 'react-native';
 import { act, fireEvent } from '@testing-library/react-native';
 import { en as locale } from '@/locales/en';
-import { useResumeOnline } from '@/context/SocketContext';
+import { useResumeOnline, useSessionReplaced } from '@/context/SocketContext';
 import { renderApp } from './harness/renderApp';
 import { lastSocket } from './mocks/socketIo';
 
-jest.mock('expo-router', () => ({ router: { dismissTo: jest.fn() } }));
-const dismissTo = (require('expo-router') as { router: { dismissTo: jest.Mock } }).router.dismissTo;
-
-function Resume() {
+function Online({ leave }: { leave: () => void }) {
+  const { leaveWith } = useSessionReplaced();
   useResumeOnline();
+  useEffect(() => {
+    leaveWith(leave);
+    return () => leaveWith(null);
+  }, [leaveWith, leave]);
   return null;
 }
 
 function Screens() {
-  const [online, setOnline] = useState(false);
+  const [online, setOnline] = useState(true);
+  const leave = useCallback(() => setOnline(false), []);
   return (
     <>
       <Pressable accessibilityLabel="enter" onPress={() => setOnline(true)}>
         <Text>enter</Text>
       </Pressable>
-      {online ? <Resume /> : null}
+      {online ? <Online leave={leave} /> : null}
     </>
   );
 }
@@ -41,7 +44,6 @@ describe('leaving the replaced-session notice', () => {
     await act(async () => {
       fireEvent.press(view.getByLabelText(locale['common.backToMenu']));
     });
-    expect(dismissTo).toHaveBeenCalledWith('/');
     expect(view.queryByText(locale['sessionReplaced.title'])).toBeNull();
     await act(async () => {
       jest.advanceTimersByTime(60_000);

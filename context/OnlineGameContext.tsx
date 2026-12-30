@@ -501,6 +501,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     setEndMatchVoteState(null);
     setDisconnectedSeats({});
     setAutoPassed(0);
+    trickRef.current = null;
+    setTrickId(0);
     setMatchState(INITIAL_MATCH);
     setCumulativeScores({});
     setPlacementPoints({});
