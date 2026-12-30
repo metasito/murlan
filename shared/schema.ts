@@ -23,6 +23,7 @@ export const users = pgTable(
     // One boolean, not a roles table. If a second admin ever exists, that is
     // when a role earns a column.
     isAdmin: boolean("is_admin").notNull().default(false),
+    suspendedAt: timestamp("suspended_at"),
     // Required at signup (#34). Nullable for one live state only: an
     // unverified claim cleared when another account verified the same
     // address first (userStore.markEmailVerified), until add-email sets a
@@ -337,6 +338,8 @@ export const playerReports = pgTable("player_reports", {
   reason: text("reason").$type<PlayerReportReason>().notNull(),
   details: text("details"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+  // When the administrators' email about it went out; null when none did.
+  mailedAt: timestamp("mailed_at"),
 }, (t) => [
   index("player_reports_created_idx").on(t.createdAt),
   index("player_reports_reporter_id_idx").on(t.reporterId),

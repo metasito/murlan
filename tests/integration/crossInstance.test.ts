@@ -33,7 +33,9 @@ import { playRoundOut } from "../helpers/gameDriver.ts";
 import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { userStore } from "../../server/store/userStore.ts";
 import { mintAuthToken } from "../../server/http/authTokens.ts";
-import { closeDatabase, openDatabase } from "../../server/store/db.ts";
+import { closeDatabase, db, openDatabase } from "../../server/store/db.ts";
+import { eq } from "drizzle-orm";
+import { roomPlayers, users } from "../../shared/schema.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 
 const PORTS: number[] = [];
@@ -244,17 +246,23 @@ describe("broadcasts cross server instances", {
     return { name, cookie, socket, id: await userIdOf(cookie) };
   }
 
-  test("a password reset on one instance cuts the socket on the other", async () => {
-    const acct = await accountOnSecond("rs");
+  /** Runs `work` with this process's own store open on the servers' schema. */
+  async function withDatabase<T>(work: () => Promise<T>): Promise<T> {
     process.env.DATABASE_URL = scoped;
     openDatabase();
-    let token: string;
     try {
-      await userStore.markEmailVerified(acct.id, `${acct.name}@example.test`);
-      token = await mintAuthToken(acct.id, "password_reset", 60_000);
+      return await work();
     } finally {
       await (await closeDatabase()).ended;
     }
+  }
+
+  test("a password reset on one instance cuts the socket on the other", async () => {
+    const acct = await accountOnSecond("rs");
+    const token = await withDatabase(async () => {
+      await userStore.markEmailVerified(acct.id, `${acct.name}@example.test`);
+      return mintAuthToken(acct.id, "password_reset", 60_000);
+    });
 
     const cut = closed(acct.socket);
     const res = await post(PORTS[0], "/api/auth/reset-password", "", {
@@ -297,7 +305,22 @@ describe("broadcasts cross server instances", {
     assert.equal(await connectTicket(PORTS[1], unspent), null, "a ticket outlived its session");
   });
 
-  test("deleting an account on one instance ends its seat and socket on the other", async () => {
+  const suspendAsAdmin = async (leaver: { id: string }) => {
+    const admin = await accountOnSecond("ad");
+    await withDatabase(() => db().update(users).set({ isAdmin: true }).where(eq(users.id, admin.id)));
+    return fetch(`${at(PORTS[0])}/admin/users/${leaver.id}/suspend`, {
+      method: "POST",
+      headers: { cookie: admin.cookie },
+      redirect: "manual",
+    });
+  };
+  const deleteOwn = (leaver: { cookie: string }) =>
+    fetch(`${at(PORTS[0])}/api/users/me`, { method: "DELETE", headers: { cookie: leaver.cookie } });
+
+  for (const { doing, end, status } of [
+    { doing: "deleting", end: deleteOwn, status: 200 },
+    { doing: "suspending", end: suspendAsAdmin, status: 303 },
+  ]) test(`${doing} an account on one instance ends its seat and socket on the other`, async () => {
     const host = await accountOnSecond("dh");
     const leaver = await accountOnSecond("dl");
     const created = waitFor(host.socket, "room:state");
@@ -313,13 +336,12 @@ describe("broadcasts cross server instances", {
 
     const left = waitFor(host.socket, "game:player_left");
     const cut = closed(leaver.socket);
-    const res = await fetch(`http://127.0.0.1:${PORTS[0]}/api/users/me`, {
-      method: "DELETE",
-      headers: { cookie: leaver.cookie },
-    });
-    assert.equal(res.status, 200, await res.text());
-    assert.equal(await cut, true, "the deleted account's socket on the other instance stayed live");
-    assert.equal((await left)?.userId, leaver.id, "the deleted account's seat was never vacated");
+    const res = await end(leaver);
+    assert.equal(res.status, status, await res.text());
+    assert.equal(await cut, true, "the account's socket on the other instance stayed live");
+    assert.equal((await left)?.userId, leaver.id, "the account's seat was never vacated");
+    const seats = await withDatabase(() => db().select().from(roomPlayers).where(eq(roomPlayers.userId, leaver.id)));
+    assert.deepEqual(seats, [], "the account is still seated in the room's rows");
   });
 
   test("an acknowledged game:state is not re-sent across instances", async () => {

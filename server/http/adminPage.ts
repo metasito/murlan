@@ -14,13 +14,38 @@ import { USAGE_RETENTION_DAYS } from "../shared/usage.ts";
 import type { UsageName } from "../../shared/usage.ts";
 import { escapeHtml } from "./escapeHtml.ts";
 
-function table(headers: string[], rows: (string | number)[][]): string {
+/** `html` is markup written here, with every value in it already escaped. */
+type Cell = string | number | { html: string };
+
+function table(headers: string[], rows: Cell[][]): string {
   if (rows.length === 0) return `<p class="empty">No rows yet.</p>`;
   const head = headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("");
   const body = rows
-    .map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`)
+    .map((row) => `<tr>${row.map((cell) => `<td>${typeof cell === "object" ? cell.html : escapeHtml(cell)}</td>`).join("")}</tr>`)
     .join("");
   return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+function button(userId: string, action: "suspend" | "restore" | "reset-name", label: string): string {
+  return `<form method="post" action="/admin/users/${escapeHtml(userId)}/${action}"><button>${label}</button></form>`;
+}
+
+/** The name it was filed against, and what has become of the account since. */
+function reportedCell({ reported, reportedUsername }: AdminSnapshot["playerReports"][number]): string {
+  const since = [
+    !reported && "account deleted",
+    reported && reported.username !== reportedUsername && `now ${reported.username}`,
+    reported?.suspendedAt && "suspended",
+  ].filter(Boolean);
+  return since.length === 0 ? reportedUsername : `${reportedUsername} (${since.join(", ")})`;
+}
+
+function reportActions({ reported }: AdminSnapshot["playerReports"][number]): string {
+  if (!reported) return "";
+  const standing = reported.suspendedAt
+    ? button(reported.id, "restore", "Restore")
+    : reported.isAdmin ? "" : button(reported.id, "suspend", "Suspend");
+  return standing + button(reported.id, "reset-name", "Reset name");
 }
 
 function panel(question: string, content: string): string {
@@ -142,6 +167,7 @@ const CSS = `
   th, td { border: 1px solid #999; padding: .15rem .5rem; text-align: right; }
   th:first-child, td:first-child { text-align: left; }
   .worded :is(th, td):nth-child(-n+3) { text-align: left; }
+  form { display: inline; }
   .empty { color: #666; }
   .meta { color: #666; }
 `;
@@ -218,12 +244,22 @@ export function renderAdminPage(snapshot: AdminSnapshot): string {
     panel(
       "Player reports",
       table(
-        ["When", "Reporter", "Reported", "Reason", "Their words"],
-        snapshot.playerReports.map((r) => [r.at, r.reporter, r.reported, r.reason, r.details])
+        ["When", "Reporter", "Reported", "Reason", "Their words", "Act"],
+        snapshot.playerReports.map((r) => [
+          r.createdAt.toISOString(), r.reporter, reportedCell(r), r.reason, r.details ?? "", { html: reportActions(r) },
+        ])
       ) +
         `<p class="meta">One player reporting another, newest first, kept for ` +
         `${PLAYER_REPORT_RETENTION_DAYS} days. The reported name is as it read when the report was ` +
-        `made.</p>`
+        `made. Suspend signs the account out everywhere, gives its seat to a bot and refuses every ` +
+        `sign-in until Restore. Reset name gives it a generated one.</p>`
+    ),
+    panel(
+      "Suspended accounts",
+      table(
+        ["Name", "Since", "Act"],
+        snapshot.suspended.map((a) => [a.username, a.suspendedAt!.toISOString(), { html: button(a.id, "restore", "Restore") }])
+      )
     ),
   ].join("");
 

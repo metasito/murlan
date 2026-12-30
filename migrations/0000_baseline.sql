@@ -81,7 +81,8 @@ CREATE TABLE "player_reports" (
 	"reported_username" text NOT NULL,
 	"reason" text NOT NULL,
 	"details" text,
-	"created_at" timestamp DEFAULT now() NOT NULL
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	"mailed_at" timestamp
 );
 --> statement-breakpoint
 CREATE TABLE "push_tokens" (
@@ -191,6 +192,7 @@ CREATE TABLE "users" (
 	"last_seen" timestamp,
 	"tutorial_seen_at" timestamp,
 	"is_admin" boolean DEFAULT false NOT NULL,
+	"suspended_at" timestamp,
 	"email" text,
 	"email_verified_at" timestamp,
 	CONSTRAINT "users_username_unique" UNIQUE("username"),

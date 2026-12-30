@@ -1,6 +1,6 @@
 # Murlan — Privacy Policy
 
-*Last updated: 2026-12-29*
+*Last updated: 2026-12-30*
 
 Murlan is a card game. This policy describes what the app and its server collect, why, how long
 it is kept, and how to have it deleted. It matches the code that runs the service as of the date
@@ -19,10 +19,12 @@ The developer of Murlan Royale is the controller of the personal data described 
 password is stored only as a salted hash — we never hold the password itself. Alongside those we
 store whether your email has been confirmed, the date you registered, when you were last seen
 online, whether the tutorial has been offered to you, whether the account is an administrator of
-the service, and a six-character friend code generated at signup that no feature uses yet.
+the service, the date it was suspended if it is, and a six-character friend code generated at
+signup that no feature uses yet.
 
 **Email.** Your address is used for exactly two things: confirming the address is yours, and
-resetting your password if you forget it. We send no newsletters, no marketing, and no game
+resetting your password if you forget it. The one exception is an administrator of the service, whose
+address also receives the player reports described below. We send no newsletters, no marketing, and no game
 notifications by email, and we never sell or share your address. While a confirmation or reset is
 outstanding we hold a hashed copy of the one-time code. Using the code marks it spent; the hash
 itself is deleted when it expires, which is minutes later.
@@ -57,7 +59,11 @@ automatically.
 **Blocks and reports.** If you block a player, we keep a record of the block until you unblock
 them or either account is deleted. If you report a player, we keep the reason you chose, any words
 you add, and the reported account and its username as it read at the time, so that an
-administrator of the service can review the report and act on it.
+administrator of the service can review the report and act on it. The report's reason, your words
+and the reported username, but not who you are, are also emailed to the administrators. An
+administrator can replace an offensive username with a neutral one, or suspend the account:
+that ends its sessions, gives up its seat, deletes its push tokens, and refuses every sign-in until
+the suspension is lifted.
 Player reports are deleted after 90 days, or sooner if you delete your account. A report about an
 account deleted since is kept, with the username it was made against, until its 90 days are up.
 
@@ -135,7 +141,9 @@ it opens without a connection; clearing the site's data removes them.
 ## Third parties
 
 - **Resend** delivers our verification and password-reset email. Your address and the contents of
-  that message pass through Resend so it can be sent. Resend receives nothing else about you.
+  that message pass through Resend so it can be sent. It also delivers the email that tells our
+  administrators of a player report: the reported username, the reason and the reporter's words.
+  Resend receives nothing else about you.
 - **Expo** delivers push notifications. Your push token and the notification's text pass through
   Expo's push service, which hands them to Apple's push service on an iPhone or to Google's
   Firebase Cloud Messaging on Android to reach your device. None of them receives an email address,
@@ -184,8 +192,8 @@ once and for five minutes. Other players appear in it by username only. Outstand
 and download links are left out: only a hash of each is stored, which cannot be turned back into
 the code. So are a block or a
 report another player made against you: it is theirs, and handing it over would tell you who
-blocked or reported you. If you cannot sign in, write to us at the address below and we will send you
-the same copy.
+blocked or reported you. If you cannot sign in, because your account is suspended or for any other
+reason, write to us at the address below: we will send you the same copy, or delete the account.
 
 ## Why we are allowed to use it
 

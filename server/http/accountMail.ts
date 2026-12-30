@@ -18,8 +18,8 @@ export function verificationEmailBody(username: string, code: string, locale: Lo
   return translate(locale, "mail.verifyBody", { username, code, minutes: EMAIL_VERIFY_CODE_TTL_MS / 60_000 });
 }
 
-export function passwordResetEmailBody(token: string, locale: Locale): string {
-  return translate(locale, "mail.resetBody", { token, minutes: PASSWORD_RESET_TOKEN_TTL_MS / 60_000 });
+export function passwordResetEmailBody(username: string, token: string, locale: Locale): string {
+  return translate(locale, "mail.resetBody", { username, token, minutes: PASSWORD_RESET_TOKEN_TTL_MS / 60_000 });
 }
 
 export function mailLocale(value: unknown): Locale {
@@ -39,6 +39,6 @@ export function sendVerificationEmail(to: string, username: string, code: string
  * request-password-reset handler replies before this settles, so the only
  * work the response waits on is the token mint, not the outbound HTTPS call.
  */
-export function sendPasswordResetEmail(to: string, token: string, userId: string, locale: Locale): void {
-  void track(sendMail(to, translate(locale, "mail.resetSubject"), passwordResetEmailBody(token, locale), userId).catch((err) => logger.error({ err, userId }, "sendPasswordResetEmail failed")));
+export function sendPasswordResetEmail(to: string, username: string, token: string, userId: string, locale: Locale): void {
+  void track(sendMail(to, translate(locale, "mail.resetSubject"), passwordResetEmailBody(username, token, locale), userId).catch((err) => logger.error({ err, userId }, "sendPasswordResetEmail failed")));
 }

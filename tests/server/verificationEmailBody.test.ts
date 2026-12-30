@@ -22,8 +22,9 @@ for (const [locale, verifyText, resetText] of [
     assert.match(verify, /@mallory1/);
     assert.equal(verify.match(TOKEN_LINE)?.[1], "123456");
     assert.match(verify, /\b15\b/);
-    const reset = passwordResetEmailBody("abc123", locale);
+    const reset = passwordResetEmailBody("besi_7", "abc123", locale);
     assert.match(reset, resetText);
+    assert.match(reset, /\bbesi_7\b/, "sign-in takes the username, and this mail is all a player who lost it gets");
     assert.equal(reset.match(TOKEN_LINE)?.[1], "abc123");
     assert.match(reset, /\b30\b/);
   });
