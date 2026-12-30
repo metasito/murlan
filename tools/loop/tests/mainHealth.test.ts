@@ -6,7 +6,6 @@ import {
   bodyFor,
   checkMain,
   decideMainHealth,
-  DEVICE_JOBS,
   MAIN_RED_LABEL,
   mainFailures,
   RUNS_BACK,
@@ -31,6 +30,7 @@ const GREEN: MainRun = { ...RED, conclusion: "success" };
 const JOBS: JobRow[] = [
   { name: "Typecheck and tests", conclusion: "failure", steps: 9 },
   { name: "Build", conclusion: "success", steps: 4 },
+  { name: "Browser tests (1)", conclusion: "success", steps: 9 },
 ];
 
 /**
@@ -199,11 +199,11 @@ describe("a green main closes the main-red issues it filed", () => {
 describe("decideMainHealth", () => {
   const none: FiledIssue[] = [];
 
-  test("a green run with a suite job skipped, or no job at all, is unknown", () => {
-    const skipped = (name: string): JobRow[] => [{ name: "CI gate", conclusion: "success", steps: 4 }, { name, conclusion: "skipped", steps: 0 }];
-    assert.equal(decideMainHealth(GREEN, skipped("Lint"), none).state, "unknown");
+  test("a green run with the browser suite skipped, or no job at all, is unknown; one its pull request's jobs skipped is green", () => {
+    const run = (browser: string): JobRow[] => [{ name: "Browser tests (1)", conclusion: browser, steps: 4 }, { name: "Lint", conclusion: "skipped", steps: 0 }];
+    assert.equal(decideMainHealth(GREEN, run("skipped"), none).state, "unknown");
     assert.equal(decideMainHealth(GREEN, [], none).state, "unknown");
-    for (const name of DEVICE_JOBS) assert.equal(decideMainHealth(GREEN, skipped(name), none).state, "green", name);
+    assert.equal(decideMainHealth(GREEN, run("success"), none).state, "green");
   });
 
   test("a cancelled run, or a runner that ran no step, is not main being broken", () => {
@@ -233,16 +233,15 @@ describe("a run that ran no suite says nothing about main", () => {
   const REPO = "metasito/murlan";
   const at = (n: number, over: Partial<MainRun> = {}): MainRun => ({ ...GREEN, databaseId: GREEN.databaseId + n, event: "push", ...over });
   const nightly = (n: number, conclusion: string): MainRun => at(n, { conclusion, event: "schedule" });
-  // Run 51003518236, 2026-12-22: a merge whose pull request had passed that tree.
   const SKIPPED: JobRow[] = [
     { name: "Does this change need the suite?", conclusion: "success", steps: 9 },
-    { name: "Lint", conclusion: "skipped", steps: 0 },
-    { name: "Android compiles", conclusion: "skipped", steps: 0 },
+    { name: "Lint", conclusion: "success", steps: 9 },
+    { name: "Browser tests", conclusion: "skipped", steps: 0 },
     { name: "CI gate", conclusion: "success", steps: 4 },
   ];
-  const suite = (lint: string, android = "skipped"): JobRow[] => [
+  const suite = (lint: string): JobRow[] => [
     { name: "Lint", conclusion: lint, steps: 9 },
-    { name: "Android compiles", conclusion: android, steps: android === "skipped" ? 0 : 9 },
+    { name: "Browser tests (1)", conclusion: "success", steps: 9 },
   ];
 
   test("a skipped merge after a red nightly leaves main red, and closes nothing", () => {
@@ -265,21 +264,9 @@ describe("a run that ran no suite says nothing about main", () => {
     const hub = fakeGh([at(1), nightly(0, "success"), nightly(-3, "failure")], open, {
       [at(1).databaseId]: SKIPPED,
       [GREEN.databaseId]: suite("success"),
-      [at(-3).databaseId]: suite("failure", "success"),
+      [at(-3).databaseId]: suite("failure"),
     });
     assert.deepEqual([checkMain({ repo: REPO, gh: hub.gh }).state, hub.closed().length], ["green", 1]);
-  });
-
-  test("a device compile red in its weekly run stays red through the nightlies that skip it", () => {
-    const jobs = { [GREEN.databaseId]: suite("success"), [at(-1).databaseId]: suite("success"), [at(-2).databaseId]: suite("failure", "failure") };
-    const runs = [nightly(0, "success"), nightly(-1, "success"), nightly(-2, "failure"), nightly(-3, "failure")];
-    const hub = fakeGh(runs, [], jobs);
-    const health = checkMain({ repo: REPO, gh: hub.gh });
-    assert.deepEqual([health.state, health.why], ["filed", "Android compiles failed"]);
-    assert.ok(!hub.calls.some((c) => ciCall(c)?.kind === "jobs" && ciCall(c)?.id === at(-3).databaseId), "the newest weekly run answers; an older one is history");
-
-    const healed = fakeGh(runs, [], { ...jobs, [at(-1).databaseId]: suite("success", "success") });
-    assert.equal(checkMain({ repo: REPO, gh: healed.gh }).state, "green");
   });
 });
 

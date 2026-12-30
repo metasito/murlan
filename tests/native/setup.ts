@@ -3,6 +3,9 @@ import { afterEach, beforeAll, beforeEach, jest } from '@jest/globals';
 import { assertWholeNumbers } from './fabricIntProps';
 import { FRAME_MS } from './helpers/frames';
 
+// One second try in CI, as playwright.config.ts gives the browser's (RULES.md 53).
+if (process.env.CI) jest.retryTimes(1, { logErrorsBeforeRetry: true });
+
 // Reanimated v4 drives animations from worklets on the UI thread. Under Jest
 // there is no UI thread, so its own test shim stands in and makes withTiming &c
 // resolve synchronously. Without it every component that animates throws on

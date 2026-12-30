@@ -15,7 +15,7 @@ other two are translations of it. The game itself is Albanian in origin. The sta
 
 Runtime, tooling, tests, docs and agent files are kept apart, and only runtime ships
 (the Docker and EAS builds are allowlists; `tests/tooling/repoLayout.test.ts` holds
-the separation):
+those):
 
 | Folder | Holds |
 |---|---|
@@ -51,7 +51,7 @@ without the tunnel's startup cost.
 plugins `.claude/settings.json` turns on, skips those you already have, then says what the machine still
 lacks. The rules and review agents come with the clone. A Claude Code session names anything missing
 when it starts. `setup` also turns on `.githooks/pre-push`: every push first typechecks and runs the
-source scans, under two minutes, unless `npm run agent:check` has passed that commit. Node is `.node-version`'s; browser and server tests need Docker; rendering card art
+tests the change can break, unless `npm run agent:check` has passed that commit. Node is `.node-version`'s; browser and server tests need Docker; rendering card art
 needs what `docs/CARD-ART.md` lists.
 
 Needs `DATABASE_URL`, `REDIS_URL` and the three per-purpose secrets (`SESSION_COOKIE_SECRET`,

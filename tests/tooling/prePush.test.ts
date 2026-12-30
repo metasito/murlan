@@ -22,15 +22,13 @@ function push(codes: { typecheck: number; tests: number } | null, refs = BRANCH,
     writeFileSync(path.join(dir, file), text);
   };
   try {
-    put("tests/tooling/x.test.ts", "");
     if (codes) {
       put("node_modules/typescript7/bin/tsc", `process.exit(${codes.typecheck});`);
-      put("scripts/nodeTest.mjs", `process.exit(process.argv.includes("tests/tooling/x.test.ts") ? ${codes.tests} : 9);`);
+      put("tools/loop/related-node-tests.mjs", `process.exit(${codes.tests});`);
     }
     execFileSync("git", ["init", "-q"], { cwd: dir, env });
     put("tools/loop/agent-check.mjs", `export * from ${JSON.stringify(pathToFileURL(path.join(repoRoot, "tools", "loop", "agent-check.mjs")).href)};`);
     writeFileSync(cachePath(dir), JSON.stringify(Object.fromEntries(stamped.map((sha) => [sha, cacheEntry({ failed: [], head: sha, clean: true })]))));
-    execFileSync("git", ["add", "--", "tests"], { cwd: dir, env });
     mkdirSync(path.join(dir, ".githooks"));
     copyFileSync(path.join(repoRoot, HOOK), path.join(dir, HOOK));
     return spawnSync("bash", [HOOK], { cwd: dir, env, input: refs, encoding: "utf8" });

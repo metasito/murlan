@@ -37,8 +37,9 @@ export default defineConfig({
   timeout: 10 * 60_000,
   globalTimeout: localGlobalTimeoutMs(process.env, CHECK_BASH_TIMEOUT_MS),
   fullyParallel: false,
-  // A blocking spec gets no retry anywhere: a race that passes on a second try still ships.
-  retries: 0,
+  // One second try in CI, where it tells a flake from a break; CI gate names every test that needed it
+  // (RULES.md 53). None here, so a flake is seen where it can be fixed.
+  retries: process.env.CI ? 1 : 0,
   // One worker, and not for want of trying: the runner is already CPU-bound
   // with a single Chromium driving this bundle, so a second and third lane
   // divide the same cores rather than adding any. Three ran the suite in the

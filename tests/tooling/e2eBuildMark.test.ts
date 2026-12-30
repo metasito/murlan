@@ -35,10 +35,10 @@ test("every workflow or action that builds with a test-only flag checks the buil
   for (const f of flagged) assert.match(readFileSync(path.join(root, f), "utf8"), /e2eBuildMark\.mjs [^\n]*--present/, f);
 });
 
-test("every store build ci.yml compiles proves it carries no test-only flag", () => {
-  const ci = readFileSync(path.join(root, ".github", "workflows", "ci.yml"), "utf8");
-  for (const built of ["dist", '"$RUNNER_TEMP/apk"', '"$app"']) {
-    assert.match(ci, new RegExp(`e2eBuildMark\\.mjs --absent ${built.replace(/\$/g, "\\$")}\\n`), built);
+test("every store build CI compiles proves it carries no test-only flag", () => {
+  for (const [workflow, built] of [["ci.yml", "dist"], ["native.yml", '"$RUNNER_TEMP/apk"'], ["native.yml", '"$app"']]) {
+    const text = readFileSync(path.join(root, ".github", "workflows", workflow), "utf8");
+    assert.match(text, new RegExp(`e2eBuildMark\\.mjs --absent ${built.replace(/\$/g, "\\$")}\\n`), built);
   }
 });
 
@@ -69,5 +69,5 @@ test("a store app must hold neither the recorder nor the phone meter, and an iPh
   const meter = readFileSync(path.join(root, "modules", "murlan-diagnostics", "ios", "Meter.swift"), "utf8");
   const gated = meter.slice(meter.indexOf("#if MURLAN_DIAGNOSTICS"), meter.lastIndexOf("#endif"));
   assert.ok(gated.includes(`"${METER_MARK}"`), "the meter no longer holds the string that tells it is there");
-  assert.match(readFileSync(path.join(root, ".github", "workflows", "ci.yml"), "utf8"), /e2eBuildMark\.mjs --absent "\$app" --mark diagnostics\n/);
+  assert.match(readFileSync(path.join(root, ".github", "workflows", "native.yml"), "utf8"), /e2eBuildMark\.mjs --absent "\$app" --mark diagnostics\n/);
 });

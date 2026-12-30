@@ -228,7 +228,7 @@ describe("removing one named worktree", () => {
    * the worktree gone and the directory behind. Reporting that as a failure tells the next agent
    * nothing happened when the irreversible half is done.
    */
-  test("a directory that cannot be deleted is reported as removed, not as a failure", async () => {
+  test("a directory that cannot be deleted is reported as removed, not as a failure", { skip: process.getuid?.() === 0 && "root can delete any directory" }, async () => {
     const t = makeJunctionedWorktree();
     if (!t) return;
 

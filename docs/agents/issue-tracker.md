@@ -27,7 +27,7 @@ every `tools/loop/brief.mjs` brief keep only those authors' (`tests/tooling/issu
 | `loop` | The loop's own machinery: `tools/loop`, the supervisor, its guards | — |
 | `main-red` | main's CI is red: one open issue, kept by `tools/loop/mainHealth.ts` | ranked first; owner when a workflow filed it |
 | `workflow-red` | A scheduled workflow red on main, or one GitHub no longer starts (`tools/ci/watch-workflows.ts`): one open per workflow, closed by its first green run | owner |
-| `ci-flake` | A test that fails CI intermittently; the owner's to add, never a loop session's (`tools/loop/guard-bash.mjs` refuses it). The supervisor never reruns a red (rule 53) | ranked with `main-red` |
+| `ci-flake` | A test that CI's one retry often has to rescue, or that fails both tries; the owner's to add, never a loop session's (`tools/loop/guard-bash.mjs` refuses it). A loop session never reruns a red (rule 53) | ranked with `main-red` |
 | `soak` | The weekly soak (`.github/workflows/soak.yml`), one open per title | — |
 | `device-run` | A red scheduled `ios.yml` or `maestro.yml` run, one open per workflow; closed by hand once diagnosed | — |
 | `mutation` | A mutation run started by hand (`.github/workflows/mutation.yml`): one open issue of every survivor, another while a run measures nothing | owner |

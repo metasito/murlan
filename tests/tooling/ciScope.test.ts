@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { STEPS } from "../../tools/loop/check-steps.mjs";
 import ts from "typescript";
 import { parse } from "yaml";
-import { JOBS, outputs, scopeOf } from "../../tools/ci/scope.mjs";
+import { JOBS, output, scopeOf } from "../../tools/ci/scope.mjs";
 import { SUITES } from "../../tools/ci/test-verdict.mjs";
 import { moduleEdges } from "../helpers/moduleEdges.ts";
 import { localPath } from "../helpers/specifiers.ts";
@@ -168,8 +168,37 @@ describe("scopeOf, change by change", () => {
     ["no change runs the app suites and nothing that reads paths", [], { app: true, harness: false, scans: false }],
   ];
   for (const [name, changed, want] of rows) {
-    test(name, () => assert.deepEqual(scopeOf(changed), want));
+    test(name, () => {
+      const { app, harness, scans } = scopeOf(changed);
+      assert.deepEqual({ app, harness, scans }, want);
+    });
   }
+
+  const suites: [string, string[], string[]][] = [
+    ["a screen", ["components/GameTable.tsx"], ["native", "browser", "build"]],
+    ["a path no rule names", ["newdir/thing.xyz"], ["native", "browser", "build"]],
+    ["the server, with its own tests", ["server/app.ts", "tests/server/x.test.ts"], ["browser", "build"]],
+    ["the server beside a screen", ["server/app.ts", "app/index.tsx"], ["native", "browser", "build"]],
+    ["a node test, a rule and a scheduled workflow", ["tests/tooling/x.test.ts", "docs/agents/RULES.md", ".github/workflows/soak.yml"], []],
+    ["the agents' own commands, hooks and lint", ["scripts/ci.mjs", "scripts/setup.mjs", ".githooks/pre-push", "eslint.config.js"], []],
+    ["a page the server serves", ["docs/PRIVACY.md"], ["native", "browser", "build"]],
+    ["this workflow", [".github/workflows/ci.yml"], ["native", "browser", "build"]],
+    ["the loop's source, which playwright.config.ts imports", ["tools/loop/limits.mjs"], ["native", "browser", "build"]],
+    ["no change", [], ["native", "browser", "build"]],
+  ];
+  for (const [name, changed, want] of suites) {
+    test(`${name} runs ${want.join(", ") || "none of the app's own suites"}`, () => {
+      assert.deepEqual(["native", "browser", "build"].filter((job) => JOBS[job]!(scopeOf(changed))), want);
+    });
+  }
+
+  test("no native or browser test imports what those suites skip", () => {
+    const suite = tracked.filter((f) => /^tests\/(native|e2e)\/.*\.[mt]sx?$/.test(f) || f === "tests/e2e/playwright.config.ts");
+    assert.ok(suite.length > 300, `only ${suite.length} files read`);
+    const reached = suite.flatMap((f) => moduleEdges(f, read(f), { types: false }).filter((e) => e.local).map((e) => localPath(f, e.spec)).filter((to): to is string => to !== null && tracked.includes(to)).map((to) => ({ f, to })));
+    const skipped = reached.filter(({ f, to }) => !JOBS[f.startsWith("tests/native/") ? "native" : "browser"]!(scopeOf([to])));
+    assert.deepEqual(skipped.map(({ f, to }) => `${f} imports ${to}`), []);
+  });
 });
 
 describe("every tracked source file under a code directory runs the app suites", () => {
@@ -203,18 +232,27 @@ test("ci.yml's scope step asks scope.mjs", () => {
   assert.doesNotMatch(step[0], />> "\$GITHUB_OUTPUT"/, "an output written by bash, not by scope.mjs");
 });
 
+/** A repository whose change is `files`. */
+const changing = (...files: string[]) => Object.assign(() => "", { text: () => "", lines: () => files });
+
 describe("every job the scope gates reads its own key of JOBS", () => {
   const workflow = read(".github/workflows/ci.yml");
 
   test("ci.yml's conditions are JOBS's", () => assert.deepEqual(conditionsOffJobs(workflow), []));
 
-  test("scope.mjs prints every JOBS key, in each of its three modes", () => {
-    const keys = Object.keys(JOBS).sort();
-    const jobs = (lines: string[]) => JSON.parse(lines.find((l) => l.startsWith("jobs="))!.slice("jobs=".length));
-    assert.deepEqual(outputs("--none").at(1), "native=false");
-    assert.ok(Object.values(jobs(outputs("--none"))).every((v) => v === false));
-    assert.ok(Object.values(jobs(outputs(undefined))).every((v) => v === true));
-    for (const mode of [outputs("--none"), outputs(undefined), outputs("HEAD")]) assert.deepEqual(Object.keys(jobs(mode)).sort(), keys);
+  test("scope.mjs prints every JOBS key, in each of its modes", () => {
+    const jobs = (line: string) => JSON.parse(line.slice("jobs=".length));
+    const all = jobs(output([]));
+    assert.ok(Object.values(all).every((v) => v === true));
+    const again = jobs(output(["HEAD", "--browser-only"], changing("app/index.tsx")));
+    assert.deepEqual(Object.entries(again).filter(([, runs]) => runs), [["browser", true]]);
+    assert.ok(Object.values(jobs(output(["HEAD", "--browser-only"], changing("docs/research/a-note.md")))).every((v) => v === false));
+    for (const mode of [all, again, jobs(output(["HEAD"]))]) assert.deepEqual(Object.keys(mode).sort(), Object.keys(JOBS).sort());
+  });
+
+  test("scope.mjs --native compiles with no base to compare, and not for a change to game code", () => {
+    assert.equal(output(["--native", ""]), "native=true");
+    assert.equal(output(["--native", "HEAD"], changing("app/index.tsx")), "native=false");
   });
 
   const plants: [string, (w: string) => string, RegExp][] = [

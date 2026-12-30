@@ -44,16 +44,6 @@ test("the gate's entry point fails closed on what it cannot read", () => {
   assert.equal(run({ NEEDS: "not json" }, quiet), 1);
 });
 
-test("a daily schedule runs the whole suite on main, and only the weekly one compiles devices and commits timings", () => {
-  const raw = readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8");
-  const crons = ((parse(raw).on.schedule ?? []) as { cron: string }[]).map((s) => s.cron);
-  assert.equal(crons.length, 2, "one weekly cron, one daily");
-  const [weekly, daily] = [crons.find((c) => /\* 1$/.test(c)), crons.find((c) => /\* 0,2-6$/.test(c))];
-  assert.ok(weekly && daily, "a weekly and a daily cron");
-  assert.doesNotMatch(raw, /github\.event_name\s*==\s*['"]schedule['"]/, "a daily run would compile devices and commit timings");
-  assert.equal(raw.match(new RegExp(`github\\.event\\.schedule == '${weekly.replace(/\*/g, "\\*")}'`, "g"))?.length, 3);
-});
-
 type UploadStep = Step & { uses?: string; "continue-on-error"?: boolean; if?: string; with?: { name?: string; overwrite?: boolean | string } };
 
 /** Each upload that is not half of a pair: a first attempt with no unguarded retry straight after, or a lone attempt. */
@@ -75,7 +65,7 @@ export function unretriedUploads(steps: UploadStep[]): string[] {
 test("every artifact upload is tried twice: a guarded first attempt, then a retry that fails the job", () => {
   const all = Object.values(jobs).flatMap((j) => (j.steps ?? []) as UploadStep[]);
   const shared = all.filter((s) => s.uses === "./.github/actions/upload");
-  assert.ok(shared.length >= 11, "the scan finds the uploads it guards");
+  assert.ok(shared.length >= 10, "the scan finds the uploads it guards");
   // The name is what tells a storage outage from the diff's red (tools/loop/ciVerdict.ts ARTIFACT_STEP).
   assert.deepEqual(shared.filter((s) => !s.name?.startsWith("Upload ") || s["continue-on-error"]).map((s) => s.name), []);
   const action = loadAction("upload").steps as UploadStep[];
