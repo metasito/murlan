@@ -143,7 +143,7 @@ describe('in-game settings sheet rows', () => {
         'log-out-outline',
         'volume-high-outline',
         'musical-notes-outline',
-        ...(['phone-portrait-outline', 'hand-left-outline', 'eye-outline'] as const).flatMap((icon) => [icon, 'close', 'checkmark'] as const),
+        ...(['phone-portrait-outline', 'hand-left-outline', 'eye-outline'] as const).flatMap((icon) => [icon, 'close-outline', 'checkmark-outline'] as const),
       ])
     );
 

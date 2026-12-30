@@ -179,7 +179,7 @@ export function RoomSeatList({
           const mine = player.userId === myUserId;
           const words = player.username;
           // Under the name, never on its end, where a long name cuts it off.
-          const badge = ((hosts ? t("room.hostBadge") : "") + (mine ? t("room.youSuffix") : "")).trim() || undefined;
+          const badge = [hosts && t("room.hostBadge"), mine && t("room.youSuffix").trim()].filter(Boolean).join(" ");
           const offline = player.away ? t("seat.offline") : undefined;
           return {
             ...seat,
