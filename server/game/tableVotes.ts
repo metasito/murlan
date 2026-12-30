@@ -137,6 +137,8 @@ export async function rematchVoteAction(
   if (!wants && (!game.gameState.roundOver || isDealing(game))) return OK;
   if (!game.gameState.roundOver || isDealing(game)) return { ok: false, code: "NO_LIVE_GAME" };
   if (seatOfUser(game.playerMap, userId) === null) return { ok: false, code: "NOT_SEATED" };
+  // Pressed, either way: the player is there, whatever the deadline had to assume.
+  game.carriedIn.delete(userId);
 
   if (!wants) {
     withdrawRematchVote(game, userId);

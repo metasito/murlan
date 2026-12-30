@@ -67,7 +67,7 @@ the category.
 ### 2.2 Apple age-rating questionnaire
 
 Read against [Apple's list](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/)
-on 2026-12-29. Expected result: 4+, or 13+ if the ladder counts as a frequent contest (see the note).
+on 2026-12-30. Expected result: 4+.
 
 | Question | Answer | Basis |
 |---|---|---|
@@ -78,7 +78,7 @@ on 2026-12-29. Expected result: 4+, or 13+ if the ladder counts as a frequent co
 | Social media | No | No feed, no likes, comments or shares |
 | Social media disabled for under 13 | Not applicable | Follows the answer above |
 | Shared location | No | The app never asks for a location |
-| Messaging and chat | No | Eight fixed emoji reactions and eight ready-made phrases only (`shared/reactions.ts`); no free-text message exists |
+| Messaging and chat | Yes | Eight fixed emoji reactions and eight ready-made phrases (`shared/reactions.ts`), no free text. Players do signal to one another, and the answer keeps 4+ |
 | Advertising | No | No ad SDK |
 | Cartoon or fantasy violence | None | |
 | Realistic violence | None | |
@@ -93,16 +93,18 @@ on 2026-12-29. Expected result: 4+, or 13+ if the ladder counts as a frequent co
 | Health or wellness topics | No | |
 | Guns or other weapons | None | The "bomb" is four cards of a rank; its picture is a round cartoon bomb (`assets/images/reactions`) |
 | Simulated gambling | None | See 2.4 |
-| Contests | **Owner decides** | See the note on contests |
+| Contests | Infrequent | See the note on contests |
 | Gambling | No | No wagering, no prizes |
 | Loot boxes | No | None exist (`docs/product/BRIEF.md` §5, #694 deferred) |
 
 Note on contests: Apple now asks this apart from gambling and defines it as "events that allow users to
 compete with one another for rankings, rewards, or the achievement of personal goals". Online rounds move
 a rating and a monthly ladder (`lib/game/rating.ts`), so "None" is hard to defend word for word.
-"Infrequent" keeps 4+, "Frequent" gives 13+, which is also the age an account asks for. Recommendation:
-**Frequent**, because the ladder is always on, accounts start at 13, and an understated rating is a
-ground for rejection (Guideline 2.3.6) where an overstated one is not.
+"Infrequent" keeps 4+ and "Frequent" gives 13+, which a parent's Screen Time limit would then block for
+offline play too. Apple does not say where "frequent" starts. **Infrequent** is the answer because the
+ladder has no prize and no event to enter, and offline play and play among friends never need it. Chess.com, UNO!
+and Lichess are listed at 4+ without naming contests at all. If App Review reads an always-open ladder as
+frequent, change this one answer to Frequent: nothing in the app follows from it.
 
 Note on usernames: a player's chosen username is shown to other players (tables, friends,
 leaderboard), so it is answered as user-generated content, and Guideline 1.2's three safeguards

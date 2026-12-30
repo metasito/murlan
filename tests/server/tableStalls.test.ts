@@ -490,6 +490,22 @@ describe("the next-round vote deadline", () => {
     assert.equal(game.gameState.roundOver, false);
   });
 
+  test("a player carried in who then votes themselves is on no trial", async (t) => {
+    const { rt, game, clock, expiries } = await roundJustEnded(t);
+    t.mock.method(rt.presence, "isAtTable", async () => true);
+    const read = t.mock.method(roomStore, "getRoomById", async () => {
+      throw new Error("the database is away");
+    });
+    await vote(rt, "ana");
+    clock.advance(30_000);
+    await Promise.all(expiries);
+    assert.deepEqual([...game.carriedIn], ["besi"], "the deal did not fail as this test needs");
+    read.mock.mockImplementation(async () => room as never);
+    await vote(rt, "besi");
+    assert.equal(game.gameState.roundOver, false);
+    assert.equal(game.carriedIn.size, 0, "besi pressed Next and would still lose the seat at the first late turn");
+  });
+
   test("a silent player whose last turn already ran out goes at the deadline", async (t) => {
     const { rt, game, clock, expiries } = await roundJustEnded(t);
     t.mock.method(rt.presence, "isAtTable", async () => true);

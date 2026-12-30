@@ -336,7 +336,7 @@ export const sq: Record<keyof typeof en, string> = {
   "offlineBanner.homeBody": "Ndërkohë mund të luash kundër bot-ëve.",
 
   // -------------------------------------------------------- sessionReplaced.*
-  "sessionReplaced.title": "Po luan diku tjetër",
+  "sessionReplaced.title": "Hapur diku tjetër",
   "sessionReplaced.reconnect": "Luaj këtu",
   "sessionReplaced.reconnectA11yHint": "E kthen llogarinë tënde në këtë pajisje; tjetra ndalet",
 

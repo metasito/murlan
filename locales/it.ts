@@ -319,7 +319,7 @@ export const it: Record<keyof typeof en, string> = {
 
   // -------------------------------------------------------- sessionReplaced.*
   // The body copy is server.SESSION_REPLACED — the server says why.
-  "sessionReplaced.title": "Stai giocando altrove",
+  "sessionReplaced.title": "Aperto altrove",
   "sessionReplaced.reconnect": "Gioca qui",
   "sessionReplaced.reconnectA11yHint": "Riporta il tuo account su questo dispositivo; l'altro si ferma",
 

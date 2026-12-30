@@ -76,5 +76,4 @@ password?" waits for nothing.
 
 ## Before public release
 
-- `legal/TERMS.md` opens with "Draft for the owner's legal review". The reviewer and every player would read it. **Owner decides**: have it read, or remove the notice knowingly.
 - Push invitations need Apple's key (#32). The game does not depend on them and the listing does not promise them.

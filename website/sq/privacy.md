@@ -1,4 +1,4 @@
-<!-- translates legal/PRIVACY.md at c58f66e6c463 -->
+<!-- translates legal/PRIVACY.md at f37ad21b98b6 -->
 
 # Murlan — Politika e privatësisë
 
@@ -81,7 +81,7 @@ Resend, Expo dhe Cloudflare janë kompani në Shtetet e Bashkuara, prandaj të d
 
 ## Fëmijët
 
-Vetë loja është e përshtatshme për të gjitha moshat, por shërbimi online nuk u drejtohet fëmijëve. Për të krijuar një llogari duhet të kesh të paktën 13 vjeç, ose më shumë aty ku e kërkon ligji i vendit tënd. Kur Apple ose Google i tregon aplikacionit se je nën 13 vjeç, ai nuk të lë të hysh në llogari. Prindi ose kujdestari mund ta lërë një fëmijë më të vogël të luajë me llogarinë e vet: të dhënat janë atëherë të prindit. Për të luajtur offline nuk duhet llogari. Nëse beson se një fëmijë nën atë moshë ka krijuar një llogari, na shkruaj dhe do ta fshijmë.
+Vetë loja është e përshtatshme për të gjitha moshat, por shërbimi online nuk u drejtohet fëmijëve. Për të krijuar një llogari duhet të kesh të paktën 13 vjeç, ose më shumë aty ku e kërkon ligji i vendit tënd. Kur Apple ose Google i tregon aplikacionit se je nën 13 vjeç, ai nuk të lë të hysh në llogari. Prindi ose kujdestari mund ta lërë një fëmijë më të vogël të luajë me llogarinë dhe pajisjen e vet, duke e mbikëqyrur: mos shkruaj emrin ose të dhëna të tjera të fëmijës. Për të luajtur offline nuk duhet llogari. Nëse beson se një fëmijë nën atë moshë ka krijuar një llogari, na shkruaj dhe do ta fshijmë.
 
 ## Ndryshimet e kësaj politike
 

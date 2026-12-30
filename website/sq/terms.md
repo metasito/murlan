@@ -1,4 +1,4 @@
-<!-- translates legal/TERMS.md at 86bb6d5d3431 -->
+<!-- translates legal/TERMS.md at 9d435e13dba6 -->
 
 # Murlan — Kushtet e përdorimit
 
@@ -53,7 +53,7 @@ Aplikacioni dhe shërbimi janë ndërtuar me softuer dhe shkronja me burim të h
 
 ## Kush mund të luajë
 
-Kushdo mund të luajë pa llogari: loja është e përshtatshme për të gjitha moshat. Për të pasur një llogari duhet të kesh të paktën 13 vjeç, ose më shumë aty ku e kërkon ligji i vendit tënd. Prindi ose kujdestari mund ta lërë një fëmijë më të vogël të luajë me llogarinë e vet: e mbikëqyr dhe mban përgjegjësi për llogarinë.
+Kushdo mund të luajë pa llogari: loja është e përshtatshme për të gjitha moshat. Për të pasur një llogari duhet të kesh të paktën 13 vjeç, ose më shumë aty ku e kërkon ligji i vendit tënd. Prindi ose kujdestari mund ta lërë një fëmijë më të vogël të luajë me llogarinë dhe pajisjen e vet: e mbikëqyr dhe mban përgjegjësi për llogarinë.
 
 ## Pronësia dhe leja për ta përdorur
 

@@ -70,6 +70,18 @@ describe('the host of a room of their own', () => {
     await view.unmount();
   });
 
+  it('does not start with nobody but a player whose line dropped', async () => {
+    const view = await renderRoom('public');
+    const [host, guest] = seated(2);
+    const seat = (players: ((typeof host) & { away?: true })[]) =>
+      view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', maxPlayers: 2, players }));
+    await seat([host, { ...guest, away: true }]);
+    expect(view.queryByRole('button', { name: START })).toBeNull();
+    await seat([host, guest]);
+    expect(view.getByRole('button', { name: START })).toBeTruthy();
+    await view.unmount();
+  });
+
   it('offers bots only after a search has waited, and keeps searching until they are asked for', async () => {
     jest.useFakeTimers();
     try {

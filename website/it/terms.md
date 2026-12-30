@@ -1,4 +1,4 @@
-<!-- translates legal/TERMS.md at 86bb6d5d3431 -->
+<!-- translates legal/TERMS.md at 9d435e13dba6 -->
 
 # Murlan — Condizioni d'uso
 
@@ -53,7 +53,7 @@ L'app e il servizio sono costruiti con software e font open source. I loro nomi 
 
 ## Chi può giocare
 
-Chiunque può giocare senza account: il gioco è adatto a tutte le età. Per avere un account devi avere almeno 13 anni, o di più dove la legge del tuo Paese lo richiede. Un genitore o tutore può far giocare un bambino più piccolo con il proprio account: lo segue mentre gioca ed è responsabile dell'account.
+Chiunque può giocare senza account: il gioco è adatto a tutte le età. Per avere un account devi avere almeno 13 anni, o di più dove la legge del tuo Paese lo richiede. Un genitore o tutore può far giocare un bambino più piccolo con il proprio account e sul proprio dispositivo: lo segue mentre gioca ed è responsabile dell'account.
 
 ## Proprietà e licenza d'uso
 

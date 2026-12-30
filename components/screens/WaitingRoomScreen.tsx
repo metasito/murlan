@@ -175,7 +175,7 @@ export function WaitingRoomScreen() {
   const showInvitePanel = room.status === "waiting" && hasEmptySeats && !!user;
   // Bots fill every empty seat, so a single host is enough to start —
   // otherwise at least 2 seated humans are required.
-  const notEnoughPlayers = !fillWithBots && room.players.length < 2;
+  const notEnoughPlayers = !fillWithBots && room.players.filter((p) => !p.away).length < 2;
   const seatsAtStart = fillWithBots ? maxSeats : room.players.length;
   const unrecorded = fillWithBots && !isContestedTable(room.players.length, maxSeats - room.players.length);
   const teamsNeedFour = !modeFits(room.gameMode, seatsAtStart);

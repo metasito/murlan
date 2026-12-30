@@ -325,7 +325,7 @@ export const en = {
   "offlineBanner.homeBody": "You can still play against the bots.",
 
   // -------------------------------------------------------- sessionReplaced.*
-  "sessionReplaced.title": "Playing somewhere else",
+  "sessionReplaced.title": "Open somewhere else",
   "sessionReplaced.reconnect": "Play here",
   "sessionReplaced.reconnectA11yHint": "Brings your account back to this device; the other one stops",
 

@@ -234,8 +234,8 @@ clauses or an equivalent adequacy decision.
 The game itself is suitable for all ages, but the online service is not directed at children. You
 must be at least 13, or older where your country's law asks
 for it, to create an account. Where Apple or Google tells the app that you are under 13, it does not
-let you sign in. A parent or guardian may let a younger child play on the parent's own account; the data
-is then the parent's. Offline play needs no account. If you believe a child under that age has created an
+let you sign in. A parent or guardian may let a younger child play on the parent's own
+account and device, supervising them: please do not enter the child's name or other details. Offline play needs no account. If you believe a child under that age has created an
 account, write to us and we will delete it.
 
 ## Changes to this policy

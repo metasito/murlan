@@ -84,7 +84,7 @@ listed at `/licences` on the same host as this page.
 
 Anyone may play without an account: the game is suitable for all ages. To have an account you must be at
 least 13, or older where the law of your country asks for it. A parent or guardian may let a younger
-child play on the parent's own account, supervises them and is responsible for the account.
+child play on the parent's own account and device, supervises them and is responsible for the account.
 
 ## Ownership and your licence to use it
 
