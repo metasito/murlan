@@ -1,12 +1,12 @@
 # CodeQL's security and correctness queries over the TypeScript, so the audit's
 # tool layer (tools/audit/staticLayer.mjs) has alerts to hand its investigators.
 # Off the pull_request path except for edits to this file: rule 46's five-minute
-# CI budget has no room for it, and main is what the audit reads.
+# CI budget has no room for it, and main is what the audit reads. Release branches because they ship too.
 name: CodeQL
 
 on:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
   pull_request:
     paths: [.github/workflows/codeql.yml]
   schedule:

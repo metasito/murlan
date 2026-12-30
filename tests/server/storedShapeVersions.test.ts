@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { DOCUMENTS, type Document, shapeHashes, shapes, STORED_SHAPES as SHAPES } from "../helpers/storedShapes.ts";
-import { LAUNCHED, rewritten, shippedAt } from "../helpers/appendOnly.ts";
+import { atMain, LAUNCHED, rewritten, shippedAt } from "../helpers/appendOnly.ts";
 import {
   ENVELOPE_UPGRADES,
   GAME_SCHEMA_VERSION,
@@ -32,7 +32,8 @@ for (const name of Object.keys(DOCUMENTS) as Document[]) {
     }
     const base = atBase?.[name];
     if (atBase) {
-      assert.deepEqual(rewritten(base ?? {}, recorded[name] ?? {}), [], `${SHAPES} only grows: \`npm run regen\` restores what origin/main records for ${name}`);
+      const main = (atMain(SHAPES) as typeof atBase)?.[name];
+      assert.deepEqual(rewritten(base ?? {}, recorded[name] ?? {}, main), [], `${SHAPES} only grows: \`npm run regen\` restores what origin/main records for ${name}`);
     }
     current ??= shapeHashes();
     // assert.ok, not equal: equal's report prints the hash, and a hash pasted from a log skips the

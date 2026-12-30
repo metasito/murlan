@@ -1,13 +1,13 @@
 # Releases one published image to production, or rolls back to an older one: the same run with an
 # older commit as the version (docs/operations/HOSTING.md § Releasing).
 name: Release
-run-name: Release ${{ inputs.version }}
+run-name: Release ${{ inputs.version }} of ${{ github.ref_name }}
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Commit SHA of the image to release (an older one rolls back); latest = newest main"
+        description: "Commit SHA of the image to release (an older one rolls back); latest = newest of the branch this runs from"
         type: string
         default: latest
       prelaunch:
@@ -45,14 +45,14 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Only main releases, and every setting is there
+      - name: Only main and release branches release, and every setting is there
         env:
           TS_OAUTH_CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           TS_OAUTH_SECRET: ${{ secrets.TS_OAUTH_SECRET }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
         run: |
-          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::run this workflow from main"; exit 1; }
+          [[ "$GITHUB_REF" =~ ^refs/heads/(main|release/[^/]+)$ ]] || { echo "::error::run this workflow from main or release/<name>"; exit 1; }
           missing=0
           for name in TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET COOLIFY_TOKEN METRICS_TOKEN COOLIFY_URL PUBLIC_URL; do
             [ -n "${!name}" ] || { echo "::error::$name is not set (docs/operations/HOSTING.md § Releasing)"; missing=1; }
@@ -60,6 +60,8 @@ jobs:
           exit $missing
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The guards are main's whatever the branch: a release branch holds the ones of the day it was cut.
+          ref: main
           fetch-depth: 0
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -83,4 +85,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PRELAUNCH: ${{ inputs.prelaunch && '--prelaunch' || '' }}
           SKIP: ${{ inputs.skip_side_by_side && '--skip-side-by-side' || '' }}
-        run: node tools/release/release.mjs game --version="$VERSION" $PRELAUNCH $SKIP
+        run: node tools/release/release.mjs game --branch="$GITHUB_REF_NAME" --version="$VERSION" $PRELAUNCH $SKIP
