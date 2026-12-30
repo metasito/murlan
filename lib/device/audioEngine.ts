@@ -1,12 +1,14 @@
+import { useEffect } from "react";
 import { AppState } from "react-native";
-import { AudioContext, AudioManager, decodeAudioData, type AudioBuffer, type AudioBufferSourceNode, type GainNode } from "react-native-audio-api";
+import { Audio, AudioContext, AudioManager, decodeAudioData, useAudioTagContext, type AudioBuffer, type AudioBufferSourceNode, type GainNode } from "react-native-audio-api";
 import session from "@/modules/murlan-audio-session";
 import { DIAGNOSTICS, diag } from "@/lib/diagnostics";
 import { localFiles } from "./assetFiles";
+import { mountDeck, mountedDecks, unmountDeck, type DeckElement } from "./deckStore";
 import { SOUNDS, SOUND_FILES, type SoundFile, type SoundId } from "./soundAssets";
 import { TRACKS, type TrackId } from "./musicTracks";
 import {
-  BUSES, EffectCache, MASTER_GAIN, SentVoices, LATE_MS, MUSIC_CROSSFADE_MS, TRACK_GAIN, TRIM_TAU_S, cueStart, effectOf, fadeOut, fadeIn, msFromHit, rampTo, takeOf, voiced,
+  BUSES, EffectCache, MASTER_GAIN, SentVoices, LATE_MS, MUSIC_CROSSFADE_MS, TRACK_GAIN, TRIM_TAU_S, cueStart, effectOf, fadeOut, fadeIn, fadeToSilence, msFromHit, rampTo, takeOf, voiced,
   type AudioState, type Bus, type EngineStats, type PlayOptions,
 } from "./audioShared";
 
@@ -31,8 +33,13 @@ interface Voice {
   endsAt: number;
 }
 
-interface Deck extends Voice {
+interface Deck {
+  key: number;
   track: TrackId;
+  media: ReturnType<AudioContext["createMediaElementSource"]>;
+  gain: GainNode;
+  startsAt: number;
+  endsAt: number;
 }
 
 let graph: Graph | null = null;
@@ -53,8 +60,8 @@ const effects = new EffectCache<AudioBuffer>();
 const effectUris = new Map<SoundFile, string>();
 const reloading = new Set<SoundFile>();
 const trackUris = new Map<TrackId, string>();
-const tracks = new Map<TrackId, AudioBuffer>();
-const decoding = new Map<TrackId, Promise<void>>();
+let pending: { key: number; track: TrackId } | null = null;
+let lastKey = 0;
 let sent = new SentVoices<Voice>();
 const stats = { plays: 0, dropped: 0, rebuilds: 0 };
 
@@ -98,28 +105,98 @@ function listen(): void {
   });
 }
 
-/** Lets go of every decoded loop nothing plays, fades or waits for, and comes back for the ones still fading. */
+function freeDeck(d: Deck): void {
+  // Cut below the media node, never at it: an element left with no output connects itself to the speaker.
+  d.gain.disconnect();
+  unmountDeck(d.key);
+}
+
+/** Lets go of every loop done fading, and comes back for the ones still going. */
 function release(): void {
   const g = graph;
   if (!running(g)) return;
   clearTimeout(releasing);
   const now = g.ctx.currentTime;
   sweep(now);
-  const used = new Set([wanted, deck?.track, ...retired.map((d) => d.track)]);
-  for (const track of tracks.keys()) if (!used.has(track)) tracks.delete(track);
   if (retired.length === 0) return;
   releasing = setTimeout(release, (Math.min(...retired.map((d) => d.endsAt)) - now) * 1000 + RELEASE_MARGIN_MS);
 }
 
-function load(track: TrackId): Promise<void> {
-  let pending = decoding.get(track);
-  if (!pending) {
-    pending = decodeAudioData(trackUris.get(track)!, SAMPLE_RATE)
-      .then((buffer) => void tracks.set(track, buffer))
-      .finally(() => decoding.delete(track));
-    decoding.set(track, pending);
+/** Takes the playing loop off, fading it unless it began this instant. */
+function retire(now: number, fadeS: number): void {
+  if (deck && deck.startsAt >= now) freeDeck(deck);
+  else if (deck) {
+    fadeToSilence(deck.gain.gain, now, fadeS);
+    retired.push({ ...deck, endsAt: now + fadeS });
   }
-  return pending;
+  deck = null;
+}
+
+function cancelPending(): void {
+  if (pending) unmountDeck(pending.key);
+  pending = null;
+}
+
+/** A child of the tag, which alone can read the length it loaded. */
+function LengthProbe({ report }: { report(seconds: number): void }): null {
+  const { duration } = useAudioTagContext();
+  useEffect(() => report(duration), [duration, report]);
+  return null;
+}
+
+function dropDecks(): void {
+  deck = null;
+  retired = [];
+  pending = null;
+  for (const d of mountedDecks()) unmountDeck(d.key);
+}
+
+/** Asks for `track` to be opened. The loop now playing plays on until it is, so the wait is never a silence. */
+function open(g: Graph, track: TrackId, fadeS: number): void {
+  const key = ++lastKey;
+  pending = { key, track };
+  mountDeck({
+    key,
+    Tag: Audio,
+    Probe: LengthProbe,
+    uri: trackUris.get(track)!,
+    context: g.ctx,
+    // A file the library could not open still loads, as one of no length.
+    ready: (element, seconds) => {
+      if (!(seconds > 0)) return fail(key);
+      try {
+        begin(g, key, track, element, fadeS);
+      } catch {
+        unmountDeck(key);
+        pending = null;
+      }
+    },
+    failed: () => fail(key),
+  });
+}
+
+/** Leaves the playing loop on, so that asking again opens the file again. */
+function fail(key: number): void {
+  if (pending?.key === key) cancelPending();
+}
+
+function begin(g: Graph, key: number, track: TrackId, element: DeckElement, fadeS: number): void {
+  if (pending?.key !== key || graph !== g) return;
+  if (!running(g)) return cancelPending();
+  pending = null;
+  const now = g.ctx.currentTime;
+  sweep(now);
+  retire(now, fadeS);
+  const media = g.ctx.createMediaElementSource(element);
+  const gain = g.ctx.createGain();
+  fadeIn(gain.gain, now, fadeS, TRACK_GAIN[track]);
+  media.connect(gain);
+  gain.connect(g.buses.music.gain);
+  // Routed above first: an element that plays unrouted connects itself to the speaker.
+  element.play();
+  deck = { key, track, media, gain, startsAt: now, endsAt: Infinity };
+  release();
+  if (DIAGNOSTICS) diag({ k: "music", t: performance.now(), track, at: performance.now() });
 }
 
 async function start(): Promise<void> {
@@ -128,6 +205,7 @@ async function start(): Promise<void> {
     AudioManager.setAudioSessionOptions({ iosCategory: "playback", iosMode: "default", iosOptions: ["mixWithOthers"] });
     const old = graph;
     graph = null;
+    dropDecks();
     await old?.ctx.close().catch(() => {});
     const g = build();
     graph = g;
@@ -158,8 +236,7 @@ function rebuild(): Promise<void> {
   rebuilding ??= (async () => {
     const old = graph;
     graph = null;
-    deck = null;
-    retired = [];
+    dropDecks();
     voices = [];
     sent = new SentVoices();
     // Android opens the new output stream only once the old one is closed.
@@ -240,7 +317,11 @@ function sweep(now: number): void {
     return true;
   };
   voices = voices.filter((v) => !done(v));
-  retired = retired.filter((v) => !done(v));
+  retired = retired.filter((d) => {
+    if (d.endsAt > now) return true;
+    freeDeck(d);
+    return false;
+  });
 }
 
 function outputLead(): { ms: number; lateMs: number } {
@@ -320,31 +401,18 @@ export function ramp(bus: Bus, gain: number, o: { at?: number; ms: number }): vo
 export function music(track: TrackId | null, o: { crossfadeMs?: number } = {}): void {
   wanted = track;
   const g = graph;
-  if (!running(g) || (deck?.track ?? null) === track) return;
-  if (track !== null && !tracks.has(track)) {
-    // The loop now playing plays on until this one is decoded, so the wait is never a silence.
-    void load(track).then(() => (wanted === track ? music(track, o) : release()), () => {});
+  if (pending && pending.track !== track) cancelPending();
+  // Before the files are on disk there is nothing to open; `start` asks again once they are.
+  if (!running(g) || (track !== null && !trackUris.has(track)) || (deck?.track ?? null) === track) return;
+  const fadeS = (o.crossfadeMs ?? MUSIC_CROSSFADE_MS) / 1000;
+  if (track !== null) {
+    if (!pending) open(g, track, fadeS);
     return;
   }
   const now = g.ctx.currentTime;
-  const fade = (o.crossfadeMs ?? MUSIC_CROSSFADE_MS) / 1000;
   sweep(now);
-  // Cancelling at a deck's own start would take its silence with it.
-  if (deck && deck.startsAt >= now) discard(deck, now);
-  else if (deck) retired.push({ ...deck, endsAt: fadeOut(deck, now, fade) });
-  deck = null;
-  if (track === null) return release();
-  const gain = g.ctx.createGain();
-  fadeIn(gain.gain, now, fade, TRACK_GAIN[track]);
-  gain.connect(g.buses.music.gain);
-  const source = g.ctx.createBufferSource();
-  source.buffer = tracks.get(track)!;
-  source.loop = true;
-  source.connect(gain);
-  source.start(now);
-  deck = { track, gain, source, startsAt: now, endsAt: Infinity };
+  retire(now, fadeS);
   release();
-  if (DIAGNOSTICS) diag({ k: "music", t: performance.now(), track, at: performance.now() });
 }
 
 export function setBusTrim(bus: Bus, gain: number): void {
@@ -370,5 +438,5 @@ export function audioState(): AudioState {
 }
 
 export function engineStats(): EngineStats {
-  return { audioMs: graph ? graph.ctx.currentTime * 1000 : 0, ...stats, resident: tracks.size, effectBytes: effects.bytes };
+  return { audioMs: graph ? graph.ctx.currentTime * 1000 : 0, ...stats, resident: mountedDecks().length, effectBytes: effects.bytes };
 }

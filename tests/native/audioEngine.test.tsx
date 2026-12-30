@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import * as nativeEngine from '@/lib/device/audioEngine';
 import * as webEngine from '@/lib/device/audioEngine.web';
 import { SOUNDS, SOUND_FILES } from '@/lib/device/soundAssets';
-import { api, appStateHandler, ctxTime, effects, fileOf, gainAt, hitAt, loops, settle, slideThenHit, soundOf, startsOf, voiceGain } from './helpers/feedback';
+import { api, appStateHandler, ctxTime, effects, fileOf, gainAt, hitAt, hostMusic, loops, settle, slideThenHit, soundOf, startsOf, voiceGain } from './helpers/feedback';
 
 const sameSurface: typeof nativeEngine = webEngine;
 const lastContext = () => api().contexts.at(-1)!;
@@ -13,6 +13,7 @@ function isolated(run: (engine: typeof nativeEngine) => Promise<void>): () => Pr
     let engine!: typeof nativeEngine;
     jest.isolateModules(() => {
       engine = require('@/lib/device/audioEngine');
+      hostMusic(require('@/lib/device/deckStore'));
     });
     await run(engine);
   };
@@ -200,42 +201,37 @@ describe('the audio engine', () => {
     expect(engine.audioState()).toBe('running');
   }));
 
-  it('plays the old loop until the new one is decoded, and holds the two only while they cross', isolated(async (engine) => {
+  it('plays the old loop until the new one is open, and holds the two only while they cross', isolated(async (engine) => {
     engine.music('menu');
     await engine.startAudio();
     await settle(1000);
     expect(engine.engineStats().resident).toBe(1);
     engine.music('hand');
-    expect(loops().map((n) => [fileOf(n), n.stoppedAt])).toEqual([['menu', undefined]]);
+    expect(loops().map((n) => [fileOf(n), n.outputs[0].disconnected])).toEqual([['menu', false]]);
     await settle(0);
     const [menu, hand] = loops();
-    expect(menu.stoppedAt).toBeCloseTo(hand.startedAt! + 0.6, 3);
+    expect(gainAt(menu.outputs[0], hand.startedAt! + 0.59)).toBeLessThan(0.05);
     expect(engine.engineStats().resident).toBe(2);
     await settle(500);
-    expect(menu.buffer).not.toBeNull();
+    expect(menu.outputs[0].disconnected).toBe(false);
     await settle(200);
-    expect(menu.buffer).toBeNull();
+    expect(menu.outputs[0].disconnected).toBe(true);
     expect(engine.engineStats().resident).toBe(1);
   }));
 
-  it('decodes a released loop again, and one asked for back mid-fade not at all', isolated(async (engine) => {
-    engine.music('menu');
+  it('streams a loop, never decoding it, and opens it afresh each time it is asked back', isolated(async (engine) => {
     await engine.startAudio();
-    await settle(1000);
-    engine.music('hand');
-    await settle(1000);
     const before = api().decoded.length;
-    engine.music('menu');
-    await settle(100);
-    expect(api().decoded.length).toBe(before + 1);
-    engine.music('hand');
-    await settle(1000);
-    expect(api().decoded.length).toBe(before + 1);
-    expect(fileOf(loops().at(-1)!)).toBe('hand');
+    for (const track of ['menu', 'hand', 'menu'] as const) {
+      engine.music(track);
+      await settle(1000);
+    }
+    expect(api().decoded.length).toBe(before);
+    expect(loops().map(fileOf)).toEqual(['menu', 'hand', 'menu']);
     expect(engine.engineStats().resident).toBe(1);
   }));
 
-  it('lets go of a loop no longer wanted once decoded, and of the last one when the music is turned off', isolated(async (engine) => {
+  it('lets go of a loop no longer wanted before it opened, and of the last one when the music is turned off', isolated(async (engine) => {
     engine.music('menu');
     await engine.startAudio();
     await settle(1000);
@@ -284,7 +280,7 @@ describe('the audio engine', () => {
     expect(loops().map(fileOf)).toEqual(['menu']);
   }));
 
-  it('a switch crossfades over 600 ms at one time, and stops the old deck at the fade end', isolated(async (engine) => {
+  it('a switch crossfades over 600 ms at one time, and lets the old deck go at the fade end', isolated(async (engine) => {
     await engine.startAudio();
     engine.music('menu');
     await settle(1000);
@@ -292,7 +288,8 @@ describe('the audio engine', () => {
     engine.music('hand');
     await settle(0);
     const [menu, hand] = loops();
-    const heard = (ms: number) => [menu, hand].map((n) => gainAt(n.outputs[0], t + ms / 1000));
+    const gains = [menu.outputs[0], hand.outputs[0]];
+    const heard = (ms: number) => gains.map((g) => gainAt(g, t + ms / 1000));
     // Each deck fades to its own trim: the loops are mastered 4.5 LU apart.
     expect(heard(0)).toEqual([expect.closeTo(0.7, 2), 0]);
     const [falling, rising] = heard(100);
@@ -301,7 +298,10 @@ describe('the audio engine', () => {
       expect(g).toBeLessThan(0.95);
     }
     expect(heard(599)).toEqual([expect.closeTo(0, 1), expect.closeTo(1.175, 1)]);
-    expect(menu.stoppedAt).toBeCloseTo(t + 0.6, 3);
+    await settle(590);
+    expect(menu.outputs[0].disconnected).toBe(false);
+    await settle(40);
+    expect(menu.outputs[0].disconnected).toBe(true);
   }));
 
   it('a second switch mid-fade fades on from where the first had got to, and retired decks are freed once faded', isolated(async (engine) => {
@@ -312,21 +312,21 @@ describe('the audio engine', () => {
     await settle(200);
     const t2 = ctxTime(performance.now());
     engine.music('menu');
+    await settle(0);
     const [menu, hand] = loops();
-    const reached = gainAt(hand.outputs[0], t2);
+    const [menuGain, handGain] = [menu.outputs[0], hand.outputs[0]];
+    const reached = gainAt(handGain, t2);
     expect(reached).toBeGreaterThan(0.5);
     expect(reached).toBeLessThan(1.175);
-    expect(gainAt(hand.outputs[0], t2 + 0.01)).toBeLessThan(reached);
-    expect(gainAt(hand.outputs[0], t2 + 0.01)).toBeGreaterThan(reached * 0.8);
-    expect(gainAt(hand.outputs[0], t2 + 0.59)).toBeLessThan(0.05);
+    expect(gainAt(handGain, t2 + 0.01)).toBeLessThan(reached);
+    expect(gainAt(handGain, t2 + 0.01)).toBeGreaterThan(reached * 0.8);
+    expect(gainAt(handGain, t2 + 0.59)).toBeLessThan(0.05);
     await settle(1000);
-    const [menuGain, handGain] = [menu.outputs[0], hand.outputs[0]];
-    engine.music('hand');
     expect([menuGain.disconnected, handGain.disconnected]).toEqual([true, true]);
-    expect([menu.buffer, hand.buffer]).toEqual([null, null]);
+    expect(api().speaker).toEqual([]);
   }));
 
-  it('a track replaced before it was decoded is never heard', isolated(async (engine) => {
+  it('a track replaced before it was open is never heard', isolated(async (engine) => {
     await engine.startAudio();
     engine.music('menu');
     engine.music('hand');

@@ -51,7 +51,7 @@ a gap at every join.
 
 ## The native encode
 
-iOS and Android decode the music with react-native-audio-api, whose bundled miniaudio reads FLAC and MP3 but
+iOS and Android read the music with react-native-audio-api, whose bundled miniaudio reads FLAC and MP3 but
 not WebM, Ogg or ALAC once FFmpeg is off (ADR 0009, `docs/adr/`). Web keeps WebM (`lib/device/musicTracks.web.ts`).
 Each `native/*.flac` is the same master as the matching `*.webm`, 48 kHz, 16-bit, stereo. FLAC has no encoder delay
 to declare or lose; Opus in MP4 and AAC in M4A were both measured and failed at the join (#178).
@@ -63,16 +63,25 @@ under the music is 35 dB or more below 1 kHz, 24 dB or more from 1 to 4 kHz, 17 
 
 ## Memory
 
-A decoded loop is 48,000 x 2 channels x 4 bytes a second. The engines keep only the loop that plays: another is decoded when
-a screen asks for it, while the old one plays on, and the old one is let go when the crossfade ends.
+iOS and Android stream the loop from its file (`lib/device/audioEngine.ts`): the library's `<Audio>` tag, mounted by
+`MusicHost`, routed into the deck's gain. The decoder runs on its own thread, 64 blocks of 128 frames ahead, and loops by
+seeking to 0, so **a loop's length must be a multiple of 128 frames** or its seam has a gap. A screen change opens the
+new loop while the old one plays on; the old one is let go when the crossfade ends, and its memory when both sides of
+the bridge have collected it.
 
-| | Loops | With the 26 s of effects (5.0 MB) |
+Web decodes the whole loop (48,000 x 2 channels x 4 bytes a second: menu 15.4 MB, table 23.0 MB) and keeps only the one
+that plays, two while they cross.
+
+Native, read on the iOS simulator, not a phone (`footprint`, `MALLOC_LARGE`, #2253). The buffers it replaced were held
+twice, because assigning a source's buffer copies it:
+
+| Music | Decoded buffers | Streamed |
 |---|---|---|
-| Resting, menu | 15.4 MB | 20.4 MB |
-| Resting, table | 23.0 MB | 28.0 MB |
-| Peak, from the new loop's decode to the end of the 0.6 s crossfade | 38.4 MB | 43.4 MB |
+| Resting, menu | 29 MB | 4 MB |
+| Menu to table, crossfading | 73 MB | 8 MB |
+| Resting, table | 48 MB | 4 MB |
 
-These are the decoded samples' sizes, not a reading from a phone; `engineStats().resident` counts the loops held.
+The effects, 26 s decoded (5.0 MB by arithmetic), come on top. `engineStats().resident` counts the loops held.
 
 The subfolder keeps a FLAC from sharing an Android raw-resource name with its WebM (a probe build failed on
 `menu.flac` beside `menu.webm`).

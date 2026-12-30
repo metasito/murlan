@@ -8,7 +8,7 @@ export interface EngineStats {
   plays: number;
   dropped: number;
   rebuilds: number;
-  /** Decoded music loops held; the engines keep at most the playing one and a fading one. */
+  /** Music loops held: decoded on web (playing and fading), open file streams on native (playing, opening, and each still fading). */
   resident: number;
   /** Decoded effect bytes held, against `EFFECT_CACHE_CAP_BYTES`. */
   effectBytes: number;
@@ -121,9 +121,8 @@ export function msFromHit(e: Effect<Pcm> | undefined, spec: SoundSpec): number {
  * since how much of it a decoder trims differs by platform): 5.04 MiB decoded at
  * 48 kHz, 10.08 MiB if a decoder upmixes to stereo. The cap sits above both, so
  * today's inventory never evicts and no play waits on a re-decode; growth past it evicts
- * idle effects instead of silently taking the memory. Music is not in here: a loop
- * is 14.65–21.97 MiB decoded and the engines already hold only the playing one
- * (plus a fading one through a crossfade).
+ * idle effects instead of silently taking the memory. Music is not in here: web holds
+ * the decoded loop (14.65–21.97 MiB) and native streams it from its file.
  */
 export const EFFECT_CACHE_CAP_BYTES = 12 * 1024 * 1024;
 
