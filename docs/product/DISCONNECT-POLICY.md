@@ -482,7 +482,9 @@ match with a departed seat — because a scoreboard that silently fails to add u
     the most points (`walkoutWinners`, `server/game/onlineGameLogic.ts`), who wins the match; the other
     seats still holding cards are placed behind them, fewest cards first, and the round end
     then moves every abandoned seat to the very back, so the walkout finishes last. The round
-    is scored and rated as a normal round end and the table is disposed. If no human is left
+    is scored as a normal round end and the table is disposed. On the ladder those who stayed exchange
+    nothing between them (`walkoutTerms`, `lib/game/rating.ts`), and nobody still holding cards earns a
+    medal from it. If no human is left
     at all, the bots place among themselves and nothing is written. (`vacateSeat`,
     `server/game/gameTurn.ts`; wording for the owner to confirm in review.)
 12. ~~Repetition escalates, on the record, as a matchmaking cooldown — never as a larger

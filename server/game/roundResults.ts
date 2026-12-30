@@ -185,6 +185,15 @@ export async function commitRoundResults(
   }
 }
 
+/** A match won between two rounds, when somebody left: the last round's own results are already written. */
+export async function creditMatchWin(userIds: readonly string[]): Promise<void> {
+  if (userIds.length === 0) return;
+  await db()
+    .insert(userStats)
+    .values(userIds.map((userId) => ({ userId, matchesWon: 1 })))
+    .onConflictDoUpdate({ target: userStats.userId, set: { matchesWon: sql`${userStats.matchesWon} + 1` } });
+}
+
 const TRANSIENT_CODES = new Set([
   "25P03", // idle_in_transaction_session_timeout
   "25P04", // transaction_timeout

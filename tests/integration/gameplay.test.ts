@@ -459,6 +459,11 @@ describe("gameplay integrity", { skip: hasDatabase() ? false : skipMessage() }, 
     const { matchOver, matchWinnerIds } = await over;
     assert.deepEqual({ matchOver, matchWinnerIds }, { matchOver: true, matchWinnerIds: [rest[0]!.engineId] });
     await eventually(() => !hasActiveGame(room.roomId), "the room's live game to go");
+    const won = await eventually(async () => {
+      const rows = await server.query<{ user_id: string }>("SELECT user_id FROM user_stats WHERE user_id = ANY($1) AND matches_won = 1", [clients.map((c) => c.user.id)]);
+      return rows.length > 0 ? rows : null;
+    });
+    assert.deepEqual(won.map((r) => r.user_id), [stays!.user.id], "the win is counted once, for the winner alone");
   });
 
   // ── Test 8 ──────────────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
 import { logger } from "../shared/logger.ts";
-import { commitRoundResults, unlockedBy, type UnlockedAchievements } from "./roundResults.ts";
+import { commitRoundResults, creditMatchWin, unlockedBy, type UnlockedAchievements } from "./roundResults.ts";
 import { sweepRetention } from "./retention.ts";
 import { activeGames, audienceOf, isShuttingDown, seatedVoters } from "./gameRoom.ts";
 import { matchStillPlayed } from "./matchLedger.ts";
@@ -145,6 +145,10 @@ export function tableWriters(store: TableStore): TableWriters {
       });
     },
     applyPendingResults: (roomId, game) => queueBarrier(roomId, () => applyPending(store, roomId, game)),
+    creditMatchWin: (roomId, userIds) =>
+      queueBarrier(roomId, () =>
+        creditMatchWin(userIds).catch((err: unknown) => logger.error({ err, roomId, userIds }, "Failed to count a match won"))
+      ),
     discardGame: (roomId) =>
       queueBarrier(roomId, () =>
         writeAsOwner(roomId, (epoch) => store.games.remove(roomId, epoch)).catch((err: unknown) =>

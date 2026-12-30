@@ -87,18 +87,11 @@ describe(
             Number(history.placement) >= 1,
             `${user.username} must have a round_history row for the round`
           );
-
-          // The ladder is one transaction for the whole table by design, so
-          // the seat that cannot be rated has to be dropped before it opens.
-          const rating = await eventually(async () => {
-            const res = await server.query(
-              "SELECT rounds FROM user_ratings WHERE user_id = $1",
-              [user.id]
-            );
-            return res[0] ?? null;
-          }, `the rating row for ${user.username}`, 10_000);
-          assert.equal(Number(rating.rounds), 1, `${user.username} must move on the ladder`);
         }
+
+        // Written with the history rows above, so this read is no race.
+        const rated = await server.query("SELECT 1 FROM user_ratings WHERE user_id = ANY($1)", [[alice.user.id, bob.user.id]]);
+        assert.equal(rated.length, 0, "those who stayed trade nothing over cards still held, and there is no leaver to gain from");
 
         const ghost = await server.query(
           `SELECT 1 FROM user_stats WHERE user_id = $1

@@ -25,6 +25,7 @@ test("an abandoned round unlocks nothing, whatever it would otherwise have earne
   const winning = { ...base, matchWon: true, playedBomb: true, playedJoker: true };
   assert.ok(evaluateAchievements(winning).length > 0);
   assert.deepEqual(evaluateAchievements({ ...winning, abandoned: true }), []);
+  assert.deepEqual(evaluateAchievements({ ...winning, cutShort: true }), [], "nor does a round somebody else's leaving ended");
 });
 
 test("a drawn teams match earns no match-win achievement for either pair", () => {

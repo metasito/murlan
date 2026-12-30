@@ -9,6 +9,7 @@ import { closeMatch, applyRoundFold, foldRatings, rollForward } from "./matchLed
 import { clearEndMatchVotes, restartAway } from "./seatLedger.ts";
 import { replaySeatsOf } from "./replayShape.ts";
 import { firstTargetFor } from "../../lib/game/gameEngine.ts";
+import { walkoutTerms } from "../../lib/game/rating.ts";
 import { activeGames } from "./gameRoom.ts";
 import { isTransientDbError, type CommittedRatings, type UnlockedAchievements } from "./roundResults.ts";
 import type { RoundOverPayload } from "../../shared/protocol.ts";
@@ -33,6 +34,8 @@ export interface RoundOverWriters {
   persistFinalState: (roomId: string, game: OnlineGameState) => Promise<unknown>;
   /** Commits `game.pendingResults` oldest first, after every write queued before it. Never rejects. */
   applyPendingResults: (roomId: string, game: OnlineGameState) => Promise<AppliedResults>;
+  /** Counts a match won by a walkout between two rounds. Never rejects. */
+  creditMatchWin: (roomId: string, userIds: string[]) => Promise<unknown>;
 }
 
 /** `held: false`: this process no longer owns the table, and committed nothing more. */
@@ -127,7 +130,9 @@ export function handleRoundOver(rt: TableRuntime, roomId: string, game: OnlineGa
     round: finishedAt,
     finishedAt,
     gameMode: game.gameState.gameMode,
-    ladder: game.ladder,
+    ladder: walkout
+      ? walkoutTerms(game.ladder, result.gameResults.filter((r) => !r.abandoned).map((r) => r.userId))
+      : game.ladder,
     results: result.gameResults,
     outcome,
     seats: replaySeatsOf(state.players, game.playerMap, game.vacatedSeats),
@@ -318,6 +323,7 @@ export function endMatchBetweenRounds(rt: TableRuntime, roomId: string, game: On
   closeMatch(game, { endedByVote: false });
   // A row still owing its results outlives the table, and must not be resumed as a match in play.
   if (landing) void track(rt.writers.persistFinalState(roomId, game));
+  if (last.recorded) void track(rt.writers.creditMatchWin(roomId, winners.flatMap((seat) => game.playerMap[seat] ?? [])));
   rt.out.room(roomId).emit("game:round_over", {
     ...last,
     matchOver: true,

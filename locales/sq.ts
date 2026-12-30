@@ -974,6 +974,7 @@ export const sq: Record<keyof typeof en, string> = {
   "playerMenu.blockConfirmBody": "{{username}} do të hiqet nga shokët e tu. Asnjëri nga ju nuk do ta gjejë tjetrin në kërkim dhe nuk do të mund ta shtojë te shokët apo ta ftojë në lojë, dhe loja online nuk do t'ju ulë në të njëjtën tavolinë. Mund ta zhbllokosh nga ekrani Shokët.",
   "playerMenu.blockConfirmA11yLabel": "Konfirmo: blloko {{username}}",
   "playerMenu.blockedTitle": "Lojtari u bllokua",
+  "playerMenu.nowFriendsBody": "Ti dhe {{username}} tani jeni miq.",
   "playerMenu.blockedBody": "Nuk do të marrësh më asgjë nga {{username}}.",
   "playerMenu.reportTitle": "Raporto {{username}}",
   "playerMenu.reportReasonLabel": "Çfarë nuk shkon?",

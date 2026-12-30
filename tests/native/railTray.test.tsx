@@ -243,7 +243,7 @@ describe('the people the settings sheet offers', () => {
   const ALICE = { seatIndex: 0, userId: 'alice', username: 'Alice' };
   const CARL_SAT = { seatIndex: 1, userId: 'carl', username: 'Carl' };
   const DORA = { seatIndex: 2, userId: 'dora', username: 'Dora' };
-  const say = (key: 'playerMenu.openA11yLabel' | 'playerMenu.reportTitle' | 'playerMenu.reportSendA11yLabel', username: string) => locale[key].replace('{{username}}', username);
+  const say = (key: 'playerMenu.openA11yLabel' | 'friends.acceptRequestA11yLabel' | 'playerMenu.reportTitle' | 'playerMenu.reportSendA11yLabel', username: string) => locale[key].replace('{{username}}', username);
   const offered = () => screen.queryAllByTestId('sheet-person', hidden).map((key) => key.props.accessibilityLabel);
   const dealt = async (vacated: number | null) => {
     const state = wire(four, 0);
@@ -299,6 +299,20 @@ describe('the people the settings sheet offers', () => {
 
     await dealt(1);
     expect(seats()).toHaveLength(1);
+  });
+
+  it('accept from their seat whoever already asked', async () => {
+    route('GET', '/api/friends', () => ({ body: [] }));
+    route('GET', '/api/friends/requests', () => ({ body: [{ id: 'r1', userId: 'carl', username: 'Carl', createdAt: new Date(0).toISOString() }] }));
+    route('POST', '/api/friends/accept/r1', () => ({ body: { ok: true } }));
+    await seated();
+    await pressMenuKnob();
+    const seat = screen.queryAllByTestId(/^seat-key-/, hidden).find((key) => key.props.accessibilityLabel === say('playerMenu.openA11yLabel', 'Carl'))!;
+    await fireEvent.press(seat);
+    await fireEvent.press(await screen.findByLabelText(say('friends.acceptRequestA11yLabel', 'Carl'), hidden));
+    await waitFor(() => expect(screen.getByText(locale['notifications.friendAcceptedTitle'], hidden)).toBeTruthy());
+    expect(httpRequests().some((r) => r.path === '/api/friends/accept/r1')).toBe(true);
+    expect(httpRequests().some((r) => r.path === '/api/friends/add')).toBe(false);
   });
 
   it('are reported by their account from a dialog that takes the place of the sheet, and the match goes on', async () => {

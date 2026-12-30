@@ -14,7 +14,7 @@ import { useNotification, useOverTable, type NotificationData } from "@/context/
 import { serverErrorMessage } from "@/lib/apiError";
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import { useTranslation } from "@/lib/i18n";
-import { markBlocked, markStale, queryKey, stale, useApi } from "@/lib/queries";
+import { markBlocked, markStale, queryKey, stale, useApi, type Answer } from "@/lib/queries";
 import { api } from "@/lib/query-client";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import { Colors, Font, FontSize, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
@@ -94,14 +94,24 @@ export function PlayerSheet({
 
   const { busy: adding, submit: add } = useGuardedSubmit(async () => {
     forget();
+    const theirs = qc.getQueryData<Answer<"friends/requests">>(queryKey("friends/requests"))?.find((r) => r.username === username);
     try {
-      await api("POST friends/add", { body: { username } });
+      if (theirs) await api("POST friends/accept/:id", { params: { id: theirs.id } });
+      else await api("POST friends/add", { body: { username } });
     } catch (e: unknown) {
       refuse(e);
       return;
     }
     close();
-    markStale(qc, [queryKey("friends/sent")]);
+    markStale(qc, stale.friendAccepted);
+    if (theirs) {
+      say({
+        type: "done",
+        title: t("notifications.friendAcceptedTitle"),
+        message: t("playerMenu.nowFriendsBody", { username }),
+      });
+      return;
+    }
     say({
       type: "done",
       title: t("friends.requestSentTitle"),
@@ -320,16 +330,18 @@ export function PlayerSheet({
   );
 }
 
-/** Nothing for who is a friend already. Its own component, so that only an open menu reads the list. */
+/** Nothing for who is a friend already, and a yes for who has asked. Its own component, so that only an open menu reads the list. */
 function AddFriend({ username, loading, onPress }: { username: string; loading: boolean; onPress: () => void }) {
   const { t } = useTranslation();
   const { data } = useApi(queryKey("friends"));
+  const { data: requests } = useApi(queryKey("friends/requests"));
   if (data?.some((friend) => friend.username === username)) return null;
+  const asked = requests?.some((r) => r.username === username);
   return (
     <MenuButton
       size="sm"
-      label={t("friends.sectionAddFriend")}
-      accessibilityLabel={t("friends.sendRequestA11yLabel", { username })}
+      label={t(asked ? "friends.accept" : "friends.sectionAddFriend")}
+      accessibilityLabel={t(asked ? "friends.acceptRequestA11yLabel" : "friends.sendRequestA11yLabel", { username })}
       loading={loading}
       onPress={onPress}
     />

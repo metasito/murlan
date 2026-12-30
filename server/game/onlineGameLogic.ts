@@ -428,6 +428,7 @@ export function resolveRoundEnd(input: ResolveRoundEndInput): ResolveRoundEndRes
       matchWon: !isDraw && matchWinners.includes(key),
       opponentsFinished: Math.max(realFinisherCount - (emptiedOwnHand ? 1 : 0), 0),
       abandoned: abandonedBy !== undefined,
+      ...(walkout && !emptiedOwnHand && { cutShort: true }),
     };
   });
 

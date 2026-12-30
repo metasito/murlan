@@ -146,6 +146,7 @@ describe("vacateSeat writes the row on every exit the table survives (#1008)", (
       writers: {
         updateRoomStatus: record("updateRoomStatus"),
         persistFinalState: record("persistFinalState"),
+        creditMatchWin: record("creditMatchWin"),
         applyPendingResults: async () => {
           reached.push("applyPendingResults");
           return { applied: [], held: true };

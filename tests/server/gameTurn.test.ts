@@ -578,6 +578,7 @@ describe("vacateSeat", () => {
       assert.deepEqual([over.recorded, over.scores.map((s) => s.points)], [true, [3, 3, 3, 3]]);
       assert.equal(game.matchOver, true);
       assert.equal(writes("persistFinalState").length, 1);
+      assert.deepEqual(writes("creditMatchWin").map((w) => w.args), [[ROOM, ["ben"]]]);
     });
 
     test("in teams, the side with the most points, whose leaver is not named", async () => {

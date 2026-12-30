@@ -198,6 +198,8 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
             return rows.length === 2 ? new Map(rows.map((r) => [r.user_id, r.rating])) : null;
           });
           assert.ok(ratings.get(quitter.user.id)! < START_RATING && ratings.get(survivor.user.id)! > START_RATING);
+          const medals = await server.query("SELECT 1 FROM user_achievements WHERE user_id = ANY($1)", [[quitter.user.id, survivor.user.id]]);
+          assert.deepEqual(medals, [], "a round nobody played out earns no medal");
         } finally {
           for (const c of [quitter, survivor]) c.socket.close();
         }
