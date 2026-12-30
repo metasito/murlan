@@ -22,20 +22,23 @@
       "environment": "preview",
       "channel": "preview",
       "env": {
-        "EAS_USE_CACHE": "1"
+        "EAS_USE_CACHE": "1",
+        "EXPO_PUBLIC_DOMAIN": "game.murlanroyale.com"
       }
     },
     "production": {
       "extends": "base",
       "environment": "production",
       "channel": "production",
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_DOMAIN": "game.murlanroyale.com"
+      }
     }
   },
   "submit": {
     "production": {
       "ios": {
-        "appleId": "your-apple-id@example.com",
         "ascAppId": "REPLACE_WITH_APP_STORE_CONNECT_APP_ID"
       },
       "android": {

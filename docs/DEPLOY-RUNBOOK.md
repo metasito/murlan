@@ -560,9 +560,10 @@ reading. `version` stays local and moves when the product does.
 ## Native builds
 
 - `EXPO_PUBLIC_DOMAIN` — a native build has no page origin to fall back on, so
-  `lib/query-client.ts` throws without it. Set it on expo.dev as an EAS environment variable
-  for the environment each store profile builds with, once the host exists (#1107). A bare
-  host gets `https://`.
+  `lib/query-client.ts` throws without it. `eas.json` sets it for both store profiles, and a build
+  reads it there. `eas update` does not: it takes only the EAS environment's variables, so set the same
+  value on expo.dev (`preview` and `production`) before the first update, or that update has no server.
+  A bare host gets `https://`.
 - `EXPO_PUBLIC_DIAGNOSTICS` and any `EXPO_PUBLIC_E2E_*` never reach a store build:
   diagnostics adds cleartext traffic and a microphone prompt to the native project
   (`modules/murlan-diagnostics/app.plugin.js`), and the e2e flags inline test-only behaviour.

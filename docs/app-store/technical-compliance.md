@@ -15,8 +15,8 @@ Each point with its proof, read on 2026-12-29 at `2d4ae6647` and on a Release si
 | Icon 1024 x 1024, no alpha | OK | `assets/images/icon.png` |
 | Minimum iOS 16.4 | OK | the built `Info.plist`; Apple asks for 13 or later |
 | Built with Xcode 26 or later and its SDK | Check on EAS | Local build: Xcode 27.2, SDK 27.2. `eas.json` names no image, so read the version in the first build's log |
-| `EXPO_PUBLIC_DOMAIN` in the EAS production environment | **To fix** | `lib/query-client.ts:11`. Without it the app has no server (#1107) |
-| `ascAppId` | **To fix** | `eas.json:37` (#27) |
+| `EXPO_PUBLIC_DOMAIN` in store builds | OK | `eas.json` sets it for both store profiles, held by `tests/tooling/appVersions.test.ts` |
+| `ascAppId` | **To fix** | `eas.json:39` (#27) |
 
 ## Privacy
 
