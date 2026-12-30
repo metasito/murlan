@@ -1,0 +1,245 @@
+/**
+ * The pre-push check. A clean tree's verdict is keyed on HEAD's sha, so an unchanged commit
+ * replays instead of re-running; a tree with anything uncommitted always runs and records nothing.
+ *
+ * Usage: npm run agent:check          run, or replay a cached verdict
+ *        npm run agent:check -- --force   ignore the cache
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { changedFiles, git as gitAt } from "../../scripts/lib/cli.mjs";
+import { checkLockDrift, parseWorktreeList } from "./worktrees.mjs";
+import { STEPS, LOCAL, DELEGATED, cmd, BANNER } from "./check-steps.mjs";
+import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
+import { spawnBin } from "../../scripts/lib/proc.mjs";
+import preflightMemory from "../ci/preflightMemory.mjs";
+import { failingTestIds } from "../ci/ciVerdict.ts";
+import { reapWorktree } from "./reap.mjs";
+
+/**
+ * A subject with nothing in it is a refusal rather than a pass: a check looking at no diff has
+ * nothing its green could be a statement about.
+ */
+export function checkSubject({ toplevel, baseSha, changed }) {
+  if (!toplevel) return { refuse: "no tree to judge — this is not inside a git worktree" };
+  if (!baseSha) return { refuse: "no base to judge against — origin/main does not resolve" };
+  if (!changed.trim()) {
+    return {
+      refuse: `nothing to judge in ${toplevel} — no commits against origin/main, nothing tracked changed`,
+    };
+  }
+  return { root: toplevel, base: baseSha.slice(0, 7) };
+}
+
+/** Untracked files are excluded: a scratch file is not a change any verdict could be about. */
+export const SUBJECT_CHANGES = Object.freeze({ base: "origin/main", range: "...", worktree: true, untracked: false });
+
+/** Takes `cwd` rather than the process's own, so two worktrees can be tested as judged apart. */
+export function readSubject(cwd) {
+  const read = (fn) => {
+    try {
+      return fn(gitAt(cwd));
+    } catch {
+      return null;
+    }
+  };
+  return checkSubject({
+    toplevel: read((at) => at.text(["rev-parse", "--show-toplevel"])),
+    baseSha: read((at) => at.text(["rev-parse", "--verify", "origin/main"])),
+    changed: read((at) => changedFiles(at, SUBJECT_CHANGES).join("\n")) ?? "",
+  });
+}
+
+/** On Windows the kill reaches the shell, not the tree, so a stray child can outlive it. */
+const STEP_TIMEOUT_MS = 20 * 60_000;
+const SHOWN_LINES = 40;
+const HEAD_LINES = 10;
+
+/** @param {{failed: string[], head: string, clean: boolean, deferred?: string[]}} run */
+export const cacheEntry = ({ failed, head, clean, deferred = [] }) => ({
+  pass: failed.length === 0,
+  at: new Date().toISOString(),
+  failed,
+  head,
+  clean,
+  deferred,
+});
+
+const passed = (entry) => entry?.pass === true && typeof entry.head === "string";
+
+/** A pass that deferred a suite for memory is run again next time rather than replayed as whole. */
+export const replays = (entry) => passed(entry) && !entry.deferred?.length;
+
+export function clip(output) {
+  const lines = output.split("\n");
+  if (lines.length <= SHOWN_LINES) return `${output}\n`;
+  const head = lines.slice(0, HEAD_LINES);
+  const tail = lines.slice(HEAD_LINES - SHOWN_LINES);
+  return [...head, `… ${lines.length - SHOWN_LINES} lines omitted …`, ...tail, ""].join("\n");
+}
+
+/**
+ * The parent's environment minus npm's log level. `npm run -s` exports it as silent, and a step's
+ * npm inherits that and prints nothing — so a failed step would be reported with no reason.
+ */
+export const stepEnv = (env = process.env) =>
+  Object.fromEntries(Object.entries(env).filter(([k]) => k.toLowerCase() !== "npm_config_loglevel"));
+
+export async function runStep(step, spawn = spawnBin, write = (s) => void process.stdout.write(s)) {
+  write(`▸ ${step.name} …\n`);
+  const run = await spawn("npm", step.args, { env: stepEnv(), timeoutMs: STEP_TIMEOUT_MS });
+  const { timedOut } = run;
+  const title = `${BANNER}${step.name} ===`;
+  if (!timedOut && run.status === 0) return { failed: null, text: `${title} ok\n` };
+  const output = `${run.stdout ?? ""}${run.stderr ?? ""}`;
+  const failing = failingTestIds(output);
+  // Named whole: the clip below can cut the one line that says what to run again.
+  const shown = clip(output.replace(/\n$/, "")) + (failing.length ? `\nFailing, to run again alone (rule 3):\n${failing.map((id) => `  ${id}\n`).join("")}` : "");
+  const signalled = run.signal ? `${step.name} was ended by ${run.signal}\n` : "";
+  if (!timedOut) return { failed: step.name, text: `\n${title} FAILED\n${shown}${signalled}` };
+  return {
+    failed: `${step.name} (timed out)`,
+    text: `\n${title} FAILED\n${shown}${step.name} timed out after ${STEP_TIMEOUT_MS / 60_000} minutes\n`,
+  };
+}
+
+/** The light steps at once; whole suites after them, one at a time, since they compete for memory. */
+export async function runAll(local, run = runStep, roomFor = async () => true) {
+  const runs = await Promise.all(local.filter((s) => !s.after).map((step) => run(step)));
+  for (const step of local.filter((s) => s.after)) {
+    // Without the memory it goes back to CI, where it always ran, and the verdict says so; failing
+    // here would hold the build gate on the machine, not the code.
+    if (await roomFor(step)) runs.push(await run(step));
+    else runs.push({ failed: null, deferred: step, text: `${BANNER}${step.name} === deferred: not enough memory\n` });
+  }
+  return runs;
+}
+
+/**
+ * HEAD alone would call an edited tree unchanged, which is the one case that must never replay a
+ * stale pass — so only a clean tree has a key at all.
+ */
+export async function judge({ head, clean, force, cache, run }) {
+  const key = clean ? head : null;
+  if (key && !force && replays(cache[key])) return { replayed: cache[key] };
+  const runs = await run();
+  const entry = cacheEntry({
+    failed: runs.flatMap((r) => (r.failed ? [r.failed] : [])),
+    head,
+    clean,
+    deferred: runs.flatMap((r) => (r.deferred ? [r.deferred.name] : [])),
+  });
+  return { runs, entry, cache: key ? { ...cache, [key]: entry } : null };
+}
+
+let subject;
+let deferred = [];
+
+// Names the tree it read and every suite it left out: a verdict that does not say cannot be told
+// from a vacuous one.
+const verdict = (outcome) =>
+  [
+    outcome,
+    `  judged:    ${subject.root} against origin/main@${subject.base}`,
+    `  ran here:  ${ran().map((s) => s.name).join(", ")}`,
+    `  NOT run:   ${skipped().length} suite(s) — a green line here stands for none of them`,
+    ...skipped().map((s) => `  ci.yml ${s.job}:  ${cmd(s)}`),
+  ].join("\n");
+
+function ran() {
+  return LOCAL.filter((s) => !deferred.includes(s));
+}
+function skipped() {
+  return [...DELEGATED, ...deferred];
+}
+
+function git(...args) {
+  return gitAt()(args);
+}
+
+/** Where agent:check keeps its verdicts for the checkout `cwd` is in. */
+export function cachePath(cwd = process.cwd()) {
+  return path.join(gitAt(cwd)(["rev-parse", "--absolute-git-dir"]).trim(), "agent-check-cache.json");
+}
+
+function readCache() {
+  try {
+    return JSON.parse(fs.readFileSync(cachePath(), "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+async function main() {
+  // Refused, not dropped: a mistyped flag that fell away would print the same LOCAL PASS.
+  const unknown = process.argv.slice(2).filter((a) => a !== "--force");
+  if (unknown.length) {
+    console.error(`agent:check: unknown flag ${unknown.join(" ")}; the only one is --force`);
+    process.exit(1);
+  }
+  subject = readSubject(process.cwd());
+  if (subject.refuse) {
+    console.error(`agent:check: ${subject.refuse}`);
+    process.exit(1);
+  }
+  // HEAD, the cache and the steps must all read the judged tree, not the invoker's cwd.
+  process.chdir(subject.root);
+
+  // The cache key is HEAD only, so it cannot see a peer's `npm install` drifting node_modules.
+  const sharedRoot = parseWorktreeList(git("worktree", "list", "--porcelain"))[0]?.path ?? null;
+  if (!sharedRoot) {
+    console.error("agent:check: could not find the primary worktree");
+    process.exit(1);
+  }
+  const drift = checkLockDrift(sharedRoot);
+  if (drift.length) {
+    console.error(`\nagent:check  node_modules in ${sharedRoot} has drifted from package-lock.json:\n`);
+    for (const d of drift) console.error(`  ${d.name}: installed ${d.installed}, locked ${d.locked}`);
+    console.error(
+      `\nRun \`npm ci\` in ${sharedRoot} before trusting this result — node_modules is shared live ` +
+        `across every worktree: check no peer session is mid-run before reinstalling.`
+    );
+    process.exit(1);
+  }
+
+  const head = git("rev-parse", "HEAD").trim();
+  const clean = git("status", "--porcelain").trim() === "";
+  const reapOwn = () => reapWorktree(subject.root, { say: (line) => console.log(`agent:check  ${line}`) });
+  // Again before each preflight: a step's own child can outlive its shell (STEP_TIMEOUT_MS).
+  const roomFor = () => {
+    reapOwn();
+    return preflightMemory().then(() => true, () => false);
+  };
+  const out = await judge({
+    head,
+    clean,
+    force: process.argv.includes("--force"),
+    cache: readCache(),
+    run: () => {
+      reapOwn();
+      return runAll(LOCAL, runStep, roomFor);
+    },
+  });
+
+  if (out.replayed) {
+    console.log(verdict(`agent:check  CACHED LOCAL PASS for ${head.slice(0, 7)} (${out.replayed.at})`));
+    console.log("Nothing changed since that run. Use --force to run the suites anyway.");
+    process.exit(0);
+  }
+
+  for (const run of out.runs) process.stdout.write(run.text);
+  deferred = out.runs.flatMap((run) => (run.deferred ? [run.deferred] : []));
+  // A failure is recorded too, and never replayed (`replays`): a red verdict replayed would tell an
+  // agent its fix did not work.
+  if (out.cache) fs.writeFileSync(cachePath(), JSON.stringify(out.cache, null, 2));
+
+  const { failed } = out.entry;
+  if (failed.length) {
+    console.error(verdict(`\nagent:check  FAIL — ${failed.join(", ")}`));
+    process.exit(1);
+  }
+  const what = clean ? head.slice(0, 7) : "uncommitted tree, not recorded";
+  console.log(verdict(`\nagent:check  LOCAL PASS  (${what}) — ${ran().length} of ${STEPS.length} suites`));
+}
+
+if (isInvokedDirectly(process.argv[1], import.meta.url)) main();

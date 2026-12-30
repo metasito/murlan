@@ -468,82 +468,6 @@ jobs:
           path: ${{ runner.temp }}/jest-cache
           key: ${{ steps.jest-cache.outputs.cache-primary-key }}
 
-  # The ticket loop's own suite. It needs no Postgres, no browser and no native
-  # project: it drives `git` and a stubbed `gh` against scratch checkouts, which
-  # is why it is 40 seconds rather than the game's several minutes. `git config`
-  # because several of its tests commit into a repository they create, and the
-  # runner has no identity of its own.
-  harness:
-    name: Loop harness
-    needs: scope
-    if: fromJSON(needs.scope.outputs.jobs)['harness']
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/install
-      - name: Identify the runner to git
-        run: |
-          git config --global user.email "ci@example.com"
-          git config --global user.name "CI"
-      # Typechecked and linted here as well as in the game's jobs, because on a
-      # loop-only change those do not run: `scope` sets app=false for a diff
-      # confined to tools/loop/, and an untypechecked supervisor is exactly the
-      # thing this split would otherwise have made cheaper to break.
-      - run: npm run typecheck
-      - run: npx eslint tools/loop
-      # deleteBranchOnMerge.test.ts reads the repository's settings through gh, and skips without it.
-      - run: npm run loop:test
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MURLAN_TEST_RESULTS: ${{ runner.temp }}/test-results
-      - name: Upload test-results-harness-0-${{ github.run_attempt }}
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/upload
-        with:
-          name: test-results-harness-0-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/test-results/
-          if-no-files-found: error
-          retention-days: 7
-
-  # Linux skips the loop tests that only win32 can run, so this is the one place they are heard from.
-  harness-windows:
-    name: Loop harness on Windows
-    needs: scope
-    if: fromJSON(needs.scope.outputs.jobs)['harness-windows']
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          package-manager-cache: false
-          node-version-file: .node-version
-      - name: Identify the runner to git
-        run: |
-          git config --global user.email "ci@example.com"
-          git config --global user.name "CI"
-          git --version
-      # A test skipped on Linux and here too is heard nowhere, which CI gate's verdict turns red.
-      - name: The Win32-only loop tests
-        shell: bash
-        env:
-          MURLAN_TEST_RESULTS: ${{ runner.temp }}/test-results
-        run: |
-          files=$(grep -lE 'skip: .*(win32|onWindows)' tools/loop/tests/*.test.ts)
-          [ -n "$files" ] || { echo "::error::No loop test skips off win32 — the selection pattern is stale."; exit 1; }
-          node tools/ci/nodeTest.mjs --test --test-timeout=120000 --test-force-exit --test-reporter=./tools/ci/results-failures-reporter.mjs --test-reporter-destination=stdout --test-reporter=./tools/ci/results-node-reporter.mjs --test-reporter-destination=stderr $files
-      - name: Upload test-results-harness-windows-0-${{ github.run_attempt }}
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/upload
-        with:
-          name: test-results-harness-windows-0-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/test-results/
-          if-no-files-found: error
-          retention-days: 7
-
   lint:
     name: Lint
     needs: scope
@@ -949,7 +873,7 @@ jobs:
   # runs whatever its needs concluded, and it needs every other job (tests/tooling/ciGate.test.ts).
   ci-gate:
     name: CI gate
-    needs: [scope, secrets, verify, native, harness, harness-windows, lint, browser, browser-report, build]
+    needs: [scope, secrets, verify, native, lint, browser, browser-report, build]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

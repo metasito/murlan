@@ -60,7 +60,6 @@ meant to stay, and each row says when to open it.
 | [`device-runs.md`](agents/device-runs.md) | You need a simulator, an emulator, the diagnostics bench or the release checklist. |
 | [`issue-tracker.md`](agents/issue-tracker.md) | You're taking, claiming or releasing a ticket. |
 | [`writing-tickets.md`](agents/writing-tickets.md) | You're writing an issue or triaging a pull request. |
-| [`loop-harness.md`](agents/loop-harness.md) | You're changing `tools/loop/`. |
 
 ## Research
 

@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { changedFiles, git } from "../../tools/loop/cli.mjs";
-import { SUBJECT_CHANGES } from "../../tools/loop/agent-check.mjs";
-import { RELATED_CHANGES } from "../../tools/loop/related-tests.mjs";
+import { changedFiles, git } from "../../scripts/lib/cli.mjs";
+import { SUBJECT_CHANGES } from "../../tools/agent/agent-check.mjs";
+import { RELATED_CHANGES } from "../../tools/agent/related-tests.mjs";
 import { SCOPE_CHANGES, scopeAt } from "../../tools/ci/scope.mjs";
 
 /**
@@ -53,5 +53,5 @@ describe("each caller's change set", () => {
 });
 
 test("a base git cannot read runs every suite", () => {
-  assert.deepEqual(scopeAt("no-such-ref", git(dir)), { app: true, served: true, screens: true, harness: true, scans: true, native: true });
+  assert.deepEqual(scopeAt("no-such-ref", git(dir)), { app: true, served: true, screens: true, scans: true, native: true });
 });

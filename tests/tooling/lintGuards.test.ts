@@ -139,7 +139,7 @@ describe("the guard registry's floor", () => {
   const NATIVE = ["tests/native"];
   const sameGlobs = (a: string[], b: string[]) => JSON.stringify(a) === JSON.stringify(b);
   const INTENT: Record<string, string[]> = {
-    "no-focused-test": ["tests", "tools/loop/tests"],
+    "no-focused-test": ["tests"],
     "no-cwd-root": ["tests"],
     "old-safari-parses": CLIENT_ROOTS,
     "intents-through-send": CLIENT_ROOTS,

@@ -31,9 +31,6 @@ jest.config.js                                       @rotonmeta
 /tests/helpers/timeoutHeadroom.mjs                   @rotonmeta
 /tests/helpers/filesRunReporter.mjs                  @rotonmeta
 /tests/helpers/exitGuard.mjs                         @rotonmeta
-/tools/loop/tests/helpers/clearLoopEnv.mjs           @rotonmeta
-/tools/loop/session-env.mjs                          @rotonmeta
-/tools/loop/limits.mjs                               @rotonmeta
 /scripts/lib/entry.mjs                               @rotonmeta
 /scripts/lib/proc.mjs                                @rotonmeta
 /tests/native/harness/timeoutHeadroomEnvironment.mjs @rotonmeta

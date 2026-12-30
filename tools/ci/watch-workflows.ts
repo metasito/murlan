@@ -6,16 +6,16 @@
  *   GH_TOKEN=… node tools/ci/watch-workflows.ts    → exits 1 when a workflow could not be read
  *
  * One open issue per workflow, a comment on it for each later red run, closed by the first green one.
- * `ci.yml` is tools/loop/mainHealth.ts's, under its own label.
+ * `ci.yml` is tools/ci/mainHealth.ts's, under its own label.
  */
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
-import { gh as ghCli, REPO } from "../loop/cli.mjs";
-import { decideVerdict, jobRowsOf, markFromAnnotations, type Tracker } from "../loop/ciVerdict.ts";
-import { checkMain, type Gh } from "../loop/mainHealth.ts";
-import { ghTracker } from "../loop/tracker.mjs";
+import { gh as ghCli, REPO } from "../../scripts/lib/cli.mjs";
+import { decideVerdict, jobRowsOf, markFromAnnotations, type Tracker } from "./ciVerdict.ts";
+import { checkMain, type Gh } from "./mainHealth.ts";
+import { ghTracker } from "../agent/tracker.mjs";
 
 const WORKFLOWS = path.resolve(import.meta.dirname, "..", "..", ".github", "workflows");
 const MAIN_CI = "ci.yml";

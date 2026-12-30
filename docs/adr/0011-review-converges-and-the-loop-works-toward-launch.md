@@ -1,6 +1,6 @@
 # 0011. Review converges, and the loop works toward launch
 
-**Status:** Accepted; decision 2 amended 2026-11-11
+**Status:** Superseded by ADR-0037. Before that: Accepted; decision 2 amended 2026-11-11
 **Date:** 2026-10-11
 
 ## Context

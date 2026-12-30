@@ -1,6 +1,6 @@
 # 0004. The queue loop serialises its tickets and the supervisor owns the merge
 
-**Status:** Accepted
+**Status:** Superseded by ADR-0037
 **Date:** 2026-09-12
 
 ## Context

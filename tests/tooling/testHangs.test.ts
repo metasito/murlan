@@ -285,7 +285,7 @@ describe("a test file that never finishes fails npm test by name", () => {
     const known: Record<string, number> = { "GATE.timeoutMs": gate().timeoutMs, FORCED_EXIT_MS };
     const asked: number[] = [];
     const unresolved: string[] = [];
-    for (const [file, text] of sourcesUnder(repoRoot, ["tests", "tools/loop/tests"], /\.(test\.tsx?|mjs)$/)) {
+    for (const [file, text] of sourcesUnder(repoRoot, ["tests"], /\.(test\.tsx?|mjs)$/)) {
       for (const limit of timeoutsAsked(file, text)) {
         const bare = limit.expr.replace(/GATE\.timeoutMs|\bFORCED_EXIT_MS\b/g, (name) => String(known[name])).replaceAll("_", "");
         const value = limit.expr !== "" && /^[\d+*\s()-]+$/.test(bare) ? Number(Function(`return (${bare})`)()) : NaN;
@@ -785,12 +785,12 @@ describe("a test file that passed always exits", () => {
   test("each routed run's own flags reach every file's process and keep the JIT off background threads", async () => {
     const scripts: Record<string, string> = JSON.parse(readFileSync(path.join(repoRoot, "package.json"), "utf8")).scripts;
     const runs = [
-      ...["test", "loop:test"].map((name) => [`npm run ${name}`, scan("package.json", scripts[name]).routed] as const),
+      ...["test", "test:tooling"].map((name) => [`npm run ${name}`, scan("package.json", scripts[name]).routed] as const),
       ...[".github/workflows/ci.yml"].flatMap((f) =>
         scan(f, readFileSync(path.join(repoRoot, f), "utf8")).routed.map((r) => [`${f}: ${r}`, [r]] as const)
       ),
     ];
-    assert.ok(runs.length >= 3, `found ${runs.length} routed runs to probe`);
+    assert.ok(runs.length >= 2, `found ${runs.length} routed runs to probe`);
     const dir = mkdtempSync(path.join(tmpdir(), "jit-flags-"));
     try {
       const probe = path.join(dir, "flags.test.mjs");

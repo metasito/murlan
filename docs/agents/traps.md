@@ -59,11 +59,11 @@ one that doesn't needs a device capture (`docs/agents/device-runs.md`).
 - **A spec outside `tests/e2e/` is collected as zero tests, silently** — `testDir` only sees that
   directory, and the webServer still boots and Metro still rebuilds before Playwright reports "0
   tests" (#211). `playwright.config.ts` owns its own `webServer`, so starting one by
-  hand runs a second server beside it. A piped run exits with the pipe's code: `tools/loop/guard-bash.mjs`
+  hand runs a second server beside it. A piped run exits with the pipe's code: `tools/agent/guard-bash.mjs`
   refuses one.
-- **A local Playwright run stops two minutes under the session's Bash ceiling and still reports**
-  (`globalTimeout`); narrow with one spec or `-g` rather than raising it. Outside a loop session
-  (`LOOP_TURNS` unset) an explicit `E2E_GLOBAL_TIMEOUT_MS` above that ceiling is honoured.
+- **A local Playwright run stops at 23 minutes and still reports**
+  (`globalTimeout`); narrow with one spec or `-g` rather than raising it. `E2E_GLOBAL_TIMEOUT_MS` sets
+  another limit.
 - **`dev-stack up` starts Docker Desktop and waits for it** (`scripts/dev/dockerEngine.mjs` holds the budget) when the engine is down; never
   improvise a start. A `docker info` that times out is a starved engine, not a down one: it is
   waited for with a longer probe and never launched again.
@@ -72,9 +72,8 @@ one that doesn't needs a device capture (`docs/agents/device-runs.md`).
   the pre-press state** — see *The native harness is async*, below.
 - **A stale `node_modules` reads as a real defect.** It is shared live across every worktree
   (#938); an install can leave `react-native`/`react-native-worklets` looser than
-  `package-lock.json` pins, silently (phantom `TS2698`). The loop's housekeeping
-  (`tools/loop/workspace.mjs`) and `tools/loop/agent-check.mjs` both call `checkLockDrift`, and
-  both point at `npm ci`.
+  `package-lock.json` pins, silently (phantom `TS2698`). A cloud session's start and
+  `npm run agent:check` both call `checkLockDrift` (`tools/agent/worktrees.mjs`); the fix is `npm ci`.
 
 ## A scan needs a planted floor
 
@@ -174,22 +173,18 @@ the spec count, not the colour).
 
 `npm run agent:check` reaps first, and again before each memory preflight: any node process whose
 command line names its own worktree, whatever its age, except its own ancestors and a port's
-holder (`reapWorktree` in `tools/loop/reap.mjs`).
+holder (`reapWorktree` in `tools/agent/reap.mjs`).
 
 ## Remaining traps
 
 - **`git worktree remove --force` deletes straight through a `node_modules` junction into the
   shared install and exits 0, silently, on Git for Windows before 2.54.0.** From 2.54.0 it
   spares the install but leaves the junction standing in an unregistered directory, for the next
-  `rm -r` to follow. `tools/loop/guard-bash.mjs` blocks the raw `--force` and points at
-  `worktrees:remove` (rule 39); `tools/loop/tests/worktreeRemoveCommand.test.ts` plants the
-  defect and pins the version where it changed, on the Windows CI leg. `npm run worktrees:prune`
-  (`-- --dry-run` to only list) cleans up one left by a killed/crashed session the same way, and
-  the loop runs it before every ticket. It only ever removes a `.worktrees/agent-<n>` whose issue
-  is closed, or no longer `in-progress` with a pull request or a branch merged into
-  `origin/main` — never with `--force`, so uncommitted, locked, detached or unmerged work with no
-  pull request stays, and the row says why; one registered anywhere else, or named otherwise, is a person's, and
-  only `worktrees:remove` takes it.
+  `rm -r` to follow. `tools/agent/guard-bash.mjs` blocks the raw `--force` and points at
+  `worktrees:remove` (rule 39); `npm run worktrees:prune`
+  (`-- --dry-run` to only list) clears the finished ones the same way: a clean, unlocked worktree under
+  `.worktrees/` whose pull request is merged or closed, and a directory there that git has no registration for. It
+  says why it kept each of the others.
   Never hand-create the junction either — it is actively harmful: `node --test` fails every file
   with `Cannot find package 'typescript'` through one, while `tsc`/`eslint` keep working, which
   reads exactly like a broken branch.

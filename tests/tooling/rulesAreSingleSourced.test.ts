@@ -4,9 +4,6 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { SESSION_POLICY } from "../../tools/loop/limits.mjs";
-
-const { MODEL_BY_PHASE } = SESSION_POLICY;
 
 const RULES = "docs/agents/RULES.md";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -42,78 +39,6 @@ describe("every agent rule is written down exactly once", () => {
     assert.deepEqual(numbers, numbers.map((_, i) => i + 1));
   });
 
-  // CLAUDE.md is loaded every session; queue.md only when the loop runs. That asymmetry is
-  // exactly why the loop's procedure kept getting summarised into CLAUDE.md "so it is always
-  // there" — and a summary is a second copy that drifts, with the always-loaded one winning.
-  // CLAUDE.md may point at the protocol and name the paths an agent must not touch on its own.
-  // The steps belong to queue.md alone.
-  for (const [name, pattern] of [
-    ["how the review is recorded", /VERDICT: LAND/],
-    ["where an out-of-scope finding goes", /tracker\.mjs create/i],
-    ["how the run is recovered", /loop-status\.mjs/],
-    ["one ticket at a time", /one ticket at a time/i],
-    ["what to preserve when compacting", /failing test output/i],
-    ["the loop is one ticket per process", /one ticket per (claude )?process/i],
-    ["there is no ticket-count budget", /queue-loop\.mjs/i],
-  ] as [string, RegExp][]) {
-    test(`"${name}" is procedure, so it lives in the command file only`, () => {
-      assert.equal(
-        pattern.test(read("CLAUDE.md")),
-        false,
-        `CLAUDE.md restates "${name}". It belongs in .claude/commands/queue.md; CLAUDE.md ` +
-          `points at that file and stops there.`
-      );
-      assert.ok(
-        pattern.test(read(".claude/commands/queue.md")),
-        `neither file states "${name}" any more — it was deleted rather than moved`
-      );
-    });
-  }
-
-  test("every ticket is built at opus, whether the loop or a person starts it", () => {
-    for (const phase of ["A", "B", "C", "D"] as const) {
-      assert.equal(
-        MODEL_BY_PHASE[phase],
-        "opus",
-        `phase ${phase} is planned on ${MODEL_BY_PHASE[phase]}; rule 29 puts implementing at opus. ` +
-          "A cheaper builder pushes the tracing into phase D's reviewers."
-      );
-    }
-    const queue = read(".claude/commands/queue.md");
-    assert.equal(
-      queue.match(/^model:\s*(\S+)/m)?.[1],
-      MODEL_BY_PHASE.A,
-      "a by-hand /queue gets no --model flag, so the frontmatter is what builds its ticket"
-    );
-  });
-
-  /** Why phase A of this queue.md does not check loop-status.mjs before the picker, or null. */
-  const phaseAOrder = (queue: string): string | null => {
-    const a = queue.split(/^## A — Start$/m)[1]?.split(/^## /m)[0] ?? "";
-    const statusAt = a.indexOf("loop-status.mjs");
-    const pickerAt = a.indexOf("next-ticket.mjs $ARGUMENTS");
-    if (statusAt < 0 || pickerAt < 0) return "one of the two commands is missing from phase A";
-    return statusAt < pickerAt
-      ? null
-      : "loop-status.mjs must run before next-ticket.mjs's picker, or a live ticket can be bypassed for a fresh pick — see #911/#915";
-  };
-
-  test("phase A checks loop-status.mjs before the picker", () => {
-    assert.equal(phaseAOrder(read(".claude/commands/queue.md")), null);
-  });
-
-  test("the phase A check is not passed by a mention elsewhere in the doc", () => {
-    const queue = read(".claude/commands/queue.md");
-    const stepless = queue.replace(/^1\. \*\*Is a run live\?\*\*[\s\S]*?(?=^2\. )/m, "");
-    assert.notEqual(stepless, queue, "step 1 was not found to delete; the pattern has drifted");
-    assert.ok(stepless.includes("loop-status.mjs"), "the decoys are gone; this test proves nothing");
-    assert.notEqual(phaseAOrder(stepless), null);
-  });
-
-  test("phase D runs one reviewer whose report sorts Blocking from the rest", () => {
-    const queue = read(".claude/commands/queue.md");
-    assert.match(queue, /## Blocking.{0,40}## Nits.{0,40}## Pre-existing/s);
-  });
 
   // The floor for both tests below: a path that no longer resolves reads as an
   // empty file, which is clean under every assertion here. Without this, moving
@@ -182,30 +107,6 @@ describe("docs/engineering/ARCHITECTURE.md does not restate a CLAUDE.md invarian
         `"${name}" is stated in ${hits.length === 0 ? "none of them" : hits.join(" and ")}; ` +
           `it must live in exactly one — the CLAUDE.md file that owns the rule, never also in ` +
           `docs/engineering/ARCHITECTURE.md, which describes what talks to what.`
-      );
-    });
-  }
-});
-
-// CLAUDE.md is read every session; queue.md's procedure restates a CLAUDE.md line just as easily
-// as the reverse. Either direction drifts the same way rule restatement does, so both guidance
-// items below must show up in exactly one of the two files, not both.
-const CLAUDE_QUEUE_OVERLAP_PHRASES: [name: string, phrase: string][] = [
-  ["no file is off limits", "no file is off limits"],
-  ["send independent commands together", "send independent commands together"],
-];
-
-describe("CLAUDE.md and queue.md do not both state the same guidance", () => {
-  const files = ["CLAUDE.md", ".claude/commands/queue.md"];
-  for (const [name, phrase] of CLAUDE_QUEUE_OVERLAP_PHRASES) {
-    test(`"${name}" is stated in exactly one of ${files.join(", ")}`, () => {
-      const needle = normalizeForDupCheck(phrase);
-      const hits = files.filter((f) => normalizeForDupCheck(read(f)).includes(needle));
-      assert.equal(
-        hits.length,
-        1,
-        `"${name}" is stated in ${hits.length === 0 ? "neither file" : hits.join(" and ")}; it must ` +
-          `live in exactly one of them.`
       );
     });
   }

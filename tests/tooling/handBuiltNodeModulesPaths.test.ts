@@ -25,7 +25,7 @@ const SKIP_DIRS = new Set([
 ]);
 
 /**
- * tools/loop/tests/lockDrift.test.ts's `install()` helper builds a fake install under a
+ * tests/tooling/lockDrift.test.ts's `install()` helper builds a fake install under a
  * `mkdtempSync` root it created itself, to give `checkLockDrift` a real disk
  * fixture — it is not locating an existing package relative to a worktree,
  * so the flat-layout assumption this scan protects against never applies.
@@ -34,7 +34,7 @@ const SKIP_DIRS = new Set([
  * under a `mkdtempSync` root the same way, for what the assembly and a production install do when
  * a package is absent.
  *
- * tools/loop/workspace.mjs's `installedVersion` reads an arbitrary root's own
+ * tools/agent/worktrees.mjs's `installedVersion` reads an arbitrary root's own
  * node_modules from outside — the shared checkout, inspected for drift, not
  * this process's own dependency graph — so Node's resolver is the wrong
  * tool, not just an unproven one: `require.resolve` rejects a bare
@@ -51,8 +51,8 @@ const IGNORE_LIST = new Set([
   "tests/server/postinstall.test.ts",
   "tests/server/productionInstall.test.ts",
   "tools/audit/plantDefects.mjs",
-  "tools/loop/tests/lockDrift.test.ts",
-  "tools/loop/workspace.mjs",
+  "tests/tooling/lockDrift.test.ts",
+  "tools/agent/worktrees.mjs",
 ]);
 
 function sourceFiles(dir: string): string[] {

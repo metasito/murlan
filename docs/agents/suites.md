@@ -30,8 +30,7 @@ to CI is rules 1–3 in `docs/agents/RULES.md`.
   rebuilds the bundle first; `E2E_SKIP_BUILD=1` reuses the last one (rule 5). Two
   runs at once are safe, each takes its own port (#491). Reach a table without playing to one:
   `openSeededGame(page, baseURL, 4)` (`tests/e2e/helpers/offlineSeed.ts`).
-- **The loop harness** shares nothing with the game's suite but the repository —
-  `docs/agents/loop-harness.md`. **Android (Maestro)** and **iOS** are the two device jobs —
+- **Android (Maestro)** and **iOS** are the two device jobs —
   `docs/agents/device-runs.md`.
 
 ## Mutation
@@ -104,7 +103,7 @@ about 5 s to bisect one match over ~550 commits.
 ## A flake gets one retry, and is named
 
 Rule 53 is judged from what the runners report, not from what the source says. Each of `npm test`,
-`loop:test`, `test:native` and `test:e2e` carries a results reporter (`tools/ci/results-*.mjs`,
+`test:native` and `test:e2e` carries a results reporter (`tools/ci/results-*.mjs`,
 through `tools/ci/results-writer.mjs`) that writes one JSON-lines file per runner invocation into
 `$MURLAN_TEST_RESULTS`: a `run` record naming the runner and every name filter it ran under, one
 `test` record per test with its status and its retry attempt, and an `end` record with the
@@ -139,8 +138,7 @@ has none) is green, and named in a `Flaky test` warning on the run. The step fai
   under the suite's floor in `SUITES`, and a test file renamed out of its suite's listing;
 - a test job skipped although `scopeOf` (`tools/ci/scopeOf.mjs`) over the change runs its suite.
 
-A skip that is fine passes elsewhere: the win32-only loop tests skip in `harness` and pass in
-`harness-windows`. A skip nothing else runs — an integration suite without Postgres, a test that
+A skip is fine only when the same test passed elsewhere in the run. One nothing else runs — an integration suite without Postgres, a test that
 needs `gh` without a token — is red, which is what replaced verify's grep of the log. A test is
 keyed by its spec file, not by where `test()` was called, so a test a shared helper registers in
 two specs is two tests; and a node test file that registered no test is not counted as a pass for

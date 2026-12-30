@@ -17,7 +17,9 @@ const at = (file: string) => join(ROOT, file);
 
 const docs = execFileSync("git", ["ls-files", "*.md"], { cwd: ROOT, encoding: "utf8" })
   .trim().split("\n").filter((f) => !f.startsWith("node_modules/"))
-  .filter((f) => !isRecordedExclusion(f));
+  .filter((f) => !isRecordedExclusion(f))
+  // A superseded decision names what its successor removed.
+  .filter((f) => !(f.startsWith("docs/adr/") && /^\*\*Status:\*\* Superseded by/m.test(readFileSync(at(f), "utf8"))));
 const scripts = new Set(Object.keys(JSON.parse(readFileSync(at("package.json"), "utf8")).scripts));
 const RULES = "docs/agents/RULES.md";
 const ruleNumbers = new Set(
@@ -100,7 +102,9 @@ test("every docs/ path a comment in tracked source, or a workflow prompt, names 
   const broken: string[] = [];
   const sourceFiles = execFileSync("git", ["ls-files", "*.ts", "*.tsx", "*.mjs"], { cwd: ROOT, encoding: "utf8" })
     .trim().split("\n").filter(Boolean)
-    .filter((f) => !isRecordedExclusion(f));
+    .filter((f) => !isRecordedExclusion(f))
+  // A superseded decision names what its successor removed.
+  .filter((f) => !(f.startsWith("docs/adr/") && /^\*\*Status:\*\* Superseded by/m.test(readFileSync(at(f), "utf8"))));
   for (const file of sourceFiles) {
     const lines = classify(readFileSync(at(file), "utf8"), file);
     for (const line of lines) {
@@ -166,7 +170,9 @@ const resolves = (have: string[], title: string) => {
 test("every heading a doc, comment or prompt cites by title exists in the doc it cites", () => {
   const files = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" })
     .trim().split("\n").filter((f) => /\.(md|ts|tsx|mjs|js|cjs)$/.test(f) && existsSync(at(f)))
-    .filter((f) => !isRecordedExclusion(f));
+    .filter((f) => !isRecordedExclusion(f))
+  // A superseded decision names what its successor removed.
+  .filter((f) => !(f.startsWith("docs/adr/") && /^\*\*Status:\*\* Superseded by/m.test(readFileSync(at(f), "utf8"))));
   assert.ok(files.length > 100, `read ${files.length} files: the tracked set is not being listed`);
   const broken: string[] = [];
   const read = { quoted: 0, section: 0 };

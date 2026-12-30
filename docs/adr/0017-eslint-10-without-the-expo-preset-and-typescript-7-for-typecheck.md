@@ -63,7 +63,7 @@ The rules the preset enabled that have fired on this repo, from history: `import
    the TypeScript 6 API's reading of the config, and 7 has no stable API to read it with. One
    compiler then both reads the config and checks it.
 
-   `tools/loop/tests/incrementalTypecheck.test.ts` now runs its cached-build case against each
+   `tests/tooling/incrementalTypecheck.test.ts` now runs its cached-build case against each
    compiler.
 
 ## Consequences

@@ -6,7 +6,7 @@ import { EXIT_TICK_MS } from "./exitGuard.mjs";
 import { EXIT_MARKERS_ENV, exitMarkers, FILE_DEADLINE_MS } from "./fileDeadline.mjs";
 
 /** The suites' roots: a run that loads anything under one is answerable for everything under it. */
-const ROOTS = ["tools/loop/tests", "tests"];
+const ROOTS = ["tests"];
 
 /**
  * Past a file's own deadline, so a stuck file is named by that guard first. This one hears what

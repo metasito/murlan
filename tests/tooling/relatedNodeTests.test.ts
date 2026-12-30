@@ -2,7 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { NEAR_CAP, nodeTestsFor, SLOW } from "../../tools/loop/related-node-tests.mjs";
+import { NEAR_CAP, nodeTestsFor, SLOW } from "../../tools/agent/related-node-tests.mjs";
 import { trackedFiles } from "../helpers/trackedFiles.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");

@@ -1,6 +1,6 @@
 # Scripts
 
-What a person or a build runs. CI's own tools and the agent loop are in `tools/`. Most have an `npm run` name:
+What a person or a build runs. CI's own tools and the agents' are in `tools/`. Most have an `npm run` name:
 the table in the root `README.md`.
 
 | Path | For |
