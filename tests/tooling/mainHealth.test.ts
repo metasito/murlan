@@ -297,6 +297,12 @@ describe("what is asked of GitHub", () => {
   });
 });
 
+test("a pull request from a fork's own main is not main's run", () => {
+  const hub = fakeGh([{ ...RED, databaseId: RED.databaseId + 1, event: "pull_request" }, { ...GREEN, event: "push" }]);
+  assert.equal(checkMain({ repo: "metasito/murlan", gh: hub.gh }).state, "green");
+  assert.equal(hub.created().length, 0);
+});
+
 test("the body says what is missing rather than printing undefined", () => {
   const body = bodyFor({ state: "file", runId: 5, title: titleFor(5), why: "x" }, undefined);
   assert.equal(body.includes("undefined"), false);

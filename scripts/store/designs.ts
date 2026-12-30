@@ -158,6 +158,49 @@ export function onPad(design: Design): Design {
   return { ...design, stage: PAD_STAGE, light: moved(design.light), words, layers };
 }
 
+const PLAY_STAGE = { w: 2868, h: 1613 };
+const PLAY_MARGIN = 60;
+type PlayDevice = "phone" | "tablet";
+/** How tall the screen stands, and where the words do: over a phone's, beside a tablet's. */
+const ON_PLAY = {
+  phone: { h: 950, words: { left: { at: [90, 60], w: 1100, h: 545, turn: -2 }, right: { at: [1690, 35], w: 1100, h: 545, turn: 2 } }, foot: [1290, 440] },
+  tablet: { h: 1030, words: { left: { at: [80, 470], w: 1000, h: 800, turn: -4 }, right: { at: [1790, 430], w: 1000, h: 800, turn: 4 } }, foot: [590, 1430] },
+} as const;
+
+/**
+ * The same moment for Google Play, 16:9: the screen large, level and with no device round it, and the words on less
+ * than a fifth of the picture. `aspect` is the screen's width over its height.
+ */
+export function onPlay(design: Design, device: PlayDevice, aspect: number): Design {
+  const right = design.words === RIGHT;
+  const { h, words: places, foot } = ON_PLAY[device];
+  const words = right ? places.right : places.left;
+  const w = h * aspect;
+  const beside = right ? PLAY_MARGIN + w / 2 : PLAY_STAGE.w - PLAY_MARGIN - w / 2;
+  const middle = [device === "phone" ? PLAY_STAGE.w / 2 : beside, PLAY_STAGE.h - PLAY_MARGIN - h / 2] as const;
+  const phone = design.layers.find((layer) => layer.kind === "screen")!;
+  const headOf = (y: number, tall: number) => y - tall / 2;
+  const down = headOf(middle[1], h) - headOf(phone.at[1], (phone.w * SCREEN.h) / SCREEN.w);
+  // Over a phone's screen the art keeps its side, a little further from the words.
+  const across = device === "tablet" ? middle[0] - phone.at[0] : right ? 0 : 80;
+  const moved = ([x, y]: readonly [number, number]) => [x + across, y + down] as const;
+  const clear: Clear = [
+    [words.at[0], words.at[1], words.at[0] + words.w, words.at[1] + words.h],
+    [middle[0] - w / 2, middle[1] - h / 2, middle[0] + w / 2, middle[1] + h / 2],
+  ];
+  const layers = design.layers.flatMap((layer): Layer[] => {
+    if (layer.kind === "lift") return [];
+    if (layer.kind === "screen") return [{ ...layer, at: middle, w, turn: "", round: 0.045, bare: true }];
+    if (layer.kind === "art" && layer.file in AT_PAD_FOOT) return [{ ...layer, at: foot }];
+    if (layer.kind === "pieces" && layer.clear) {
+      const kept = layer.clear.map(([l, t, r, b]) => [...moved([l, t]), ...moved([r, b])] as const);
+      return [{ ...layer, at: moved(layer.at), clear: [...clear, ...kept] }];
+    }
+    return [{ ...layer, at: moved(layer.at) }];
+  });
+  return { ...design, stage: PLAY_STAGE, light: moved(design.light), words, layers };
+}
+
 const STORY = { w: 1080, h: 1920 };
 const SQUARE = { w: 1080, h: 1080 };
 type Shape = "story" | "square";
@@ -309,6 +352,23 @@ export const SHARE: Design = {
     { kind: "sparks", at: [860, 330], from: 230, to: 480, count: 40, seed: 9, clear: [[-200, -200, 640, 830]] },
     ...fanned(TENS, [865, 235], 290, 112, 14),
     { kind: "art", file: render("bomb"), at: [865, 455], h: 300, turn: "rotate(-8deg)" },
+  ],
+};
+
+/** Google Play's feature graphic, with the words of "2-bots": the edges can be cut off, so only suits and rays reach them. */
+export const FEATURE: Design = {
+  stage: { w: 1024, h: 500 },
+  ground: RED,
+  light: [680, 255],
+  words: { at: [105, 65], w: 375, h: 370, turn: -4 },
+  layers: [
+    { kind: "rays", at: [690, 255], r: 900, colour: "#FFC24A", seed: 7 },
+    { kind: "glow", at: [690, 255], r: 460, colour: FIRE },
+    { kind: "pieces", at: [690, 255], from: 300, to: 800, count: 44, size: [22, 60], seed: 3, blur: 1, clear: [[90, 30, 540, 470]] },
+    { kind: "boom", at: [730, 255], r: 225, seed: 5 },
+    { kind: "sparks", at: [700, 255], from: 190, to: 400, count: 36, seed: 9, clear: [[90, 30, 540, 470]] },
+    ...fanned(TENS, [735, 185], 225, 86, 14),
+    { kind: "art", file: render("bomb"), at: [735, 355], h: 225, turn: "rotate(-8deg)" },
   ],
 };
 

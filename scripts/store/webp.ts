@@ -3,10 +3,10 @@ import type { Page } from "@playwright/test";
 type Format = "png" | "jpeg" | "webp";
 
 /** A picture as WebP, `w` pixels wide or its own width if that is less. */
-export const webpOf = (tab: Page, picture: Buffer, type: Format, w: number) => drawnAs(tab, picture, type, w, "webp");
+export const webpOf = (tab: Page, picture: Buffer, type: Format, w: number) => redrawn(tab, picture, type, w, "webp");
 
 /** A square PNG as a .ico of `sizes`. Each is drawn again on a canvas, which gives it the alpha channel Firefox wants of a PNG in one. */
-export const icoOf = async (tab: Page, picture: Buffer, sizes: readonly number[]) => ico(await Promise.all(sizes.map((w) => drawnAs(tab, picture, "png", w, "png"))));
+export const icoOf = async (tab: Page, picture: Buffer, sizes: readonly number[]) => ico(await Promise.all(sizes.map((w) => redrawn(tab, picture, "png", w, "png"))));
 
 /** The .ico that holds these PNGs: a header, an entry of 16 bytes for each, then the files as they are. */
 export function ico(pngs: readonly Buffer[]): Buffer {
@@ -27,7 +27,8 @@ export function ico(pngs: readonly Buffer[]): Buffer {
   return Buffer.concat([head, ...pngs]);
 }
 
-async function drawnAs(tab: Page, picture: Buffer, type: Format, w: number, as: "webp" | "png"): Promise<Buffer> {
+/** A picture redrawn `w` pixels wide, or its own width if that is less. A PNG comes out with an alpha channel. */
+export async function redrawn(tab: Page, picture: Buffer, type: "png" | "jpeg" | "webp", w: number, as: "webp" | "png"): Promise<Buffer> {
   const made = await tab.evaluate(async ([src, most, format]) => {
     const img = new Image();
     img.src = src;

@@ -35,6 +35,7 @@ const WORDS: Record<Locale, { support: string; languages: string; hosted: string
       "support/": "Help with Murlan Royale: accounts, a forgotten password, deleting your account, a copy of your data, reporting a player and how to write to us.",
       "privacy/": "What Murlan Royale and its server collect, why, how long it is kept and how to have it deleted.",
       "terms/": "The rules for using Murlan Royale: your account, fair play, what we may do, who may play and how to stop.",
+      "delete-account/": "How to delete your Murlan Royale account, in the app or by email, and what is deleted and when.",
     },
     support: "Support",
     languages: "Language",
@@ -47,6 +48,7 @@ const WORDS: Record<Locale, { support: string; languages: string; hosted: string
       "support/": "Aiuto per Murlan Royale: account, password dimenticata, eliminazione dell'account, copia dei tuoi dati, segnalazione di un giocatore e come scriverci.",
       "privacy/": "Quali dati raccolgono Murlan Royale e il suo server, perché, per quanto tempo restano e come farli eliminare.",
       "terms/": "Le regole per usare Murlan Royale: il tuo account, il gioco corretto, che cosa possiamo fare, chi può giocare e come smettere.",
+      "delete-account/": "Come eliminare il tuo account Murlan Royale, dall'app o per email, e che cosa viene eliminato e quando.",
     },
     support: "Assistenza",
     languages: "Lingua",
@@ -59,6 +61,7 @@ const WORDS: Record<Locale, { support: string; languages: string; hosted: string
       "support/": "Ndihmë për Murlan Royale: llogaria, fjalëkalimi i harruar, fshirja e llogarisë, kopja e të dhënave, raportimi i një lojtari dhe si të na shkruash.",
       "privacy/": "Cilat të dhëna mbledhin Murlan Royale dhe serveri i tij, pse, sa kohë ruhen dhe si t'i fshish.",
       "terms/": "Rregullat për të përdorur Murlan Royale: llogaria jote, loja e ndershme, çfarë mund të bëjmë ne, kush mund të luajë dhe si të largohesh.",
+      "delete-account/": "Si ta fshish llogarinë tënde në Murlan Royale, në aplikacion ose me email, dhe çfarë fshihet e kur.",
     },
     support: "Ndihmë",
     languages: "Gjuha",
@@ -107,14 +110,15 @@ footer a { color: ${Menu.words}; }
 @media (max-width: 360px) { header { gap: 14px; font-size: 0.88rem; } header > nav { gap: 0 9px; } }
 ${HOME_CSS}`;
 
-type Page = "" | "support/" | "privacy/" | "terms/";
-const PAGES: readonly Page[] = ["", "support/", "privacy/", "terms/"];
+const INNER = ["support/", "privacy/", "terms/", "delete-account/"] as const;
+type Page = "" | (typeof INNER)[number];
+const PAGES: readonly Page[] = ["", ...INNER];
 
 const read = (...at: string[]) => readFileSync(path.join(...at), "utf8").trim();
 /** Where the site is published, for what must name it in full: https://ogp.me takes no relative address. */
 const BASE = read(KIT, "metadata/en-US/marketing_url.txt");
 const titleOf = (page: Page, lang: Locale) =>
-  page === "support/" ? WORDS[lang].support : page === "" ? BRAND : translate(lang, page === "privacy/" ? "legal.privacyPolicy" : "legal.terms");
+  page === "support/" ? WORDS[lang].support : page === "" ? BRAND : translate(lang, page === "privacy/" ? "legal.privacyPolicy" : page === "terms/" ? "legal.terms" : "settings.deleteAccount");
 
 const NOT_FOUND = "404.html";
 
@@ -153,7 +157,7 @@ function siteShell({ lang, page, title, body, up, alone, about: said }: { lang: 
   const w = WORDS[lang];
   const about = said ?? (page === "" ? read(KIT, LANGS[lang].texts, "promotional_text.txt") : w.about[page]);
   const address = `${BASE}${alone ?? `${at}${page}`}`;
-  const short: Record<Exclude<Page, "">, string> = { "support/": w.support, "privacy/": translate(lang, "legal.privacyShort"), "terms/": translate(lang, "legal.termsShort") };
+  const short: Record<Exclude<Page, "">, string> = { "support/": w.support, "privacy/": translate(lang, "legal.privacyShort"), "terms/": translate(lang, "legal.termsShort"), "delete-account/": translate(lang, "settings.deleteAccount") };
   const linkTo = (to: Exclude<Page, "">) => `<a href="${link(to)}"${here(to === page)}>${escapeHtml(short[to])}</a>`;
   return `<!doctype html>
 <html lang="${lang}">
@@ -194,7 +198,7 @@ ${body}
 </main>
 <footer>
 <nav aria-label="${BRAND}">
-${(["support/", "privacy/", "terms/"] as const).map(linkTo).join("\n")}
+${INNER.map(linkTo).join("\n")}
 </nav>
 <p>${w.who} <a href="mailto:${EMAIL}">${EMAIL}</a></p>
 <p>${w.hosted} (<a href="${HOSTED_POLICY}">GitHub</a>).</p>
@@ -205,20 +209,20 @@ ${(["support/", "privacy/", "terms/"] as const).map(linkTo).join("\n")}
 }
 
 /** A link to a document's file, as the repository reads it, becomes the server's path to it. */
-const served = (markdown: string) => markdown.replace(/\]\((?:[./]*|(?:\.\.\/)+legal\/)(privacy|terms)\.md\)/gi, (_, to: string) => `](/${to.toLowerCase()})`);
+const served = (markdown: string) => markdown.replace(/\]\((?:[./]*|(?:\.\.\/)+legal\/)(privacy|terms|delete-account)\.md\)/gi, (_, to: string) => `](/${to.toLowerCase()})`);
 
 /** The legal documents name their siblings by the server's paths; here each is a folder beside this one. */
 const linked = (html: string, up: string, at: string) =>
   html
     .replace(/<code>\/(privacy|terms|licences)<\/code>/g, '<a href="/$1">/$1</a>')
-    .replace(/href="\/(privacy|terms|licences)"/g, (_, to: string) => `href="${up}${to === "licences" ? "" : at}${to}/"`);
+    .replace(/href="\/(privacy|terms|licences|delete-account)"/g, (_, to: string) => `href="${up}${to === "licences" ? "" : at}${to}/"`);
 
 const slab = (html: string) => `<div class="slab">\n${html}\n</div>`;
 
 function bodyOf(page: Exclude<Page, "">, lang: Locale, up: string): string {
   const { at } = LANGS[lang];
   const name = page.slice(0, -1);
-  if (name === "support") return slab(linked(markdownToHtml(served(read(ROOT, "website", lang, "support.md"))), up, at));
+  if (page === "support/" || page === "delete-account/") return slab(linked(markdownToHtml(served(read(ROOT, "website", lang, `${name}.md`))), up, at));
   const source = LEGAL_SOURCES[name as keyof typeof LEGAL_SOURCES];
   const markdown = lang === "en" ? read(ROOT, "legal", source) : read(ROOT, "website", lang, `${name}.md`).replace(/^<!--.*-->\s*/, "");
   const note = WORDS[lang].translated && `<p>${WORDS[lang].translated} <a href="${up}${page}" lang="en" hreflang="en">English</a></p>\n`;

@@ -28,8 +28,8 @@ export type Layer =
   | { kind: "boom"; at: At; r: number; seed: number }
   | { kind: "sparks"; at: At; from: number; to: number; count: number; seed: number; clear?: Clear }
   | { kind: "pieces"; at: At; from: number; to: number; count: number; size: readonly [number, number]; seed: number; blur: number; clear?: Clear }
-  /** `round`: its corners, as a share of its height. */
-  | { kind: "screen"; at: At; w: number; turn: string; round?: number }
+  /** `round`: its corners, as a share of its height. `bare`: with no phone drawn round it. */
+  | { kind: "screen"; at: At; w: number; turn: string; round?: number; bare?: true }
   /** A piece of the screen lifted out of it: left, top, width and height as shares of the screen, so any size of it works. */
   | { kind: "lift"; from: readonly [number, number, number, number]; at: At; w: number; turn?: string; round: number; ringed?: true }
   | { kind: "art"; file: string; at: At; h: number; turn?: string; look?: Look; lit?: true }
@@ -147,7 +147,7 @@ export function drawn(layer: Layer, art: (file: string) => string, screen: (Size
     case "screen": {
       const h = (layer.w * screen!.h) / screen!.w;
       const round = h * (layer.round ?? 0.1);
-      return `<b class="device" style="${centred(layer.at, layer.w, h, layer.turn)}border-radius:${round}px"><img src="${screen!.src}" alt="" style="border-radius:${round}px"></b>`;
+      return `<b class="device${layer.bare ? " bare" : ""}" style="${centred(layer.at, layer.w, h, layer.turn)}border-radius:${round}px"><img src="${screen!.src}" alt="" style="border-radius:${round}px"></b>`;
     }
     case "lift": {
       const [x, y, w, h] = layer.from;
@@ -190,6 +190,7 @@ export async function framed(browser: Browser, root: string, design: Design, wor
       ${SUITS.map((suit) => `.${suit} { background-image: url(${art(`assets/images/room/suit_${suit}.webp`)}); mask-image: url(${art(`assets/images/room/suit_${suit}.webp`)}); }`).join("\n")}
       ${screen ? `.lift { background-image: url(${screen.src}); }` : ""}
       .device { padding: 0; box-shadow: 0 0 0 5px #05060A, 0 0 0 17px #15171F, 0 0 0 21px #7D8294, 0 0 0 24px #2A2D38, 0 70px 110px 10px rgba(0,0,12,.6); }
+      .bare { box-shadow: 0 0 0 8px ${withAlpha(Colors.white, 0.9)}, 0 40px 80px 10px rgba(0,0,12,.6); }
       .device img, .card img { display: block; width: 100%; height: 100%; }
       .lift { box-shadow: 0 34px 60px rgba(0,0,12,.6); }
       .ringed { box-shadow: 0 0 0 7px ${Colors.action}, 0 34px 60px rgba(0,0,12,.6); }

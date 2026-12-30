@@ -11,6 +11,7 @@ import { Opening } from "@/components/Opening";
 import { beginOpening } from "@/components/openingStage";
 import { isTableRoute } from "@/components/tableFrame";
 import { SCREENS, STILL_SCREENS, useLandscapeApp, zoomedScreen } from "@/lib/device/orientation";
+import { followAgeSignal } from "@/lib/device/ageSignal";
 import { installTurnedCoordinates } from "@/lib/device/turned";
 import { followInviteTaps } from "@/lib/device/inviteTaps";
 import { initLocale } from "@/lib/i18n";
@@ -60,6 +61,7 @@ export function RootLayoutNav() {
   // rather than read — a crash in a timer has no hook to call.
   useEffect(() => setCurrentScreen(pathname), [pathname]);
   useEffect(() => followInviteTaps(), []);
+  useEffect(() => followAgeSignal(), []);
 
   // Keyed on the route's track rather than the route itself: several screens
   // share one track (trackForRoute), and backgroundMusic is a no-op for the

@@ -1,4 +1,4 @@
-<!-- translates legal/TERMS.md at 9c695070bcfc -->
+<!-- translates legal/TERMS.md at 86bb6d5d3431 -->
 
 # Murlan — Condizioni d'uso
 
@@ -29,13 +29,13 @@ Quando giochi online, non:
 
 ## Tolleranza zero per contenuti inaccettabili e utenti molesti
 
-In Murlan non c'è posto per contenuti inaccettabili o comportamenti molesti: niente nomi utente o parole che incitano all'odio, sessuali, minacciosi o vessatori, e nessuna molestia verso altri giocatori. I nomi utente passano da un filtro quando vengono scelti. Se un altro giocatore ti dà fastidio, usa **Blocca** perché non possa trovarti, mandarti richieste di amicizia o finire al tavolo con te nel gioco rapido, e **Segnala** per farcelo sapere; entrambi sono sotto "…" accanto al giocatore nella schermata Amici. Il filtro dei nomi utente è automatico. Le segnalazioni le legge una persona, ed è una persona a decidere che cosa succede a un account che viola queste condizioni: può essere rinominato, sospeso o rimosso, subito quando serve a proteggere gli altri giocatori.
+In Murlan non c'è posto per contenuti inaccettabili o comportamenti molesti: niente nomi utente o parole che incitano all'odio, sessuali, minacciosi o vessatori, e nessuna molestia verso altri giocatori. I nomi utente passano da un filtro quando vengono scelti. Se un altro giocatore ti dà fastidio, usa **Blocca** perché non possa trovarti, mandarti richieste di amicizia o finire al tavolo con te nel gioco rapido, e **Segnala** per farcelo sapere; entrambi sono sotto "…" accanto al giocatore, nella schermata Amici e, durante una partita, nelle impostazioni del tavolo. Il filtro dei nomi utente è automatico. Le segnalazioni le legge una persona, ed è una persona a decidere che cosa succede a un account che viola queste condizioni: può essere rinominato, sospeso o rimosso, subito quando serve a proteggere gli altri giocatori.
 
 ## Che cosa possiamo fare
 
-Possiamo rinominare un account il cui nome utente viola queste condizioni, chiudere una partita online di cui si abusa e sospendere o eliminare un account che bara, abusa del servizio o molesta altri. Scegliamo la misura più lieve che risolve il problema. Quando interveniamo sul tuo account puoi sapere che cosa abbiamo fatto, il motivo e la regola su cui si basa, e far riesaminare la decisione: vedi "Smettere di usarlo".
+Possiamo rinominare un account il cui nome utente viola queste condizioni, chiudere una partita online di cui si abusa e sospendere o eliminare un account che bara, abusa del servizio o molesta altri. Se lo chiedi ti diciamo perché, e riesaminiamo la decisione: vedi "Smettere di usarlo".
 
-Possiamo cambiare il servizio per migliorarlo, per mantenerlo sicuro, per rispettare la legge o perché è cambiato qualcosa da cui dipende, e possiamo interromperlo. Questo non ti costa mai nulla. Per gli stessi motivi possiamo aggiornare queste condizioni. Se una modifica delle condizioni, o la fine del servizio online, ti riguarda in modo non trascurabile, lo comunichiamo nell'app o sul nostro sito almeno 30 giorni prima, a meno che la legge o un problema di sicurezza urgente non lascino il tempo. Se non sei d'accordo, puoi eliminare il tuo account in qualsiasi momento, prima o dopo la modifica. La data in alto dice quando le condizioni sono cambiate l'ultima volta.
+Possiamo cambiare o interrompere il servizio, o cambiare queste condizioni, per migliorare il gioco, mantenerlo sicuro o rispettare la legge. Se una modifica è importante per te, o se il gioco online sta per finire, lo comunichiamo nell'app o sul nostro sito almeno 30 giorni prima, a meno che la legge o un problema di sicurezza non lascino il tempo. Se non sei d'accordo, puoi eliminare il tuo account in qualsiasi momento. La data in alto dice quando le condizioni sono cambiate l'ultima volta.
 
 ## Nessuna garanzia
 
@@ -53,7 +53,7 @@ L'app e il servizio sono costruiti con software e font open source. I loro nomi 
 
 ## Chi può giocare
 
-Chiunque può giocare senza account: il gioco è adatto a tutte le età. Per creare un account devi avere almeno 13 anni, o di più dove la legge del tuo Paese lo richiede. Un minore di età inferiore può usare un account solo con il permesso di un genitore o tutore e sotto la sua supervisione.
+Chiunque può giocare senza account: il gioco è adatto a tutte le età. Per avere un account devi avere almeno 13 anni, o di più dove la legge del tuo Paese lo richiede. Un genitore o tutore può far giocare un bambino più piccolo con il proprio account: lo segue mentre gioca ed è responsabile dell'account.
 
 ## Proprietà e licenza d'uso
 

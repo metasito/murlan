@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { parse } from "yaml";
 import { fixableSevere, run } from "../../tools/ci/audit-gate.mjs";
 
 const vuln = (severity: string, fixAvailable: unknown) => ({ severity, fixAvailable });
@@ -44,7 +47,6 @@ test("a pull request fails only on a package its lockfile touches", async () => 
 
 test("audit.yml audits main daily and a pull request that changes the lockfile, scoped to its diff, and ci.yml never does", async () => {
   const { loadWorkflow } = await import("../helpers/workflow.ts");
-  const { readFileSync } = await import("node:fs");
   const audit = loadWorkflow("audit.yml");
   const on = audit.on as { pull_request: { paths: string[] }; schedule: { cron: string }[] };
   assert.deepEqual(on.pull_request, { paths: ["package-lock.json"] });
@@ -57,16 +59,18 @@ test("audit.yml audits main daily and a pull request that changes the lockfile, 
   assert.doesNotMatch(readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8"), /audit-gate/, "an advisory published today would stop a merge that did not cause it");
 });
 
-test("Dependabot updates main, groups patch/minor and leaves majors alone", async () => {
-  const { readFileSync } = await import("node:fs");
-  const config = readFileSync(new URL("../../.github/dependabot.yml", import.meta.url), "utf8")
-    .split("\n").filter((line) => !line.trimStart().startsWith("#")).join("\n");
-  const updates = config.split(/^\s+- package-ecosystem: /m).slice(1);
-  assert.deepEqual(updates.map((u) => u.split("\n")[0]), ["npm", "github-actions", "docker"]);
+test("Dependabot updates main, groups patch/minor, leaves majors alone, and never moves what the Expo SDK pins", () => {
+  const read = (file: string) => readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
+  type Update = { "package-ecosystem": string; "target-branch"?: string; groups: Record<string, { "update-types": string[] }>; ignore?: { "dependency-name": string; "update-types": string[] }[] };
+  const { updates } = parse(read(".github/dependabot.yml")) as { updates: Update[] };
+  assert.deepEqual(updates.map((u) => u["package-ecosystem"]), ["npm", "github-actions", "docker"]);
   for (const update of updates) {
-    assert.doesNotMatch(update, /target-branch/, "a branch that goes away stops every update, silently");
-    assert.match(update, /update-types: \[patch, minor\]/);
-    assert.doesNotMatch(update, /major/, "a major in the group arrives without its own reading");
+    assert.equal(update["target-branch"], undefined, "a branch that goes away stops every update, silently");
+    assert.deepEqual(Object.values(update.groups).map((g) => g["update-types"]), [["patch", "minor"]], "a major in the group arrives without its own reading");
   }
-  assert.doesNotMatch(config, /auto-merge|automerge/i);
+  const manifest = JSON.parse(read("package.json"));
+  const expo = createRequire(import.meta.url)("expo/bundledNativeModules.json");
+  const held = updates[0]!.ignore!.filter((i) => i["update-types"].length === 3).map((i) => new RegExp(`^${i["dependency-name"].replace("*", ".*")}$`));
+  const loose = Object.keys({ ...manifest.dependencies, ...manifest.devDependencies }).filter((name) => name in expo && !held.some((h) => h.test(name)));
+  assert.deepEqual(loose, [], "the Expo SDK sets these versions; add them to dependabot.yml's ignore list");
 });

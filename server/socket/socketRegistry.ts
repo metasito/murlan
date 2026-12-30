@@ -6,10 +6,12 @@
 // is the one setter that stays.
 import type { ServerToClientEvents } from "../../shared/protocol.ts";
 import type { TableRuntime } from "../game/tableRuntime.ts";
+import { userStore } from "../store/userStore.ts";
 import { createHash } from "node:crypto";
 import { logger } from "../shared/logger.ts";
 import { openedAfter, userRoom, userSocketMap } from "../game/gameRoom.ts";
 import { unseatSocket } from "./seating.ts";
+import type { GameSocket } from "./socketTypes.ts";
 import { realClock } from "../http/clock.ts";
 import { safeTimer } from "../game/gamePersistence.ts";
 import { announceRoomChanged, handleSeatRelease } from "./socketTable.ts";
@@ -134,17 +136,36 @@ function cutHere(rt: TableRuntime, { userId, at, only, except }: Revocation): vo
     const digest = sid === undefined ? undefined : sidDigest(sid);
     if (only !== undefined && digest !== only) continue;
     if (except !== undefined && digest === except) continue;
-    socket.emit("socket:error", payload("SESSION_REVOKED"));
+    cut(socket);
+  }
+}
+
+function cut(socket: Pick<GameSocket, "emit" | "disconnect">): void {
+  socket.emit("socket:error", payload("SESSION_REVOKED"));
+  socket.disconnect(true);
+}
+
+/**
+ * For a socket that has just joined its account's room. The handshake read the account before that,
+ * so a suspension or deletion committed in between found no socket here for `cutHere`. A read that
+ * fails ends the socket too, unexplained: the client reconnects through another handshake.
+ */
+export async function cutIfRevokedMeanwhile(socket: GameSocket, userId: string): Promise<void> {
+  try {
+    const user = await userStore.getUser(userId);
+    if (!user || user.suspendedAt) cut(socket);
+  } catch (err) {
+    logger.warn({ err, userId }, "Could not re-read the account of a new socket");
     socket.disconnect(true);
   }
 }
 
 /**
- * Throws an account off the server once its `users` row is gone, and gives up
- * every seat it held. `seatedRoomIds` comes from the delete itself: the socket
+ * Throws an account off the server once it is deleted or suspended, and gives up
+ * every seat it held. `seatedRoomIds` comes from that write itself: the socket
  * may be on another instance, where this process cannot read its room.
  *
- * Call only after the delete has committed — releasing the seat can end the
+ * Call only after the write has committed — releasing the seat can end the
  * round, and the round's writes must not race the transaction. Never throws.
  */
 export async function evictUser(userId: string, seatedRoomIds: readonly string[]): Promise<void> {
@@ -166,19 +187,9 @@ export async function evictUser(userId: string, seatedRoomIds: readonly string[]
 
   for (const roomId of roomIds) {
     try {
-      // Not handleSeatRelease when a game is live: deleting an account also
-      // deletes the rooms rows it hosted, and that path reads the room back and
-      // returns when it is gone — leaving the seat live in a round still being
-      // played. Routed, because the game may be held by another instance.
-      const vacated = await rt.route({ kind: "vacate", roomId, userId });
-      if (!vacated.ok) {
-        await handleSeatRelease(rt, roomId, userId, { socket, source: "leave" });
-      }
+      await handleSeatRelease(rt, roomId, userId, { socket, source: "leave" });
     } catch (err) {
-      logger.error(
-        { err, userId, roomId },
-        "Failed to release the seat of a deleted account"
-      );
+      logger.error({ err, userId, roomId }, "Failed to release the seat of an evicted account");
     }
   }
 

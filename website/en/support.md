@@ -14,7 +14,7 @@ On the sign-in screen choose "Forgot password?" and enter the email address of y
 
 ## How do I delete my account?
 
-In the app: Settings → "Delete account", then confirm. The account and its data are deleted at once and cannot be brought back. The [privacy policy](../../legal/PRIVACY.md) lists the little that stays, and for how long. If you cannot sign in, write to us from the email address of the account.
+In the app or in the web game: Settings → "Delete account", then confirm. You can also ask us by email. [Delete your account](delete-account.md) has every step, what is deleted, the little that stays, and for how long.
 
 ## How do I get a copy of my data?
 

@@ -56,6 +56,11 @@ test("a compile planted in a workflow is caught; the reads around one are not", 
   assert.deepEqual(strayCompiles([{ rel, text: `${text}      # xcodebuild build\n` }]), []);
 });
 
+test("the sideloaded builds leave unsigned: a free Apple ID cannot sign every entitlement app.json asks for", () => {
+  assert.match(step(loadAction("ios-app"), "compile").run ?? "", /^\s*CODE_SIGNING_ALLOWED=NO \\$/m);
+  for (const { rel, text } of ciFiles()) assert.doesNotMatch(uncommented(text), /\bcodesign\b|CODE_SIGN_ENTITLEMENTS/, rel);
+});
+
 test("the action compiles through ccache, one slice, no index, and restores every cache it has", () => {
   const action = loadAction("ios-app");
   const compile = step(action, "compile").run ?? "";

@@ -1,5 +1,5 @@
 {
-  "id": "f35b2c1e-0127-4cbe-a5f4-a7ea9f9f06e9",
+  "id": "9d705a6f-8b00-4f26-b183-356ed8326707",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -809,6 +809,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "mailed_at": {
+          "name": "mailed_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1899,6 +1905,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "suspended_at": {
+          "name": "suspended_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
         },
         "email": {
           "name": "email",

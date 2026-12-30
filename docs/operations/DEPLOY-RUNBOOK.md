@@ -387,8 +387,12 @@ Nothing in the app grants `/admin`; an account becomes an administrator by hand:
 psql "$DATABASE_URL" -c "UPDATE users SET is_admin = true WHERE username = '<username>';"
 ```
 
+Player reports are mailed to each administrator whose own address is verified, so verify it in the
+app. `/admin` lists each report with Suspend or Restore, and Reset name; its "Suspended
+accounts" panel restores one whose report is gone.
+
 `/privacy` and `/terms` serve `legal/PRIVACY.md` and `legal/TERMS.md`, read once at boot from the
-`docs/` folder beside `server_dist/` (`server/http/legalPages.ts`). A deploy ships `docs/` with
+`legal/` folder beside `server_dist/` (`server/http/legalPages.ts`). A deploy ships `legal/` with
 the bundle, or the server refuses to start.
 
 ## The service worker
@@ -431,11 +435,10 @@ holds a checkout: `/api/admin/version`'s `commit` is the build argument `COMMIT_
 
 ## Store listings
 
-- **Privacy-policy URL**: for Google Play, `https://$PUBLIC_HOST/privacy`; for App Store Connect, the public site's, in
-  `store/metadata/`.
+- **Privacy-policy URL**, both stores: the public site's, in `store/metadata/`.
   The terms of use are at `https://$PUBLIC_HOST/terms`.
-- **Account-deletion URL** (Google Play's Data safety form): `https://$PUBLIC_HOST`, the web build
-  of the app. A player signs in there and deletes the account from Settings → "Delete account".
+- **Account-deletion URL** (Google Play's Data safety form): `https://murlanroyale.com/delete-account/`,
+  from `website/*/delete-account.md`. It sends a player to the web build, or takes the request by email.
 - The questionnaire answers are `store/STORE-LISTING.md`; the App Store texts, pictures and steps are
   `store/README.md`. A change to `legal/PRIVACY.md` or `legal/TERMS.md` also goes to the public site it describes.
 
@@ -553,9 +556,10 @@ reading. `version` stays local and moves when the product does.
 ## Native builds
 
 - `EXPO_PUBLIC_DOMAIN` — a native build has no page origin to fall back on, so
-  `lib/query-client.ts` throws without it. Set it on expo.dev as an EAS environment variable
-  for the environment each store profile builds with: `game.murlanroyale.com`. A bare
-  host gets `https://`.
+  `lib/query-client.ts` throws without it. `eas.json` sets it for both store profiles, and a build
+  reads it there. `eas update` does not: it takes only the EAS environment's variables, so set the same
+  value on expo.dev (`preview` and `production`) before the first update, or that update has no server.
+  A bare host gets `https://`.
 - `EXPO_PUBLIC_DIAGNOSTICS` and any `EXPO_PUBLIC_E2E_*` never reach a store build:
   diagnostics adds cleartext traffic and a microphone prompt to the native project
   (`modules/murlan-diagnostics/app.plugin.js`), and the e2e flags inline test-only behaviour.

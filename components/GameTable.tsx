@@ -131,6 +131,7 @@ import { byTestId, restoreFocus } from "@/lib/focus";
 import { HandRow } from "@/components/table/handRow";
 import { RotateOverlay } from "@/components/table/rotateOverlay";
 import { MenuSheet } from "@/components/table/menuSheet";
+import type { SheetPeople } from "@/components/table/settingsSheet";
 import { clipOverflow } from "@/lib/platform";
 import { useShownTurn, useTableFeedback } from "@/components/useTableFeedback";
 import { useHandOrder } from "@/components/useHandOrder";
@@ -324,6 +325,8 @@ export interface GameTableProps {
   ownClock?: boolean;
   /** A row the settings sheet shows at this table only, given the sheet's scale. */
   sheetExtra?: (scale: number) => React.ReactNode;
+  /** The other people at the table, whom the settings sheet offers to report or block (online only). */
+  people?: SheetPeople;
   /** Transient strips under the top bar (the replay's transport). */
   banners?: React.ReactNode;
   /** What stands under the whole table, `h` high to the window's edge with the home bar's margin in it: the table is laid out over it, and beside `aside`, which has `side` of the window's right. */
@@ -403,6 +406,7 @@ export function GameTable({
   disconnectedSeats = NO_DISCONNECTS,
   railExtra,
   sheetExtra,
+  people,
   ownClock = false,
   banners,
   dock,
@@ -1498,6 +1502,7 @@ export function GameTable({
               {sheetExtra?.(keyScale(scale))}
             </>
           }
+          people={people && { ...people, onOpen: (player) => { closeSettings(); people.onOpen(player); } }}
           clock={ownClock}
           onClose={closeSettings}
           onExit={() => {

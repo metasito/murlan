@@ -3,7 +3,7 @@
 // the cover, and on iOS the cover hides its siblings from VoiceOver.
 
 import { useLayoutEffect, useState } from "react";
-import { StyleSheet, View, type ViewStyle } from "react-native";
+import { Platform, StyleSheet, View, type ViewStyle } from "react-native";
 import { RoomBackdrop } from "@/components/RoomBackdrop";
 import Animated, { FadeIn, ReduceMotion, useAnimatedStyle, withTiming, type CSSAnimationKeyframes } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -71,8 +71,8 @@ const FAN = HAND.map((card, i) => {
   return { card, spread, keyframes: outAndBack(cardPose(0), spread, [LANDED, LANDED + FAN_MS, GATHER, GATHER + FAN_MS]) };
 });
 
-function FannedCard({ card, spread, keyframes }: (typeof FAN)[number]) {
-  const motion = useAmbient({ keyframes, duration: PERIOD });
+function FannedCard({ card, spread, keyframes, moving }: (typeof FAN)[number] & { moving: boolean }) {
+  const motion = useAmbient(moving ? { keyframes, duration: PERIOD } : null);
   return (
     <Animated.View style={[styles.card, spread, motion]}>
       <CardView card={card} scale={CARD_SCALE} decorative />
@@ -80,17 +80,17 @@ function FannedCard({ card, spread, keyframes }: (typeof FAN)[number]) {
   );
 }
 
-/** The table in the player's hand, turning the way they are asked to turn it. */
-function TurningTable({ unit }: { unit: number }) {
+/** The table in the player's hand, turning the way they are asked to turn it; lying still for a window, which nobody turns. */
+function TurningTable({ turns, unit }: { turns: boolean; unit: number }) {
   const cloth = useCloth();
-  const turning = useAmbient({ keyframes: TURNING, duration: PERIOD });
+  const turning = useAmbient(turns ? { keyframes: TURNING, duration: PERIOD } : null);
   return (
     <View style={{ width: PHONE.w * unit, height: PHONE.w * unit, alignItems: "center", justifyContent: "center" }}>
       <View style={{ transform: [...evenly(unit)] }}>
         <Animated.View style={[styles.phone, LYING, turning]}>
           <MiniTable cloth={cloth} style={styles.felt}>
             {FAN.map((held) => (
-              <FannedCard key={held.card.id} {...held} />
+              <FannedCard key={held.card.id} {...held} moving={turns} />
             ))}
           </MiniTable>
         </Animated.View>
@@ -104,7 +104,9 @@ function RotatePrompt({ up }: { up: boolean }) {
   const { width, height } = useOrientedWindow();
   const reduceMotion = usePrefersReducedMotion();
   const k = Math.max(1, keyScale(tableScale({ width, height })));
-  const title = t("gameTable.rotateTitle");
+  // An iPad holds landscape, so its window is upright only where the player made it narrow (ADR-0034).
+  const narrowed = Platform.OS === "ios" && Platform.isPad;
+  const title = t(narrowed ? "gameTable.widenTitle" : "gameTable.rotateTitle");
   const unit = Math.min(DEVICE.most, width * DEVICE.share, height * DEVICE.tall) / PHONE.w;
 
   return (
@@ -116,7 +118,7 @@ function RotatePrompt({ up }: { up: boolean }) {
       <View style={{ flexGrow: OVER }} />
       <View style={{ alignItems: "center", gap: Spacing.lg * k, marginBottom: Spacing.xl * k }} {...a11yHidden()}>
         <Wordmark width={Math.min(LOGO.most, width * LOGO.share)} />
-        <TurningTable unit={unit} />
+        <TurningTable turns={!narrowed} unit={unit} />
       </View>
       {/* What is said takes none of the height from what stands over it: the logo and the device keep their place. */}
       <View style={styles.told}>

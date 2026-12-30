@@ -18,7 +18,8 @@ import { recentClientErrorGroups, topFrame, type ClientErrorGroup } from "./clie
 import { recentServerErrors, type ServerErrorGroup } from "./serverErrors.ts";
 import { usageByDay, type UsageRow } from "../shared/usage.ts";
 import { recentBugReports } from "./bugReports.ts";
-import { recentPlayerReports } from "../store/playerReports.ts";
+import { recentPlayerReports, type PlayerReportRow } from "../store/playerReports.ts";
+import { suspendedAccounts, type SuspendedAccount } from "../store/userStore.ts";
 import { symbolicate } from "./sourceMaps.ts";
 import { mailHealth, type MailHealth } from "./mail.ts";
 import { seasonKey } from "../../lib/game/rating.ts";
@@ -27,6 +28,8 @@ import { seasonKey } from "../../lib/game/rating.ts";
 export const WINDOW_DAYS = 30;
 /** The longest list any panel will render. */
 const ROW_LIMIT = 30;
+/** Longer: a suspension that falls off this list has no Restore left. */
+const SUSPENDED_LIMIT = 500;
 
 /**
  * The server clock as a timestamp, for the columns the server writes. Drizzle
@@ -57,7 +60,8 @@ export interface AdminSnapshot {
   crashesThisWeek: number;
   crashGroups: { message: string; count: number; lastSeen: string; location: string }[];
   bugReports: { at: string; who: string; description: string; where: string; build: string }[];
-  playerReports: { at: string; reporter: string; reported: string; reason: string; details: string }[];
+  playerReports: PlayerReportRow[];
+  suspended: SuspendedAccount[];
   mail: MailHealth;
   usage: UsageRow[];
   serverErrors: ServerErrorGroup[];
@@ -273,6 +277,7 @@ async function gatherSnapshot(provisionalRounds: number): Promise<AdminSnapshot>
     crashGroupRows,
     bugReportRows,
     playerReportRows,
+    suspended,
     usage,
     serverErrors,
   ] = await allLimited(adminQueryLimit(), [
@@ -292,6 +297,7 @@ async function gatherSnapshot(provisionalRounds: number): Promise<AdminSnapshot>
     () => recentClientErrorGroups(database, ROW_LIMIT),
     () => recentBugReports(database, ROW_LIMIT),
     () => recentPlayerReports(database, ROW_LIMIT),
+    () => suspendedAccounts(database, SUSPENDED_LIMIT),
     () => usageByDay(database, WINDOW_DAYS),
     () => recentServerErrors(database, ROW_LIMIT),
   ]);
@@ -326,12 +332,7 @@ async function gatherSnapshot(provisionalRounds: number): Promise<AdminSnapshot>
       where: r.screen ?? "",
       build: [r.appVersion, r.platform, r.locale].filter(Boolean).join(" · "),
     })),
-    playerReports: playerReportRows.map((r) => ({
-      at: r.createdAt.toISOString(),
-      reporter: r.reporter,
-      reported: r.reportedDeleted ? `${r.reportedUsername} (account deleted)` : r.reportedUsername,
-      reason: r.reason,
-      details: r.details ?? "",
-    })),
+    playerReports: playerReportRows,
+    suspended,
   };
 }

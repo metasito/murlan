@@ -1,4 +1,4 @@
-<!-- translates legal/TERMS.md at 9c695070bcfc -->
+<!-- translates legal/TERMS.md at 86bb6d5d3431 -->
 
 # Murlan — Kushtet e përdorimit
 
@@ -29,13 +29,13 @@ Kur luan online, mos:
 
 ## Zero tolerancë për përmbajtje të papranueshme dhe përdorues abuzivë
 
-Në Murlan nuk ka vend për përmbajtje të papranueshme ose sjellje abuzive: asnjë emër përdoruesi a fjalë me urrejtje, seksuale, kërcënuese ose ngacmuese, dhe asnjë ngacmim ndaj lojtarëve të tjerë. Emrat e përdoruesve kalojnë nëpër një filtër kur zgjidhen. Nëse një lojtar tjetër të shqetëson, përdor **Blloko** që të mos të gjejë, të mos të dërgojë kërkesa dhe të mos ulet me ty në lojën e shpejtë, dhe **Raporto** për të na treguar; të dyja janë te "…" pranë lojtarit në ekranin Shokët. Filtri i emrave është automatik. Raportimet i lexon një person, dhe një person vendos çfarë ndodh me një llogari që shkel këto kushte: mund të riemërtohet, të pezullohet ose të hiqet, menjëherë kur duhen mbrojtur lojtarët e tjerë.
+Në Murlan nuk ka vend për përmbajtje të papranueshme ose sjellje abuzive: asnjë emër përdoruesi a fjalë me urrejtje, seksuale, kërcënuese ose ngacmuese, dhe asnjë ngacmim ndaj lojtarëve të tjerë. Emrat e përdoruesve kalojnë nëpër një filtër kur zgjidhen. Nëse një lojtar tjetër të shqetëson, përdor **Blloko** që të mos të gjejë, të mos të dërgojë kërkesa dhe të mos ulet me ty në lojën e shpejtë, dhe **Raporto** për të na treguar; të dyja janë te "…" pranë lojtarit, në ekranin Shokët dhe, gjatë një ndeshjeje, te cilësimet e tavolinës. Filtri i emrave është automatik. Raportimet i lexon një person, dhe një person vendos çfarë ndodh me një llogari që shkel këto kushte: mund të riemërtohet, të pezullohet ose të hiqet, menjëherë kur duhen mbrojtur lojtarët e tjerë.
 
 ## Çfarë mund të bëjmë
 
-Mund ta riemërtojmë një llogari emri i së cilës shkel këto kushte, ta mbyllim një ndeshje online me të cilën abuzohet, dhe ta pezullojmë ose ta fshijmë një llogari që mashtron, abuzon me shërbimin ose ngacmon të tjerët. Zgjedhim masën më të butë që e zgjidh problemin. Kur veprojmë ndaj llogarisë tënde, mund të mësosh çfarë bëmë, arsyen dhe rregullin ku mbështetet, dhe të kërkosh që vendimi të shihet sërish: shih "Ndërprerja e përdorimit".
+Mund ta riemërtojmë një llogari emri i së cilës shkel këto kushte, ta mbyllim një ndeshje online me të cilën abuzohet, dhe ta pezullojmë ose ta fshijmë një llogari që mashtron, abuzon me shërbimin ose ngacmon të tjerët. Nëse pyet, të tregojmë pse dhe e shohim sërish vendimin: shih "Ndërprerja e përdorimit".
 
-Mund ta ndryshojmë shërbimin për ta përmirësuar, për ta mbajtur të sigurt, për të zbatuar ligjin ose sepse ka ndryshuar diçka nga e cila varet, dhe mund ta ndalojmë. Kjo nuk të kushton kurrë asgjë. Për të njëjtat arsye mund t'i përditësojmë këto kushte. Nëse një ndryshim i kushteve, ose fundi i shërbimit online, të prek më shumë se pak, e themi në aplikacion ose në faqen tonë të paktën 30 ditë përpara, përveç kur ligji ose një problem urgjent sigurie nuk lë kohë. Nëse nuk je dakord, mund ta fshish llogarinë në çdo kohë, para ose pas ndryshimit. Data në krye tregon kur ndryshuan kushtet për herë të fundit.
+Mund ta ndryshojmë ose ta ndalojmë shërbimin, ose t'i ndryshojmë këto kushte, për ta përmirësuar lojën, për ta mbajtur të sigurt ose për të zbatuar ligjin. Nëse një ndryshim ka rëndësi për ty, ose loja online do të mbarojë, e themi në aplikacion ose në faqen tonë të paktën 30 ditë përpara, përveç kur ligji ose një problem sigurie nuk lë kohë. Nëse nuk je dakord, mund ta fshish llogarinë në çdo kohë. Data në krye tregon kur ndryshuan kushtet për herë të fundit.
 
 ## Pa garanci
 
@@ -53,7 +53,7 @@ Aplikacioni dhe shërbimi janë ndërtuar me softuer dhe shkronja me burim të h
 
 ## Kush mund të luajë
 
-Kushdo mund të luajë pa llogari: loja është e përshtatshme për të gjitha moshat. Për të krijuar një llogari duhet të kesh të paktën 13 vjeç, ose më shumë aty ku e kërkon ligji i vendit tënd. Një fëmijë më i vogël mund të përdorë një llogari vetëm me lejen dhe nën mbikëqyrjen e një prindi ose kujdestari.
+Kushdo mund të luajë pa llogari: loja është e përshtatshme për të gjitha moshat. Për të pasur një llogari duhet të kesh të paktën 13 vjeç, ose më shumë aty ku e kërkon ligji i vendit tënd. Prindi ose kujdestari mund ta lërë një fëmijë më të vogël të luajë me llogarinë e vet: e mbikëqyr dhe mban përgjegjësi për llogarinë.
 
 ## Pronësia dhe leja për ta përdorur
 

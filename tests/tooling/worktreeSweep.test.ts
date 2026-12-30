@@ -41,22 +41,25 @@ const ghWith = (prs: Record<string, { state: string; merged_at?: string; head?: 
 
 describe("the sweep", () => {
   test("removes only a clean worktree whose pull request is finished, and keeps its branch", () => {
-    const r = repoWith(["merged", "closed", "open", "none", "unread", "dirty", "locked", "detached", "reused", "gone"]);
+    const r = repoWith(["merged", "closed", "open", "none", "unread", "dirty", "locked", "detached", "reused", "gone", "outer"]);
     fs.writeFileSync(path.join(r.at("dirty"), "new.txt"), "work");
     sh(r.repo, "worktree", "lock", r.at("locked"));
     sh(r.at("detached"), "checkout", "-q", "--detach");
     sh(r.at("reused"), "commit", "-q", "--allow-empty", "-m", "new work on an old name");
     fs.rmSync(r.at("gone"), { recursive: true });
+    sh(r.at("outer"), "worktree", "add", "-q", "-b", "inner", path.join(".worktrees", "inner"));
+    fs.writeFileSync(path.join(r.at("outer"), ".worktrees", "inner", "new.txt"), "work");
     const { merged, closed } = r;
-    const gh = ghWith({ merged, closed, open: { state: "open" }, unread: "down", dirty: merged, locked: merged, detached: merged, reused: merged });
+    const gh = ghWith({ merged, closed, open: { state: "open" }, unread: "down", dirty: merged, locked: merged, detached: merged, reused: merged, outer: merged });
 
     const planned = sweep({ dryRun: true, git: gitAt(r.repo), gh });
-    assert.equal(r.left().length, 9, "a dry run removes nothing");
+    assert.equal(r.left().length, 10, "a dry run removes nothing");
     assert.match(planned.join("\n"), /^merged: would remove/m);
+    assert.match(planned.join("\n"), /^outer: kept/m);
 
     const said = sweep({ git: gitAt(r.repo), gh }).join("\n");
-    assert.deepEqual(r.left(), ["detached", "dirty", "locked", "none", "open", "reused", "unread"], said);
-    assert.doesNotMatch(sh(r.repo, "worktree", "list"), /gone/);
+    assert.deepEqual(r.left(), ["detached", "dirty", "locked", "none", "open", "outer", "reused", "unread"], said);
+    assert.match(sh(r.repo, "worktree", "list"), /gone/, "git's record may hold the only name of a detached commit");
     assert.match(said, /^unread: kept, HTTP 502$/m);
     assert.match(sh(r.repo, "branch", "--list", "merged"), /merged/);
   });

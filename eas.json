@@ -5,7 +5,10 @@
   },
   "build": {
     "base": {
-      "node": "26.15.1"
+      "node": "26.15.1",
+      "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.2"
+      }
     },
     "development": {
       "extends": "base",
@@ -22,25 +25,34 @@
       "environment": "preview",
       "channel": "preview",
       "env": {
-        "EAS_USE_CACHE": "1"
+        "EAS_USE_CACHE": "1",
+        "EXPO_PUBLIC_DOMAIN": "game.murlanroyale.com"
       }
     },
     "production": {
       "extends": "base",
       "environment": "production",
       "channel": "production",
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_DOMAIN": "game.murlanroyale.com"
+      }
     }
   },
   "submit": {
     "production": {
       "ios": {
-        "appleId": "your-apple-id@example.com",
         "ascAppId": "REPLACE_WITH_APP_STORE_CONNECT_APP_ID"
       },
       "android": {
         "serviceAccountKeyPath": "./google-service-account.json",
         "track": "internal"
+      }
+    },
+    "closed": {
+      "extends": "production",
+      "android": {
+        "track": "alpha"
       }
     }
   }

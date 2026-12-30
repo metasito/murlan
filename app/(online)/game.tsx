@@ -21,7 +21,9 @@ import {
 } from "@/context/onlineGameHooks";
 import { useAuth } from "@/context/AuthContext";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
-import { SheetSwitch } from "@/components/table/settingsSheetSlot";
+import { PlayerSheet, SheetSwitch } from "@/components/table/settingsSheetSlot";
+import type { PlayerStep } from "@/components/PlayerMenu";
+import type { SheetPeople } from "@/components/table/settingsSheet";
 import { atTable, GameTable } from "@/components/gameTableSlot";
 import { returnFocusToMenu } from "@/components/table/useTableKeys";
 import { linkNote } from "@/components/table/connectionNote";
@@ -109,6 +111,9 @@ function OnlineGameScreen() {
 
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
 
+  const [person, setPerson] = useState<SheetPeople["players"][number] | null>(null);
+  const [personStep, setPersonStep] = useState<PlayerStep | null>(null);
+
   const blocked = useBlockedIds();
   const [phrasesHidden, setPhrasesHidden] = useState(false);
   const catchUp = useCatchUp(ownLink, gameState);
@@ -179,10 +184,15 @@ function OnlineGameScreen() {
     );
   }
 
+  // In the same place whichever is returned, so a report half written outlives the table, and before the table, whose own
+  // return of focus to the hand would otherwise be what the dialog goes back to.
+  const personSheet = person && <PlayerSheet key={person.id} player={person} step={personStep} onStep={setPersonStep} onDismiss={returnFocusToMenu} />;
+
   if (uncounted) {
     const gone = playerLeft?.seatIndex ?? null;
     return (
       <RoomModeProvider mode={mode}>
+        {personSheet}
         <MatchStopped
           seats={gameState.players.map(({ name, type }, seat) => ({ name, type, vacated: vacatedOf(gameState.players[seat]) }))}
           gone={gone}
@@ -199,6 +209,11 @@ function OnlineGameScreen() {
   const anyVacatedSeat = gameState.players.some(vacatedOf);
 
   const myUserId = user?.id ?? "";
+  // A bot's seat is in no roster, and one a bot has taken over keeps its person's entry.
+  const people = gameState.players.flatMap((player, seat) => {
+    const id = room?.players.find((account) => account.seatIndex === seat)?.userId;
+    return id && id !== myUserId && !vacatedOf(player) ? [{ id, username: player.name }] : [];
+  });
   const hasVotedToEndMatch = endMatchVoteState?.votes.includes(myUserId) ?? false;
 
   const viewerSeat = isSpectator ? 0 : mySeatIndex;
@@ -230,6 +245,7 @@ function OnlineGameScreen() {
 
   return (
     <RoomModeProvider mode={mode}>
+    {personSheet}
     <GameTable
       gameState={gameState}
       matchOver={matchOver}
@@ -282,6 +298,13 @@ function OnlineGameScreen() {
       }}
       railExtra={isSpectator ? undefined : (knob, tray) => <ReactionTrigger tray={tray} {...knob} />}
       sheetExtra={(scale) => <SheetSwitch icon="chatbubble-ellipses-outline" label={t("gameSettingsSheet.hidePhrases")} a11yHint={t("gameSettingsSheet.hidePhrasesA11yHint")} on={phrasesHidden} onChange={setPhrasesHidden} scale={scale} />}
+      people={{
+        players: people,
+        onOpen: (player) => {
+          setPerson(player);
+          setPersonStep("menu");
+        },
+      }}
       error={error}
       ownLink={ownLink}
       catchUp={catchUp}

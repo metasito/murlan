@@ -42,7 +42,8 @@ There is no place in Murlan for objectionable content or abusive behaviour: no h
 threatening or harassing usernames or words, and no harassment of other players. Usernames are
 checked against a filter when they are chosen. If another player bothers you, use **Block** to
 stop them finding you, sending you friend requests or being seated with you by quick match, and
-**Report** to tell us about them; both are under the "…" beside the player in the Friends screen.
+**Report** to tell us about them; both are under the "…" beside the player, in the Friends screen
+and, during a match, in the table's settings.
 The username filter is automatic. Reports are read by a person, and a person decides what happens to an
 account that breaks these terms: it may be renamed, suspended or removed, at once where other players
 need protecting.
@@ -51,15 +52,12 @@ need protecting.
 
 We may rename an account whose username breaks these terms, end an online game that is being
 abused, and suspend or delete an account that cheats, abuses the service or harasses others. We
-choose the mildest of these that solves the problem. When we act against your account you can learn
-what we did, the reason and the rule it rests on, and have it looked at again: see "Ending your use".
+tell you why if you ask, and look at it again: see "Ending your use".
 
-We may change the service to improve it, to keep it secure, to follow the law or because something it
-depends on has changed, and we may stop it. This never costs you anything. We may update these terms for
-the same reasons. If a change to the terms, or the end of the online service, affects you more than
-slightly, we say so in the app or on our website at least 30 days before, unless the law or an urgent
-security problem leaves no time. If you do not agree, you can delete your account at any time before
-or after the change. The date at the top says when the terms last changed.
+We may change or stop the service, or change these terms, to improve the game, keep it secure or follow
+the law. If a change matters to you, or online play is to end, we say so in the app or on our website at
+least 30 days before, unless the law or a security problem leaves no time. If you do not agree, you can
+delete your account at any time. The date at the top says when the terms last changed.
 
 ## No warranty
 
@@ -84,10 +82,9 @@ listed at `/licences` on the same host as this page.
 
 ## Who may play
 
-Anyone may play without an account: the game is suitable for all ages. You must be at least 13
-years old, or older where the law of your country asks for it, to create an
-account. A younger child may use an account only with a parent's or guardian's permission and under
-their supervision.
+Anyone may play without an account: the game is suitable for all ages. To have an account you must be at
+least 13, or older where the law of your country asks for it. A parent or guardian may let a younger
+child play on the parent's own account, supervises them and is responsible for the account.
 
 ## Ownership and your licence to use it
 

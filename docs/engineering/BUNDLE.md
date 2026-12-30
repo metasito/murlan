@@ -1,17 +1,17 @@
 # Bundle size report
 
-Generated: 2026-12-29
+Generated: 2026-12-30
 
 Regenerate with `node scripts/build/bundle-report.mjs > docs/engineering/BUNDLE.md` after adding/removing dependencies.
 
 ## Production dependencies (installed size in `node_modules/`)
 
-Total: **127.10 MB** across 50 declared dependencies.
+Total: **127.64 MB** across 52 declared dependencies.
 
 | Package | Installed size |
 |---|---|
-| react-native | 22.37 MB |
-| react-native-worklets | 17.12 MB |
+| react-native | 20.66 MB |
+| react-native-worklets | 17.37 MB |
 | @shopify/react-native-skia | 11.11 MB |
 | drizzle-orm | 10.03 MB |
 | react-native-audio-api | 9.14 MB |
@@ -19,43 +19,44 @@ Total: **127.10 MB** across 50 declared dependencies.
 | zod | 5.86 MB |
 | @expo/vector-icons | 5.74 MB |
 | react-native-reanimated | 4.88 MB |
-| expo-router | 4.07 MB |
+| expo-router | 3.93 MB |
 | react-native-svg | 3.65 MB |
-| react-native-screens | 3.52 MB |
+| react-native-screens | 3.61 MB |
 | react-native-gesture-handler | 3.06 MB |
+| expo-font | 2.93 MB |
 | react-native-web | 2.87 MB |
-| expo-font | 2.84 MB |
-| expo | 1.91 MB |
-| expo-updates | 1.74 MB |
+| expo | 2.00 MB |
 | @tanstack/react-query | 1.71 MB |
+| expo-updates | 1.66 MB |
 | socket.io | 1.60 MB |
-| expo-notifications | 1.47 MB |
+| expo-notifications | 1.48 MB |
 | socket.io-client | 1.34 MB |
 | pino | 689.2 KB |
 | @react-native-community/netinfo | 504.0 KB |
 | @react-native-async-storage/async-storage | 371.9 KB |
-| expo-splash-screen | 296.9 KB |
-| redis | 292.8 KB |
+| redis | 312.1 KB |
+| expo-splash-screen | 297.7 KB |
+| react-native-safe-area-context | 285.2 KB |
 | expo-clipboard | 262.1 KB |
-| react-native-safe-area-context | 243.5 KB |
-| expo-asset | 217.3 KB |
-| expo-screen-orientation | 185.3 KB |
+| expo-asset | 218.5 KB |
+| expo-screen-orientation | 185.5 KB |
 | source-map | 181.3 KB |
 | @prometheus-io/client | 181.0 KB |
 | react | 174.5 KB |
-| express-rate-limit | 151.5 KB |
+| express-rate-limit | 156.6 KB |
 | expo-localization | 144.0 KB |
-| expo-linking | 139.4 KB |
+| expo-linking | 140.7 KB |
 | express-session | 135.5 KB |
-| expo-constants | 117.4 KB |
-| helmet | 103.1 KB |
+| expo-age-range | 125.8 KB |
+| expo-constants | 117.7 KB |
+| helmet | 101.5 KB |
 | pg | 100.2 KB |
 | expo-system-ui | 86.6 KB |
 | pino-http | 83.7 KB |
 | compression | 76.3 KB |
 | express | 74.8 KB |
 | @socket.io/redis-streams-adapter | 73.5 KB |
-| expo-keep-awake | 66.8 KB |
+| expo-keep-awake | 67.8 KB |
 | react-native-turbo-haptics | 59.4 KB |
 | socket.io-adapter | 57.7 KB |
 | rate-limit-redis | 47.5 KB |

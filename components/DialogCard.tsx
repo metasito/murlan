@@ -1,4 +1,4 @@
-import React, { type ReactNode } from "react";
+import React, { useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated from "react-native-reanimated";
@@ -7,10 +7,11 @@ import { InsideFades, SLAB_FADE_H } from "@/components/BackdropFade";
 import { tableScale } from "@/components/cardFaceModel";
 import { pastPhone } from "@/components/seatLayout";
 import { useLanding } from "@/components/sheetMotion";
+import { fitStep, KEY_LETTER, longestWord } from "@/components/nameFit";
 import { useMoreBelow } from "@/components/useMoreBelow";
 import { a11yHidden } from "@/lib/a11y";
-import { useOrientedWindow } from "@/lib/device/orientation";
-import { Enamel, IconSize, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
+import { useFontScale, useOrientedWindow } from "@/lib/device/orientation";
+import { Enamel, FontSize, IconSize, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 
 const CARD_MAX_W = 420;
 /** What a face at its left adds to it. */
@@ -33,10 +34,16 @@ export const dialogBackdrop: ViewStyle = {
 
 /** Every dialog's one row above its body: the title, and the way out in the corner where nothing has to be answered. */
 export function DialogTitle({ title, lines, close, lead, more, style, k = 1 }: { title: string; k?: number; lines?: number; lead?: ReactNode; more?: ReactNode; close?: { label: string; onPress: () => void }; style?: StyleProp<ViewStyle> }) {
+  const [w, setW] = useState(0);
+  const text = useFontScale();
+  // A long username is one word, which the web would cut or break: it is set smaller instead.
+  const letters = lines === 1 ? title.length : longestWord(title);
+  const full = styles.title.fontSize;
+  const size = w > 0 ? fitStep(letters, w / text / k, { letter: KEY_LETTER, least: FontSize.sm, full }) : full;
   return (
     <View style={[styles.titleRow, close && styles.titleRowClosable, style]}>
       {lead}
-      <Text style={[styles.title, k !== 1 && { fontSize: styles.title.fontSize * k }]} accessibilityRole="header" numberOfLines={lines} adjustsFontSizeToFit={lines != null} minimumFontScale={TEXT_FIT_MIN_SCALE}>
+      <Text onLayout={(e) => setW(e.nativeEvent.layout.width)} style={[styles.title, { fontSize: size * k }]} accessibilityRole="header" numberOfLines={lines} adjustsFontSizeToFit={lines != null} minimumFontScale={TEXT_FIT_MIN_SCALE}>
         {title}
       </Text>
       {more}
@@ -123,5 +130,6 @@ const styles = StyleSheet.create({
   bodyWithin: { gap: Spacing.cosy, padding: Spacing.xs },
   titleRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   titleRowClosable: { minHeight: TOUCH_TARGET_MIN, marginTop: -Spacing.sm, marginRight: -Spacing.sm },
-  title: { ...Type.heading, flex: 1 },
+  /** The web lets a long name push past the card without it. */
+  title: { ...Type.heading, flex: 1, minWidth: 0 },
 });
