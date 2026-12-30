@@ -1,17 +1,19 @@
-# Offline vs bots from home to the table. Takes FORMAT, the format tile's title: "Smazzata singola.*"
-# or "Partita.*". The `.*` carries the tile's subtitle, which iOS joins to the title with a colon.
-# The last tap lands on the table, so it caps the settle wait (tests/tooling/gameTableTapSettle.test.ts).
+# Offline vs one bot, from home to the table. Takes FORMAT, the format option's spoken name:
+# "Smazzata singola.*" or "Partita.*", the `.*` carrying what follows the colon. The room starts at four
+# seats, and the flows are written for two. The last tap lands on the table, so it caps the settle wait
+# (tests/tooling/gameTableTapSettle.test.ts).
 appId: "${MAESTRO_APP_ID}"
 ---
 - assertVisible: "Gioca contro i bot"
 - tapOn: "Gioca contro i bot"
-- tapOn:
-    id: "home-hero"
+- assertVisible: "2 giocatori"
+- tapOn: "2 giocatori"
 - assertVisible: "${FORMAT}"
 - tapOn: "${FORMAT}"
-- assertVisible: "Inizia partita"
+# A single round's key says "Inizia smazzata", a match's "Inizia partita".
+- assertVisible: "Inizia (partita|smazzata)"
 - tapOn:
-    text: "Inizia partita"
+    text: "Inizia (partita|smazzata)"
     waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible:
