@@ -4,6 +4,7 @@
 import { test, describe, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import http from "node:http";
 import path from "node:path";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
@@ -107,6 +108,16 @@ describe("a write that names its origin", () => {
     ] as const) {
       const res = await fetch(`http://127.0.0.1:${port}${path}`, { method, headers: origin ? { origin } : {} });
       assert.equal(res.status, status, `${method} ${path} from ${origin}`);
+    }
+
+    // A phone on the computer's own address: played locally, never a reason to trust it live.
+    for (const [env, status] of [["production", 403], ["development", 204]] as const) {
+      setNodeEnv(env);
+      const lan = "192.168.1.20:5000";
+      const req = http.request({ port, host: "127.0.0.1", method: "POST", path: "/api/x", headers: { host: lan, origin: `http://${lan}` } }).end();
+      const [res] = await once(req, "response") as [http.IncomingMessage];
+      res.resume();
+      assert.equal(res.statusCode, status, `the page's own address in ${env}`);
     }
   });
 });

@@ -149,7 +149,7 @@ export const en = {
   "auth.unknownError": "Unknown error",
   "auth.serverSilent": "The server is not answering. Try again shortly.",
   "auth.checkEmailTitle": "Check your email",
-  "auth.checkEmailBody": "We've sent you an email with a code.\nDidn't get it? Enter the code now and ask for a new one.",
+  "auth.checkEmailBody": "Confirm your address with the code from our email.\nNo email? Enter the code now and ask for a new one.",
   "auth.checkEmailContinue": "Continue",
   "auth.joinCodeKept": "Code {{code}} is saved: sign in to join the room.",
   "auth.checkEmailBackToSignIn": "Back to sign in",

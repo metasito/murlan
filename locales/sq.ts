@@ -160,7 +160,7 @@ export const sq: Record<keyof typeof en, string> = {
   "auth.unknownError": "Gabim i panjohur",
   "auth.serverSilent": "Serveri nuk përgjigjet. Provo sërish pas pak.",
   "auth.checkEmailTitle": "Kontrollo email-in tënd",
-  "auth.checkEmailBody": "Të kemi dërguar një email me një kod.\nNuk të erdhi? Vazhdo te kodi dhe kërko një të ri.",
+  "auth.checkEmailBody": "Konfirmo adresën me kodin nga email-i ynë.\nNuk të erdhi? Vazhdo te kodi dhe kërko një të ri.",
   "auth.checkEmailContinue": "Vazhdo",
   "auth.joinCodeKept": "Kodi {{code}} u ruajt: hyr për t'u bashkuar në dhomë.",
   "auth.checkEmailBackToSignIn": "Kthehu te hyrja",

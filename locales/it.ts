@@ -142,7 +142,7 @@ export const it: Record<keyof typeof en, string> = {
   "auth.unknownError": "Errore sconosciuto",
   "auth.serverSilent": "Il server non risponde. Riprova tra poco.",
   "auth.checkEmailTitle": "Controlla la tua email",
-  "auth.checkEmailBody": "Ti abbiamo inviato un'email con un codice.\nNon è arrivata? Vai al codice e chiedine uno nuovo.",
+  "auth.checkEmailBody": "Conferma l'indirizzo con il codice della nostra email.\nNon è arrivata? Vai al codice e chiedine uno nuovo.",
   "auth.checkEmailContinue": "Continua",
   "auth.joinCodeKept": "Il codice {{code}} è salvato: accedi per entrare nella stanza.",
   "auth.checkEmailBackToSignIn": "Torna all'accesso",

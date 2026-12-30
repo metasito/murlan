@@ -107,7 +107,10 @@ function setupCors(app: express.Application) {
     next();
   });
   app.use(function refuseForeignWrites(req, res, next) {
-    if (["GET", "HEAD", "OPTIONS"].includes(req.method) || isAllowedOrigin(req.header("origin"))) return next();
+    const origin = req.header("origin");
+    if (["GET", "HEAD", "OPTIONS"].includes(req.method) || isAllowedOrigin(origin)) return next();
+    // `npm run play` is opened from a phone at the computer's own address, which no list names.
+    if (process.env.NODE_ENV !== "production" && origin === `http://${req.header("host")}`) return next();
     res.status(403).json({ ...payload("UNAUTHORIZED") });
   });
 }
