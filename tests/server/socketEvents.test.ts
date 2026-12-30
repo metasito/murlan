@@ -217,7 +217,7 @@ function wrappedEventsIn(source: string): string[] {
   return [...source.matchAll(WRAPPED_RE)].map((m) => m[2]);
 }
 
-const WRAPPED_EVENT_COUNT = 20; // game:phrase beside game:reaction.
+const WRAPPED_EVENT_COUNT = 21; // socket:visibility beside the friend events.
 
 /**
  * The files the connection handler registers from. One list, so a family split

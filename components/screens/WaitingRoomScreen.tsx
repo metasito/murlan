@@ -220,12 +220,13 @@ export function WaitingRoomScreen() {
       await Clipboard.setStringAsync(text);
     } catch {
       showShareError("room.copyFailed");
-      return;
+      return null;
     }
     uiFeedback("success");
     setCopied(true);
     clearTimeout(copiedTimer.current);
     copiedTimer.current = setTimeout(() => setCopied(false), COPIED_FOR_MS);
+    return "copied" as const;
   }
 
   function handleCopyCode() {
@@ -236,11 +237,16 @@ export function WaitingRoomScreen() {
     if (Platform.OS === "web" && typeof globalThis.navigator?.share !== "function") {
       return copyToClipboard(inviteMessage());
     }
+    // Outside the `try`: the React Compiler cannot lower a value block within one.
+    let answer;
     try {
-      await Share.share({ message: inviteMessage() });
+      answer = await Share.share({ message: inviteMessage() });
     } catch (e) {
       if ((e as Error)?.name !== "AbortError") showShareError("room.shareFailed");
+      return null;
     }
+    // Only iOS says a sheet was dismissed.
+    return answer.action === Share.dismissedAction ? null : ("shared" as const);
   }
 
   function handleSearch() {

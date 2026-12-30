@@ -919,7 +919,6 @@ export const en = {
   "room.invited": "Invited",
   "room.inviteA11yLabel": "Invite {{username}}",
   "room.inviteSentA11yLabel": "Invite sent to {{username}}",
-  "room.sendLink": "Link",
   "room.sendLinkA11yLabel": "Send {{username}} the room link",
   "room.leaveA11yLabel": "Leave the room",
   "room.codeLabel": "Room code",

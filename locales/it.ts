@@ -912,7 +912,6 @@ export const it: Record<keyof typeof en, string> = {
   "room.invited": "Invitato",
   "room.inviteA11yLabel": "Invita {{username}}",
   "room.inviteSentA11yLabel": "Invito inviato a {{username}}",
-  "room.sendLink": "Link",
   "room.sendLinkA11yLabel": "Invia a {{username}} il link della stanza",
   "room.leaveA11yLabel": "Lascia la stanza",
   "room.codeLabel": "Codice stanza",

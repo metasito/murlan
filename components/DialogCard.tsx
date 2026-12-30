@@ -60,8 +60,10 @@ export function DialogTitle({ title, lines, close, lead, more, style, k = 1 }: {
  * The one card every dialog is: a wide slab of black enamel, landing in its place. A Modal's own host
  * view is not an accessibility element on iOS, so this is what confines VoiceOver to the dialog.
  */
-export function DialogCard({ title, titleLines, close, lead, more, face, style, k = 1, children }: {
+export function DialogCard({ title, titleLines, untitled = false, close, lead, more, face, style, k = 1, children }: {
   title: string;
+  /** Gives the title row's height to the body, where a keyboard leaves too little for both. */
+  untitled?: boolean;
   titleLines?: number;
   /** Stands before the title: whose dialog it is. */
   lead?: ReactNode;
@@ -80,7 +82,7 @@ export function DialogCard({ title, titleLines, close, lead, more, face, style, 
     <Animated.View style={[styles.card, face !== undefined && styles.faced, k !== 1 && { maxWidth: (CARD_MAX_W + (face !== undefined ? FACE_W : 0)) * k, padding: Spacing.lg * k, gap: Spacing.roomy * k }, style, lands]} accessibilityViewIsModal accessibilityRole="none">
       {face}
       <View style={[styles.says, face !== undefined && styles.beside, k !== 1 && { gap: Spacing.cosy * k }]}>
-        <DialogTitle title={title} lines={titleLines} close={close} lead={lead} more={more} k={k} />
+        {!untitled && <DialogTitle title={title} lines={titleLines} close={close} lead={lead} more={more} k={k} />}
         {children}
       </View>
     </Animated.View>
@@ -105,7 +107,7 @@ export function DialogRow({ style, contentStyle, children }: { style?: StyleProp
   const { hasMore, hasPast, scroller } = useMoreBelow(SLAB_FADE_H, { sideways: true });
   return (
     <View style={style}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={contentStyle} {...scroller}>
+      <ScrollView testID="dialog-row" horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={contentStyle} {...scroller}>
         {children}
       </ScrollView>
       <InsideFades hasPast={hasPast} hasMore={hasMore} sideways />

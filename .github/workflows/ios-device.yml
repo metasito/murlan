@@ -13,6 +13,7 @@ on:
       - app.json
       - app.config.*
       - eas.json
+      - google-services.json
       - modules/**
       - plugins/**
       - patches/**

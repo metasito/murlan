@@ -48,6 +48,7 @@ function harness(over: { online?: string[]; shown?: string[]; unconfirmed?: stri
     announceRoomChanged: async (roomId) => void announced.push(roomId),
     notifyUser: (async (id: string, push: unknown) => void pushed.push([id, push])) as FriendshipDeps["notifyUser"],
     bumpSocial: (ids) => void bumped.push([...ids].sort()),
+    notifiableAmong: async () => new Set(["bob"]),
     isHidden: async (id) => over.hidden?.includes(id) ?? false,
     claimInvitePush: async (id, roomId) => {
       const key = `${id} ${roomId}`;
@@ -86,6 +87,7 @@ test("accept tells the requester, and each side whether the other is online", as
   );
   assert.deepEqual(sent[1]![2], { userId: "bob", online: true });
   assert.deepEqual(sent[2]![2], { userId: "alice", online: true });
+  assert.equal((sent[0]![2] as { friend: { notifiable?: boolean } }).friend.notifiable, true, "the pushed row is the fetched one");
 });
 
 test("accept sends no status for a side that is offline", async () => {

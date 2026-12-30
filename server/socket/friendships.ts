@@ -7,7 +7,7 @@ import { roomStore } from "../store/roomStore.ts";
 import { friendRequestRow, friendRow } from "../store/friendRows.ts";
 import type { FriendRequestAccepted, FriendRequestIncoming } from "../../shared/http.ts";
 import { logger } from "../shared/logger.ts";
-import { notifyUser } from "./push.ts";
+import { notifiableAmong, notifyUser } from "./push.ts";
 import { announceRoom, emitToUser, isOnline, isShownOnline } from "./socketRegistry.ts";
 import { confirmedThere } from "../game/presenceAnswer.ts";
 import { bumpSocial, claimInvitePush, isHidden } from "../store/presence.ts";
@@ -37,6 +37,7 @@ export interface FriendshipDeps {
   isOnline: (userId: string) => Promise<boolean | null>;
   announceRoomChanged: (roomId: string) => Promise<void>;
   notifyUser: typeof notifyUser;
+  notifiableAmong: typeof notifiableAmong;
   isHidden: typeof isHidden;
   claimInvitePush: typeof claimInvitePush;
   /** Marks each account's friend and invite lists as changed (`server/store/presence.ts`). */
@@ -151,15 +152,16 @@ export function createFriendships(deps: FriendshipDeps) {
       if (!result) return notFound;
       const { requesterId } = result;
       deps.bumpSocial([requesterId, accepterId]);
-      const [accepter, accepterShown, requesterShown] = await Promise.all([
+      const [accepter, accepterShown, requesterShown, notifiable] = await Promise.all([
         deps.userStore.getUser(accepterId),
         deps.isShownOnline(accepterId),
         deps.isShownOnline(requesterId),
+        deps.notifiableAmong([accepterId]),
       ]);
 
       deps.emitToUser(requesterId, "friend:request_accepted", {
         by: accepter?.username ?? "Qualcuno",
-        friend: accepter ? friendRow(accepter) : undefined,
+        friend: accepter ? { ...friendRow(accepter), notifiable: notifiable.has(accepterId) } : undefined,
       } satisfies FriendRequestAccepted);
 
       if (accepterShown) tellStatus(accepterId, [requesterId], { online: true });
@@ -233,7 +235,7 @@ export function createFriendships(deps: FriendshipDeps) {
       const host = (await deps.roomStore.getRoomPlayers(room.id)).find((p) => p.userId === fromId);
       if (!host) return { ok: false, code: "NOT_IN_ROOM" };
 
-      // Written before it is announced.The emit and the push are both ways
+      // Written before it is announced. The emit and the push are both ways
       // of saying "look now"; the row is what makes the invite exist, and it
       // is the only one of the three that survives the friend being away.
       await deps.friendStore.recordGameInvite(room.id, fromId, friendUserId);
@@ -277,6 +279,7 @@ export const friendships = createFriendships({
   isOnline,
   announceRoomChanged: announceRoom,
   notifyUser,
+  notifiableAmong,
   isHidden,
   claimInvitePush,
   bumpSocial,
