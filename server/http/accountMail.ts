@@ -1,5 +1,5 @@
 import { DEFAULT_LOCALE, isLocale, translate, type Locale } from "../../shared/i18n.ts";
-import { EMAIL_VERIFY_CODE_TTL_MS, PASSWORD_RESET_TOKEN_TTL_MS } from "./authTokens.ts";
+import { EMAIL_VERIFY_CODE_TTL_MS, PASSWORD_RESET_CODE_TTL_MS } from "./authTokens.ts";
 import { logger } from "../shared/logger.ts";
 import { sendMail } from "./mail.ts";
 import { track } from "../shared/inFlight.ts";
@@ -19,7 +19,7 @@ export function verificationEmailBody(username: string, code: string, locale: Lo
 }
 
 export function passwordResetEmailBody(username: string, token: string, locale: Locale): string {
-  return translate(locale, "mail.resetBody", { username, token, minutes: PASSWORD_RESET_TOKEN_TTL_MS / 60_000 });
+  return translate(locale, "mail.resetBody", { username, token, minutes: PASSWORD_RESET_CODE_TTL_MS / 60_000 });
 }
 
 export function mailLocale(value: unknown): Locale {

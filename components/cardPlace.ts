@@ -47,7 +47,7 @@ const GAP = { least: Spacing.xs, most: Spacing.cosy };
 /** Lower than this the rows of a form no longer stand over each other. */
 const stacked = (rows: number) => 2 * PAD.low + FORM.head + FORM.foot + rows * ROW.least + (rows + 1) * GAP.least;
 /** What a column of fields with their reasons in them takes, and the least a figure is still seen in. */
-const COLUMN = { w: 364, stripW: 380 };
+const COLUMN = { w: 364, stripW: 520 };
 const LEAF = { least: 110, upright: 0.8 };
 const PAD = { beside: Spacing.wide, end: Spacing.roomy, y: Spacing.md, low: Spacing.snug, strip: Spacing.cosy };
 /** Between the card and a keyboard, or the window's edge over it. */

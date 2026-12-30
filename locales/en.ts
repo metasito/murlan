@@ -196,7 +196,7 @@ export const en = {
   "recover.backToEmail": "Use a different email",
   "recover.noticeBody": "If that address has a verified account, a code is on its way.",
   "recover.codeLabel": "Code",
-  "recover.codePlaceholder": "Paste the code here",
+  "recover.codePlaceholder": "6-digit code",
   "recover.codeA11yLabel": "Reset code",
   "recover.newPasswordLabel": "New password",
   "recover.resetSaving": "Saving…",

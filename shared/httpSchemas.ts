@@ -104,9 +104,10 @@ export const AddEmailSchema = z.object({
   locale: RegisterSchema.shape.locale,
 });
 
-/** `token` is a `randomBytes(32)` base64url value — see server/http/authTokens.ts. */
+/** `code` is the 6-digit value mailed by replaceAuthCode — see server/http/authTokens.ts. */
 export const ResetPasswordSchema = z.object({
-  token: text().min(1).max(128),
+  email: RegisterSchema.shape.email,
+  code: VerifyEmailSchema.shape.code,
   newPassword: RegisterSchema.shape.password,
 });
 

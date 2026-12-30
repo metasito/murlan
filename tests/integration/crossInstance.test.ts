@@ -32,7 +32,7 @@ import { boot, stopInstance, type Instance } from "../helpers/instance.ts";
 import { playRoundOut } from "../helpers/gameDriver.ts";
 import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { userStore } from "../../server/store/userStore.ts";
-import { mintAuthToken } from "../../server/http/authTokens.ts";
+import { replaceAuthCode } from "../../server/http/authTokens.ts";
 import { closeDatabase, db, openDatabase } from "../../server/store/db.ts";
 import { eq } from "drizzle-orm";
 import { roomPlayers, users } from "../../shared/schema.ts";
@@ -259,14 +259,15 @@ describe("broadcasts cross server instances", {
 
   test("a password reset on one instance cuts the socket on the other", async () => {
     const acct = await accountOnSecond("rs");
-    const token = await withDatabase(async () => {
+    const code = await withDatabase(async () => {
       await userStore.markEmailVerified(acct.id, `${acct.name}@example.test`);
-      return mintAuthToken(acct.id, "password_reset", 60_000);
+      return replaceAuthCode({ userId: acct.id, email: `${acct.name}@example.test`, purpose: "password_reset", ttlMs: 60_000 });
     });
 
     const cut = closed(acct.socket);
     const res = await post(PORTS[0], "/api/auth/reset-password", "", {
-      token,
+      email: `${acct.name}@example.test`,
+      code,
       newPassword: "cross-instance-pw-2",
     });
     assert.equal(res.status, 200, await res.text());
