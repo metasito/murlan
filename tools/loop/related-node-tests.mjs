@@ -1,4 +1,4 @@
-/** The node tests that can see a change; ci.yml's verify job runs every one (RULES.md 3). */
+/** The node tests that can see a change; ci.yml's verify and harness jobs run every one (RULES.md 3). */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -8,7 +8,7 @@ import { localPath } from "../../tests/helpers/specifiers.ts";
 import { changedFiles, git } from "./cli.mjs";
 import { CODE, RELATED_CHANGES } from "./related-tests.mjs";
 
-export const NODE_TEST = /^tests\/(?!native\/).+\.test\.ts$/;
+export const NODE_TEST = /^(tests\/(?!native\/)|tools\/loop\/tests\/).+\.test\.ts$/;
 /** tests/integration needs a Postgres this machine may not have. */
 const LEFT_TO_CI = /^tests\/integration\//;
 const LISTS_FILES = /\b(?:trackedFiles|readdirSync|globSync|ls-files)\b/;
@@ -69,10 +69,10 @@ if (isInvokedDirectly(process.argv[1], import.meta.url)) {
   const source = (/** @type {string} */ f) => read.get(f) ?? (read.set(f, readFileSync(f, "utf8")), /** @type {string} */ (read.get(f)));
   const { near, scans } = nodeTestsFor({ changed, files, source });
   const run = [...new Set([...near.slice(0, NEAR_CAP), ...scans])];
-  console.log(`node:related: ${run.length} files (${Math.min(near.length, NEAR_CAP)} of ${near.length} near the change, and ${scans.length} that list its folders); ci.yml's verify job runs all of them`);
+  console.log(`node:related: ${run.length} files (${Math.min(near.length, NEAR_CAP)} of ${near.length} near the change, and ${scans.length} that list its folders); ci.yml runs all of them`);
   if (process.argv.includes("--list")) console.log(run.join("\n"));
   else if (run.length) {
-    const args = ["scripts/nodeTest.mjs", "--import", "./tests/helpers/fileDeadline.mjs", "--test", "--test-concurrency=8", "--test-timeout=120000", "--test-force-exit", "--test-reporter=./tools/ci/results-failures-reporter.mjs", "--test-reporter-destination=stdout", ...run];
+    const args = ["scripts/nodeTest.mjs", "--import", "./tests/helpers/fileDeadline.mjs", "--import", "./tools/loop/tests/helpers/clearLoopEnv.mjs", "--test", "--test-concurrency=8", "--test-timeout=120000", "--test-force-exit", "--test-reporter=./tools/ci/results-failures-reporter.mjs", "--test-reporter-destination=stdout", ...run];
     process.exit(spawnSync(process.execPath, args, { stdio: "inherit" }).status ?? 1);
   }
 }

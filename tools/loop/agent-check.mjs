@@ -9,7 +9,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { changedFiles, git as gitAt } from "./cli.mjs";
 import { checkLockDrift, parseWorktreeList } from "./workspace.mjs";
-import { failingTestIds } from "./ciVerdict.ts";
 import { STEPS, LOCAL, DELEGATED, cmd, BANNER } from "./check-steps.mjs";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
 import { spawnBin } from "../../scripts/lib/proc.mjs";
@@ -96,6 +95,8 @@ export async function runStep(step, spawn = spawnBin, write = (s) => void proces
   const title = `${BANNER}${step.name} ===`;
   if (!timedOut && run.status === 0) return { failed: null, text: `${title} ok\n` };
   const output = `${run.stdout ?? ""}${run.stderr ?? ""}`;
+  // Imported here: the supervisor imports this file, and must strip no TypeScript (queueLoop.test.ts).
+  const { failingTestIds } = await import("./ciVerdict.ts");
   const failing = failingTestIds(output);
   // Named whole: the clip below can cut the one line that says what to run again.
   const shown = clip(output.replace(/\n$/, "")) + (failing.length ? `\nFailing, to run again alone (rule 3):\n${failing.map((id) => `  ${id}\n`).join("")}` : "");
