@@ -8,6 +8,7 @@ import { notifyUser } from "../../server/socket/push.ts";
 import { dealRound } from "../../server/game/dealRound.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 import { db, openDatabase } from "../../server/store/db.ts";
+import { activeGames } from "../../server/game/gameRoom.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { clearRoomTimers } from "../../server/game/gameTimers.ts";
 import { seat, state } from "../support/game.ts";
@@ -67,7 +68,11 @@ test("a push service that never answers lets notifyUser return", async (t) => {
 test("a hanging status write still deals the round", async (t) => {
   const { rt, sent } = recordingRuntime({ writers: { updateRoomStatus: () => new Promise(() => {}) } });
   const game = onlineTable({ roomId: "deal-hangs", maxPlayers: 2 });
-  t.after(() => clearRoomTimers("deal-hangs"));
+  activeGames.set("deal-hangs", game);
+  t.after(() => {
+    clearRoomTimers("deal-hangs");
+    activeGames.delete("deal-hangs");
+  });
 
   const settled = await Promise.race([
     dealRound(rt, game, state({ players: [seat(0), seat(1)] })).then(() => "dealt"),

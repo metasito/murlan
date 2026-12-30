@@ -50,7 +50,7 @@ test("the next-round vote is a full touch target, on screen under the round's he
   await sweepSizes(page, "next-round vote, 667", [], [copy["roundOverOverlay.nextRoundA11yLabel"]]);
 });
 
-// Three people, since one walking out on a table of two leaves nobody to vote: the match ends.
+// Three people, since a table of two that one drops out of has nobody to vote: the match ends.
 test("the end-match vote is a full touch target — phone landscape", async ({ page, browser, baseURL }) => {
   test.setTimeout(3 * 60_000);
   const others = await Promise.all([0, 1].map(() => browser.newContext({ locale: "it-IT", viewport: PHONE })));
@@ -73,9 +73,7 @@ test("the end-match vote is a full touch target — phone landscape", async ({ p
     await startRoom(page);
     await leaves.waitForURL(/\/game/);
 
-    await leaves.getByRole("button", { name: copy["gameTable.settingsA11yLabel"] }).click();
-    await leaves.getByRole("button", { name: copy["gameSettingsSheet.exit"] }).click();
-    await leaves.getByRole("button", { name: copy["onlineGame.quitConfirmConfirm"] }).click();
+    await leaves.close();
 
     const vote = await openEndVote(page);
     await settled(page, 2500);

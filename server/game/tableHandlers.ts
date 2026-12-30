@@ -252,7 +252,7 @@ export async function applyTableAction(rt: TableRuntime, action: TableAction): P
       // game knows whether the seat is still held. Removing the DB row alone
       // leaves it live — auto-playing the leaver's hand, or blocking the
       // rematch gate.
-      return vacateSeat(rt, action.roomId, action.userId).then(
+      return vacateSeat(rt, action.roomId, action.userId, { left: action.left }).then(
         () => dealIfSeatLeftGateClosed(rt, action.roomId)
       );
     default:

@@ -28,14 +28,12 @@ import { mailLocale, sendPasswordResetEmail, sendVerificationEmail } from "../ac
 import { deleteUser } from "../deleteAccount.ts";
 import { logger } from "../../shared/logger.ts";
 import {
-  mintAuthToken,
-  redeemAuthToken,
-  authTokenOwner,
-  replaceEmailVerifyCode,
+  checkAuthCode,
   redeemAuthCode,
-  invalidateAuthTokens,
+  replaceAuthCode,
+  replaceEmailVerifyCode,
   EMAIL_VERIFY_CODE_TTL_MS,
-  PASSWORD_RESET_TOKEN_TTL_MS,
+  PASSWORD_RESET_CODE_TTL_MS,
 } from "../authTokens.ts";
 import { userStore, UsernameTakenError } from "../../store/userStore.ts";
 import { deletePushToken, deleteWebPushSubscription } from "../../socket/push.ts";
@@ -152,18 +150,24 @@ export const passwordResetRequestLimiter = routeLimiter({
 });
 
 /**
- * POST /api/auth/reset-password's only bound (design doc, Box 4) — the
- * token's 256 bits of entropy is the real defense against guessing it, so
- * this is a modest per-IP cap against automated scanning, mirroring
- * ticketLimiter's shape rather than authLimiter's numbers or
- * loginUsernameLimiter's per-account precision, which this route has no
- * username to key on.
+ * Per-IP cap on POST /api/auth/reset-password against automated scanning; what
+ * bounds guessing one account's six digits is MAX_CODE_ATTEMPTS and the limiter below.
  */
 export const resetPasswordLimiter = routeLimiter({
   name: "resetPassword",
   windowMs: 60 * 1000,
   defaultMax: 20,
   envVar: "MURLAN_RESET_PASSWORD_RATE_LIMIT",
+  message: payload("RATE_LIMITED"),
+});
+
+/** Counted atomically, so a burst of concurrent guesses cannot outrun the code's own attempt count. */
+export const passwordResetSubmitLimiter = routeLimiter({
+  name: "passwordResetSubmit",
+  windowMs: 15 * 60 * 1000,
+  defaultMax: 10,
+  envVar: "MURLAN_PASSWORD_RESET_SUBMIT_RATE_LIMIT",
+  keyBy: "email",
   message: payload("RATE_LIMITED"),
 });
 
@@ -547,14 +551,14 @@ export function mountAuth(app: Express): void {
       // Not awaited: the request this reply belonged to is already done, so
       // a rejection here has no caller left to reach it except this catch.
       void track(
-        mintAuthToken(user.id, "password_reset", PASSWORD_RESET_TOKEN_TTL_MS)
-          .then((token) => sendPasswordResetEmail(user.email!, user.username, token, user.id, mailLocale(locale)))
-          .catch((err) => logger.error({ err, userId: user.id }, "Failed to mint the reset token"))
+        replaceAuthCode({ userId: user.id, email: user.email!, purpose: "password_reset", ttlMs: PASSWORD_RESET_CODE_TTL_MS })
+          .then((code) => sendPasswordResetEmail(user.email!, user.username, code, user.id, mailLocale(locale)))
+          .catch((err) => logger.error({ err, userId: user.id }, "Failed to mint the reset code"))
       );
     }
   );
 
-  // Public: the token itself is the credential, same as verify-email above.
+  // Public: address and code are the credential, same as verify-email above.
   // One generic failure for unknown/expired/used/unverified alike — which of
   // those it was is not this caller's business.
   on(
@@ -563,36 +567,35 @@ export function mountAuth(app: Express): void {
     shedWhenHashQueueFull,
     resetPasswordLimiter,
     validate(ResetPasswordSchema),
+    passwordResetSubmitLimiter,
     async (req, res) => {
-      const { token, newPassword } = req.body;
-      const ownerId = await authTokenOwner(token, "password_reset");
-      const owner = ownerId ? await userStore.getUser(ownerId) : undefined;
-      if (owner?.suspendedAt) {
+      const { email, code, newPassword } = req.body;
+      const credential = { email, code, purpose: "password_reset" as const };
+      const owner = await userStore.getVerifiedUserByEmail(email);
+      if (!owner || !(await checkAuthCode({ ...credential, holderId: owner.id }))) {
+        res.status(400).json({ ...payload("INVALID_RESET_TOKEN") });
+        return;
+      }
+      if (owner.suspendedAt) {
         refuseSuspended(res);
         return;
       }
-      if (owner && passwordProblem(newPassword, owner.username) === "matchesUsername") {
+      if (passwordProblem(newPassword, owner.username) === "matchesUsername") {
         res.status(400).json({ ...fieldPayloads({ newPassword: payload("PASSWORD_MATCHES_USERNAME") }) });
         return;
       }
-      // Hashed before the token is redeemed: a derivation shed at the queue
-      // bound must leave the token alive for the retry it asks for. An
-      // unknown token never reaches the hash, so this spends nothing on one.
-      const passwordHash = owner ? await hashPassword(newPassword) : undefined;
-      const userId = await redeemAuthToken(token, "password_reset");
+      // Hashed before the code is redeemed: a derivation shed at the queue
+      // bound must leave the code alive for the retry it asks for.
+      const passwordHash = await hashPassword(newPassword);
+      const userId = await redeemAuthCode({ ...credential, holderId: owner.id });
       const user = userId ? await userStore.getUser(userId) : undefined;
-      if (!user?.emailVerifiedAt || !passwordHash) {
+      if (!user?.emailVerifiedAt) {
         res.status(400).json({ ...payload("INVALID_RESET_TOKEN") });
         return;
       }
 
       await userStore.resetPassword(user.id, passwordHash);
       await revokeAccountSockets(user.id);
-      // The token this request redeemed is already used_at-stamped; this
-      // only reaches its unredeemed siblings (design doc, Box 2) — the same
-      // "live credential" class as the sessions userStore.resetPassword just
-      // cleared, and for the same reason.
-      await invalidateAuthTokens(user.id, "password_reset");
       logger.info({ userId: user.id }, "Password reset");
       res.json({ ok: true });
     }

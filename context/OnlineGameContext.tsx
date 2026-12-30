@@ -96,7 +96,7 @@ const INITIAL_MATCH: OnlineMatchState = {
 export type SeatLeft = Parameters<ServerToClientEvents["game:player_left"]>[0];
 
 /** Why a match ended with nothing counted. */
-const ENDS_UNCOUNTED: ReadonlySet<string> = new Set(["PLAYER_LEFT_ABANDONED", "MATCH_ENDED_BY_AGREEMENT"]);
+const ENDS_UNCOUNTED: ReadonlySet<string> = new Set(["MATCH_ENDED_BY_AGREEMENT"]);
 
 /** The table as `game:round_over` leaves it: the server scores the round the last opponent walks out of without sending its last state. */
 const finishedTable = (dealt: WireGameState, finishingOrder: string[]): WireGameState => ({

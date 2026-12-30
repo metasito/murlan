@@ -12,7 +12,7 @@ export const LIMITERS: Record<string, string[]> = {
   "POST /api/auth/verify-email": ["authLimiter", "verifyCodeLimiter", "verifyCodeCeilingLimiter"],
   "POST /api/auth/resend-verification": ["verificationMailLimiter"],
   "POST /api/auth/request-password-reset": ["authLimiter", "passwordResetRequestLimiter"],
-  "POST /api/auth/reset-password": ["resetPasswordLimiter"],
+  "POST /api/auth/reset-password": ["resetPasswordLimiter", "passwordResetSubmitLimiter"],
   "POST /api/auth/socket-ticket": ["ticketLimiter"],
   "POST /api/push/token": ["pushLimiter"],
   "GET /api/push/web": ["readLimiter"],

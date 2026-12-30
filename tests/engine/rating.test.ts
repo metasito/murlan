@@ -14,6 +14,7 @@ import {
   ratingDeltas,
   seasonKey,
   seedRating,
+  walkoutTerms,
   type RatedSeat,
   type FriendPair,
 } from "../../lib/game/rating.ts";
@@ -347,6 +348,16 @@ test("a pair of friends exchanges no points, whichever of the two finishes ahead
   assert.equal(won.get("a"), won.get("b"), "one place apart, and the same strangers beaten");
   assert.deepEqual([won.get("a"), won.get("b")], [lost.get("a"), lost.get("b")]);
   assert.ok(won.get("a")! > 0);
+});
+
+test("a round a leaver cut short takes from the leaver alone, whatever the others still held", () => {
+  const seats = [seat("a", 1), seat("b", 2), seat("c", 3), seat("gone", 4)];
+  const deltas = ratingDeltas(seats, walkoutTerms({ friends: [] }, ["a", "b", "c"])!.friends);
+  const [a, b, c, gone] = seats.map((s) => deltas.get(s.userId)!);
+  assert.deepEqual([b, c].map((d) => Math.abs(d! - a!) <= 1), [true, true], "those who stayed gain alike, to the rounding");
+  assert.ok(a! > 0 && b! > 0 && c! > 0);
+  assert.equal(gone, ratingDeltas(seats).get("gone"), "the leaver loses what last place costs");
+  assert.equal(walkoutTerms(null, ["a"]), null);
 });
 
 test("two friends at the table leave what strangers win and lose to each other as it is", () => {

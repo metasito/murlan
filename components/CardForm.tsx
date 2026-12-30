@@ -20,6 +20,10 @@ const KEY_SHARE = 0.35;
 const KEY_LEAST = 132;
 /** Of the strip a keyboard leaves, the key's. */
 const STRIP_KEY = 0.34;
+/** Narrower beside fields that stand side by side. */
+const BESIDE_KEY = 0.26;
+/** The least a field of the strip is typed into beside the others. */
+const BESIDE_LEAST = 150;
 
 export interface CardField {
   name: string;
@@ -30,7 +34,7 @@ export interface CardField {
 }
 
 /** One line of the form, which goes to its place and never jumps to it; `away` for a field another one stands in front of. */
-function Slot({ at, step, away = false, enters = false, h, children }: { at: number; step: number; away?: boolean; enters?: boolean; /** Without one it stands in the form's own flow, as tall as it is. */ h?: number; children: ReactNode }) {
+function Slot({ at, step, away = false, enters = false, shares = false, h, children }: { at: number; step: number; away?: boolean; enters?: boolean; /** In a row of them, an equal part of it. */ shares?: boolean; /** Without one it stands in the form's own flow, as tall as it is. */ h?: number; children: ReactNode }) {
   const reduceMotion = usePrefersReducedMotion();
   const y = useOwnedValue(enters && !reduceMotion ? at - 1 : at);
   const seen = useOwnedValue(away || (enters && !reduceMotion) ? 0 : 1);
@@ -42,7 +46,7 @@ function Slot({ at, step, away = false, enters = false, h, children }: { at: num
   const flows = h === undefined;
   const placed = useAnimatedStyle(() => ({ opacity: seen.get(), transform: [{ translateY: flows ? 0 : y.get() * step }] }));
   return (
-    <Animated.View pointerEvents={away ? "none" : "box-none"} style={[!flows && [styles.slot, { height: h, zIndex: away || enters ? Layer.felt : Layer.table }], placed]}>
+    <Animated.View pointerEvents={away ? "none" : "box-none"} style={[!flows && [styles.slot, { height: h, zIndex: away || enters ? Layer.felt : Layer.table }], shares && styles.share, placed]}>
       {children}
     </Animated.View>
   );
@@ -53,8 +57,8 @@ const KEEPS_FOCUS = Platform.OS === "web" ? ({ onMouseDown: (e: { preventDefault
 
 /**
  * What is asked on a card: its fields, the quiet way out under the last of them, and the gold key. The first field and the
- * key keep their places however many fields there are. In the strip a keyboard leaves only the field in use is seen, the
- * key beside it goes on to the next, and all of them stay there to be filled.
+ * key keep their places however many fields there are. In the strip a keyboard leaves the fields stand side by side; where
+ * there is no room for that only the field in use is seen, the key beside it goes on to the next, and all of them stay there to be filled.
  */
 export function CardForm({ place, head, headH = FORM.head, title, fields, rows = 3, refused, submit, link, foot }: {
   place: CardPlace;
@@ -82,6 +86,9 @@ export function CardForm({ place, head, headH = FORM.head, title, fields, rows =
   /** A field's two lines, however large they are set. */
   const stripH = KEY.sm * Math.max(1, text);
   const last = at === fields.length - 1;
+  const beside = strip && fields.length > 1 && (column.w * (1 - BESIDE_KEY) - fields.length * Spacing.cosy) / fields.length >= BESIDE_LEAST;
+  const oneAtATime = strip && !beside;
+  const goesOn = oneAtATime && !last;
   const inside = text <= 1 && column.w >= SAYS_INSIDE;
   const slots = inside || strip;
   const why = fields.find(({ error }) => error)?.error;
@@ -104,11 +111,11 @@ export function CardForm({ place, head, headH = FORM.head, title, fields, rows =
   }, [refused, strip]);
 
   const key = (
-    <View {...(strip ? KEEPS_FOCUS : null)} style={strip ? { width: column.w * STRIP_KEY } : footed ? { width: keyW } : styles.whole}>
+    <View {...(strip ? KEEPS_FOCUS : null)} style={strip ? { width: column.w * (beside ? BESIDE_KEY : STRIP_KEY) } : footed ? { width: keyW } : styles.whole}>
       <MenuButton
-        label={strip && !last ? t("result.nextRound") : submit.label}
-        accessibilityLabel={strip && !last ? undefined : submit.a11yLabel}
-        onPress={strip && !last ? () => fields[at + 1].ref.current?.focus() : submit.onPress}
+        label={goesOn ? t("result.nextRound") : submit.label}
+        accessibilityLabel={goesOn ? undefined : submit.a11yLabel}
+        onPress={goesOn ? () => fields[at + 1].ref.current?.focus() : submit.onPress}
         size={small ? "sm" : "md"}
         variant="primary"
         loading={submit.loading}
@@ -116,18 +123,18 @@ export function CardForm({ place, head, headH = FORM.head, title, fields, rows =
     </View>
   );
   const [first] = useState(() => fields.map(({ name }) => name));
-  const h = !slots ? undefined : strip ? stripH : row;
+  const h = !slots || beside ? undefined : strip ? stripH : row;
   return (
     <ScrollView style={styles.scroller} contentContainerStyle={[styles.form, { gap: strip ? Spacing.sm : gap }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} bounces={false} testID="card-form">
       <View style={strip ? styles.stripHead : { minHeight: headH, justifyContent: "center" }}>
-        {!strip ? head : why && !fields[at].error ? <Says text={why} of="failed" bare /> : title}
-        {strip && fields.length > 1 && <Text style={styles.count} {...a11yHidden()}>{`${at + 1}/${fields.length}`}</Text>}
+        {!strip ? head : why && (beside || !fields[at].error) ? <Says text={why} of="failed" bare /> : title}
+        {oneAtATime && fields.length > 1 && <Text style={styles.count} {...a11yHidden()}>{`${at + 1}/${fields.length}`}</Text>}
       </View>
       <View style={strip ? styles.stripRow : { gap }}>
-        <View testID="card-fields" style={[strip && styles.share, slots ? { height: strip ? stripH : rows * row + (rows - 1) * gap } : { gap }]}>
+        <View testID="card-fields" style={[strip && styles.share, beside && styles.sideBySide, slots ? { height: strip ? stripH : rows * row + (rows - 1) * gap } : { gap }]}>
           {fields.map(({ name, node }, i) => (
-            <Slot key={name} at={strip ? 0 : i} step={step} h={h} away={strip && i !== at} enters={!first.includes(name)}>
-              <FieldsLaid value={{ tall: h, inside: slots, away: strip && i !== at, onTyping: () => setTyped(name) }}>{node}</FieldsLaid>
+            <Slot key={name} at={strip ? 0 : i} step={step} h={h} shares={beside} away={oneAtATime && i !== at} enters={!first.includes(name)}>
+              <FieldsLaid value={{ tall: strip ? stripH : h, inside: slots, away: beside || (oneAtATime && i !== at), onTyping: () => setTyped(name) }}>{node}</FieldsLaid>
             </Slot>
           ))}
           {link && !strip && <Slot key="link" at={fields.length} step={step} h={h}><View style={styles.link}>{link}</View></Slot>}
@@ -148,6 +155,7 @@ const styles = StyleSheet.create({
   slot: { position: "absolute", left: 0, right: 0, top: 0 },
   link: { flex: 1, alignItems: "flex-end", justifyContent: "center" },
   whole: { flexGrow: 1 },
+  sideBySide: { flexDirection: "row", gap: Spacing.cosy },
   share: { flex: 1 },
   foot: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
   footUpright: { flexDirection: "column", alignItems: "stretch", gap: Spacing.sm },

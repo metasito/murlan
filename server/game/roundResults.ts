@@ -90,6 +90,10 @@ export async function commitRoundResults(
 
       let unlocked: UnlockedAchievements = {};
       if (seated.length > 0) {
+        // First of a round somebody else cut short won nothing, and lost nothing either: a streak stands.
+        const wonRound = (r: (typeof seated)[number]) => (r.placement === 1 && !r.cutShort ? 1 : 0);
+        const held = seated.filter((r) => r.cutShort && !r.abandoned).map((r) => r.userId);
+        const streakStands = held.length > 0 ? inArray(userStats.userId, held) : sql`false`;
         // The inserted row is this round alone; the update folds it into the stored one.
         await tx
           .insert(userStats)
@@ -97,10 +101,10 @@ export async function commitRoundResults(
             seated.map((r) => ({
               userId: r.userId,
               roundsPlayed: 1,
-              roundsWon: r.placement === 1 ? 1 : 0,
+              roundsWon: wonRound(r),
               matchesWon: r.matchWon ? 1 : 0,
-              currentStreak: r.placement === 1 ? 1 : 0,
-              bestStreak: r.placement === 1 ? 1 : 0,
+              currentStreak: wonRound(r),
+              bestStreak: wonRound(r),
               bombsPlayed: r.playedBomb ? 1 : 0,
             }))
           )
@@ -110,7 +114,7 @@ export async function commitRoundResults(
               roundsPlayed: sql`${userStats.roundsPlayed} + 1`,
               roundsWon: sql`${userStats.roundsWon} + excluded.rounds_won`,
               matchesWon: sql`${userStats.matchesWon} + excluded.matches_won`,
-              currentStreak: sql`case when excluded.rounds_won = 1 then ${userStats.currentStreak} + 1 else 0 end`,
+              currentStreak: sql`case when excluded.rounds_won = 1 then ${userStats.currentStreak} + 1 when ${streakStands} then ${userStats.currentStreak} else 0 end`,
               bestStreak: sql`case when excluded.rounds_won = 1
                 then greatest(${userStats.bestStreak}, ${userStats.currentStreak} + 1)
                 else ${userStats.bestStreak} end`,
@@ -125,7 +129,7 @@ export async function commitRoundResults(
             gameMode: entry.gameMode,
             placement: r.placement,
             playerCount: r.playerCount,
-            points: placementPoints(r.placement - 1, r.playerCount),
+            points: r.cutShort ? 0 : placementPoints(r.placement - 1, r.playerCount),
             opponents: opponentIds.filter((id) => id !== r.userId),
             ratingDelta: deltas.get(r.userId) ?? null,
             abandoned: r.abandoned ?? false,
@@ -183,6 +187,15 @@ export async function commitRoundResults(
     if (err === ABSENT) return { kind: "absent" };
     throw err;
   }
+}
+
+/** A match won between two rounds, when somebody left: the last round's own results are already written. */
+export async function creditMatchWin(userIds: readonly string[]): Promise<void> {
+  if (userIds.length === 0) return;
+  await db()
+    .insert(userStats)
+    .values(userIds.map((userId) => ({ userId, matchesWon: 1 })))
+    .onConflictDoUpdate({ target: userStats.userId, set: { matchesWon: sql`${userStats.matchesWon} + 1` } });
 }
 
 const TRANSIENT_CODES = new Set([

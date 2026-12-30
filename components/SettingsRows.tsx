@@ -4,7 +4,6 @@ import { StyleSheet, View } from "react-native";
 import { useSettings } from "@/context/SettingsContext";
 import { useTranslation } from "@/lib/i18n";
 import { hapticsAvailable } from "@/lib/platform";
-import { Spacing } from "@/lib/theme";
 
 /** Sound, music, and vibration where the device has it. */
 export function useSound() {
@@ -17,18 +16,18 @@ export function useSound() {
   };
 }
 
-/** Groups of controls side by side where each keeps `least` of the width there is, and one under the other where not. */
-export function SettingsColumns({ least, gap, children }: { least: number; gap: number; children: ReactNode }) {
+/** Controls two to a row where each keeps `least` of the width there is, one where not, and a last one left over takes its row. Two of unlike height stand on one foot. */
+export function SettingsGrid({ least, gap, children }: { least: number; gap: number; children: ReactNode }) {
   return (
-    <View style={[styles.columns, { columnGap: gap }]}>
-      {Children.map(children, (group) => (
-        <View style={[styles.column, { flexBasis: least }]}>{group}</View>
+    <View style={[styles.grid, { gap }]}>
+      {Children.toArray(children).map((control, i) => (
+        <View key={i} style={[styles.cell, { flexBasis: least }]}>{control}</View>
       ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  columns: { flexDirection: "row", flexWrap: "wrap", rowGap: Spacing.cosy },
-  column: { flexGrow: 1, flexShrink: 1, gap: Spacing.cosy, justifyContent: "space-between" },
+  grid: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end" },
+  cell: { flexGrow: 1, flexShrink: 1 },
 });

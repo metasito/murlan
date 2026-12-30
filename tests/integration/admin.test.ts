@@ -15,7 +15,7 @@ import {
 } from "../helpers/testServer.ts";
 import { dropped, eventually, openSocket, reconnectWith, register, waitFor } from "../helpers/client.ts";
 import { userStore } from "../../server/store/userStore.ts";
-import { mintAuthToken } from "../../server/http/authTokens.ts";
+import { replaceAuthCode } from "../../server/http/authTokens.ts";
 import { usernameProblem } from "../../shared/username.ts";
 import { CLIENT_ERROR_RETENTION_DAYS as retentionDays } from "../../server/http/clientErrors.ts";
 import { sweepRetention } from "../../server/game/retention.ts";
@@ -302,7 +302,7 @@ describe("the admin dashboard", { skip: hasDatabase() ? false : skipMessage() },
     assert.equal((await report(user.id)).status, 201);
     await server.query(`UPDATE users SET email_verified_at = now() WHERE id = $1`, [user.id]);
     await server.query(`INSERT INTO push_tokens (token, user_id, platform, locale) VALUES ('ExponentPushToken[sus]', $1, 'ios', 'en')`, [user.id]);
-    const resetToken = await mintAuthToken(user.id, "password_reset", 60_000);
+    const code = await replaceAuthCode({ userId: user.id, email: user.email!, purpose: "password_reset", ttlMs: 60_000 });
     const [session] = await server.query<{ sid: string }>(`SELECT sid FROM session WHERE sess->>'userId' = $1`, [user.id]);
     const saved = await server.query<{ sess: object; expire: string }>(`SELECT sess, expire FROM session WHERE sid = $1`, [session!.sid]);
     const socket = await reconnectWith(server, cookie);
@@ -319,7 +319,7 @@ describe("the admin dashboard", { skip: hasDatabase() ? false : skipMessage() },
     assert.equal((await fetch(`${server.url}/api/auth/me`, { headers: { cookie } })).status, 401);
     await refusedAsSuspended(await login("to_suspend"));
     assert.deepEqual(await server.query(`SELECT 1 FROM session WHERE sess->>'userId' = $1`, [user.id]), [], "a refused sign-in left a session");
-    await refusedAsSuspended(await post("/api/auth/reset-password", undefined, { token: resetToken, newPassword: "another-pw-77" }));
+    await refusedAsSuspended(await post("/api/auth/reset-password", undefined, { email: user.email, code, newPassword: "another-pw-77" }));
     assert.deepEqual(await server.query(`SELECT 1 FROM push_tokens WHERE user_id = $1`, [user.id]), []);
 
     // A session written back by a request that was in flight when the suspension deleted it.
