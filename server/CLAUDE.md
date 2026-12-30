@@ -38,6 +38,9 @@ per instance, cluster peak — read by server and tests.
   trust client state for an outcome.
 - **Ticket auth only.** The handshake accepts a live session or a single-use ticket; a bare
   `handshake.auth.userId` is an impersonation vector (`tests/integration/auth.test.ts`).
+- **Every way in declares its protection.** A route: who may call it (`routesAuthenticated.test.ts`,
+  `mountedRoutes.test.ts` for the whole app) and how often (`tests/helpers/routeLimiters.ts`). An intent: its
+  schema and its limit, which `onEvent` will not compile without. Request bodies are JSON only (`bodyLimit.test.ts`).
 - **Register every listener before the first `await`** in the socket connection handler.
   Socket.io drops events with no listener, and the client emits `game:rejoin` synchronously on
   connect.

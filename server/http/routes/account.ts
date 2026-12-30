@@ -73,6 +73,14 @@ export const accountExportLimiter = routeLimiter({
   message: payload("RATE_LIMITED"),
 });
 
+/** By address: the link is opened with no session. */
+export const exportDownloadLimiter = routeLimiter({
+  name: "exportDownload",
+  windowMs: 60 * 1000,
+  defaultMax: 20,
+  message: payload("RATE_LIMITED"),
+});
+
 export function mountAccount(app: Express): void {
   // The token rides the session so /api/auth/logout can withdraw it: a client
   // cold-started since registering no longer knows it.
@@ -129,7 +137,7 @@ export function mountAccount(app: Express): void {
     }
   });
 
-  onSignedIn(app, "POST /api/users/me/tutorial-seen", async (_req, res, userId) => {
+  onSignedIn(app, "POST /api/users/me/tutorial-seen", readLimiter, async (_req, res, userId) => {
     // The endpoint is also a second device's catch-up write, which is no second start.
     if (await userStore.markTutorialSeen(userId)) trackStep("tutorial.started", userId);
     res.json({ ok: true });
@@ -149,6 +157,7 @@ export function mountAccount(app: Express): void {
   on(
     app,
     "GET /api/users/me/export/download",
+    exportDownloadLimiter,
     validateQuery(AccountExportDownloadQuery, "INVALID_TOKEN"),
     async (req, res) => {
       const userId = await redeemAuthToken(req.query.token, "account_export");

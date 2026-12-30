@@ -41,10 +41,9 @@ function logRefusal(
 }
 
 export interface EventOptions {
-  /** Max invocations per window for this user. Omit for no limit. */
-  limit?: number;
-  /** Window length in ms (default 10s). */
-  windowMs?: number;
+  /** Max invocations per window for this user. */
+  limit: number;
+  windowMs: number;
   /** The allowance this event spends, shared with every event naming it. Defaults to the event's own. */
   bucket?: string;
   /**
@@ -169,7 +168,7 @@ export function onEvent<E extends keyof InboundSchemas>(
   event: E,
   schema: z.ZodType<z.infer<InboundSchemas[E]>> & InboundSchemas[E],
   handler: (payload: z.infer<InboundSchemas[E]>, context: EventContext) => Outcome | Promise<Outcome>,
-  options: EventOptions = {}
+  options: EventOptions
 ): void {
   // Unknown until the schema below parses it: the map types what a client should send, not what it did.
   socket.on(event, ((...args: unknown[]) => {
@@ -215,9 +214,8 @@ export function onEvent<E extends keyof InboundSchemas>(
     // Both checks come before the queue: a packet waiting its turn to be refused
     // is held in memory for as long as the handler ahead of it is.
     if (
-      options.limit !== undefined &&
       // Records its own refusal, once per window rather than per packet.
-      !allowSocketAction(socket, options.bucket ?? event, options.limit, options.windowMs ?? 10_000)
+      !allowSocketAction(socket, options.bucket ?? event, options.limit, options.windowMs)
     ) {
       refuseUnqueued();
       return;

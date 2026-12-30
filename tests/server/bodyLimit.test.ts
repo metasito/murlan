@@ -18,7 +18,7 @@ async function withApp(run: (url: string, reached: () => number) => Promise<void
   let reached = 0;
   app.post("/echo", (req, res) => {
     reached += 1;
-    res.json({ bytes: Buffer.byteLength(JSON.stringify(req.body)) });
+    res.json({ bytes: Buffer.byteLength(JSON.stringify(req.body) ?? "") });
   });
   app.use(errorHandler);
   const site = await served(app);
@@ -73,13 +73,11 @@ test("malformed JSON is unchanged: a 400 in the standard shape", async () => {
   });
 });
 
-test("urlencoded bodies carry the same limit", async () => {
-  await withApp(async (url, reached) => {
-    const small = await post(url, "username=ana", "application/x-www-form-urlencoded");
-    assert.equal(small.status, 200);
-    const big = await post(url, `username=${"x".repeat(BODY_LIMIT_BYTES)}`, "application/x-www-form-urlencoded");
-    assert.equal(big.status, 413);
-    assert.equal(((await big.json()) as { code: string }).code, "PAYLOAD_TOO_LARGE");
-    assert.equal(reached(), 1, "only the small body reached the handler");
-  });
+test("only a JSON body is read", async () => {
+  for (const type of ["application/x-www-form-urlencoded", "text/plain"]) {
+    await withApp(async (url) => {
+      const res = await post(url, type === "text/plain" ? '{"username":"ana"}' : "username=ana", type);
+      assert.deepEqual(await res.json(), { bytes: 0 }, `${type} reached the handler`);
+    });
+  }
 });

@@ -57,6 +57,11 @@ describe("who may open a socket", { skip: hasDatabase() ? false : skipMessage() 
     next.socket.close();
   });
 
+  test("no client script is served beside the sockets", async () => {
+    const res = await fetch(`${server.url}/socket.io/socket.io.js`);
+    assert.equal(res.status, 400);
+  });
+
   test("an allowed origin still connects", async () => {
     const attempt = await openSocket(server, { cookie, origin: server.url });
     assert.ok(attempt.ok, attempt.ok ? "" : attempt.err);
