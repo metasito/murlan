@@ -22,6 +22,7 @@ const snapshot: AdminSnapshot = {
   crashGroups: [],
   bugReports: [],
   playerReports: [],
+  suspended: [],
   mail: { configured: true, attempted: 0, succeeded: 0, failed: 0 },
   usage: [],
   serverErrors: [],

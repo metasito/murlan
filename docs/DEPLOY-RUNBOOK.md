@@ -388,12 +388,8 @@ psql "$DATABASE_URL" -c "UPDATE users SET is_admin = true WHERE username = '<use
 ```
 
 Player reports are mailed to each administrator whose own address is verified, so verify it in the
-app. `/admin` lists each report with Suspend or Restore, and Reset name. A suspended player whose
-report is no longer listed (90 days, or the reporter deleted their account) is restored by hand:
-
-```bash
-psql "$DATABASE_URL" -c "UPDATE users SET suspended_at = NULL WHERE username = '<username>';"
-```
+app. `/admin` lists each report with Suspend or Restore, and Reset name; its "Suspended
+accounts" panel restores one whose report is gone.
 
 `/privacy` and `/terms` serve `docs/PRIVACY.md` and `docs/TERMS.md`, read once at boot from the
 `docs/` folder beside `server_dist/` (`server/http/legalPages.ts`). A deploy ships `docs/` with

@@ -333,6 +333,26 @@ describe("the admin dashboard", { skip: hasDatabase() ? false : skipMessage() },
     assert.equal((await login("to_suspend")).status, 200);
   });
 
+  test("a suspended account no report names any more is still listed, and restored from there", async () => {
+    const [older, newer] = [await register(server, "unreported_a"), await register(server, "unreported_b")];
+    for (const { user } of [older, newer]) assert.equal((await act(user.id, "suspend", ownerCookie)).status, 303);
+    const panel = async () => {
+      const body = await (await get(ownerCookie)).text();
+      const at = body.indexOf("<h2>Suspended accounts</h2>");
+      assert.ok(at >= 0, "the page has no suspended accounts panel");
+      return body.slice(at, body.indexOf("</section>", at));
+    };
+
+    const listed = await panel();
+    assert.match(listed, /<td>unreported_b<\/td><td>\d{4}-\d\d-\d\dT[^<]+<\/td>.*<td>unreported_a<\/td>/);
+    assert.ok(listed.includes(`action="/admin/users/${older.user.id}/restore"`));
+
+    assert.equal((await act(older.user.id, "restore", ownerCookie)).status, 303);
+    const left = await panel();
+    assert.ok(!left.includes("unreported_a") && left.includes("unreported_b"), left);
+    assert.equal((await login("unreported_a")).status, 200);
+  });
+
   test("nobody but the owner may act on an account, and an administrator's cannot be suspended", async () => {
     const { user } = await register(server, "left_alone");
     for (const action of ["suspend", "restore", "reset-name"]) {
