@@ -8,7 +8,7 @@ import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../h
 import { register } from "../helpers/client.ts";
 import { db } from "../../server/store/db.ts";
 import { userStore } from "../../server/store/userStore.ts";
-import { mintAuthToken } from "../../server/http/authTokens.ts";
+import { replaceAuthCode } from "../../server/http/authTokens.ts";
 import { settleInFlight } from "../../server/shared/inFlight.ts";
 import { users } from "../../shared/schema.ts";
 
@@ -232,6 +232,16 @@ describe("sign in with Apple", { skip: hasDatabase() ? false : skipMessage() }, 
     }
   });
 
+  test("an account its twin made after the lookup by subject is signed in, not asked for a password", async (t) => {
+    const identity = await token("sub_late_twin");
+    const { body: twin } = await apple(identity, { username: "apple_late_twin" });
+    const lookup = t.mock.method(userStore, "getUserByAppleSub", async () => undefined);
+    const second = await apple(identity, { username: "apple_late_twin" });
+    assert.equal(lookup.mock.callCount(), 1);
+    assert.equal(second.status, 200);
+    assert.equal(second.body.id, twin.id);
+  });
+
   test("a first sign-in whose session cannot be saved leaves no account", async () => {
     const identity = await token("sub_rollback");
     await server.query("ALTER TABLE session ADD CONSTRAINT session_writes_fail CHECK (false) NOT VALID");
@@ -264,8 +274,9 @@ describe("sign in with Apple", { skip: hasDatabase() ? false : skipMessage() }, 
     const change = await post("/api/auth/change-password", { currentPassword: PASSWORD, newPassword: "another-good-pw" }, cookie);
     assert.equal(change.status, 401);
 
-    const reset = await mintAuthToken(user.id, "password_reset", 60_000);
-    assert.equal((await post("/api/auth/reset-password", { token: reset, newPassword: "another-good-pw" })).status, 200);
+    const email = user.email as string;
+    const code = await replaceAuthCode({ userId: user.id, email, purpose: "password_reset", ttlMs: 60_000 });
+    assert.equal((await post("/api/auth/reset-password", { email, code, newPassword: "another-good-pw" })).status, 200);
     const signedIn = await login("another-good-pw");
     assert.equal(signedIn.status, 200);
     assert.equal((await signedIn.json()).hasPassword, true);

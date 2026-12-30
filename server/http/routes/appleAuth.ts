@@ -57,6 +57,8 @@ async function resolveAccount(identity: AppleIdentity, username?: string, passwo
   if (known) return { kind: "known", user: known };
 
   const holder = email ? await userStore.getVerifiedUserByEmail(email) : undefined;
+  // A second tap's twin made this account since the lookup by subject.
+  if (holder?.appleSub === subject) return { kind: "known", user: holder };
   if (holder && email) {
     if (password === undefined) return { kind: "linkRequired" };
     if (!(await verifyPassword(password, holder.password)).ok) return { kind: "wrongPassword" };
