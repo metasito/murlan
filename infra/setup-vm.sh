@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# First-time setup of the one VM (docs/OPERATIONS.md). Run as root, safe to run again.
+# First-time setup of the one VM (docs/operations/OPERATIONS.md). Run as root, safe to run again.
 # Order matters: the provider firewall must already allow inbound TCP 22 and nothing else,
 # so Coolify's sign-up page is never public. This script never closes SSH.
 set -euo pipefail

@@ -20,7 +20,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { imageSize, IMAGES_DIR, listImages } from "../../scripts/asset-budget.mjs";
+import { imageSize, IMAGES_DIR, listImages } from "../../scripts/build/asset-budget.mjs";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
 
 export const TARGET_SCALE = 3;

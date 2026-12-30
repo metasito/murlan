@@ -27,13 +27,13 @@ deployed database, so no history has to be carried.
    which drizzle's migrator asks for.
 
 Until launch the baseline is the only file, custom SQL included, and is regenerated rather than
-added to (`docs/HOSTING.md` § Before launch).
+added to (`docs/operations/HOSTING.md` § Before launch).
 
 ## Consequences
 
 - A schema change is two files in one commit: the schema and its generated SQL.
 - Files are applied in one transaction: a failed migration leaves nothing behind, and an index
-  cannot be built `CONCURRENTLY` in one (`docs/DEPLOY-RUNBOOK.md` § "Pre-create a big index").
+  cannot be built `CONCURRENTLY` in one (`docs/operations/DEPLOY-RUNBOOK.md` § "Pre-create a big index").
 - drizzle-kit qualifies enum types and referenced tables with `"public".`; it is deleted by hand,
   because every test run has a schema of its own.
 - Column types and constraints of an existing database are no longer compared at boot: the ledger

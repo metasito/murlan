@@ -66,7 +66,7 @@ export function spawnEnv({ number, at = null, reason = null, turns }, base = pro
 
 /**
  * Points a test run's evidence key at a temp directory, unless it already names one. The one setup
- * shared by `scripts/nodeTest.mjs` and the loop's preload, so no test touches the real per-user key.
+ * shared by `tools/ci/nodeTest.mjs` and the loop's preload, so no test touches the real per-user key.
  *
  * @param {Record<string, string | undefined>} env
  * @param {string} tmp

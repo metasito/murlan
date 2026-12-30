@@ -2,7 +2,7 @@
  * Every Google Play picture, from the web build: `npm run store:play -- [--from <folder>]`.
  *
  * Any machine with Docker, or with DATABASE_URL and REDIS_URL: two of the screens are signed in, on the real server
- * and a throwaway schema. It writes docs/app-store/play/. `--from` draws again from the bare screens of an earlier run.
+ * and a throwaway schema. It writes store/play/. `--from` draws again from the bare screens of an earlier run.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,7 +18,7 @@ import { buildWeb, screenOf } from "./web.ts";
 import { redrawn } from "./webp.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const OUT = path.join(ROOT, "docs/app-store/play");
+const OUT = path.join(ROOT, "store/play");
 const LOCALES = { "en-US": "en-US", "it-IT": "it-IT", sq: "sq-AL" } as const;
 const DEVICES = {
   phone: { viewport: { w: SCREEN.w / 2, h: SCREEN.h / 2 }, dpr: 3 },
@@ -28,7 +28,7 @@ type Device = keyof typeof DEVICES;
 
 const { values: flags } = parseArgs({ options: { from: { type: "string" } } });
 const work = flags.from ?? mkdtempSync(path.join(tmpdir(), "murlan-play-"));
-const captions = JSON.parse(readFileSync(path.join(ROOT, "docs/app-store/screenshots/captions.json"), "utf8")) as Record<string, Record<string, Words>>;
+const captions = JSON.parse(readFileSync(path.join(ROOT, "store/screenshots/captions.json"), "utf8")) as Record<string, Record<string, Words>>;
 const every = Object.entries(PLAY_LANGS).flatMap(([lang, { captions: said }]) =>
   (Object.keys(DEVICES) as Device[]).flatMap((device) => Object.keys(captions).map((id) => ({ lang: lang as keyof typeof PLAY_LANGS, device, id, words: captions[id][said], screen: path.join(work, `${lang}-${device}-${id}.png`) })))
 );

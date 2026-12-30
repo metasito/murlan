@@ -95,7 +95,7 @@ export const SIGNED_IN: Record<string, SignedIn> = {
 
 /** Builds the web app into dist-e2e/ if the tree has moved since the last build. */
 export function buildWeb(root: string): void {
-  const built = spawnSync(process.execPath, [path.join(root, "scripts/e2e-server.mjs"), "--export"], { cwd: root, stdio: "inherit" });
+  const built = spawnSync(process.execPath, [path.join(root, "scripts/dev/e2e-server.mjs"), "--export"], { cwd: root, stdio: "inherit" });
   if (built.status !== 0) throw new Error("the web export failed");
 }
 

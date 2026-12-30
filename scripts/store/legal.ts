@@ -11,11 +11,11 @@ const DIGITS = 12;
 export function staleTranslations(root: string): string[] {
   const found: string[] = [];
   for (const [page, source] of Object.entries(LEGAL_SOURCES)) {
-    const now = createHash("sha256").update(readFileSync(path.join(root, "docs", source))).digest("hex").slice(0, DIGITS);
+    const now = createHash("sha256").update(readFileSync(path.join(root, "legal", source))).digest("hex").slice(0, DIGITS);
     for (const lang of TRANSLATED) {
-      const file = `docs/app-store/site/${lang}/${page}.md`;
+      const file = `website/${lang}/${page}.md`;
       const first = existsSync(path.join(root, file)) ? readFileSync(path.join(root, file), "utf8").split("\n", 1)[0] : "";
-      if (!first.includes(` at ${now} `)) found.push(`${file} does not translate docs/${source} as it stands: update it and write "at ${now}" in its first line`);
+      if (!first.includes(` at ${now} `)) found.push(`${file} does not translate legal/${source} as it stands: update it and write "at ${now}" in its first line`);
     }
   }
   return found;

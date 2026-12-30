@@ -17,7 +17,7 @@ these by box number; the numbering below is that citation's target.
   `users.email_verified_at` land nullable, under a case-insensitive unique index
   (`users_email_lower_uq`). An account with no email keeps every capability it has today and is
   invited by a non-blocking in-app banner to add one; it cannot self-serve a password reset until
-  it does, and `scripts/reset-password.mjs` is its recovery path until then. No hard deadline —
+  it does, and `scripts/database/reset-password.mjs` is its recovery path until then. No hard deadline —
   that is a product-policy call the owner can add later without a schema change.
 - **Box 2 — Token storage, lifetime, single-use.** One `auth_tokens` table (`user_id`, `purpose`:
   `password_reset` | `email_verify`, `token_hash`, `expires_at`, `used_at`) serves both purposes
@@ -46,7 +46,7 @@ these by box number; the numbering below is that citation's target.
 
 ## Consequences
 
-`scripts/reset-password.mjs` survives as the break-glass tool for an account with no verified
+`scripts/database/reset-password.mjs` survives as the break-glass tool for an account with no verified
 email, or one that has lost access to its mailbox. A future review reading only the box number in
 a source comment should read this record, not re-derive the reasoning behind it — the reversal
 cost of each box is documented in the original design thread on #861–#864, cheapest for Boxes 3–6,

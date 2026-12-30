@@ -5,7 +5,7 @@ import { cardStrength, emptyRankTally, type Card } from "../../lib/game/gameEngi
 import {
   handHasLegalRoyalStraight,
   isCertainLead,
-} from "../../scripts/measureHeadsUpBalance.ts";
+} from "../../scripts/bench/measureHeadsUpBalance.ts";
 
 describe("handHasLegalRoyalStraight", () => {
   test("no cards of any suit reach 5 in a row: false", () => {

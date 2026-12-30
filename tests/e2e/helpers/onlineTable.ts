@@ -71,7 +71,7 @@ export interface OpenedOnlineTable {
  * long this harness took to get here. Waiting for "your turn" to arrive,
  * however long that took, used to measure whatever hand of tricks had
  * already played out by then — a table that isn't the one
- * `tests/e2e/57-polish-audit/` records a freshly-dealt one against (#785).
+ * `tests/e2e/online-table-record/` records a freshly-dealt one against (#785).
  * So this checks who led the instant the deal is on screen, before any
  * clock can have fired anywhere at the table — there being no bots left to
  * arm one for.

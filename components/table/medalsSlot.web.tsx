@@ -1,4 +1,4 @@
-// The medals come with the screens behind home, whose profile draws the same ones (docs/BUNDLE.md).
+// The medals come with the screens behind home, whose profile draws the same ones (docs/engineering/BUNDLE.md).
 import { createElement, Fragment, type ComponentProps } from "react";
 import { innerChunk } from "@/components/menuChunks";
 import { chunk, useChunk } from "@/lib/chunk";

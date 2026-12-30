@@ -13,7 +13,7 @@ import {
   imageSize,
   measureAssets,
   SCREEN_BUDGETS,
-} from "../../scripts/asset-budget.mjs";
+} from "../../scripts/build/asset-budget.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 

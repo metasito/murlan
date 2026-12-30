@@ -22,7 +22,7 @@ issue** until the user says stop or the route stops being `triage`; say which.
    (`docs/agents/issue-tracker.md` → *Recipes*).
 5. **Release.** Remove `needs-triage`, then `in-progress`: the picker skips an `in-progress` issue
    in every bucket, so a claim left behind hides it from the queue for good. Triage closes nothing
-   on its own — a `rejected` issue stays open (`docs/BRIEF.md`).
+   on its own — a `rejected` issue stays open (`docs/product/BRIEF.md`).
 6. **Report**, per issue, two lines: the number and what it asked for, then the label and size it
    got and why.
 

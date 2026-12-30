@@ -1,4 +1,4 @@
-// The table's settings come with the screens behind home, which every way to a table passes (docs/BUNDLE.md).
+// The table's settings come with the screens behind home, which every way to a table passes (docs/engineering/BUNDLE.md).
 import { createElement, Fragment, useEffect, type ComponentProps } from "react";
 import { innerChunk } from "@/components/menuChunks";
 import { chunk, useChunk } from "@/lib/chunk";

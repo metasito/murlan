@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import http from "node:http";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
-import { createCollector } from "../../scripts/diagnostics-collector.mjs";
-import { burstStalls, flingerUnderruns, flingerVerdict, hitches, meanHz, verdict } from "../../scripts/diagnostics-verdict.mjs";
+import { createCollector } from "../../scripts/bench/diagnostics-collector.mjs";
+import { burstStalls, flingerUnderruns, flingerVerdict, hitches, meanHz, verdict } from "../../scripts/bench/diagnostics-verdict.mjs";
 
 const RELEASE = { k: "build", t: 0, dev: false, scriptURL: "file:///var/containers/Bundle/Application/X/murlan.app/main.jsbundle" };
 

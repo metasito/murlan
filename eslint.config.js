@@ -1,9 +1,9 @@
 const { defineConfig } = require('eslint/config');
-const baseConfig = require('./eslint.base.cjs');
+const baseConfig = require('./config/eslint/base.cjs');
 const globals = require('globals');
-const { guardBlocks } = require('./eslint.guards.cjs');
+const { guardBlocks } = require('./config/eslint/guards.cjs');
 
-// The selectors live in eslint.selectors.cjs so tests/ui-rules/spacingLint can assert
+// The selectors live in config/eslint/selectors.cjs so tests/ui-rules/spacingLint can assert
 // against the string this actually runs, rather than a copy of it.
 const {
   SCALED_LITERAL,
@@ -22,7 +22,7 @@ const {
   NOTICE_PAINT,
   NOTICE_PAINT_MESSAGE,
   NOTICE_PAINT_IMPORTS,
-} = require('./eslint.selectors.cjs');
+} = require('./config/eslint/selectors.cjs');
 
 const TOKEN_SYNTAX = [
   {
@@ -152,7 +152,7 @@ module.exports = defineConfig([
     },
   },
   {
-    // eslint.base.cjs registers `@typescript-eslint` only for TS files, and
+    // config/eslint/base.cjs registers `@typescript-eslint` only for TS files, and
     // a flat-config block may only name a rule from a plugin registered for the
     // same file — which is why this names .ts/.tsx rather than every file.
     files: ["**/*.{ts,tsx}"],
@@ -168,7 +168,7 @@ module.exports = defineConfig([
   },
   {
     // Everything here runs under Node, not in the app bundle, so it gets
-    // Node's globals instead of the browser set eslint.base.cjs assumes
+    // Node's globals instead of the browser set config/eslint/base.cjs assumes
     // for the client.
     files: ["*.config.{js,ts}", "scripts/**", "tools/**", "server/**", "tests/**"],
     languageOptions: { globals: globals.node },
@@ -221,7 +221,7 @@ module.exports = defineConfig([
     },
   },
   {
-    // eslint.base.cjs allows Metro's default assetExts, which lack the FLAC metro.config.js adds.
+    // config/eslint/base.cjs allows Metro's default assetExts, which lack the FLAC metro.config.js adds.
     files: ["lib/device/musicTracks.ts"],
     rules: {
       "@typescript-eslint/no-require-imports": ["warn", { allow: ["\\.flac$"] }],

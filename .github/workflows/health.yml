@@ -23,4 +23,4 @@ jobs:
       - name: Probe
         env:
           PROD_URL: ${{ vars.PROD_URL }}
-        run: node scripts/probe-health.mjs
+        run: node tools/ci/probe-health.mjs

@@ -15,13 +15,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { expectedRouteKeys } from "./bundleRoutes.mjs";
+import { expectedRouteKeys } from "./build/bundleRoutes.mjs";
 
 // Node warns of every TypeScript module it parses, before a static import's own importer has run.
 process.removeAllListeners("warning");
 const { ALL_CAPTURE_STATES } = await import("../lib/captureStates.ts");
 const { settled } = await import("../tests/e2e/helpers/settle.ts");
-const { film, open, serve } = await import("./play-check.mjs");
+const { film, open, serve } = await import("./dev/play-check.mjs");
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SIZES = { phone: { w: 874, h: 402 }, desktop: { w: 1440, h: 900 } };
@@ -55,7 +55,7 @@ if (names.length === 0 || unknown.length > 0) {
 }
 
 // The e2e build is the one that carries /capture. This exports it only when the tree has moved, and starts nothing.
-const built = spawnSync(process.execPath, [path.join(ROOT, "scripts/e2e-server.mjs"), "--export"], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+const built = spawnSync(process.execPath, [path.join(ROOT, "scripts/dev/e2e-server.mjs"), "--export"], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 if (built.status !== 0) {
   console.error(`the web export failed:\n${`${built.stdout}${built.stderr}`.slice(-3000)}`);
   process.exit(1);

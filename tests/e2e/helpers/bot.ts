@@ -291,7 +291,7 @@ function requiredReplySize(desc: string): number | null {
   return REPLY_SIZE.find(([shape]) => shape.test(desc))?.[1] ?? null;
 }
 
-/** The combination sizes worth trying once the singles are done; a bomb answers anything (docs/GAME-RULES.md §5). */
+/** The combination sizes worth trying once the singles are done; a bomb answers anything (docs/product/GAME-RULES.md §5). */
 export function comboSizesToTry(desc: string): number[] {
   const replySize = requiredReplySize(desc);
   if (replySize !== null) return Array.from(new Set([replySize === -1 ? 4 : replySize, 4]));
@@ -482,7 +482,7 @@ async function playOrPass(
   return "passed";
 }
 
-// The valid giveback ranks (docs/GAME-RULES.md §10: rank 3 through 10). Matching
+// The valid giveback ranks (docs/product/GAME-RULES.md §10: rank 3 through 10). Matching
 // on this — rather than excluding known UI chrome by label — means the
 // selector can't accidentally land on an unrelated button such as the
 // top-bar quit control, whatever its label happens to be.
@@ -514,7 +514,7 @@ async function giveCandidateLabels(page: Page): Promise<string[]> {
 }
 
 /**
- * Gives back a card during the between-rounds exchange (docs/GAME-RULES.md §10).
+ * Gives back a card during the between-rounds exchange (docs/product/GAME-RULES.md §10).
  *
  * Select-then-confirm: clicking a card only picks it, and the give happens on
  * the table's own GIOCA, which the exchange borrows (#533). Both clicks are

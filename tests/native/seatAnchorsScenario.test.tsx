@@ -24,7 +24,7 @@ beforeAll(() => {
     .find(([name]) => name === 'seatAnchors')![1];
 });
 
-const GATE = pathToFileURL(path.resolve(__dirname, '../../scripts/diagnostics-verdict.mjs')).href;
+const GATE = pathToFileURL(path.resolve(__dirname, '../../scripts/bench/diagnostics-verdict.mjs')).href;
 const gate = (rows: DiagRow[]) => {
   const src = `import { GATES } from ${JSON.stringify(GATE)}; let s = ''; for await (const c of process.stdin) s += c; console.log(JSON.stringify(GATES.seatAnchors(JSON.parse(s))));`;
   const out = spawnSync(process.execPath, ['--input-type=module', '-e', src], { input: JSON.stringify(rows), encoding: 'utf8' });

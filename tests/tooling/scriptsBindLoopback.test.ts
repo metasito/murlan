@@ -9,8 +9,8 @@ const scriptsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".
 
 /** Each entry is one exact offender and states why it may listen beyond loopback. */
 const ALLOWED: Record<string, string> = {
-  "diagnostics-collector.mjs: .listen(COLLECTOR_PORT, \"0.0.0.0\", ()": "the phone posts bench rows to the PC over the LAN; the body and file are capped instead",
-  "dev-stack.mjs: .listen(${port},'0.0.0.0',()": "canBind is a probe that opens and closes at once; it must see a port held on any interface",
+  "bench/diagnostics-collector.mjs: .listen(COLLECTOR_PORT, \"0.0.0.0\", ()": "the phone posts bench rows to the PC over the LAN; the body and file are capped instead",
+  "dev/dev-stack.mjs: .listen(${port},'0.0.0.0',()": "canBind is a probe that opens and closes at once; it must see a port held on any interface",
 };
 
 const LOOPBACK = /^(["'`])(127\.0\.0\.1|localhost|::1)\1$/;
@@ -31,7 +31,7 @@ function offenders(name: string, src: string): string[] {
 function scanned(): string[] {
   const found: string[] = [];
   for (const name of readdirSync(scriptsDir, { recursive: true, encoding: "utf8" })) {
-    if (/\.(mjs|js|ts)$/.test(name)) found.push(...offenders(name, readFileSync(path.join(scriptsDir, name), "utf8")));
+    if (/\.(mjs|js|ts)$/.test(name)) found.push(...offenders(name.split(path.sep).join("/"), readFileSync(path.join(scriptsDir, name), "utf8")));
   }
   return found;
 }

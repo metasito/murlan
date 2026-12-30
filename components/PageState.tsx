@@ -1,5 +1,5 @@
 // What a whole page says in the place of its contents: that they are on their way, or that it cannot go on.
-// Of its own, beside StateBlock: the web's first load holds these two and no more (docs/BUNDLE.md).
+// Of its own, beside StateBlock: the web's first load holds these two and no more (docs/engineering/BUNDLE.md).
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { usePage } from "@/components/pageFrame";

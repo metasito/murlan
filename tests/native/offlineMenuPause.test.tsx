@@ -1,5 +1,5 @@
 // tests/native/offlineMenuPause.test.tsx — offline, the table's menu holds the turn clock
-// (docs/GAME-RULES.md § Decisions, "The turn clock"): a follow does not run out behind the open
+// (docs/product/GAME-RULES.md § Decisions, "The turn clock"): a follow does not run out behind the open
 // sheet, and resumes with the time it had when the sheet closes; a bot on move resumes its think the same way, and the menu's "Quit?" holds both until it is answered.
 import { describe, it, expect, jest, afterEach } from '@jest/globals';
 import React from 'react';

@@ -196,7 +196,7 @@ describe("the deal at 2 players — 14 each, 26 undealt", () => {
 // a different deal.
 //
 // `dealFirstSeatFor` (`lib/game/gameEngine.ts`) is now the one place
-// `docs/GAME-RULES.md` § Decisions's "Rotating the deal" decision — reset a *new* match
+// `docs/product/GAME-RULES.md` § Decisions's "Rotating the deal" decision — reset a *new* match
 // to seat 0, rotate *within* one — is decided; every site that used to
 // re-derive it now calls that instead. The wiring test below pins that
 // `nextDealFirstSeat` itself is called from nowhere but `dealFirstSeatFor`'s

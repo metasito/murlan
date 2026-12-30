@@ -1,5 +1,5 @@
 // The only reader of the e2e build flags. `EXPO_PUBLIC_*` is inlined at bundle build time, so only a build
-// the e2e harness made (scripts/e2e-server.mjs, ios.yml, maestro.yml) ever takes an e2e branch.
+// the e2e harness made (scripts/dev/e2e-server.mjs, ios.yml, maestro.yml) ever takes an e2e branch.
 //
 // Relative imports and no `react-native`: `node --test` loads it (tests/tooling/e2eConfig.test.ts), so a
 // platform is handed in by the caller rather than read here.
@@ -73,7 +73,7 @@ export function exchangeHold(os: string): ExchangeHold | undefined {
 }
 
 // The build mark: a string in a bundle built with any test-only flag and nothing in one built without.
-// The literals stay in this condition so the minifier drops the dead branch; `scripts/e2eBuildMark.mjs`
+// The literals stay in this condition so the minifier drops the dead branch; `scripts/dev/e2eBuildMark.mjs`
 // reads the built output for it, and `tests/tooling/e2eBuildMark.test.ts` fails if the app reads a flag
 // this condition does not name.
 if (

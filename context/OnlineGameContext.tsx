@@ -888,7 +888,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     ) => {
       if (payload.userId === userId) {
         setLeftTable("vacated");
-        // A cold start must not take back a seat only the player's own press may (docs/GAME-RULES.md § Decisions).
+        // A cold start must not take back a seat only the player's own press may (docs/product/GAME-RULES.md § Decisions).
         rejoin.hold({ roomId: null });
       } else {
         const notice: NotificationData = { type: "game_info", title: t("common.notice"), message: translateServerPayload(payload), duration: Reading.notice };

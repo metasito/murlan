@@ -23,7 +23,7 @@ import {
   gzippedJsSize,
   oldSafariCheck,
   report,
-} from "../../scripts/bundle-budget.mjs";
+} from "../../scripts/build/bundle-budget.mjs";
 import { catalogs } from "../../shared/i18n.ts";
 
 const require = createRequire(import.meta.url);

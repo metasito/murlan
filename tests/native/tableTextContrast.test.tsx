@@ -23,7 +23,7 @@ import { BODY_MIN, LARGE_MIN, readsOf, resolve, sourcesRead, withOpacity } from 
 const repoRoot = path.resolve(__dirname, "..", "..");
 const THIS_TEST = "tests/native/tableTextContrast.test.tsx";
 const reads = readsOf(repoRoot, THIS_TEST);
-const { CLIENT } = require("../../eslint.guards.cjs") as { CLIENT: string[] };
+const { CLIENT } = require("../../config/eslint/guards.cjs") as { CLIENT: string[] };
 const COMPONENT_FILES = sourcesRead(repoRoot, reads);
 const READ = new Set(COMPONENT_FILES.map(([file]) => file));
 const parsed = new Map(COMPONENT_FILES.map(([file, src]) => [file, ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)]));

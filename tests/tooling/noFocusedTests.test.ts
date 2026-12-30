@@ -1,6 +1,6 @@
 // A committed `.only` makes jest skip the rest of its file and Playwright the rest of its shard,
 // green either way. `forbidOnly` covers the browser suite on CI; the `no-focused-test` guard in
-// eslint.guards.cjs covers every runner.
+// config/eslint/guards.cjs covers every runner.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

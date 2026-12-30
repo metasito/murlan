@@ -32,7 +32,7 @@ test("every Postgres image spelled anywhere is the manifest's", () => {
   );
   const count = (file: string) => refs.filter((r) => r.file === file).length;
   assert.ok(count(".github/workflows/soak.yml") >= 1, "soak.yml: its Postgres service");
-  assert.ok(count("scripts/dev-stack.mjs") >= 1, "dev-stack.mjs: the Postgres it runs");
+  assert.ok(count("scripts/dev/dev-stack.mjs") >= 1, "dev-stack.mjs: the Postgres it runs");
   assert.deepEqual(
     refs.filter((r) => r.ref !== image).map((r) => `${r.file}: ${r.ref}`),
     [],

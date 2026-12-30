@@ -14,7 +14,7 @@ remote="backup:${BACKUP_BUCKET:?}/postgres/"
 
 case "${1:-backup}" in
 backup)
-  node scripts/backup-encrypted.mjs
+  node scripts/database/backup-encrypted.mjs
   rclone copy backups "$remote" --s3-no-check-bucket
   [ -z "${BACKUP_PING_URL:-}" ] || wget -q -O /dev/null "$BACKUP_PING_URL"
   ;;
@@ -48,7 +48,7 @@ restore)
   url_of() { node -p 'const u = new URL(process.env.DATABASE_URL); u.pathname = "/" + process.argv[1]; u.href' "$1"; }
   admin=$(url_of postgres)
   psql "$admin" -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS \"$scratch\"" -c "CREATE DATABASE \"$scratch\""
-  node scripts/restore-verify.mjs --dump "restore/$dump" --scratch-url "$(url_of "$scratch")" \
+  node scripts/database/restore-verify.mjs --dump "restore/$dump" --scratch-url "$(url_of "$scratch")" \
     --tombstones "$ledger"
 
   [ -n "$promote" ] || { echo "Restored and verified in $scratch. $live was not touched."; exit 0; }

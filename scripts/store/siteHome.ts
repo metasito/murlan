@@ -12,7 +12,7 @@ interface Said {
   title: string;
   text: string;
 }
-/** docs/app-store/site/<language>/home.json; the big headlines are the store pictures' own, in captions.json. */
+/** website/<language>/home.json; the big headlines are the store pictures' own, in captions.json. */
 interface HomeWords {
   play: string;
   soon: string;
@@ -51,7 +51,7 @@ const COMBO_DESC: Record<string, TranslationKey> = {
   royalStraight: "rules.comboRoyalDesc",
 };
 
-/** The web game; the phone apps talk to the same host (`app.json`, `docs/HOSTING.md` § Addresses). */
+/** The web game; the phone apps talk to the same host (`app.json`, `docs/operations/HOSTING.md` § Addresses). */
 export const GAME_URL = "https://game.murlanroyale.com/";
 
 /** Where the site keeps a picture of this repository. */
@@ -71,7 +71,7 @@ export const HOME_ART: readonly string[] = [
 ];
 
 export function homeOf(root: string, lang: Locale, up: string, titles: Record<string, Words>, widthOf: (line: string) => number): string {
-  const w = JSON.parse(readFileSync(path.join(root, "docs/app-store/site", lang, "home.json"), "utf8")) as HomeWords;
+  const w = JSON.parse(readFileSync(path.join(root, "website", lang, "home.json"), "utf8")) as HomeWords;
   const said = escapeHtml;
   const say = (key: string) => said(translate(lang, key as TranslationKey));
 

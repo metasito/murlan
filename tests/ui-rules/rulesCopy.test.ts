@@ -1,4 +1,4 @@
-// The in-app FAQ and the tutorial say what docs/GAME-RULES.md § Decisions says and the engine does: what the winner
+// The in-app FAQ and the tutorial say what docs/product/GAME-RULES.md § Decisions says and the engine does: what the winner
 // may hand back, how a match tied at its last target ends, what beats a royal straight, and when the 3♠ opens.
 import { test } from "node:test";
 import assert from "node:assert/strict";

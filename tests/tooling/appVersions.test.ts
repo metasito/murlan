@@ -6,7 +6,7 @@
 // added there is therefore never read, never incremented, and drifts from the
 // counter the stores enforce — while reading, to anyone opening the file, as
 // the authority. `eas build:version:sync` writes exactly that state, so the
-// mistake is one command away. docs/DEPLOY-RUNBOOK.md § Store build numbers.
+// mistake is one command away. docs/operations/DEPLOY-RUNBOOK.md § Store build numbers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

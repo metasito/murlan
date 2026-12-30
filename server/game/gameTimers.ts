@@ -131,7 +131,7 @@ export const lobbyGraceMs = () => timeoutFromEnv("MURLAN_LOBBY_GRACE_MS", 20_000
  * Not derived from any of the graces above: every one of those guards a seat
  * whose occupant was connected and dropped, and this one guards a seat for
  * someone who has never arrived. Two minutes is the decision recorded in
- * `docs/BRIEF.md` §3.3 — a minute is hostile to the friend still on the bus,
+ * `docs/product/BRIEF.md` §3.3 — a minute is hostile to the friend still on the bus,
  * ten is hostile to the room.
  */
 export const seatHoldMs = () => timeoutFromEnv("MURLAN_SEAT_HOLD_MS", 120_000);
@@ -152,7 +152,7 @@ export const sweepIntervalMs = () => timeoutFromEnv("MURLAN_SWEEP_INTERVAL_MS", 
  * round already in flight, short enough that nobody reads it as a stall.
  */
 export const autoStartDelayMs = () => timeoutFromEnv("MURLAN_AUTOSTART_DELAY_MS", 4_000);
-/** docs/GAME-RULES.md § Decisions, "The next-round vote deadline". */
+/** docs/product/GAME-RULES.md § Decisions, "The next-round vote deadline". */
 export const voteDeadlineMs = () => timeoutFromEnv("MURLAN_VOTE_DEADLINE_MS", 30_000, CLOCK_CEILING_MS);
 
 export function clearAutoStart(roomId: string) {

@@ -75,7 +75,7 @@ function FlatMarks({ card, w, h }: { card: Card; w: number; h: number }) {
 
 // ─── Pictures ─────────────────────────────────────────────────────────────────
 //
-// One flat picture per card, paper, marks and figure (docs/CARD-ART.md), for every size it is drawn at.
+// One flat picture per card, paper, marks and figure (docs/engineering/CARD-ART.md), for every size it is drawn at.
 // A four-colour deck has its own clubs and diamonds.
 //
 // Each key is a function so Metro can statically resolve the require() calls,
@@ -224,7 +224,7 @@ function FacePicture({ card, w, h, corner }: { card: Card; w: number; h: number;
 
 // ─── Card back ────────────────────────────────────────────────────────────────
 //
-// Baked by scripts/bake-card-art.mjs; tests/tooling/cardArt.test.ts fails on a stale one.
+// Baked by scripts/art/bake-card-art.mjs; tests/tooling/cardArt.test.ts fails on a stale one.
 
 const BACK_ART: Record<CardBackId, () => number> = {
   smeraldo:   () => require("../assets/images/cards/back_smeraldo.webp") as number,

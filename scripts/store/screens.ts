@@ -1,6 +1,6 @@
 /**
  * The app's own screens the public site shows in a phone, from the web build: `npm run store:screens`.
- * Any machine, no server. It writes docs/app-store/site/<language>/<screen>.webp, by the ids of shots.ts.
+ * Any machine, no server. It writes website/<language>/<screen>.webp, by the ids of shots.ts.
  */
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
@@ -8,7 +8,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
-import { serve } from "../play-check.mjs";
+import { serve } from "../dev/play-check.mjs";
 import { SCREEN } from "./designs.ts";
 import { buildWeb, screenOf } from "./web.ts";
 import { webpOf } from "./webp.ts";
@@ -27,7 +27,7 @@ try {
   for (const [lang, locale] of Object.entries(LANGS)) {
     for (const name of ["1-table", "4-formats", "5-tutorial"]) {
       const screen = await screenOf(browser, { url, name, locale, viewport: { w: SCREEN.w / DPR, h: SCREEN.h / DPR }, dpr: DPR });
-      const out = path.join("docs/app-store/site", lang, `${name}.webp`);
+      const out = path.join("website", lang, `${name}.webp`);
       writeFileSync(path.join(ROOT, out), await webpOf(tab, screen, "png", SCREEN.w));
       console.log(out);
     }

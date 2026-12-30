@@ -85,7 +85,7 @@ export interface TableRoom {
 
 /**
  * The previous match's winner and loser, as seats of the roster about to be
- * dealt. A table lasts until it breaks up (docs/GAME-RULES.md § Decisions), so
+ * dealt. A table lasts until it breaks up (docs/product/GAME-RULES.md § Decisions), so
  * a new match at a standing table opens with the exchange rather than the 3♠.
  * Empty when there is nothing to carry: no previous match, a round nobody
  * played out, a match ended by the vote, or either seat no longer at the table

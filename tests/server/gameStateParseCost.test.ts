@@ -1,6 +1,6 @@
 // What the client's trust boundary costs per `game:state` frame: `gameStateSchema.safeParse` over the frames of
 // seeded four-seat rounds, as `OnlineGameContext` runs it on every one. Node at full speed, so a phone is a
-// multiple of it. Recorded in docs/WEB-PERF.md § Candidates measured first.
+// multiple of it. Recorded in docs/engineering/WEB-PERF.md § Candidates measured first.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";

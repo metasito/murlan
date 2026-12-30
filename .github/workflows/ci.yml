@@ -285,7 +285,7 @@ jobs:
         if: steps.deps.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 2
-        run: node scripts/e2e-server.mjs --export
+        run: node scripts/dev/e2e-server.mjs --export
       - name: Upload e2e-web
         if: steps.web.outcome == 'success'
         timeout-minutes: 2
@@ -370,7 +370,7 @@ jobs:
       - uses: ./.github/actions/install
 
       # tests/server/backupDb.test.ts restores a real dump — needs the same client
-      # tools scripts/backup-db.mjs itself depends on, matched to the service
+      # tools scripts/database/backup-db.mjs itself depends on, matched to the service
       # container's major version so the dump a pg_dump writes is one its own
       # psql can read back.
       # The packages the image lacks, kept between runs: `apt-get update` alone once held this step 205 s.
@@ -534,7 +534,7 @@ jobs:
         run: |
           files=$(grep -lE 'skip: .*(win32|onWindows)' tools/loop/tests/*.test.ts)
           [ -n "$files" ] || { echo "::error::No loop test skips off win32 — the selection pattern is stale."; exit 1; }
-          node scripts/nodeTest.mjs --test --test-timeout=120000 --test-force-exit --test-reporter=./tools/ci/results-failures-reporter.mjs --test-reporter-destination=stdout --test-reporter=./tools/ci/results-node-reporter.mjs --test-reporter-destination=stderr $files
+          node tools/ci/nodeTest.mjs --test --test-timeout=120000 --test-force-exit --test-reporter=./tools/ci/results-failures-reporter.mjs --test-reporter-destination=stdout --test-reporter=./tools/ci/results-node-reporter.mjs --test-reporter-destination=stderr $files
       - name: Upload test-results-harness-windows-0-${{ github.run_attempt }}
         if: ${{ !cancelled() }}
         uses: ./.github/actions/upload
@@ -603,7 +603,7 @@ jobs:
       contents: read
       # The secret scan's `e2e-web`, looked for while that job may still be running.
       actions: read
-    # Each shard boots its own disposable Postgres (scripts/e2e-server.mjs), so all of them start with
+    # Each shard boots its own disposable Postgres (scripts/dev/e2e-server.mjs), so all of them start with
     # everything else. The bundle comes from the secret scan's job, which waits on nothing: a `needs`
     # on it would hold every shard's own ~35 s of setup behind the export.
     strategy:
@@ -643,7 +643,7 @@ jobs:
       - name: Install Playwright's browser
         run: npx playwright install --only-shell chromium
 
-      # Postgres and Valkey for scripts/e2e-server.mjs, from the cache GitHub holds rather than from
+      # Postgres and Valkey for scripts/dev/e2e-server.mjs, from the cache GitHub holds rather than from
       # the registry mirror once per shard. On a cold key every shard of the run pulls them, as
       # before, and each tries to save the entry; a key already written is kept. `docker save` of a
       # `name:tag@sha256:…` ref keeps no tag, so the images are saved and run under the plain tags
@@ -653,19 +653,19 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/dev-stack-images.tar
-          key: dev-stack-images-${{ hashFiles('scripts/dev-stack.mjs', 'scripts/dockerEngine.mjs') }}
+          key: dev-stack-images-${{ hashFiles('scripts/dev/dev-stack.mjs', 'scripts/dev/dockerEngine.mjs') }}
       - name: Load the cached Docker images, or pull them when the load does not leave them
         if: steps.stack.outputs.cache-hit == 'true'
         run: |
-          if docker load -i "$RUNNER_TEMP/dev-stack-images.tar" && node scripts/dev-stack.mjs held; then exit 0; fi
+          if docker load -i "$RUNNER_TEMP/dev-stack-images.tar" && node scripts/dev/dev-stack.mjs held; then exit 0; fi
           echo "::warning::the cached Docker images did not restore; pulling them"
-          node scripts/dev-stack.mjs pull
+          node scripts/dev/dev-stack.mjs pull
       - name: Pull the Docker images and keep them
         if: steps.stack.outputs.cache-hit != 'true'
         run: |
-          node scripts/dev-stack.mjs pull
-          node scripts/dev-stack.mjs held
-          node scripts/dev-stack.mjs cached | xargs docker save -o "$RUNNER_TEMP/dev-stack-images.tar"
+          node scripts/dev/dev-stack.mjs pull
+          node scripts/dev/dev-stack.mjs held
+          node scripts/dev/dev-stack.mjs cached | xargs docker save -o "$RUNNER_TEMP/dev-stack-images.tar"
 
       # A minute, over the 41 s the first shards of five measured runs would have waited: a shorter
       # wait gives up on a bundle about to arrive and then pays for an export as well.
@@ -892,19 +892,19 @@ jobs:
 
       # lib/e2eConfig.ts's build mark survives only in a bundle built with a test-only flag.
       - name: The production web bundle carries no test-only flag
-        run: node scripts/e2eBuildMark.mjs --absent dist
+        run: node scripts/dev/e2eBuildMark.mjs --absent dist
 
       - name: The production web bundle carries no diagnostics recorder
-        run: node scripts/e2eBuildMark.mjs --absent dist --mark diagnostics
+        run: node scripts/dev/e2eBuildMark.mjs --absent dist --mark diagnostics
 
       - name: A diagnostics build carries the recorder
         env:
           EXPO_PUBLIC_DIAGNOSTICS: "1"
-        run: npx expo export --platform web --output-dir dist-diag && node scripts/e2eBuildMark.mjs --present dist-diag --mark diagnostics
+        run: npx expo export --platform web --output-dir dist-diag && node scripts/dev/e2eBuildMark.mjs --present dist-diag --mark diagnostics
 
       # Booted from here, away from the checkout's node_modules, a package the assembly missed is a red.
       - name: Assemble what production runs
-        run: node scripts/assemble-server.mjs "$RUNNER_TEMP/app"
+        run: node scripts/build/assemble-server.mjs "$RUNNER_TEMP/app"
 
       # The bundle esbuild produces is otherwise first executed by a production
       # deploy. /health answers only once the server has booted, and its body

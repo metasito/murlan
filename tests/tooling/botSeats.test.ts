@@ -84,7 +84,7 @@ test("no seat is driven alone except the pinned single-seat callers; two seats g
 describe("which combinations a reply tries after the singles", () => {
   const reply = (play: string) => `È il tuo turno. Luan ha giocato ${play}. Luan ha 9 carte in mano. Hai 9 carte in mano.`;
 
-  test("against a single only a bomb can follow (docs/GAME-RULES.md §5)", () => {
+  test("against a single only a bomb can follow (docs/product/GAME-RULES.md §5)", () => {
     assert.deepEqual(comboSizesToTry(reply("2 di Cuori")), [4]);
   });
 

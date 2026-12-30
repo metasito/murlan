@@ -1,7 +1,7 @@
 // tests/integration/passwordReset.test.ts — both password-reset paths.
 //
 // "owner password reset" below is the break-glass script
-// (scripts/reset-password.mjs): the only recovery for an account with no
+// (scripts/database/reset-password.mjs): the only recovery for an account with no
 // verified email yet, or that has lost access to its mailbox. It writes a
 // password hash directly, which means the login route has to accept it —
 // asserted here against the real server rather than by reading both sides
@@ -29,7 +29,7 @@ import { authTokens } from "../../shared/schema.ts";
 import { eq, and } from "drizzle-orm";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const script = path.join(repoRoot, "scripts", "reset-password.mjs");
+const script = path.join(repoRoot, "scripts", "database", "reset-password.mjs");
 const resetPassword = (username: string, env: NodeJS.ProcessEnv) =>
   promisify(execFile)("node", [script, username], { encoding: "utf8", env }).then((r) => r.stdout);
 

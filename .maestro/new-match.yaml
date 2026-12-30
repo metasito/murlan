@@ -1,7 +1,7 @@
 ##
 # New match flow: plays a real offline single-round match to
 # its end and confirms "New match" actually starts a new match — see
-# #55 and docs/GAME-RULES.md. `MatchLength = "single"` means "one round and
+# #55 and docs/product/GAME-RULES.md. `MatchLength = "single"` means "one round and
 # done" (lib/game/gameEngine.ts), so a single round is a genuine match ending, not
 # a shortcut around one: it is the cheapest length that reaches the state
 # this flow is about, and it is exactly the format offline-game.yaml already

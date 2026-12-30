@@ -9,7 +9,7 @@
 //
 // components/table/TableText.tsx holds the cap, so a table file cannot render
 // uncapped text by forgetting a prop — it would have to import bare Text, which
-// the `table-text` guard in eslint.guards.cjs refuses.
+// the `table-text` guard in config/eslint/guards.cjs refuses.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";

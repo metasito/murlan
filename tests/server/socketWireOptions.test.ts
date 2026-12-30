@@ -1,5 +1,5 @@
 // The socket wire bounds: deflate stays off, having failed its load run
-// (docs/BACKEND-HARNESS.md § perMessageDeflate), and the inbound cap is
+// (docs/operations/BACKEND-HARNESS.md § perMessageDeflate), and the inbound cap is
 // sized to the largest legitimate intent, not Socket.IO's 100 KB default.
 import { test } from "node:test";
 import assert from "node:assert/strict";

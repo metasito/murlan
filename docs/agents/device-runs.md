@@ -36,7 +36,7 @@ that workflow's open `device-run` issue.
 
 `gh run list --workflow=ios.yml --branch
 agent/<n>-<slug>` (or `maestro.yml`) is a ticket's current status — without `--branch` the list
-mixes in main's scheduled runs. Wait on runs with `node scripts/await-run.mjs <run-id>
+mixes in main's scheduled runs. Wait on runs with `node tools/ci/await-run.mjs <run-id>
 [<run-id>…]`, which exits 0 when all passed, 1 when one did not, 2 when `gh` cannot find a run id,
 and 3 when some are still going: then run the same command again.
 `CI gate`, the one check a merge waits on, needs every other `ci.yml` job, that one included, and is
@@ -128,7 +128,7 @@ Found by actually running these, not by writing the YAML:
   phone, so a moment of two seconds rests on few; the turns' figures are the ones to compare. The reading
   works the phone while the test measures it: compare a `--gpu` run only with another one. A phone that needs Apple's
   developer image first must be on iOS 26.4 or later. `gpu` rows in the NDJSON.
-- `node scripts/diagnostics-verdict.mjs <file> all` computes every gate from the raw rows, and
+- `node scripts/bench/diagnostics-verdict.mjs <file> all` computes every gate from the raw rows, and
   reports `pass: null` with `unrun` for any run not on a Release build with an embedded bundle:
   Debug and Release differ 2.6–3× on JS-thread stall (the lantern review, #1259), so a Debug
   verdict would fail for work no player runs.

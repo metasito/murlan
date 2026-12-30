@@ -38,7 +38,7 @@ export function offlineRoundTests(configs: RoundConfig[]) {
         });
 
         await expect(page).toHaveURL(/\/game/);
-        // The board's core claim: someone won, or two teams paid the same drew (docs/GAME-RULES.md §11).
+        // The board's core claim: someone won, or two teams paid the same drew (docs/product/GAME-RULES.md §11).
         const said = await page.getByTestId("match-said").getAttribute("aria-label");
         if (said?.startsWith(copy["result.matchDrawTitle"])) {
           expect(config.gameMode, "only teams can draw a round").toBe("teams");

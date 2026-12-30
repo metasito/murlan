@@ -31,7 +31,7 @@ ticket below.
 1. **Postgres 18**, pinned as `postgres:18-alpine` by digest (18.6 today). It is the newest GA
    major, Render's default for new databases, and supported to November 2030. The database holds
    no real accounts yet, so production starts on 18 rather than upgrading into it.
-   `docs/DEPLOY-RUNBOOK.md` gains the procedure for a later major move.
+   `docs/operations/DEPLOY-RUNBOOK.md` gains the procedure for a later major move.
    - *Adopted:* `transaction_timeout` on the `app` and `admin` pools only. `ddl` builds indexes
      concurrently and `ownership` holds session locks, so neither gets it. It has to land after
      the bump, because Postgres 16 refuses the setting at connect. The rest of 18's gains come

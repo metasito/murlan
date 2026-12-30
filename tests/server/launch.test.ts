@@ -1,5 +1,5 @@
 // tests/server/launch.test.ts — before launch there is one version of everything and one migration
-// (docs/HOSTING.md § Before launch), and the switch cannot stay off, or go back, once players exist.
+// (docs/operations/HOSTING.md § Before launch), and the switch cannot stay off, or go back, once players exist.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";

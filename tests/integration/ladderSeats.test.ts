@@ -1,5 +1,5 @@
 // How each seat of a quick match was taken decides whether the match counts for the ladder, and every
-// player is told so before the deal and at it (docs/GAME-RULES.md § Decisions, "What counts for the ranking").
+// player is told so before the deal and at it (docs/product/GAME-RULES.md § Decisions, "What counts for the ranking").
 import { test, before, after, beforeEach, afterEach, describe } from "node:test";
 import assert from "node:assert/strict";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";

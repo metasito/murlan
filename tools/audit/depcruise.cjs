@@ -1,5 +1,5 @@
 // The import rules the audit's tool layer reports against. Layers follow
-// docs/ARCHITECTURE.md; a violation here is an input for an investigator, not a gate.
+// docs/engineering/ARCHITECTURE.md; a violation here is an input for an investigator, not a gate.
 const layer = (name, from, to) => ({ name, severity: 'error', from: { path: from }, to: { path: to } });
 
 module.exports = {

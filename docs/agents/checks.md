@@ -21,7 +21,7 @@ Node major or a missing Playwright build, and names a build that is an alias or 
 | --- | --- | --- | --- | --- |
 | Pure logic (`lib/`, `*Model.ts`, `tableArc.ts`) | `node --test tests/<file>.test.ts` | the maths, the guards, i18n key parity, colour contrast under CVD | nothing | ~1s |
 | The server, the socket protocol, auth or storage | same command, under `tests/integration/` | routes and handlers end to end, boot-time migration | `DATABASE_URL` and `REDIS_URL` (`docs/agents/suites.md`) | ~10s/file |
-| Whether any test asserts a line of `lib/game/` or `server/game/` | `npx stryker run --mutate <file>` (`docs/agents/suites.md` § Mutation) | a mutant no node test notices; never a gate | nothing | ~2 min dry run, then per mutant |
+| Whether any test asserts a line of `lib/game/` or `server/game/` | `npx stryker run config/stryker.config.mjs --mutate <file>` (`docs/agents/suites.md` § Mutation) | a mutant no node test notices; never a gate | nothing | ~2 min dry run, then per mutant |
 | A component's props or tree | `jest`, once per `Platform.OS` | render, memo, hook order, native-only branches | nothing | ~8s |
 | Anything with **layout** (flex, absolute, transform) | Playwright | which side of the screen it is on | Docker + a built web bundle | ~35s |
 | Anything **visual** (colour, gradient, shadow, size) | pixel-sample two PNGs on the same grid | pixels vs the prototype | Docker + a built web bundle | ~40s |
@@ -46,9 +46,9 @@ nothing shows that form (`tests/tooling/testInvocationForm.test.ts`).
 | `5000` | The Express server (`PORT`) | `server/index.ts` |
 | `8081` | Metro (`npx expo start` / `npm start`) | Metro's own default |
 | Any, the OS's choice (`PORT=0`) | Every server a test spawns or listens on; `boot()` waits for the server's `ready on port N` line, which it announces once the Redis adapter is reading, and takes the bound port from it | `tests/helpers/instance.ts`, pinned by `tests/tooling/integrationPorts.test.ts` |
-| `5099` | The diagnostics collector the bench posts to | `scripts/diagnostics-collector.mjs` |
+| `5099` | The diagnostics collector the bench posts to | `scripts/bench/diagnostics-collector.mjs` |
 | Any, the OS's choice (`PORT=0`) | Playwright's e2e webServer; its config waits for the server's `ready on port N` line and hands N to the specs as `E2E_PORT` | `tests/e2e/playwright.config.ts`, `tests/e2e/fixtures.ts` |
-| `45432`+ | The dev-stack's disposable Postgres (`MURLAN_DEV_PG_PORT`) — ask `dev-stack env`, don't assume 45432 | `scripts/dev-stack.mjs`, `scripts/devStackPort.mjs` |
+| `45432`+ | The dev-stack's disposable Postgres (`MURLAN_DEV_PG_PORT`) — ask `dev-stack env`, don't assume 45432 | `scripts/dev/dev-stack.mjs`, `scripts/dev/devStackPort.mjs` |
 
 ## Traps, by when they bite
 

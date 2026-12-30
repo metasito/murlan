@@ -44,7 +44,7 @@ export const SMOKE = Object.freeze([
 ]);
 
 /** What every spec stands on: a change here is a change to each of them. */
-const SHARED = (/** @type {string} */ f) => f === "package-lock.json" || f === "scripts/e2e-server.mjs" || /^tests\/(helpers\/(tableScenes|phoneTable|uniqueUsername|drawnFit)\.ts$|support\/)/.test(f) || (f.startsWith("tests/e2e/") && !SPEC.test(f) && f !== "tests/e2e/timings.json");
+const SHARED = (/** @type {string} */ f) => f === "package-lock.json" || f === "scripts/dev/e2e-server.mjs" || /^tests\/(helpers\/(tableScenes|phoneTable|uniqueUsername|drawnFit)\.ts$|support\/)/.test(f) || (f.startsWith("tests/e2e/") && !SPEC.test(f) && f !== "tests/e2e/timings.json");
 
 /** SMOKE for a change to the server alone, which moves no pixel: an account, a match online, and a dropped connection. */
 export const SERVER_SMOKE = Object.freeze(["accountRecovery.spec.ts", "online.spec.ts", "reconnect.spec.ts"]);
@@ -54,7 +54,7 @@ export const SERVER_SMOKE = Object.freeze(["accountRecovery.spec.ts", "online.sp
  * what a player sees, and runs every spec: of December's 58 pull request commits red on a layout,
  * input or speed spec, SMOKE alone was green on 34 (docs/research/2026-12-30-delivery-speed.md).
  */
-const DRAWS_NOTHING = /^((tests|tools|\.github)\/|lib\/game\/(autoMove|bot|matchFlow|simulate)\.ts$|docs\/(PRIVACY|TERMS)\.md$|(jest\.config\.js|eslint\.guards\.cjs)$)/;
+const DRAWS_NOTHING = /^((tests|tools|\.github)\/|lib\/game\/(autoMove|bot|matchFlow|simulate)\.ts$|legal\/|(jest\.config\.js|config\/eslint\/guards\.cjs)$)/;
 
 /**
  * The specs a pull request runs: all when it can change what a player sees or what the specs share, else SMOKE (or

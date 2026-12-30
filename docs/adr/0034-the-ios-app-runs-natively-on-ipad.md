@@ -34,7 +34,7 @@ Release build:
 ## Consequences
 
 - **The real-iPad pass ADR-0026 asked for has not been done.** The runs above are simulator runs. It
-  is a step before the release, on TestFlight, in `docs/app-store/README.md`.
+  is a step before the release, on TestFlight, in `store/README.md`.
 - A player can make the iPad window narrower than it is tall. The table then asks for a wider window
   (`landscapeHelp`, `lib/device/orientation.tsx`), since turning the iPad would not help. Resizing has not
   been run on an iPad: it belongs to the real-iPad pass above.

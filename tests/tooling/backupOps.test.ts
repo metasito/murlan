@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import * as ops from "../../scripts/backupOps.mjs";
+import * as ops from "../../scripts/database/backupOps.mjs";
 
 const key = randomBytes(32);
 const fakeDump = () => Buffer.concat([Buffer.from("PGDMP"), randomBytes(2048)]);
@@ -224,7 +224,7 @@ test("replay SQL erases the account from replays too", () => {
 });
 
 test("prune covers encrypted dumps with their sidecars, newest of each kind kept", async () => {
-  const { prunePlan, encryptedDumpName } = await import("../../scripts/backupNaming.mjs");
+  const { prunePlan, encryptedDumpName } = await import("../../scripts/database/backupNaming.mjs");
   assert.equal(encryptedDumpName(new Date("2026-12-27T01:02:03Z")), "murlan-20261227-010203.dump.enc");
   const names = [
     "murlan-20200101-000000.sql",
@@ -286,7 +286,7 @@ test("backup children get an allowlisted env, never the parent's secrets", () =>
 test("no backup script spawns a child with the full parent env", async () => {
   const { readFileSync } = await import("node:fs");
   for (const script of ["backup-encrypted.mjs", "backup-db.mjs", "restore-verify.mjs"]) {
-    const source = readFileSync(new URL(`../../scripts/${script}`, import.meta.url), "utf8");
+    const source = readFileSync(new URL(`../../scripts/database/${script}`, import.meta.url), "utf8");
     assert.doesNotMatch(source, /\.\.\.process\.env/, `${script} spreads process.env into a child`);
     assert.match(source, /childEnv\(process\.env/, `${script} does not route its child env through childEnv`);
   }
@@ -309,7 +309,7 @@ test("a restore pass fed different bytes than the manifest describes is refused"
 
 test("restore-verify binds every pass to the manifest hash over one open fd", async () => {
   const { readFileSync } = await import("node:fs");
-  const source = readFileSync(new URL("../../scripts/restore-verify.mjs", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../../scripts/database/restore-verify.mjs", import.meta.url), "utf8");
   // The --list and --clean passes are each held to the manifest, not just
   // the proof pass; re-reading the path per pass would reopen the swap gap.
   assert.match(source, /artefactHashRefusal\(manifest\.sha256, list\.sha256/);

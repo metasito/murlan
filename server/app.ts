@@ -31,9 +31,9 @@ import * as fs from "fs";
 import * as path from "path";
 
 // Against this module, not the working directory: app.ts sits one folder below the repository
-// root exactly as the bundle `server_dist/index.mjs` does, so one relative path finds docs/
+// root exactly as the bundle `server_dist/index.mjs` does, so one relative path finds legal/
 // from source and from the build (tests/server/legalPages.test.ts pins the depths).
-const DOCS = new URL("../docs/", import.meta.url);
+const LEGAL = new URL("../legal/", import.meta.url);
 
 function distRoot(): string {
   return path.resolve(process.cwd(), testOnlyEnv("MURLAN_WEB_DIST") ?? "dist");
@@ -160,9 +160,9 @@ function configureWebBuild(app: express.Application) {
   const hasWebBuild = fs.existsSync(webIndexPath);
 
   registerAppLinks(app);
-  registerLegalPages(app, DOCS);
+  registerLegalPages(app, LEGAL);
 
-  // scripts/moveSourceMaps.mjs already moves every .map out of dist/ after
+  // scripts/build/moveSourceMaps.mjs already moves every .map out of dist/ after
   // export, so this never matches a real file — it exists so that guarantee
   // does not depend only on that script having run. A .map carries
   // sourcesContent, the original unminified source; server/http/sourceMaps.ts is

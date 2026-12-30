@@ -142,7 +142,7 @@ describe("processExchangeChoice", () => {
 // #784 — `autoMoveForSeat` re-asks whichever seat `exchangePhase.winnerIdx`
 // still names for as long as the phase stays open. A correct
 // `processExchangeChoice` clears it on the winner's first giveback
-// (docs/GAME-RULES.md §10 allows exactly one), so this drives the same seat
+// (docs/product/GAME-RULES.md §10 allows exactly one), so this drives the same seat
 // through `autoMoveForSeat` — never `processExchangeChoice` directly — until
 // the phase closes, counting every card it hands over along the way.
 describe("REGRESSION (#784): the exchange closes after exactly one giveback", () => {

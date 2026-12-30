@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "scripts", "assertNotE2EFast.js");
+const SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "scripts", "build", "assertNotE2EFast.js");
 
 function guard(files: Record<string, string>, env: Record<string, string> = {}) {
   const cwd = mkdtempSync(path.join(tmpdir(), "murlan-e2e-guard-"));
@@ -36,7 +36,7 @@ for (const file of [".env", ".env.production", ".env.local", ".env.production.lo
 }
 
 test("the production build runs the guard first", () => {
-  const root = path.dirname(path.dirname(SCRIPT));
+  const root = path.resolve(path.dirname(SCRIPT), "..", "..");
   const scripts = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).scripts;
-  assert.match(scripts["expo:web:build"], /^node scripts\/assertNotE2EFast\.js && /);
+  assert.match(scripts["expo:web:build"], /^node scripts\/build\/assertNotE2EFast\.js && /);
 });

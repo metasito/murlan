@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadFont, shapeRun } from "../../scripts/build-text-metrics.mjs";
+import { loadFont, shapeRun } from "../../scripts/fonts/build-text-metrics.mjs";
 import { SUPPORTED_LOCALES, translate } from "../../shared/i18n.ts";
 import { noticeBox } from "../../components/table/noticeModel.ts";
 import { PLATE_BORDER } from "../../components/table/noticeWidth.ts";

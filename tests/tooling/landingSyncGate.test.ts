@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GATES } from "../../scripts/diagnostics-verdict.mjs";
+import { GATES } from "../../scripts/bench/diagnostics-verdict.mjs";
 
 const LEAD = 12;
 const contacts = Array.from({ length: 40 }, (_, i) => 1000 + i * 900);

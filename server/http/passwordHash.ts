@@ -1,7 +1,7 @@
 // The only module that hashes or checks a password. A stored hash is a PHC string naming its own
 // algorithm and cost; anything else is no hash this server wrote and refuses.
 //
-// Relative and extensioned imports only: scripts/reset-password.mjs loads this file under plain node.
+// Relative and extensioned imports only: scripts/database/reset-password.mjs loads this file under plain node.
 import { argon2, randomBytes, timingSafeEqual } from "node:crypto";
 import { availableParallelism } from "node:os";
 

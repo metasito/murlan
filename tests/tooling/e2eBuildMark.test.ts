@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { assertMark, DIAGNOSTICS_MARK, E2E_BUILD_MARK, marksOf, METER_MARK } from "../../scripts/e2eBuildMark.mjs";
+import { assertMark, DIAGNOSTICS_MARK, E2E_BUILD_MARK, marksOf, METER_MARK } from "../../scripts/dev/e2eBuildMark.mjs";
 import { blankCommentsAndStrings, sourcesUnder } from "../helpers/sourceScan.ts";
 
 const root = path.resolve(import.meta.dirname, "..", "..");

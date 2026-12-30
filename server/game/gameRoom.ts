@@ -40,7 +40,7 @@ export interface OnlineGameState {
   readonly ladder: LadderTerms;
   /**
    * The match was ended by the unanimous vote, not played out. There is no
-   * rematch from one (docs/GAME-RULES.md § Decisions) — the table goes back to the lobby,
+   * rematch from one (docs/product/GAME-RULES.md § Decisions) — the table goes back to the lobby,
    * and its finishingOrder are partial anyway.
    */
   readonly endedByVote?: boolean;
@@ -103,7 +103,7 @@ export interface OnlineGameState {
   /**
    * Seats currently held to the minimum legal move because their human left
    * mid-round — the takeover plays weakly only for the round it happened on
-   * (docs/GAME-RULES.md § Decisions). Cleared at every `dealRound`, so a seat vacated
+   * (docs/product/GAME-RULES.md § Decisions). Cleared at every `dealRound`, so a seat vacated
    * between rounds is never weak: there is no round in progress to protect, and
    * it plays properly from its first turn as a bot.
    *
@@ -114,7 +114,7 @@ export interface OnlineGameState {
   readonly weakSeats: ReadonlySet<number>;
   /**
    * Votes to end the match outright once a seat has been vacated
-   * (docs/GAME-RULES.md § Decisions) — the same unanimity-among-seated-humans shape as
+   * (docs/product/GAME-RULES.md § Decisions) — the same unanimity-among-seated-humans shape as
    * `rematchVotes`, kept apart because it answers a different question and
    * runs mid-round as well as between rounds. Cleared whenever the roster
    * changes (a vacate or a reclaim) or a new round deals, so a stale unanimous
