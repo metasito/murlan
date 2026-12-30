@@ -4,7 +4,7 @@
  */
 import { isDeepStrictEqual } from "node:util";
 
-export const CONFIG = /^(app\.json|app\.config\.(js|ts)|eas\.json|modules\/.+|plugins\/.+|\.github\/actions\/ios-app\/.+|assets\/fonts\/SpecialGothic_.+\.ttf)$/;
+export const CONFIG = /^(app\.json|app\.config\.(js|ts)|eas\.json|google-services\.json|modules\/.+|plugins\/.+|\.github\/actions\/ios-app\/.+|assets\/fonts\/SpecialGothic_.+\.ttf)$/;
 
 /** Changes no build, only what the iOS compile's job says of one. */
 const CHECK = "tools/ci/easPods.rb";

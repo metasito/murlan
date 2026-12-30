@@ -97,6 +97,12 @@ export interface PresenceStore {
    * liveness: a crashed one, or a left one once LEAVING_MS has passed, whether it held accounts or not.
    */
   onGone(handler: (instance: string) => void): void;
+  /** Whether the account's app says it is out of sight; a new connection is in sight until it says otherwise. Never rejects. */
+  setHidden(userId: string, hidden: boolean): void;
+  /** Never rejects: unknown reads as in sight. */
+  isHidden(userId: string): Promise<boolean>;
+  /** True for the first caller per friend and room in INVITE_PUSH_GAP_MS, across instances. Never rejects: unknown is true. */
+  claimInvitePush(userId: string, roomId: string): Promise<boolean>;
   /** Marks each account's friend and invite lists as changed. Never rejects; a failed mark is retried on the beat. */
   bumpSocial(userIds: readonly string[]): void;
   /** What the account's lists were last marked with; null when that cannot be known. Rejects while Redis is unreachable. */
@@ -121,6 +127,11 @@ export type LostHandler = (
   connectedAt: ReadonlyMap<string, Date>,
   seats: ReadonlyMap<string, string>
 ) => void;
+
+/** A second invite push for the same friend and room waits this long. */
+export const INVITE_PUSH_GAP_MS = 60_000;
+/** A hidden mark outlives any connection; the next one clears it. */
+const HIDDEN_TTL_MS = 24 * 60 * 60 * 1000;
 
 const SEPARATOR = "|";
 
@@ -159,6 +170,8 @@ export function openPresenceStore({
 } = {}): PresenceStore {
   const key = {
     presence: (userId: string) => `${ns}:online:${userId}`,
+    hidden: (userId: string) => `${ns}:hidden:${userId}`,
+    invitePushed: (userId: string, roomId: string) => `${ns}:invite-pushed:${userId}:${roomId}`,
     table: (socketId: string) => `${ns}:table:${socketId}`,
     instance: (of: string) => `${ns}:instance:${of}`,
     instances: `${ns}:instances`,
@@ -643,8 +656,24 @@ export function openPresenceStore({
       mine.set(userId, held);
       unforgotten.delete(userId);
       departed.delete(userId);
+      // Issued before the socket's own reports, on the same connection, so theirs land after it.
+      void track(client.del(key.hidden(userId)).catch(warn("Could not clear an account's hidden mark")));
     },
     forget,
+    setHidden(userId, hidden) {
+      const written = hidden
+        ? client.set(key.hidden(userId), "1", { expiration: { type: "PX", value: HIDDEN_TTL_MS } })
+        : client.del(key.hidden(userId));
+      void track(written.catch(warn("Could not record whether an account's app is in sight")));
+    },
+    async isHidden(userId) {
+      return client.exists(key.hidden(userId)).then((n) => Number(n) === 1, () => false);
+    },
+    async claimInvitePush(userId, roomId) {
+      return client
+        .set(key.invitePushed(userId, roomId), "1", { condition: "NX", expiration: { type: "PX", value: INVITE_PUSH_GAP_MS } })
+        .then((reply) => reply !== null, () => true);
+    },
     seat(socketId, roomId) {
       seats.set(socketId, roomId);
       writeSeat(socketId, roomId);
@@ -806,6 +835,18 @@ export function livePeers(): Promise<number> {
 
 export function liveInstances(): Promise<string[]> {
   return opened().liveInstances();
+}
+
+export function setHidden(userId: string, hidden: boolean): void {
+  store?.setHidden(userId, hidden);
+}
+
+export function isHidden(userId: string): Promise<boolean> {
+  return store?.isHidden(userId) ?? Promise.resolve(false);
+}
+
+export function claimInvitePush(userId: string, roomId: string): Promise<boolean> {
+  return store?.claimInvitePush(userId, roomId) ?? Promise.resolve(true);
 }
 
 export function bumpSocial(userIds: readonly string[]): void {

@@ -1,4 +1,4 @@
-<!-- translates legal/PRIVACY.md at 8edf88dff4d4 -->
+<!-- translates legal/PRIVACY.md at 4632e26d7125 -->
 
 # Murlan — Politika e privatësisë
 
@@ -24,7 +24,7 @@ Përgjegjës për të dhënat personale të përshkruara këtu është zhvillues
 
 Kur shërbimi punon në më shumë se një server dhe ti je lidhur me një tjetër nga ai që mban tavolinën tënde, mesazhet e tavolinës për ty (gjendja e tavolinës, bashkë me letrat e tua) kalojnë nga njëri te tjetri përmes hapësirës që ndajnë serverët tanë. Mesazhet e çdo serveri presin aty në një radhë që mban rreth 24.000 më të rejat dhe i heq të vjetrat vetëm kur vijnë të reja: një mesazh pra nuk fshihet kur dorëzohet dhe mund të qëndrojë sa kohë ai server punon, më gjatë kur shërbimi është i qetë. Radha fshihet brenda 2 minutash pasi ndalon serveri i saj. Sa kohë një server i vetëm u përgjigjet të gjithëve, aty nuk kalon asgjë.
 
-**Të dhënat shoqërore dhe lojërat e mbaruara.** Lista e shokëve, ftesat në pritje, historiku i ndeshjeve, vlerësimet, statistikat dhe arritjet ruhen te llogaria jote që loja të punojë dhe ti të shohësh përparimin tënd. Çdo dorë e mbaruar ruhet edhe si përsëritje për 14 ditë, që lojtarët e saj ta shohin sërish (një ndeshje me disa duar lë disa përsëritje); pastaj fshihet automatikisht.
+**Të dhënat shoqërore dhe lojërat e mbaruara.** Lista e shokëve, ftesat në pritje, historiku i ndeshjeve, vlerësimet, statistikat dhe arritjet ruhen te llogaria jote që loja të punojë dhe ti të shohësh përparimin tënd. Shokët e tu mund të shohin nëse je në linjë, kur ke qenë në linjë për herë të fundit dhe nëse një ftesë mund të të arrijë si njoftim: vetëm po ose jo, kurrë token-i apo adresa. Aplikacioni i tregon gjithashtu serverit kur kalon në sfond, që një ftesë të mund të të dërgohet si njoftim; ajo shenjë fshihet kur kthehesh, ose brenda 24 orëve. Çdo dorë e mbaruar ruhet edhe si përsëritje për 14 ditë, që lojtarët e saj ta shohin sërish (një ndeshje me disa duar lë disa përsëritje); pastaj fshihet automatikisht.
 
 **Bllokimet dhe raportimet.** Nëse bllokon një lojtar, e ruajmë bllokimin derisa ta heqësh ose derisa të fshihet njëra nga llogaritë. Nëse raporton një lojtar, ruajmë arsyen që zgjodhe, fjalët që shton dhe llogarinë e raportuar me emrin e përdoruesit që kishte në atë kohë, që një administrator i shërbimit ta shqyrtojë raportimin dhe të veprojë. Administratorët njoftohen me email vetëm se ka një raportim për të lexuar, pa asnjë emër dhe pa fjalët e tua. Një administrator mund ta zëvendësojë një emër fyes me një emër asnjanës, ose ta pezullojë llogarinë: pezullimi i mbyll sesionet e saj, e liron vendin e saj, i fshin token-ët e saj push dhe abonimet e shfletuesve, dhe e refuzon çdo hyrje derisa të hiqet. Raportimet fshihen pas 90 ditësh, ose më herët nëse e fshin llogarinë tënde. Një raportim për një llogari të fshirë ndërkohë ruhet, me emrin kundër të cilit u bë, derisa të mbushen 90 ditët.
 

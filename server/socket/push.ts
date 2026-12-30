@@ -124,6 +124,19 @@ async function tokensFor(userId: string): Promise<PushDevice[]> {
     .where(eq(pushTokens.userId, userId));
 }
 
+/** Of `userIds`, those `notifyUser` has somewhere to send to. */
+export async function notifiableAmong(userIds: readonly string[]): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const ids = [...userIds];
+  const [devices, browsers] = await Promise.all([
+    db().selectDistinct({ userId: pushTokens.userId }).from(pushTokens).where(inArray(pushTokens.userId, ids)),
+    vapidKeys()
+      ? db().selectDistinct({ userId: webPushSubscriptions.userId }).from(webPushSubscriptions).where(inArray(webPushSubscriptions.userId, ids))
+      : [],
+  ]);
+  return new Set([...devices, ...browsers].map((row) => row.userId));
+}
+
 /**
  * Delivers `message` to every one of a player's devices.
  *

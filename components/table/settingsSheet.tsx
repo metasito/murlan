@@ -130,7 +130,7 @@ export function GameSettingsSheet({
             <TurnClockTrack k={scale} height={CLOCK_H * scale} />
           </Named>
         )}
-        <LanguageTrack k={scale} height={controlHeight(scale)} ask={false} />
+        <LanguageTrack k={scale} height={controlHeight(scale)} />
       </SettingsGrid>
     </>
   );

@@ -62,7 +62,10 @@ stopping. While one server answers everyone, nothing passes through it.
 
 **Social and finished-game data.** Your friends list, pending game invites, match history,
 ratings, stats, and achievements are stored against your account so the game works and you can
-see your own progress. Each finished round is also kept as a replay for 14 days so the players in
+see your own progress. Your friends can see whether you are online, when you were last seen, and
+whether an invite can reach you as a notification: a yes or no, never the token or address itself.
+The app also tells the server when it goes to the background, so that an invite can be sent to you
+as a notification; that mark is deleted when you come back, or within 24 hours. Each finished round is also kept as a replay for 14 days so the players in
 it can review it — a match of several hands leaves several replays — after which it is deleted
 automatically.
 

@@ -5,6 +5,8 @@
 !package.json
 !package-lock.json
 !app.json
+!app.config.js
+!google-services.json
 !eas.json
 !babel.config.js
 !metro.config.js

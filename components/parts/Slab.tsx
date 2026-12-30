@@ -42,6 +42,7 @@ export function SlabKey({
   onPress,
   feedback = "light",
   disabled = false,
+  told = false,
   busy,
   expanded,
   plate,
@@ -64,6 +65,8 @@ export function SlabKey({
   onPress: () => void;
   feedback?: UiFeedbackKind;
   disabled?: boolean;
+  /** What it shows is an answer, not an offer: drawn in full ink while it cannot be pressed. */
+  told?: boolean;
   busy?: boolean;
   /** Whether what it opens is open. */
   expanded?: boolean;
@@ -103,7 +106,7 @@ export function SlabKey({
     >
       <Animated.View style={[plate !== undefined ? { width: plate, height: plate } : face !== undefined ? { height: face } : [styles.fill, paired && { paddingBottom: SIDE * k }], sunk]}>
         <Slab k={k} side={paired ? SIDE : undefined} corner={corner} of={gold ? "gold" : ivory ? "ivory" : "slab"} style={styles.middle}>
-          <View style={[styles.row, disabled && styles.off]}>{children}</View>
+          <View style={[styles.row, disabled && !told && styles.off]}>{children}</View>
         </Slab>
       </Animated.View>
       {hinted.node}

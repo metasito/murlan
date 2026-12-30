@@ -3,10 +3,8 @@ import { sendNotification } from "web-push";
 import { ROOM_CODE_LENGTH } from "../../shared/roomCode.ts";
 import { logger } from "../shared/logger.ts";
 import { OUTBOUND_TIMEOUT_MS } from "../http/outbound.ts";
-import { renderBody, type PushMessage } from "./pushShape.ts";
+import { PUSH_TTL_SECONDS, renderBody, type PushMessage } from "./pushShape.ts";
 
-/** An invite older than this names a table that has most likely started without the friend. */
-const TTL_SECONDS = 60 * 60;
 /** What a push service answers for a subscription that will never deliver again. */
 const GONE = [404, 410];
 
@@ -52,7 +50,7 @@ export async function sendWebPushes(
       try {
         await send({ endpoint, keys: { p256dh, auth } }, payload, {
           vapidDetails,
-          TTL: TTL_SECONDS,
+          TTL: PUSH_TTL_SECONDS,
           urgency: "high",
           timeout: OUTBOUND_TIMEOUT_MS,
           // A second invite to the same room replaces the first while the device is unreachable.

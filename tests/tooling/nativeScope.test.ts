@@ -35,6 +35,10 @@ test("the check of what EAS links prebuilt runs when it is edited, in the job th
   assert.equal(needsNative(["tools/ci/pickSimulator.mjs"], "", ""), false);
 });
 
+test("the Firebase config, which the Android project is generated from, compiles", () => {
+  assert.equal(needsNative(["google-services.json"], "", ""), true);
+});
+
 test("an unreadable package.json runs them", () => {
   assert.equal(needsNative(["package.json"], "", base), true);
 });
@@ -109,6 +113,7 @@ const NATIVE_SAMPLES = [
   "app.config.js",
   "app.config.ts",
   "eas.json",
+  "google-services.json",
   "modules/murlan-diagnostics/ios/MurlanDiagnosticsModule.swift",
   "plugins/withReactNativeFromSource.js",
   "patches/react-native-audio-api+0.13.6.patch",

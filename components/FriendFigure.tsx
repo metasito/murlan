@@ -54,13 +54,13 @@ const lineSet = (room: number, words: string) => {
 export const lineOf = (w: number, between: number, whole: string, short: string): string => (lineW(whole) * (LINE_LEAST / UNDER_FRAME.line) <= under(w, between) ? whole : short);
 
 /** The one thing to do with a friend, at the foot of their figure. */
-export function FrameKey({ label, words, done = false, tone = "ivory", within, disabled = false, onPress }: { label: string; words: string; /** Done a moment ago: a tick for its words. */ done?: boolean; /** Gold for the one thing there is to do here, dark for taking something back. */ tone?: "gold" | "ivory" | "dark"; /** The figure's width and what is between it and the next, where a key that says no stands beside this: a yes too long for what is left is a tick. */ within?: { w: number; between: number }; disabled?: boolean; onPress: () => void }) {
+export function FrameKey({ label, words = "", share = false, done = false, tone = "ivory", within, disabled = false, onPress }: { label: string; words?: string; /** It shares something: the share glyph for its words. */ share?: boolean; /** Done a moment ago: a tick for its words. */ done?: boolean; /** Gold for the one thing there is to do here, dark for taking something back. */ tone?: "gold" | "ivory" | "dark"; /** The figure's width and what is between it and the next, where a key that says no stands beside this: a yes too long for what is left is a tick. */ within?: { w: number; between: number }; disabled?: boolean; onPress: () => void }) {
   const of = done ? "dark" : tone;
   const ink = of === "dark" ? Enamel.slab.ink : Enamel[of].ink;
   const ticks = done || (within !== undefined && words.length * LETTER.key * FontSize.sm + KEY_ENDS > asked(within.w, within.between) + 2 * NO_AIR - YES_NO - TOUCH_TARGET_MIN);
   return (
-    <SlabKey label={label} onPress={onPress} disabled={disabled || done} gold={of === "gold"} ivory={of === "ivory"} face={KEY_FACE} style={styles.key}>
-      {ticks ? <Ionicons name="checkmark" size={IconSize.m} color={ink} {...a11yHidden()} /> : <SlabText size={FontSize.sm} color={ink}>{words}</SlabText>}
+    <SlabKey label={label} onPress={onPress} disabled={disabled || done} told={done} gold={of === "gold"} ivory={of === "ivory"} face={KEY_FACE} style={styles.key}>
+      {ticks ? <Ionicons name="checkmark" size={IconSize.m} color={ink} {...a11yHidden()} /> : share ? <Ionicons name="share-outline" size={IconSize.m} color={ink} {...a11yHidden()} /> : <SlabText size={FontSize.sm} color={ink}>{words}</SlabText>}
     </SlabKey>
   );
 }

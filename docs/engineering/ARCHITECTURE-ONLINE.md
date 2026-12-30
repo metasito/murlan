@@ -210,6 +210,8 @@ settles it in its own transaction, under the account's row lock (`lockForOnlySea
   above, except for a watch, which claims no seat to give it up. A match that is over is not asked
   about. An invite that arrives at a table shows its banner and nothing else; pressing it accepts it,
   and it stays in the player's list until its join is sent.
+- An invite is also pushed to a friend with no app in sight: none connected, or one that has said
+  it is in the background (`socket:visibility`, `server/socket/friendships.ts`).
 - What is still on its way from a table the client left does not bring it back: its state, its room
   and its clock are dropped until the client asks for that table again (`isLeft`,
   `context/OnlineGameContext.tsx`). A table the server took away is not one it left.

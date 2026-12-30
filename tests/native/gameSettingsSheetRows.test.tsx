@@ -209,7 +209,7 @@ describe('in-game settings sheet rows', () => {
     expect(screen.queryAllByText(locale['gameTable.passLabel'], hidden)).toEqual([]);
     expect(screen.getByTestId(`settings-row-${italian['gameSettingsSheet.focusMode']}`)).toBeTruthy();
     expect(view.result.current.gameState).toBe(before);
-    expect(jest.mocked(registerForPush).mock.calls).toEqual([[{ ask: false }]]);
+    expect(jest.mocked(registerForPush).mock.calls).toEqual([[]]);
 
     await act(async () => setLocale('en'));
     await view.unmount();

@@ -2,7 +2,7 @@
 // invite sent only when the server says so, and Share never fails silently.
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
-import { Platform, Share } from 'react-native';
+import { DeviceEventEmitter, Platform, Share } from 'react-native';
 import { fireEvent, act, within } from '@testing-library/react-native';
 import { queriesSettled, renderApp } from './harness/renderApp';
 import { setWindow } from './harness/env';
@@ -105,7 +105,7 @@ describe('the invite panel waits for the server', () => {
     const asked = friendsAsked();
     await fireEvent.press(view.getByLabelText(locale['friends.loadRetryA11yLabel']));
     expect(friendsAsked()).toBe(asked + 1);
-    expect(view.queryByLabelText(locale['room.noFriendsOnline'])).toBeNull();
+    expect(view.queryByLabelText(locale['friends.emptyFriendsTitle'])).toBeNull();
     await view.unmount();
   });
 
@@ -126,7 +126,7 @@ describe('the invite panel waits for the server', () => {
   it('says the friends list is loading rather than empty', async () => {
     let answer = (_reply: HttpReply) => {};
     const view = await renderRoom(() => new Promise<HttpReply>((resolve) => (answer = resolve)));
-    expect(view.queryByLabelText(locale['room.noFriendsOnline'])).toBeNull();
+    expect(view.queryByLabelText(locale['friends.emptyFriendsTitle'])).toBeNull();
     expect(view.getAllByLabelText(locale['common.loading']).length).toBeGreaterThan(0);
     await act(async () => answer({ body: BESI }));
     await view.unmount();
@@ -136,26 +136,120 @@ describe('the invite panel waits for the server', () => {
 describe('who the invite panel offers', () => {
   const EIGHT = Array.from({ length: 8 }, (_, i) => ({ id: `f${i + 1}`, username: `Miku${i + 1}`, lastSeen: null }));
 
-  it('every online friend who is not in the room', async () => {
+  const [before, after] = locale['room.inviteA11yLabel'].split('{{username}}');
+  const offeredIn = (view: Awaited<ReturnType<typeof renderRoom>>) =>
+    view.getAllByLabelText(new RegExp(`^${before}Miku.*${after}$`)).map((row) => row.props.accessibilityLabel);
+  const named = (...ids: number[]) => ids.map((i) => `${before}Miku${i}${after}`);
+
+  it('every friend who is not in the room, those online first and then by name', async () => {
     const window = { width: 844, height: 390 };
-    const online = EIGHT.slice(0, 7).map((f) => f.id);
-    const view = await renderRoom({ body: EIGHT }, { window, onlineIds: online, joined: ['f1'] });
-    const [before, after] = locale['room.inviteA11yLabel'].split('{{username}}');
-    const offered = view.getAllByLabelText(new RegExp(`^${before}Miku.*${after}$`)).map((row) => row.props.accessibilityLabel);
-    expect(offered).toEqual(EIGHT.slice(1, 7).map((f) => `${before}${f.username}${after}`));
+    const view = await renderRoom({ body: [...EIGHT].reverse() }, { window, onlineIds: ['f7', 'f3'], joined: ['f1'] });
+    expect(offeredIn(view)).toEqual(named(3, 7, 2, 4, 5, 6, 8));
     await view.unmount();
   });
 
-  it('says the online friends are all here, not that there are none', async () => {
-    const view = await renderRoom({ body: EIGHT }, { onlineIds: ['f1', 'f2'], joined: ['f1', 'f2'] });
-    expect(view.queryByLabelText(locale['room.noFriendsOnline'])).toBeNull();
+  it('only those the search names, and says when it names nobody', async () => {
+    const view = await renderRoom({ body: EIGHT });
+    await fireEvent.changeText(view.getByLabelText(locale['room.friendsSearch']), ' KU5 ');
+    expect(offeredIn(view)).toEqual(named(5));
+    await fireEvent.changeText(view.getByLabelText(locale['room.friendsSearch']), 'zz');
+    expect(view.getByLabelText(locale['room.friendsNoMatch'])).toBeTruthy();
+    await view.unmount();
+  });
+
+  it('says the friends are all here, not that there are none', async () => {
+    const view = await renderRoom({ body: EIGHT.slice(0, 2) }, { joined: ['f1', 'f2'] });
+    expect(view.queryByLabelText(locale['friends.emptyFriendsTitle'])).toBeNull();
     expect(view.getByLabelText(locale['room.friendsAllHere'])).toBeTruthy();
     await view.unmount();
   });
 
-  it('says none is online while the only friend in the room is offline', async () => {
-    const view = await renderRoom({ body: EIGHT }, { onlineIds: [], joined: ['f1'] });
-    expect(view.getByLabelText(locale['room.noFriendsOnline'])).toBeTruthy();
+  it('says there are no friends where there are none', async () => {
+    const view = await renderRoom({ body: [] });
+    expect(view.getByLabelText(locale['friends.emptyFriendsTitle'])).toBeTruthy();
+    await view.unmount();
+  });
+
+  it('keeps saying invited after the sheet is closed and opened again', async () => {
+    const view = await renderRoom();
+    await fireEvent.press(view.getByLabelText(INVITE));
+    await act(async () => inviteAck(view).answer({ ok: true }));
+    await fireEvent.press(view.getByLabelText(locale['common.close']));
+    await fireEvent.press(view.getAllByRole('button', { name: locale['room.invite'] })[0]);
+    expect(view.getByLabelText(SENT)).toBeTruthy();
+    await view.unmount();
+  });
+
+  it('gives an offline friend nothing can reach the room link, along with the invite', async () => {
+    const spy = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+    const view = await renderRoom({ body: [{ ...BESI[0], notifiable: false }] }, { onlineIds: [] });
+    await fireEvent.press(view.getByLabelText(locale['room.sendLinkA11yLabel'].replace('{{username}}', 'Besi')));
+    expect((spy.mock.calls[0]![0] as { message: string }).message).toContain('/join/ABCDEF');
+    expect(view.socket().acks.some((a) => a.event === 'friend:invite')).toBe(true);
+    spy.mockRestore();
+    await view.unmount();
+  });
+
+  const LINK = locale['room.sendLinkA11yLabel'].replace('{{username}}', 'Besi');
+  const UNREACHABLE = { body: [{ ...BESI[0], notifiable: false }] };
+  const invitesSent = (view: Awaited<ReturnType<typeof renderRoom>>) => view.socket().acks.filter((a) => a.event === 'friend:invite');
+
+  it('marks nobody invited by a share that was dismissed', async () => {
+    const spy = jest.spyOn(Share, 'share').mockRejectedValue(Object.assign(new Error('x'), { name: 'AbortError' }));
+    const view = await renderRoom(UNREACHABLE, { onlineIds: [] });
+    await fireEvent.press(view.getByLabelText(LINK));
+    expect(invitesSent(view)).toEqual([]);
+    spy.mockRestore();
+    await view.unmount();
+  });
+
+  it('says a copied link is copied, and offers it again', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'web');
+    browserPictures();
+    const view = await renderRoom(UNREACHABLE, { onlineIds: [] });
+    await fireEvent.press(view.getByLabelText(LINK));
+    await act(async () => invitesSent(view).at(-1)!.answer({ ok: true }));
+    expect(within(view.getByTestId('modal-orientation-root')).getByText(locale['common.copied'], { includeHiddenElements: true })).toBeTruthy();
+    expect(view.getByLabelText(LINK).props.accessibilityState?.disabled).toBeFalsy();
+    os.restore();
+    await view.unmount();
+  });
+
+  it('ticks an invite that was sent', async () => {
+    const view = await renderRoom();
+    await fireEvent.press(view.getByLabelText(INVITE));
+    await act(async () => inviteAck(view).answer({ ok: true }));
+    expect(within(view.getByLabelText(SENT)).queryByText(locale['room.invited'], { includeHiddenElements: true })).toBeNull();
+    await view.unmount();
+  });
+
+  it('offers the room link where there are no friends yet', async () => {
+    const spy = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+    const view = await renderRoom({ body: [] });
+    await fireEvent.press(within(view.getByTestId('modal-orientation-root')).getByRole('button', { name: locale['room.share'] }));
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+    await view.unmount();
+  });
+
+  it('lets a key in the row be pressed while the keyboard is up', async () => {
+    const view = await renderRoom();
+    const row = view.getByTestId('dialog-row');
+    expect(row.props.keyboardShouldPersistTaps).toBe('handled');
+    await view.unmount();
+  });
+
+  it('gives the names and keys the sheet while the keyboard is up, and keeps the field', async () => {
+    const view = await renderRoom(undefined, { window: { width: 844, height: 390 } });
+    await act(async () => {
+      DeviceEventEmitter.emit('keyboardWillShow', { endCoordinates: { height: 200 } });
+      DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { height: 200 } });
+    });
+    const sheet = within(view.getByTestId('modal-orientation-root'));
+    expect(sheet.queryAllByTestId('friend-figure')).toEqual([]);
+    expect(sheet.queryByText(locale['room.inviteFriendsTitle'], { includeHiddenElements: true })).toBeNull();
+    expect(sheet.getByLabelText(locale['room.friendsSearch'])).toBeTruthy();
+    expect(sheet.getByLabelText(INVITE)).toBeTruthy();
     await view.unmount();
   });
 });
