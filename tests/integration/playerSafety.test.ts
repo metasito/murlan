@@ -8,7 +8,7 @@ import { connectAs, leaveRooms, register, waitFor } from "../helpers/client.ts";
 import { db } from "../../server/store/db.ts";
 import { playerReports, userBlocks, users } from "../../shared/schema.ts";
 import { userStore } from "../../server/store/userStore.ts";
-import { mintAuthToken } from "../../server/http/authTokens.ts";
+import { replaceAuthCode } from "../../server/http/authTokens.ts";
 import { sweepRetention } from "../../server/game/retention.ts";
 import { PLAYER_REPORT_RETENTION_DAYS } from "../../server/store/playerReports.ts";
 import { randomUUID } from "node:crypto";
@@ -241,7 +241,7 @@ describe("blocking and reporting a player", { skip: hasDatabase() ? false : skip
     assert.deepEqual(left.map((r) => r.reason), ["harassment"]);
   });
 
-  test("a new password equal to the username is refused on change and on reset, and the reset link survives it", async () => {
+  test("a new password equal to the username is refused on change and on reset, and the reset code survives it", async () => {
     const { user, cookie } = await register(server, "same_as_name");
     const changed = await call({ user, cookie }, "POST", "/api/auth/change-password", {
       currentPassword: "murlan-test-pw",
@@ -251,11 +251,11 @@ describe("blocking and reporting a player", { skip: hasDatabase() ? false : skip
     assert.equal(((await changed.json()) as { code: string }).code, "PASSWORD_MATCHES_USERNAME");
 
     await userStore.markEmailVerified(user.id, user.email!);
-    const token = await mintAuthToken(user.id, "password_reset", 60_000);
-    const reset = (newPassword: string) => call(null, "POST", "/api/auth/reset-password", { token, newPassword });
+    const code = await replaceAuthCode({ userId: user.id, email: user.email!, purpose: "password_reset", ttlMs: 60_000 });
+    const reset = (newPassword: string) => call(null, "POST", "/api/auth/reset-password", { email: user.email, code, newPassword });
     const refused = await reset("Same_As_Name");
     assert.equal(refused.status, 400);
     assert.equal(((await refused.json()) as { code: string }).code, "PASSWORD_MATCHES_USERNAME");
-    assert.equal((await reset("a-better-one-42")).status, 200, "the refusal did not spend the link");
+    assert.equal((await reset("a-better-one-42")).status, 200, "the refusal did not spend the code");
   });
 });

@@ -181,7 +181,7 @@ export const it: Record<keyof typeof en, string> = {
   "recover.backToEmail": "Usa un'altra email",
   "recover.noticeBody": "Se quell'indirizzo ha un account verificato, un codice è in arrivo.",
   "recover.codeLabel": "Codice",
-  "recover.codePlaceholder": "Incolla qui il codice",
+  "recover.codePlaceholder": "Codice di 6 cifre",
   "recover.codeA11yLabel": "Codice di reimpostazione",
   "recover.newPasswordLabel": "Nuova password",
   "recover.resetSaving": "Salvataggio…",

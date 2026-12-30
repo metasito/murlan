@@ -199,7 +199,7 @@ export const sq: Record<keyof typeof en, string> = {
   "recover.backToEmail": "Përdor një email tjetër",
   "recover.noticeBody": "Nëse ajo adresë ka një llogari të verifikuar, kodi është rrugës.",
   "recover.codeLabel": "Kodi",
-  "recover.codePlaceholder": "Ngjit kodin këtu",
+  "recover.codePlaceholder": "Kodi me 6 shifra",
   "recover.codeA11yLabel": "Kodi i rivendosjes",
   "recover.newPasswordLabel": "Fjalëkalimi i ri",
   "recover.resetSaving": "Po ruhet…",

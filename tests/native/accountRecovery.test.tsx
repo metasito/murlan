@@ -329,7 +329,7 @@ describe('app/recover', () => {
     // Step two — the code and new password fields only exist past the request.
     await waitFor(() => expect(screen.getByLabelText(locale['recover.codeA11yLabel'])).toBeTruthy());
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['recover.codeA11yLabel']), 'the-reset-code');
+      fireEvent.changeText(screen.getByLabelText(locale['recover.codeA11yLabel']), '123456');
     });
     await act(async () => {
       fireEvent.changeText(screen.getByLabelText(locale['recover.newPasswordLabel']), 'a-new-password');
@@ -339,7 +339,8 @@ describe('app/recover', () => {
     });
 
     expect(accountCalls()).toContainEqual(['POST', '/api/auth/reset-password', {
-      token: 'the-reset-code',
+      email: 'player@example.test',
+      code: '123456',
       newPassword: 'a-new-password',
     }]);
     // reset-password mints no session — back to sign-in with a notice, never
@@ -392,6 +393,9 @@ describe('app/recover', () => {
   it('a player who already holds a code skips straight to step two', async () => {
     const view = await mount();
 
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(locale['recover.emailLabel']), 'a@example.test');
+    });
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: locale['recover.haveCodeAlready'] }));
     });
