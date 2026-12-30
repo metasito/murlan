@@ -19,6 +19,7 @@ import { connectRateLimits } from "./http/rateLimit.ts";
 import { ensureSchema } from "./store/migrate.ts";
 import { ALLOWED_METHODS, allowedOrigins, isAllowedOrigin, publicOrigin, trustProxySetting } from "./http/cors.ts";
 import { checkMailConfigOnBoot } from "./http/mail.ts";
+import { checkAppleConfigOnBoot } from "./http/appleTokens.ts";
 import { ANSWERED_BY_SHELL, CONTENT_HASHED, isUnservedAsset } from "./http/staticPaths.ts";
 import { isClientRoute } from "./http/clientRoutes.ts";
 import { servePrecompressed } from "./http/precompressed.ts";
@@ -292,6 +293,7 @@ export async function createApp(): Promise<CreatedApp> {
   // the schema rather than after it; both still finish before anything listens.
   await Promise.all([ensureSchema(), watchConnectionBudget(ownershipConnected)]);
   checkMailConfigOnBoot();
+  checkAppleConfigOnBoot();
 
   // The only paths that carry the session, beside the socket handshake below:
   // a static file, the probes and the SPA shell never ask who is signed in, and

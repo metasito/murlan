@@ -6,7 +6,7 @@ export interface AuthUser {
   /** Null while the account holds no address (#861) — see lib/emailNudge.ts. */
   email?: string | null;
   emailVerified?: boolean;
-  /** False for an account that has only ever signed in with Apple; absent means true. */
+  /** False for an account that signs in with Apple only; absent means true. */
   hasPassword?: boolean;
 }
 

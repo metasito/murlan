@@ -46,6 +46,7 @@ An ADR is history and is never rewritten. A decision that no longer holds gets
 | [0038](0038-the-ticket-loop-is-retired.md) | The ticket loop is retired | Accepted | No supervisor works the queue: its good parts are `tools/agent/`, `/ticket` and one reviewer |
 | [0039](0039-the-stores-age-signal-closes-online-play-under-13.md) | The stores' age signal closes online play to a player under 13 | Accepted | Asked only where Apple or Google says the law requires it, held in memory; under 13 there is no signing in and offline play is whole; every other answer, and none, changes nothing. |
 | [0040](0040-typescript-7-does-every-type-check.md) | TypeScript 7 does every type check | Accepted | `typescript` 6 stays only as the library the linter and the scans import |
+| [0041](0041-sign-in-with-apple.md) | Sign in with Apple, on iPhone and iPad | Accepted | An account may have no password. Apple is linked to an existing one only by its password and an address both sides verified; deletion revokes Apple's token, best effort. |
 | [0042](0042-game-mode-belongs-to-the-phone.md) | Game Mode belongs to the phone, and the app keeps what it declares | Accepted | iOS: declared in Info.plist. Android: declared a game, Battery mode holds the table to 60 Hz, no downscaling; no Performance mode and no Game State call, which would change nothing. |
 
 Number 0027 is reserved by work not yet in this tree (Skia): never reuse it, nor cite it before its

@@ -203,7 +203,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loginWithApple = useCallback(async (proof: AppleProof, more?: { username?: string; password?: string }): Promise<AppleOutcome> => {
     let data;
     try {
-      data = await api("POST auth/apple", { body: { ...proof, ...more, locale: getLocale() } });
+      data = await api("POST auth/apple", { body: { ...proof, ...more } });
     } catch (e: unknown) {
       const outcome = e instanceof ApiError ? APPLE_OUTCOMES[e.payload?.code ?? ""] : undefined;
       if (outcome) return outcome;

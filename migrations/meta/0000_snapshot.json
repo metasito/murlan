@@ -1,5 +1,5 @@
 {
-  "id": "9ea0289a-d0ea-49c5-835c-a4d367df760e",
+  "id": "ec6ac0ef-466d-4938-b97f-f494b1d45467",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1872,7 +1872,19 @@
           "name": "password",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "apple_sub": {
+          "name": "apple_sub",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "apple_refresh_token": {
+          "name": "apple_refresh_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "friend_code": {
           "name": "friend_code",
@@ -1981,6 +1993,13 @@
           "nullsNotDistinct": false,
           "columns": [
             "username"
+          ]
+        },
+        "users_apple_sub_unique": {
+          "name": "users_apple_sub_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "apple_sub"
           ]
         },
         "users_friend_code_unique": {
