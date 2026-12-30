@@ -82,12 +82,12 @@ forwarded headers, or every player shares one rate-limit bucket. Verify with a f
 
 ## Releasing
 
-Every commit of `main` that passes CI is published as `ghcr.io/metasito/murlan:<commit>` (also
-`:latest`), labelled with its commit, `PROTOCOL_VERSION`, `MIN_PROTOCOL_VERSION` and
-`GAME_SCHEMA_VERSION` (`.github/workflows/publish-image.yml`). Nothing deploys.
+Every commit of `main` or a `release/<name>` branch that passes CI is published as
+`ghcr.io/metasito/murlan:<commit>` (main's newest also as `:latest`), labelled with its commit, `PROTOCOL_VERSION`,
+`MIN_PROTOCOL_VERSION` and `GAME_SCHEMA_VERSION` (`.github/workflows/publish-image.yml`). Nothing deploys.
 
-**To release:** GitHub → Actions → **Release** → Run workflow. `version` is `latest` or a full commit
-SHA. The run (`.github/workflows/release.yml`) is `tools/release/release.mjs`, which:
+**To release:** GitHub → Actions → **Release** → Run workflow, from `main` or a release branch
+(§ A release branch). `version` is `latest` or a full commit SHA. The run (`.github/workflows/release.yml`) is `tools/release/release.mjs`, which:
 
 1. **Refuses** on the guards (§ Guards), and runs the live image beside the candidate.
 2. Joins Tailscale, sets the app to the image digest, calls Coolify's deploy API and waits.
@@ -103,6 +103,29 @@ Coolify starts the new container, waits for it to be healthy, then stops the old
 its tables over through Valkey. **Matches survive; connections still drop once** and reconnect
 within about 10 s.
 
+### A release branch
+
+`release/<name>`, one level (`release/1.0`), holds a version still while `main` moves on.
+
+1. **Cut it** from a commit of `main` that CI passed, whose own `ci.yml` lists `release/*`:
+   `git push origin <sha>:refs/heads/release/1.0`.
+2. **Hotfix:** branch off `origin/release/1.0`, open the pull request with `release/1.0` as its base, merge
+   on a green `CI gate`.
+3. **Release:** once **Publish image** has run for the merge, **Release** → "Use workflow from" →
+   `release/1.0`; by hand, `--branch=release/1.0`. `latest` is the branch's newest commit, and the run
+   fails while that has no image.
+4. **Bring it back at once**, with a merge commit, through a branch of its own (GitHub deletes a merged
+   pull request's branch):
+   `git switch -c bring-back/1.0 origin/main && git merge origin/release/1.0`, then a pull request to `main`.
+
+`latest` never takes back what is live: a branch without the live commit is refused until it is merged in,
+or its own commit is given as `version`. Going back to an older branch is therefore a rollback, with a
+rollback's limits. The guards and the launch switch are `main`'s, whichever branch is released.
+
+A hotfix adds no migration and no new wire or stored version: those numbers are `main`'s. Such a change
+lands on `main` and is released from there. A branch cut before the launch commit fails CI once `main` is
+launched: cut a new one. Store builds are made from `main` only.
+
 ### By hand
 
 From a clean checkout of `main`, with Docker running (the side-by-side step), `gh` signed in, and
@@ -115,10 +138,10 @@ for `:live` a ghcr.io login that may write packages:
     npm run release -- site                   # the website, pushed to its repository
     npm run release -- all --prelaunch
 
-`--dry-run` changes nothing, `--version=<sha>` picks a commit, and `--prelaunch` is needed only while
-`launched` is false. Before launch a new baseline needs the database recreated: the run refuses, and
-says which `--drop-accounts=N` accepts it (it dumps first). `--skip-side-by-side` is for a broken live
-image or a new baseline.
+`--dry-run` changes nothing, `--branch=release/<name>` releases from that branch, `--version=<sha>`
+picks a commit, and `--prelaunch` is needed only while `launched` is false. Before launch a new
+baseline needs the database recreated: the run refuses, and says which `--drop-accounts=N` accepts it
+(it dumps first). `--skip-side-by-side` is for a broken live image or a new baseline.
 
 Settings come from the environment or `~/.murlan-deploy.env`, one `NAME=value` a line:
 `COOLIFY_URL`, `COOLIFY_TOKEN`, `PUBLIC_URL` and `MURLAN_SSH` (`user@host` on the tailnet). The app's

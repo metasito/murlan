@@ -153,9 +153,9 @@ test, and a test the base holds under one issue cannot move to another. A ledger
 `QUARANTINE_CAP` (5) holds nothing. So an expiry renews only up to its issue's fourteenth day, and
 past that only through a new issue for a test the base no longer holds.
 
-The gate compares with `HEAD^1` of the merge commit on a pull request, `HEAD` on a push to main, and
-`origin/main`'s tip on a dispatch or a schedule; the judge reds when `BASE` is `HEAD` on anything but
-a push to main.
+The gate compares with `HEAD^1` of the merge commit on a pull request, `HEAD` on a push to main
+or a release branch, and `origin/main`'s tip on a dispatch or a schedule; the judge reds when `BASE`
+is `HEAD` on anything but such a push.
 
 The records are the head's: every test job runs the head's reporters through the head's configs.
 So the judge names a change to that wiring on every run, in a `Runners' wiring changed`
@@ -172,7 +172,7 @@ wiring, and so is a reporter a config newly names, and so is a native test envir
 a failed test's errors at `test_done`. `tests/tooling/testVerdict.test.ts` holds every
 derived file owned in `.github/CODEOWNERS`. Which jobs a change runs is `JOBS` in `tools/ci/scopeOf.mjs`: `scope.mjs` prints it as the
 scope job's `jobs` output, every job's `if:` reads its own key, and the verdict reds a job the
-scope runs that was skipped. On a push to main the scope is not bound, since the scope job runs the
+scope runs that was skipped. On such a push the scope is not bound, since the scope job runs the
 browser suite alone on a tree its pull request already passed. The verdict, the ledger, the reporters, `gate.mjs`,
 `scope.mjs`, `scopeOf.mjs`, `ci.yml`, `package.json` and every derived wiring file are listed in
 `.github/CODEOWNERS`, which is written by hand. Text from the head is escaped before it reaches a

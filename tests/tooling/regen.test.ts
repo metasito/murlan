@@ -24,6 +24,8 @@ test("a version's hash is appended to main's history, and nothing main records i
   assert.deepEqual(withEntry(main, main, 3, "c"), { record: { "1": "a", "2": "b", "3": "c" }, dropped: [] });
   assert.deepEqual(withEntry(main, main, 2, "b"), { record: main, dropped: [] });
   assert.deepEqual(withEntry(main, main, 2, "x"), { refused: "origin/main already records b for version 2" });
+  // A release branch cut at version 1, after main moved on to 2.
+  assert.deepEqual(withEntry(main, { "1": "a" }, 1, "a"), { record: { "1": "a" }, dropped: [] });
 });
 
 test("an entry only the branch wrote never shipped, so the record drops it and says so", () => {
