@@ -60,6 +60,7 @@ export function sanitizeStateForPlayer(
         // still the person's real name, and each client renders the
         // departed label itself, through `t()`, in its own locale.
         vacated: vacatedSeats?.has(idx) ?? false,
+        userId: playerMap[idx],
       };
     }),
   };

@@ -15,7 +15,7 @@ import { Scrim } from "@/lib/theme";
 import { RIM_ART, TABLE_ART } from "./clothRect";
 import { burnOf, glintLight, glintRun, LAMP_SIDES, LOW_LAMP, restOf, rimAt, shadeOf } from "./lampLight";
 import { levelsOf, type Lamps } from "./lamps";
-import { GLINT_ART, LAMP_ART, type LampPiece } from "./tableArt";
+import { FOOT_SHADE, GLINT_ART, LAMP_ART, type LampPiece } from "./tableArt";
 
 const WEB = Platform.OS === "web";
 /** Frames the lamps have stood still once the shades leave their layers. */
@@ -57,8 +57,9 @@ export function LampShade({ side, rim }: { side: FlyDirection; rim: Rect }) {
 }
 
 /** One seat's lamp: the shade it leaves over the rest of the table, and its light along the rim. */
-function Lamp({ side, rim, at, lamps, moves, testID }: { side: FlyDirection; rim: Rect; at: Rect; lamps: Lamps; moves: SharedValue<number>; testID?: string }) {
-  const { shade, edges } = LAMP_ART[side];
+function Lamp({ side, watched, rim, at, lamps, moves, testID }: { side: FlyDirection; watched: boolean; rim: Rect; at: Rect; lamps: Lamps; moves: SharedValue<number>; testID?: string }) {
+  const { shade: own, edges } = LAMP_ART[side];
+  const shade = watched && side === "bottom" ? FOOT_SHADE : own;
   const falls = useAnimatedStyle(() => {
     const share = lightInSteps(shadeOf(side, levelsOf(lamps)));
     return { ...faded(share), ...ownLayer(moves.get() > 0 && share > 0) };
@@ -124,7 +125,7 @@ function Glint({ rim, lamps }: { rim: Rect; lamps: Lamps }) {
 }
 
 /** The light on the table, which says whose turn it is: its lamps' pictures over the cloth's own, all there from the start and only faded. */
-export const TableLamps = memo(function TableLamps({ rim, places, lamps, on }: { rim: Rect; places: TableLayout["turnLight"]; lamps: Lamps; on: FlyDirection | null }) {
+export const TableLamps = memo(function TableLamps({ rim, places, lamps, on, watched = false }: { rim: Rect; /** Somebody sits at the foot, where the viewer's hand would lie. */ watched?: boolean; places: TableLayout["turnLight"]; lamps: Lamps; on: FlyDirection | null }) {
   const [seat, setSeat] = useState<FlyDirection>(on ?? "top");
   if (on !== null && on !== "bottom" && on !== seat) setSeat(on);
   const lit = seat === "bottom" ? "top" : seat;
@@ -134,7 +135,7 @@ export const TableLamps = memo(function TableLamps({ rim, places, lamps, on }: {
     <>
       <Animated.View testID="lamps-rest" style={[pastWindow, styles.dark, rests]} />
       {LAMP_SIDES.map((side) => (
-        <Lamp key={side} side={side} rim={rim} at={places[side]} lamps={lamps} moves={moves} testID={side === "bottom" ? "hand-light" : side === lit ? "turn-light" : undefined} />
+        <Lamp key={side} side={side} watched={watched} rim={rim} at={places[side]} lamps={lamps} moves={moves} testID={side === "bottom" ? "hand-light" : side === lit ? "turn-light" : undefined} />
       ))}
       <Glint rim={rim} lamps={lamps} />
     </>

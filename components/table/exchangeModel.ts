@@ -200,7 +200,7 @@ export function readExchangeLegs(
 ): { receive: LegPoints; give: LegPoints; jokers: LegPoints[] } {
   const end = (seat: number, card: Card | undefined, asideX: number) => {
     const dir = seatDirection(seat, seating.viewerSeat, seating.players.length);
-    if (dir === "bottom") return { at: ownSlotFrom(layout.seatPoint(dir), card && handOrigins?.get(card.id)), face: true };
+    if (dir === "bottom" && !layout.watched) return { at: ownSlotFrom(layout.seatPoint(dir), card && handOrigins?.get(card.id)), face: true };
     const at = fanCard(dir, seat, layout, seating, poses);
     return { at: { ...at, x: at.x + asideX * at.scale }, face: false };
   };

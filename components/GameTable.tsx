@@ -41,7 +41,7 @@ import {
 import { handCountOf, vacatedOf, type ViewedGameState } from "@/shared/protocol";
 import type { CardFrom } from "@/components/flightPose";
 import { NO_LANDING, type LandingSignal } from "@/components/table/useFlightClock";
-import { seatLines, sentencePlace, tableLayout, watchedSeat, type Rect, type Seating, type TableLayout, type TableStage } from "@/components/tableLayout";
+import { seatLines, sentencePlace, tableLayout, type Rect, type Seating, type TableLayout, type TableStage } from "@/components/tableLayout";
 import { useTableExchange } from "@/components/table/useTableExchange";
 import { FloatSlot } from "@/components/table/notices/floats";
 import { useTableFloat } from "@/components/table/useTableFloat";
@@ -449,8 +449,8 @@ export function GameTable({
   const { playOnLeft, focusMode } = useTableChoices();
   const reactions = railExtra !== undefined;
   const layout = React.useMemo(
-    () => tableLayout({ width: W, height: H, insets: { top: insets.top, bottom: bottomInset, left: insets.left, right: rightInset }, playOnLeft, reactions, margin }),
-    [W, H, insets.top, bottomInset, insets.left, rightInset, playOnLeft, reactions, margin]
+    () => tableLayout({ width: W, height: H, insets: { top: insets.top, bottom: bottomInset, left: insets.left, right: rightInset }, playOnLeft, reactions, watching: spectating, margin }),
+    [W, H, insets.top, bottomInset, insets.left, rightInset, playOnLeft, reactions, spectating, margin]
   );
   const { scale, furniture, corners, buttons } = layout;
   const cloth = React.useMemo(() => clothOf(layout.rim), [layout.rim]);
@@ -1209,7 +1209,7 @@ export function GameTable({
   const exchangePlaces = { pass: inPile(layout.exchangeWords.pass), ask: inPile(layout.exchangeWords.ask) };
   const underAsk = { ...layout.turnWord.open, y: anchors.pile.y };
   const word = exchangeWord(shownExchange, stages, { chip: exchangeChip, pillNote, prompt: exchangePrompt });
-  const watched = spectating ? watchedSeat(layout) : null;
+  const { watched } = layout;
   const voteCalls = useEndMatchCall(endMatchVote, link !== null);
   // Between two rounds they wait as somebody who went out does: the players say when it goes on.
   // Without the round's points it is not known yet whether there is another.
@@ -1255,6 +1255,7 @@ export function GameTable({
           look={looks[opponent.seat]}
           partner={onViewersSide(players, opponent.player.id, sideId, isTeamMode)}
           {...seatView(opponent.seat, opponent.player, { ...seatTable, onMoveSeat })}
+          holds={!spectating}
           dealArrivals={deal.arrivalsFor(opponent.seat)}
           at={layout.seats[place]}
           stands={layout.stands[place]}
@@ -1264,7 +1265,7 @@ export function GameTable({
           nameless={tray.open && place === "right" && trayPlace(layout, locale).covers}
           scale={scale}
           countdown={clockOf(opponent.seat)}
-          focusMode={focusMode}
+          focusMode={focusMode && !spectating}
           ending={roundEnding.clock}
           seats={players.length}
           coming={comings?.[opponent.seat]}
@@ -1307,7 +1308,7 @@ export function GameTable({
       <Animated.View testID="table-felt" style={[StyleSheet.absoluteFill, { bottom: dockH, right: side }, FELT_Z, edgeGreyStyle]} pointerEvents="none" {...a11yHidden()}>
         <Animated.View style={[StyleSheet.absoluteFill, shakeStyle]}>
           <TablePicture rim={layout.rim}>
-            <WithTurn>{({ on }) => <TableLamps rim={layout.rim} places={layout.turnLight} lamps={lamps} on={on} />}</WithTurn>
+            <WithTurn>{({ on }) => <TableLamps rim={layout.rim} places={layout.turnLight} lamps={lamps} on={on} watched={spectating} />}</WithTurn>
             <RoyalSign royal={grade?.suit ?? null} rim={layout.rim} lamps={lamps} landing={landingSignal} show={show} />
           </TablePicture>
           <ClothDark dark={show.dark} />
@@ -1383,9 +1384,10 @@ export function GameTable({
           <View {...behindVeil} pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.seatKeys]}>
             <A11yVeil veil={behindVeil}>
               {people.players.map((player) => {
-                const place = OPPONENT_SIDES.find((side) => opponents[side]?.seat === player.seat);
-                if (!place) return null;
-                const { x, y, w, h } = layout.seats[place];
+                const place = seatDirection(player.seat, viewerSeat, players.length);
+                const at = place === "bottom" ? watched?.at : layout.seats[place];
+                if (!at) return null;
+                const { x, y, w, h } = at;
                 const target = Math.max(w, TOUCH_TARGET_MIN);
                 return (
                   <Pressable
@@ -1555,6 +1557,7 @@ export function GameTable({
           scale={keyScale(scale)}
           extra={endMatchVote && <EndMatchVote {...endMatchVote} scale={keyScale(scale)} onPress={() => { closeSettings(); endMatchVote.onPress(); }} />}
           clock={ownClock}
+          watching={spectating}
           onClose={closeSettings}
           onExit={() => {
             closeSettings();
@@ -1702,6 +1705,7 @@ export function GameTable({
                 </Animated.View>
               )}
 
+              {!spectating && (
               <Animated.View
                 testID="hand-slot"
                 onStartShouldSetResponderCapture={passStands.onHandTouch}
@@ -1724,7 +1728,7 @@ export function GameTable({
                   facts={facts}
                   turnShown={turnShown}
                   handOnTurn={handOnTurn}
-                  lit={handUp || spectating}
+                  lit={handUp}
                   viewerSeat={concealed ? null : viewerSeat}
                   arrangement={handOrder}
                   exchange={{ shown: shownExchange, stages, giveableIds, lifted }}
@@ -1755,6 +1759,7 @@ export function GameTable({
               )}
               </A11yVeil>
               </Animated.View>
+              )}
 
               {watched && viewer && (
                 <View style={[styles.handButton, { left: watched.at.x - layout.handZone.x, top: watched.at.y - layout.handZone.y }]}>
@@ -1762,7 +1767,7 @@ export function GameTable({
                   {({ onMoveSeat, clockOf }) => (
                   <OpponentSeat
                     watched
-                    place="left"
+                    place="top"
                     player={viewer}
                     look={looks[viewerSeat]}
                     {...seatView(viewerSeat, viewer, { ...seatTable, onMoveSeat })}
@@ -1770,9 +1775,9 @@ export function GameTable({
                     at={watched.at}
                     nameLine={watched.line}
                     markLine={watched.line}
+                    stands={watched.stands}
                     scale={scale}
                     countdown={clockOf(viewerSeat)}
-                    focusMode={focusMode}
                     ending={roundEnding.clock}
                     seats={players.length}
                     flash={ringFlash}

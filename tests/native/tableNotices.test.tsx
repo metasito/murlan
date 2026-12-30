@@ -438,7 +438,7 @@ describe("the table's refusals and lines", () => {
       await new Promise((done) => setTimeout(done, 20));
     });
     expect(screen.queryByTestId('finish-stand', hidden)).toBeNull();
-    expect(screen.getByTestId('finish-status', hidden).props.accessibilityLabel).toBe('');
+    expect(screen.queryByTestId('finish-status', hidden)).toBeNull();
     const seat = within(screen.getByTestId('watched-seat', hidden));
     expect(seat.getAllByText(STATE.players[0].name, hidden).length).toBeGreaterThan(0);
     expect(seat.getByTestId('seat-finish-trophy', hidden)).toBeTruthy();
