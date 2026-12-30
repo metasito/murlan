@@ -29,13 +29,17 @@ export interface AppleIdentity {
   email?: string;
 }
 
-/** Null for a token that is not Apple's, not for this app, or expired. */
+/** The code beside the token lasts five minutes; an account let in on a later one has nothing for its deletion to revoke. */
+const PROOF_LIFE = { maxTokenAge: "290s", clockTolerance: "10s" };
+
+/** Null for a token that is not Apple's, not for this app, or older than its code lasts. */
 export async function verifyAppleIdentity(identityToken: string): Promise<AppleIdentity | null> {
   try {
     const { payload } = await jwtVerify(identityToken, keyFor, {
       issuer: APPLE,
       audience: CLIENT_ID,
       algorithms: ["RS256"],
+      ...PROOF_LIFE,
       requiredClaims: ["sub", "exp"],
     });
     const { sub, email, email_verified: verified } = payload;

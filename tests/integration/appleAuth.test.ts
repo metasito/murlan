@@ -71,14 +71,14 @@ describe("sign in with Apple", { skip: hasDatabase() ? false : skipMessage() }, 
   function token(
     sub: string,
     claims: Record<string, unknown> = {},
-    { key = appleKey, aud = BUNDLE, iss = APPLE, exp = "10m" }: { key?: CryptoKey; aud?: string; iss?: string; exp?: string } = {}
+    { key = appleKey, aud = BUNDLE, iss = APPLE, iat = "-1m", exp = "10m" }: { key?: CryptoKey; aud?: string; iss?: string; iat?: string; exp?: string } = {}
   ) {
     return new SignJWT({ email: `${sub}@example.test`, email_verified: true, ...claims })
       .setProtectedHeader({ alg: "RS256", kid: "apple-1" })
       .setSubject(sub)
       .setAudience(aud)
       .setIssuer(iss)
-      .setIssuedAt("-1h")
+      .setIssuedAt(iat)
       .setExpirationTime(exp)
       .sign(key);
   }
@@ -154,6 +154,7 @@ describe("sign in with Apple", { skip: hasDatabase() ? false : skipMessage() }, 
       tampered: `${head}.${forged}.${signature}`,
       "signed by another key": await token("sub_bad", {}, { key: otherKey }),
       expired: await token("sub_bad", {}, { exp: "-1m" }),
+      "one whose code has run out": await token("sub_bad", {}, { iat: "-6m" }),
       "another app's": await token("sub_bad", {}, { aud: "com.example.other" }),
       "another issuer's": await token("sub_bad", {}, { iss: "https://example.test" }),
       garbage: "not-a-token",

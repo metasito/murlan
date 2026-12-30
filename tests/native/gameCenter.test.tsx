@@ -26,6 +26,7 @@ let mockUnder13 = false;
 jest.mock('@/lib/device/ageSignal', () => ({ useUnder13: () => mockUnder13 }));
 
 import { queryClient } from '@/lib/query-client';
+import { forgetGameCenterSender } from '@/lib/device/gameCenter';
 import { markStale, stale } from '@/lib/queries';
 import { en } from '@/locales/en';
 import type { RatingDto } from '@/shared/http';
@@ -116,6 +117,19 @@ describe('what is sent', () => {
     await signedInAs('G2');
     await waitFor(() => expect(mockGameCenter.submitScore).toHaveBeenCalledTimes(2));
     expect(mockGameCenter.reportAchievements).toHaveBeenCalledTimes(2);
+    await view.unmount();
+  });
+
+  it('passes to the next account once the first is deleted', async () => {
+    const view = await renderApp(<></>, { user: ANA });
+    await signedInAs('G1');
+    await roundOver();
+    await forgetGameCenterSender(ANA.id);
+    await view.signOut();
+    await view.signIn(BORA);
+    await signedInAs('G1');
+    await roundOver();
+    expect(mockGameCenter.submitScore).toHaveBeenCalledTimes(2);
     await view.unmount();
   });
 });

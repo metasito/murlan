@@ -19,6 +19,7 @@ import { SettingsControls } from "@/components/SettingsControls";
 import { AccountKeys, HelpKeys, VERSION_H, type SettingsAction } from "@/components/SettingsKeys";
 import { useTextRoom } from "@/components/textRoom";
 import { useOpenLegalPage } from "@/components/useOpenLegalPage";
+import { forgetGameCenterSender } from "@/lib/device/gameCenter";
 import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
 import { api } from "@/lib/query-client";
 import { leaveScreen } from "@/lib/goHome";
@@ -92,6 +93,7 @@ export function SettingsModal() {
       return;
     }
     accountDeleted.current = true;
+    if (user) await forgetGameCenterSender(user.id).catch(() => {});
     await forgetSession();
     setDeleting(false);
   }

@@ -30,4 +30,6 @@ convenience (#2414).
 - Without `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY` everything works except revocation, and an account that
   signs in meanwhile has no token to revoke until it signs in again.
 - Whatever reads `users.password` handles null.
-- An identity token carries no nonce, so one stolen from a device is usable until it expires, minutes later.
+- An identity token carries no nonce, so one stolen from a device is usable for the five minutes the server takes it.
+- Those five minutes are the life of Apple's authorization code: a player who takes longer over the username or password starts again
+  from Apple's button, or the deletion would have no token to revoke.

@@ -23,6 +23,13 @@ async function sends(userId: string, player: string): Promise<boolean> {
   return senders[player] === userId;
 }
 
+/** After the account is deleted: whoever signs up next on this phone may send in its place. */
+export async function forgetGameCenterSender(userId: string): Promise<void> {
+  const senders = JSON.parse((await AsyncStorage.getItem(GAME_CENTER_SENDERS_KEY)) ?? "{}") as Record<string, string>;
+  const kept = Object.entries(senders).filter(([, sender]) => sender !== userId);
+  await AsyncStorage.setItem(GAME_CENTER_SENDERS_KEY, JSON.stringify(Object.fromEntries(kept)));
+}
+
 /** Reads what a finished round has made stale, and otherwise only listens to what a screen has read. */
 const afterRound = { enabled: (query: Pick<Query, "state">) => query.state.isInvalidated };
 
