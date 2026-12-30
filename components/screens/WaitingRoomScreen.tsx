@@ -54,7 +54,7 @@ const COPIED_FOR_MS = 1500;
  * and not a `Reading` one: this is how much patience a lobby is given, and the
  * offer arriving late is what keeps a bot from ever looking like the default.
  */
-export const BOTS_OFFERED_AFTER_MS = 30_000;
+export const BOTS_OFFERED_AFTER_MS = 10_000;
 
 /** One second, as the countdown's step and as its ms-to-seconds divisor. */
 const COUNTDOWN_TICK_MS = 1_000;
@@ -129,7 +129,7 @@ export function WaitingRoomScreen() {
   const [fillWithBots, setFillWithBots] = useState(false);
   const [botsOffered, setBotsOffered] = useState(false);
   const showBots = useCallback(() => setBotsOffered(true), []);
-  const [botsClockStartedAt] = useState(() => Date.now());
+  const [botsClockStartedAt, setBotsClockStartedAt] = useState(() => Date.now());
   const [botPersonality, setBotPersonality] = useState<BotPersonalityId>(DEFAULT_BOT_PERSONALITY);
   const [matchLength, setMatchLength] = useState<MatchLength>(DEFAULT_MATCH_LENGTH);
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
@@ -191,15 +191,9 @@ export function WaitingRoomScreen() {
   const hostIsWaiting = isHost && setting && hasEmptySeats;
   const showBotFillControls = hostIsWaiting && botsOffered;
   const dealsItself = room.autoStart === true;
-  // A table of one's own says who takes its empty places; the matchmaker's only offers bots, after a wait.
-  const choosesSeats = hostIsWaiting && !dealsItself;
-  const openToAll = room.visibility === "public";
-  const seats: SeatFill = fillWithBots ? "bots" : openToAll ? "anyone" : "friends";
-  const chooseSeats = (next: SeatFill) => {
-    if (!connected) return;
-    setFillWithBots(next === "bots");
-    if ((next === "anyone") !== openToAll) setRoomVisibility(next === "anyone" ? "public" : "private");
-  };
+  const searching = !dealsItself && room.visibility === "public";
+  // The host's one button looks for players until every place has somebody, or a bot is on its way to it.
+  const finds = hostIsWaiting && !dealsItself && !fillWithBots;
   const modeName = modeLabel(room.gameMode, t);
   // A table the matchmaker made belongs to online play; one a player opened, to friends.
   const mode: HomeMode = dealsItself ? "online" : "friends";
@@ -253,6 +247,13 @@ export function WaitingRoomScreen() {
     }
   }
 
+  function handleSearch() {
+    if (!connected) return;
+    // The wait for bots is counted from the search, and an offer already made stands.
+    if (!searching && !botsOffered) setBotsClockStartedAt(Date.now());
+    setRoomVisibility(searching ? "private" : "public");
+  }
+
   function handleStart() {
     if (!canStart) return;
     setBegun(true);
@@ -269,10 +270,12 @@ export function WaitingRoomScreen() {
 
   // Until bots are offered a host with nobody to start with has nothing to press: the row says what is waited for, once.
   const short = notEnoughPlayers || teamsNeedFour;
-  const counting = hostIsWaiting && !botsOffered && short;
+  const counting = hostIsWaiting && dealsItself && !botsOffered && short;
   const missing = teamsNeedFour ? t("room.needsFour") : t("room.waitingForPlayers");
   const starts = isHost && setting && !counting && (canStart || !dealsItself);
-  const action: StageAction | null = starts
+  const action: StageAction | null = finds
+    ? { text: t(searching ? "room.stopSearching" : "room.findPlayers"), hint: link.words ?? undefined, feedback: "medium", disabled: !connected, onPress: handleSearch }
+    : starts
     ? {
         text: short ? missing : t(dealsItself ? "room.startNow" : MATCH_LENGTH_START[matchLength]),
         hint: teamsNeedFour ? t("room.teamsNeedFour") : notEnoughPlayers ? t("room.startNeedsPlayers") : (link.words ?? undefined),
@@ -284,11 +287,11 @@ export function WaitingRoomScreen() {
   // Nothing to press under the places, so what is waited for stands there, large.
   const alone = !action && !!waitingFor && !hostIsWaiting;
   // One sentence, whatever there is to say: what is in the way, what comes with a choice, what is waited for, and else what is played for.
-  const said = link.words ? "link" : unrecorded ? "unrecorded" : fillWithBots && hasEmptySeats ? "bots" : dealsItself && waitingFor && !alone && !counting ? "waiting" : choosesSeats ? "seats" : "format";
+  const said = link.words ? "link" : unrecorded ? "unrecorded" : fillWithBots && hasEmptySeats ? "bots" : dealsItself && waitingFor && !alone && !counting ? "waiting" : "format";
   const { k, format, code, share, bots } = layout;
   const strip = { ...layout.line, y: layout.action.y, h: layout.action.h };
   // Until somebody or a bot sits down there is no other way on.
-  const botsNext = !fillWithBots && !canStart;
+  const botsNext = dealsItself && !fillWithBots && !canStart;
   const narrow = bots.w < NARROW;
   const stacked = dealsItself || !layout.landscape;
   const botsSize = narrow ? WORDS_FLOOR : WORDS * Math.max(1, k);
@@ -305,9 +308,9 @@ export function WaitingRoomScreen() {
             hostUserId={room.hostUserId}
             myUserId={user?.id}
             seatHolds={room.seatHolds}
-            bots={isHost && hasEmptySeats && fillWithBots ? { personality: botPersonality, onChange: setBotPersonality } : null}
+            bots={isHost && hasEmptySeats && botsOffered && fillWithBots ? { personality: botPersonality, onChange: setBotPersonality } : null}
             onInvite={showInvitePanel ? () => setInviting(true) : undefined}
-            seeking={(dealsItself || (openToAll && !fillWithBots)) && hasEmptySeats && !underway}
+            seeking={(dealsItself || (searching && !fillWithBots)) && hasEmptySeats && !underway}
             linked={!dealsItself}
             onlineIds={onlineIds}
             friendIds={new Set(friends?.map(({ id }) => id))}
@@ -342,7 +345,7 @@ export function WaitingRoomScreen() {
             ) : said === "waiting" && waitingFor ? (
               <RoomWords k={layout.lineK} testID="room-waiting-for">{waitingFor}</RoomWords>
             ) : (
-              <RoomWords k={layout.lineK}>{said === "seats" ? `${formatText} · ${t(openToAll ? "room.kindPublicBody" : "room.kindPrivateBody")}` : formatText}</RoomWords>
+              <RoomWords k={layout.lineK}>{formatText}</RoomWords>
             )}
           </RoomLine>
           {dealsItself ? (
@@ -359,24 +362,7 @@ export function WaitingRoomScreen() {
               </SlabKey>
             </>
           )}
-          {choosesSeats ? (
-            <View style={absoluteBox(bots)}>
-              <Track
-                byLabel
-                options={[
-                  { value: "friends", label: t("room.seatsFriends"), testID: "seats-friends" },
-                  { value: "anyone", label: t("room.seatsAnyone"), testID: "seats-anyone" },
-                  { value: "bots", label: t("room.seatsBots"), testID: "seats-bots" },
-                ]}
-                value={seats}
-                onChange={chooseSeats}
-                width={bots.w}
-                height={bots.h}
-                k={k}
-                a11yLabel={t("room.seatsLabel")}
-              />
-            </View>
-          ) : showBotFillControls ? (
+          {showBotFillControls ? (
             <SlabKey
               k={k}
               role="switch"
@@ -395,8 +381,8 @@ export function WaitingRoomScreen() {
                 <SwitchVisual on={fillWithBots} scale={narrow ? SWITCH_SMALL : SWITCH * Math.max(1, k)} />
               </View>
             </SlabKey>
-          ) : hostIsWaiting ? (
-            <RoomLine box={!counting ? bots : dealsItself ? strip : layout.status}>
+          ) : hostIsWaiting && (dealsItself || searching) ? (
+            <RoomLine box={counting ? strip : bots}>
               <View style={[styles.status, stacked && styles.statusOver]}>
                 {counting && <RoomWords k={k} testID="room-waiting-for">{(dealsItself && waitingFor) || missing}</RoomWords>}
                 {counting && !stacked && <View style={styles.dot} />}
@@ -422,8 +408,6 @@ export function WaitingRoomScreen() {
     </RoomScreen>
   );
 }
-
-type SeatFill = "friends" | "anyone" | "bots";
 
 const WORDS = 15;
 const WORDS_FLOOR = 12.5;

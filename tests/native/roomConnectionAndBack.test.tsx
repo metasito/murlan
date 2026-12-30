@@ -60,7 +60,7 @@ const RoomScreen = (require('@/app/(online)/room') as { default: React.Component
 
 
 const START = locale['lobby.start'];
-const ANYONE = locale['room.seatsAnyone'];
+const FIND = locale['room.findPlayers'];
 
 let accounts = 0;
 /** The host of a two-seat lobby, on an account of its own so its socket starts never connected. */
@@ -83,8 +83,6 @@ const mount = async ({ connected = true }: { connected?: boolean } = {}) => {
   return view;
 };
 type View = Awaited<ReturnType<typeof mount>>;
-/** Who may sit in the empty places is asked behind one of them. */
-const openPlaces = () => act(async () => void fireEvent.press(screen.getAllByRole('button', { name: locale['room.invite'] })[0]!));
 const left = (view: View) => view.socket().sentAs('room:leave').length;
 /** The server telling the player, back on a new socket, that their room is gone. */
 const goneAway = async (view: View) => {
@@ -99,25 +97,21 @@ beforeEach(() => {
 });
 
 describe('the waiting room without a connection', () => {
-  it('says it is connecting and holds Start and the seat choice', async () => {
+  it('says it is connecting and holds the search for players', async () => {
     const view = await mount({ connected: false });
 
     expect(screen.getByText(locale['onlineLobby.connecting'])).toBeTruthy();
-    expect(screen.getByRole('button', { name: START })).toBeDisabled();
-    await fireEvent.press(screen.getByRole('button', { name: START }));
-    await fireEvent.press(screen.getByRole('radio', { name: ANYONE }));
+    expect(screen.getByRole('button', { name: FIND })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('button', { name: FIND }));
     expect(view.socket().sentAs('room:setVisibility')).toEqual([]);
-    expect(view.socket().sentAs('room:start')).toEqual([]);
     await view.unmount();
   });
 
-  it('frees both once connected', async () => {
+  it('frees it once connected', async () => {
     const view = await mount();
 
     expect(screen.queryByText(locale['onlineLobby.connecting'])).toBeNull();
-    expect(screen.getByRole('button', { name: START })).not.toBeDisabled();
-    await fireEvent.press(screen.getByRole('radio', { name: ANYONE }));
-    expect(view.socket().sentAs('room:setVisibility')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: FIND })).not.toBeDisabled();
     await view.unmount();
   });
 });
@@ -242,7 +236,7 @@ describe("the room's places", () => {
     const view = await mount();
     await setWindow({ width: 844, height: 390, fontScale: 1 });
     expect(view.container.queryAll((node) => node.type === 'RCTScrollView')).toHaveLength(0);
-    expect(screen.getByRole('button', { name: START })).toBeTruthy();
+    expect(screen.getByRole('button', { name: FIND })).toBeTruthy();
     expect(screen.getAllByTestId(/^room-seat-\d$/).length).toBeGreaterThan(1);
     await view.unmount();
   });

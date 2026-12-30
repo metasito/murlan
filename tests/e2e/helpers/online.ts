@@ -46,9 +46,33 @@ export async function joinRoom(page: Page, code: string): Promise<void> {
   await page.waitForURL(/\/room/);
 }
 
+/**
+ * The room offers bots once its host's search for players has waited, and counts that wait down on `Date.now()`
+ * (`BotsComingHint`, components/screens/WaitingRoomScreen.tsx). Sends the date on by the seconds the room says are left,
+ * and puts it back once the offer stands: a page left ahead would misread every deadline the server
+ * gives it. The wait itself is tests/native/roomMatchmakingToggle.test.tsx's.
+ */
+async function waitOutBotOffer(page: Page): Promise<void> {
+  const [before, after] = it["room.botsComingIn"].split("{{seconds}}");
+  const countdown = page.getByText(before);
+  const left = Number((await countdown.textContent())!.slice(before.length, -after.length));
+  if (!(left > 0)) throw new Error(`the room counts down no wait: "${await countdown.textContent()}"`);
+  await page.evaluate((ms) => {
+    const now = Date.now;
+    Object.assign(window, { murlanNow: now });
+    Date.now = () => now() + ms;
+  }, left * 1000);
+  await countdown.waitFor({ state: "detached", timeout: 10_000 });
+  await page.evaluate(() => void (Date.now = (window as unknown as { murlanNow: typeof Date.now }).murlanNow));
+}
+
 /** Host-only: fills every empty seat with bots and starts immediately. */
 export async function fillWithBotsAndStart(page: Page): Promise<void> {
-  await page.getByTestId("seats-bots").click();
+  await page.getByRole("button", { name: it["room.findPlayers"], exact: true }).click();
+  await waitOutBotOffer(page);
+  // react-native-web's Switch renders both a wrapping div and an inner
+  // checkbox input under the same role/label.
+  await page.getByRole("switch", { name: it["room.fillWithBotsA11yLabel"] }).first().click();
   await page.getByRole("button", { name: STARTS }).click();
   await page.waitForURL(/\/game/);
 }
