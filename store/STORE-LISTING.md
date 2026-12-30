@@ -4,7 +4,7 @@ Text and questionnaire answers for App Store Connect and Google Play Console, ve
 Every feature claim was checked against the code (`app/`, `components/`, `server/`, `lib/`); every
 data answer derives from `legal/PRIVACY.md` and the code it cites. If a claim here and the code
 disagree, the code wins and this file is the bug. The App Store kit, with the order to submit in, is
-[`app-store/README.md`](README.md): its fields are files there and nowhere else, and
+[`README.md`](README.md): its fields are files there and nowhere else, and
 `npm run store:check` measures them.
 
 Facts the listing may rely on:

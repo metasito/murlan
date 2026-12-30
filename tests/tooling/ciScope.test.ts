@@ -21,19 +21,19 @@ const read = (file: string) => readFileSync(path.join(repoRoot, file), "utf8");
 const tracked = trackedFiles(repoRoot);
 const SOURCE = /\.(m?[jt]sx?|cjs)$/;
 
-/** Every tracked `docs/**` file a test names in a string literal, or sits under a named directory. */
+/** Every tracked `docs/`, `legal/`, `store/` or `website/` file a test names in a string literal, or sits under a named directory. */
 function docsTestsRead(): string[] {
   const named = new Set<string>();
   for (const file of tracked.filter((f) => f.startsWith("tests/") && SOURCE.test(f))) {
     const src = read(file);
-    for (const m of src.matchAll(/["'](?:\.\.\/)*(docs\/[^"'\s]*?)\/?["']/g)) named.add(m[1]);
+    for (const m of src.matchAll(/["'](?:\.\.\/)*((?:docs|legal|store|website)\/[^"'\s]*?)\/?["']/g)) named.add(m[1]);
     for (const m of src.matchAll(/["'](?:\.\.\/)*([\w-]+\.md)["']/g)) named.add(m[1]);
-    for (const m of src.matchAll(/"docs"((?:,\s*"[^"]+")+)/g)) {
-      named.add(["docs", ...[...m[1].matchAll(/"([^"]+)"/g)].map((s) => s[1])].join("/"));
+    for (const m of src.matchAll(/"(docs(?=",\s*")|legal|store|website)"((?:,\s*"[^"]+")*)/g)) {
+      named.add([m[1], ...[...m[2].matchAll(/"([^"]+)"/g)].map((s) => s[1])].join("/"));
     }
   }
   return tracked.filter(
-    (f) => (f.startsWith("docs/") || /^[\w-]+\.md$/.test(f)) && [...named].some((n) => f === n || f.startsWith(`${n}/`)),
+    (f) => (/^(docs|legal|store|website)\//.test(f) || /^[\w-]+\.md$/.test(f)) && [...named].some((n) => f === n || f.startsWith(`${n}/`)),
   );
 }
 

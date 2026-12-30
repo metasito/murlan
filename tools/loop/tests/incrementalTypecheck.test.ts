@@ -20,7 +20,7 @@ const COMPILERS = {
 
 const options = (file = "tsconfig.json") => {
   const { config } = ts.readConfigFile(path.join(ROOT, file), ts.sys.readFile);
-  return ts.parseJsonConfigFileContent(config, ts.sys, ROOT).options;
+  return ts.parseJsonConfigFileContent(config, ts.sys, path.dirname(path.join(ROOT, file))).options;
 };
 
 test("both typecheck configs are incremental, with their build info beside the config and ignored", () => {

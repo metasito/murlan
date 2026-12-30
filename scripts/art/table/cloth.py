@@ -8,7 +8,7 @@ the picture's, 1000 by 880.
     for p in table head; do for l in ground mask; do python cloth.py $p $l /tmp/tables; done; done
     for l in mask ground left top hand; do python cloth.py light $l /tmp/tables; done
     for r in rim_left:left rim_top:top rim_hand:hand; do for l in mask ground ${r#*:}; do python cloth.py ${r%:*} $l /tmp/tables; done; done
-    python finish.py /tmp/tables ../../../assets/images/table && node ../../bake-table-light.mjs"""
+    python finish.py /tmp/tables ../../../assets/images/table && node ../bake-table-light.mjs"""
 import math
 import os
 import sys

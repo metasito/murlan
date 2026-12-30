@@ -167,7 +167,7 @@ ${(["support/", "privacy/", "terms/"] as const).map(linkTo).join("\n")}
 }
 
 /** A link to a document's file, as the repository reads it, becomes the server's path to it. */
-const served = (markdown: string) => markdown.replace(/\]\([./]*(privacy|terms)\.md\)/gi, (_, to: string) => `](/${to.toLowerCase()})`);
+const served = (markdown: string) => markdown.replace(/\]\((?:[./]*|(?:\.\.\/)+legal\/)(privacy|terms)\.md\)/gi, (_, to: string) => `](/${to.toLowerCase()})`);
 
 /** The legal documents name their siblings by the server's paths; here each is a folder beside this one. */
 const linked = (html: string, up: string, at: string) =>
@@ -199,6 +199,7 @@ if (stale.length > 0) throw new Error(stale.join("\n"));
 for (const old of ["shots", "icon.png"]) rmSync(path.join(out, old), { recursive: true, force: true });
 
 const write = (file: string, text: string | Buffer) => {
+  if (file.endsWith(".html") && /href="[^"]*\.md"/.test(String(text))) throw new Error(`${file} links to a repository file, which the site does not have`);
   mkdirSync(path.dirname(path.join(out, file)), { recursive: true });
   writeFileSync(path.join(out, file), text);
 };

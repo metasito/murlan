@@ -1,7 +1,7 @@
 # Filling in App Store Connect
 
 In the order its pages ask. Texts are the files of `metadata/`; questionnaire answers live in
-[`../STORE-LISTING.md`](STORE-LISTING.md), cited here by section and rechecked against the code on
+[`STORE-LISTING.md`](STORE-LISTING.md), cited here by section and rechecked against the code on
 2026-12-29. **Private** marks what is typed on the site only: this repository is public.
 
 ## 1. Agreements

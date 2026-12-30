@@ -243,8 +243,8 @@ Run at most one node --test file.`,
   },
   {
     key: 'docs', model: 'sonnet', skills: ['mattpocock-skills:writing-for-agents'],
-    start: 'CLAUDE.md, README.md, CONTEXT.md, docs/*.md, docs/agents/, docs/adr/, .claude/commands/',
-    refs: 'Murlan is not live: a doc implying real accounts or player data to preserve is stale.',
+    start: 'CLAUDE.md, README.md, CONTEXT.md, docs/*.md, docs/product/, docs/engineering/, docs/operations/, store/*.md, docs/agents/, docs/adr/, .claude/commands/',
+    refs: 'Murlan is live on the web and not yet in the stores: a doc implying otherwise is stale.',
     ask: `Check each factual claim against the code. List the stale, contradicted and unverifiable ones.
 Also check:
 - rules restated outside docs/agents/RULES.md;

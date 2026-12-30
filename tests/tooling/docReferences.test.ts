@@ -27,7 +27,7 @@ const ruleNumbers = new Set(
 /** `](relative/path.md)` and `](relative/path.md#anchor)`, skipping URLs and bare anchors. */
 const LINK = /\]\((?!https?:|mailto:|#)([^)\s#]+)(#[^)\s]*)?\)/g;
 /** A repo path inside backticks: `docs/agents/RULES.md`, `lib/game/gameEngine.ts`, `tests/ui-rules/`. */
-const CODE_PATH = /`((?:\.?\/)?(?:app|components|context|docs|lib|scripts|server|shared|tests|tools|assets|locales|\.github)\/[\w./@-]+)`/g;
+const CODE_PATH = /`((?:\.?\/)?(?:app|components|context|docs|lib|scripts|server|shared|tests|tools|assets|locales|config|deploy|infra|legal|store|website|\.github)\/[\w./@-]+)`/g;
 /** `npm run <script>` in prose or a fenced block. */
 const NPM_RUN = /npm run ([\w:-]+)/g;
 /**
@@ -93,7 +93,7 @@ test("the check reads the doc set from git, not from a list", () => {
  * (`https://socket.io/docs/v4/...`): preceded by another path or domain segment, never a citation
  * into this repo.
  */
-const SOURCE_DOC_PATH = /(?<![\w./-])docs\/[\w.@-]+(?:\/[\w.@-]+)*\/?/g;
+const SOURCE_DOC_PATH = /(?<![\w./-])(?:docs|legal|store|website)\/[\w.@-]+(?:\/[\w.@-]+)*\/?/g;
 const PROMPT_SOURCES = [".claude/workflows/"];
 
 test("every docs/ path a comment in tracked source, or a workflow prompt, names exists", () => {

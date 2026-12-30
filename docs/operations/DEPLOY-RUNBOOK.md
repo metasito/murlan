@@ -266,7 +266,7 @@ One transaction, so a dump that fails partway exits non-zero and leaves the data
 Restoring undoes every write since the dump, not just the schema change — the trade it
 exists to make available, not one to reach for by default.
 
-**The code** — `HOSTING.md` § Rolling back. A build older than the argon2id password hash
+**The code** — `HOSTING.md` § Releasing. A build older than the argon2id password hash
 rejects every password a login has already upgraded, so a rollback past it locks those accounts out
 until they reset.
 
@@ -521,8 +521,9 @@ Game families carry no alert until launch gives a baseline (`tables_live`,
 
 ## Backups
 
-Production's hourly encrypted backups are a timer on the VM (`HOSTING.md` § Backups and recovery). The two
-commands here are for a dump taken by hand: `npm run db:backup`, and `npm run db:backup:prune` to clear old ones.
+Hourly encrypted backups become a timer on the VM once `infra/install-backups.sh` has run (`HOSTING.md`
+§ Backups and recovery; its "Set up so far" says whether it has). Until then the only dumps are the ones you take,
+so take one before a destructive migration: `npm run db:backup`, and `npm run db:backup:prune` to clear old ones.
 
 `scripts/database/prune-backups.mjs` deletes dumps older than `BACKUP_RETENTION_DAYS` (default 14),
 read from the timestamp already in each dump's filename. It never deletes the most recent

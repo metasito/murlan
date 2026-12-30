@@ -67,8 +67,6 @@ coverage, dismissedAlerts, judged, record }`.
    - Each body cites the audit SHA, every `path:line`, the failure scenario, and the check that
      would catch the next instance.
    - If a finding matches an open issue, comment on that issue instead of opening a new one.
-   - A move off Replit (ADR-0006) is already tracked as `wayfinder:map` #1105 — comment findings
-     onto it rather than filing a new map or a loose ticket.
 
 4. **Record the run.** Append `record`, with today's date and `"kind": "audit"`, as one JSON line
    to `<plans>/audit-runs.jsonl`. When an issue filed from an audit is later
@@ -102,7 +100,7 @@ Run this instead of Steps 2–3 when the owner asks to calibrate the audit, and 
 
 ## Owner context the code cannot tell you
 
-- Murlan is **not live**. There are no real accounts and no player data to preserve.
+- Murlan is **live on the web**, with real accounts to preserve; it is not yet in the App Store or on Google Play.
 - The owner tests on **iOS, on a build of the app itself**. Chromium evidence about native rendering is only an
   inference.
 - The quality bar is `docs/product/FEEL-BAR.md`. The prototype is the floor; top mobile card games
