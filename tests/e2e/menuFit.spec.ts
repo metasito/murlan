@@ -67,7 +67,7 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // Its Start comes with the second player; until then a line stands there, and these are the keys fixed at the foot.
+    // Its one button finds players, and starts once every place is taken; these are the keys fixed at the foot.
     name: "/(online)/room",
     pinned: "Smazzata singola: Una sola smazzata",
     open: async (page) => {
