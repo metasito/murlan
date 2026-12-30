@@ -66,7 +66,7 @@ try {
   await client.query("COMMIT");
   console.log(`${rows[0].username} — temporary password: ${temporary}`);
   console.log("Shown once. Send it to them — they can set their own password from the profile screen once signed in.");
-  console.log("Sessions, push tokens and unredeemed reset links are gone; a connection already open ends when it next reconnects.");
+  console.log("Sessions, push tokens, browser subscriptions and unredeemed reset links are gone; a connection already open ends when it next reconnects.");
 } catch (err) {
   await client.query("ROLLBACK").catch(() => {});
   throw err;

@@ -97,7 +97,8 @@ async function notify(data) {
     message = data.json() ?? {};
   } catch {}
   const { title = "Murlan Royale", body, tag, url } = message;
-  await self.registration.showNotification(title, { body, tag, icon: "/app-icon-192.png", data: { url } });
+  // A repeat invite replaces the last one and alerts again; a browser throws on renotify without a tag.
+  await self.registration.showNotification(title, { body, tag, renotify: !!tag, icon: "/app-icon-192.png", data: { url } });
 }
 
 /** The invite's page, in the game's open window where there is one. */
@@ -108,8 +109,9 @@ async function follow(path) {
   const open = windows.find(({ url }) => SCREENS.some((screen) => screen.test(new URL(url).pathname)));
   if (open) {
     try {
-      await open.focus();
-      await open.navigate(href);
+      // Navigate before focusing: a tap allows one window forward, and a focus would leave none for openWindow below.
+      const moved = await open.navigate(href);
+      await moved?.focus();
       return;
     } catch {
       // A window this worker does not control cannot be sent anywhere.

@@ -250,21 +250,33 @@ test("WEB_SERVICE_WORKER=off empties an installed worker's storage and removes i
 function notifying(windows: string[] = [], steerable = true) {
   const did: unknown[][] = [];
   const listeners = new Map<string, (event: object) => void>();
+  // A tap allows one window to be brought forward: after a focus, the browser refuses openWindow.
+  let spent = false;
   const self = {
     location: { origin: ORIGIN },
     addEventListener: (type: string, listener: (event: object) => void) => void listeners.set(type, listener),
     registration: { showNotification: async (title: string, options: object) => void did.push(["show", title, options]) },
     clients: {
-      openWindow: async (url: string) => void did.push(["open", url]),
+      openWindow: async (url: string) => {
+        if (spent) throw new Error("InvalidAccessError: Not allowed to open a window");
+        did.push(["open", url]);
+      },
       matchAll: async () =>
-        windows.map((at) => ({
-          url: ORIGIN + at,
-          focus: async () => void did.push(["focus", at]),
-          navigate: async (url: string) => {
-            if (!steerable) throw new TypeError("not controlled");
-            did.push(["navigate", url]);
-          },
-        })),
+        windows.map((at) => {
+          const window = {
+            url: ORIGIN + at,
+            focus: async () => {
+              spent = true;
+              did.push(["focus", at]);
+            },
+            navigate: async (url: string) => {
+              if (!steerable) throw new TypeError("not controlled");
+              did.push(["navigate", url]);
+              return window;
+            },
+          };
+          return window;
+        }),
     },
   };
   vm.runInNewContext(script, { self, URL });
@@ -284,13 +296,16 @@ test("every push shows a notification, whatever it carried", async () => {
   for (const [data, title] of [[{ json: () => sent }, sent.title], [unreadable, "Murlan Royale"], [null, "Murlan Royale"]] as const) {
     const [shown] = await notifying().happens("push", { data });
     assert.deepEqual(shown!.slice(0, 2), ["show", title]);
+    // A repeat invite to the same room alerts again; renotify without a tag is a TypeError in a browser.
+    const { tag, renotify } = shown![2] as { tag?: string; renotify: boolean };
+    assert.equal(renotify, !!tag);
   }
 });
 
 test("a tapped invite goes to the game's open window, else to a new one, and never off the site", async () => {
   const invite = `${ORIGIN}/join/ABC234`;
   assert.deepEqual(await notifying().click("/join/ABC234"), [["open", invite]]);
-  assert.deepEqual(await notifying(["/admin", "/lobby"]).click("/join/ABC234"), [["focus", "/lobby"], ["navigate", invite]]);
-  assert.deepEqual(await notifying(["/lobby"], false).click("/join/ABC234"), [["focus", "/lobby"], ["open", invite]]);
+  assert.deepEqual(await notifying(["/lobby"], false).click("/join/ABC234"), [["open", invite]]);
+  assert.deepEqual(await notifying(["/admin", "/lobby"]).click("/join/ABC234"), [["navigate", invite], ["focus", "/lobby"]]);
   assert.deepEqual(await notifying().click("https://elsewhere.example.test/x"), [["open", `${ORIGIN}/`]]);
 });
