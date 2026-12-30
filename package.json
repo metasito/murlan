@@ -30,6 +30,7 @@
     "play": "node scripts/dev/e2e-server.mjs --play",
     "dev:api": "node scripts/dev/e2e-server.mjs --play --api-only",
     "ios:device": "node scripts/dev/ios-device.mjs",
+    "ios:store": "bash scripts/build/ios-store.sh",
     "lint": "expo lint . -- --max-warnings 0 --cache --cache-strategy content --concurrency auto",
     "lint:fix": "expo lint . --fix",
     "pretest": "node tools/ci/preflightMemory.mjs",

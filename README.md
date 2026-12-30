@@ -41,6 +41,7 @@ and server tests need Docker. `play` reuses the last web build while nothing cha
 | `npm run expo:dev` | The app with live reload, over a tunnel; needs `EXPO_PUBLIC_DOMAIN=<host:port>` |
 | `npm run dev:api` and `npm run expo:dev:lan` | The same for a phone on your Wi-Fi: server, then app |
 | `npm run ios:device` | The app on your iPhone, from Windows ([below](#on-a-real-iphone-from-windows)) |
+| `npm run ios:store` | On a Mac: build the iPhone app and upload it to App Store Connect |
 | `npm run expo:web:build && npm run server:build && npm run server:prod` | What production runs, without the image |
 | **Check** | |
 | `npm run agent:check` | Everything worth running before a push: types, lint and the tests your change can break |

@@ -10,7 +10,7 @@ the table in the root `README.md`.
 | `postinstall.mjs`, `health.mjs` | Run by `npm install`, and by the container's health check |
 | `dev/` | The local stack, the iPhone build, a filmed play-through |
 | `database/` | Migrate, back up, restore, reset |
-| `build/` | The web export, the server image, size budgets |
+| `build/` | The web export, the server image, size budgets, the iPhone store build |
 | `metro/` | What `metro.config.js` loads |
 | `fonts/`, `art/`, `sounds/` | Making the shipped fonts, pictures and audio |
 | `store/` | Store pictures, the public site and their check |
