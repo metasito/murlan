@@ -13,7 +13,7 @@ request runs were red, a branch took 5.7 runs, and one run took 34 jobs and 98 m
 ## Decision
 
 1. **A pull request runs the fast, reliable tests.** Of the browser suite it runs `SMOKE` and the specs
-   it touches (`tests/e2e/tiers.mjs`), and a change that cannot reach the app skips the native suite, the
+   it touches (`tests/e2e/tiers.mjs`), or three online specs when only the server changed; and a change that cannot reach the app skips the native suite, the
    browser and the build (`tools/ci/scopeOf.mjs`).
 2. **main runs everything else, after the merge.** Every push that reaches the app runs the whole browser
    suite; the device compiles are `native.yml`'s. A red main files an issue as its run ends, and is

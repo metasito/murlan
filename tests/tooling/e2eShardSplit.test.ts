@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { assignShards, matrixOf, MAX_SHARDS, medianTimings, readTimings, shardsFor, specFilesIn, TARGET_RUN_SECONDS, UNMEASURED_SECONDS } from "../../tools/ci/e2e-shard.mjs";
-import { NIGHTLY, PERF, pullRequestSpecs, SMOKE } from "../e2e/tiers.mjs";
+import { NIGHTLY, PERF, pullRequestSpecs, SERVER_SMOKE, SMOKE } from "../e2e/tiers.mjs";
 import { moduleEdges } from "../helpers/moduleEdges.ts";
 import { localPath } from "../helpers/specifiers.ts";
 import { trackedFiles } from "../helpers/trackedFiles.ts";
@@ -77,7 +77,12 @@ describe("what a pull request runs", () => {
 
   test("every smoke spec exists", () => {
     assert.ok(SMOKE.length >= 10, "the smoke set no longer covers the app");
-    assert.deepEqual(SMOKE.filter((f) => !all.includes(f)), []);
+    assert.deepEqual([...SMOKE, ...SERVER_SMOKE].filter((f) => !all.includes(f)), []);
+  });
+
+  test("a change to the server alone runs the specs that play against it, and no layout spec", () => {
+    assert.deepEqual(pullRequestSpecs(all, ["server/app.ts", "tests/server/x.test.ts"]), [...SERVER_SMOKE]);
+    assert.deepEqual(pullRequestSpecs(all, ["server/app.ts", "shared/protocol.ts"]), [...SMOKE].sort());
   });
 
   test("the smoke set alone, or with the specs it touches", () => {
