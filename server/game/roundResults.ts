@@ -11,7 +11,7 @@ import { evaluateAchievements } from "../../lib/achievements.ts";
 import { placementPoints } from "../../lib/game/gameEngine.ts";
 import { isBotSeatKey } from "../../lib/game/botSeat.ts";
 import { ratingDeltas, seasonKey } from "../../lib/game/rating.ts";
-import { replayPlayerIdsOf } from "./replayShape.ts";
+import { liveSeatsOf, namedInSeats, replayPlayerIdsOf } from "./replayShape.ts";
 import { ratedSeatsOf } from "./ratings.ts";
 import { MAX_HISTORY_ROWS_PER_USER } from "./stats.ts";
 import { packMoveLog, type PendingResult } from "../../shared/persistedEnvelope.ts";
@@ -61,7 +61,11 @@ export async function commitRoundResults(
   const humans = entry.results.filter((r) => !isBotSeatKey(r.userId));
   try {
     const { unlocked, ...ratings } = await transaction(async (tx) => {
-      const live = await lockUsers(tx, humans.map((r) => r.userId));
+      // Everyone the round names, so none is deleted between this read and the commit, and an
+      // account already gone is written as `deleteUser` leaves one.
+      const live = await lockUsers(tx, [...new Set([...humans.map((r) => r.userId), ...namedInSeats(entry.seats)])]);
+      const seats = liveSeatsOf(entry.seats, live);
+      const opponentIds = entry.results.map((o) => (isBotSeatKey(o.userId) || live.has(o.userId) ? o.userId : ""));
       const seated = humans.filter((r) => live.has(r.userId));
 
       const finishers = entry.ladder ? await ratedSeatsOf(tx, entry.results, seasonKey(finishedAt), live) : [];
@@ -122,7 +126,7 @@ export async function commitRoundResults(
             placement: r.placement,
             playerCount: r.playerCount,
             points: placementPoints(r.placement - 1, r.playerCount),
-            opponents: entry.results.filter((o) => o.userId !== r.userId).map((o) => o.userId),
+            opponents: opponentIds.filter((id) => id !== r.userId),
             ratingDelta: deltas.get(r.userId) ?? null,
             abandoned: r.abandoned ?? false,
           }))
@@ -154,11 +158,11 @@ export async function commitRoundResults(
         }
       }
 
-      if (entry.moveLog && entry.moveLog.length > 0 && replayPlayerIdsOf(entry.seats).length > 0) {
+      if (entry.moveLog && entry.moveLog.length > 0 && replayPlayerIdsOf(seats).length > 0) {
         await tx.insert(roundReplays).values({
           finishedAt,
           gameMode: entry.gameMode,
-          seats: entry.seats,
+          seats,
           moves: packMoveLog(entry.moveLog),
           opening: entry.opening,
           finishingOrder: entry.outcome.finishingOrder,

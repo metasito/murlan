@@ -40,7 +40,7 @@ this repository is public. **Owner** marks what nobody else can do.
 | Content ratings | Email support@murlanroyale.com, category Game, then [`STORE-LISTING.md`](STORE-LISTING.md) §2.3 |
 | Target audience | 13-15, 16-17 and 18 and over. Nothing under 13, which brings the Families policy ([9867159](https://support.google.com/googleplay/android-developer/answer/9867159)). Appeals to children by accident: no |
 | Data safety | [`STORE-LISTING.md`](STORE-LISTING.md) §4 ([10787469](https://support.google.com/googleplay/android-developer/answer/10787469)) |
-| Account deletion address, inside Data safety | <https://murlanroyale.com/delete-account/> ([13327111](https://support.google.com/googleplay/android-developer/answer/13327111)). Open it once first: it is live only after the site is generated and pushed |
+| Account deletion address, inside Data safety | <https://murlanroyale.com/delete-account/> ([13327111](https://support.google.com/googleplay/android-developer/answer/13327111)). Open it once first: it is live only after the site is generated and pushed. For a request sent from the account's verified address, the owner resets the password (`scripts/database/reset-password.mjs`), signs in with it and deletes the account in the app; a suspended one is restored on `/admin` first. |
 | Advertising ID | No. No library of the app declares `AD_ID`; the uploaded bundle's page lists its permissions, so look once ([6048248](https://support.google.com/googleplay/android-developer/answer/6048248)) |
 | Government app | No |
 | Financial features | "My app doesn't provide any financial features" ([13849271](https://support.google.com/googleplay/android-developer/answer/13849271)) |

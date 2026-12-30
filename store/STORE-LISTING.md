@@ -256,7 +256,9 @@ than deleted, and the account id is erased from other players' match history; a 
 player made about the account keeps the username it was made against until its 90 days are up. Because accounts can be created in-app, Google also requires a **web URL for
 requesting deletion** outside the app: <https://murlanroyale.com/delete-account/>, from
 `website/*/delete-account.md`. It gives the steps in the app and in the web game, and the contact address, which is
-also how a suspended player, who cannot sign in, asks for deletion. No tool deletes an account for such a request: the owner does it by hand.
+also how a suspended player, who cannot sign in, asks for deletion.
+For a request sent from the account's verified address, the owner resets the password
+(`scripts/database/reset-password.mjs`), signs in with it and deletes the account in the app; a suspended one is restored on `/admin` first.
 
 **Data access.** Settings → "Download my data" (signed in) answers `GET /api/users/me/export`
 (`server/http/exportAccount.ts`) as a JSON file on the web; a phone opens the same file in the
@@ -299,7 +301,7 @@ minimum:
   installation id and, after a failed start, the error text. Expo calls itself a processor of end-user
   data (<https://expo.dev/privacy-explained>, and its terms), read on 2026-12-29.
 - Resend receives the email address and the verification or reset message so it can deliver it,
-  and the report emails to administrators (reported username, reason, the reporter's words).
+  and the report emails to administrators (that a report is waiting, naming nobody).
   Nothing else. It is a processor.
 - The hosting provider holds the database and logs as a processor.
 - Cloudflare carries all traffic, and a separate storage company holds the encrypted backups. Both

@@ -24,7 +24,7 @@ signup that no feature uses yet.
 
 **Email.** Your address is used for exactly two things: confirming the address is yours, and
 resetting your password if you forget it. The one exception is an administrator of the service, whose
-address also receives the player reports described below. We send no newsletters, no marketing, and no game
+address also receives the notices of player reports described below. We send no newsletters, no marketing, and no game
 notifications by email, and we never sell or share your address. While a confirmation or reset is
 outstanding we hold a hashed copy of the one-time code. Using the code marks it spent; the hash
 itself is deleted when it expires, which is minutes later.
@@ -59,8 +59,8 @@ automatically.
 **Blocks and reports.** If you block a player, we keep a record of the block until you unblock
 them or either account is deleted. If you report a player, we keep the reason you chose, any words
 you add, and the reported account and its username as it read at the time, so that an
-administrator of the service can review the report and act on it. The report's reason, your words
-and the reported username, but not who you are, are also emailed to the administrators. An
+administrator of the service can review the report and act on it. The
+administrators are told by email only that a report is waiting, with no name and none of your words. An
 administrator can replace an offensive username with a neutral one, or suspend the account:
 that ends its sessions, gives up its seat, deletes its push tokens, and refuses every sign-in until
 the suspension is lifted.
@@ -142,7 +142,7 @@ it opens without a connection; clearing the site's data removes them.
 
 - **Resend** delivers our verification and password-reset email. Your address and the contents of
   that message pass through Resend so it can be sent. It also delivers the email that tells our
-  administrators of a player report: the reported username, the reason and the reporter's words.
+  administrators a player report is waiting, which names nobody.
   Resend receives nothing else about you.
 - **Expo** delivers push notifications. Your push token and the notification's text pass through
   Expo's push service, which hands them to Apple's push service on an iPhone or to Google's

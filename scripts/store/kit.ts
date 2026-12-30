@@ -18,6 +18,8 @@ const TEXTS: Record<string, Limit> = {
   description: { max: 4000, unit: "characters" },
 };
 const URLS = ["support_url", "marketing_url", "privacy_url"];
+/** Google Play's Data safety form asks for it (store/play-console.md); no metadata file holds it. */
+const DELETE_ACCOUNT_URL = "https://murlanroyale.com/delete-account/";
 const SHARED: Record<string, Limit> = {
   copyright: { max: 200, unit: "characters" },
   primary_category: { max: 60, unit: "characters" },
@@ -100,7 +102,7 @@ export function pictureOf(file: Buffer): { w: number; h: number; alpha: boolean 
 /** Every address the listing names, for a caller that wants to open them. */
 export function urlsOf(kit: string): string[] {
   const read = LISTED.flatMap((lang) => URLS.map((field) => path.join(kit, "metadata", lang, `${field}.txt`)));
-  return [...new Set(read.filter((f) => existsSync(f)).map((f) => readFileSync(f, "utf8").trim()))];
+  return [...new Set(read.filter((f) => existsSync(f)).map((f) => readFileSync(f, "utf8").trim())), DELETE_ACCOUNT_URL];
 }
 
 /** What Google Play's listing would refuse, from play/ and the texts it shares with the App Store. `names` are the pictures'. */

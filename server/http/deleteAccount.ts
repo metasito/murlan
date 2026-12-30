@@ -10,6 +10,7 @@ import {
   roundReplays,
 } from "../../shared/schema.ts";
 import { replaysNaming } from "../game/replays.ts";
+import { ERASED_SEAT } from "../game/replayShape.ts";
 
 /**
  * Apple requires in-app account deletion to actually work. Every row that
@@ -43,7 +44,7 @@ export async function deleteUser(userId: string): Promise<string[]> {
     // (player_reports.reported_id sets null instead, so a report outlives the
     // account it is about), but for two jsonb columns. round_history.opponents is another player's row:
     // the id becomes "", keeping its position, which the history view reads
-    // as a seat it cannot name.
+    // as a seat it cannot name. A round committed later writes both as here (`commitRoundResults`).
     await tx
       .update(roundHistory)
       .set({
@@ -63,14 +64,12 @@ export async function deleteUser(userId: string): Promise<string[]> {
 
     await tx.delete(roundReplays).where(sql`${named} AND NOT EXISTS (
       SELECT FROM jsonb_array_elements(${roundReplays.seats}) AS s(seat) WHERE seat->>'userId' <> ${userId})`);
-    // An empty name is the signal to the client to render its own localized
-    // "deleted player" label — the row itself keeps no wording.
     await tx
       .update(roundReplays)
       .set({
         seats: sql`(SELECT coalesce(jsonb_agg(
             CASE WHEN seat->>'userId' = ${userId} OR seat->>'vacatedBy' = ${userId}
-              THEN seat || '{"userId": null, "vacatedBy": null, "name": ""}'::jsonb
+              THEN seat || ${JSON.stringify(ERASED_SEAT)}::jsonb
               ELSE seat END
             ORDER BY position), '[]'::jsonb)
           FROM jsonb_array_elements(${roundReplays.seats}) WITH ORDINALITY AS s(seat, position))`,
