@@ -189,7 +189,7 @@ export function RoomSeatList({
             foot: (
               <>
                 {badge && (
-                  <Text style={[styles.note, { fontSize: size }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE} {...a11yHidden()}>
+                  <Text style={[styles.note, { fontSize: size, flexShrink: mine ? 1 : 0 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE} {...a11yHidden()}>
                     {badge}
                   </Text>
                 )}
