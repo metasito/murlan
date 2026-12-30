@@ -92,5 +92,5 @@ The subfolder keeps a FLAC from sharing an Android raw-resource name with its We
 `tests/e2e/musicLoops.spec.ts` decodes both in Chromium and measures the join: no step larger than 1x the
 waveform's own 95th percentile, no silence at either end, the FLAC as long as the WebM.
 
-Music and the sound effects share one `AVAudioSession` category, set once before the engine's one context is
-built (`lib/device/audioEngine.ts`).
+Music and the sound effects share one `AVAudioSession` category, `ambient`, set once before the engine's one context
+is built (`lib/device/audioEngine.ts`): the ring switch silences both, and another app's music plays on (ADR-0009, decision 9).

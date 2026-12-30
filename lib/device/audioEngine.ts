@@ -212,7 +212,8 @@ function tagUri(uri: string): string {
 async function start(): Promise<void> {
   listen();
   try {
-    AudioManager.setAudioSessionOptions({ iosCategory: "playback", iosMode: "default", iosOptions: ["mixWithOthers"] });
+    // `ambient` mixes by itself; naming `mixWithOthers` beside it is outside what iOS allows.
+    AudioManager.setAudioSessionOptions({ iosCategory: "ambient", iosMode: "default", iosOptions: [] });
     const old = graph;
     graph = null;
     dropDecks();

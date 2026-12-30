@@ -34,11 +34,11 @@ describe('the audio engine', () => {
     expect(Object.keys(sameSurface).sort()).toEqual(Object.keys(nativeEngine).sort());
   });
 
-  it('configures the session once, to mix with other apps, before building its one context', isolated(async (engine) => {
+  it('configures the session once, to obey the ring switch and mix with other apps, before building its one context', isolated(async (engine) => {
     await engine.startAudio();
     for (let i = 0; i < 20; i++) engine.play('select');
     expect(api().log).toEqual(['session', 'context', 'preferLowLatency']);
-    expect(api().session).toEqual([{ iosCategory: 'playback', iosMode: 'default', iosOptions: ['mixWithOthers'] }]);
+    expect(api().session).toEqual([{ iosCategory: 'ambient', iosMode: 'default', iosOptions: [] }]);
   }));
 
   it('builds its context at 48 kHz and decodes every effect and no loop from the files expo-asset wrote', isolated(async (engine) => {
