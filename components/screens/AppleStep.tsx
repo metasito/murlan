@@ -132,5 +132,5 @@ export function AppleStep({ ask: { proof, asks }, room, consent, onOutcome, onBa
 }
 
 const styles = StyleSheet.create({
-  links: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", columnGap: Spacing.wide },
+  links: { flexDirection: "row", flexWrap: "wrap", alignSelf: "center", justifyContent: "center", columnGap: Spacing.wide },
 });

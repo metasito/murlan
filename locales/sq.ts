@@ -168,7 +168,7 @@ export const sq: Record<keyof typeof en, string> = {
   "auth.appleLinkBody": "Përdor të njëjtin email. Shkruaj fjalëkalimin e saj për ta lidhur me Apple.",
   "auth.missingUsername": "Shkruaj një emër përdoruesi",
   "auth.missingPassword": "Shkruaj fjalëkalimin",
-  "auth.appleExpired": "Kaloi shumë kohë. Vazhdo përsëri me Apple.",
+  "auth.appleExpired": "Koha mbaroi. Vazhdo përsëri me Apple.",
   "auth.appleFailed": "Hyrja me Apple nuk funksionoi. Provo përsëri ose përdor emrin e përdoruesit.",
 
   // -------------------------------------------------------- verifyEmail.*
