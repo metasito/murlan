@@ -458,18 +458,18 @@ export function botChoosePlay(view: BotView, rng: () => number = Math.random): C
 
   if (lastCard && lastPlayed.type === "single" && normal.length > 0) return highest(normal);
 
+  // An answer that breaks up a straight and leaves more plays than before is worth making only near the end.
+  const keepsWhole = (p: Combination) =>
+    diff !== "hard" || minOpponent <= SPLIT_HELD_ABOVE || turnsLeft(without(hand, p)) <= turnsLeft(hand);
   if (plain.length > 0) {
-    // An answer that breaks up a straight and leaves more plays than before is worth making only near the end.
-    const whole = diff === "hard" && minOpponent > SPLIT_HELD_ABOVE
-      ? plain.filter((p) => turnsLeft(without(hand, p)) <= turnsLeft(hand))
-      : plain;
+    const whole = plain.filter(keepsWhole);
     if (whole.length > 0) return withPersonality(cheapestForTheHand(whole, hand));
   }
 
   // Only a 2, a Joker or a bomb answers: held until the hand is short or an opponent's is, but for the lower tiers' bombs.
   // Where a plain answer was turned down to keep a straight, no knob brings it back.
   const settle = plain.length > 0 ? (choice: Combination | null) => choice : withPersonality;
-  const dear = normal.filter(isPremiumPlay);
+  const dear = normal.filter((p) => isPremiumPlay(p) && keepsWhole(p));
   if (diff !== "hard" && dear.length === 0) return settle(bombs.sort(byBombRank)[0]);
   if (dear.length === 0 && minOpponent > BOMB_HELD_ABOVE) return null;
   if ((myCards <= 6 || minOpponent <= 3) && dear.length > 0) return settle(cheapestForTheHand(dear, hand));

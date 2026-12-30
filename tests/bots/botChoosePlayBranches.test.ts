@@ -92,6 +92,8 @@ test("the hard tier takes the trick with its Joker rather than break the straigh
   const hand = [c("8", "clubs"), c("9", "diamonds"), c("10", "hearts"), c("J", "spades"), c("Q", "clubs"), j("colored")];
   const choice = botChoosePlay(view("gent", hand, { toBeat: combo(c("9", "hearts")), opponentHandCounts: [8] }), KEEP);
   assert.equal(ids(choice), "joker_colored");
+  const low = [c("2", "hearts"), c("3", "clubs"), c("4", "diamonds"), c("5", "spades"), c("6", "clubs")];
+  assert.equal(botChoosePlay(view("gent", low, { toBeat: combo(c("5", "hearts")), opponentHandCounts: [8] }), KEEP), null, "nor break it with its own 2");
 });
 
 test("a player who is out does not hide another on one card", () => {

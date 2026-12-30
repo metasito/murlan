@@ -22,12 +22,12 @@ const REST_HAND = ["3_hearts", "5_clubs", "5_diamonds", "6_spades", "7_hearts", 
 export const heldTurnTable = (page: Page, baseURL: string) =>
   seatTable(page, baseURL, offlineSave({ seats: 4, turn: 0, scores: SCORES, holding: [REST_HAND, ...othersBesides(REST_HAND).map((h) => h.slice(0, 13))] }));
 
-/** A pair of fives in your hand, nines at the next seat on move (the left) and queens at the last. */
+/** A pair of fives in your hand, nines at the next seat on move (the left) and queens at the last, neither inside a straight, which a bot would keep. */
 const TRICK_HANDS = [
   ["5_clubs", "5_diamonds", "6_hearts", "6_spades", "7_clubs", "8_diamonds", "10_spades", "J_hearts", "Q_spades", "K_clubs", "A_diamonds", "A_spades", "2_hearts"],
-  ["Q_diamonds", "Q_hearts", "3_hearts", "4_clubs", "6_diamonds", "7_hearts", "8_hearts", "9_clubs", "10_hearts", "J_diamonds", "K_spades", "A_clubs", "2_clubs"],
-  ["3_clubs", "3_diamonds", "4_diamonds", "4_spades", "5_hearts", "5_spades", "7_spades", "8_spades", "9_diamonds", "10_clubs", "J_spades", "K_hearts", "2_spades"],
-  ["9_hearts", "9_spades", "3_spades", "4_hearts", "6_clubs", "7_diamonds", "8_clubs", "10_diamonds", "J_clubs", "Q_clubs", "K_diamonds", "A_hearts", "2_diamonds"],
+  ["Q_diamonds", "Q_hearts", "3_hearts", "4_clubs", "6_diamonds", "7_hearts", "8_hearts", "9_clubs", "3_diamonds", "J_diamonds", "K_spades", "A_clubs", "2_clubs"],
+  ["10_diamonds", "10_hearts", "4_diamonds", "4_spades", "5_hearts", "5_spades", "7_spades", "8_spades", "9_diamonds", "10_clubs", "J_spades", "K_hearts", "2_spades"],
+  ["9_hearts", "9_spades", "3_spades", "4_hearts", "6_clubs", "7_diamonds", "8_clubs", "3_clubs", "J_clubs", "Q_clubs", "K_diamonds", "A_hearts", "2_diamonds"],
 ];
 export const pairsTable = (page: Page, baseURL: string) =>
   seatTable(page, baseURL, offlineSave({ seats: 4, turn: 0, scores: SCORES, holding: TRICK_HANDS }));
