@@ -28,8 +28,11 @@ test("a watcher sees four players and no hand, and can open a player's menu", as
   for (const [width, height] of SIZES) {
     await watcher.setViewportSize({ width, height });
     for (const seat of ["watched-seat", "side-seat-left", "top-seat", "side-seat-right"]) {
-      const disc = (await watcher.getByTestId(seat).getByTestId("seat-disc").boundingBox())!;
-      expect(disc.x >= 0 && disc.y + disc.height <= height && disc.x + disc.width <= width, `${width}x${height}: ${seat} is on the glass`).toBe(true);
+      // Polled: the app lays out again after the resize returns, so a first read can be the last size's places.
+      await expect.poll(async () => {
+        const disc = (await watcher.getByTestId(seat).getByTestId("seat-disc").boundingBox())!;
+        return disc.x >= 0 && disc.y + disc.height <= height && disc.x + disc.width <= width;
+      }, { message: `${width}x${height}: ${seat} is on the glass` }).toBe(true);
     }
   }
 
