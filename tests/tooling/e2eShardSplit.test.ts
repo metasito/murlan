@@ -86,8 +86,12 @@ describe("what a pull request runs", () => {
   });
 
   test("the smoke set alone, or with the specs it touches", () => {
-    assert.deepEqual(pullRequestSpecs(all, ["components/GameTable.tsx", "tests/e2e/timings.json"]), [...SMOKE].sort());
-    assert.deepEqual(pullRequestSpecs(all, ["tests/e2e/reconnect.spec.ts"]), [...SMOKE, "reconnect.spec.ts"].sort());
+    assert.deepEqual(pullRequestSpecs(all, ["lib/game/bot.ts", "context/GameContext.tsx", "tests/e2e/timings.json"]), [...SMOKE].sort());
+    assert.deepEqual(pullRequestSpecs(all, ["tests/e2e/cardRects.spec.ts"]), [...SMOKE, "cardRects.spec.ts"].sort());
+  });
+
+  test("all of them when it can change what a player sees, a path no rule names included", () => {
+    for (const f of ["components/PlayerMenu.tsx", "app/index.tsx", "lib/tokens.ts", "locales/en.ts", "assets/fonts/x.ttf", "metro.config.js", "newdir/thing.xyz"]) assert.deepEqual(pullRequestSpecs(all, ["server/app.ts", f]), all, f);
   });
 
   test("all of them when it touches what they share", () => {

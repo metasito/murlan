@@ -90,7 +90,7 @@ Another agent may be working in this repository, on this machine, right now.
     `tests/tooling/docReferences.test.ts` fails on the path a rename left behind.
 44. **Change a file with Edit or Write; Bash runs commands.** A rewrite script skips the `Write|Edit` hooks and, failing partway, drops every edit before it.
 45. *(retired)*
-46. **A pull request's CI stays under 5 minutes, first job to last, as a target to aim for: `TARGET_RUN_SECONDS` in `tools/ci/e2e-shard.mjs` is 300.** What does not fit runs on main after the merge: the browser specs outside `SMOKE` (`tests/e2e/tiers.mjs`) and the device compiles (`native.yml`), whose budgets are `Android compiles` `timeout-minutes: 35` and `iOS compiles` `timeout-minutes: 45`. Time turns a check red only at a job's timeout or past `HARD_FACTOR` (`tools/ci/e2e-budget.mjs`) times a file's budget; under that it warns and still lands (the owner decided, 2026-12-29). Only the owner changes these: make specs faster or split them, never raise the target.
+46. **A pull request's CI stays under 5 minutes, first job to last, as a target to aim for: `TARGET_RUN_SECONDS` in `tools/ci/e2e-shard.mjs` is 300.** What does not fit runs on main after the merge: the browser specs a change cannot break (`tests/e2e/tiers.mjs`) and the device compiles (`native.yml`), whose budgets are `Android compiles` `timeout-minutes: 35` and `iOS compiles` `timeout-minutes: 45`. Time turns a check red only at a job's timeout or past `HARD_FACTOR` (`tools/ci/e2e-budget.mjs`) times a file's budget; under that it warns and still lands (the owner decided, 2026-12-29). Only the owner changes these: make specs faster or split them, never raise the target.
 
 ## Design
 

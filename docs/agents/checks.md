@@ -72,7 +72,7 @@ Open the section when its trigger applies; each is in `docs/agents/traps.md` unl
 - **A test is flaky, skipped or filtered, or CI gate's results step is red** —
   `docs/agents/suites.md` § A flake gets one retry, and is named.
 - **A browser spec is red on main and its pull request was green** — the pull request ran only the
-  specs in `SMOKE` and the ones it touched (`tests/e2e/tiers.mjs`). Reproduce the spec alone, fix it
+  specs its change can break (`tests/e2e/tiers.mjs`). Reproduce the spec alone, fix it
   forward; to run every spec before a merge, `gh workflow run ci.yml --ref <branch>`.
 - **A module a `node --test` file loads imports JSX, `@/` or `react-native`** — below.
 

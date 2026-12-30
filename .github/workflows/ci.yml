@@ -1,7 +1,7 @@
 name: CI
 
 # Two lanes (docs/adr/0035-a-fast-pull-request-lane.md). A pull request runs everything but the
-# browser suite, of which it runs the smoke specs and the ones it touches (tests/e2e/tiers.mjs).
+# browser suite, of which it runs the specs its change can break (tests/e2e/tiers.mjs).
 # A push to main runs the whole browser suite, and no image is published without it. The device
 # compiles are native.yml's, after the merge.
 on:

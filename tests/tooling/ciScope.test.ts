@@ -180,6 +180,7 @@ describe("scopeOf, change by change", () => {
     ["the server, with its own tests", ["server/app.ts", "tests/server/x.test.ts"], ["browser", "build"]],
     ["the server beside a screen", ["server/app.ts", "app/index.tsx"], ["native", "browser", "build"]],
     ["a node test, a rule and a scheduled workflow", ["tests/tooling/x.test.ts", "docs/agents/RULES.md", ".github/workflows/soak.yml"], []],
+    ["the agents' own commands, hooks and lint", ["scripts/ci.mjs", "scripts/setup.mjs", ".githooks/pre-push", "eslint.guards.cjs"], []],
     ["a page the server serves", ["docs/PRIVACY.md"], ["native", "browser", "build"]],
     ["this workflow", [".github/workflows/ci.yml"], ["native", "browser", "build"]],
     ["the loop's source, which playwright.config.ts imports", ["tools/loop/limits.mjs"], ["native", "browser", "build"]],

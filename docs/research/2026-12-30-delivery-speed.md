@@ -73,3 +73,11 @@ the slowest 33 of 202 related test files most of the rest. With those left to CI
 
 Of the last 70 merged pull requests, half merged within 43 minutes of their first commit and a tenth took
 over 8 hours; the median has 3 commits, a tenth have 25 or more.
+
+## Would a smoke set have been enough?
+
+No. Of the 58 pull request commits since 21 December red on a browser spec that still exists, a set of
+19 smoke specs was green on 34, and on 20 of those no other test was red. What it missed was the table's
+layout and speed (`tableAtRest`, `lampSeats`, `onlineTableSurvey`, `skiaPerf`), menus that no longer fit,
+and `reconnect`. The whole suite took 5.7 minutes with one retry and no device compile, so a change that
+can alter the screen runs all of it.
