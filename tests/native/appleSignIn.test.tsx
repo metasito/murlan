@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { Platform } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { useSharedValue } from 'react-native-reanimated';
 
 const mockAvailable = jest.fn<() => Promise<boolean>>();
 const mockSignIn = jest.fn<(options: unknown) => Promise<{ identityToken: string; authorizationCode: string }>>();
@@ -29,6 +30,8 @@ jest.mock('expo-router', () => ({
 }));
 
 import AuthScreen from '@/app/auth';
+import { useStandsUnderPages } from '@/components/pageFlight';
+import type { Bound, Flight } from '@/components/parts/camera';
 import { en } from '@/locales/en';
 import { renderApp } from './harness/renderApp';
 import { httpRequests, route, type HttpReply } from './mocks/http';
@@ -45,8 +48,16 @@ function answers(...replies: HttpReply[]) {
 const press = (name: string) => act(async () => void fireEvent.press(screen.getByRole('button', { name })));
 const pressApple = () => act(async () => void fireEvent.press(screen.getByTestId('apple')));
 
-async function onForm() {
-  const view = await renderApp(<AuthScreen />);
+/** What the page is opened over: only over something does the camera take its time to leave. */
+function Home() {
+  const [clock, heading, to] = [useSharedValue(0), useSharedValue<1 | -1>(1), useSharedValue<Bound>('page')];
+  const [flight] = React.useState<Flight>(() => ({ clock, heading, to }));
+  useStandsUnderPages('offline', flight);
+  return null;
+}
+
+async function onForm(under: React.ReactNode = null) {
+  const view = await renderApp(<>{under}<AuthScreen /></>);
   await waitFor(() => expect(screen.getByTestId('apple')).toBeTruthy());
   return view;
 }
@@ -221,6 +232,20 @@ it('links an account by its password, a wrong one refused in its field and a for
   await press(en['auth.submitLogin']);
   await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
   expect(sent()[2]).toEqual({ ...PROOF, password: 'river-lantern' });
+  await view.unmount();
+});
+
+it.each([
+  ['a name', 'APPLE_USERNAME_REQUIRED', en['auth.usernameLabel'], en['auth.submitRegister']],
+  ['a password', 'APPLE_LINK_REQUIRED', en['auth.passwordLabel'], en['auth.submitLogin']],
+])('leaves for where the player came from once %s is given, and never shows the form again', async (_, code, label, key) => {
+  answers(refused(409, code), { body: ANA });
+  const view = await onForm(<Home />);
+  await pressApple();
+  await act(async () => void fireEvent.changeText(await screen.findByLabelText(label), 'river-lantern'));
+  await press(key);
+  expect(screen.queryByTestId('apple')).toBeNull();
+  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
   await view.unmount();
 });
 

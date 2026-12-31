@@ -35,8 +35,10 @@ export function useAppleSignIn(errors: { say: (text: string) => void; refuse: (e
 
   const settle = (proof: AppleProof, outcome: AppleOutcome) => {
     if (outcome === "username" || outcome === "password") return setAsk({ proof, asks: outcome });
+    // Signed in, the page is already on its way out: the form in this one's place would call that off and stay.
+    if (outcome === "in") return;
     setAsk(null);
-    if (outcome === "expired") errors.say(t("auth.appleExpired"));
+    errors.say(t("auth.appleExpired"));
   };
   const { busy, submit: start } = useGuardedSubmit(async () => {
     const off = signal();
