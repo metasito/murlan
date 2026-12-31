@@ -17,14 +17,14 @@ for name in metrics-token resend-key db-password; do
   [ ! -d "$dir/$name" ] || { echo "$dir/$name is a directory: stop monitoring, remove it, run again" >&2; exit 1; }
 done
 
-# Written through a temporary file, so a failed read leaves the old secret in place.
+# Written into the same file: a container mounts the file itself, so a new one would not reach it.
 from_app() { # env-name file
   local value
   value=$(docker exec "$app" printenv "$1") || { echo "the app has no $1" >&2; exit 1; }
-  (umask 077 && printf '%s' "$value" >"$dir/.new")
-  chown 65534:65534 "$dir/.new"
-  chmod 400 "$dir/.new"
-  mv -f "$dir/.new" "$dir/$2"
+  [ -n "$value" ] || { echo "the app's $1 is empty" >&2; exit 1; }
+  (umask 077 && printf '%s' "$value" >"$dir/$2")
+  chown 65534:65534 "$dir/$2"
+  chmod 400 "$dir/$2"
 }
 from_app METRICS_TOKEN metrics-token
 from_app RESEND_API_KEY resend-key

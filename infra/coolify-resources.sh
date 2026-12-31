@@ -7,8 +7,8 @@
 #   IMAGE=ghcr.io/metasito/murlan TAG=... bash infra/coolify-resources.sh
 #
 # Optional: TUNNEL_TOKEN (creates the cloudflared service), RESEND_API_KEY with MAIL_FROM (the
-# game's mail and Coolify's alert mail). Run on the server, as root, it also makes Traefik
-# trust the tunnel's forwarded addresses.
+# game's mail and Coolify's alert mail). It also makes Traefik trust the tunnel's forwarded
+# addresses.
 #
 # The token needs read, read:sensitive (to read the database URLs), write and deploy.
 set -euo pipefail
@@ -113,8 +113,9 @@ describe "/databases/$valkey" "Live matches and messages between instances. noev
 
 if [ -n "${TUNNEL_TOKEN:-}" ]; then
   tunnel=$(find_uuid /services cloudflared)
-  if [ -z "$tunnel" ]; then
-    tunnel=$(api POST /services "$(jq '. + {name:"cloudflared", type:"cloudflared", instant_deploy:false}' <<<"$base")" | jq -r .uuid)
+  [ -n "$tunnel" ] || tunnel=$(api POST /services "$(jq '. + {name:"cloudflared", type:"cloudflared", instant_deploy:false}' <<<"$base")" | jq -r .uuid)
+  # Asked separately, so a run that stopped after creating it still gives it the token and starts it.
+  if [[ $(api GET "/services/$tunnel" | jq -r '.status // empty') != running* ]]; then
     api PATCH "/services/$tunnel/envs" "$(jq -n --arg v "$TUNNEL_TOKEN" '{key:"CLOUDFLARE_TUNNEL_TOKEN", value:$v}')" >/dev/null
     api POST "/services/$tunnel/start" >/dev/null
   fi
@@ -135,11 +136,14 @@ if [ -n "${RESEND_API_KEY:-}" ]; then
 fi
 
 # Behind the tunnel every player would otherwise share one address (OPERATIONS.md, step 6).
-# Safe only while no port is open to the internet.
-proxy=/data/coolify/proxy/docker-compose.yml
-if [ -f "$proxy" ] && ! grep -q forwardedHeaders.trustedIPs "$proxy"; then
-  sed -i -E "s#^( *)- '--entrypoints\.http\.address=:80'#&\n\1- '--entrypoints.http.forwardedHeaders.trustedIPs=127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,fd00::/8'#" "$proxy"
-  grep -q forwardedHeaders.trustedIPs "$proxy" || { echo "add the trustedIPs line to the proxy by hand (see the line above)" >&2; exit 1; }
+# Safe only while no port is open to the internet. Changed through the API: Coolify rewrites the
+# proxy's file from its own copy on every restart.
+proxy=$(api GET "/servers/$server/proxy" | jq -r '.configuration // empty')
+[ -n "$proxy" ] || { echo "Coolify has no proxy configuration yet: start the proxy (Servers > Proxy), then run again" >&2; exit 1; }
+if ! grep -q forwardedHeaders.trustedIPs <<<"$proxy"; then
+  proxy=$(sed -E "s#^( *)- '--entrypoints\.http\.address=:80'#&\n\1- '--entrypoints.http.forwardedHeaders.trustedIPs=127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,fd00::/8'#" <<<"$proxy")
+  grep -q forwardedHeaders.trustedIPs <<<"$proxy" || { echo "add the trustedIPs line to the proxy by hand: --entrypoints.http.forwardedHeaders.trustedIPs" >&2; exit 1; }
+  api PUT "/servers/$server/proxy/configuration" "$(jq -n --arg c "$proxy" '{configuration:$c}')" >/dev/null
   api POST "/servers/$server/proxy/restart" >/dev/null
   echo "Traefik now trusts the tunnel"
 fi

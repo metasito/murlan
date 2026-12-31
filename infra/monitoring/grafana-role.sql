@@ -1,5 +1,6 @@
--- The login Grafana reads the database with. Columns are named one by one so that a password,
--- token, e-mail address or hand of cards is never readable. secrets.sh sets its password.
+-- The login Grafana reads the database with. No column holding a password, token, e-mail address
+-- or hand of cards is granted; the last four tables hold no such column and are granted whole.
+-- Text players type, and crash messages, can still quote anything. secrets.sh sets its password.
 -- Run again after the database is recreated: grants go with it.
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'grafana_ro') THEN CREATE ROLE grafana_ro; END IF;
@@ -8,6 +9,7 @@ ALTER ROLE grafana_ro LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT CONNEC
 ALTER ROLE grafana_ro SET default_transaction_read_only = on;
 ALTER ROLE grafana_ro SET statement_timeout = '5s';
 
+GRANT USAGE ON SCHEMA public TO grafana_ro;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM grafana_ro;
 GRANT SELECT (id, username, created_at, last_seen, email_verified_at, suspended_at, is_admin) ON users TO grafana_ro;
 GRANT SELECT (id, user_id, finished_at, game_mode, placement, player_count, points, rating_delta, abandoned) ON round_history TO grafana_ro;

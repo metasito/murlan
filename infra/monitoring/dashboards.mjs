@@ -126,9 +126,9 @@ FROM round_history WHERE $__timeFilter(finished_at) GROUP BY 1 ORDER BY 1`, 12, 
 
     dashboard("murlan-errors", "Errors and reports", "now-30d", [
       table("Server errors", "One row per cause. Open a cell's eye icon to read the full line.", serverErrors(100), 24, 10),
-      table("App crashes, by cause", "From players' devices, in the chosen period.", `SELECT max(occurred_at) AS "last seen", count(*) AS times, count(DISTINCT user_id) AS players, min(message) AS message,
-min(screen) AS screen, string_agg(DISTINCT platform, ', ') AS platforms, max(app_version) AS "newest version", min(stack) AS stack
-FROM client_errors WHERE $__timeFilter(occurred_at) GROUP BY fingerprint ORDER BY 1 DESC LIMIT 100`, 24, 10),
+      table("App crashes, by cause", "From players' devices, in the chosen period, and who hit each.", `SELECT max(c.occurred_at) AS "last seen", count(*) AS times, string_agg(DISTINCT u.username, ', ') AS who, min(c.message) AS message,
+min(c.screen) AS screen, string_agg(DISTINCT c.platform, ', ') AS platforms, max(c.app_version) AS "newest version", min(c.stack) AS stack
+FROM client_errors c LEFT JOIN users u ON u.id = c.user_id WHERE $__timeFilter(c.occurred_at) GROUP BY c.fingerprint ORDER BY 1 DESC LIMIT 100`, 24, 10),
       table("Bug reports", "What players wrote.", `SELECT b.created_at AS at, u.username, b.description, b.screen, b.app_version AS version, b.platform, b.locale, b.resolved
 FROM bug_reports b LEFT JOIN users u ON u.id = b.user_id ORDER BY b.created_at DESC LIMIT 100`),
       table("Player reports", "One player reporting another.", `SELECT p.created_at AS at, p.reported_username AS reported, u.username AS by, p.reason, p.details, p.mailed_at IS NOT NULL AS mailed

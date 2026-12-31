@@ -1,7 +1,7 @@
 // Creates or updates the "monitoring" service in Coolify: Prometheus (deploy/alerts.yml),
 // Alertmanager (e-mail through Resend), a blackbox probe of the public pages and Grafana.
 // Safe to run again. Settings from the environment or ~/.murlan-deploy.env:
-// COOLIFY_URL, COOLIFY_TOKEN, ALERT_EMAIL. The two secrets are files on the server
+// COOLIFY_URL, COOLIFY_TOKEN, ALERT_EMAIL. The secrets are files on the server
 // (docs/operations/OPERATIONS.md § Monitoring), never values here.
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
@@ -86,7 +86,7 @@ const probeRules = {
       name: "murlan-probes",
       rules: [
         rule("MurlanNotReady", 'probe_success{job="health"} == 0', "3m", "page", "Players cannot use the game. In Coolify check that murlan, murlan-postgres, murlan-valkey and cloudflared are running."),
-        rule("MurlanProbeDown", 'up{job=~"health|pages"} == 0', "5m", "page", "Monitoring cannot check the game or the website. Restart the monitoring service in Coolify."),
+        rule("MurlanProbeDown", 'up{job=~"health|pages|node"} == 0', "5m", "page", "Monitoring cannot check the game, the website or the server's disk and memory. Restart the monitoring service in Coolify."),
         rule("MurlanWebsiteDown", 'probe_success{job="pages"} == 0', "10m", "ticket", "murlanroyale.com is not loading. Check GitHub Pages and the DNS in Cloudflare."),
         rule("MurlanCertificateExpiring", "probe_ssl_earliest_cert_expiry - time() < 14 * 86400", "1h", "ticket", "An HTTPS certificate expires within 14 days. Check it renews, in Cloudflare or GitHub Pages."),
         rule("MurlanDiskFilling", 'node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.15', "15m", "page", "The server's disk is over 85% full. In Coolify run Docker cleanup, then check old database dumps."),

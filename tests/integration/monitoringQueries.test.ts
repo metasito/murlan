@@ -17,7 +17,6 @@ describe("the Grafana dashboards' queries", { skip: hasDatabase() ? false : skip
       .replaceAll("grafana_ro", role)
       .replaceAll("SCHEMA public", `SCHEMA "${server.schema}"`);
     await server.query(sql);
-    await server.query(`GRANT USAGE ON SCHEMA "${server.schema}" TO ${role}`);
   });
   after(async () => {
     if (!server) return;

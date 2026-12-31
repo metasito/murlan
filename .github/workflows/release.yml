@@ -30,7 +30,9 @@ permissions:
   actions: read
 
 concurrency:
-  group: release
+  # Only releases queue behind each other: GitHub keeps one waiting run per group, so a status
+  # check in the same group would cancel a queued rollback.
+  group: ${{ inputs.what == 'game' && 'release' || format('release-{0}', inputs.what) }}
   cancel-in-progress: false
 
 env:

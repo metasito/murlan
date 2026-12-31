@@ -69,7 +69,7 @@ publishes bypass it.
 | --- | --- |
 | App: "Docker Image" application | no published host port, no custom container name, no custom IP (each stops the old container first); health check on, type command, `node /app/scripts/health.mjs` (with it off Coolify stops the old container at once, whatever the image says); stop grace at least `deploy/runtime.json`'s `sigtermGraceMs` |
 | Postgres, image per `deploy/runtime.json` | not in Coolify's version list, so set the image field; from 18 the data directory is under `/var/lib/postgresql`: check the volume mounts there and survives a recreate |
-| Valkey, per `deploy/runtime.json` | `maxmemory-policy noeviction` and `maxmemory`, both from `keyValue` there (sizing: `DEPLOY-RUNBOOK.md` § Key-value store memory). `coolify-resources.sh` sets them only on a store it creates: an older one is edited in Coolify and restarted |
+| Valkey, per `deploy/runtime.json` | `maxmemory-policy noeviction` and `maxmemory`, both from `keyValue` there (sizing: `DEPLOY-RUNBOOK.md` § Key-value store memory). `coolify-resources.sh` sets them on a store that has none |
 | cloudflared | the tunnel's only route is Traefik |
 
 The stores sit on the private Docker network: `*_ALLOW_PLAINTEXT_PRIVATE_NETWORK=1` with
@@ -171,7 +171,8 @@ want a second click). The workflow fails, naming the setting, while one is missi
 | `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | secret | Tailscale OAuth client with the writable `auth_keys` scope and tag `tag:ci`; the tailnet's ACL lets `tag:ci` reach Coolify |
 | `COOLIFY_TOKEN` | secret | Coolify API token with `read`, `write` and `deploy` only, not the setup token (and the API enabled in Coolify) |
 | `METRICS_TOKEN` | secret | the app's `METRICS_TOKEN` |
-| `COOLIFY_URL` | variable | Coolify on the tailnet, e.g. `http://<machine>:8000` |
+| `COOLIFY_URL` | variable | Coolify at the server's Tailscale IPv4: `http://100.x.y.z:8000` (`monitoring` refuses a name) |
+| `ALERT_EMAIL` | secret | where `monitoring` mails its alerts |
 | `PUBLIC_URL` | variable | the game's public `https://` address, no trailing slash |
 
 The GHCR package is public, so the server pulls it without a login. Before the first release, create

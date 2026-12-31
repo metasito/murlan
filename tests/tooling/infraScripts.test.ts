@@ -111,6 +111,7 @@ function fakeCoolify() {
   const stored: Record<string, Record<string, any>[]> = { "/projects": [], "/databases": [], "/applications": [], "/services": [] };
   const envs: { key: string }[] = [];
   const backups: unknown[] = [];
+  let proxy = "    command:\n      - '--entrypoints.http.address=:80'\n";
   const server = createServer((req, res) => {
     let text = "";
     req.on("data", (chunk) => (text += chunk));
@@ -122,6 +123,10 @@ function fakeCoolify() {
       const [, kind, id, sub] = route.split("/");
       const list = stored[`/${kind}`];
       if (route === "/servers") return send([{ uuid: "srv" }]);
+      if (sub === "proxy") {
+        if (req.method === "PUT") proxy = body.configuration;
+        return send({ configuration: proxy });
+      }
       if (sub === "envs") {
         if (req.method === "POST") envs.push(body);
         return send(envs);
@@ -140,11 +145,11 @@ function fakeCoolify() {
       send(id ? (list?.find((x) => x.uuid === id) ?? {}) : (list ?? {}));
     });
   });
-  return { server, writes, envs };
+  return { server, writes, envs, proxy: () => proxy };
 }
 
 test("coolify-resources.sh builds an empty Coolify, and a second run creates nothing", async () => {
-  const { server, writes, envs } = fakeCoolify();
+  const { server, writes, envs, proxy } = fakeCoolify();
   await new Promise<void>((listening) => server.listen(0, "127.0.0.1", listening));
   const run = () =>
     promisify(execFile)("bash", [path.join(root, "infra", "coolify-resources.sh")], {
@@ -171,6 +176,8 @@ test("coolify-resources.sh builds an empty Coolify, and a second run creates not
     const before = writes.length;
     await run();
     assert.deepEqual(created(before), []);
+    assert.match(proxy(), /address=:80'\n      - '--entrypoints\.http\.forwardedHeaders\.trustedIPs=/);
+    assert.equal(writes.filter((w) => w.endsWith("/proxy/configuration")).length, 1);
   } finally {
     server.close();
   }

@@ -72,7 +72,7 @@ Keep every password and key in a password manager.
        records and `www` → `metasito.github.io`, all "DNS only"
        ([GitHub's addresses](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)).
 10. [ ] In Coolify > Settings > General, set "Instance public IPv4" to the Tailscale address, so the
-        "Links" menus open. Then set up "Monitoring" below.
+        "Links" menus open.
 11. [ ] Deploy the app from Coolify. Then check:
     - `curl https://<domain>/health/ready` shows `db` and `redis` `connected`.
     - `curl -sSI https://<domain>/` answers over HTTP/2.
@@ -85,6 +85,7 @@ Keep every password and key in a password manager.
 
     - While that limit holds (15 minutes), logging in from another network (a phone on mobile data)
       must still work. If it is refused too, everyone shares one bucket: recheck the proxy line `coolify-resources.sh` adds.
+    Then set up "Monitoring" below: it needs the app running.
 12. [ ] **Backups.** On the VM: `bash murlan/infra/install-backups.sh`, fill in
         `/etc/murlan/backup.env` as it says, run it again. Put `BACKUP_ENCRYPTION_KEY` in your
         password manager. Then `touch /etc/murlan/tombstones.jsonl && murlan-db restore`, which must
@@ -158,7 +159,7 @@ Grafana's dashboards, one per topic (`infra/monitoring/dashboards.mjs`), linked 
 | Machine and data | Disk, memory, processor, database, Valkey, certificate |
 
 The database panels read Postgres as `grafana_ro` (`infra/monitoring/grafana-role.sql`), which cannot read a
-password, token, e-mail address or hand of cards. Grafana changes nothing: suspend, restore and rename stay on
+password, token, e-mail address column or hand of cards (text players type can still quote anything). Grafana changes nothing: suspend, restore and rename stay on
 `https://<domain>/admin`.
 
 It runs on the machine it watches, so it cannot report that machine dying: the external uptime monitor does.
@@ -262,6 +263,8 @@ murlan-db list                    # the dumps, oldest first
 murlan-db restore                 # newest dump; or: murlan-db restore murlan-YYYYMMDD-HHMMSS.dump.enc
 murlan-db restore --promote       # same, then swaps it in; the old database is kept, renamed
 ```
+
+After `--promote`, run `secrets.sh` again ("Monitoring" above): Grafana's grants are not in a dump.
 
 `--promote` refuses a dump with no users unless you add `--force`. If the newest dump is damaged, name an
 older one and add `--skip-newest`.
