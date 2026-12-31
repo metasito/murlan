@@ -53,7 +53,6 @@ export const en = {
   "server.PASSWORD_TOO_COMMON": "That password is too common. Choose one that's harder to guess.",
   "server.PASSWORD_MATCHES_USERNAME": "Your password can't be your username.",
   "server.CANNOT_BLOCK_SELF": "You can't block yourself.",
-  "server.EMAIL_ALREADY_SET": "This account already has an email",
   "server.CHECK_YOUR_EMAIL": "Check your email to verify your address",
   "server.EMAIL_VERIFIED_ELSEWHERE": "This email is already verified on a different account. If that account is yours, sign in there or reset its password. If it isn't, you can add a different email from your profile.",
   "server.INVALID_TOKEN": "Invalid or expired code",

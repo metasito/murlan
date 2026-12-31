@@ -46,7 +46,6 @@ export const it: Record<keyof typeof en, string> = {
   "server.PASSWORD_TOO_COMMON": "Questa password è troppo comune. Scegline una più difficile da indovinare.",
   "server.PASSWORD_MATCHES_USERNAME": "La password non può essere uguale al tuo nome utente.",
   "server.CANNOT_BLOCK_SELF": "Non puoi bloccare il tuo account.",
-  "server.EMAIL_ALREADY_SET": "Questo account ha già un'email",
   "server.CHECK_YOUR_EMAIL": "Controlla la tua email per verificare l'indirizzo",
   "server.EMAIL_VERIFIED_ELSEWHERE": "Questa email è già verificata su un altro account. Se quell'account è tuo, accedi lì o reimposta la password. Se non lo è, puoi aggiungere un'altra email dal tuo profilo.",
   "server.INVALID_TOKEN": "Codice non valido o scaduto",

@@ -64,7 +64,6 @@ export const sq: Record<keyof typeof en, string> = {
   "server.PASSWORD_TOO_COMMON": "Ky fjalëkalim është shumë i zakonshëm. Zgjidh një më të vështirë për t'u gjetur.",
   "server.PASSWORD_MATCHES_USERNAME": "Fjalëkalimi nuk mund të jetë emri yt i përdoruesit.",
   "server.CANNOT_BLOCK_SELF": "Nuk mund ta bllokosh veten.",
-  "server.EMAIL_ALREADY_SET": "Kjo llogari ka tashmë një email",
   "server.CHECK_YOUR_EMAIL": "Kontrollo email-in për të verifikuar adresën",
   "server.EMAIL_VERIFIED_ELSEWHERE": "Ky email është verifikuar tashmë në një llogari tjetër. Nëse llogaria tjetër është jotja, hyr aty ose rivendos fjalëkalimin. Nëse nuk është jotja, mund të shtosh një email tjetër nga profili yt.",
   "server.INVALID_TOKEN": "Kodi është i pavlefshëm ose ka skaduar",
