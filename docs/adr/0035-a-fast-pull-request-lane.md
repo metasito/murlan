@@ -12,11 +12,12 @@ request runs were red, a branch took 5.7 runs, and one run took 34 jobs and 98 m
 
 ## Decision
 
-1. **A pull request runs the browser specs its change can break** (`tests/e2e/tiers.mjs`): all of them
+1. **A pull request runs the browser specs its change can break** (`tools/ci/pullRequestSpecs.mjs`): all of them
    when it can alter what a player sees, `SMOKE` when it changes only the bot or the tooling, three online specs when only
    the server changed. `SMOKE` for every change was tried against December's failures and rejected: it
    was green on 34 of 58 commits a browser spec had caught. A change that cannot reach the app skips the native suite,
-   the browser and the build (`tools/ci/scopeOf.mjs`).
+   the browser and the build. Which change that is, is its folder: one table, `tools/ci/scopeOf.mjs`,
+   2026-12-31, after a pull request of alerts and runbooks ran every job.
 2. **main runs everything, after the merge.** Every push that reaches the app runs the whole browser
    suite, unless a run already passed that exact tree with every job and every spec: then it runs none
    again (`tools/ci/full-green.mjs`, 2026-12-31: main repeated 8 minutes of what the pull request had
