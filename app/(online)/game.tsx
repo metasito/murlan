@@ -275,6 +275,7 @@ function OnlineGameScreen() {
       // it is being watched. Every hand arrives blank from the server either way.
       viewerSeat={viewerSeat}
       spectating={isSpectator}
+      watchers={isSpectator ? 0 : gameState.watchers}
       watcher={user?.username}
       disconnectedSeats={disconnectedSeats}
       onPlay={playCards}

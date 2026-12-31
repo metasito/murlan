@@ -24,6 +24,8 @@ export const LIMITERS: Record<string, string[]> = {
   "POST /api/users/me/export/link": ["accountExportLimiter"],
   "GET /api/users/me/export/download": ["exportDownloadLimiter"],
   "POST /api/users/me/tutorial-seen": ["readLimiter"],
+  "POST /api/users/me/friends-may-watch": ["readLimiter"],
+  "POST /admin/link": ["adminLinkLimiter"],
   "GET /api/friends": ["readLimiter"],
   "GET /api/friends/:friendUserId/record": ["readLimiter"],
   "GET /api/friends/requests": ["readLimiter"],
@@ -50,4 +52,7 @@ export const LIMITERS: Record<string, string[]> = {
   "POST /api/player-reports/:userId": ["playerReportLimiter"],
   "POST /api/client-errors": ["errorReportLimiter"],
   "POST /api/bug-reports": ["bugReportLimiter"],
+  "POST /admin/users/:userId/suspend": ["adminLimiter"],
+  "POST /admin/users/:userId/restore": ["adminLimiter"],
+  "POST /admin/users/:userId/reset-name": ["adminLimiter"],
 };

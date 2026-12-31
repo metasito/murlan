@@ -37,6 +37,8 @@ export interface LobbyPort {
     | "updateRoomVisibility"
     | "findQuickMatchCandidates"
   >;
+  /** `server/store/friendStore.ts` `blockedAmong`. */
+  blockedAmong(userId: string, others: readonly string[]): Promise<boolean>;
   watching: Map<string, string>;
   /** `server/socket/seating.ts` `seatSocket`, the only way a socket takes a seat; false when the socket is gone. */
   seat(roomId: string): Promise<boolean>;
@@ -60,6 +62,8 @@ export interface LobbyPort {
   armAutoStart(room: Parameters<typeof scheduleAutoStart>[1], seated: number): void;
   announceChanged(roomId: string): Promise<void>;
   clearLobbyGrace(roomId: string, userId: string): void;
+  /** `server/store/presence.ts` `heldBackMs`. */
+  heldBackMs(): Promise<number>;
   /** `server/game/gameTimers.ts` `seatHoldMs`. */
   seatHoldMs(): number;
 }
@@ -180,6 +184,10 @@ export async function spectateRoomIntent(
   const room = await port.store.getRoomByCode(code.toUpperCase());
   if (!room) return refuse("ROOM_NOT_FOUND");
 
+  // Told as a code no room has, so a blocked player cannot tell. A seated one is the table's to refuse.
+  const seated = (await port.store.getRoomPlayers(room.id)).map((p) => p.userId);
+  if (!seated.includes(port.userId) && (await port.blockedAmong(port.userId, seated))) return refuse("ROOM_NOT_FOUND");
+
   // Before the table admits them: admission already sends its state, over the one they are playing.
   const free = await claimOnlySeat(port, async () => {
     const live = await port.store.liveSeatElsewhere(port.userId, room.id);
@@ -264,6 +272,9 @@ export async function quickmatchIntent(
 ): Promise<Outcome> {
   const teams = teamsSizeRefusal(gameMode, maxPlayers);
   if (teams) return teams;
+
+  const wait = await port.heldBackMs();
+  if (wait > 0) return refuse("LEFT_MATCH_WAIT", { seconds: Math.ceil(wait / 1000) });
 
   const tried = new Set<string>();
   for (;;) {

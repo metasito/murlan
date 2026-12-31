@@ -4,7 +4,7 @@ import express, { type Express, type RequestHandler } from "express";
 import { z } from "zod";
 import { mountedRoutes } from "../helpers/mountedRoutes.ts";
 import { mountApi } from "../../server/http/routes/index.ts";
-import { requireAdmin, requireAuth } from "../../server/http/access.ts";
+import { requireAdmin, requireAuth, requireOwner } from "../../server/http/access.ts";
 import { on, onSignedIn } from "../../server/http/mount.ts";
 import { validate } from "../../server/http/validate.ts";
 import { HTTP } from "../../shared/http.ts";
@@ -34,6 +34,7 @@ const SIGNED_IN = [
   "POST /api/auth/socket-ticket",
   "PATCH /api/users/me",
   "POST /api/users/me/tutorial-seen",
+  "POST /api/users/me/friends-may-watch",
   "DELETE /api/users/me",
   "GET /api/users/me/export",
   "POST /api/users/me/export/link",
@@ -64,6 +65,9 @@ const SIGNED_IN = [
   "POST /api/bug-reports",
   "GET /api/stats/achievements",
 ];
+
+/** The way through the door, for the owner whose session no mailed link has confirmed yet. */
+const ADMIN_DOOR = ["POST /admin/link", "GET /admin/enter"];
 
 const ADMIN = [
   "GET /admin",
@@ -111,7 +115,7 @@ test("the mounted routes are exactly the ones written here", () => {
   assert.ok(found.length >= 38, `only ${found.length} routes found — the walk has stopped seeing them`);
   assert.deepEqual(
     sorted(found),
-    sorted([...PUBLIC, ...SIGNED_IN, ...ADMIN]),
+    sorted([...PUBLIC, ...SIGNED_IN, ...ADMIN, ...ADMIN_DOOR]),
     "a route was added or removed — place it in one of the lists above"
   );
 });
@@ -119,17 +123,18 @@ test("the mounted routes are exactly the ones written here", () => {
 test("every route's first layer is its guard, unless it is public on purpose", () => {
   const routes = api();
   const guardedBy = (guard: unknown) => sorted(routes.filter((m) => m.handles[0] === guard).map((m) => m.route));
-  const unguarded = routes.filter((m) => !m.handles.includes(requireAuth) && !m.handles.includes(requireAdmin));
+  const unguarded = routes.filter((m) => !m.handles.includes(requireAuth) && !m.handles.includes(requireAdmin) && !m.handles.includes(requireOwner));
 
   assert.deepEqual(guardedBy(requireAuth), sorted(SIGNED_IN));
   assert.deepEqual(guardedBy(requireAdmin), sorted(ADMIN));
+  assert.deepEqual(guardedBy(requireOwner), sorted(ADMIN_DOOR));
   assert.deepEqual(sorted(unguarded.map((m) => m.route)), sorted(PUBLIC));
 });
 
 test("the mounted player API equals the HTTP contract, both ways", () => {
   const mounted = api()
     .map((m) => m.route)
-    .filter((r) => !ADMIN.includes(r));
+    .filter((r) => ![...ADMIN, ...ADMIN_DOOR].includes(r));
   const contract = Object.keys(HTTP);
   assert.deepEqual(mounted.filter((r) => !contract.includes(r)), [], "mounted, but not in shared/http.ts");
   assert.deepEqual(contract.filter((r) => !mounted.includes(r)), [], "in shared/http.ts, but never mounted");

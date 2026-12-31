@@ -118,6 +118,8 @@ export const ResetPasswordSchema = z.object({
  */
 export const RenameSchema = z.object({ username: RegisterSchema.shape.username });
 
+export const FriendsMayWatchSchema = z.object({ allowed: z.boolean() });
+
 // Bounded like a username but not validated like one: a login says whether the
 // credentials match, never which half of them was malformed.
 export const LoginSchema = z.object({

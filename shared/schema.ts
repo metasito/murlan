@@ -24,6 +24,8 @@ export const users = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
     lastSeen: timestamp("last_seen"),
     tutorialSeenAt: timestamp("tutorial_seen_at"),
+    /** Off, no friend is offered this account's match to watch. */
+    friendsMayWatch: boolean("friends_may_watch").notNull().default(true),
     // One boolean, not a roles table. If a second admin ever exists, that is
     // when a role earns a column.
     isAdmin: boolean("is_admin").notNull().default(false),
@@ -455,7 +457,7 @@ export const socketTicketNonces = pgTable("socket_ticket_nonces", {
  * reset, per
  * docs/adr/0007-account-recovery-email-verification-and-password-reset.md, Box 2,
  * and for the account export's download link.
- * `account_export` mints a `randomBytes(32)` link token; `email_verify` (#925) and
+ * `account_export` and `admin_entry` mint a `randomBytes(32)` link token; `email_verify` (#925) and
  * `password_reset` mint a short code (`shared/mailedCode.ts`) — see server/http/authTokens.ts for how each is
  * hashed and redeemed. Neither raw value is ever persisted, only its
  * SHA-256 hash.
@@ -472,7 +474,7 @@ export const authTokens = pgTable(
   {
     id: uuid("id").primaryKey().default(uuidv7),
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-    purpose: text("purpose").$type<"email_verify" | "password_reset" | "account_export">().notNull(),
+    purpose: text("purpose").$type<"email_verify" | "password_reset" | "account_export" | "admin_entry">().notNull(),
     tokenHash: text("token_hash").notNull(),
     expiresAt: timestamp("expires_at").notNull(),
     usedAt: timestamp("used_at"),

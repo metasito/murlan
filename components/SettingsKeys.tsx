@@ -25,6 +25,8 @@ export interface SettingsAction {
   onPress: () => void;
   busy?: boolean;
   testID?: string;
+  /** The key is a switch, standing so; `icon` is then its handle. */
+  on?: boolean;
 }
 
 /** Beside the account's figure a key is no higher than `most`, and beside the fan, where they stand from the first line to the last, than `help`. */
@@ -43,10 +45,10 @@ export const VERSION_H = 18;
 const FAN: Card[] = (["10", "J", "Q", "K", "A"] as const).map((rank) => ({ id: `fan_${rank}`, rank, suit: "hearts", isJoker: false }));
 
 function ActionKey({ action, alone, w, h, final = false }: { action: SettingsAction; /** In a row of its own. */ alone: boolean; w: number; h: number; final?: boolean }) {
-  const { icon, word, label = word, hint, onPress, busy, testID } = action;
+  const { icon, word, label = word, hint, onPress, busy, testID, on } = action;
   const narrow = w < NARROW;
   return (
-    <SlabKey testID={testID} label={label} hint={hint} onPress={onPress} feedback="selection" disabled={busy} busy={busy} style={{ height: h, width: w }}>
+    <SlabKey testID={testID} role={on === undefined ? undefined : "switch"} checked={on} label={label} hint={hint} onPress={onPress} feedback="selection" disabled={busy} busy={busy} style={{ height: h, width: w }}>
       <View style={[styles.icon, !narrow && styles.airy, narrow && styles.close]} {...a11yHidden()}>{icon}</View>
       <View style={[styles.word, !narrow && styles.airyWord, narrow && styles.close]}>
         <SlabText size={alone ? WORDS.alone : narrow ? WORDS.narrow : WORDS.shared} lines={2} align="left" color={final ? Colors.dangerDim : Colors.text}>{word}</SlabText>

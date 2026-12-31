@@ -61,6 +61,8 @@ export type TableAction =
       kind: "vacate";
       /** The player chose to go, which ends the match for the table. Absent from an older instance. */
       left?: boolean;
+      /** The leave costs its player a wait for quick match. */
+      waits?: boolean;
     })
   /** Whether `userId` still sits at the table, asked before a seat row is taken for stale. */
   | (TableActionBase & { kind: "seatHeld" })

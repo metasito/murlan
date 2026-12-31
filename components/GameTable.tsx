@@ -66,6 +66,7 @@ import { ExchangeLegs, type RingFlash } from "@/components/table/ExchangeLegs";
 import { exchangeLamp, exchangeWord } from "@/components/table/exchangeModel";
 import { ExchangeWords } from "@/components/table/ExchangeWords";
 import { LineSlab } from "@/components/table/ClothSlab";
+import { Watchers } from "@/components/table/Watchers";
 import { clockIsActive, keysShown, passKeyOf, type TurnTimerConfig } from "@/components/turnTimerUi";
 import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, type TableA11yOpponent, type TableNews } from "@/components/tableA11y";
 import { TableAnnouncer } from "@/components/table/tableAnnouncer";
@@ -291,6 +292,8 @@ export interface GameTableProps {
    * places and would put a branch in each of them.
    */
   spectating?: boolean;
+  /** How many others watch this match. */
+  watchers?: number;
   /** Who is spectating, for the portrait that stands in the room they open the table from. */
   watcher?: string;
   hand?: TableHand;
@@ -398,6 +401,7 @@ export function GameTable({
   unlocked,
   viewerSeat,
   spectating = false,
+  watchers = 0,
   watcher,
   hand = "faces",
   onPlay,
@@ -1542,6 +1546,11 @@ export function GameTable({
             }
           />
           </Later>
+          {watchers > 0 && !settingsOpen && (
+            <Animated.View pointerEvents="none" {...behindCoverOnly} style={[StyleSheet.absoluteFill, focusFadeStyle]}>
+              <Watchers at={layout.watchers} scale={furniture} count={watchers} />
+            </Animated.View>
+          )}
         </Animated.View>
 
         {darkenStyle && <Animated.View testID="grey-scrim" pointerEvents="none" {...a11yHidden()} style={[styles.greyScrim, darkenStyle]} />}

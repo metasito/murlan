@@ -198,6 +198,7 @@ CREATE TABLE "users" (
 	"created_at" timestamp DEFAULT now() NOT NULL,
 	"last_seen" timestamp,
 	"tutorial_seen_at" timestamp,
+	"friends_may_watch" boolean DEFAULT true NOT NULL,
 	"is_admin" boolean DEFAULT false NOT NULL,
 	"suspended_at" timestamp,
 	"email" text,

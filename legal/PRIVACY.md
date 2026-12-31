@@ -1,6 +1,6 @@
 # Murlan — Privacy Policy
 
-*Last updated: 2026-12-30*
+*Last updated: 2026-12-31*
 
 Murlan is a card game. This policy describes what the app and its server collect, why, how long
 it is kept, and how to have it deleted. It matches the code that runs the service as of the date
@@ -18,7 +18,7 @@ The developer of Murlan Royale is the controller of the personal data described 
 **Your account.** Creating an account requires a username, a password, and an email address. The
 password is stored only as a salted hash — we never hold the password itself. Alongside those we
 store whether your email has been confirmed, the date you registered, when you were last seen
-online, whether the tutorial has been offered to you, whether the account is an administrator of
+online, whether the tutorial has been offered to you, whether your friends may watch your matches, whether the account is an administrator of
 the service, the date it was suspended if it is, and a six-character friend code generated at
 signup that no feature uses yet.
 

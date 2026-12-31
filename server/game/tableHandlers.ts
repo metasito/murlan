@@ -21,7 +21,7 @@ import { track } from "../shared/inFlight.ts";
 import { gracesExpired } from "../shared/metrics.ts";
 import { activeGames, isShuttingDown, seatName } from "./gameRoom.ts";
 import type { OnlineGameState } from "./gameRoom.ts";
-import { publishState } from "./gamePersistence.ts";
+import { publishState, sendGameStateTo } from "./gamePersistence.ts";
 import { armTurnIfIdle, vacateSeat } from "./gameTurn.ts";
 import { disconnectGraceMs, clearDisconnectGrace, clearLobbyGrace, pending, seatKey } from "./gameTimers.ts";
 import { seatOfUser } from "./onlineGameLogic.ts";
@@ -201,6 +201,11 @@ export function armSeatGrace(
   });
 }
 
+/** Tells the players how many are watching them now. */
+function tellWatched(rt: TableRuntime, game: OnlineGameState): void {
+  for (const userId of Object.values(game.playerMap)) sendGameStateTo(rt, userId, game);
+}
+
 export async function applyTableAction(rt: TableRuntime, action: TableAction): Promise<Outcome> {
   if (action.kind === "startMatch") return startMatchAction(rt, action);
 
@@ -236,13 +241,15 @@ export async function applyTableAction(rt: TableRuntime, action: TableAction): P
       if (game.spectators.size >= MAX_SPECTATORS && !game.spectators.has(action.userId)) {
         return { ok: false, code: "SPECTATORS_FULL" };
       }
+      const arrived = !game.spectators.has(action.userId);
       game.spectators.add(action.userId);
+      if (arrived) tellWatched(rt, game);
       showTable(rt, action.userId, game);
       logger.info({ roomId: action.roomId, userId: action.userId }, "Spectator joined");
       return OK;
     }
     case "unspectate":
-      game.spectators.delete(action.userId);
+      if (game.spectators.delete(action.userId)) tellWatched(rt, game);
       return OK;
     case "seatLost":
       return seatLostAction(rt, game, action);
@@ -258,7 +265,7 @@ export async function applyTableAction(rt: TableRuntime, action: TableAction): P
       // game knows whether the seat is still held. Removing the DB row alone
       // leaves it live — auto-playing the leaver's hand, or blocking the
       // rematch gate.
-      return vacateSeat(rt, action.roomId, action.userId, { left: action.left }).then(
+      return vacateSeat(rt, action.roomId, action.userId, { left: action.left, waits: action.waits }).then(
         () => dealIfSeatLeftGateClosed(rt, action.roomId)
       );
     default:

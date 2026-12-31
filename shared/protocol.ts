@@ -33,7 +33,11 @@ export type WireExchangePhase =
   | { kind: "settled"; winnerIdx: number; loserIdx: number; cardToLoser?: Card; cardFromLoser?: Card };
 
 /** A state the table is drawn from: the engine's own offline, or one viewer's online. */
-export type ViewedGameState = Omit<GameState, "exchangePhase"> & { exchangePhase?: WireExchangePhase };
+export type ViewedGameState = Omit<GameState, "exchangePhase"> & {
+  exchangePhase?: WireExchangePhase;
+  /** How many are watching; absent for nobody. */
+  watchers?: number;
+};
 
 /**
  * Where a state stands in its table's order. A client applies a state only above the last one it
@@ -259,6 +263,7 @@ export const gameStateSchema = z.looseObject({
   exchangePhase: z.optional(z.looseObject({ cardFromLoser: z.optional(card), cardToLoser: z.optional(card) })),
   turn: z.string(),
   turnRemainingMs: z.number(),
+  watchers: z.optional(z.number()),
 });
 
 /** One seat's line on the end-of-round scoreboard, in every identity it is indexed by. */

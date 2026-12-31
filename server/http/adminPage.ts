@@ -172,6 +172,20 @@ const CSS = `
   .meta { color: #666; }
 `;
 
+const page = (body: string) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Murlan admin</title><style>${CSS}</style></head>
+<body>
+<h1>Murlan</h1>
+${body}
+</body></html>`;
+
+/** The second step of signing in: what an administrator is shown until a mailed link has confirmed the session. */
+export function renderAdminDoor(hasMailbox: boolean, said?: string): string {
+  if (!hasMailbox) return page(`<p>This account has no verified email address, and the link that opens this page is only sent to one. The runbook says how to give it one.</p>`);
+  return page(`<p>${said ?? "One more step: open the link sent to your verified address, in this browser."}</p>
+<form method="post" action="/admin/link"><button>Send the link</button></form>`);
+}
+
 export function renderAdminPage(snapshot: AdminSnapshot): string {
   const panels = [
     serverErrorsPanel(snapshot),
@@ -263,11 +277,6 @@ export function renderAdminPage(snapshot: AdminSnapshot): string {
     ),
   ].join("");
 
-  return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Murlan admin</title><style>${CSS}</style></head>
-<body>
-<h1>Murlan</h1>
-<p class="meta">Generated ${escapeHtml(snapshot.generatedAt)} · counts over the last ${WINDOW_DAYS} days unless stated.</p>
-${panels}
-</body></html>`;
+  return page(`<p class="meta">Generated ${escapeHtml(snapshot.generatedAt)} · counts over the last ${WINDOW_DAYS} days unless stated.</p>
+${panels}`);
 }

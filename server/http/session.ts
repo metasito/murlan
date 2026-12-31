@@ -7,6 +7,8 @@ import { sessionCookieSecrets } from "./bootEnv.ts";
 declare module "express-session" {
   interface SessionData {
     userId?: string;
+    /** Until when this session, confirmed by a link mailed to the owner, may open /admin (`requireAdmin`). */
+    adminUntil?: number;
     /** This device's Expo token, so logout withdraws it without the client's help. */
     pushToken?: string;
     /** This browser's web push endpoint, for the same. */

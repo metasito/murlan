@@ -9,6 +9,7 @@ export function sessionUser(user: User): SessionUserDto {
     id: user.id,
     username: user.username,
     tutorialSeenAt: user.tutorialSeenAt ? user.tutorialSeenAt.toISOString() : null,
+    friendsMayWatch: user.friendsMayWatch,
     email: user.email,
     emailVerified: user.emailVerifiedAt !== null,
     hasPassword: user.password !== null,

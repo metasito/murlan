@@ -35,6 +35,9 @@ function fakePort(opts: {
   held?: { ok: boolean; code?: string };
   takeBack?: { ok: boolean; code?: string };
   live?: unknown;
+  heldBackMs?: number;
+  /** Everybody with a block either way with the caller. */
+  blocked?: string[];
 }) {
   const calls: string[] = [];
   const room = opts.room === null ? undefined : { ...ROOM, ...opts.room };
@@ -42,6 +45,7 @@ function fakePort(opts: {
   const port = {
     userId: "u1",
     socketId: "s1",
+    blockedAmong: async (_userId: string, others: readonly string[]) => others.some((id) => opts.blocked?.includes(id)),
     watching: new Map<string, string>(opts.watching ?? []),
     store: {
       createRoom: async (
@@ -81,6 +85,7 @@ function fakePort(opts: {
         }
       },
     },
+    heldBackMs: async () => opts.heldBackMs ?? 0,
     sendState: (s: { roomId: string }) => calls.push(`sendState ${s.roomId}`),
     broadcastState: (id: string) => calls.push(`broadcastState ${id}`),
     join: (id: string) => calls.push(`join ${id}`),
@@ -260,6 +265,18 @@ describe("room:spectate", () => {
     assert.deepEqual(calls.slice(1), []);
   });
 
+  test("a block with anybody seated is told as an unknown code, and the table is never asked", async () => {
+    const { port, calls, watching } = fakePort({ seated: ["u0", "u2"], blocked: ["u2"] });
+    assert.deepEqual(await spectateRoomIntent(port, { code: "ABCDEF" }), told("ROOM_NOT_FOUND"));
+    assert.deepEqual(calls.slice(1), []);
+    assert.equal(watching.size, 0);
+  });
+
+  test("a seated player is still told so, whoever they blocked at the table", async () => {
+    const { port } = fakePort({ seated: ["u0", "u1"], blocked: ["u0"], admit: { ok: false, code: "ALREADY_IN_ROOM" } });
+    assert.deepEqual(await spectateRoomIntent(port, { code: "ABCDEF" }), told("ALREADY_IN_ROOM"));
+  });
+
   test("a table refusal is told ALREADY_IN_ROOM and SPECTATORS_FULL by name and the rest as GAME_NOT_FOUND", async () => {
     for (const [code, sent] of [
       ["ALREADY_IN_ROOM", "ALREADY_IN_ROOM"],
@@ -362,6 +379,16 @@ describe("room:quickmatch", () => {
   test("a teams match not sized four is refused before any room is looked at", async () => {
     const { port, calls } = fakePort({ waiting: ["r1"] });
     assert.deepEqual(await quickmatchIntent(port, { gameMode: "teams", maxPlayers: 3 }), told("TEAMS_REQUIRE_FOUR"));
+    assert.deepEqual(calls, []);
+  });
+
+  test("a player who left a match waits, is told how long, and is offered no room", async () => {
+    const { port, calls } = fakePort({ waiting: ["r1"], heldBackMs: 61_200 });
+    assert.deepEqual(await quickmatchIntent(port, { gameMode: "free_for_all", maxPlayers: 4 }), {
+      ok: false,
+      code: "LEFT_MATCH_WAIT",
+      notice: payload("LEFT_MATCH_WAIT", { seconds: 62 }),
+    });
     assert.deepEqual(calls, []);
   });
 

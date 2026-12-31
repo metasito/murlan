@@ -8,6 +8,8 @@ import type { HandlerContext } from "./socketTypes.ts";
 import type { TableRuntime } from "../game/tableRuntime.ts";
 import { logger } from "../shared/logger.ts";
 import { track } from "../shared/inFlight.ts";
+import { heldBackMs } from "../store/presence.ts";
+import { friendStore } from "../store/friendStore.ts";
 import { roomStore } from "../store/roomStore.ts";
 import { inTurn, onEvent } from "./socketSafety.ts";
 import { isShuttingDown, socketRoomMap, spectatorRoomMap } from "../game/gameRoom.ts";
@@ -51,6 +53,7 @@ function lobbyPort({ rt, socket, userId }: HandlerContext): LobbyPort {
     userId,
     socketId: socket.id,
     store: roomStore,
+    blockedAmong: friendStore.blockedAmong,
     watching: spectatorRoomMap,
     seat: (roomId) => seatSocket(rt, socket, userId, roomId),
     takeSeatBack: (roomId) => takeSeatBack(rt, socket, userId, roomId),
@@ -67,6 +70,7 @@ function lobbyPort({ rt, socket, userId }: HandlerContext): LobbyPort {
     armAutoStart: (room, seated) => scheduleAutoStart(rt, room, seated),
     announceChanged: (roomId) => announceRoomChanged(rt, roomId),
     clearLobbyGrace,
+    heldBackMs: () => heldBackMs(userId),
     seatHoldMs,
   };
 }
@@ -153,14 +157,14 @@ export function registerRoomHandlers({ rt, socket, userId }: HandlerContext) {
       socket,
       "room:leave",
       RoomLeaveSchema,
-      async ({ roomId }) => {
+      async ({ roomId, crashed }) => {
         const here = socketRoomMap.get(socket.id);
         // A named room is the client's word: only a seat this account holds is released.
         const leavingRoomId = roomId && roomId !== here ? (await roomStore.seatedRoom(roomId, userId))?.id : here;
         if (!leavingRoomId) return OK;
         if (leavingRoomId === here) unseatSocket(socket.id);
 
-        await handleSeatRelease(rt, leavingRoomId, userId, { socket, source: "leave" });
+        await handleSeatRelease(rt, leavingRoomId, userId, { socket, source: "leave", waits: !crashed });
         return OK;
       },
       { limit: 20, windowMs: 60_000 }

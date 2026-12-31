@@ -27,7 +27,16 @@ test("a watcher sees four players and no hand, and can open a player's menu", as
   await expect(watcher.getByTestId("watching")).toBeVisible();
   await expect(watcher.getByTestId("hand-slot")).toHaveCount(0);
 
+  await expect(page.getByTestId("watchers"), "the player sees that one is watching").toHaveAttribute("aria-label", copy["gameTable.watchersA11yLabel_one"]);
+  await expect(watcher.getByTestId("watchers"), "who watches is told it in words").toHaveCount(0);
+
   for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(async () => {
+      const eye = (await page.getByTestId("watchers").boundingBox())!;
+      const others = await page.locator('[data-testid="seat-disc"], [data-testid="score-pill"]').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+      return eye.x >= 0 && others.every((o) => o.right <= eye.x || o.left >= eye.x + eye.width || o.bottom <= eye.y || o.top >= eye.y + eye.height);
+    }, { message: `${width}x${height}: the eye stands clear` }).toBe(true);
     await watcher.setViewportSize({ width, height });
     for (const seat of ["watched-seat", "side-seat-left", "top-seat", "side-seat-right"]) {
       // Polled: the app lays out again after the resize returns, so a first read can be the last size's places.

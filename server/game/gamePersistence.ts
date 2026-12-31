@@ -229,6 +229,7 @@ export function sendGameStateTo(rt: TableRuntime, uid: string, game: OnlineGameS
     live.seq++;
     return packCards<OrderedGameState>({
       ...sanitizeStateForPlayer(live.gameState, uid, live.playerMap, live.turnDeadlineMs, live.vacatedSeats),
+      ...(live.spectators.size > 0 && { watchers: live.spectators.size }),
       ...tableOrderOf(live),
     });
   }, asking);

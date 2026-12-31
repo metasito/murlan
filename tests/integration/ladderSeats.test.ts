@@ -16,6 +16,8 @@ describe("who a quick match counts for", { skip: hasDatabase() ? false : skipMes
   let everyone: Client[];
   let next = 0;
   before(async () => {
+    // The same players leave one match and look for the next.
+    process.env.MURLAN_LEAVE_WAIT_MS = "1";
     server = await startTestServer();
     for (const i of [1, 2, 3]) trios.push(await makeClients(server, [`seats_ana${i}`, `seats_ben${i}`, `seats_cel${i}`]));
   });

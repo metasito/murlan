@@ -3,7 +3,7 @@
 import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
 import { Dimensions, PixelRatio } from 'react-native';
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { HomeBackdrop } from '@/components/HomeBackdrop';
 import { getAnimatedStyle } from './harness/animatedStyle';
@@ -58,6 +58,25 @@ describe('the home backdrop', () => {
     jest.spyOn(PixelRatio, 'get').mockReturnValue(4);
     await render(<HomeBackdrop mode="online" />);
     expect(source()).toEqual(small);
+    jest.restoreAllMocks();
+  });
+
+  it('keeps only the walls in sight large on a tablet, each standing until its other copy has come', async () => {
+    jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 1376, height: 1032, scale: 2, fontScale: 1 });
+    const view = await render(<HomeBackdrop mode="online" warm />);
+    const wall = (mode: string) => within(screen.getByTestId(`home-wall-${mode}`, HIDDEN));
+    const drawn = (mode: string) => wall(mode).getByTestId(`home-room-${mode}`, HIDDEN);
+    /** Every wall drawn, and each copy still standing under another. */
+    const copies = () => JSON.stringify(screen.toJSON()).split('"stretch"').length - 1;
+    const large = drawn('online').props.source;
+    const small = drawn('friends').props.source;
+    await view.rerender(<HomeBackdrop mode="friends" warm />);
+    expect(drawn('friends').props.source).not.toEqual(small);
+    expect(copies()).toBe(MODES.length + 1);
+    await fireEvent(drawn('friends'), 'load');
+    expect(copies()).toBe(MODES.length);
+    await view.rerender(<HomeBackdrop mode="passAndPlay" warm />);
+    expect(drawn('online').props.source).not.toEqual(large);
     jest.restoreAllMocks();
   });
 
