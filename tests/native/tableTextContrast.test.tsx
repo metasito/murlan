@@ -503,6 +503,7 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/ClothSlab.tsx:styles.lineText": SCORE_PILL,
   "components/table/ExchangeWords.tsx:styles.note": CLOTHS,
   "components/table/MatchStopped.tsx:styles.sentence": ONLINE_ROOMS,
+  "components/table/Watchers.tsx:styles.count": ONLINE_ROOMS,
   "components/table/medal.tsx:styles.place": { plate: "styles.plain" },
   "components/table/clothWord.tsx:styles.theirs": CLOTHS,
   "components/table/whoStarts.tsx:styles.under": CLOTHS,
