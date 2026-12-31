@@ -11,6 +11,12 @@ NS_ASSUME_NONNULL_BEGIN
  */
 + (void)enableSwiftUIFilters;
 
+/**
+ * Turns off the blur iOS 26 lays over a scroller's edge once its content is moved past it. React Native has no prop
+ * for it, and the app's own fades say that a list goes on. Call it once, before the first scroller is made.
+ */
++ (void)hideScrollEdgeEffects;
+
 @end
 
 NS_ASSUME_NONNULL_END
