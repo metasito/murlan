@@ -25,10 +25,12 @@ const CARD_EDGE = 1;
 const BESIDE_FRIENDS = 208;
 const FIGURE_W = 104;
 const ONLINE_DOT = 8;
-/** Of a friend who is a name and a key, while the keyboard is up. */
+/** Of a friend who is a name and a key. */
 const NAME_W = 96;
 /** A window lower than this is what a keyboard left of it, where the browser lowers the window itself. */
 const SHORT = 260;
+/** Lower than this, a friend's figure has no room under the title and the search field: they are a name and a key. */
+const LOW = 354;
 
 /** What sharing the room's link came to; null where it came to nothing. */
 export type Shared = "shared" | "copied" | null;
@@ -222,7 +224,7 @@ export function InviteSheet({
         {open && (
           <DialogCard title={title} untitled={compact} close={{ label: t("common.close"), onPress: onClose }} style={[styles.card, compact && styles.tight]}>
             <Friends
-              compact={compact}
+              compact={compact || height < LOW}
               w={Math.max(TOUCH_TARGET_MIN, Math.min(FIGURE_W, figureWidth(height - BESIDE_FRIENDS)))}
               roomCode={roomCode}
               playerUserIds={playerUserIds}

@@ -7,6 +7,8 @@ import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { SettingsModal } from '@/components/SettingsModal';
+import { Spacing } from '@/lib/theme';
+import { setLocale } from '@/lib/i18n';
 import { en } from '@/locales/en';
 import { aThreePlayed, card, state } from '../support/game';
 import { setWindow } from './harness/env';
@@ -118,6 +120,32 @@ describe('a phone lays the page as CSS does, on any device', () => {
   ])('%s', async (_, ui) => {
     await renderApp(ui, { user: ANA });
     expect(await unlike()).toEqual([]);
+  });
+});
+
+describe('on the smallest phones', () => {
+  it.each(PHONES)("a friend's key stands in the sheet that asks them to a room, at %s by %s", async (width, height) => {
+    await setWindow({ width, height, fontScale: 1 });
+    answer('something to show');
+    const view = await renderApp(<Waiting />, { user: ANA, online: true, connected: true });
+    await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'u1', players: [{ seatIndex: 0, userId: 'u1', username: 'Ana' }] }));
+    await fireEvent.press(view.getAllByRole('button', { name: en['room.invite'] })[0]);
+    await queriesSettled();
+    const key = view.getByRole('button', { name: en['room.inviteA11yLabel'].replace('{{username}}', 'Dita') });
+    const { y, h } = (await layNatively(whole(key), { width, height }))(key);
+    expect(y + h).toBeLessThanOrEqual(height - Spacing.lg);
+  });
+
+  it.each(PHONES)("no link of the home page runs into the next beside a player's long name, at %s by %s", async (width, height) => {
+    await setWindow({ width, height, fontScale: 1 });
+    answer('something to show');
+    await renderApp(<PLAIN.home />, { user: { id: 'u1', username: 'Wilhelmina_Mammola' }, online: true, connected: true });
+    await act(async () => setLocale('it'));
+    await queriesSettled();
+    const links = ['home-account-avatar', 'home-friends', 'home-ranking', 'home-rules', 'home-account-settings'].map((id) => screen.getByTestId(id));
+    const box = await layNatively(whole(links[0]), { width, height });
+    links.slice(1).forEach((link, i) => expect(box(link).x - box(links[i]).x - box(links[i]).w).toBeGreaterThanOrEqual(Spacing.sm));
+    await act(async () => setLocale('en'));
   });
 });
 
