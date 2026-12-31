@@ -125,7 +125,7 @@ describe("readListeners", () => {
     }
   });
 
-  test("a tool that ran and found nothing is not blind", () => {
+  test("a tool that ran and found nothing is not blind", { skip: process.platform === "win32" && "no shell script runs as lsof" }, () => {
     const bin = mkdtempSync(path.join(tmpdir(), "reap-lsof-"));
     try {
       writeFileSync(path.join(bin, "lsof"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
@@ -636,7 +636,7 @@ describe("a real orphaned e2e server", () => {
     throw new Error("the orphan never listened");
   }
 
-  test("is found and reaped; an unmarked one and one with a live run are spared", async () => {
+  test("is found and reaped; an unmarked one and one with a live run are spared", { skip: process.platform === "win32" && "no ps -o, and no pid 1 to adopt an orphan" }, async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "reap-orphan-"));
     const entry = path.join(checkoutRoot(), "server", "index.ts");
     const pids: number[] = [];
