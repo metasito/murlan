@@ -33,7 +33,7 @@ release 2026-12-30).
 
 ## Before launch
 
-`launched` in `deploy/runtime.json` is `false`: what exists is the first version, and nothing is
+While `launched` in `deploy/runtime.json` is `false`, what exists is the first version, and nothing is
 carried over from it.
 
 - Every version (wire, minimum wire, stored match, instance messages, offline save, settings)
@@ -41,8 +41,8 @@ carried over from it.
 - There is one migration, `migrations/0000_baseline.sql`. After editing `shared/schema.ts`,
   `npm run regen` generates it again; hand-written SQL goes below its `-- custom:` line. A database
   made from an earlier baseline, rehearsal servers included, is dropped and created again.
-- `tests/server/launch.test.ts` holds both, and fails while the switch is off if
-  `deploy/oldest-store-protocol` names a store build or `origin/main` is launched.
+- `tests/server/launch.test.ts` fails while the switch is off if `deploy/oldest-store-protocol` names a
+  store build or `origin/main` is launched.
 
 While it is off, the **Release** run needs `prelaunch` ticked (rehearsals), a `production` EAS build is
 refused and `npm run ios:store` warns. A device that already ran the app may stop saving offline matches, because the save version went
