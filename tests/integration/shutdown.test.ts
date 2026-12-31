@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
 import { connectAs, waitFor } from "../helpers/client.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { shutdown } from "../../server/http/shutdown.ts";
 import { DatabaseNotOpenError, pool } from "../../server/store/db.ts";
 

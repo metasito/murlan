@@ -24,7 +24,7 @@ import { connectSocket, eventually, nothingArrives, settled, waitFor, waitForWhe
 import { boot as bootInstance, stopInstance } from "../helpers/instance.ts";
 import { dropSchema, hasDatabase, scopedDatabaseUrl, skipMessage } from "../helpers/testServer.ts";
 import { dropKeyspace } from "../helpers/redisKeys.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 
 /** The serving instance's, which a replacement changes. */

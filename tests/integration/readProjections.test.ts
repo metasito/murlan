@@ -4,7 +4,7 @@ import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
 import { connectAs, waitFor } from "../helpers/client.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { pool } from "../../server/store/db.ts";
 import { friendStore } from "../../server/store/friendStore.ts";
 import { roomStore } from "../../server/store/roomStore.ts";

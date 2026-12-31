@@ -14,7 +14,7 @@ import {
   type TestServer,
 } from "../helpers/testServer.ts";
 import { connectAs, intent, leaveRooms, nothingArrives, type TestSocket, waitFor, waitForWhere } from "../helpers/client.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 import { friendStore } from "../../server/store/friendStore.ts";
 import { installClock } from "../../server/http/clock.ts";

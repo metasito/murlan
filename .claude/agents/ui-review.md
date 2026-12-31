@@ -12,7 +12,7 @@ and state it touches, stills and a frame sequence for anything that moves) and w
 If a changed screen has no capture, say so first: a screen nobody looked at is not reviewed.
 The same goes for a change that moves, waits or takes a press and has no frames of it being
 interrupted, held or refused: `docs/agents/play-check.md` lists what to do to each. When the prompt
-names a URL, do the rows that apply yourself with `scripts/dev/play-check.mjs`, from your scratch directory.
+names a URL, do the rows that apply yourself with `scripts/play-check.mjs`, from your scratch directory.
 
 Use the Impeccable skill as a delegated read-only run on a native app. `npm run setup` installs it in
 `.claude/skills/impeccable` of the main checkout; someone who had it already keeps it in

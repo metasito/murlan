@@ -17,7 +17,7 @@ import { tableFontSize } from "../../components/cardFaceModel.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
-import { TABLETS } from "../helpers/tableScenes.ts";
+import { TABLETS } from "../e2e/helpers/tableScenes.ts";
 import { SUPPORTED_LOCALES, catalogs } from "../../shared/i18n.ts";
 import { urgentThresholdSeconds } from "../../components/turnTimerUi.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";

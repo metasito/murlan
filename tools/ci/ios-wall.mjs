@@ -3,7 +3,7 @@
 
 import { execFileSync } from "node:child_process";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
-import { HARD_FACTOR } from "./e2e-budget.mjs";
+import { HARD_FACTOR } from "../suites/hardFactor.mjs";
 
 export const BUDGET_S = 15 * 60;
 

@@ -1,7 +1,7 @@
 // One team colour pair and one selected state, read by every screen that draws them.
 import { Colors, FeltGradients, Pewter, TeamColor } from "../../lib/tokens.ts";
 import { contrastRatio } from "../../lib/contrast.ts";
-import { BODY_MIN } from "../helpers/contrastColours.ts";
+import { BODY_MIN } from "../native/helpers/contrastColours.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";

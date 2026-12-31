@@ -2,18 +2,18 @@
  * Operates the web build at its shipped pace, with no Docker and no API: what docs/agents/play-check.md asks for.
  *
  *   npx expo export --platform web
- *   node scripts/dev/play-check.mjs dist 4600     serves it; /api answers 503, so home says the server is not answering
+ *   node scripts/play-check.mjs dist 4600     serves it; /api answers 503, so home says the server is not answering
  *
  * A still of a screen or a table state needs no script: `node scripts/shot.mjs --list`.
  * A check is a script that imports the driver below:
- *   import { open, toTable, film } from "<repo>/scripts/dev/play-check.mjs"
+ *   import { open, toTable, film } from "<repo>/scripts/play-check.mjs"
  */
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
-import { TUTORIAL_SEEN_KEY } from "../../lib/storageKeys.ts";
+import { TUTORIAL_SEEN_KEY } from "../lib/storageKeys.ts";
 
 const TYPES = {
   ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm",
@@ -89,7 +89,7 @@ export async function film(page, dir, act, ms = 1500) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [dist, port] = process.argv.slice(2);
-  if (!dist || !existsSync(path.join(dist, "index.html"))) throw new Error("usage: node scripts/dev/play-check.mjs <exported web build> [port]");
+  if (!dist || !existsSync(path.join(dist, "index.html"))) throw new Error("usage: node scripts/play-check.mjs <exported web build> [port]");
   const server = serve(path.resolve(dist), Number(port ?? 4600));
   server.on("listening", () => console.log(`http://127.0.0.1:${server.address().port}`));
 }

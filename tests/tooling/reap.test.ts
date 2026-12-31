@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { checkoutRoot } from "../../scripts/lib/cli.mjs";
-import { ownerArg } from "../../tools/ci/e2eOwner.mjs";
+import { ownerArg } from "../../tools/suites/browser/e2eOwner.mjs";
 import {
   orphans,
   staleByAge,

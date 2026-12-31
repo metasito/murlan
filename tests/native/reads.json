@@ -1,7 +1,7 @@
 {
   "tests/native/authBoot.test.tsx": ["context/AuthContext.tsx"],
   "tests/native/cardArtWarm.test.tsx": ["assets/images/cards/**"],
-  "tests/native/errorBoundary.test.tsx": ["context/AppProviders.tsx", "app/(online)/_layout.tsx", "app/game.tsx"],
+  "tests/native/errorBoundary.test.tsx": ["app/(online)/_layout.tsx", "app/game.tsx"],
   "tests/native/handMemo.test.tsx": ["components/table/hand.tsx"],
   "tests/native/swipeStaysOnTheTable.test.tsx": ["app/_layout.tsx", "app/(online)/_layout.tsx"],
   "tests/native/tableTextContrast.test.tsx": ["components/**/*.tsx"]

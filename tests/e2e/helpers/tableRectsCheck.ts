@@ -10,7 +10,7 @@ import { LOCALE_KEY } from "../../../lib/storageKeys";
 import { catalogs, type Locale } from "../../../shared/i18n";
 import type { EdgeInsets } from "../../../components/tableFrame";
 import { brokenRules, tableRects, type TableState } from "../../../components/tableRects";
-import { drawnSentence, type DrawnTable } from "../../helpers/tableScenes";
+import { drawnSentence, type DrawnTable } from "./tableScenes";
 
 /** One failure leaves the other sizes of its page still judged. */
 const soft = expect.configure({ soft: true });

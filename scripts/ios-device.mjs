@@ -21,14 +21,14 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import readline from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { PLAY_PORT } from "../../tools/ci/e2ePortRange.mjs";
-import { COLLECTOR_PORT } from "../bench/diagnostics-collector.mjs";
-import { doneScenarios, gateTable, readRows, untilRunEnd, waitForRunEnd } from "../bench/bench-gates.mjs";
-import { ensureGpuReader, removeGpuReader, startGpu, withGpu } from "../lib/iosGpu.mjs";
-import { rewriteZipText } from "../lib/zipEntry.mjs";
-import { killTree, runBin, startBin } from "../lib/proc.mjs";
+import { PLAY_PORT } from "../tools/suites/browser/e2ePortRange.mjs";
+import { COLLECTOR_PORT } from "./bench/diagnostics-collector.mjs";
+import { doneScenarios, gateTable, readRows, untilRunEnd, waitForRunEnd } from "./bench/bench-gates.mjs";
+import { ensureGpuReader, removeGpuReader, startGpu, withGpu } from "./lib/iosGpu.mjs";
+import { rewriteZipText } from "./lib/zipEntry.mjs";
+import { killTree, runBin, startBin } from "./lib/proc.mjs";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // bitxeno patch build: claration 2.6.5/2.7.3 hardcode an anisette server Apple now 503s
 // ("macOS" identity) and crash on its "Busy" reply; this fork allows switching servers.
 const PLUMESIGN = {

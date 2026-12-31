@@ -2,7 +2,7 @@
 // drawn by, the union of what they match, and how each box is held to its rect.
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
-import { fits, type Box, type Fit } from "../../helpers/drawnFit";
+import { fits, type Box, type Fit } from "./drawnFit";
 import type { DrawnName, Rect, RectName, TableRects } from "../../../components/tableRects";
 import type { PillWords } from "../../../components/table/scorePillModel";
 

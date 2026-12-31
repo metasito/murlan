@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { PassThrough, Writable } from "node:stream";
-import { answeringServer, artifactFor, benchUrl, errorLine, isAnisetteError, isServerDown, lanAddress, metroEnv, needsInstall, parseDevices, pickRun, readHidden, serverReady } from "../../scripts/dev/ios-device.mjs";
+import { answeringServer, artifactFor, benchUrl, errorLine, isAnisetteError, isServerDown, lanAddress, metroEnv, needsInstall, parseDevices, pickRun, readHidden, serverReady } from "../../scripts/ios-device.mjs";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -94,7 +94,7 @@ test("--bench fetches the Release bench build, never the dev client", () => {
 });
 
 test("the device server is api-only: no web export on the iPhone path", () => {
-  const src = readFileSync(path.join(import.meta.dirname, "..", "..", "scripts", "dev", "ios-device.mjs"), "utf8");
+  const src = readFileSync(path.join(import.meta.dirname, "..", "..", "scripts", "ios-device.mjs"), "utf8");
   assert.match(src, /"e2e-server\.mjs"\), "--play", "--api-only"\]/);
   assert.doesNotMatch(src, /E2E_SKIP_BUILD/);
 });

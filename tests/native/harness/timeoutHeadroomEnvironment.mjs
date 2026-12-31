@@ -1,8 +1,8 @@
 // jest-expo's native environment, warning, as a CI annotation, about a test or hook that finished over
-// its share of its own timeout (tests/helpers/timeoutHeadroom.mjs). It never fails the test.
+// its share of its own timeout (tests/native/helpers/timeoutHeadroom.mjs). It never fails the test.
 import { createRequire } from "node:module";
 import { performance } from "node:perf_hooks";
-import { headroomMessage, overHeadroom } from "../../helpers/timeoutHeadroom.mjs";
+import { headroomMessage, overHeadroom } from "../helpers/timeoutHeadroom.mjs";
 
 const NativeEnvironment = createRequire(import.meta.url)("jest-expo/src/preset/nativeEnvironment.js");
 

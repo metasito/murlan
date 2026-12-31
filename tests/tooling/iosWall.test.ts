@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HARD_FACTOR } from "../../tools/ci/e2e-budget.mjs";
+import { HARD_FACTOR } from "../../tools/suites/hardFactor.mjs";
 import { overBudget, overCeiling, run, wallSeconds, BUDGET_S } from "../../tools/ci/ios-wall.mjs";
 
 const GATE = "Drive the app on a real iOS simulator";

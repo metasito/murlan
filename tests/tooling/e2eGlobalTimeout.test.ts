@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { localGlobalTimeoutMs } from "../../tools/ci/e2eGlobalTimeout.mjs";
+import { localGlobalTimeoutMs } from "../../tools/suites/browser/e2eGlobalTimeout.mjs";
 
 const DEFAULT = 23 * 60_000;
 test("CI keeps its job timeout", () => assert.equal(localGlobalTimeoutMs({ CI: "true" }), undefined));

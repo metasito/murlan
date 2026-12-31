@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { FILE_DEADLINE_MS } from "../helpers/fileDeadline.mjs";
-import { HEADROOM_SHARE, overHeadroom } from "../helpers/timeoutHeadroom.mjs";
+import { HEADROOM_SHARE, overHeadroom } from "../native/helpers/timeoutHeadroom.mjs";
 import timeoutHeadroom, { declaredTimeouts, fileLimitMs, runTimeoutMs } from "../helpers/timeoutHeadroomReporter.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");

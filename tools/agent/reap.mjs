@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
 import { killTree } from "../../scripts/lib/proc.mjs";
-import { ownerOf } from "../ci/e2eOwner.mjs";
+import { ownerOf } from "../suites/browser/e2eOwner.mjs";
 import { checkoutRoot } from "../../scripts/lib/cli.mjs";
 
 const ORPHAN_AGE_MS = 2 * 60 * 60 * 1000;
@@ -277,7 +277,7 @@ function runIsAlive(owner, server) {
 
 /**
  * The e2e servers a dead run left listening. `scripts/dev/e2e-server.mjs` starts its server with its
- * own pid as an argument (`tools/ci/e2eOwner.mjs`), so a server is a leftover only when it names a
+ * own pid as an argument (`tools/suites/browser/e2eOwner.mjs`), so a server is a leftover only when it names a
  * run and that run is gone. Parentage cannot say so: an orphan is reparented to pid 1, which is
  * alive. A listener without the argument, a dev server or `npm run play`, is nobody's leftover.
  */

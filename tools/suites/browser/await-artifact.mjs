@@ -4,7 +4,7 @@
 
 import { execFileSync } from "node:child_process";
 import { setTimeout as sleepMs } from "node:timers/promises";
-import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
+import { isInvokedDirectly } from "../../../scripts/lib/entry.mjs";
 
 export const POLL_MS = 5000;
 

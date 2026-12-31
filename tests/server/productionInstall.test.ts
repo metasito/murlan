@@ -37,7 +37,7 @@ test("every package the server imports or resolves is a declared production depe
 });
 
 // Only a development build loads expo-dev-client (eas.json's development profile,
-// scripts/dev/ios-device.mjs) and only a non-production terminal loads pino-pretty
+// scripts/ios-device.mjs) and only a non-production terminal loads pino-pretty
 // (server/shared/logger.ts), so an install that omits dev dependencies — the
 // production one — must not be made to carry either.
 const DEV_ONLY = ["expo-dev-client", "pino-pretty"];

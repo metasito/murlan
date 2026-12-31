@@ -15,13 +15,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { expectedRouteKeys } from "./build/bundleRoutes.mjs";
+import { expectedRouteKeys } from "./dev/bundleRoutes.mjs";
 
 // Node warns of every TypeScript module it parses, before a static import's own importer has run.
 process.removeAllListeners("warning");
 const { ALL_CAPTURE_STATES } = await import("../lib/captureStates.ts");
 const { settled } = await import("../tests/e2e/helpers/settle.ts");
-const { film, open, serve } = await import("./dev/play-check.mjs");
+const { film, open, serve } = await import("./play-check.mjs");
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SIZES = { phone: { w: 874, h: 402 }, desktop: { w: 1440, h: 900 } };

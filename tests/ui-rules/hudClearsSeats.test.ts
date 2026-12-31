@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { intersects, tableRects, type Rect } from "../../components/tableRects.ts";
 import { figureReach } from "../../components/seatLayout.ts";
 import { pillAround, pillFit, pillOpen, scorePillBox } from "../../components/table/scorePillModel.ts";
-import { scoreWords } from "../helpers/tableScenes.ts";
+import { scoreWords } from "../e2e/helpers/tableScenes.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
 
 const PHONES = [

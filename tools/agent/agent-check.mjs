@@ -12,7 +12,7 @@ import { checkLockDrift, parseWorktreeList } from "./worktrees.mjs";
 import { STEPS, LOCAL, DELEGATED, cmd, BANNER } from "./check-steps.mjs";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
 import { spawnBin } from "../../scripts/lib/proc.mjs";
-import preflightMemory from "../ci/preflightMemory.mjs";
+import preflightMemory from "../suites/preflightMemory.mjs";
 import { reapWorktree } from "./reap.mjs";
 
 /**

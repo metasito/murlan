@@ -1,8 +1,8 @@
 // The table layout GameTable.tsx builds for a window and its safe-area insets, at the scale it
 // takes from the window. tests/e2e/lampSeats.spec.ts measures the laid-out
 // table; where the two disagree, the spec is right and this is stale.
-import type { EdgeInsets } from "../../components/tableFrame.ts";
-import { tableLayout, type TableLayout } from "../../components/tableLayout.ts";
+import type { EdgeInsets } from "../../../components/tableFrame.ts";
+import { tableLayout, type TableLayout } from "../../../components/tableLayout.ts";
 
 export const NO_INSETS: EdgeInsets = { top: 0, bottom: 0, left: 0, right: 0 };
 

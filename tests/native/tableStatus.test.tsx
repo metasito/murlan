@@ -7,7 +7,7 @@ import React from 'react';
 import { render, screen, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { isLiveRegion } from '../helpers/liveRegions';
+import { isLiveRegion } from './helpers/liveRegions';
 
 import { GameTable } from '@/components/GameTable';
 import { buildCombination, type Card, type GameState, type Player } from '@/lib/game/gameEngine';

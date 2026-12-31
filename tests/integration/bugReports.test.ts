@@ -15,7 +15,7 @@ import {
   type TestServer,
 } from "../helpers/testServer.ts";
 import { register } from "../helpers/client.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { sweepRetention } from "../../server/game/retention.ts";
 import { BUG_REPORT_RETENTION_DAYS as retentionDays } from "../../server/http/bugReports.ts";
 
