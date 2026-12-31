@@ -86,8 +86,8 @@ describe("player records read back", { skip: hasDatabase() ? false : skipMessage
     assert.deepEqual(
       await getLeaderboard(LADDER_DAY),
       [
-        { userId: first, username: "ladder_first", rating: 1300, rounds: PROVISIONAL_ROUNDS, rank: 1 },
-        { userId: second, username: "ladder_second", rating: 1100, rounds: PROVISIONAL_ROUNDS + 3, rank: 2 },
+        { userId: first, username: "ladder_first", figure: null, rating: 1300, rounds: PROVISIONAL_ROUNDS, rank: 1 },
+        { userId: second, username: "ladder_second", figure: null, rating: 1100, rounds: PROVISIONAL_ROUNDS + 3, rank: 2 },
       ]
     );
   });

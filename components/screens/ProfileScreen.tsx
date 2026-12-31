@@ -217,7 +217,7 @@ function Own({ username, drawn, figure, page, under, onRename, onFigure }: { use
   const w = lying ? frameWidth(page, SHADE_H * text) : Math.max(CARD_LEAST, frameWidth({ w: room, h: h - under - Spacing.md }, NAME_H * text));
   return (
     <View style={[styles.own, lying && { width: room, height: h, justifyContent: "center", alignSelf: "flex-start" }]}>
-      <View>
+      <View testID="own-portrait">
         <OwnCard name={drawn} look={figureAt(figure)} back={cardBack} w={w} label={t("profile.turnCardA11yLabel")} />
         {onFigure && <IconButton name="color-palette-outline" label={t("profile.figureA11yLabel")} onPress={onFigure} style={styles.corner} testID="btn-figure" />}
       </View>

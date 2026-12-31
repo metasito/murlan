@@ -75,9 +75,9 @@ describe("store reads select only what their callers use", { skip: hasDatabase()
     );
 
     const reads: Record<string, [() => Promise<unknown[]>, string, string, own: string[], theirs: string[]]> = {
-      getFriends: [() => friendStore.getFriends(me!), "friend", friend!, [], ["id", "lastSeen", "username"]],
-      getPendingFriendRequests: [() => friendStore.getPendingFriendRequests(me!), "requester", asker!, ["createdAt", "id"], ["id", "username"]],
-      getSentFriendRequests: [() => friendStore.getSentFriendRequests(me!), "recipient", asked!, ["createdAt", "id"], ["id", "username"]],
+      getFriends: [() => friendStore.getFriends(me!), "friend", friend!, [], ["figure", "id", "lastSeen", "username"]],
+      getPendingFriendRequests: [() => friendStore.getPendingFriendRequests(me!), "requester", asker!, ["createdAt", "id"], ["figure", "id", "username"]],
+      getSentFriendRequests: [() => friendStore.getSentFriendRequests(me!), "recipient", asked!, ["createdAt", "id"], ["figure", "id", "username"]],
     };
     for (const [name, [read, side, otherId, own, theirs]] of Object.entries(reads)) {
       const { sql, result } = await sqlOf(read);
