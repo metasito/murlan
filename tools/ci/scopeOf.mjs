@@ -22,7 +22,7 @@ export const PROSE = /^(docs\/|store\/|website\/|\.claude\/)|\.md$/;
  * reach those suites, and the server serves legal/, so none of them is here.
  */
 export const BESIDE_THE_APP =
-  /^(?!legal\/)(?:(tests\/(tooling|ui-rules|engine|bots|model|server|integration|differential|soak)|tools\/agent|infra|docs|store|website|\.claude|\.githooks|\.maestro|\.impeccable)\/|(\.gitignore|skills-lock\.json|config\/stryker\.config\.mjs|eslint\.config\.js)$|scripts\/(ci|cloud-session|dev\/ios-device|dev\/play-check|setup|shot|toolchain)\.mjs$|\.github\/(?!workflows\/ci\.yml$|actions\/)|.*\.md$)/;
+  /^(?!legal\/)(?:(tests\/(tooling|ui-rules|engine|bots|model|server|integration|differential|soak)|tools\/(agent|audit|release)|scripts\/(art|bench|fonts|sounds|store)|infra|docs|store|website|\.claude|\.githooks|\.maestro|\.impeccable)\/|deploy\/(?!runtime\.json$)|(\.gitignore|\.gitleaks\.toml|\.squawk\.toml|\.mcp\.json|\.dockerignore|\.easignore|Dockerfile|skills-lock\.json|config\/stryker\.config\.mjs|eslint\.config\.js)$|scripts\/(ci|cloud-session|dev\/ios-device|dev\/play-check|setup|shot|toolchain)\.mjs$|scripts\/build\/ios-store\.sh$|\.github\/(?!workflows\/ci\.yml$|actions\/)|.*\.md$)/;
 
 /** The server's own: no native test imports it (tests/tooling/ciScope.test.ts), and the browser suite plays against it. */
 export const SERVER_ONLY = /^(server|migrations)\//;

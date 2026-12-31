@@ -27,6 +27,8 @@
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true,
         "NSMicrophoneUsageDescription": "Murlan Royale does not record audio and never asks for the microphone. Its sound library includes recording features that stay unused.",
+        "NSPhotoLibraryUsageDescription": "Murlan Royale does not read or save your photos and never asks for them. A file library in the app includes photo features that stay unused.",
+        "NSMotionUsageDescription": "Murlan Royale does not use motion data and never asks for it. Its animation library includes sensor features that stay unused.",
         "GCSupportsGameMode": true,
         "LSSupportsGameMode": true,
         "UIStatusBarHidden": true,

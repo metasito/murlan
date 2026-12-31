@@ -1,7 +1,8 @@
 /**
  * Which jobs a change runs, for ci.yml's scope job: `node tools/ci/scope.mjs <base>` prints a
  * `jobs=` line (scopeOf.mjs's JOBS, as JSON) for `$GITHUB_OUTPUT`; with no base it runs everything,
- * and `--browser-only` after the base keeps the browser suite alone. `--native <base>` prints
+ * and `--browser-only` after the base keeps the browser suite alone. `--nothing` runs none, for a
+ * tree that already passed (tools/ci/full-green.mjs). `--native <base>` prints
  * native.yml's `native=` line instead. It runs before any `npm ci`, so it imports
  * only `node:` modules and repository files that do the same. The decision itself is
  * tools/ci/scopeOf.mjs's.
@@ -10,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
 import { changedFiles, git } from "../../scripts/lib/cli.mjs";
 import { needsNative, patchReader } from "./nativeScope.mjs";
-import { jobsOf, scopeOf } from "./scopeOf.mjs";
+import { JOBS, jobsOf, scopeOf } from "./scopeOf.mjs";
 
 export { ASSERTED_PROSE, JOBS, jobsOf, PROSE, scopeOf } from "./scopeOf.mjs";
 
@@ -35,6 +36,7 @@ export function scopeAt(base, at = git()) {
 
 /** @param {string[]} argv @returns {string} the `$GITHUB_OUTPUT` line */
 export function output(argv, at = git()) {
+  if (argv[0] === "--nothing") return `jobs=${JSON.stringify(Object.fromEntries(Object.keys(JOBS).map((job) => [job, false])))}`;
   const native = argv[0] === "--native";
   const base = argv[native ? 1 : 0];
   // No base is a dispatch or the schedule, and each asks for everything.
