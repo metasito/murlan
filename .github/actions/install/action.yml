@@ -13,7 +13,7 @@ runs:
         node-version-file: .node-version
         package-manager-cache: false
     - id: modules
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: node_modules
         # patch-package rewrites node_modules at postinstall, so the patches are an input too.
@@ -23,3 +23,10 @@ runs:
     - if: steps.modules.outputs.cache-hit != 'true'
       shell: bash
       run: npm ci
+    # Only main saves: no branch reads a sibling's copy, and 430 MB for each branch that changes the lockfile
+    # pushes main's native builds out of the repository's 10 GB. Such a branch runs `npm ci`, ~25 s, in each job.
+    - if: github.ref == 'refs/heads/main' && steps.modules.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: node_modules
+        key: ${{ steps.modules.outputs.cache-primary-key }}
