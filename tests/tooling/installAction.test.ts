@@ -42,3 +42,11 @@ test("a direct setup-node reads .node-version", () => {
   }
   assert.ok(seen > 0, "no direct setup-node step is seen");
 });
+
+// Runners carry different patches of one major, and a key naming the patch keeps a copy for each.
+test("the node_modules cache is keyed by .node-version, not by the runner's Node", () => {
+  const source = readFileSync(path.join(actions, "install", "action.yml"), "utf8");
+  const key = /^\s*key: (node-modules-.*)$/m.exec(source)?.[1] ?? "";
+  assert.match(key, /hashFiles\('\.node-version',/);
+  assert.doesNotMatch(key, /node-version \}\}/);
+});

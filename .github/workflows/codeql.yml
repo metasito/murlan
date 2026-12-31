@@ -16,6 +16,11 @@ on:
 permissions:
   contents: read
 
+# It analyses the whole tree, so a newer push's run covers the one it replaces.
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   analyze:
     name: Analyze
