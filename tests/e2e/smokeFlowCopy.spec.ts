@@ -42,7 +42,7 @@ test("every string smoke.yaml waits for on home is rendered there", async ({ pag
   // The state both device loops are always in: `clearState: true` means no account
   // and no saved game, so `homeMenu` stands the game against bots in front, and
   // neither job builds the app with a server to ask.
-  await page.route(/\/api\//, (route) => route.abort());
+  await page.route(/\/api\//, (route) => route.abort("internetdisconnected"));
   await openApp(page, baseURL!);
   await page.getByTestId("home-offline-banner").waitFor();
 
