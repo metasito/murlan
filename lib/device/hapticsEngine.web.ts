@@ -37,7 +37,8 @@ function switchClick(): void {
 
 function fire(pattern: number[]): void {
   if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-    navigator.vibrate(pattern);
+    // Before the page's first tap a browser refuses and logs an error: a table a reload came back to plays on untouched.
+    if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate(pattern);
     return;
   }
   if (typeof window === "undefined" || !window.matchMedia("(pointer: coarse)").matches) return;

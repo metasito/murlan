@@ -1,11 +1,13 @@
 // tests/native/offlineGameBack.test.tsx — the system's back at an offline table goes home the way the key does, up through the room,
 // and keeps the match: nobody was asked whether to give it up.
 import { afterEach, expect, it, jest } from '@jest/globals';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React from 'react';
 import { act } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { standTable } from '@/components/table/leftTable';
 import { useGameTable } from '@/context/GameContext';
+import { WATCHED_ROOM_KEY } from '@/lib/storageKeys';
 import { aThreePlayed, state } from '../support/game';
 import { offlineSave, renderAppHook } from './harness/renderApp';
 
@@ -55,5 +57,12 @@ it('leaves by the table’s own way up, for home, with the match kept', async ()
   expect(router.dismissTo).toHaveBeenCalledWith('/');
   expect(router.dismissTo).toHaveBeenCalledTimes(1);
   expect(view.result.current).not.toBeNull();
+  await view.unmount();
+});
+
+it('forgets a table that was only watched, so this address loaded again does not go back to it', async () => {
+  await AsyncStorage.setItem(WATCHED_ROOM_KEY, 'ABCDEF');
+  const view = await renderAppHook(() => useGameTable().gameState, { offline: offlineSave(TABLE), wrap: (probe) => (<>{probe}<GameScreen /></>) });
+  expect(await AsyncStorage.getItem(WATCHED_ROOM_KEY)).toBeNull();
   await view.unmount();
 });

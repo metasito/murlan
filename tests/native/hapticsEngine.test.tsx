@@ -63,6 +63,22 @@ describe('the haptics engine', () => {
     expect(lengths).toEqual([...new Set(lengths)].sort((a, b) => a - b));
   });
 
+  it('in a browser, nothing vibrates before the page has been touched', () => {
+    const vibrate = jest.fn<(pattern: number[]) => boolean>(() => true);
+    const nav = globalThis.navigator;
+    const page = { vibrate, userActivation: { hasBeenActive: false } };
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: page });
+    try {
+      webHaptics.tap('light');
+      expect(vibrate).not.toHaveBeenCalled();
+      page.userActivation.hasBeenActive = true;
+      webHaptics.tap('light');
+      expect(vibrate).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: nav });
+    }
+  });
+
   it('the gate silences taps, scheduled taps and pulses', async () => {
     setHapticsGate(false);
     tap('light');
