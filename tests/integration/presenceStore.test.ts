@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "redis";
 import { eventually } from "../helpers/client.ts";
 import { hasDatabase, skipMessage } from "../helpers/testServer.ts";
-import { HEAL_CHUNK, LEAVING_MS, SOCIAL_TTL_MS, openPresenceStore, type PresenceStore } from "../../server/store/presence.ts";
+import { HEAL_CHUNK, INVITE_PUSHES_MAX, LEAVING_MS, SOCIAL_TTL_MS, openPresenceStore, type PresenceStore } from "../../server/store/presence.ts";
 import { DRAINING_SPREAD_MS } from "../../lib/reconnectDelay.ts";
 import { closeRedis, redisReady } from "../../server/store/redis.ts";
 import { startProxy, targetOf, viaProxy, type Proxy } from "../helpers/tcpProxy.ts";
@@ -64,6 +64,19 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     }
     probe.destroy();
     closeRedis();
+  });
+
+  test("invites to one friend push once a room and only so often over all rooms, whichever instance asks", async () => {
+    const c = cluster();
+    const [x, y] = [c.open(), c.open()];
+    await linked();
+    assert.equal(await x.claimInvitePush("ana", "room-0"), true);
+    assert.equal(await y.claimInvitePush("ana", "room-0"), false, "a second push for the same room");
+    const more = [];
+    for (let i = 1; i <= INVITE_PUSHES_MAX; i++) more.push(await (i % 2 ? x : y).claimInvitePush("ana", `room-${i}`));
+    assert.deepEqual(more, [...Array(INVITE_PUSHES_MAX - 1).fill(true), false]);
+    assert.ok((await probe.pTTL(c.key("invite-pushes:ana"))) > 0, "the count never ends");
+    assert.equal(await x.claimInvitePush("bea", "room-9"), true, "another friend is held back too");
   });
 
   test("an evicted socket's late clear leaves its replacement's entry and seat", async () => {

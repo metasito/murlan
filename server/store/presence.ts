@@ -101,7 +101,7 @@ export interface PresenceStore {
   setHidden(userId: string, hidden: boolean): void;
   /** Never rejects: unknown reads as in sight. */
   isHidden(userId: string): Promise<boolean>;
-  /** True for the first caller per friend and room in INVITE_PUSH_GAP_MS, across instances. Never rejects: unknown is true. */
+  /** True for the first caller per friend and room in INVITE_PUSH_GAP_MS while the friend is under INVITE_PUSHES_MAX, across instances. Never rejects: unknown is true. */
   claimInvitePush(userId: string, roomId: string): Promise<boolean>;
   /** Keeps an account that left a match by choice out of quick match for `ms`. Never rejects. */
   holdBack(userId: string, ms: number): Promise<void>;
@@ -134,6 +134,9 @@ export type LostHandler = (
 
 /** A second invite push for the same friend and room waits this long. */
 export const INVITE_PUSH_GAP_MS = 60_000;
+/** The most pushes one account is sent in this long, whoever invites it and to however many rooms; the invites themselves stand. */
+export const INVITE_PUSHES_MAX = 5;
+const INVITE_PUSH_WINDOW_MS = 10 * 60_000;
 /** A hidden mark outlives any connection; the next one clears it. */
 const HIDDEN_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -176,6 +179,7 @@ export function openPresenceStore({
     presence: (userId: string) => `${ns}:online:${userId}`,
     hidden: (userId: string) => `${ns}:hidden:${userId}`,
     invitePushed: (userId: string, roomId: string) => `${ns}:invite-pushed:${userId}:${roomId}`,
+    invitePushes: (userId: string) => `${ns}:invite-pushes:${userId}`,
     heldBack: (userId: string) => `${ns}:held-back:${userId}`,
     table: (socketId: string) => `${ns}:table:${socketId}`,
     instance: (of: string) => `${ns}:instance:${of}`,
@@ -675,9 +679,15 @@ export function openPresenceStore({
       return client.exists(key.hidden(userId)).then((n) => Number(n) === 1, () => false);
     },
     async claimInvitePush(userId, roomId) {
-      return client
-        .set(key.invitePushed(userId, roomId), "1", { condition: "NX", expiration: { type: "PX", value: INVITE_PUSH_GAP_MS } })
-        .then((reply) => reply !== null, () => true);
+      try {
+        const first = await client.set(key.invitePushed(userId, roomId), "1", { condition: "NX", expiration: { type: "PX", value: INVITE_PUSH_GAP_MS } });
+        if (first === null) return false;
+        const pushes = key.invitePushes(userId);
+        const [sent] = await client.multi().incr(pushes).pExpire(pushes, INVITE_PUSH_WINDOW_MS, "NX").exec();
+        return Number(sent) <= INVITE_PUSHES_MAX;
+      } catch {
+        return true;
+      }
     },
     async holdBack(userId, ms) {
       await client
