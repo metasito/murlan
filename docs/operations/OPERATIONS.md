@@ -93,8 +93,14 @@ Keep every password and key in a password manager.
 13. [ ] **Coolify's own backup.** Coolify > Settings > Backup: add the bucket as S3 storage and turn
         it on. Save `APP_KEY` from `/data/coolify/source/.env` in your password manager: the backup
         is useless without it ([Coolify's guide](https://coolify.io/docs/core/backup-and-recovery/instance-backup)).
-14. [ ] Point the uptime monitor at `https://<domain>/health/ready`, matching
-        `"db":"connected","redis":"connected"`, not the status code.
+14. [ ] **The uptime monitor**, at a service outside the VM ([UptimeRobot](https://uptimerobot.com/) or
+        similar). The page answers 200 with the database down, so the monitor must read its text:
+        - Type: keyword (not HTTP or ping). URL: `https://<domain>/health/ready`. Every 5 minutes or less.
+        - Keyword, quotes included: `"db":"connected","redis":"connected"`.
+        - Alert when the keyword is **missing**, to an address you read.
+        - Test it: change the keyword to `test-alarm`, wait for the alert, change it back.
+        - Save the login in your password manager, and write the service's name in the release
+          checklist (#44): nothing in this repository can tell whether the monitor exists.
 15. [ ] GitHub: add the settings in `HOSTING.md` § Settings, once. Its `COOLIFY_TOKEN` is a second token,
         without `read:sensitive`.
 16. [ ] Before the first store submission: name Cloudflare and Expo in `PRIVACY.md`, set
