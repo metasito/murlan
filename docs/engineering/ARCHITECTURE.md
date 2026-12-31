@@ -252,7 +252,9 @@ Each was proposed for consolidation, researched and refused; read the entry befo
   whose six boxes are cited by number from every handler in `server/http/routes/auth.ts`. A future review proposing to consolidate this flow into
   an "owning module" should read that spec first — the state machine is already consolidated,
   just not as code, and each route's await-vs-fire-and-forget timing relative to `res.json()`
-  is a deliberate per-route timing-oracle defense, not duplication.
+  is a deliberate per-route timing-oracle defense, not duplication. `POST /api/auth/add-email` sets an
+  account's address and also replaces one not verified yet, voiding the code sent before; a verified
+  address answers 409 `EMAIL_ALREADY_VERIFIED`.
 
   Its **client** half is five screens that each run their own request block. That is not the same
   finding and was reviewed separately on 2026-09-10: the blocks rhyme but differ in the busy flag

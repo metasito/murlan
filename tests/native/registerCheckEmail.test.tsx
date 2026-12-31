@@ -1,7 +1,7 @@
 // tests/native/registerCheckEmail.test.tsx — #897: registration answers
 // neutrally, with no user object in the body, so the client learns whether it
-// actually signed in from GET /api/auth/me. A person who registers must see a
-// "check your email" state either way, never a silent no-op (a bare navigate
+// actually signed in from GET /api/auth/me. A person who registers must be asked
+// for the code, or shown a "check your email" state where no session came, never a silent no-op (a bare navigate
 // to "/", as if nothing had happened), never a spurious error when the
 // follow-up confirms no session, and never a silent "not signed in" when the
 // follow-up itself cannot be reached at all (a dropped connection right
@@ -11,8 +11,9 @@ import React from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 const mockReplace = jest.fn();
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
-  router: { replace: (...args: unknown[]) => mockReplace(...args), push: jest.fn(), back: jest.fn(), canGoBack: () => false },
+  router: { replace: (...args: unknown[]) => mockReplace(...args), push: (...args: unknown[]) => mockPush(...args), back: jest.fn(), canGoBack: () => false },
   useLocalSearchParams: () => ({}),
   useFocusEffect: (on: () => void) => (require('react') as typeof React).useEffect(on, [on]),
 }));
@@ -60,42 +61,17 @@ beforeEach(() => {
 
 describe('registering signs this device in', () => {
   beforeEach(() => {
-    me = { body: SIGNED_IN };
+    me = { status: 401 };
   });
 
-  it('shows the check-your-email state instead of navigating straight in', async () => {
+  it('goes on to the code in place of the sign-up, with what waited behind it, and nowhere else', async () => {
     const view = await mount();
+    route('GET', '/api/auth/me', { body: SIGNED_IN });
     await fillAndSubmitRegister();
 
-    await waitFor(() => expect(screen.getByText(locale['auth.checkEmailTitle'], { includeHiddenElements: true })).toBeTruthy());
-    expect(
-      screen.getByText(locale['auth.checkEmailBody'], { includeHiddenElements: true })
-    ).toBeTruthy();
-    expect(mockReplace).not.toHaveBeenCalled();
-    view.unmount();
-  });
-
-  it('puts the code it asks for on the first key, and the way on after it', async () => {
-    const view = await mount();
-    await fillAndSubmitRegister();
-    await waitFor(() => expect(screen.getByText(locale['auth.checkEmailTitle'], { includeHiddenElements: true })).toBeTruthy());
-    const keys = screen.getAllByRole('button').map((key) => key.props.accessibilityLabel);
-    const [code, on] = [keys.indexOf(locale['auth.checkEmailVerifyNow']), keys.indexOf(locale['auth.checkEmailContinue'])];
-    expect(code).toBeGreaterThanOrEqual(0);
-    expect(on).toBeGreaterThan(code);
-    view.unmount();
-  });
-
-  it('continues into the app on request, not on its own', async () => {
-    const view = await mount();
-    await fillAndSubmitRegister();
-    await waitFor(() => expect(screen.getByText(locale['auth.checkEmailTitle'], { includeHiddenElements: true })).toBeTruthy());
-
-    await act(async () => {
-      fireEvent.press(screen.getByRole('button', { name: locale['auth.checkEmailContinue'] }));
-    });
-
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+    expect(mockReplace.mock.calls).toEqual([[{ pathname: '/verify-email', params: { next: '/' } }]]);
+    expect(mockPush).not.toHaveBeenCalled();
     view.unmount();
   });
 });
@@ -114,6 +90,12 @@ describe('registering to an address this device did not end up signed in with', 
 
     await waitFor(() => expect(screen.getByText(locale['auth.checkEmailTitle'], { includeHiddenElements: true })).toBeTruthy());
     expect(screen.queryByText(locale['auth.serverSilent'])).toBeNull();
+    const code = { pathname: '/verify-email', params: { email: 'newplayer@example.test' } };
+    expect(mockPush.mock.calls).toEqual([[code]]);
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: locale['auth.checkEmailVerifyNow'] }));
+    });
+    expect(mockPush.mock.calls).toEqual([[code], [code]]);
     view.unmount();
   });
 

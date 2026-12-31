@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import { type TextInputInstance } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { AccountPage, PasswordField } from "@/components/AccountPage";
 import type { Said } from "@/components/CardTold";
 import { EmailInput, FieldInput, FormField, FormLink } from "@/components/FormField";
@@ -22,6 +22,7 @@ type Step = "request" | "reset";
  */
 export function RecoverScreen() {
   const { t } = useTranslation();
+  const { next } = useLocalSearchParams<{ next?: string }>();
   const [step, setStep] = useState<Step>("request");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -59,7 +60,7 @@ export function RecoverScreen() {
       await api("POST auth/reset-password", { body: { email: email.trim(), code: code.trim(), newPassword } });
       // reset-password mints no session: the password just chosen is the
       // thing to prove, not this request.
-      router.dismissTo({ pathname: "/auth", params: { notice: "passwordReset" } });
+      router.dismissTo({ pathname: "/auth", params: { notice: "passwordReset", next } });
     } catch (e: unknown) {
       errors.refuse(e, t("recover.resetFailed"), ["code"]);
     }

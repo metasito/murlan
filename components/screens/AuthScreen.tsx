@@ -17,7 +17,7 @@ import { useTranslation } from "@/lib/i18n";
 import { useFormErrors } from "@/lib/useFormErrors";
 import { a11yHidden, a11yInvalid, useA11yHint } from "@/lib/a11y";
 import { authReasonFor, destinationAfterAuth } from "@/lib/authRedirect";
-import { leaveScreen } from "@/lib/goHome";
+import { leaveFor } from "@/lib/goHome";
 import { useGuardedSubmit, useReturnFocuses } from "@/lib/useGuardedSubmit";
 import { useOpenLegalPage } from "@/components/useOpenLegalPage";
 import { PASSWORD_MIN } from "@/shared/passwordLength";
@@ -68,22 +68,13 @@ function useConsent(): (w: number, alone?: boolean) => { h: number; node: ReactN
 
 type Tab = "login" | "register";
 
-/** To what asked for an account, and otherwise back to where the player stood as they came to sign in. */
-const leaveFor = (to: string) => (to === "/" ? leaveScreen() : router.replace(to as Parameters<typeof router.replace>[0]));
-
-/** Whether registration signed this device in — see AuthContext.register. */
-interface CheckEmailState {
-  signedIn: boolean;
-}
-
 export function AuthScreen() {
   const { t } = useTranslation();
-  const { login, register, user } = useAuth();
+  const { login, register, user, newcomer } = useAuth();
   const params = useLocalSearchParams<{ notice?: string; next?: string }>();
   const afterAuth = destinationAfterAuth(params.next);
-  const done = () => leaveFor(afterAuth);
   const reason = authReasonFor(params.next);
-  const [tab, setTab] = useState<Tab>("login");
+  const [tab, setTab] = useState<Tab>(params.next && newcomer ? "register" : "login");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -94,19 +85,23 @@ export function AuthScreen() {
   const emailHint = useA11yHint(errors.fields.email || t("auth.emailA11yHint"));
   // Said once as components/screens/RecoverScreen.tsx comes back here with it: a later re-render (a field edit, a
   // tab switch) must not resurrect it after the handler below clears it.
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Said | null>(null);
   const [told, setTold] = useState<string>();
   if (params.notice !== told) {
     setTold(params.notice);
-    if (params.notice === "passwordReset") setNotice(t("auth.passwordResetNotice"));
+    if (params.notice === "passwordReset") setNotice({ text: t("auth.passwordResetNotice"), of: "done" });
+    if (params.notice === "sessionEnded") setNotice({ text: t("auth.sessionEndedNotice") });
   }
-  const [checkEmail, setCheckEmail] = useState<CheckEmailState | null>(null);
+  /** The account is made and this device is not signed in to it. */
+  const [checkEmail, setCheckEmail] = useState(false);
+  /** Signing up goes on to the code, not to what waits behind signing in. */
+  const signingUp = useRef(false);
   /** The name has been typed in, so what it may be is said in its field. */
   const [naming, setNaming] = useState(false);
   const consent = useConsent();
   const under13 = useUnder13();
   const registers = tab === "register";
-  const apple = useAppleSignIn(errors, done);
+  const apple = useAppleSignIn(errors);
   const usernameRef = useRef<TextInputInstance>(null);
   const emailRef = useRef<TextInputInstance>(null);
   const pwdRef = useRef<TextInputInstance>(null);
@@ -130,7 +125,6 @@ export function AuthScreen() {
     try {
       if (tab === "login") {
         await login(username.trim(), password);
-        done();
       } else {
         // #897: the response never says whether the address was free — the
         // client only learns whether *this device* ended up signed in, and
@@ -139,36 +133,38 @@ export function AuthScreen() {
         // that could not be confirmed (the registration itself already
         // succeeded) — that is an error to retry, never a silent "not
         // signed in".
+        signingUp.current = true;
         const signedIn = await register(username.trim(), password, email.trim());
         if (signedIn === undefined) {
+          signingUp.current = false;
           errors.say(t("auth.serverSilent"));
           return;
         }
-        // The interstitial still renders underneath, unnavigated away from,
-        // for router.back() from /verify-email to land on.
-        setCheckEmail({ signedIn: signedIn !== null });
+        if (signedIn) {
+          router.replace({ pathname: "/verify-email", params: { next: afterAuth } });
+          return;
+        }
+        signingUp.current = false;
+        setCheckEmail(true);
         router.push({ pathname: "/verify-email", params: { email: email.trim() } });
       }
     } catch (e: unknown) {
+      signingUp.current = false;
       errors.refuse(e, t("auth.unknownError"), tab === "login" ? ["username", "password"] : undefined);
     }
   });
 
-  function continueFromCheckEmail() {
-    if (checkEmail?.signedIn) {
-      done();
-      return;
-    }
-    setCheckEmail(null);
+  function backToSignIn() {
+    setCheckEmail(false);
     setPassword("");
     setTab("login");
   }
 
-  // Back from /verify-email with the code redeemed, its own "done" was the last thing to confirm.
-  const proved = checkEmail !== null && user?.emailVerified === true;
+  // Signed in here a moment ago, or before ever coming: nothing is asked either way.
+  const signedIn = user !== null && !under13;
   useFocusEffect(useCallback(() => {
-    if (proved) leaveFor(afterAuth);
-  }, [proved, afterAuth]));
+    if (signedIn && !signingUp.current) leaveFor(afterAuth);
+  }, [signedIn, afterAuth]));
 
   if (under13) {
     return (
@@ -195,18 +191,17 @@ export function AuthScreen() {
   );
 
   if (checkEmail) {
-    const on = t(checkEmail.signedIn ? "auth.checkEmailContinue" : "auth.checkEmailBackToSignIn");
     return (
       <AccountPage title={t("auth.tabRegister")} room={reason?.room} name={username.trim()}>
         <CardTold title={t("auth.checkEmailTitle")} body={t("auth.checkEmailBody")}>
           <MenuButton label={t("auth.checkEmailVerifyNow")} onPress={() => router.push({ pathname: "/verify-email", params: { email } })} variant="primary" />
-          <FormLink label={on} onPress={continueFromCheckEmail} />
+          <FormLink label={t("auth.checkEmailBackToSignIn")} onPress={backToSignIn} />
         </CardTold>
       </AccountPage>
     );
   }
 
-  const said: Said | null = errors.form ? { text: errors.form, of: "failed" } : notice ? { text: notice, of: "done" } : reason ? { text: reason.key === "auth.joinCodeKept" ? t(reason.key, reason.params) : t(reason.key) } : null;
+  const said: Said | null = errors.form ? { text: errors.form, of: "failed" } : notice ? notice : reason ? { text: reason.key === "auth.joinCodeKept" ? t(reason.key, reason.params) : t(reason.key) } : null;
   const under = (field: "username" | "email" | "password") => ({ error: errors.fields[field], refused: errors.fields[field] });
   const nameRule = registers && naming ? { text: t("auth.usernameRuleShort", { min: USERNAME_MIN, max: USERNAME_MAX }), kept: usernameProblem(username.trim()) === null } : undefined;
   const passwordRule = registers ? { text: t("auth.passwordRuleShort", { min: PASSWORD_MIN }), kept: password.length >= PASSWORD_MIN } : undefined;
@@ -279,7 +274,7 @@ export function AuthScreen() {
         ],
         refused: errors.first,
         submit: { label: t(registers ? "auth.submitRegister" : "auth.submitLogin"), onPress: handleSubmit, loading, disabled: apple.busy },
-        link: registers ? undefined : <FormLink label={t("auth.forgotPassword")} onPress={() => router.push("/recover")} />,
+        link: registers ? undefined : <FormLink label={t("auth.forgotPassword")} onPress={() => router.push({ pathname: "/recover", params: { next: params.next } })} />,
         foot: registers ? consent : undefined,
         other: apple.available && <AppleButton waits={apple.busy} disabled={loading} onPress={() => { errors.dismiss(); setNotice(null); void apple.start(); }} />,
         clear: apple.available,

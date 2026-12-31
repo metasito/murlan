@@ -143,6 +143,19 @@ describe('app/verify-email', () => {
     await view.unmount();
   });
 
+  it('after a sign-up offers to leave the code for later, going on to what waited behind it', async () => {
+    mockUseLocalSearchParams.mockReturnValue({ email: 'ana@example.test', next: '/join/QX7K2M' });
+    const view = await mount();
+    await fireEvent.press(await screen.findByRole('button', { name: locale['verifyEmail.later'] }));
+    expect(mockLeaveFor).toHaveBeenCalledWith('/join/QX7K2M');
+    await view.unmount();
+
+    mockUseLocalSearchParams.mockReturnValue({ email: 'ana@example.test' });
+    const asked = await mount();
+    expect(screen.queryByRole('button', { name: locale['verifyEmail.later'] })).toBeNull();
+    await asked.unmount();
+  });
+
   it('goes home instead of back when there is nowhere to go back to', async () => {
     mockCanGoBack.mockReturnValue(false);
     serverAnswers(ok);
@@ -213,10 +226,7 @@ describe('app/verify-email', () => {
     await view.unmount();
   });
 
-  it('prefills the email from the route param and offers a resend when signed in', async () => {
-    // A different address than the param: the field must keep the param's
-    // value (the prefill only fills an empty field), and resend must still
-    // target the signed-in account's own address, not the field.
+  it('resends to the address in the field, which becomes the account\'s own where it is another one', async () => {
     mockUseLocalSearchParams.mockReturnValue({ email: 'fresh@example.test' });
     serverAnswers(ok);
     me = { body: {
@@ -226,6 +236,7 @@ describe('app/verify-email', () => {
         email: 'signedin@example.test',
         emailVerified: false,
       } };
+    route('POST', '/api/auth/add-email', { body: { id: 'u1', username: 'fresh', email: 'fresh@example.test', emailVerified: false } });
     const view = await mount();
 
     // The resend button only renders once `user` has landed (AuthContext's
@@ -240,9 +251,11 @@ describe('app/verify-email', () => {
       fireEvent.press(resend);
     });
 
-    expect(accountCalls()).toContainEqual(['POST', '/api/auth/resend-verification', { locale: 'it' }]);
-    const resendSent = locale['verifyEmail.resendSent'].replace('{{email}}', 'signedin@example.test');
-    await waitFor(() => expect(screen.getByText(resendSent)).toBeTruthy());
+    const sentTo = (email: string) => screen.findByText(locale['verifyEmail.resendSent'].replace('{{email}}', email));
+    expect(accountCalls()).toEqual([['POST', '/api/auth/add-email', { email: 'fresh@example.test', locale: 'it' }]]);
+    await sentTo('fresh@example.test');
+    await fireEvent.press(resend);
+    expect(accountCalls().at(-1)).toEqual(['POST', '/api/auth/resend-verification', { locale: 'it' }]);
     // In the place of what stood there, so that no key under it moves.
     expect(screen.queryByText(locale['verifyEmail.body'])).toBeNull();
     await view.unmount();
@@ -308,6 +321,7 @@ describe('app/recover', () => {
   const mount = () => app(<RecoverScreen />);
 
   it('requests a reset, then submits the code and new password from step two', async () => {
+    mockUseLocalSearchParams.mockReturnValue({ next: '/join/QX7K2M' });
     serverAnswers(ok);
     const view = await mount();
 
@@ -345,7 +359,7 @@ describe('app/recover', () => {
     }]);
     // reset-password mints no session — back to sign-in with a notice, never
     // straight into the app.
-    expect(mockLeaveFor).toHaveBeenCalledWith({ pathname: '/auth', params: { notice: 'passwordReset' } });
+    expect(mockLeaveFor).toHaveBeenCalledWith({ pathname: '/auth', params: { notice: 'passwordReset', next: '/join/QX7K2M' } });
     await view.unmount();
   });
 
@@ -409,7 +423,8 @@ describe('app/recover', () => {
 describe('app/auth reaches both new screens', () => {
   const mount = () => app(<AuthScreen />);
 
-  it('the login tab carries a reachable "forgot password" control into /recover', async () => {
+  it('the login tab carries a reachable "forgot password" control into /recover, which keeps what waits behind signing in', async () => {
+    mockUseLocalSearchParams.mockReturnValue({ next: '/join/QX7K2M' });
     const view = await mount();
 
     const forgot = await screen.findByRole('button', { name: locale['auth.forgotPassword'] });
@@ -420,92 +435,7 @@ describe('app/auth reaches both new screens', () => {
     // Where the page it opens has its card come up from.
     expect(lastPress()).toEqual({ x: 610, y: 320 });
 
-    expect(mockPush).toHaveBeenCalledWith('/recover');
-    await view.unmount();
-  });
-
-  it('the register interstitial carries a reachable control into /verify-email', async () => {
-    serverAnswers({ body: {} });
-    me = { body: {
-        id: 'u1',
-        username: 'newplayer',
-        tutorialSeenAt: null,
-        email: 'newplayer@example.test',
-        emailVerified: false,
-      } };
-    const view = await mount();
-
-    await act(async () => {
-      fireEvent.press(screen.getByRole('tab', { name: locale['auth.tabRegister'] }));
-    });
-    await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['auth.usernameLabel']), 'newplayer');
-    });
-    await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['auth.emailLabel']), 'newplayer@example.test');
-    });
-    await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['auth.passwordLabel']), 'river-lantern-42');
-    });
-    await act(async () => {
-      fireEvent.press(screen.getByRole('button', { name: locale['auth.submitRegister'] }));
-    });
-
-    // The push happens on submit itself, before any interstitial button is
-    // touched — asserted here so deleting it would fail this, not just the
-    // button-press assertion below.
-    await waitFor(() =>
-      expect(mockPush).toHaveBeenCalledWith({
-        pathname: '/verify-email',
-        params: { email: 'newplayer@example.test' },
-      })
-    );
-    mockPush.mockClear();
-
-    const verifyNow = await screen.findByRole('button', { name: locale['auth.checkEmailVerifyNow'] });
-    await act(async () => {
-      fireEvent.press(verifyNow);
-    });
-
-    expect(mockPush).toHaveBeenCalledWith({
-      pathname: '/verify-email',
-      params: { email: 'newplayer@example.test' },
-    });
-    await view.unmount();
-  });
-
-  // Coming back from /verify-email lands on this same interstitial. Reading
-  // the state it was created in rather than the account's would leave it
-  // still asking for a code already redeemed.
-  it('leaves the interstitial on its own once the address is verified, with nothing more to confirm', async () => {
-    serverAnswers({ body: {} });
-    const signedIn = {
-      id: 'u1',
-      username: 'newplayer',
-      tutorialSeenAt: null,
-      email: 'newplayer@example.test',
-      emailVerified: true,
-    };
-    me = { body: signedIn };
-    const view = await mount();
-
-    await act(async () => {
-      fireEvent.press(screen.getByRole('tab', { name: locale['auth.tabRegister'] }));
-    });
-    await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['auth.usernameLabel']), 'newplayer');
-    });
-    await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['auth.emailLabel']), 'newplayer@example.test');
-    });
-    await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['auth.passwordLabel']), 'river-lantern-42');
-    });
-    await act(async () => {
-      fireEvent.press(screen.getByRole('button', { name: locale['auth.submitRegister'] }));
-    });
-
-    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/recover', params: { next: '/join/QX7K2M' } });
     await view.unmount();
   });
 });

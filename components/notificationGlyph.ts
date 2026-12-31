@@ -10,7 +10,7 @@ const ICON: Record<NotificationType, ComponentProps<typeof Ionicons>["name"]> = 
   done: "checkmark-circle-outline",
   game_error: "alert-circle-outline",
   afk: "timer-outline",
-  connection: "wifi-outline",
+  connection: "cloud-offline-outline",
 };
 
 /** The Ionicons glyph that names a notification's type, on the banner and on the table alike; a bell for none. */

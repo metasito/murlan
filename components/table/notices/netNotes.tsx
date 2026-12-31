@@ -25,7 +25,7 @@ export function LinkDown({ note, ...on }: OnCloth & { note: ConnectionNote }) {
   const px = LOW_SLAB;
   const target = Math.max(TOUCH_TARGET_MIN, px.key * scale);
   return (
-    <ClothSlab {...on} low testID="link-down" lead={<Ionicons name={state === "reconnecting" ? "refresh-outline" : "wifi-outline"} size={tableFontSize(IconSize.l, scale)} color={TableLook.ivory} {...a11yHidden()} />} sentence={text}>
+    <ClothSlab {...on} low testID="link-down" lead={<Ionicons name={state === "reconnecting" ? "refresh-outline" : "cloud-offline-outline"} size={tableFontSize(IconSize.l, scale)} color={TableLook.ivory} {...a11yHidden()} />} sentence={text}>
       {action && (
         <SlabKey gold testID="btn-retry" k={scale} corner={px.keyCorner} label={`${text}, ${action.label}`} onPress={action.onPress} face={px.key * scale} style={{ height: target, marginVertical: (px.key * scale - target) / 2 }}>
           <View style={{ paddingHorizontal: px.keySide * scale }}>

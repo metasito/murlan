@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { useNavigationState } from "expo-router/react-navigation";
 import { useAuth } from "@/context/AuthContext";
+import { useNotification } from "@/context/NotificationContext";
 import { useInvites } from "@/context/SocketContext";
 import { joinCode, joinRouteFor } from "@/lib/deepLink";
 import { leaveScreen } from "@/lib/goHome";
@@ -13,6 +14,13 @@ import { useTranslation } from "@/lib/i18n";
 function BackToOnline() {
   useEffect(leaveScreen, []);
   return null;
+}
+
+function NoRoom() {
+  const { t } = useTranslation();
+  const { notifyError } = useNotification();
+  useEffect(() => notifyError(t("server.ROOM_NOT_FOUND")), [notifyError, t]);
+  return <Redirect href="/" />;
 }
 
 export default function JoinScreen() {
@@ -37,7 +45,7 @@ export default function JoinScreen() {
       </MenuLayout>
     );
   }
-  if (!roomCode) return <Redirect href="/" />;
+  if (!roomCode) return <NoRoom />;
   if (!signedIn) return <Redirect href={{ pathname: "/auth", params: { next: joinRouteFor(roomCode) } }} />;
   return openedOver === "(online)" ? <BackToOnline /> : <Redirect href="/(online)" />;
 }

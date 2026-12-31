@@ -21,7 +21,7 @@ test("account recovery — verify a fresh address, then reset a forgotten passwo
 
   await openApp(page, baseURL!);
 
-  // ── register, then verify from the "check your email" interstitial ──────
+  // ── register, then verify ───────────────────────────────────────────────
   await page.getByRole("button", { name: "Accedi", exact: true }).click();
   await page.waitForURL(/\/auth/);
   await page.getByRole("tab", { name: copy["auth.tabRegister"] }).click();
@@ -40,7 +40,6 @@ test("account recovery — verify a fresh address, then reset a forgotten passwo
   await expect(done).toBeVisible();
   await done.click();
 
-  // Nothing more to confirm: the sign-up screen under this one leaves on its own.
   await page.waitForURL((url) => !url.pathname.startsWith("/auth") && !url.pathname.startsWith("/verify-email"));
 
   // ── sign out ──────────────────────────────────────────────────────────

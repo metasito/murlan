@@ -64,7 +64,7 @@ const FIND = locale['room.findPlayers'];
 
 let accounts = 0;
 /** The host of a two-seat lobby, on an account of its own so its socket starts never connected. */
-const mount = async ({ connected = true }: { connected?: boolean } = {}) => {
+const mount = async ({ connected = true, alone = false }: { connected?: boolean; /** With the search for players on. */ alone?: boolean } = {}) => {
   const host = `host${++accounts}`;
   route('GET', '/api/friends', { body: [] });
   await setWindow({ width: 390, height: 844 });
@@ -74,9 +74,10 @@ const mount = async ({ connected = true }: { connected?: boolean } = {}) => {
     room({
       code: 'ABCDEF',
       hostUserId: host,
+      visibility: alone ? 'public' : 'private',
       players: [
         { seatIndex: 0, userId: host, username: 'Ana' },
-        { seatIndex: 1, userId: 'b', username: 'Besi' },
+        ...(alone ? [] : [{ seatIndex: 1, userId: 'b', username: 'Besi' }]),
       ],
     })
   );
@@ -127,6 +128,14 @@ describe('back on the waiting room', () => {
 
     await act(async () => mockGuard.onPrevented!(POP));
     await fireEvent.press(screen.getByLabelText(locale['room.leaveConfirmConfirm']));
+    expect(left(view)).toBe(1);
+    await view.unmount();
+  });
+
+  it('asks nothing of a player who searches alone', async () => {
+    const view = await mount({ alone: true });
+    await act(async () => mockGuard.onPrevented!(POP));
+    expect(screen.queryByLabelText(locale['room.leaveConfirmConfirm'])).toBeNull();
     expect(left(view)).toBe(1);
     await view.unmount();
   });
@@ -224,7 +233,7 @@ describe('the room of a match already running', () => {
     expect(screen.queryByRole('button', { name: START })).toBeNull();
 
     await act(async () => mockGuard.onPrevented!(POP));
-    expect(screen.getByText(locale['onlineGame.quitConfirmBody'])).toBeTruthy();
+    expect(screen.getByText(locale['onlineGame.quitConfirmNoPoints'])).toBeTruthy();
     await fireEvent.press(screen.getByLabelText(locale['onlineGame.quitConfirmConfirm']));
     expect(left(view)).toBe(1);
     await view.unmount();

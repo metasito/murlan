@@ -29,13 +29,14 @@ import { deleteUser } from "../deleteAccount.ts";
 import { logger } from "../../shared/logger.ts";
 import {
   checkAuthCode,
+  claimEmail,
   redeemAuthCode,
   replaceAuthCode,
   replaceEmailVerifyCode,
   EMAIL_VERIFY_CODE_TTL_MS,
   PASSWORD_RESET_CODE_TTL_MS,
 } from "../authTokens.ts";
-import { userStore, UsernameTakenError } from "../../store/userStore.ts";
+import { EmailVerifiedError, userStore, UsernameTakenError } from "../../store/userStore.ts";
 import { deletePushToken, deleteWebPushSubscription } from "../../socket/push.ts";
 import { revokeAccountSockets } from "../../socket/socketRegistry.ts";
 import { mintSocketTicket } from "../../socket/ticket.ts";
@@ -252,15 +253,17 @@ const refuseTakenUsername: RequestHandler = async (req, res, next) => {
   next();
 };
 
+/** Ahead of the mail limiters, so a request that mails nothing spends none of their budget. */
+const refuseVerified: RequestHandler = (_req, res, next) => {
+  if (!signedInUser(res).emailVerifiedAt) return next();
+  res.status(409).json({ ...payload("EMAIL_ALREADY_VERIFIED") });
+};
+
 /** Resolves the unverified address a resend would mail, for `verificationMailLimiter` to key on. */
 const findUnverifiedEmail: RequestHandler = (_req, res, next) => {
   const user = signedInUser(res);
   if (!user.email) {
     res.status(409).json({ ...payload("EMAIL_NOT_SET") });
-    return;
-  }
-  if (user.emailVerifiedAt) {
-    res.status(409).json({ ...payload("EMAIL_ALREADY_VERIFIED") });
     return;
   }
   res.locals.email = user.email;
@@ -435,29 +438,23 @@ export function mountAuth(app: Express): void {
     res.json({ ok: true });
   });
 
-  // #863: the no-address-on-the-row nudge
-  // (docs/adr/0007-account-recovery-email-verification-and-password-reset.md,
-  // Box 1). Reuses the signup flow's own
-  // machinery — mint an email_verify token, send it through sendVerificationEmail
-  // — rather than a second one; redemption still goes through the
-  // verify-email route below. `email IS NULL` is re-checked here (not just by
-  // the profile card that hides once it isn't) because the check and the
-  // write below are not one transaction, and this is an authenticated
-  // account overwriting its own row, not a public lookup.
-  onSignedIn(app, "POST /api/auth/add-email", validate(AddEmailSchema), verificationMailLimiter, mailLimiter, async (req, res, userId) => {
+  // Gives an account its address, or another in place of one it has not verified. Whether the address is
+  // anybody else's is never said here: that surfaces as this claim is verified.
+  // docs/adr/0007-account-recovery-email-verification-and-password-reset.md, Box 1.
+  onSignedIn(app, "POST /api/auth/add-email", validate(AddEmailSchema), refuseVerified, verificationMailLimiter, mailLimiter, async (req, res, userId) => {
     const { email, locale } = req.body;
 
-    if (signedInUser(res).email) {
-      res.status(409).json({ ...payload("EMAIL_ALREADY_SET") });
+    let claim: Awaited<ReturnType<typeof claimEmail>>;
+    try {
+      claim = await claimEmail({ userId, email, ttlMs: EMAIL_VERIFY_CODE_TTL_MS });
+    } catch (err) {
+      if (!(err instanceof EmailVerifiedError)) throw err;
+      res.status(409).json({ ...payload("EMAIL_ALREADY_VERIFIED") });
       return;
     }
-
-    const user = await userStore.setEmail(userId, email);
-
-    const code = await replaceEmailVerifyCode({ userId, email, ttlMs: EMAIL_VERIFY_CODE_TTL_MS });
-    sendVerificationEmail(email, user.username, code, userId, mailLocale(locale));
-    logger.info({ userId }, "Email added, pending verification");
-    res.json(sessionUser(user));
+    sendVerificationEmail(email, claim.user.username, claim.code, userId, mailLocale(locale));
+    logger.info({ userId }, "Email set, pending verification");
+    res.json(sessionUser(claim.user));
   });
 
   // Public: the code plus the email it was sent to is the credential
@@ -497,9 +494,7 @@ export function mountAuth(app: Express): void {
 
   /**
    * #893: without this, a mint older than its TTL (EMAIL_VERIFY_CODE_TTL_MS)
-   * leaves an account permanently unverifiable — add-email refuses a second
-   * call once an address is set (EMAIL_ALREADY_SET), and nothing else mints
-   * an email_verify code. Same replace-the-code shape as add-email,
+   * leaves an account with no code to verify its address by. Same replace-the-code shape as add-email,
    * keyed on the session rather than a submitted address: the address to
    * resend to is the one already on the caller's own row.
    */
@@ -507,6 +502,7 @@ export function mountAuth(app: Express): void {
     app,
     "POST /api/auth/resend-verification",
     validate(ResendVerificationSchema),
+    refuseVerified,
     findUnverifiedEmail,
     verificationMailLimiter,
     mailLimiter,

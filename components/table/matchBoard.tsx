@@ -454,9 +454,7 @@ export function MatchBoardButtons({ actions, unit: u, live }: { actions: MatchBo
   useEffect(() => {
     if (live) restoreFocus([byTestId(first), byTestId(HOME)]);
   }, [live, first]);
-  const waiting = tally?.voted
-    ? t("roundOverOverlay.nextRoundWaiting", { count: tally.votes, total: tally.total })
-    : null;
+  const ready = tally && tally.votes > 0 ? t("roundOverOverlay.nextRoundWaiting", { count: tally.votes, total: tally.total }) : undefined;
   return (
     <View style={{ gap: BOARD.keys.between * u }} pointerEvents={live ? "box-none" : "none"}>
       <BoardButton testID={HOME} primary={actions.again === undefined} label={t("result.home")} onPress={actions.onHome} unit={u} live={live} style={styles.key} />
@@ -464,11 +462,12 @@ export function MatchBoardButtons({ actions, unit: u, live }: { actions: MatchBo
         <BoardButton
           primary
           testID={actions.again.testID}
-          label={waiting ?? t("result.newMatch")}
+          label={tally?.voted && ready ? ready : t("result.newMatch")}
+          note={tally?.voted ? undefined : ready}
           a11yLabel={
             tally?.voted
               ? t("roundOverOverlay.waitingA11yLabel", { count: tally.votes, total: tally.total })
-              : t("roundOverOverlay.newMatchA11yLabel")
+              : [t("roundOverOverlay.newMatchA11yLabel"), ready].filter(Boolean).join(", ")
           }
           voted={tally?.voted}
           onPress={actions.again.onPress}
@@ -488,6 +487,7 @@ const SLAB_TRAVEL = 2;
 
 export function BoardButton({
   label,
+  note,
   a11yLabel,
   testID,
   onPress,
@@ -499,6 +499,8 @@ export function BoardButton({
   style,
 }: {
   label: string;
+  /** Said small under the label. */
+  note?: string;
   a11yLabel?: string;
   testID: string;
   onPress: () => void;
@@ -519,12 +521,14 @@ export function BoardButton({
   const off = disabled || !live;
   const gold = primary && !voted;
   const { sunk, sink } = useSink((gold ? KEY_TRAVEL : SLAB_TRAVEL) * u);
+  const ink = gold ? styles.goldInk : voted ? styles.votedInk : styles.ink;
   const words = (
-    <View {...a11yHidden()} style={[styles.words, { paddingHorizontal: px.padX * u, gap: voted ? px.mark * u : 0 }]}>
+    <View {...a11yHidden()} style={[styles.words, note !== undefined && styles.stacked, { paddingHorizontal: px.padX * u, gap: voted ? px.mark * u : 0 }]}>
       {voted && <VoteCheck testID="board-vote-check" scale={u} {...a11yHidden()} />}
-      <TableText testID="board-key-label" numberOfLines={1} style={[styles.keyText, gold ? styles.goldInk : voted ? styles.votedInk : styles.ink, { fontSize: tableFontSize(px.text, u) }]}>
+      <TableText testID="board-key-label" numberOfLines={1} style={[styles.keyText, ink, { fontSize: tableFontSize(px.text, u) }]}>
         {label}
       </TableText>
+      {note !== undefined && <TableText testID="board-key-note" numberOfLines={1} style={[styles.keyNote, ink, { fontSize: tableFontSize(px.note, u) }]}>{note}</TableText>}
     </View>
   );
   return (
@@ -580,7 +584,9 @@ const styles = StyleSheet.create({
   key: { alignSelf: "stretch" },
   slab: { flex: 1, justifyContent: "center" },
   words: { flex: 1, alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "center" },
+  stacked: { flexDirection: "column" },
   keyText: { fontFamily: Font.title },
+  keyNote: { fontFamily: Font.tableBold },
   goldInk: { color: Enamel.gold.ink },
   votedInk: { color: VOTED_INK },
 });

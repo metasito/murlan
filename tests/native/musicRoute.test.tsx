@@ -23,6 +23,7 @@ jest.mock('expo-router', () => {
     Stack,
     usePathname: () => mockPathname,
     useSegments: () => [],
+    useGlobalSearchParams: () => ({}),
     router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
   };
 });

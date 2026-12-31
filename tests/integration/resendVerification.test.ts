@@ -1,8 +1,6 @@
 // tests/integration/resendVerification.test.ts — #893: POST
 // /api/auth/resend-verification, the fix for the dead end an expired
-// email_verify mint (EMAIL_VERIFY_CODE_TTL_MS) leaves behind — add-email
-// refuses a second call once an address is set (EMAIL_ALREADY_SET), so
-// nothing else could mint a fresh one. Follows tests/integration/
+// email_verify mint (EMAIL_VERIFY_CODE_TTL_MS) leaves behind. Follows tests/integration/
 // addEmail.test.ts for the harness shape.
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";

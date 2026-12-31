@@ -4,7 +4,9 @@ import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 import React from 'react';
 import { act } from '@testing-library/react-native';
 
+import { useBanner } from '@/context/NotificationContext';
 import { useInvites } from '@/context/SocketContext';
+import { en as locale } from '@/locales/en';
 import { renderAppHook } from './harness/renderApp';
 
 const mockRedirects: unknown[] = [];
@@ -29,6 +31,13 @@ jest.mock('expo-router/react-navigation', () => ({ ...jest.requireActual<object>
 
 import JoinScreen from '@/app/join/[code]';
 
+let mockBanner: string | undefined;
+function Banner() {
+  const { notification } = useBanner();
+  React.useEffect(() => void (mockBanner = notification?.message), [notification]);
+  return null;
+}
+
 describe('the /join/<CODE> route', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -37,7 +46,7 @@ describe('the /join/<CODE> route', () => {
   });
   const signedIn = { user: { id: 'u1', username: 'Ana' } };
   const join = (boot = {}) =>
-    renderAppHook(useInvites, { ...boot, wrap: (probe) => <><JoinScreen />{probe}</> });
+    renderAppHook(useInvites, { ...boot, wrap: (probe) => <><JoinScreen /><Banner />{probe}</> });
   const redirects = (to: unknown) => {
     expect(mockRedirects.length).toBeGreaterThan(0);
     expect(new Set(mockRedirects.map((href) => JSON.stringify(href)))).toEqual(new Set([JSON.stringify(to)]));
@@ -63,11 +72,12 @@ describe('the /join/<CODE> route', () => {
     redirects({ pathname: '/auth', params: { next: '/join/QX7K2M' } });
   });
 
-  it('lands a malformed code on home without joining anything', async () => {
+  it('lands a malformed code on home without joining anything, and says there is no such room', async () => {
     mockState.params = { code: 'AB/1' };
     const { result } = await join(signedIn);
     expect(result.current.accepted).toBeNull();
     redirects('/');
+    expect(mockBanner).toBe(locale['server.ROOM_NOT_FOUND']);
   });
 
   it('waits while the session is still being restored', async () => {

@@ -153,6 +153,7 @@ for (const locale of SUPPORTED_LOCALES) {
         ["home", key(t("result.home"), u)],
         ["again", key(t("result.newMatch"), u)],
         ["stops", width("semi", t("result.tableStops"), BOARD.stops, u)],
+        ...[2, 3, 4].map((n) => [`ready ${n}`, width("bold", t("roundOverOverlay.nextRoundWaiting", { count: n, total: n }), keys.note, u) + 2 * keys.padX * u] as const),
         ...[2, 3, 4].map((n) => [`voted ${n}`, key(t("roundOverOverlay.nextRoundWaiting", { count: n, total: n }), u) + (keys.text + keys.mark) * u] as const),
       ] as const;
       for (const [what, w] of need) assert.ok(w <= side.w * u, `${locale} u=${u.toFixed(2)} ${what}: ${w.toFixed(1)} of ${(side.w * u).toFixed(1)}`);

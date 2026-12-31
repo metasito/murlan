@@ -2,6 +2,8 @@
 // with the key unprefixed, so the browser suite imports these too.
 
 export const AUTH_USER_KEY = "murlan_user";
+/** Set once an account has been signed in here, whoever's it was. */
+export const HAD_ACCOUNT_KEY = "@murlan_had_account";
 export const LOCALE_KEY = "murlan.locale";
 export const SETTINGS_KEY = "@murlan_settings";
 /** The previous settings document, rotated in before each overwrite (lib/durableSlot.ts). */
@@ -29,6 +31,7 @@ export const ACCOUNT_KEYS = [AUTH_USER_KEY, ACTIVE_ROOM_KEY, WAITING_ROOM_KEY, W
 
 /** Keys that belong to the device and outlive any account on it. */
 export const DEVICE_KEYS = [
+  HAD_ACCOUNT_KEY,
   LOCALE_KEY,
   SETTINGS_KEY,
   SETTINGS_BACKUP_KEY,

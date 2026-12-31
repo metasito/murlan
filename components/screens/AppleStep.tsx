@@ -26,7 +26,7 @@ function useCallOff(): () => AbortSignal {
 }
 
 /** The way in with Apple, up to where the player is in or `ask` stands. `errors` are the form's the button is on. */
-export function useAppleSignIn(errors: { say: (text: string) => void; refuse: (e: unknown, fallback: string) => void }, onIn: () => void) {
+export function useAppleSignIn(errors: { say: (text: string) => void; refuse: (e: unknown, fallback: string) => void }) {
   const { t } = useTranslation();
   const { loginWithApple } = useAuth();
   const available = useAppleAvailable();
@@ -36,8 +36,7 @@ export function useAppleSignIn(errors: { say: (text: string) => void; refuse: (e
   const settle = (proof: AppleProof, outcome: AppleOutcome) => {
     if (outcome === "username" || outcome === "password") return setAsk({ proof, asks: outcome });
     setAsk(null);
-    if (outcome === "in") onIn();
-    else errors.say(t("auth.appleExpired"));
+    if (outcome === "expired") errors.say(t("auth.appleExpired"));
   };
   const { busy, submit: start } = useGuardedSubmit(async () => {
     const off = signal();
