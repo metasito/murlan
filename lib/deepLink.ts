@@ -25,7 +25,10 @@ export function joinUrl(origin: string, code: unknown): string | null {
   return route && origin.replace(/\/+$/, "") + route;
 }
 
+/** Where a link that names no room goes, to be told so. */
+const NO_ROOM = "/join/-";
+
 export function systemPath(path: string): string {
   const match = JOIN_LINK.exec(path);
-  return (match && joinRouteFor(match[1])) ?? "/";
+  return match ? (joinRouteFor(match[1]) ?? NO_ROOM) : "/";
 }
