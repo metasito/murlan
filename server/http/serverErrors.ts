@@ -113,14 +113,13 @@ export function installServerErrorRecorder(): void {
   });
 }
 
-/** What is still happening first (seen within the hour), then the latest day's most frequent. */
+/** What is still happening first (seen within the hour), then the latest day, the most frequent first in each. An hour past midnight is still one hour. */
 export async function recentServerErrors(database: Database, limit: number): Promise<ServerErrorGroup[]> {
   const { rows } = await database.execute<ServerErrorGroup & Record<string, unknown>>(sql`
     SELECT message, cause, location, count, day_count AS "dayCount",
            first_seen AS "firstSeen", last_seen AS "lastSeen", sample
-    FROM error_groups
-    ORDER BY last_seen >= ${new Date(now() - 3_600_000).toISOString()}::timestamp DESC,
-             last_seen::date DESC, day_count DESC, last_seen DESC
+    FROM error_groups, LATERAL (SELECT last_seen >= ${new Date(now() - 3_600_000).toISOString()}::timestamp AS going) AS recent
+    ORDER BY going DESC, CASE WHEN NOT going THEN last_seen::date END DESC, day_count DESC, last_seen DESC
     LIMIT ${limit}
   `);
   return rows.map((r) => ({
