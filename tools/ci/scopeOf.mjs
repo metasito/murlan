@@ -14,7 +14,6 @@ export const JOBS = Object.freeze(["verify", "native", "lint", "browser", "build
 export const EVERYTHING = "native lint browser build";
 
 export const WORKFLOW = ".github/workflows/ci.yml";
-const PACKAGE = "package.json";
 
 /**
  * The first row that matches a path decides. A pattern is a path from the root, a folder when it ends in `/`;
@@ -32,8 +31,9 @@ export const TABLE = Object.freeze([
   // The secret scan exports the shards' web bundle, and the report is made of what they upload.
   [`${WORKFLOW}#secrets`, "browser:smoke"],
   [`${WORKFLOW}#browser-report`, "browser:smoke"],
+  // The scope job's steps run on every change, but what it hands the shard matrix is read only where shards run.
+  [`${WORKFLOW}#scope`, "browser:smoke"],
   // These run on every change, so their own steps are always exercised.
-  [`${WORKFLOW}#scope`, ""],
   [`${WORKFLOW}#verify`, ""],
   [`${WORKFLOW}#ci-gate`, ""],
   [`${WORKFLOW}#comments`, ""],
@@ -71,11 +71,18 @@ export const TABLE = Object.freeze([
   ["tests/e2e/timings.json", "browser:smoke"],
   ["tests/e2e/*.nightly.spec.ts", "lint"],
   ["tests/e2e/webPerf.spec.ts", "lint"],
+  // A native test holds this spec to its threshold (tests/native/tableTextContrast.test.tsx).
+  ["tests/e2e/seatNameContrast.spec.ts", "native lint browser:itself"],
   ["tests/e2e/*.spec.ts", "lint browser:itself"],
   ["tests/e2e/", "lint browser"],
   ["tests/support/", "native lint browser"],
   ["tests/", "lint"],
 
+  // What splits the specs into the shards' matrix: its unit tests cannot see the matrix run.
+  ["tools/ci/e2e-shard.mjs", "lint browser:smoke"],
+  ["tools/ci/pullRequestSpecs.mjs", "lint browser:smoke"],
+  // Only one spec reads the ledger, and it is not a smoke one.
+  ["tools/suites/browser/pictureDebt.json", "lint browser:sharpArrives.spec.ts"],
   ["tools/suites/browser/", "lint browser:smoke"],
   ["tools/suites/native/", "native lint"],
   ["tools/suites/", "native lint browser:smoke"],
@@ -113,17 +120,6 @@ export const TABLE = Object.freeze([
   ["lib/game/matchFlow.ts", "native lint browser:smoke build"],
   ["lib/game/simulate.ts", "native lint browser:smoke build"],
 
-  // package.json counts by the npm scripts that changed, when nothing else in it did (`partsOf`).
-  [`${PACKAGE}#test:native`, "native"],
-  [`${PACKAGE}#test:e2e`, "browser:smoke"],
-  [`${PACKAGE}#expo:web:build`, "build"],
-  [`${PACKAGE}#server:build`, "build"],
-  [`${PACKAGE}#bundle:budget`, "build"],
-  [`${PACKAGE}#lint`, "lint"],
-  [`${PACKAGE}#typecheck`, "lint"],
-  [`${PACKAGE}#typecheck:strict`, "lint"],
-  [`${PACKAGE}#postinstall`, EVERYTHING],
-  [`${PACKAGE}#*`, ""],
   ["config/", "native lint"],
   ["jest.config.js", "native lint"],
   ["eslint.config.js", "lint"],
@@ -188,29 +184,17 @@ function jobsMoved(before, after) {
   return moved.length ? moved : ["comments"];
 }
 
-/** The npm scripts that changed; null when anything else in package.json did. @param {string} before @param {string} after */
-function scriptsMoved(before, after) {
-  try {
-    const [{ scripts: was = {}, ...a }, { scripts: is = {}, ...b }] = [JSON.parse(before), JSON.parse(after)];
-    const moved = [...new Set([...Object.keys(was), ...Object.keys(is)])].filter((name) => was[name] !== is[name]);
-    return JSON.stringify(a) === JSON.stringify(b) && moved.length ? moved : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
- * `changed` with the two files every job shares named by their parts that moved: `ci.yml#browser`,
- * `package.json#release`. A side that cannot be read, or a change to what all parts share, leaves the
- * bare path, which runs everything.
+ * `changed` with ci.yml named by the jobs that moved: `ci.yml#browser`. A side that cannot be read, or a
+ * change to what all jobs share, leaves the bare path, which runs everything.
  * @param {string[]} changed
  * @param {(file: string) => string | null} before a file at the base
  * @param {(file: string) => string | null} after a file at the head
  */
 export const partsOf = (changed, before, after) =>
   changed.flatMap((file) => {
-    if (file !== WORKFLOW && file !== PACKAGE) return [file];
+    if (file !== WORKFLOW) return [file];
     const [was, is] = [before(file), after(file)];
-    const parts = was === null || is === null ? null : (file === WORKFLOW ? jobsMoved : scriptsMoved)(was, is);
+    const parts = was === null || is === null ? null : jobsMoved(was, is);
     return parts ? parts.map((part) => `${file}#${part}`) : [file];
   });

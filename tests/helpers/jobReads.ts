@@ -49,13 +49,13 @@ export function jobReads(root = repoRoot, tracked = trackedFiles(root)) {
   };
 
   const scripts = JSON.parse(read("package.json")).scripts as Record<string, string>;
-  /** The tracked files a shell text names, and every npm script it runs, as `package.json#name`. */
+  /** The tracked files a shell text names, through every npm script it runs. */
   const named = (text: string, ran = new Set<string>()): string[] => [
     ...[...text.matchAll(/[\w./@-]+\.\w+/g)].map((m) => m[0].replace(/^\.\//, "")).filter((f) => has.has(f)),
     ...[...text.matchAll(/npm (?:run )?([\w:-]+)/g)].flatMap(([, name]) => {
       if (ran.has(name!) || !(name! in scripts)) return [];
       ran.add(name!);
-      return [`package.json#${name}`, ...[scripts[`pre${name}`] ?? "", scripts[name!]!].flatMap((s) => named(s, ran))];
+      return [scripts[`pre${name}`] ?? "", scripts[name!]!].flatMap((s) => named(s, ran));
     }),
   ];
   const jobs = loadWorkflow("ci.yml").jobs;

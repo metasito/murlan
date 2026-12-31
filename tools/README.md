@@ -35,11 +35,12 @@ job that reads it: move the file, or widen its row.
 | The rest of `tests/`, `tools/`, `scripts/`, and `infra/` `deploy/` | | yes | | |
 | `docs/` `store/` `website/` `.claude/` `.github/`, every `.md`, `Dockerfile` | | | | |
 
-Three kinds of file are read inside, not by name. `ci.yml` runs the jobs whose own steps changed (everything, when
-what stands above the jobs did); `package.json` the jobs that run the npm scripts that changed (everything, when anything
-else did); and `package.json` and a patch run the device compiles by what they hold. The compiles (`native.yml`, after the merge)
+Some files are read inside, not by name. `ci.yml` runs the jobs whose own steps changed (everything, when
+what stands above the jobs did); and `package.json` and a patch run the device compiles by what they hold. The compiles (`native.yml`, after the merge)
 are the rows marked `compile`: `modules/`, `plugins/`, `app.json`, `eas.json`, the shipped fonts, `.github/actions/ios-app/`.
 
-Exceptions that could not move, each a row of its own: `scripts/health.mjs` (the live server's health check calls it by
+Exceptions that could not move, each a row of its own: `ci/e2e-shard.mjs` and `ci/pullRequestSpecs.mjs` (they split
+the shards, so smoke), `tests/e2e/seatNameContrast.spec.ts` (a native test reads it), `suites/browser/pictureDebt.json`
+(one spec reads it), `scripts/health.mjs` (the live server's health check calls it by
 path), `scripts/postinstall.mjs` (npm and the image do), `scripts/lib/entry.mjs` and `proc.mjs` (nearly every tool
 imports them), `scripts/dev/e2eBuildMark.mjs` (five workflows run it), `ci/easPods.rb` (the iOS compile runs it).
