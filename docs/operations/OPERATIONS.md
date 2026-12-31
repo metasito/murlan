@@ -3,7 +3,8 @@
 Setting the server up, keeping it healthy, and what to do when it is not. The design and the
 reasons are `HOSTING.md`; releasing is there too.
 
-**Rehearsed up to step 11** (2026-12-29, Hetzner, Debian 13, Coolify 4.7). Steps 12 to 15 have not run:
+**Rehearsed up to step 11** (2026-12-29, Hetzner, Debian 13, Coolify 4.7). The scripts have grown since and
+have not rebuilt a new machine from nothing. Steps 12 to 15 have not run:
 the backup and restore were checked against a local Postgres and S3 only. The addresses are in
 `HOSTING.md` § Addresses.
 
@@ -46,33 +47,32 @@ Keep every password and key in a password manager.
 6. [ ] On the VM, with `TAG` a tag the image workflow has published:
 
        COOLIFY_URL=http://localhost:8000 COOLIFY_TOKEN=... DOMAIN=game.murlanroyale.com \
-       IMAGE=ghcr.io/metasito/murlan TAG=... bash murlan/infra/coolify-resources.sh
+       IMAGE=ghcr.io/metasito/murlan TAG=... TUNNEL_TOKEN=... RESEND_API_KEY=... MAIL_FROM=... \
+       bash murlan/infra/coolify-resources.sh
 
-   It creates Postgres, Valkey (`noeviction`) and the app, and generates the app's secrets.
+   `TUNNEL_TOKEN` is from a tunnel you create in Cloudflare (step 9). The script creates everything
+   in "What runs in Coolify" except `monitoring`, generates the app's secrets, turns on the Postgres
+   hourly dumps and Coolify's failure mails, and makes Traefik believe the tunnel's forwarded
+   addresses (without that every player has the tunnel's address and session cookies are not set; it
+   is safe only while no port is open to the internet). Safe to run again.
 7. [ ] In Coolify, check the Postgres volume is mounted at `/var/lib/postgresql` (Persistent
        Storage), and that data survives a restart of the database.
-8. [ ] In Coolify, on the app, add `RESEND_API_KEY`, `MAIL_FROM_ADDRESS`, and for the store builds
-       `APPLE_TEAM_ID`, `ANDROID_CERT_SHA256` (`DEPLOY-RUNBOOK.md` says what each does).
+8. [ ] In Coolify, on the app, add for the store builds `APPLE_TEAM_ID` and `ANDROID_CERT_SHA256`
+       (`DEPLOY-RUNBOOK.md` says what each does).
        For web push, on your own computer run `npx web-push generate-vapid-keys` once, save the pair
        in your password manager, add it as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, and redeploy.
        For Sign in with Apple, in the Apple Developer portal turn the capability on for the app's
        identifier, then under Keys make a key for it, and add its id as `APPLE_KEY_ID` and the
        downloaded file's text as `APPLE_PRIVATE_KEY`. Under Services > Sign in with Apple for Email
        Communication, register the domain of `MAIL_FROM_ADDRESS`, or mail to hidden addresses bounces.
-9. [ ] **Traefik must believe the tunnel.** Servers > your server > Proxy > Configuration: add under
-       `command:`, save and restart the proxy:
-
-       - '--entrypoints.http.forwardedHeaders.trustedIPs=127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,fd00::/8'
-
-   Without it every player's address is the tunnel's and session cookies are not set. It is safe
-   only while no port is open to the internet.
-10. [ ] **Tunnel.** In Cloudflare create a tunnel and copy its token. In Coolify add the
-        "Cloudflared" service, paste the token, deploy. In the tunnel, add a published application
-        route: `game.murlanroyale.com` → `http://localhost:80`. In Cloudflare set Browser Cache TTL to
-        "Respect Existing Headers" (ADR-0030) and turn on "Always Use HTTPS".
-        `<domain>` below is that host. The bare domain is the website's: GitHub's four `A` and four `AAAA`
-        records and `www` → `metasito.github.io`, all "DNS only"
-        ([GitHub's addresses](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)).
+9. [ ] **Tunnel, in Cloudflare** (before step 6, for its token): add a published application route
+       `game.murlanroyale.com` → `http://localhost:80`, set Browser Cache TTL to "Respect Existing
+       Headers" (ADR-0030) and turn on "Always Use HTTPS".
+       `<domain>` below is that host. The bare domain is the website's: GitHub's four `A` and four `AAAA`
+       records and `www` → `metasito.github.io`, all "DNS only"
+       ([GitHub's addresses](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)).
+10. [ ] In Coolify > Settings > General, set "Instance public IPv4" to the Tailscale address, so the
+        "Links" menus open. Then set up "Monitoring" below.
 11. [ ] Deploy the app from Coolify. Then check:
     - `curl https://<domain>/health/ready` shows `db` and `redis` `connected`.
     - `curl -sSI https://<domain>/` answers over HTTP/2.
@@ -84,7 +84,7 @@ Keep every password and key in a password manager.
             https://<domain>/api/auth/login; done | tail -1
 
     - While that limit holds (15 minutes), logging in from another network (a phone on mobile data)
-      must still work. If it is refused too, everyone shares one bucket: recheck step 9.
+      must still work. If it is refused too, everyone shares one bucket: recheck the proxy line `coolify-resources.sh` adds.
 12. [ ] **Backups.** On the VM: `bash murlan/infra/install-backups.sh`, fill in
         `/etc/murlan/backup.env` as it says, run it again. Put `BACKUP_ENCRYPTION_KEY` in your
         password manager. Then `touch /etc/murlan/tombstones.jsonl && murlan-db restore`, which must
@@ -119,42 +119,56 @@ image cannot boot on a database made from another baseline.
    `npm run release -- game`, without flags.
 3. Then the store build (`store/README.md`, step 11).
 
+## What runs in Coolify
+
+One project, `murlan`, environment `production`:
+
+| Resource | What it is | Created by |
+| --- | --- | --- |
+| `murlan` | The game: web, API, live matches | `coolify-resources.sh` |
+| `murlan-postgres` | The record; hourly dumps on the server | `coolify-resources.sh` |
+| `murlan-valkey` | Live matches; `noeviction`, memory limit, no backup | `coolify-resources.sh` |
+| `cloudflared` | The tunnel, the only way in from the internet | `coolify-resources.sh` |
+| `monitoring` | Prometheus, Alertmanager, Grafana, blackbox probes | `monitoring/coolify-monitoring.mjs` |
+
+No script can set these: the Coolify admin account and API token, the instance IPv4 (step 10), the
+Cloudflare route (step 9), and the canvas, which is a drawing only. The canvas draws `cloudflared` →
+`murlan` → `murlan-postgres` and `murlan-valkey`, and `monitoring` → `murlan`.
+
 ## Monitoring
 
-A Coolify service named `monitoring`, built by `infra/monitoring/coolify-monitoring.mjs`: Prometheus with
-`deploy/alerts.yml` and probes of `/health/ready` and the website, Alertmanager mailing through Resend, and
-Grafana, whose home dashboard has the quick links. All on the tailnet only:
+`monitoring` holds Prometheus with `deploy/alerts.yml` and probes of `/health/ready` and the website,
+Alertmanager mailing through Resend, and Grafana, whose home dashboard has the quick links. All on the
+tailnet only:
 
 | Open | At |
 | --- | --- |
-| Grafana: graphs and links. User `admin`, password in Coolify, `monitoring` > Environment Variables, `SERVICE_PASSWORD_GRAFANA` | `http://<tailscale-ip>:3002` |
+| Grafana: graphs and links. User `admin`, password in Coolify, `monitoring` > Environment Variables, `SERVICE_PASSWORD_GRAFANA` | `http://<tailscale-ip>:3000` |
 | Prometheus: what is firing, and why | `http://<tailscale-ip>:9090/alerts` |
 | Alertmanager: silence an alert | `http://<tailscale-ip>:9093` |
 
 It runs on the machine it watches, so it cannot report that machine dying: the external uptime monitor does.
 
-**Once, on the server** (again after `METRICS_TOKEN` or `RESEND_API_KEY` changes): the two secrets, as
-root-only files.
+**Once, on the server** (again after `METRICS_TOKEN` or `RESEND_API_KEY` changes): write the two secrets
+as root-only files.
 
 ```bash
-d=/etc/murlan/monitoring; install -d -m 700 $d
-c=$(docker ps -qf name=<app uuid> | head -1)
-docker exec $c printenv METRICS_TOKEN | tr -d '\n' > $d/metrics-token
-docker exec $c printenv RESEND_API_KEY | tr -d '\n' > $d/resend-key
-chown 65534:65534 $d/*; chmod 400 $d/*
-test -s $d/metrics-token && test -s $d/resend-key && echo ok
+bash murlan/infra/monitoring/secrets.sh
 ```
 
-Without those files no mail leaves and nothing says so. Test it after any change; a mail arrives within a minute:
+**To install or change it,** including after `deploy/alerts.yml` changes, from your computer, with
+`COOLIFY_URL` (the Tailscale address), `COOLIFY_TOKEN` and `ALERT_EMAIL` in `~/.murlan-deploy.env`:
+
+    node infra/monitoring/coolify-monitoring.mjs
+
+Without the secret files no mail leaves and nothing says so. Test after any change; a mail arrives within
+a minute:
 
     docker exec $(docker ps -qf name=alertmanager) amtool alert add Test severity=ticket --alertmanager.url=http://localhost:9093
 
 Grafana reads the admin password only on its first start: changing the variable later does nothing.
-
-**To install or change it,** including after `deploy/alerts.yml` changes, from your computer, with
-`ALERT_EMAIL` added to `~/.murlan-deploy.env`:
-
-    node infra/monitoring/coolify-monitoring.mjs
+It loads only the Prometheus data source; to add another, remove it from `GF_PLUGINS_DISABLE_PLUGINS`
+in the script.
 
 ## Routine maintenance
 
@@ -254,7 +268,7 @@ newer than the newest dump is then known only from `/etc/murlan/tombstones.jsonl
    `murlan-db restore <that-name> --promote` ("Restore the database" above).
 5. Deploy the app, then `bash murlan/infra/install-backups.sh` to start the backups. The tunnel
    reconnects with the same token.
-6. "Monitoring" above: the two secret files, then the script.
+6. "Monitoring" above: `secrets.sh`, then the script.
 
 ### Roll back by hand
 

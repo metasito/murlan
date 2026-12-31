@@ -127,46 +127,58 @@ const datasource = {
 };
 const provider = { apiVersion: 1, providers: [{ name: "murlan", type: "file", options: { path: "/var/lib/grafana-dashboards" } }] };
 
-const links = `## Murlan control room
-**Play** [game](https://${GAME}) · [ready check](https://${GAME}/health/ready) · [app admin](https://${GAME}/admin) · [website](${SITE})
-**Run** [Coolify](${COOLIFY_URL}) · [alerts firing](${at(9090)}/alerts) · [silence an alert](${at(9093)}) · [Tailscale](https://login.tailscale.com/admin/machines)
-**Ship** [Release](https://github.com/metasito/murlan/actions/workflows/release.yml) · [images](https://github.com/metasito/murlan/pkgs/container/murlan) · [CI](https://github.com/metasito/murlan/actions) · [issues](https://github.com/metasito/murlan/issues)
-**Accounts** [Cloudflare](https://dash.cloudflare.com) · [Hetzner](https://console.hetzner.cloud) · [Resend](https://resend.com/emails) · [Expo](https://expo.dev) · [App Store Connect](https://appstoreconnect.apple.com)
-**When something breaks** [incident table](https://github.com/metasito/murlan/blob/main/docs/operations/OPERATIONS.md#incidents)`;
+// A blank line between rows: Markdown joins adjacent lines into one paragraph.
+const links = `**Play** &nbsp; [game](https://${GAME}) · [ready check](https://${GAME}/health/ready) · [app admin](https://${GAME}/admin) · [website](${SITE})
 
-const panel = (title, x, y, w, h, type, targets, unit) => ({
+**Run** &nbsp; [Coolify](${COOLIFY_URL}) · [what is firing](${at(9090)}/alerts) · [silence an alert](${at(9093)}) · [Tailscale](https://login.tailscale.com/admin/machines)
+
+**Ship** &nbsp; [Release](https://github.com/metasito/murlan/actions/workflows/release.yml) · [images](https://github.com/metasito/murlan/pkgs/container/murlan) · [CI](https://github.com/metasito/murlan/actions) · [issues](https://github.com/metasito/murlan/issues)
+
+**Accounts** &nbsp; [Cloudflare tunnel](https://one.dash.cloudflare.com) · [Cloudflare DNS](https://dash.cloudflare.com) · [Hetzner](https://console.hetzner.cloud) · [Resend](https://resend.com/emails) · [Expo](https://expo.dev) · [App Store Connect](https://appstoreconnect.apple.com)
+
+**Broken?** &nbsp; [incident table](https://github.com/metasito/murlan/blob/main/docs/operations/OPERATIONS.md#incidents)`;
+
+// Colour: `base` until the first step, then what each step says.
+const steps = (base, ...more) => ({ mode: "absolute", steps: [{ color: base, value: null }, ...more.map(([value, color]) => ({ value, color }))] });
+const panel = (title, description, gridPos, type, targets, defaults = {}, options = {}) => ({
   title,
+  description,
   type,
-  gridPos: { x, y, w, h },
+  gridPos,
   datasource: { type: "prometheus", uid: "prom" },
-  fieldConfig: { defaults: unit ? { unit } : {}, overrides: [] },
+  fieldConfig: { defaults, overrides: [] },
+  options,
   targets: targets.map(([expr, legendFormat], i) => ({ refId: "ABCD"[i], expr, legendFormat })),
 });
-const stat = (title, x, expr, unit) => panel(title, x, 5, 4, 4, "stat", [[expr, title]], unit);
-const graph = (title, x, y, targets, unit) => panel(title, x, y, 12, 8, "timeseries", targets, unit);
+const stat = (title, description, x, expr, defaults) =>
+  panel(title, description, { x, y: 7, w: 4, h: 4 }, "stat", [[expr, title]], defaults, { graphMode: "none", colorMode: "background" });
+const graph = (title, description, x, y, targets, unit = "short") =>
+  panel(title, description, { x, y, w: 12, h: 7 }, "timeseries", targets, { unit, min: 0 });
 const dashboard = {
   uid: "murlan",
   title: "Murlan control room",
   refresh: "30s",
   time: { from: "now-6h", to: "now" },
   panels: [
-    { type: "text", title: "Quick links", gridPos: { x: 0, y: 0, w: 24, h: 5 }, options: { mode: "markdown", content: links } },
-    stat("Ready (1 = yes)", 0, 'min(probe_success{job="health"})'),
-    stat("Alerts firing", 4, 'count(ALERTS{alertstate="firing", alertname!="MurlanBackupAgeUnknown"}) or vector(0)'),
-    stat("Players connected", 8, "sum(sockets_connected)"),
-    stat("Live tables", 12, "sum(tables_live)"),
-    stat("Certificate left", 16, "min(probe_ssl_earliest_cert_expiry - time())", "s"),
-    stat("Store memory used", 20, "max(store_used_memory_bytes / store_maxmemory_bytes)", "percentunit"),
-    graph("Players and tables", 0, 9, [["sum(sockets_connected)", "players"], ["sum(tables_live)", "tables"]]),
-    graph("Table action time", 12, 9, [["histogram_quantile(0.95, sum by (le) (rate(table_action_seconds_bucket[5m])))", "p95"]], "s"),
-    graph("Event loop lag p99", 0, 17, [["max(event_loop_lag_p99_seconds)", "lag"]], "s"),
-    graph("Postgres connections", 12, 17, [["sum(pg_pool_total)", "held"], ["sum(pg_pool_idle)", "idle"], ["sum(pg_pool_waiting)", "waiting"]]),
-    graph("Disconnects and rejoins", 0, 25, [["sum by (reason) (increase(socket_closes_total[5m]))", "closed {{reason}}"], ["sum(increase(rejoins_total[5m]))", "rejoins"]]),
-    graph("Probe time", 12, 25, [["probe_duration_seconds", "{{instance}}"]], "s"),
-    panel("Running build", 0, 33, 24, 3, "stat", [["murlan_build_info", "{{commit}}"]]),
+    { type: "text", title: "Quick links", gridPos: { x: 0, y: 0, w: 24, h: 7 }, options: { mode: "markdown", content: links } },
+    stat("Game", "Can a player use it: app, database, Valkey and tunnel.", 0, 'min(probe_success{job="health"})', {
+      mappings: [{ type: "value", options: { 0: { text: "DOWN" }, 1: { text: "UP" } } }],
+      thresholds: steps("red", [1, "green"]),
+    }),
+    stat("Problems", "Alerts firing now. The known missing-backup one is left out.", 4, 'count(ALERTS{alertstate="firing", alertname!="MurlanBackupAgeUnknown"}) or vector(0)', { thresholds: steps("green", [1, "red"]) }),
+    stat("Players online", "Open connections.", 8, "sum(sockets_connected)", { thresholds: steps("blue") }),
+    stat("Live matches", "Tables being played.", 12, "sum(tables_live)", { thresholds: steps("blue") }),
+    stat("Certificate expires in", "Red under 14 days.", 16, "min(probe_ssl_earliest_cert_expiry - time())", { unit: "s", thresholds: steps("red", [14 * 86400, "green"]) }),
+    stat("Valkey memory used", "Of its limit. A full store refuses writes.", 20, "max(store_used_memory_bytes / clamp_min(store_maxmemory_bytes, 1))", { unit: "percentunit", thresholds: steps("green", [0.7, "orange"], [0.85, "red"]) }),
+    graph("Players and matches", "How busy the game is.", 0, 11, [["sum(sockets_connected)", "players"], ["sum(tables_live)", "matches"]]),
+    graph("How fast a move is", "95 of 100 moves are faster than this. Target: under 0.25 s. Empty while nobody plays.", 12, 11, [["histogram_quantile(0.95, sum by (le) (rate(table_action_seconds_bucket[5m])))", "p95"]], "s"),
+    graph("Server delay", "Wait before the server gets to new work. Above 50 ms players feel it.", 0, 18, [["max(event_loop_lag_p99_seconds)", "delay"]], "s"),
+    graph("Database connections", "Waiting above 0 means players are queueing.", 12, 18, [["sum(pg_pool_total)", "open"], ["sum(pg_pool_idle)", "idle"], ["sum(pg_pool_waiting)", "waiting"]]),
+    graph("Disconnects and rejoins", "Per 5 minutes, by reason.", 0, 25, [["sum by (reason) (increase(socket_closes_total[5m]))", "{{reason}}"], ["sum(increase(rejoins_total[5m]))", "rejoins"]]),
+    graph("Page response time", "How long the public pages take to answer the probe.", 12, 25, [["probe_duration_seconds", "{{instance}}"]], "s"),
+    panel("Running build", "The commit now serving.", { x: 0, y: 32, w: 24, h: 3 }, "stat", [["murlan_build_info", "{{commit}}"]], {}, { textMode: "name", graphMode: "none" }),
   ],
 };
-dashboard.panels.at(-1).options = { textMode: "name" };
 
 const restart = "unless-stopped";
 // Long syntax: Coolify's Links menu turns "ip:port:port" into a broken address.
@@ -218,12 +230,21 @@ const compose = {
       image: "grafana/grafana:13.4.1",
       restart,
       healthcheck: healthy("http://localhost:3000/api/health"),
-      ports: [port(3002, 3000)],
-      mem_limit: "600m",
+      ports: [port(3000, 3000)],
+      mem_limit: "400m",
       environment: [
         "GF_SECURITY_ADMIN_PASSWORD=${SERVICE_PASSWORD_GRAFANA}",
         "GF_USERS_ALLOW_SIGN_UP=false",
         "GF_ANALYTICS_REPORTING_ENABLED=false",
+        "GF_ANALYTICS_CHECK_FOR_UPDATES=false",
+        "GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES=false",
+        "GF_NEWS_NEWS_FEED_ENABLED=false",
+        // Alertmanager does the alerting and the bundled app plugins are unused: both cost memory.
+        "GF_UNIFIED_ALERTING_ENABLED=false",
+        "GF_PLUGINS_PREINSTALL_DISABLED=true",
+        // Each data source is its own process: only Prometheus is used here.
+        "GF_PLUGINS_DISABLE_PLUGINS=loki,tempo,jaeger,zipkin,cloudwatch,elasticsearch,influxdb,opentsdb,graphite,parca,mysql,mssql,stackdriver,grafana-postgresql-datasource,grafana-azure-monitor-datasource,grafana-pyroscope-datasource,grafana-testdata-datasource,grafana-advisor-app,grafana-assistantonboarding-app,grafana-exploretraces-app,grafana-lokiexplore-app,grafana-metricsdrilldown-app,grafana-pyroscope-app",
+        "GOMEMLIMIT=200MiB",
         "GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana-dashboards/murlan.json",
       ],
       volumes: [
@@ -253,16 +274,17 @@ async function api(method, route, body) {
 
 // JSON is YAML, so the compose file needs no YAML writer.
 const raw = Buffer.from(json(compose)).toString("base64");
+const description = "Alerts by e-mail, graphs and quick links. Tailnet only. Built by infra/monitoring/coolify-monitoring.mjs.";
 const existing = (await api("GET", "/services")).find((s) => s.name === "monitoring");
 let uuid = existing?.uuid;
 if (uuid) {
-  await api("PATCH", `/services/${uuid}`, { docker_compose_raw: raw });
+  await api("PATCH", `/services/${uuid}`, { description, docker_compose_raw: raw });
 } else {
   const [server] = await api("GET", "/servers");
   const project = (await api("GET", "/projects")).find((p) => p.name === "murlan");
   ({ uuid } = await api("POST", "/services", {
     name: "monitoring",
-    description: "Alerts by e-mail, graphs and quick links. Tailnet only.",
+    description,
     server_uuid: server.uuid,
     project_uuid: project.uuid,
     environment_name: "production",
@@ -270,4 +292,4 @@ if (uuid) {
   }));
 }
 await api("POST", `/services/${uuid}/restart`);
-console.log(`monitoring ${uuid} restarting. Grafana ${at(3002)} · Prometheus ${at(9090)} · Alertmanager ${at(9093)}`);
+console.log(`monitoring ${uuid} restarting. Grafana ${at(3000)} · Prometheus ${at(9090)} · Alertmanager ${at(9093)}`);
