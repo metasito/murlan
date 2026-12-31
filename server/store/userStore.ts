@@ -308,6 +308,11 @@ export const userStore = {
     return recordLastSeen(userId, at, since);
   },
 
+  async setFigure(userId: string, figure: number): Promise<User> {
+    const [user] = await db().update(users).set({ figure }).where(eq(users.id, userId)).returning();
+    return user!;
+  },
+
   async setFriendsMayWatch(userId: string, allowed: boolean): Promise<User> {
     const [user] = await db().update(users).set({ friendsMayWatch: allowed }).where(eq(users.id, userId)).returning();
     return user!;

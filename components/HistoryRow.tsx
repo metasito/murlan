@@ -9,6 +9,7 @@ import { figuresAt } from "@/components/parts/figureModel";
 import { STRIP, Strip } from "@/components/parts/Strip";
 import { Placing } from "@/components/PlaceMedal";
 import { PlayersMenu } from "@/components/PlayerMenu";
+import { useChosenFigures } from "@/lib/chosenFigures";
 import { a11yHidden } from "@/lib/a11y";
 import { useFontScale } from "@/lib/device/orientation";
 import { useTranslation } from "@/lib/i18n";
@@ -34,7 +35,7 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
   const players = tn("history.players", playerCount);
   const seats = participants.map(({ name, bot }) => ({ name: name ?? t(bot ? "history.botSeat" : "history.unknownSeat"), type: bot ? ("bot" as const) : ("human" as const) }));
   const names = seats.map(({ name }) => name).join(", ");
-  const looks = figuresAt(seats);
+  const looks = figuresAt(seats, useChosenFigures());
   const [w, setW] = useState(0);
   const text = useFontScale();
   const wide = usePage().across >= FIGURES_FROM;
@@ -46,7 +47,7 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
     .filter(Boolean)
     .join(", ");
   const when = relativeTimeLine(finishedAt, t, tn);
-  const people = participants.flatMap(({ name, userId }) => (name && userId ?[{ id: userId, username: name }] : []));
+  const people = participants.flatMap(({ name, userId }) => (name && userId ? [{ id: userId, username: name }] : []));
   const strip = (
     <Strip
       style={styles.strip}

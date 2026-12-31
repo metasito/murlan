@@ -59,7 +59,7 @@ export async function roomStatePayload(
     autoStart: boolean;
     joinedByCode: boolean;
   },
-  players: { seatIndex: number; userId: string; user: { username: string } }[],
+  players: { seatIndex: number; userId: string; user: { username: string; figure?: number | null } }[],
   game?: OnlineGameState
 ): Promise<WireRoomState> {
   const waiting = room.status === "waiting";
@@ -88,6 +88,7 @@ export async function roomStatePayload(
       seatIndex: p.seatIndex,
       userId: p.userId,
       username: p.user.username,
+      figure: p.user.figure,
       ...(here && !here.atTable.has(p.userId) && { away: true as const }),
     })),
     // Remaining, never a wall-clock deadline: the client's clock is not the

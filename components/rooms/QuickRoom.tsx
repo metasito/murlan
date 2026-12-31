@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { homeLayout } from "@/components/homeCardField";
 import { HOME_MODES } from "@/components/homeModes";
 import type { Flight } from "@/components/parts/camera";
-import { figureOf, TEAM_SLOTS } from "@/components/parts/figureModel";
+import { TEAM_SLOTS } from "@/components/parts/figureModel";
 import { useTextRoom } from "@/components/textRoom";
 import { tallRoom } from "@/components/textRoomModel";
 import { Arriving } from "@/components/rooms/Arriving";
@@ -67,7 +67,7 @@ export function QuickRoom({
   const teams = gameMode === "teams";
   const places = Array.from({ length: maxPlayers }, (_, seat): PlaceView => {
     const team = teamForSeat(seat, maxPlayers, gameMode) ?? undefined;
-    return seat === 0 ? { id: "me", player: { name: me, look: figureOf(me) }, words: me, team } : { id: String(seat), team, a11yLabel: t("room.waitingSeat") };
+    return seat === 0 ? { id: "me", player: { name: me }, words: me, team } : { id: String(seat), team, a11yLabel: t("room.waitingSeat") };
   });
   const appears = reduceMotion ? undefined : FadeIn.duration(Motion.duration.shift);
   const goes = reduceMotion ? undefined : FadeOut.duration(Motion.duration.tap);

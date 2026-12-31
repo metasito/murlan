@@ -10,6 +10,7 @@ import { FRAME_PERSPECTIVE } from "@/components/parts/frameModel";
 import { UNDER_FRAME } from "@/components/parts/underFrame";
 import { bearingAt, feelingFor, type Feeling } from "@/components/parts/feelingModel";
 import { figureOf, type Figure, type Hat } from "@/components/parts/figureModel";
+import { useChosenFigures } from "@/lib/chosenFigures";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useFontScale } from "@/lib/device/orientation";
@@ -136,7 +137,8 @@ export function Portrait({
   stand?: (medal: Figure["medal"]) => ReactNode;
 }) {
   const reduceMotion = usePrefersReducedMotion();
-  const figure = look ?? figureOf(name);
+  const chosen = useChosenFigures();
+  const figure = look ?? figureOf(name, chosen);
   const [shown, setShown] = useState({ name, difficulty, figure });
   const turn = useOwnedValue(0);
   const blink = useOwnedValue(0);

@@ -12,6 +12,7 @@ export function friendRow(friend: FriendUser): FriendInfo {
   return {
     id: friend.id,
     username: friend.username,
+    figure: friend.figure,
     lastSeen: friend.lastSeen ? friend.lastSeen.toISOString() : null,
   };
 }
@@ -22,12 +23,13 @@ export function friendRow(friend: FriendUser): FriendInfo {
  */
 export function friendRequestRow(
   request: Pick<Friend, "id" | "createdAt">,
-  other: Pick<User, "id" | "username">
+  other: Pick<User, "id" | "username" | "figure">
 ): FriendRequestInfo {
   return {
     id: request.id,
     userId: other.id,
     username: other.username,
+    figure: other.figure,
     createdAt: request.createdAt.toISOString(),
   };
 }

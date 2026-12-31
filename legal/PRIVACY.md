@@ -18,7 +18,7 @@ The developer of Murlan Royale is the controller of the personal data described 
 **Your account.** Creating an account requires a username, a password, and an email address. The
 password is stored only as a salted hash — we never hold the password itself. Alongside those we
 store whether your email has been confirmed, the date you registered, when you were last seen
-online, whether the tutorial has been offered to you, whether your friends may watch your matches, whether the account is an administrator of
+online, the figure you chose to be drawn as if you chose one, whether the tutorial has been offered to you, whether your friends may watch your matches, whether the account is an administrator of
 the service, the date it was suspended if it is, and a six-character friend code generated at
 signup that no feature uses yet.
 

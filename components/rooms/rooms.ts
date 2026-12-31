@@ -1,6 +1,7 @@
 /** What home needs to fly into a room. On web it comes with the inner screens, after the first load: until then a room simply opens. */
 import { PixelRatio } from "react-native";
 import type { HomeMode } from "@/components/homeMenuModel";
+import type { Chosen } from "@/components/parts/figureModel";
 import { portraitPictures } from "@/components/parts/Portrait";
 import { CLOTH_OF_MODE } from "@/components/table/cloth";
 import { TABLE_COPIES, tablePictures } from "@/components/table/tableArt";
@@ -21,8 +22,8 @@ export { HandOffCard } from "./HandOffCard";
 export { FlyingRoom } from "./FlyingRoom";
 
 /** Whether the thing on home's front card is among what the camera takes in and brings back: bots without the jester leave home's own where it is. With no `draft` the room opens on its first table, `me` at it. */
-export const bringsObject = (mode: HomeMode, draft: RoomDraft | undefined, me: string, t: TFn): boolean =>
-  mode === "online" || mode === "friends" || (mode === "offline" && hasJester(draft && "table" in draft ? draft.table : firstTable(mode, me, t)));
+export const bringsObject = (mode: HomeMode, draft: RoomDraft | undefined, me: string, t: TFn, chosen: Chosen): boolean =>
+  mode === "online" || mode === "friends" || (mode === "offline" && hasJester(draft && "table" in draft ? draft.table : firstTable(mode, me, t), chosen));
 
 const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 

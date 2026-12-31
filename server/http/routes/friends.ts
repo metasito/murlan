@@ -105,7 +105,7 @@ export function mountFriends(app: Express): void {
       res.status(404).json({ ...payload("USER_NOT_FOUND") });
       return;
     }
-    res.json({ id: found.id, username: found.username });
+    res.json({ id: found.id, username: found.username, figure: found.figure });
   });
 
   onSignedIn(app, "GET /api/friends/sent", readLimiter, async (_req, res, userId) => {

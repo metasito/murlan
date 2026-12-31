@@ -12,6 +12,7 @@ import { nameFit } from "@/components/nameFit";
 import { RoomBackdrop } from "@/components/RoomBackdrop";
 import { pastPhone } from "@/components/seatLayout";
 import { useTableNotice } from "@/context/NotificationContext";
+import { useChosenFigures } from "@/lib/chosenFigures";
 import { A11yStatus, a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOrientedWindow } from "@/lib/device/orientation";
@@ -46,7 +47,7 @@ export function MatchStopped({ seats, gone, sentence, onHome }: { seats: readonl
   const w = Math.min(PAGE.frame * k, (room - PAGE.apart * (seats.length - 1)) / seats.length, tall / FRAME_TALL);
   const said = cloth.w - 2 * PAGE.words;
   const size = Math.min(...lines.map((line) => nameFit(line, said, tableFontSize(PAGE.text, u))));
-  const looks = figuresAt(seats);
+  const looks = figuresAt(seats, useChosenFigures());
   // Never a `Keyframe`: on the web it leaves what it moved pinned to where it stood, out of a page that changes its size.
   const arrives = (delay: number) => FadeInDown.duration(Motion.duration.shift).delay(delay);
   return (

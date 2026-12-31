@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { SESSION_REPLACED, useInvites, useSocketConnection } from "@/context/SocketContext";
+import { learnFigures } from "@/lib/chosenFigures";
 import { reconnectSocket } from "@/lib/socket";
 import { useNotification, type NotificationData } from "@/context/NotificationContext";
 import { awaySummaryNotice } from "@/context/awaySummary";
@@ -654,6 +655,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     const onRoomState = (raw: unknown) => {
       const parsed = roomStateSchema.safeParse(raw);
       if (!parsed.success) return unreadable("room:state", parsed.error);
+      learnFigures(parsed.data);
       const read = parsed.data as unknown as RoomState;
       if (isLeft(read.roomId)) return;
       takeUp(read.roomId);

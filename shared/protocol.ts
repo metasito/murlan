@@ -13,7 +13,7 @@ import type { FriendRequestAccepted, FriendRequestIncoming } from "./http.ts";
 import type * as Inbound from "./socketSchemas.ts";
 import type { TranslationParams } from "./i18n.ts";
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 export const MIN_PROTOCOL_VERSION = 1;
 
 /** The handshake's refusal for a bundle older than MIN_PROTOCOL_VERSION. */
@@ -81,7 +81,7 @@ export interface WireRoomState {
   /** The accounts the match counts for on the ladder, or would, dealt to the people here now; absent once finished. */
   rankedFor?: string[];
   /** `away`: the connection is lost and a waiting room is holding the seat for its player's return. */
-  players: { seatIndex: number; userId: string; username: string; away?: true }[];
+  players: { seatIndex: number; userId: string; username: string; /** Absent where the room is told from the running game alone. */ figure?: number | null; away?: true }[];
   /** Remaining, never a deadline: the client's clock is not the server's. */
   seatHolds: { seatIndex: number; username: string; expiresInMs: number }[];
 }

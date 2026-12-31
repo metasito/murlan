@@ -13,6 +13,7 @@ import { AppState } from "react-native";
 import NetInfo from "@react-native-community/netinfo";
 import { router } from "expo-router";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { learnFigures } from "@/lib/chosenFigures";
 import { placeNow } from "@/lib/authRedirect";
 import { api, hasServer } from "@/lib/query-client";
 import { markStale, queryKey, readBefore, stale, useApi, type Answer, type ApiKey, type ListRead, type Row } from "@/lib/queries";
@@ -537,6 +538,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
     };
 
     const onRequestIncoming = ({ from, request }: FriendRequestIncoming) => {
+      learnFigures(request);
       seatRow(qc, queryKey("friends/requests"), request);
       markStale(qc, [queryKey("friends/requests")]);
       showNotification({
@@ -549,6 +551,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
     };
 
     const onRequestAccepted = ({ by, friend }: FriendRequestAccepted) => {
+      learnFigures(friend);
       seatRow(qc, queryKey("friends"), friend);
       markStale(qc, stale.friendAccepted);
       askWhoIsOnline(socket);

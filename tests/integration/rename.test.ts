@@ -46,6 +46,31 @@ describe("renaming an account", { skip: hasDatabase() ? false : skipMessage() },
     assert.equal(await nameOf(cookie), "ren_after");
   });
 
+  test("the figure chosen goes with the name to everyone who is sent it, and only one there is can be chosen", async () => {
+    const host = await connectAs(server, "fig_host");
+    const friend = await connectAs(server, "fig_friend");
+    try {
+      const choose = (figure: unknown) =>
+        fetch(`${server.url}/api/users/me/figure`, { method: "POST", headers: { "content-type": "application/json", cookie: host.cookie }, body: JSON.stringify({ figure }) });
+      const read = async (path: string, cookie: string) => (await (await fetch(`${server.url}/api/${path}`, { headers: { cookie } })).json()) as { username: string; figure: number | null }[];
+      assert.equal((await read("auth/me", host.cookie) as unknown as { figure: null }).figure, null);
+      for (const bad of [-1, 30, 1.5, "3", null]) assert.equal((await choose(bad)).status, 400, String(bad));
+      const res = await choose(12);
+      assert.equal(res.status, 200);
+      assert.equal(((await res.json()) as { figure: number }).figure, 12);
+
+      await befriend(server, host, friend);
+      assert.deepEqual((await read("friends", friend.cookie)).map((row) => row.figure), [12]);
+      assert.deepEqual((await read("ratings/leaderboard/friends", friend.cookie)).map(({ username, figure }) => [username, figure]).sort(), [["fig_friend", null], ["fig_host", 12]]);
+      const made = waitFor(host.socket, "room:state");
+      host.socket.emit("room:create", { gameMode: "free_for_all", maxPlayers: 2 });
+      assert.deepEqual((await made).players.map((p: { figure?: number | null }) => p.figure), [12]);
+    } finally {
+      host.socket.disconnect();
+      friend.socket.disconnect();
+    }
+  });
+
   test("a name taken by someone else fails with a reason, not a constraint error", async () => {
     await register(server, "ren_squatter");
     const { cookie } = await register(server, "ren_hopeful");
