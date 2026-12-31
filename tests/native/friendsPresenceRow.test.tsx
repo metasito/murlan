@@ -9,7 +9,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 
 import type { TestInstance } from 'test-renderer';
 import { setWindow } from './harness/env';
@@ -35,10 +35,10 @@ import FriendsScreen from '@/app/(online)/friends';
 import { FriendFigure, lineOf } from '@/components/FriendFigure';
 
 
-async function mount() {
+async function mount(watchCode?: string) {
   route('GET', '/api/friends', {
     body: [
-      { id: 'f1', username: 'Besi', lastSeen: null },
+      { id: 'f1', username: 'Besi', lastSeen: null, watchCode },
       { id: 'f2', username: 'Ana', lastSeen: '2026-08-20T10:00:00.000Z' },
     ],
   });
@@ -71,6 +71,13 @@ describe('the line under a name', () => {
 });
 
 describe('a friend row carries presence by text, not only by the avatar dot', () => {
+  it('offers a friend in a match to watch, in the place of an invite', async () => {
+    const view = await mount('ABC234');
+    expect(screen.queryByLabelText(/invite besi/i)).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Watch Besi's match"));
+    expect(view.socket().sentAs('room:spectate')).toEqual([expect.objectContaining({ code: 'ABC234' })]);
+  });
+
   it('shows and speaks the online friend’s status text', async () => {
     const r = await mount();
     expectPainted(/online/i);

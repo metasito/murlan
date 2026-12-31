@@ -6,6 +6,7 @@ import { readParam, validate, validateQuery } from "../validate.ts";
 import { friendStore } from "../../store/friendStore.ts";
 import { friendRequestRow, friendRow } from "../../store/friendRows.ts";
 import { getRecordAgainst } from "../../game/stats.ts";
+import { roomStore } from "../../store/roomStore.ts";
 import { userStore } from "../../store/userStore.ts";
 import { friendships, type BlockRefusal, type FriendRequestRefusal } from "../../socket/friendships.ts";
 import { notifiableAmong } from "../../socket/push.ts";
@@ -64,8 +65,8 @@ function sendFriendshipResult(res: Response, result: { ok: true } | { ok: false;
 export function mountFriends(app: Express): void {
   onSignedIn(app, "GET /api/friends", readLimiter, async (_req, res, userId) => {
     const friends = await friendStore.getFriends(userId);
-    const notifiable = await notifiableAmong(friends.map((f) => f.friend.id));
-    res.json(friends.map((f) => ({ ...friendRow(f.friend), notifiable: notifiable.has(f.friend.id) })));
+    const [notifiable, matches] = await Promise.all([notifiableAmong(friends.map((f) => f.friend.id)), roomStore.friendsMatches(userId)]);
+    res.json(friends.map((f) => ({ ...friendRow(f.friend), notifiable: notifiable.has(f.friend.id), watchCode: matches.get(f.friend.id) })));
   });
 
   onSignedIn(app, "GET /api/friends/:friendUserId/record", readLimiter, async (req, res, userId) => {

@@ -241,7 +241,7 @@ export function FriendsScreen() {
   }
 
   // Without a table there is nothing to ask a friend to: one is opened for them first.
-  const { room, createRoom } = useOnlineRoom();
+  const { room, createRoom, spectateRoom } = useOnlineRoom();
   const wanted = useRef<string | null>(null);
   const waiting = room?.status === "waiting" ? room.code : null;
   function invite(friendId: string) {
@@ -299,7 +299,9 @@ export function FriendsScreen() {
   useFocusEffect(
     useCallback(() => {
       refresh();
-    }, [refresh])
+      // Who is in a match to watch changes with no push to say so.
+      markStale(qc, [queryKey("friends")]);
+    }, [qc, refresh])
   );
   // Whoever was asked is not asked again for a table opened from somewhere else.
   const inFront = useInFront();
@@ -406,7 +408,7 @@ export function FriendsScreen() {
             mark={here && <PresenceDot testID="friend-online-mark" size={ONLINE_DOT} online />}
             open={recordOf(friend)}
           >
-            {here && <FrameKey label={t("room.inviteA11yLabel", { username: friend.username })} words={t("room.invite")} onPress={() => invite(friend.id)} />}
+            {here && !room && friend.watchCode ? <FrameKey label={t("friends.watchA11yLabel", { username: friend.username })} words={t("onlineLobby.watch")} onPress={() => spectateRoom(friend.watchCode!)} /> : here && <FrameKey label={t("room.inviteA11yLabel", { username: friend.username })} words={t("room.invite")} onPress={() => invite(friend.id)} />}
           </FriendFigure>
         );
       })}

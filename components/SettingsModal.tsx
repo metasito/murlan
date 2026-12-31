@@ -16,6 +16,8 @@ import { Track } from "@/components/parts/Track";
 import { PressBeside } from "@/components/PressBeside";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { SettingsControls } from "@/components/SettingsControls";
+import { SwitchVisual } from "@/components/SwitchVisual";
+import { serverErrorMessage } from "@/lib/apiError";
 import { AccountKeys, HelpKeys, VERSION_H, type SettingsAction } from "@/components/SettingsKeys";
 import { useTextRoom } from "@/components/textRoom";
 import { useOpenLegalPage } from "@/components/useOpenLegalPage";
@@ -40,7 +42,7 @@ const CONSOLE = { h: 236, least: 0.9, roomy: 400, most: 1.35 };
 let draft = { by: "", text: "" };
 
 export function SettingsModal() {
-  const { logout, forgetSession, user } = useAuth();
+  const { logout, forgetSession, user, letFriendsWatch } = useAuth();
   const [exporting, setExporting] = useState(false);
   const { showNotification, notifyError } = useNotification();
   const openLegalPage = useOpenLegalPage();
@@ -105,6 +107,19 @@ export function SettingsModal() {
     openPage("/auth");
   }, [user, showNotification, openPage, t]);
 
+  // Shown as pressed while the server is asked, and as it stood where that fails.
+  const [asking, setAsking] = useState<boolean | null>(null);
+  const mayWatch = asking ?? user?.friendsMayWatch !== false;
+  async function letWatch(allowed: boolean) {
+    setAsking(allowed);
+    try {
+      await letFriendsWatch(allowed);
+    } catch (e: unknown) {
+      notifyError(serverErrorMessage(e, t("common.error")));
+    }
+    setAsking(null);
+  }
+
   async function handleExport() {
     setExporting(true);
     try {
@@ -154,7 +169,8 @@ export function SettingsModal() {
           ...(user.hasPassword === false ? [] : [{ icon: <Ionicons name="lock-closed-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("profile.changePasswordAction"), onPress: () => setAsked("password") }]),
           { icon: <Ionicons name="download-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: exporting ? t("settings.exporting") : t("settings.exportDataShort"), label: t("settings.exportData"), hint: t("settings.exportDataA11yHint"), busy: exporting, onPress: handleExport },
         ],
-        [{ icon: <Ionicons name="log-out-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("settings.logout"), label: t("settings.logoutA11yLabel"), busy: loggingOut, onPress: confirmLogout }],
+        [{ icon: <SwitchVisual on={mayWatch} scale={0.8} />, word: t("settings.friendsMayWatch"), hint: t("settings.friendsMayWatchA11yHint"), on: mayWatch, onPress: () => void letWatch(!mayWatch) },
+          { icon: <Ionicons name="log-out-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("settings.logout"), label: t("settings.logoutA11yLabel"), busy: loggingOut, onPress: confirmLogout }],
       ]
     : [];
   const final: SettingsAction = { icon: <Ionicons name="trash-outline" size={IconSize.m} color={Colors.dangerDim} {...a11yHidden()} />, word: deleting ? t("settings.deleting") : t("settings.deleteAccount"), label: t("settings.deleteAccount"), hint: t("settings.deleteAccountA11yHint"), busy: deleting, onPress: confirmDelete };

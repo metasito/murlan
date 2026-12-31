@@ -1,5 +1,5 @@
 import type { Express } from "express";
-import { AccountExportDownloadQuery, PushTokenSchema, RenameSchema, WebPushSubscriptionSchema } from "../../../shared/httpSchemas.ts";
+import { AccountExportDownloadQuery, FriendsMayWatchSchema, PushTokenSchema, RenameSchema, WebPushSubscriptionSchema } from "../../../shared/httpSchemas.ts";
 import { accountExportName } from "../../../shared/accountExportName.ts";
 import { DEFAULT_LOCALE } from "../../../shared/i18n.ts";
 import { routeLimiter } from "../rateLimit.ts";
@@ -141,6 +141,10 @@ export function mountAccount(app: Express): void {
     // The endpoint is also a second device's catch-up write, which is no second start.
     if (await userStore.markTutorialSeen(userId)) trackStep("tutorial.started", userId);
     res.json({ ok: true });
+  });
+
+  onSignedIn(app, "POST /api/users/me/friends-may-watch", readLimiter, validate(FriendsMayWatchSchema), async (req, res, userId) => {
+    res.json(sessionUser(await userStore.setFriendsMayWatch(userId, req.body.allowed)));
   });
 
   onSignedIn(app, "GET /api/users/me/export", accountExportLimiter, async (_req, res, userId) => {

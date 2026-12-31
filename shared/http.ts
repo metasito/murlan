@@ -52,6 +52,8 @@ export interface FriendInfo {
   lastSeen: string | null;
   /** Whether any of their devices or browsers can be pushed to; only `GET friends` answers it, and only as a yes or no. */
   notifiable?: boolean;
+  /** The room code of the match they are in, where the reader may watch it; only `GET friends` answers it. */
+  watchCode?: string;
 }
 
 /** The recent free-for-all rounds two friends played at one table: `won` is where the reader placed better. */
@@ -123,6 +125,7 @@ export interface SessionUserDto {
   id: string;
   username: string;
   tutorialSeenAt: string | null;
+  friendsMayWatch: boolean;
   email: string | null;
   emailVerified: boolean;
   /** False for an account that has only ever signed in with Apple. */
@@ -225,6 +228,7 @@ export const HTTP = {
   "POST /api/auth/socket-ticket": ep<SocketTicketDto>()(),
   "PATCH /api/users/me": ep<SessionUserDto>()({ body: S.RenameSchema }),
   "POST /api/users/me/tutorial-seen": ep<Ok>()(),
+  "POST /api/users/me/friends-may-watch": ep<SessionUserDto>()({ body: S.FriendsMayWatchSchema }),
   "DELETE /api/users/me": ep<ErrorBody>()(),
   "GET /api/users/me/export": ep<AccountExportDto>()(),
   "POST /api/users/me/export/link": ep<AccountExportLinkDto>()(),

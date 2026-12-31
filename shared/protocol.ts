@@ -52,6 +52,8 @@ export type ViewerGameState = Omit<ViewedGameState, "players"> & {
   viewerSeatIndex: number | null;
   turnDeadlineMs?: number;
   turnRemainingMs: number;
+  /** How many are watching; absent for nobody. */
+  watchers?: number;
   /** Opaque to the client: a move intent echoes it as `turn`, and the server refuses one that names any other. */
   turn: string;
 };
@@ -259,6 +261,7 @@ export const gameStateSchema = z.looseObject({
   exchangePhase: z.optional(z.looseObject({ cardFromLoser: z.optional(card), cardToLoser: z.optional(card) })),
   turn: z.string(),
   turnRemainingMs: z.number(),
+  watchers: z.optional(z.number()),
 });
 
 /** One seat's line on the end-of-round scoreboard, in every identity it is indexed by. */

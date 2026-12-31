@@ -34,6 +34,7 @@ const SIGNED_IN = [
   "POST /api/auth/socket-ticket",
   "PATCH /api/users/me",
   "POST /api/users/me/tutorial-seen",
+  "POST /api/users/me/friends-may-watch",
   "DELETE /api/users/me",
   "GET /api/users/me/export",
   "POST /api/users/me/export/link",
