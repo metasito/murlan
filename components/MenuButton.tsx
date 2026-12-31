@@ -121,7 +121,7 @@ export function MenuButton({
           <KeyFace tone={tone} k={k} sunk={sunk} style={styles.fill} />
         )}
       </View>
-      <Animated.View {...a11yHidden()} style={[{ paddingBottom: side }, !shaded && { paddingTop: LIP * k, paddingHorizontal: side }, sunk]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>{face}</Animated.View>
+      <Animated.View {...a11yHidden()} style={[{ paddingBottom: side }, !shaded && [styles.lipped, { borderTopWidth: LIP * k, paddingHorizontal: side }], sunk]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>{face}</Animated.View>
     </Pressable>
   );
   if (!reasonText) return button;
@@ -136,6 +136,8 @@ export function MenuButton({
 const styles = StyleSheet.create({
   shell: { minHeight: TOUCH_TARGET_MIN, justifyContent: 'center' },
   fill: { flex: 1 },
+  /** The room of the face's own edge, as an edge: a browser draws one in whole pixels, and leaves a padding as it is. */
+  lipped: { borderTopColor: 'transparent' },
   fullWidth: { width: '100%' },
   face: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   // Two lines and a shrink, because the longest label is not English's: sq's
