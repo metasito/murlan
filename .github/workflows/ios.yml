@@ -37,7 +37,10 @@ jobs:
   gate:
     name: Dispatched on a ticket's own branch
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,6 +50,15 @@ jobs:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref_name }}
         run: bash tools/ci/device-gate.sh
+
+      # A schedule can fire minutes after a native change landed, its build still being made.
+      - name: Main's native build of this commit is made
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAKING: repos/${{ github.repository }}/actions/workflows/ios-app-cache.yml/runs?head_sha=${{ github.sha }}
+        run: |
+          until [ "$(gh api "$MAKING" --jq '[.workflow_runs[] | select(.status != "completed")] | length')" = 0 ]; do sleep 30; done
 
   app:
     name: Restore the app and bundle its JS
