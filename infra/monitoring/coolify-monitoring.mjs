@@ -38,11 +38,6 @@ const file = (name, target, content) => {
 };
 const json = (value) => JSON.stringify(value, null, 2);
 
-// The app never reads its own adapter heartbeats, so with one server this rule fires for good.
-// Load it again when a second server runs.
-const oneServerRules = readFileSync(path.join(root, "deploy/alerts.yml"), "utf8")
-  .replace(/^ {6}- alert: MurlanStreamReaderStuck\r?\n(?:(?! {6}- alert:| {2}- name:| {6}#).*\n|\r?\n)*/m, "");
-
 const prometheus = {
   global: { scrape_interval: "30s", evaluation_interval: "30s" },
   rule_files: ["/etc/prometheus/alerts.yml", "/etc/prometheus/probes.yml"],
@@ -115,7 +110,7 @@ const alertmanager = {
     group_by: ["alertname"],
     repeat_interval: "24h",
     routes: [
-      // True until backups leave the server. 120h is the longest Alertmanager remembers a sent mail.
+      // True until backups are installed. 120h is the longest Alertmanager remembers a sent mail.
       { matchers: ['alertname="MurlanBackupAgeUnknown"'], receiver: "email", repeat_interval: "120h" },
       { matchers: ['severity="page"'], receiver: "email", repeat_interval: "3h" },
     ],
@@ -174,7 +169,7 @@ const compose = {
       ],
       configs: [
         file("prometheus.yml", "/etc/prometheus/prometheus.yml", json(prometheus)),
-        file("alerts.yml", "/etc/prometheus/alerts.yml", oneServerRules),
+        file("alerts.yml", "/etc/prometheus/alerts.yml", readFileSync(path.join(root, "deploy/alerts.yml"), "utf8")),
         file("probes.yml", "/etc/prometheus/probes.yml", json(probeRules)),
       ],
     },
@@ -205,7 +200,8 @@ const compose = {
       image: "prom/node-exporter:v1.13.1",
       restart,
       healthcheck: healthy("http://localhost:9100/"),
-      command: ["--path.rootfs=/host"],
+      // The textfile directory holds the backup job's stamp (infra/backup/run.sh).
+      command: ["--path.rootfs=/host", "--collector.textfile.directory=/host/var/lib/murlan/metrics"],
       pid: "host",
       volumes: ["/:/host:ro,rslave"],
       mem_limit: "64m",

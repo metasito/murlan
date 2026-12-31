@@ -50,7 +50,7 @@ tests:
         alertname: MurlanBackupAgeUnknown
         exp_alerts:
           - exp_labels: { severity: ticket, slo: rpo }
-            exp_annotations: { summary: "Nothing reports when the last backup ran, so a broken backup would go unnoticed. Known gap: issue 2494.", runbook: "docs/operations/BACKEND-HARNESS.md#backups" }
+            exp_annotations: { summary: "No backup has ever succeeded on this server. Install them: OPERATIONS.md, First-time setup, step 12.", runbook: "docs/operations/BACKEND-HARNESS.md#backups" }
 
   # A target that answers scrapes with up=0 pages; the missing rules stay
   # quiet for the metrics that are present.
@@ -87,13 +87,13 @@ tests:
         alertname: MurlanStreamLag
         exp_alerts: []
 
-  # Adapter read age grows past the heartbeat cadence: stuck reader.
+  # A read loop's age grows past its blocking read: stuck reader.
   - interval: 1m
     input_series:
       - series: 'redis_stream_read_age_seconds{stream="adapter", instance="a"}'
         values: '0 10 20 40 50 60 70'
       - series: 'redis_stream_read_age_seconds{stream="inbox", instance="a"}'
-        values: '900x7'
+        values: '2x7'
     alert_rule_test:
       - eval_time: 2m
         alertname: MurlanStreamReaderStuck
@@ -102,7 +102,7 @@ tests:
         alertname: MurlanStreamReaderStuck
         exp_alerts:
           - exp_labels: { severity: ticket }
-            exp_annotations: { summary: "This server stopped hearing the other game servers. Restart the app. (Means nothing with a single server.)", runbook: "docs/operations/BACKEND-HARNESS.md#slos" }
+            exp_annotations: { summary: "A game server stopped reading its messages from Valkey. Check murlan-valkey, then restart the app.", runbook: "docs/operations/BACKEND-HARNESS.md#slos" }
 
   # New evictions fire; a flat historical total does not page forever.
   - interval: 1m

@@ -2,7 +2,7 @@ import { createAdapter } from "@socket.io/redis-streams-adapter";
 import { MessageType, type ClusterMessage } from "socket.io-adapter";
 import { now } from "../http/clock.ts";
 import { BLOCK_MS, instanceId, openRedis, redisKey, streamMaxLen, type RedisClient } from "../store/redis.ts";
-import { clusterMessages, noteStreamRead } from "../shared/metrics.ts";
+import { clusterMessages, noteStreamAnswered, noteStreamRead } from "../shared/metrics.ts";
 import { leavePresence, livePeers, type PresenceStore } from "../store/presence.ts";
 import type { InstanceBroadcasts } from "../game/instanceMessages.ts";
 
@@ -118,7 +118,13 @@ function adapterLinks(): AdapterLinks {
     duplicate: () => {
       const copy = openRedis("adapter", { connect: false });
       copies.push(copy);
-      const { connect, subscribe, xRead } = { connect: copy.connect.bind(copy), subscribe: copy.subscribe.bind(copy), xRead: copy.xRead.bind(copy) };
+      const { connect, subscribe } = { connect: copy.connect.bind(copy), subscribe: copy.subscribe.bind(copy) };
+      const readRaw = copy.xRead.bind(copy);
+      const xRead = (...args: Parameters<typeof readRaw>) =>
+        readRaw(...args).then((reply) => {
+          noteStreamAnswered("adapter");
+          return reply;
+        });
       // `$` moves to the tail on every empty read, so each `$` is pinned to the tail the first read found.
       let tail: Promise<string> | undefined;
       return Object.assign(copy, {

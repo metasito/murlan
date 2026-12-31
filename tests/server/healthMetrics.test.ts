@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { register } from "@prometheus-io/client";
-import { noteStreamRead } from "../../server/shared/metrics.ts";
+import { noteStreamAnswered, noteStreamRead } from "../../server/shared/metrics.ts";
 import { installClock, now, realClock } from "../../server/http/clock.ts";
 import { lagGate } from "../../server/http/health.ts";
 
@@ -20,10 +20,13 @@ test("a stream's lag is the last entry's wait while reads go on, and 0 once they
   try {
     noteStreamRead("inbox", `${at - 2_000}-0`);
     assert.equal(await sample("redis_stream_lag_seconds", "inbox"), 2);
+    noteStreamAnswered("inbox");
     assert.equal(await sample("redis_stream_read_age_seconds", "inbox"), 0);
     at += 60_000;
     assert.equal(await sample("redis_stream_lag_seconds", "inbox"), 0, "a lag read a minute ago is still reported");
     assert.equal(await sample("redis_stream_read_age_seconds", "inbox"), 60);
+    noteStreamAnswered("inbox");
+    assert.equal(await sample("redis_stream_read_age_seconds", "inbox"), 0, "a quiet stream reads as a stuck reader");
   } finally {
     restore();
   }

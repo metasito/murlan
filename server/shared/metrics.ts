@@ -73,12 +73,12 @@ const STREAMS: readonly Stream[] = ["adapter", "inbox"];
 /** Past this with nothing read, the last lag describes nothing current and is reported as 0. */
 const STREAM_LAG_STALE_MS = 30_000;
 const lastRead = new Map<Stream, { lagMs: number; at: number }>();
+const lastAnswer = new Map<Stream, number>();
 const streamsSince = now();
 
 // Both streams are always reported, read or not: a series that only appears
 // after the first read makes absent() useless (it would fire on every boot
-// and stay silent about a reader that never started), and the adapter
-// stream's read age is the stuck-reader signal deploy/alerts.yml pages on.
+// and stay silent about a reader that never started).
 new Gauge({
   name: "redis_stream_lag_seconds",
   help: "How long the last entry read from a stream had waited in it; 0 before the first read and once nothing has been read for 30 s",
@@ -94,16 +94,20 @@ new Gauge({
 
 new Gauge({
   name: "redis_stream_read_age_seconds",
-  help: "How long since an entry was last read from a stream (since boot before the first read): a stuck reader grows it, and so does a quiet stream",
+  help: "How long since a stream's read loop last got an answer, entries or none (since boot before the first): only a stuck reader grows it",
   labelNames: ["stream"],
   collect() {
     this.reset();
     for (const stream of STREAMS) {
-      const read = lastRead.get(stream);
-      this.set({ stream }, Math.max(0, now() - (read?.at ?? streamsSince)) / 1_000);
+      this.set({ stream }, Math.max(0, now() - (lastAnswer.get(stream) ?? streamsSince)) / 1_000);
     }
   },
 });
+
+/** A blocking read came back, with entries or empty at its timeout. */
+export function noteStreamAnswered(stream: Stream): void {
+  lastAnswer.set(stream, now());
+}
 
 /** `entryId` is the entry's Redis stream id, whose first part is when Redis appended it. */
 export function noteStreamRead(stream: Stream, entryId: string): void {

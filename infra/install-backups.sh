@@ -15,6 +15,7 @@ esac
 repo=$(cd "$(dirname "$0")/.." && pwd)
 env_file=/etc/murlan/backup.env
 install -d -m 700 /etc/murlan
+install -d -m 755 /var/lib/murlan/metrics
 if [ ! -f "$env_file" ]; then
   install -m 600 "$repo/infra/backup/backup.env.example" "$env_file"
   echo "Fill in $env_file, then run this again." >&2
@@ -39,7 +40,7 @@ cat > /usr/local/sbin/murlan-db <<'RUN'
 ledger_file=/etc/murlan/tombstones.jsonl
 [ -f "$ledger_file" ] && ledger="-v $ledger_file:/ledger/tombstones.jsonl:ro" || ledger=""
 # shellcheck disable=SC2086
-exec docker run --rm --network coolify --env-file /etc/murlan/backup.env $ledger murlan-backup "$@"
+exec docker run --rm --network coolify --env-file /etc/murlan/backup.env -v /var/lib/murlan/metrics:/metrics $ledger murlan-backup "$@"
 RUN
 chmod 755 /usr/local/sbin/murlan-db
 
