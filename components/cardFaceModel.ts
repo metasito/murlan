@@ -41,8 +41,9 @@ export function drawnShortEdge(scale: number): number {
 
 const TABLE_TEXT_MIN = 10;
 
-export function tableFontSize(base: number, scale: number): number {
-  return Math.max(base * scale, TABLE_TEXT_MIN);
+/** `least`: more than the table's own floor where the words are read as a list. */
+export function tableFontSize(base: number, scale: number, least = TABLE_TEXT_MIN): number {
+  return Math.max(base * scale, least);
 }
 
 // A card face (lying on the felt or standing in a hand) at scale 1.

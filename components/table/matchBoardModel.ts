@@ -20,7 +20,7 @@ export const BOARD = {
   sub: { text: 17, lead: 1.2 },
   /** What the match did to the viewer's rating: the change, and beside it what it came to. */
   rating: { change: 28, value: 22, between: 4, apart: 12, lead: 1.15 },
-  keys: { h: 54, between: 10, text: 18, padX: 16, mark: 6 },
+  keys: { h: 54, between: 10, text: 18, note: 13, padX: 16, mark: 6 },
   stops: 15,
 } as const;
 

@@ -6,7 +6,7 @@ import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
 import { register, waitForPendingCode } from "../helpers/client.ts";
-import { whileUserLocked } from "../helpers/userLock.ts";
+import { holdRowLock, whileUserLocked } from "../helpers/userLock.ts";
 import { db } from "../../server/store/db.ts";
 import { replaceEmailVerifyCode, redeemAuthCode } from "../../server/http/authTokens.ts";
 import { users, authTokens } from "../../shared/schema.ts";
@@ -188,12 +188,65 @@ describe("add-email migration nudge", { skip: hasDatabase() ? false : skipMessag
     assert.equal(ownerMeBody.emailVerified, true, "the first verifier keeps the address");
   });
 
-  test("an account that already has an email cannot overwrite it through this endpoint", async () => {
-    const { cookie } = await register(server, "nudge_already_set");
-    const res = await addEmail(cookie, "nudge_takeover@example.test");
+  const verify = (email: string, code: string, cookie = "") =>
+    fetch(`${server.url}/api/auth/verify-email`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ email, code }),
+    });
+
+  test("an address not verified yet is replaced, and the code sent to it verifies nothing any more", async () => {
+    const { user, cookie } = await register(server, "nudge_typo");
+    await waitForPendingCode(user.id);
+    const old = user.email!;
+    const oldCode = await replaceEmailVerifyCode({ userId: user.id, email: old, ttlMs: 60_000 });
+
+    const res = await addEmail(cookie, "nudge_right@example.test");
+    const text = await res.text();
+    assert.equal(res.status, 200, text);
+    assert.equal(JSON.parse(text).email, "nudge_right@example.test");
+
+    const live = await db()
+      .select()
+      .from(authTokens)
+      .where(and(eq(authTokens.userId, user.id), eq(authTokens.purpose, "email_verify")));
+    assert.equal(live.length, 1, "the new address has the one code there is");
+
+    for (const [email, from] of [[old, ""], [old, cookie], ["nudge_right@example.test", cookie]] as const) {
+      assert.equal((await verify(email, oldCode, from)).status, 400);
+    }
+    const body = await (await me(cookie)).json();
+    assert.equal(body.email, "nudge_right@example.test");
+    assert.equal(body.emailVerified, false);
+
+    const code = await replaceEmailVerifyCode({ userId: user.id, email: "nudge_right@example.test", ttlMs: 60_000 });
+    assert.equal((await verify("nudge_right@example.test", code)).status, 200);
+  });
+
+  test("a verified address is not changed, and its account is sent no code", async () => {
+    const { user, cookie } = await register(server, "nudge_verified");
+    await waitForPendingCode(user.id);
+    await db().delete(authTokens).where(eq(authTokens.userId, user.id));
+    await db().update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, user.id));
+
+    const res = await addEmail(cookie, "nudge_other@example.test");
     const text = await res.text();
     assert.equal(res.status, 409, text);
-    assert.equal(JSON.parse(text).code, "EMAIL_ALREADY_SET");
+    assert.equal(JSON.parse(text).code, "EMAIL_ALREADY_VERIFIED");
+    assert.equal((await (await me(cookie)).json()).email, user.email);
+    assert.equal((await db().select().from(authTokens).where(eq(authTokens.userId, user.id))).length, 0);
+  });
+
+  // The route's own look at the account is over before the lock is; what it writes is judged under it.
+  test("an address verified while its replacement waits is kept", async () => {
+    const { user, cookie } = await register(server, "nudge_verified_first");
+    await waitForPendingCode(user.id);
+    const verifying = await holdRowLock("UPDATE users SET email_verified_at = now() WHERE id = $1", [user.id]);
+    const asked = addEmail(cookie, "nudge_late@example.test");
+    await verifying.waitForBlocked(1).finally(verifying.release);
+    const res = await asked;
+    assert.equal(res.status, 409);
+    assert.equal((await (await me(cookie)).json()).email, user.email);
   });
 
   test("a signed-out request is rejected", async () => {

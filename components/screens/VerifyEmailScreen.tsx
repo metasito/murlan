@@ -1,7 +1,8 @@
 import React, { useRef, useState } from "react";
-import { StyleSheet, type TextInputInstance } from "react-native";
+import { StyleSheet, View, type TextInputInstance } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { leaveScreen } from "@/lib/goHome";
+import { destinationAfterAuth } from "@/lib/authRedirect";
+import { leaveFor } from "@/lib/goHome";
 import { AccountPage } from "@/components/AccountPage";
 import { CardTold, type Said } from "@/components/CardTold";
 import { MenuButton } from "@/components/MenuButton";
@@ -11,6 +12,7 @@ import { getLocale, useTranslation } from "@/lib/i18n";
 import { api } from "@/lib/query-client";
 import { a11yInvalid } from "@/lib/a11y";
 import { useFormErrors } from "@/lib/useFormErrors";
+import { Spacing } from "@/lib/theme";
 import { useGuardedSubmit, useReturnFocuses } from "@/lib/useGuardedSubmit";
 
 /**
@@ -18,13 +20,16 @@ import { useGuardedSubmit, useReturnFocuses } from "@/lib/useGuardedSubmit";
  * plus the email it was sent to is the credential (server/http/authTokens.ts) —
  * and a player who read the mail on another device may land here with no
  * session on this one at all. The email field is prefilled from the signed-in
- * user or the `email` route param (set by app/auth.tsx after signup) but
- * stays editable for that signed-out case.
+ * user or the `email` route param (from a sign-up that signed nobody in) and
+ * stays editable: signed out it says whose code this is, and signed in it is
+ * where a mistyped address is put right. `next` comes with a sign-up alone:
+ * what waits behind it, the code given or left for later.
  */
 export function VerifyEmailScreen() {
   const { t } = useTranslation();
-  const { user, refreshUser } = useAuth();
-  const params = useLocalSearchParams<{ email?: string }>();
+  const { user, refreshUser, addEmail } = useAuth();
+  const params = useLocalSearchParams<{ email?: string; next?: string }>();
+  const onward = () => leaveFor(destinationAfterAuth(params.next));
   const [email, setEmail] = useState(params.email || user?.email || "");
   const [code, setCode] = useState("");
 
@@ -68,15 +73,18 @@ export function VerifyEmailScreen() {
     }
   });
 
-  // Resends to the signed-in account's own address (server/http/routes/auth.ts), never
-  // to whatever is currently typed in the email field above, so the notice
-  // names the actual destination rather than implying the field controls it.
+  // To the address in the field, which becomes the account's own where it is another one.
   const { busy: resending, submit: resend } = useGuardedSubmit(async () => {
-    const destination = user?.email ?? "";
+    const destination = email.trim();
+    if (!destination) {
+      errors.at(["email"], t("verifyEmail.missingEmail"));
+      return;
+    }
     errors.dismiss();
     setNotice(null);
+    const send = destination === user?.email ? () => api("POST auth/resend-verification", { body: { locale: getLocale() } }) : () => addEmail(destination);
     try {
-      await api("POST auth/resend-verification", { body: { locale: getLocale() } });
+      await send();
       setNotice(t("verifyEmail.resendSent", { email: destination }));
     } catch (e: unknown) {
       errors.refuse(e, t("verifyEmail.resendFailed"));
@@ -87,7 +95,7 @@ export function VerifyEmailScreen() {
     return (
       <AccountPage title={t("verifyEmail.title")} name={user?.username} mood="glad">
         <CardTold title={t("verifyEmail.successTitle")} body={t("verifyEmail.successBody")}>
-          <MenuButton label={t("verifyEmail.done")} onPress={leaveScreen} variant="primary" />
+          <MenuButton label={t("verifyEmail.done")} onPress={onward} variant="primary" />
         </CardTold>
       </AccountPage>
     );
@@ -128,9 +136,12 @@ export function VerifyEmailScreen() {
       />
     </FormField>
   );
+  const resends = user?.emailVerified === false && <FormLink label={t("verifyEmail.resend")} busyLabel={resending ? t("verifyEmail.resending") : undefined} onPress={resend} disabled={resending} />;
+  const later = params.next !== undefined && <FormLink label={t("verifyEmail.later")} onPress={onward} />;
   return (
     <AccountPage
       title={t("verifyEmail.title")}
+      onBack={params.next === undefined ? undefined : onward}
       name={user?.username}
       mood={errors.any ? "sour" : undefined}
       said={said}
@@ -141,10 +152,13 @@ export function VerifyEmailScreen() {
         ],
         refused: errors.first,
         submit: { label: verify.busy ? t("verifyEmail.saving") : t("verifyEmail.submit"), a11yLabel: t("verifyEmail.submit"), onPress: verify.submit, loading: verify.busy },
-        link: user?.emailVerified === false ? <FormLink label={t("verifyEmail.resend")} busyLabel={resending ? t("verifyEmail.resending") : undefined} onPress={resend} disabled={resending} /> : undefined,
+        link: resends || later ? <View style={styles.links}>{resends}{later}</View> : undefined,
       }}
     />
   );
 }
 
-const styles = StyleSheet.create({ code: { fontVariant: ["tabular-nums"] } });
+const styles = StyleSheet.create({
+  code: { fontVariant: ["tabular-nums"] },
+  links: { flexDirection: "row", gap: Spacing.sm },
+});

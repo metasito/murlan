@@ -5,6 +5,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp, openWay } from "./helpers/navigation";
+import { tapPoint } from "./helpers/press";
 import { settled } from "./helpers/settle";
 import { it as copy } from "../../locales/it";
 
@@ -96,7 +97,23 @@ test("the bots' room is set, left by the way it was entered, and stands as it wa
   await expect(page.getByTestId("game-table")).toBeVisible();
 });
 
-test("a press on the way into the room is not lost: back turns round, start deals", async ({ page, baseURL }) => {
+test("a double tap on the front card's button goes into the room and starts nothing", async ({ page, baseURL }) => {
+  await page.setViewportSize(LANDSCAPE);
+  await openApp(page, baseURL!, { flies: true });
+  await front(page, copy["lobby.titleVsBot"]);
+  await settled(page, SETTLE_MS);
+  // The mouse and not the locator, which would wait for home's own button to be there again.
+  const box = (await page.locator(HERO).boundingBox())!;
+  const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  await tapPoint(page, ...at);
+  await page.waitForTimeout(100); // fixed wait on purpose: the gap between a double tap's two presses
+  await tapPoint(page, ...at);
+  await page.waitForURL(/\/lobby\?mode=bot/);
+  await settled(page, SETTLE_MS);
+  expect(new URL(page.url()).pathname, "the second tap started a match").toBe("/lobby");
+});
+
+test("a press the room hears before its own screen is up is not lost: back turns round, start deals", async ({ page, baseURL }) => {
   test.setTimeout(90_000);
   await page.setViewportSize(LANDSCAPE);
   await openApp(page, baseURL!, { flies: true });

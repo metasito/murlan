@@ -4,10 +4,10 @@ import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { db, transaction, type Database, type Tx } from "../store/db.ts";
 import { randomCode } from "../store/codes.ts";
 import { lockUsers } from "../store/userLock.ts";
-import { uniqueViolation } from "../store/userStore.ts";
+import { uniqueViolation, userStore } from "../store/userStore.ts";
 import { authTokens } from "../../shared/schema.ts";
 import { MAILED_CODE_LENGTH } from "../../shared/mailedCode.ts";
-import type { AuthTokenPurpose } from "../../shared/schema.ts";
+import type { AuthTokenPurpose, User } from "../../shared/schema.ts";
 
 /**
  * Single-use credentials — see the `authTokens` table doc in shared/schema.ts.
@@ -100,26 +100,28 @@ export async function redeemAuthToken(rawToken: string, purpose: AuthTokenPurpos
  * concurrent mints cannot each delete before the other inserts.
  *
  * A collision on `auth_tokens_token_hash_uq` retries with a fresh code rather than failing the mint outright.
+ * `first` runs in the same transaction, under the lock; what it throws calls the mint off.
  */
 export async function replaceAuthCode(params: {
   userId: string;
   email: string;
   purpose: AuthTokenPurpose;
   ttlMs: number;
-}): Promise<string> {
+}, first?: (tx: Tx) => Promise<string>): Promise<string> {
   const { userId, email, purpose, ttlMs } = params;
   for (let attempt = 0; ; attempt++) {
     const code = randomCode(MAILED_CODE_LENGTH);
     try {
       await transaction(async (tx) => {
         await lockUsers(tx, [userId]);
+        const to = (await first?.(tx)) ?? email;
         await tx
           .delete(authTokens)
           .where(and(eq(authTokens.userId, userId), eq(authTokens.purpose, purpose), isNull(authTokens.usedAt)));
         await insertCredential(tx, {
           userId,
           purpose,
-          tokenHash: hashToken(codeHashInput(email, purpose, code)),
+          tokenHash: hashToken(codeHashInput(to, purpose, code)),
           ttlMs,
         });
       });
@@ -132,6 +134,27 @@ export async function replaceAuthCode(params: {
 
 export const replaceEmailVerifyCode = (params: { userId: string; email: string; ttlMs: number }) =>
   replaceAuthCode({ ...params, purpose: "email_verify" });
+
+/**
+ * Puts an unverified address on the account in place of any it had, and mints the code for it: the two
+ * together, so no code stands for an address the account no longer claims. Throws `EmailVerifiedError`
+ * once the account has a verified one.
+ */
+export async function claimEmail(params: { userId: string; email: string; ttlMs: number }): Promise<{ user: User; code: string }> {
+  let user!: User;
+  const code = await replaceAuthCode({ ...params, purpose: "email_verify" }, async (tx) => {
+    user = await userStore.setUnverifiedEmail(tx, params.userId, params.email);
+    return params.email;
+  });
+  return { user, code };
+}
+
+/** A new code for the address the account claims by now, which another device may have changed since `email` was read. Throws as `claimEmail` does. */
+export async function renewEmailVerifyCode(params: { userId: string; email: string; ttlMs: number }): Promise<{ email: string; code: string }> {
+  let email = params.email;
+  const code = await replaceAuthCode({ ...params, purpose: "email_verify" }, async (tx) => (email = await userStore.unverifiedEmail(tx, params.userId)));
+  return { email, code };
+}
 
 /**
  * Matched by `(email, purpose, code)`, so a hit's own `user_id` answers

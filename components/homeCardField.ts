@@ -109,7 +109,7 @@ const BRAND_CLEAR = 12;
 export const linkTall = (k: number) => Math.max(18, 20 * k);
 
 /** What the words keep off the front card, whose frame stands a little out of its place: no less on a window smaller than the design's. */
-const frontClear = (k: number) => Math.max(14, 14 * k);
+export const frontClear = (k: number) => Math.max(14, 14 * k);
 
 export function homeLayout({ width: vw, height: vh }: { width: number; height: number }, insets: Insets): HomeLayout {
   const k = Math.min(vw / DRAWN.w, vh / DRAWN.h);

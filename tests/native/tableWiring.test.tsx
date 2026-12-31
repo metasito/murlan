@@ -16,6 +16,7 @@ import { t } from '@/lib/i18n';
 import { TableProviders } from './harness/tableProviders';
 import { RANK_SLOTS, type Card, type GameState, type Player } from '@/lib/game/gameEngine';
 import { setStoredMotion, setWindow } from './harness/env';
+import { touch } from './harness/touch';
 
 type Insets = { top: number; left: number; right: number; bottom: number };
 const SCREENS: { name: string; width: number; height: number; insets: Insets }[] = [
@@ -55,7 +56,7 @@ async function mount({ width, height, insets }: (typeof SCREENS)[number]) {
     </SafeAreaProvider>
   );
   const gate = screen.queryByTestId('start-reason-gate', { includeHiddenElements: true });
-  if (gate) await fireEvent.press(gate);
+  if (gate) await touch(gate);
   const layout = tableLayout({ width, height, insets });
   return { scale: layout.scale, layout };
 }

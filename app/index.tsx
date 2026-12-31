@@ -9,7 +9,7 @@ import { HomeCards } from "@/components/HomeCards";
 import { HomeLinks } from "@/components/HomeLinks";
 import { HomeWords } from "@/components/HomeWords";
 import { useNamePlace } from "@/components/bannerPlace";
-import { brandPlace, homeLayout, nameLines, TITLE_LEADING, type HomeLayout } from "@/components/homeCardField";
+import { brandPlace, frontClear, homeLayout, nameLines, TITLE_LEADING, type HomeLayout } from "@/components/homeCardField";
 import { fitSize } from "@/components/nameFit";
 import { homeMenu, WAYS_TO_PLAY, type HomeAction, type HomeMode } from "@/components/homeMenuModel";
 import { HOME_MODES } from "@/components/homeModes";
@@ -85,7 +85,7 @@ function HomeOfflineNotice({ title, layout, refused }: { title: string; layout: 
   const size = { fontSize: text, lineHeight: text * NOTICE_LEADING };
   const { w, lineW } = layout.words;
   return (
-    <View testID="home-offline-banner" style={{ marginTop: Spacing.xxs, maxWidth: Math.min(w, Math.max(lineW * NOTICE_W, text * NOTICE_EMS)) }}>
+    <View testID="home-offline-banner" style={{ marginTop: Spacing.xxs, maxWidth: Math.min(w - frontClear(layout.k), Math.max(lineW * NOTICE_W, text * NOTICE_EMS)) }}>
       <A11yStatus label={`${title}. ${body}`} role="alert" />
       <Animated.View testID="home-offline-banner-beat" style={[styles.notice, beats]} {...a11yHidden()}>
         <Text testID="home-offline-banner-body" style={[styles.noticeText, size]}>

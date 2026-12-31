@@ -171,5 +171,8 @@ test("a name too long for a small phone's open standings stands whole in two lin
       assert.ok(2 * lineHeight! * text <= PILL_ROW.h * pill.unit + 1e-6);
     }
     assert.deepEqual(rowNameSet("Ana", room, pill.unit, "it").lines, ["Ana"]);
+    const alone = rowNameSet("Konstantinos", room, pill.unit, "it");
+    assert.deepEqual(alone.lines, ["Konstantinos"], `${width}: one line draws it larger than two`);
+    assert.ok((rowNameNeed("Konstantinos", "it") * alone.fontSize) / PILL_ROW_SET.text <= room * pill.unit + 0.5, `${width}: it is cut`);
   }
 });

@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { stepDown, twoLineStep } from "@/components/nameFit";
+import { LEAST, stepDown, twoLineStep } from "@/components/nameFit";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { Sunk, TrackLabel } from "@/components/parts/Track";
 import { Slider } from "@/components/Slider";
@@ -51,14 +51,15 @@ export function Volume({ icon, label, a11yLabel, value, onChange, k }: { icon: R
 }
 
 /** A setting that is on or off: the whole key is the switch. `stacked` stands its words over the switch, for a key half a column wide. */
-export function SwitchKey({ icon, label, a11yLabel = label, a11yHint, on, onChange, k, sign, stacked = false }: { icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; a11yLabel?: string; a11yHint: string; on: boolean; onChange: (on: boolean) => void; k: number; /** In the icon's place: the thing itself, as the switch leaves it. */ sign?: React.ReactNode; stacked?: boolean }) {
+export function SwitchKey({ icon, label, a11yLabel = label, a11yHint, on, onChange, k, sign, stacked = false, among = [label] }: { icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; a11yLabel?: string; a11yHint: string; on: boolean; onChange: (on: boolean) => void; k: number; /** In the icon's place: the thing itself, as the switch leaves it. */ sign?: React.ReactNode; stacked?: boolean; /** The labels it stands with, all set as large as the longest of them can be. */ among?: readonly string[] }) {
   const grown = large(k);
   const [w, setW] = useState(0);
   const text = useFontScale();
   const full = stepDown((stacked ? FontSize.sm : WORDS) * grown);
+  const size = Math.max(LEAST / text, Math.min(...among.map((words) => twoLineStep(words, w / text, full))));
   const words = (
     <View style={stacked ? undefined : styles.switchWords} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-      <SlabText size={w > 0 ? twoLineStep(label, w / text, full) : full} lines={2} align="left">{label}</SlabText>
+      <SlabText size={w > 0 ? size : full} lines={2} align="left">{label}</SlabText>
     </View>
   );
   const mark = sign ?? <Ionicons name={icon} size={IconSize.m * grown} color={Enamel.slab.ink} {...a11yHidden()} />;

@@ -15,11 +15,12 @@ export function useFormErrors<const F extends string>(names: readonly F[]) {
   const [errors, setErrors] = useState<Errors<F>>({ form: null, fields: {} });
 
   const say = (form: string | null) => setErrors({ form, fields: {} });
-  /** Marks every one of `where`, with the sentence under the last. */
+  /** Marks every one of `where`. What is said is about the one field, or about the form where it is about several. */
   const at = (where: readonly F[], text: string) => {
+    const alone = where.length === 1;
     const fields: Partial<Record<F, string>> = {};
-    where.forEach((name, i) => (fields[name] = i === where.length - 1 ? text : ""));
-    setErrors({ form: null, fields });
+    for (const name of where) fields[name] = alone ? text : "";
+    setErrors({ form: alone ? null : text, fields });
   };
   /** `where`: the fields a refusal is about when the server refuses what was typed and names none. */
   const refuse = (e: unknown, fallback: string, where?: readonly F[]) => {

@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { loadFont, shapeRun } from "../../scripts/fonts/build-text-metrics.mjs";
 import { SUPPORTED_LOCALES, catalogs, translate, type Locale, type TranslationKey } from "../../shared/i18n.ts";
 import { tableFontSize, tableScale } from "../../components/cardFaceModel.ts";
+import { LEAST } from "../../components/nameFit.ts";
 import { OPEN_W, PILL_HEADER, pillUnit } from "../../components/table/scorePillModel.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
 import { clothOf } from "../../components/table/clothRect.ts";
@@ -152,6 +153,7 @@ for (const locale of SUPPORTED_LOCALES) {
         ["home", key(t("result.home"), u)],
         ["again", key(t("result.newMatch"), u)],
         ["stops", width("semi", t("result.tableStops"), BOARD.stops, u)],
+        ...[2, 3, 4].map((n) => [`ready ${n}`, width("bold", t("roundOverOverlay.nextRoundWaiting", { count: n, total: n }), keys.note, u) + 2 * keys.padX * u] as const),
         ...[2, 3, 4].map((n) => [`voted ${n}`, key(t("roundOverOverlay.nextRoundWaiting", { count: n, total: n }), u) + (keys.text + keys.mark) * u] as const),
       ] as const;
       for (const [what, w] of need) assert.ok(w <= side.w * u, `${locale} u=${u.toFixed(2)} ${what}: ${w.toFixed(1)} of ${(side.w * u).toFixed(1)}`);
@@ -204,7 +206,7 @@ test("everybody stands inside the board, clear of one another and of what is bes
 
 test("a round's end keeps a name on one line at a size that can be read", () => {
   for (const u of [0.66, 1, 1.5]) {
-    const full = tableFontSize(PODIUM.name, u);
+    const full = tableFontSize(PODIUM.name, u, LEAST);
     for (const name of LONGEST) {
       const { size, lines } = nameSet([name], 110 * u, u, false, 1);
       assert.deepEqual(lines, [name]);
@@ -246,7 +248,7 @@ test("the longest names are whole on their plates, partners' too, and stand clea
 test("a short name keeps its size and its line, beside the longest too", () => {
   for (const { label, matchBoard } of boards()) {
     const { names: [, { size, lines }], unit: u } = matchStands(matchBoard, [["Ana"], ["Gent"], [LONGEST[0]], ["Luan"]].map((names, i) => ({ players: 1, won: i === 0, names })));
-    assert.deepEqual({ size, lines }, { size: tableFontSize(PODIUM.name, u), lines: ["Gent"] }, label);
+    assert.deepEqual({ size, lines }, { size: tableFontSize(PODIUM.name, u, LEAST), lines: ["Gent"] }, label);
   }
 });
 

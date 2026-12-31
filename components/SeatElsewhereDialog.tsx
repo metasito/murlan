@@ -32,7 +32,7 @@ export function SeatElsewhereDialog() {
     const waiting = seatElsewhere.at === "room";
     request = {
       title: t(waiting ? "room.leaveConfirmTitle" : "onlineGame.quitConfirmTitle"),
-      body: t(waiting ? "room.leaveConfirmBody" : "onlineGame.quitConfirmBody"),
+      body: t(waiting ? "room.leaveConfirmBody" : "onlineGame.quitConfirmNoPoints"),
       cancelLabel: t("common.cancel"),
       confirmLabel: t(waiting ? "room.leaveConfirmConfirm" : "onlineGame.quitConfirmConfirm"),
       destructive: true,

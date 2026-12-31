@@ -4,6 +4,7 @@ import Animated, { useAnimatedReaction, type SharedValue } from "react-native-re
 import { scheduleOnRN } from "react-native-worklets";
 import { boxStyle } from "@/components/boxStyle";
 import { tableFontSize } from "@/components/cardFaceModel";
+import { LEAST } from "@/components/nameFit";
 import type { Figure } from "@/components/parts/figureModel";
 import { FRAME_TALL } from "@/components/parts/Frame";
 import { Portrait, type Takes } from "@/components/parts/Portrait";
@@ -121,8 +122,8 @@ export function StandPoints({ row: { before, total: after }, order, steps, clock
     webDeps([clock, before, after, order, steps, final])
   );
   const h = PODIUM.plate.points * u;
-  const large = { fontSize: tableFontSize(PODIUM.gain, u), lineHeight: h };
-  const small = { fontSize: tableFontSize(PODIUM.total, u), lineHeight: h };
+  const large = { fontSize: tableFontSize(PODIUM.gain, u, LEAST), lineHeight: h };
+  const small = { fontSize: tableFontSize(PODIUM.total, u, LEAST), lineHeight: h };
   const ink = mine ? styles.mineInk : styles.ink;
   return (
     <View style={[styles.points, { height: h, gap: NAME.apart * u }]}>

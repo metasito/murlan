@@ -155,9 +155,9 @@ describe('the tray and the settings sheet', () => {
     await pressMenuKnob();
     await back();
     expect([tray(), sheet()]).toEqual([null, null]);
-    expect(screen.queryByText(locale['onlineGame.quitConfirmBody'])).toBeNull();
+    expect(screen.queryByText(locale['onlineGame.quitConfirmTitle'])).toBeNull();
     await back();
-    expect(screen.getByText(locale['onlineGame.quitConfirmBody'])).toBeTruthy();
+    expect(screen.getByText(locale['onlineGame.quitConfirmTitle'])).toBeTruthy();
   });
 
   android('keep the back button when the match ends under them', async () => {

@@ -1,6 +1,6 @@
 import { now } from "../http/clock.ts";
 import { eq, and, desc, sql, isNull, isNotNull } from "drizzle-orm";
-import { db, transaction, type Database } from "./db.ts";
+import { db, transaction, type Database, type Tx } from "./db.ts";
 import { pushTokens, roomPlayers, users, webPushSubscriptions } from "../../shared/schema.ts";
 import type { User, InsertUser } from "../../shared/schema.ts";
 import { usernameProblem } from "../../shared/username.ts";
@@ -20,6 +20,14 @@ export function uniqueViolation(err: unknown): string | undefined {
 export class UsernameTakenError extends Error {
   constructor() {
     super("Username already taken");
+  }
+}
+
+/** The account's address is verified, and no longer replaced by a claim to another. */
+export class EmailVerifiedError extends Error {
+  constructor() {
+    super("Email already verified");
+    this.name = "EmailVerifiedError";
   }
 }
 
@@ -171,10 +179,16 @@ export const userStore = {
    * An unverified claim, so `users_email_verified_lower_uq` has nothing to refuse: a clash
    * with an address verified elsewhere surfaces when this claim is verified, not here.
    */
-  async setEmail(userId: string, email: string): Promise<User> {
-    const [user] = await db().update(users).set({ email }).where(eq(users.id, userId)).returning();
-    if (!user) throw new Error("setEmail: no such user");
+  async setUnverifiedEmail(tx: Tx, userId: string, email: string): Promise<User> {
+    const [user] = await tx.update(users).set({ email }).where(and(eq(users.id, userId), isNull(users.emailVerifiedAt))).returning();
+    if (!user) throw new EmailVerifiedError();
     return user;
+  },
+
+  async unverifiedEmail(tx: Tx, userId: string): Promise<string> {
+    const [user] = await tx.select({ email: users.email }).from(users).where(and(eq(users.id, userId), isNull(users.emailVerifiedAt)));
+    if (!user?.email) throw new EmailVerifiedError();
+    return user.email;
   },
 
   /**

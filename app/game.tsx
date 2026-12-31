@@ -31,6 +31,7 @@ import { useInFront } from "@/lib/useInFront";
 import { holdsLiveTable } from "@/lib/tableHandles";
 import { TABLE_AGAIN } from "@/context/onlineRouting";
 import { awaySummaryNotice } from "@/context/awaySummary";
+import { useMatchTeaches } from "@/context/useMatchTeaches";
 import { useLiveMatchAwake } from "@/lib/device/keepAwake";
 
 export const ErrorBoundary = routeErrorBoundary("offline");
@@ -68,6 +69,8 @@ function GameScreen() {
   useEffect(() => {
     if (e2e.awaySummary) showNotification(awaySummaryNotice(e2e.awaySummary));
   }, [showNotification]);
+
+  useMatchTeaches(gameState !== null && match.over);
 
   const mode = useRoom() ?? "offline";
   const goHome = (match: "kept" | "ended") =>

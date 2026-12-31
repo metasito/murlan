@@ -1,5 +1,5 @@
 // A focused form field rings its whole row in gold and the input draws no outline of its own; a
-// failed sign-in marks both fields in the colour of danger and says why once, in the last of them.
+// failed sign-in marks both fields in the colour of danger and says why once, over neither of them.
 import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { it } from "../../locales/it";
@@ -46,12 +46,15 @@ test("focus rings the row, and a refused sign-in marks both fields in the colour
 
   await page.getByRole("textbox", { name: "Password" }).fill("wrong-password-1");
   await page.getByRole("button", { name: "Accedi", exact: true }).last().click();
-  const said = page.getByTestId("field-error");
+  const said = page.getByTestId("form-error");
   await expect(said).toHaveCount(1);
   await expect(said).toBeVisible();
-  await expect(page.getByTestId("form-error")).toHaveCount(0);
-  const [words, row] = [(await said.boundingBox())!, (await password.evaluateHandle((el) => el.parentElement!).then((el) => el.boundingBox()))!];
-  expect([words.y >= row.y - 1, words.y + words.height <= row.y + row.height + 1, words.x + words.width <= row.x + row.width], "the reason is not whole in its field").toEqual([true, true, true]);
+  await expect(page.getByTestId("field-error")).toHaveCount(0);
+  const words = (await said.boundingBox())!;
+  for (const field of [input, password]) {
+    const row = (await field.locator("..").boundingBox())!;
+    expect(words.y + words.height <= row.y + 1 || words.x + words.width <= row.x + 1, "the reason stands over a field").toBe(true);
+  }
   for (const field of [input, password]) {
     const marks = await field.evaluate((el) => [...el.parentElement!.children].map((part) => getComputedStyle(part).boxShadow));
     expect(marks.join(), "a refused field is not marked in the colour of danger").toContain(rgb(Enamel.red.face));

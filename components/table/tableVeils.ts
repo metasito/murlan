@@ -14,8 +14,8 @@
  * - `clock`: the turn chip. It answers to everything but the opening gate: online the countdown is
  *   the server's and keeps running under the hold, so a reader losing it would be charged for time
  *   it could not hear.
- * - `sheet`: the opening panel. While gated it is the layer holding the table, its gate hidden and
- *   its words on a live region of their own; after that it stays until the first play, and the
+ * - `sheet`: the opening panel. While gated it is the layer holding the table, with a key that ends
+ *   the hold and its words on a live region of their own; after that it stays until the first play, and the
  *   sheet opened over it must hide its sentence.
  */
 export type VeilRole = "table" | "sheetOnly" | "coverOnly" | "clock" | "sheet";
@@ -25,17 +25,20 @@ export function tableVeils(i: {
   tableCovered: boolean;
   portrait: boolean;
   holdingForStart: boolean;
+  /** A browser veils with `inert`, which keeps the finger out with the reader: the opening gate, whose touch goes on to the table, veils nothing there. */
+  inert: boolean;
 }): { withdrawn: boolean; inView: boolean; veil: Record<VeilRole, boolean> } {
   const covered = i.tableCovered || i.portrait;
   const withdrawn = i.settingsOpen || covered || i.holdingForStart;
+  const held = i.holdingForStart && !i.inert;
   return {
     withdrawn,
     /** Seen by the player: nothing over it, the opening gate aside, which leaves the felt under the pile in view. */
     inView: !i.settingsOpen && !covered,
     veil: {
-      table: withdrawn,
+      table: i.settingsOpen || covered || held,
       sheetOnly: i.settingsOpen || i.portrait,
-      coverOnly: (covered || i.holdingForStart) && !i.settingsOpen,
+      coverOnly: (covered || held) && !i.settingsOpen,
       clock: i.settingsOpen || covered,
       sheet: i.settingsOpen,
     },

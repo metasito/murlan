@@ -413,7 +413,7 @@ describe('on web, a handshake refused as unauthenticated', () => {
 
     await act(async () => socket.refuse(new Error('Not authenticated')));
     expect(socket.disconnect).toHaveBeenCalled();
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/auth'));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith({ pathname: '/auth', params: { notice: 'sessionEnded', next: '/' } }));
 
     await advance(60_000);
     expect(socket.connect).not.toHaveBeenCalled();

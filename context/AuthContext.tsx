@@ -8,7 +8,7 @@ import { api, requestOf, withTimeout, type Reply } from "@/lib/query-client";
 import { useUnder13 } from "@/lib/device/ageSignal";
 import type { AppleProof } from "@/lib/device/appleSignIn";
 import { forgetPushRegistration } from "@/lib/device/pushRegistration";
-import { ACCOUNT_KEYS, AUTH_USER_KEY as STORAGE_KEY } from "@/lib/storageKeys";
+import { ACCOUNT_KEYS, AUTH_USER_KEY as STORAGE_KEY, HAD_ACCOUNT_KEY } from "@/lib/storageKeys";
 import { parseCachedUser, type AuthUser } from "@/lib/authUser";
 import { getLocale } from "@/lib/i18n";
 
@@ -30,6 +30,8 @@ interface AuthContextValue {
   remembering: boolean;
   /** The server did not say who this is when the app asked, and is being asked again. */
   unanswered: boolean;
+  /** Nobody has ever signed in on this device, so whoever is asked to has no account to do it with. */
+  newcomer: boolean;
   login: (username: string, password: string) => Promise<void>;
   /** `more` answers what the last outcome asked for, with the same proof; `signal` calls it off. Throws `ApiError` for any other refusal. */
   loginWithApple: (proof: AppleProof, signal: AbortSignal, more?: { username?: string; password?: string }) => Promise<AppleOutcome>;
@@ -46,7 +48,7 @@ interface AuthContextValue {
   rename: (username: string) => Promise<void>;
   /** Throws `ApiError` when the current password is wrong; the account is left untouched. */
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
-  /** Throws `ApiError` when the address is already taken or the account already has one. */
+  /** Gives the account an address, in place of one it has not verified. Throws `ApiError` once it has a verified one. */
   addEmail: (email: string) => Promise<void>;
   /**
    * Re-asks the server who we are, applying fetchMe()'s own contract below —
@@ -90,7 +92,7 @@ async function fetchMe(): Promise<AuthUser | null | undefined> {
  */
 async function cacheUser(data: AuthUser | null): Promise<void> {
   try {
-    if (data) await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    if (data) await AsyncStorage.multiSet([[STORAGE_KEY, JSON.stringify(data)], [HAD_ACCOUNT_KEY, "1"]]);
     else await AsyncStorage.removeItem(STORAGE_KEY);
   } catch {
     // The next boot asks the server anyway.
@@ -105,6 +107,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [remembering, setRemembering] = useState(true);
   const [unanswered, setUnanswered] = useState(false);
+  const [newcomer, setNewcomer] = useState(false);
+  if (user && newcomer) setNewcomer(false);
   // Bumped whenever the session changes hands here, so an answer to a question
   // asked before the change cannot undo it when it lands after.
   const generation = useRef(0);
@@ -152,6 +156,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         const cached = parseCachedUser(raw);
         if (cached) setUser(cached);
+        else setNewcomer((await AsyncStorage.getItem(HAD_ACCOUNT_KEY).catch(() => "")) === null);
+        if (cancelled) return;
         setRemembering(false);
         settled = await confirm();
       } catch {
@@ -295,8 +301,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [under13, userId, forgetSession]);
 
   const contextValue = useMemo(
-    () => ({ user, loading, remembering, unanswered, login, loginWithApple, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout }),
-    [user, loading, remembering, unanswered, login, loginWithApple, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout]
+    () => ({ user, loading, remembering, unanswered, newcomer, login, loginWithApple, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout }),
+    [user, loading, remembering, unanswered, newcomer, login, loginWithApple, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout]
   );
 
   return (

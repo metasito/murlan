@@ -15,7 +15,8 @@ export const fitSize = (letters: number, room: number, { letter, least, full }: 
 
 /** A letter's share of its size, over a whole name. */
 const LETTER = 0.56;
-const LEAST = 12;
+/** What is read is not set under this. */
+export const LEAST = 12;
 
 export const nameWidth = (name: string, size: number): number => name.length * LETTER * size;
 

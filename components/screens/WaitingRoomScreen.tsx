@@ -148,10 +148,13 @@ export function WaitingRoomScreen() {
     }
   }, [error, clearError, notifyError]);
 
+  // Nobody has sat down yet, and one press searches again: there is nothing to lose by going.
+  const aloneSearching = room !== null && !underway && room.players.length === 1 && (room.autoStart === true || room.visibility === "public");
   const handleLeave = useCallback(() => {
+    if (aloneSearching) return void leaveRoom();
     setConfirming({
       title: t(underway ? "onlineGame.quitConfirmTitle" : "room.leaveConfirmTitle"),
-      body: t(underway ? "onlineGame.quitConfirmBody" : "room.leaveConfirmBody"),
+      body: t(underway ? "onlineGame.quitConfirmNoPoints" : "room.leaveConfirmBody"),
       cancelLabel: t("common.cancel"),
       confirmLabel: t(underway ? "onlineGame.quitConfirmConfirm" : "room.leaveConfirmConfirm"),
       destructive: true,
@@ -159,7 +162,7 @@ export function WaitingRoomScreen() {
         leaveRoom();
       },
     });
-  }, [t, leaveRoom, underway]);
+  }, [t, leaveRoom, underway, aloneSearching]);
 
   const inFront = useInFront();
   const guardsBack = guardsRoomBack({ roomId: room?.roomId ?? null, hasGame, isSpectator, rejoinFailed });

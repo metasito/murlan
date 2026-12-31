@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 
 let outOfGroup: (() => void) | null = null;
 
@@ -31,3 +31,6 @@ export function leaveScreen(): void {
     else router.replace("/");
   });
 }
+
+/** To what asked for an account, and otherwise back to where the player stood as they came to give one. */
+export const leaveFor = (to: string): void => (to === "/" ? leaveScreen() : router.replace(to as Href));

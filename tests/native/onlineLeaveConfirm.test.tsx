@@ -7,6 +7,8 @@ import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals
 import React from 'react';
 import { fireEvent, act } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { TUTORIAL_SEEN_KEY } from '@/lib/storageKeys';
 import type { Card, GameState, Player } from '@/lib/game/gameEngine';
 
 import { en as locale } from '@/locales/en';
@@ -119,6 +121,7 @@ describe('leaving between rounds, online', () => {
     await fireEvent.press(view.getByTestId('table-quit'));
     expect(left(view)).toBe(0);
     expect(view.getByText(locale['onlineGame.quitConfirmTitle'])).toBeTruthy();
+    expect(view.getByText(locale['onlineGame.quitConfirmBody'])).toBeTruthy();
 
     await fireEvent.press(view.getByTestId('confirm-accept'));
     expect(left(view)).toBe(1);
@@ -126,8 +129,18 @@ describe('leaving between rounds, online', () => {
     await view.unmount();
   });
 
-  it('asks nothing once the match is decided', async () => {
+  it('promises nobody the win while nobody has a point', async () => {
+    const view = await mount(<SafeAreaProvider initialMetrics={METRICS}><OnlineGameScreen /></SafeAreaProvider>);
+    await view.socket().deliver('game:state', wire({ ...finished, roundOver: false, finishingOrder: [] }, 0), () => {});
+    await fireEvent.press(view.getByTestId('table-quit'));
+    expect(view.getByText(locale['onlineGame.quitConfirmNoPoints'])).toBeTruthy();
+    await view.unmount();
+  });
+
+  it('asks nothing once the match is decided, which stands for the tutorial', async () => {
+    await AsyncStorage.removeItem(TUTORIAL_SEEN_KEY);
     const view = await overlayShown(true);
+    expect(await AsyncStorage.getItem(TUTORIAL_SEEN_KEY)).toBe('1');
 
     await fireEvent.press(view.getByTestId('btn-home', { includeHiddenElements: true }));
     expect(view.queryByText(locale['onlineGame.quitConfirmTitle'])).toBeNull();

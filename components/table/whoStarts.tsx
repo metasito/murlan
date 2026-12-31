@@ -5,12 +5,12 @@ import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-nati
 import { scheduleOnRN } from "react-native-worklets";
 import { tableFontSize } from "@/components/cardFaceModel";
 import type { WordPlace } from "@/components/tableLayout";
-import { a11yHidden, A11yStatus, a11yTabStop } from "@/lib/a11y";
+import { a11yHidden, A11yStatus, a11yVeiled } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { getCardDisplayRank, getSuitSymbol, START_CARD, type StartReason } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
-import { Font, Layer, motionMs, TableLook } from "@/lib/theme";
+import { Font, Layer, motionMs, pressDim, TableLook } from "@/lib/theme";
 import { OPENING_NOTICE_MS } from "@/lib/timeline/turnGates";
 import { ClothWord } from "./clothWord";
 import { TableText } from "./TableText";
@@ -52,7 +52,8 @@ export function whoStartsWords(t: TFunction, { reason, starterName, starterIsVie
 
 /**
  * Who opens the round, for a reader, from the deal until the first play. While `gated` it holds the
- * table, releasing on its own reading budget or on one tap anywhere, and at once under a viewer already choosing.
+ * table, releasing on its own reading budget or on one touch anywhere, which the table hears on its way to what is under it
+ * (`GameTable`), and at once under a viewer already choosing. A reader, from whom the table is withdrawn meanwhile, has a key for it.
  */
 export function WhoStartsGate({ gated, veiled, choosing, onDone, ...who }: WhoStarts & {
   gated: boolean;
@@ -70,7 +71,6 @@ export function WhoStartsGate({ gated, veiled, choosing, onDone, ...who }: WhoSt
     doneRef.current = onDone;
     choosingRef.current = choosing;
   });
-  // Before the paint: a gate drawn for one frame already takes the press of a finger that is down on GIOCA.
   useLayoutEffect(() => {
     if (gated && choosingRef.current()) doneRef.current();
   }, [gated]);
@@ -86,11 +86,12 @@ export function WhoStartsGate({ gated, veiled, choosing, onDone, ...who }: WhoSt
       {gated && (
         <Pressable
           testID="start-reason-gate"
+          pointerEvents="none"
           onPress={() => doneRef.current()}
+          accessibilityRole="button"
           accessibilityLabel={t("gameShared.startReasonDismiss")}
-          style={styles.gate}
-          {...a11yHidden()}
-          {...a11yTabStop(false)}
+          style={pressDim(styles.gate)}
+          {...a11yVeiled(veiled)}
         />
       )}
     </>

@@ -63,7 +63,7 @@ const NOT_A_BLOCKER: [string, number, string][] = [
   ["components/table/playWord.tsx", 1, "the bomb's word in letters where its picture did not come, absolute within the word's own box, which takes no touch"],
   ["components/OneCard.tsx", 1, "the figure's half of a page's one card, absolute within that half's own box, which takes no touch"],
   ["components/parts/Portrait.tsx", 2, "a portrait's head as it turns on its collar, and its frame, each absolute within that portrait's own box"],
-  ["components/rooms/FlyingRoom.tsx", 1, "the room home draws while the camera flies into it: hidden and out of reach before and after, and for those 640 ms the screen itself, home's own parts having flown out of sight"],
+  ["components/rooms/FlyingRoom.tsx", 2, "the room home draws while the camera flies into it: hidden and out of reach before and after, and for those 640 ms the screen itself, home's own parts having flown out of sight; and its inside, which answers once its keys have arrived"],
   ["components/rooms/Seats.tsx", 3, "a seat's words and its figure's double, each absolute within that seat's own box"],
   ["components/rooms/Opening.tsx", 1, "the inside of the front card, opening in it as the camera comes: it takes no touch"],
   ["components/rooms/RoomStage.tsx", 2, "the room itself, a screen rather than a layer over one; and the button's earlier words, absolute within its own box"],
@@ -115,25 +115,6 @@ const NON_MODAL_OVERLAYS: [string, number, string, string, [string, RegExp][]][]
       ["answers Escape", /useEscapeToClose\(/],
       ["answers the Android back gesture", /useBackToClose\(/],
       ["is announced as a dialog", /a11yDialog\(/],
-    ],
-  ],
-  [
-    "components/table/whoStarts.tsx",
-    1,
-    'testID="start-reason-gate"',
-    "there is nothing inside it to focus and nothing to answer: it holds the table for one " +
-      "reading and then leaves on its own clock, and a Modal would put a focus trap around a " +
-      "surface whose only interaction is a tap anywhere to be rid of it",
-    [
-      [
-        "is unreachable rather than landed on",
-        /testID="start-reason-gate"[\s\S]{0,240}\{\.\.\.a11yHidden\(\)\}/,
-      ],
-      ["announces itself as an alert instead", /<A11yStatus[\s\S]{0,160}role="alert"/],
-      [
-        "releases the table on a reading budget rather than a guessed delay",
-        /setTimeout\(\(\) => doneRef\.current\(\), OPENING_NOTICE_MS\)/,
-      ],
     ],
   ],
 ];

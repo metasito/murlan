@@ -1,8 +1,6 @@
 // tests/integration/resendVerification.test.ts — #893: POST
 // /api/auth/resend-verification, the fix for the dead end an expired
-// email_verify mint (EMAIL_VERIFY_CODE_TTL_MS) leaves behind — add-email
-// refuses a second call once an address is set (EMAIL_ALREADY_SET), so
-// nothing else could mint a fresh one. Follows tests/integration/
+// email_verify mint (EMAIL_VERIFY_CODE_TTL_MS) leaves behind. Follows tests/integration/
 // addEmail.test.ts for the harness shape.
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
@@ -10,7 +8,7 @@ import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../h
 import { register, waitForPendingCode } from "../helpers/client.ts";
 import { db } from "../../server/store/db.ts";
 import { userStore } from "../../server/store/userStore.ts";
-import { replaceEmailVerifyCode, redeemAuthCode } from "../../server/http/authTokens.ts";
+import { claimEmail, renewEmailVerifyCode, replaceEmailVerifyCode, redeemAuthCode } from "../../server/http/authTokens.ts";
 import { users, authTokens } from "../../shared/schema.ts";
 import { eq, and } from "drizzle-orm";
 
@@ -55,6 +53,16 @@ describe("resend-verification", { skip: hasDatabase() ? false : skipMessage() },
     const text = await res.text();
     assert.equal(res.status, 409, text);
     assert.equal(JSON.parse(text).code, "EMAIL_ALREADY_VERIFIED");
+  });
+
+  test("a resend that began before the address was replaced mails the new one", async () => {
+    const { user } = await register(server, "resend_replaced");
+    const next = "resend_replaced_new@example.test";
+    await claimEmail({ userId: user.id, email: next, ttlMs: 60_000 });
+
+    const renewed = await renewEmailVerifyCode({ userId: user.id, email: user.email!, ttlMs: 60_000 });
+    assert.equal(renewed.email, next);
+    assert.equal(await redeemAuthCode({ email: next, purpose: "email_verify", code: renewed.code }), user.id);
   });
 
   test("a signed-out request is rejected", async () => {

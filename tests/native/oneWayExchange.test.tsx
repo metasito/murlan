@@ -18,6 +18,7 @@ import type { Card, GameState, Player, Rank, Suit } from '@/lib/game/gameEngine'
 import { dealEndMs } from '@/lib/timeline/dealTimeline';
 import { Motion } from '@/lib/tokens';
 import { getAnimatedStyle } from './harness/animatedStyle';
+import { touch } from './harness/touch';
 import { activate } from './tapHelpers';
 
 const METRICS = { frame: { x: 0, y: 0, width: 844, height: 390 }, insets: { top: 0, left: 47, right: 34, bottom: 0 } };
@@ -136,7 +137,7 @@ describe('a one-way exchange on the table', () => {
       const r = await render(table(oneWay(), { viewerSeat: 1, onPlay, visible }));
       await step(wait);
       // Without a ceremony the who-starts gate holds the table first; one tap clears it.
-      if (!visible) await act(async () => fireEvent.press(screen.getByTestId('start-reason-gate', { includeHiddenElements: true })));
+      if (!visible) await touch(screen.getByTestId('start-reason-gate', { includeHiddenElements: true }));
       await step(visible ? 64 : 200);
       await activate(screen.getAllByLabelText(cardSpokenName(LEAD, t))[0]);
       await act(async () => fireEvent.press(screen.getByTestId('btn-gioca', { includeHiddenElements: true })));
@@ -203,7 +204,7 @@ describe('a two-way exchange on the same label and pill', () => {
     }
     await r.rerender(at(given, false));
     // Who starts is said first; one tap clears it.
-    await act(async () => fireEvent.press(screen.getByTestId('start-reason-gate', hidden)));
+    await touch(screen.getByTestId('start-reason-gate', hidden));
     await step(640);
     expect(ringShows()).toBe(true);
     await r.unmount();
