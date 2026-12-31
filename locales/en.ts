@@ -987,6 +987,8 @@ export const en = {
   "friends.unblock": "Unblock",
   "friends.unblockA11yLabel": "Unblock {{username}}",
   "playerMenu.openA11yLabel": "More for {{username}}: add, remove, report or block",
+  "playerMenu.chooseTitle": "Which player?",
+  "playerMenu.chooseA11yLabel": "Add, report or block a player: {{names}}",
   "playerMenu.report": "Report",
   "playerMenu.block": "Block",
   "playerMenu.blockA11yLabel": "Block {{username}}",

@@ -979,6 +979,8 @@ export const it: Record<keyof typeof en, string> = {
   "friends.unblock": "Sblocca",
   "friends.unblockA11yLabel": "Sblocca {{username}}",
   "playerMenu.openA11yLabel": "Altro per {{username}}: aggiungi, rimuovi, segnala o blocca",
+  "playerMenu.chooseTitle": "Quale giocatore?",
+  "playerMenu.chooseA11yLabel": "Aggiungi, segnala o blocca un giocatore: {{names}}",
   "playerMenu.report": "Segnala",
   "playerMenu.block": "Blocca",
   "playerMenu.blockA11yLabel": "Blocca {{username}}",

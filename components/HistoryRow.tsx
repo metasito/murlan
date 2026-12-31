@@ -8,6 +8,7 @@ import { Figure } from "@/components/parts/Figure";
 import { figuresAt } from "@/components/parts/figureModel";
 import { STRIP, Strip } from "@/components/parts/Strip";
 import { Placing } from "@/components/PlaceMedal";
+import { PlayersMenu } from "@/components/PlayerMenu";
 import { a11yHidden } from "@/lib/a11y";
 import { useFontScale } from "@/lib/device/orientation";
 import { useTranslation } from "@/lib/i18n";
@@ -45,7 +46,8 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
     .filter(Boolean)
     .join(", ");
   const when = relativeTimeLine(finishedAt, t, tn);
-  return (
+  const people = participants.flatMap(({ name, userId }) => (name && userId ?[{ id: userId, username: name }] : []));
+  const strip = (
     <Strip
       style={styles.strip}
       label={replayId === null ? summary : t("history.watchA11yLabel", { summary })}
@@ -70,12 +72,22 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
       </View>
     </Strip>
   );
+  return (
+    <View style={styles.row}>
+      <View style={styles.round}>{strip}</View>
+      {/* Beside the strip, which is a key of its own, and held open where nobody can be reported. */}
+      <View style={styles.menu}><PlayersMenu players={people} /></View>
+    </View>
+  );
 }
 
 /** Names after one another, on one line. */
 const NAMES = { letter: 0.45, least: FontSize.sm, full: FontSize.md };
 
 const styles = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center" },
+  round: { flex: 1, minWidth: 0 },
+  menu: { width: TOUCH_TARGET_MIN, alignItems: "center" },
   strip: { paddingRight: STRIP.end, gap: Spacing.sm },
   figures: { flexDirection: "row", gap: FIGURES_GAP, paddingTop: HAT, marginHorizontal: Spacing.xs },
   words: { flex: 1, minWidth: 0, gap: Spacing.xxs },

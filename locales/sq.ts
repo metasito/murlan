@@ -988,6 +988,8 @@ export const sq: Record<keyof typeof en, string> = {
   "friends.unblock": "Zhblloko",
   "friends.unblockA11yLabel": "Zhblloko {{username}}",
   "playerMenu.openA11yLabel": "Më shumë për {{username}}: shto, hiq, raporto ose blloko",
+  "playerMenu.chooseTitle": "Cili lojtar?",
+  "playerMenu.chooseA11yLabel": "Shto, raporto ose blloko një lojtar: {{names}}",
   "playerMenu.report": "Raporto",
   "playerMenu.block": "Blloko",
   "playerMenu.blockA11yLabel": "Blloko {{username}}",
