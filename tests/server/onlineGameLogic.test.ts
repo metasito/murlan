@@ -5,10 +5,11 @@ import {
   scoreKeyForSeat,
   buildSeatRoster,
   visibleExchangePhase,
+  walkoutWinners,
 } from "../../server/game/onlineGameLogic.ts";
 import { exchangeAnnounceMs } from "../../lib/timeline/exchangeTimeline.ts";
 import type { ExchangePhase } from "../../lib/game/gameEngine.ts";
-import { card } from "../support/game.ts";
+import { card, seat } from "../support/game.ts";
 import { readPersistedPlayerMap } from "../../shared/persistedEnvelope.ts";
 import { botSeatIndex, botSeatKey, isBotSeatKey } from "../../lib/game/botSeat.ts";
 import { teamForSeat, TEAMS_PLAYER_COUNT } from "../../lib/game/gameEngine.ts";
@@ -198,5 +199,36 @@ describe("visibleExchangePhase after the ceremony", () => {
 
     assert.deepEqual(visibleExchangePhase(settled, 0, after), { kind: "settled", winnerIdx: 1, loserIdx: 3 });
     assert.deepEqual(visibleExchangePhase(settled, null, after), { kind: "settled", winnerIdx: 1, loserIdx: 3 });
+  });
+});
+
+describe("walkoutWinners, among players level on points", () => {
+  const [one, two] = [[card("4", "hearts")], [card("5", "hearts"), card("6", "hearts")]];
+  const winner = (players: ReturnType<typeof seat>[], points = 5) =>
+    walkoutWinners(
+      {
+        players,
+        playerMap: Object.fromEntries(players.map((_, i) => [i, `u${i}`])),
+        vacatedSeats: new Map(),
+        cumulativeScores: Object.fromEntries(players.map((_, i) => [`u${i}`, points])),
+      },
+      "free_for_all",
+      []
+    );
+
+  test("who went out first wins, though named later", () => {
+    assert.deepEqual(winner([seat(0, one), seat(1, [], { finishPosition: 2 }), seat(2, [], { finishPosition: 1 })]), [2]);
+  });
+
+  test("with nobody out, fewer cards win", () => {
+    assert.deepEqual(winner([seat(0, two), seat(1, one), seat(2, two)]), [1]);
+  });
+
+  test("level on cards too, the first seat wins", () => {
+    assert.deepEqual(winner([seat(0, one), seat(1, one), seat(2, one)]), [0]);
+  });
+
+  test("nobody wins before the first point", () => {
+    assert.deepEqual(winner([seat(0, one), seat(1, two)], 0), []);
   });
 });
