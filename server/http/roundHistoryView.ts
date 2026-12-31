@@ -92,11 +92,11 @@ export async function getRoundHistoryView(userId: string): Promise<RoundHistoryR
     const participants = opponents.map((id): HistoryParticipantDto => {
       if (!isBotSeatKey(id)) {
         const human = humans.get(id);
-        return { name: human?.username ?? null, figure: human?.figure ?? null, bot: false, userId: human ? id : null };
+        return human ? { name: human.username, figure: human.figure, bot: false, userId: id } : { name: null, bot: false, userId: null };
       }
       const seat = botSeatIndex(id);
       const named = replay?.seats.find((s) => s.seatIndex === seat);
-      return { name: named?.name ?? null, figure: null, bot: true, userId: null };
+      return { name: named?.name ?? null, bot: true, userId: null };
     });
     return { ...row, opponents, participants, replayId: replay?.id ?? null };
   });

@@ -1,1 +1,1 @@
-ALTER TABLE "users" ADD COLUMN "figure" smallint;
+ALTER TABLE "users" ADD COLUMN "figure" integer;

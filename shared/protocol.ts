@@ -166,6 +166,8 @@ export interface ServerToClientEvents {
    */
   "game:achievements_unlocked": (unlocked: { achievementIds: string[] }) => void;
   "game:rejoin_failed": (refusal: RejoinRefusal) => void;
+  /** Who sits, or sat, at the table and what they chose to be drawn as, to one account arriving at it: the state has names alone. */
+  "game:figures": (people: { username: string; figure: number | null }[]) => void;
   "game:reaction": (reaction: { emoji: string } & Speaker) => void;
   /** Not a shape of `game:reaction`: a phrase is words, a reaction is an emoji. */
   "game:phrase": (said: { phrase: string } & Speaker) => void;

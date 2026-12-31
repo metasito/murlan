@@ -388,9 +388,9 @@ export const friendStore = {
   },
 
   /** Whom this player has blocked, newest first. */
-  async getBlocked(blockerId: string): Promise<{ id: string; username: string }[]> {
+  async getBlocked(blockerId: string): Promise<RequestUser[]> {
     return db()
-      .select({ id: users.id, username: users.username })
+      .select(requestUser)
       .from(userBlocks)
       .innerJoin(users, eq(userBlocks.blockedId, users.id))
       .where(eq(userBlocks.blockerId, blockerId))

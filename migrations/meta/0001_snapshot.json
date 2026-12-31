@@ -1,5 +1,5 @@
 {
-  "id": "86e821c3-2cd7-4869-b61d-6b89d97a484e",
+  "id": "c1de14b2-fa0b-4c2d-8615-f2aa2034050b",
   "prevId": "03aa4374-b797-4e82-a4dd-f10feb4bee17",
   "version": "7",
   "dialect": "postgresql",
@@ -1954,7 +1954,7 @@
         },
         "figure": {
           "name": "figure",
-          "type": "smallint",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },

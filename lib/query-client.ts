@@ -108,7 +108,8 @@ export async function api(target: string | ApiKey, input: { body?: unknown; para
     const text = await res.text();
     try {
       const answer: unknown = JSON.parse(text);
-      learnFigures(answer);
+      // The ranking is kept up to half a minute, by the server and by the client.
+      learnFigures(answer, url.pathname.startsWith("/api/ratings/leaderboard"));
       return answer;
     } catch {
       throw new ApiError(res.status, null, text);

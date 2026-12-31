@@ -101,7 +101,8 @@ export interface HistoryParticipantDto {
    * because it does not know the reader's language.
    */
   name: string | null;
-  figure: number | null;
+  /** Never of a bot: it may have a person's name. */
+  figure?: number | null;
   bot: boolean;
   /** The account a report or block reaches: null for a bot and for an account deleted since. */
   userId: string | null;
@@ -156,6 +157,8 @@ export interface UserSearchHit {
 export interface BlockedPlayer {
   id: string;
   username: string;
+  /** Absent on one blocked just now, until the list is read again. */
+  figure?: number | null;
 }
 
 export interface SocketTicketDto {

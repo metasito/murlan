@@ -32,9 +32,12 @@ it('keeps what each answer says of each name in it, and forgets a choice the ser
   const before = result.current;
   await act(async () => learnFigures([{ username: 'dea', figure: 7 }, { username: 'Ilir' }]));
   expect(result.current).toBe(before);
+  // A ranking read a while ago does not undo a choice, and still tells of whoever is new here.
+  await act(async () => learnFigures([{ username: 'Dea', figure: 2 }, { username: 'Mira', figure: null }, { username: 'Teuta', figure: 5 }], true));
+  expect(Object.fromEntries(result.current)).toEqual({ dea: 7, ilir: 3, mira: 4, teuta: 5 });
   // A name another account has taken over, and a figure only a later version draws.
   await act(async () => learnFigures([{ username: 'Dea', figure: null }, { username: 'Ilir', figure: FIGURE_COUNT }]));
-  expect(Object.fromEntries(result.current)).toEqual({ mira: 4 });
+  expect(Object.fromEntries(result.current)).toEqual({ mira: 4, teuta: 5 });
 });
 
 it('saves the hat and the colour chosen on the profile, and nothing on Cancel', async () => {

@@ -62,7 +62,7 @@ describe("blocking and reporting a player", { skip: hasDatabase() ? false : skip
     assert.equal(asked.status, 404);
     assert.equal(((await asked.json()) as { code: string }).code, "USER_NOT_FOUND");
     assert.deepEqual(await (await call(ana, "GET", "/api/friends/requests")).json(), [], "no request reached the blocker");
-    assert.deepEqual(await (await call(ana, "GET", "/api/blocks")).json(), [{ id: besi.user.id, username: "block_besi" }]);
+    assert.deepEqual(await (await call(ana, "GET", "/api/blocks")).json(), [{ id: besi.user.id, username: "block_besi", figure: null }]);
     assert.deepEqual(await (await call(besi, "GET", "/api/blocks")).json(), [], "the list is the blocker's alone");
 
     assert.equal((await call(ana, "DELETE", `/api/blocks/${besi.user.id}`)).status, 200);

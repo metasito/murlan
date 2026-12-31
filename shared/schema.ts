@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, pgSequence, text, uuid, varchar, timestamp, date, integer, smallint, bigint, boolean, pgEnum, jsonb, index, uniqueIndex, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, pgSequence, text, uuid, varchar, timestamp, date, integer, bigint, boolean, pgEnum, jsonb, index, uniqueIndex, primaryKey } from "drizzle-orm/pg-core";
 import { ROOM_CODE_LENGTH } from "./roomCode.ts";
 import type { LastMove } from "../lib/game/gameEngine.ts";
 import type { PersistedEnvelope, StoredMoveLog } from "./persistedEnvelope.ts";
@@ -25,7 +25,7 @@ export const users = pgTable(
     lastSeen: timestamp("last_seen"),
     tutorialSeenAt: timestamp("tutorial_seen_at"),
     /** Which figure the player chose to be drawn as (`shared/figure.ts`); null, the one their name draws. */
-    figure: smallint("figure"),
+    figure: integer("figure"),
     /** Off, no friend is offered this account's match to watch. */
     friendsMayWatch: boolean("friends_may_watch").notNull().default(true),
     // One boolean, not a roles table. If a second admin ever exists, that is

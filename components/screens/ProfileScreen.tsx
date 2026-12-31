@@ -41,6 +41,7 @@ import { ratingWords } from "@/lib/ratingWords";
 import { Colors, Font, FontSize, IconSize, Motion, Spacing, TOUCH_TARGET_MIN, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import type { RatingDto, RoundHistoryDto, UserStatsDto } from "@/shared/http";
+import { isFigure } from "@/shared/figure";
 import { USERNAME_MAX } from "@/shared/username";
 
 type Shown = "me" | "earned" | "look";
@@ -308,7 +309,8 @@ function Profile() {
   /** The figure being chosen, while it is. */
   const [figureDraft, setFigureDraft] = useState<number | null>(null);
   const typed = draft?.trim() || (user?.username ?? "");
-  const figure = figureDraft ?? user?.figure ?? drawnBy(typed);
+  const own = isFigure(user?.figure) ? user.figure : null;
+  const figure = figureDraft ?? own ?? drawnBy(typed);
   // Signed out, home's door here is Customise, so the screen is that alone.
   const look = signedOut || view === "look";
   const tabsH = signedIn && !page.lying ? HEADER_TABS_H : 0;
@@ -373,12 +375,12 @@ function Profile() {
           {draft !== null ? (
             // At once: what is still arriving on the web is hidden, and a field that is hidden takes no focus.
             <View style={[styles.board, lying && { width: w }]}>
-              <Rename username={user.username} draft={draft} drawn={(user.figure ?? null) === null} tight={lying && h < RENAME_AIRY_H} onDraft={setDraft} onDone={() => setDraft(null)} />
+              <Rename username={user.username} draft={draft} drawn={own === null} tight={lying && h < RENAME_AIRY_H} onDraft={setDraft} onDone={() => setDraft(null)} />
               <AccountKey word={t("profile.accountDoor")} onPress={openAccount} />
             </View>
           ) : figureDraft !== null ? (
             <View style={[styles.board, lying && { width: w }]}>
-              <FigureChoice figure={user.figure ?? drawnBy(user.username)} draft={figureDraft} tight={lying && h < RENAME_AIRY_H} onDraft={setFigureDraft} onDone={() => setFigureDraft(null)} />
+              <FigureChoice figure={own} draft={figureDraft} tight={lying && h < RENAME_AIRY_H} onDraft={setFigureDraft} onDone={() => setFigureDraft(null)} />
             </View>
           ) : (
             <Animated.View entering={entering} style={[styles.board, lying && { width: w }]}>

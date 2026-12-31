@@ -100,13 +100,16 @@ describe("spectator mode", { skip: hasDatabase() ? false : skipMessage() }, () =
   });
 
   test("a spectator receives the table with every hand hidden", async () => {
-    const { room } = await seatedGame("spec_watch");
+    const { room, alice } = await seatedGame("spec_watch");
+    await fetch(`${server.url}/api/users/me/figure`, { method: "POST", headers: { "content-type": "application/json", cookie: alice.cookie }, body: JSON.stringify({ figure: 7 }) });
     const watcher = await connectAs(server, "spec_watch_eve");
     sockets.push(watcher.socket);
 
     const state = waitFor(watcher.socket, "game:state");
+    const figures = waitFor(watcher.socket, "game:figures");
     watcher.socket.emit("room:spectate", { code: room.code });
     const seen = await state;
+    assert.deepEqual((await figures).map(({ username, figure }) => [username, figure]).sort(), [["spec_watch_alice", 7], ["spec_watch_bob", null]]);
 
     assert.equal(seen.viewerSeatIndex, null, "a spectator holds no seat");
     assert.ok(seen.players.length >= 2);

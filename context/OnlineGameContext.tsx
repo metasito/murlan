@@ -1026,10 +1026,13 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       if (payload.code === SESSION_REPLACED) rejoin.answered();
     };
 
+    const onFigures = (people: unknown) => learnFigures(people);
+
     socket?.on("socket:error", onSocketError);
     socket?.on("game:started", onGameStarted);
     socket?.on("connect", onConnect);
     socket?.on("room:state", onRoomState);
+    socket?.on("game:figures", onFigures);
     socket?.on("room:error", onRoomError);
     socket?.on("game:state", onGameState);
     socket?.on("game:turn_deadline", onTurnDeadline);
@@ -1054,6 +1057,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       socket?.off("game:started", onGameStarted);
       socket?.off("connect", onConnect);
       socket?.off("room:state", onRoomState);
+      socket?.off("game:figures", onFigures);
       socket?.off("room:error", onRoomError);
       socket?.off("game:state", onGameState);
       socket?.off("game:turn_deadline", onTurnDeadline);

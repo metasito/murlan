@@ -23,6 +23,7 @@ import {
   clearAutoStart,
   seatHoldMs,
 } from "../game/gameTimers.ts";
+import { shownAs } from "../game/userNames.ts";
 import { sendGameStateTo } from "../game/gamePersistence.ts";
 import { roundOverToResend } from "../game/roundOver.ts";
 import { rankedInLobby, rankedInMatch } from "../game/ladderTerms.ts";
@@ -177,6 +178,12 @@ export async function emitRoomStateTo(
 
 /** The table as it stands, to one account arriving at it, seated or watching. */
 export function showTable(rt: TableRuntime, userId: string, game: OnlineGameState): void {
+  void track(
+    shownAs([...Object.values(game.playerMap), ...[...game.vacatedSeats.values()].map((seat) => seat.userId)]).then(
+      (people) => rt.out.user(userId).emit("game:figures", [...people.values()].map(({ username, figure }) => ({ username, figure }))),
+      (err: unknown) => logger.warn({ err, roomId: game.roomId }, "figures read failed; the table is drawn by its names")
+    )
+  );
   sendGameStateTo(rt, userId, game, { asked: true });
   // The client reads this as the framing of a round that has just begun and
   // zeroes the match verdict along with it, so it is only right while one is

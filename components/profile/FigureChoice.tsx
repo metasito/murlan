@@ -28,7 +28,7 @@ const DISC = 28;
 const upTo = (count: number) => Array.from({ length: count }, (_, i) => i);
 
 /** What the player is drawn as: a hat and a colour. The card beside it is drawn for `draft` as they choose. */
-export function FigureChoice({ figure, draft, tight, onDraft, onDone }: { /** The one they have. */ figure: number; draft: number; /** On the shortest phones. */ tight: boolean; onDraft: (figure: number) => void; onDone: () => void }) {
+export function FigureChoice({ figure, draft, tight, onDraft, onDone }: { /** The one they chose; null while their name draws it. */ figure: number | null; draft: number; /** On the shortest phones. */ tight: boolean; onDraft: (figure: number) => void; onDone: () => void }) {
   const { t } = useTranslation();
   const { chooseFigure } = useAuth();
   const [error, setError] = useState<string | null>(null);
