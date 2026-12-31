@@ -21,7 +21,7 @@ RUN install -d -o node /app/compile-cache \
 FROM mirror.gcr.io/library/node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 ENV NODE_ENV=production NODE_COMPILE_CACHE=/app/compile-cache
 WORKDIR /app
-# First and apart: built on a warm cache, a release that changes no dependency pushes and pulls none of it.
+# First and apart, so that the app's own layer is the small one.
 COPY --from=build /server_modules node_modules
 COPY --from=build /app .
 # Last, so a new commit rebuilds no layer above it.

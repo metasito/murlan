@@ -18,7 +18,9 @@ request runs were red, a branch took 5.7 runs, and one run took 34 jobs and 98 m
    was green on 34 of 58 commits a browser spec had caught. A change that cannot reach the app skips the native suite,
    the browser and the build (`tools/ci/scopeOf.mjs`).
 2. **main runs everything, after the merge.** Every push that reaches the app runs the whole browser
-   suite; the device compiles are `native.yml`'s. A red main files an issue as its run ends, and is
+   suite, unless a run already passed that exact tree with every job and every spec: then it runs none
+   again (`tools/ci/full-green.mjs`, 2026-12-31: main repeated 8 minutes of what the pull request had
+   just proved). The nightly run stays the second sample. The device compiles are `native.yml`'s. A red main files an issue as its run ends, and is
    fixed forward. No image is published from a red main, and a store build is made only of main,
    with its `CI gate` green.
 3. **CI retries a browser or native test once.** The flake is named on the run and stops nothing.

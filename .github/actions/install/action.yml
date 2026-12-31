@@ -17,7 +17,9 @@ runs:
       with:
         path: node_modules
         # patch-package rewrites node_modules at postinstall, so the patches are an input too.
-        key: node-modules-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'patches/**') }}
+        # Node by its major (`.node-version`), not the runner's patch: runners differ, and each patch held
+        # its own 450 MB copy until the repository's 10 GB of caches evicted each other.
+        key: node-modules-${{ runner.os }}-${{ hashFiles('.node-version', 'package-lock.json', 'patches/**') }}
     - if: steps.modules.outputs.cache-hit != 'true'
       shell: bash
       run: npm ci
