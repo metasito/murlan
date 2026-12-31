@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { loadAction } from "../helpers/workflow.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 const workflows = path.join(repoRoot, ".github", "workflows");
@@ -49,4 +50,14 @@ test("the node_modules cache is keyed by .node-version, not by the runner's Node
   const key = /^\s*key: (node-modules-.*)$/m.exec(source)?.[1] ?? "";
   assert.match(key, /hashFiles\('\.node-version',/);
   assert.doesNotMatch(key, /node-version \}\}/);
+});
+
+test("every run restores node_modules, and only main saves it", () => {
+  const cache = loadAction("install").steps!.filter((s) => s.uses?.startsWith("actions/cache"));
+  assert.deepEqual(cache.map((s) => s.uses!.split("@")[0]), ["actions/cache/restore", "actions/cache/save"]);
+  const [restore, save] = cache;
+  assert.equal(restore!.if, undefined);
+  assert.equal(save!.if, `github.ref == 'refs/heads/main' && steps.${restore!.id}.outputs.cache-hit != 'true'`);
+  assert.equal(save!.with?.key, `\${{ steps.${restore!.id}.outputs.cache-primary-key }}`);
+  assert.equal(save!.with?.path, restore!.with?.path);
 });

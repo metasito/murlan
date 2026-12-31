@@ -22,9 +22,8 @@ const EVERY_LOCALE: Rule[] = [
   { why: "shouted capitals", re: /(?<!\p{L})\p{Lu}{4,}(?!\p{L})/u, sample: "VALID COMBINATIONS", keys: CAPS_KEYS },
 ];
 
-/** Spelled in halves so tests/tooling/glossaryWords.test.ts, which retires both words, does not flag this file. */
-const OLD_BOT = "A" + "I";
-const OLD_ROUND = "man" + "che";
+const OLD_BOT = "AI";
+const OLD_ROUND = "manche";
 
 const RULES: Record<"en" | "it" | "sq", Rule[]> = {
   en: [

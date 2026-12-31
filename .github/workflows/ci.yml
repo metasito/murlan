@@ -834,6 +834,19 @@ jobs:
       # `.node-version` is production's (tests/server/deployRuntime.test.ts).
       - uses: ./.github/actions/install
 
+      # For the two web exports below, by the rule of the secret scan's cache. Its own key: Metro keys a module
+      # on the EXPO_PUBLIC_* flags too, so the browser tests' entries never hit here. app.json is in it because
+      # babel writes the app's manifest into a module Metro keys without it.
+      - name: Restore Metro's cache of the two web exports
+        id: metro
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          path: /tmp/metro-cache
+          key: metro-build-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'scripts/metro/**', 'babel.config.js', 'app.json', 'app.config.js') }}-${{ github.run_id }}
+          restore-keys: metro-build-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'scripts/metro/**', 'babel.config.js', 'app.json', 'app.config.js') }}
+
       - name: Build the web and server bundles
         run: npm run expo:web:build && npm run server:build
 
@@ -853,6 +866,15 @@ jobs:
         env:
           EXPO_PUBLIC_DIAGNOSTICS: "1"
         run: npx expo export --platform web --output-dir dist-diag && node scripts/dev/e2eBuildMark.mjs --present dist-diag --mark diagnostics
+
+      - name: Keep Metro's cache of the two web exports
+        if: github.event.schedule || steps.metro.outputs.cache-matched-key == ''
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/metro-cache
+          key: ${{ steps.metro.outputs.cache-primary-key }}
 
       # Booted from here, away from the checkout's node_modules, a package the assembly missed is a red.
       - name: Assemble what production runs

@@ -20,7 +20,6 @@ export const SCANS = [
   "tests/engine/sharedGameFlowScan.test.ts",
   "tests/integration/gameplayScan.test.ts",
   "tests/server/activeGameStoreScan.test.ts",
-  "tests/server/dbRoles.test.ts",
   "tests/server/dbTlsScan.test.ts",
   "tests/server/deployRuntime.test.ts",
   "tests/server/historyBound.test.ts",

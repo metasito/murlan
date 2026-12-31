@@ -16,11 +16,13 @@ import {
   SELECT_TILT,
   selectTilt,
   cardUnder,
+  entryOffset,
   restingOrigin,
   risen,
   computeHandLayout,
   handRoom,
   slotForCard,
+  slotPlace,
   hitWidth,
   layoutHandRow,
   type HandStrips,
@@ -257,6 +259,34 @@ describe("computeHandLayout, bounds", () => {
       }
     }
   });
+});
+
+describe("a card's place says one thing three ways", () => {
+  const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a}, not ${b}`);
+  for (const phone of PHONES)
+    for (const seats of [2, 3, 4])
+      for (const onTurn of [false, true])
+        test(`${phone.name}, ${seats} seats, ${onTurn ? "on" : "off"} turn: its style, its centre at rest and the top a finger finds agree`, () => {
+          const scale = tableScale(phone);
+          const frame = computeTableFrame({ width: phone.width, height: phone.height, insets: { top: 0, bottom: 0, left: 0, right: 0 }, scale });
+          const ids = Array.from({ length: Math.max(...dealCards(seats).hands.map((h) => h.length)) }, (_, i) => `c${i}`);
+          for (const [how, out] of Object.entries({ whole: {}, arriving: { arriving: Math.floor(ids.length / 2) }, held: { held: ids[2] } })) {
+            const row = layoutHandRow({ ids, ...out, size: handCardSize(scale, onTurn, false), roomW: frame.handRoomW, availW: frame.handAvailW, ceiling: Infinity });
+            const { w, h } = row.size;
+            const from = { dx: 37, dy: -91 };
+            row.cards.forEach((at, i) => {
+              const enters = entryOffset(row, at, from);
+              near(at.restX + enters.dx, row.left + row.width / 2 + w / 2 + from.dx, `${how}, ${row.strips.ids[i]}: enters from one point across`);
+              near(at.restY + enters.dy, row.base - row.arrivalRise + from.dy, `${how}, ${row.strips.ids[i]}: enters from one point down`);
+              const card = `${how}, ${row.strips.ids[i]}`;
+              near(at.restX, row.left + at.left + w / 2, `${card}: across`);
+              near(at.restY, row.base - at.bottom - h / 2, `${card}: down`);
+              near(row.strips.tops[i], -at.bottom - row.crop, `${card}: its top`);
+              // Only a slot held open for a card on its way moves the others off the whole hand's arc.
+              if (how !== "arriving") near(at.bottom, slotPlace(row, ids.indexOf(row.strips.ids[i])).bottom, `${card}: on the arc`);
+            });
+          }
+        });
 });
 
 describe("a selected card's tilt", () => {

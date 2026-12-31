@@ -186,7 +186,7 @@ describe("ci.yml counts by the jobs whose steps moved", () => {
 
 test("a test that lists the repository runs on every change", () => {
   const listers = testsListingTheRepo();
-  for (const known of ["docReferences", "handBuiltNodeModulesPaths", "licence", "ciScope"]) assert.ok(listers.includes(`tests/tooling/${known}.test.ts`), `${known} is not seen to list the repo`);
+  for (const known of ["docReferences", "licence", "ciScope"]) assert.ok(listers.includes(`tests/tooling/${known}.test.ts`), `${known} is not seen to list the repo`);
   assert.deepEqual(listers.filter((f) => !jobsRunning(f).includes("verify")), []);
 });
 

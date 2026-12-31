@@ -34,7 +34,7 @@ meant to stay, and each row says when to open it.
 | [`ARCHITECTURE-ONLINE.md`](engineering/ARCHITECTURE-ONLINE.md) | You're changing sockets, table ownership, disconnects or what is stored. |
 | [`WEB-PERF.md`](engineering/WEB-PERF.md) | The web build is slow or janky. |
 | [`perf/README.md`](engineering/perf/README.md) | You're making a speed claim: how its evidence is generated. |
-| [`BUNDLE.md`](engineering/BUNDLE.md) | You're adding a dependency and want to know what it costs. |
+| [`BUNDLE.md`](engineering/BUNDLE.md) | You're adding a dependency or an asset and want to know what ships, and how to measure its cost. |
 | [`CARD-ART.md`](engineering/CARD-ART.md) | You're rendering or changing card art. |
 | [`MUSIC.md`](engineering/MUSIC.md), [`SOUNDS.md`](engineering/SOUNDS.md) | You're changing the music or a sound effect: sources, licences, encoding. |
 | [`tests/e2e/online-table-record/README.md`](../tests/e2e/online-table-record/README.md) | You're changing the table's layout: the measurements it is held to. |

@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const SCRIPT = fileURLToPath(new URL("../../tools/agent/worktrees.mjs", import.meta.url));
 
 // Named for the shape rather than the case. The real link is the install junction, but a test
-// file joining that literal name trips the scanner in handBuiltNodeModulesPaths.test.ts.
+// file joining that literal name trips `no-hand-built-install-path` in config/eslint/guards.cjs.
 const LINK = "linked-install";
 
 let root: string | null = null;
