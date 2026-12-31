@@ -37,6 +37,8 @@ export interface LobbyPort {
     | "updateRoomVisibility"
     | "findQuickMatchCandidates"
   >;
+  /** `server/store/friendStore.ts` `blockedAmong`. */
+  blockedAmong(userId: string, others: readonly string[]): Promise<boolean>;
   watching: Map<string, string>;
   /** `server/socket/seating.ts` `seatSocket`, the only way a socket takes a seat; false when the socket is gone. */
   seat(roomId: string): Promise<boolean>;
@@ -181,6 +183,10 @@ export async function spectateRoomIntent(
 ): Promise<Outcome> {
   const room = await port.store.getRoomByCode(code.toUpperCase());
   if (!room) return refuse("ROOM_NOT_FOUND");
+
+  // Told as a code no room has, so a blocked player cannot tell. A seated one is the table's to refuse.
+  const seated = (await port.store.getRoomPlayers(room.id)).map((p) => p.userId);
+  if (!seated.includes(port.userId) && (await port.blockedAmong(port.userId, seated))) return refuse("ROOM_NOT_FOUND");
 
   // Before the table admits them: admission already sends its state, over the one they are playing.
   const free = await claimOnlySeat(port, async () => {

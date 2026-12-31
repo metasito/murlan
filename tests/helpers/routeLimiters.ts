@@ -50,4 +50,7 @@ export const LIMITERS: Record<string, string[]> = {
   "POST /api/player-reports/:userId": ["playerReportLimiter"],
   "POST /api/client-errors": ["errorReportLimiter"],
   "POST /api/bug-reports": ["bugReportLimiter"],
+  "POST /admin/users/:userId/suspend": ["adminLimiter"],
+  "POST /admin/users/:userId/restore": ["adminLimiter"],
+  "POST /admin/users/:userId/reset-name": ["adminLimiter"],
 };

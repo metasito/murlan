@@ -36,6 +36,8 @@ function fakePort(opts: {
   takeBack?: { ok: boolean; code?: string };
   live?: unknown;
   heldBackMs?: number;
+  /** Everybody with a block either way with the caller. */
+  blocked?: string[];
 }) {
   const calls: string[] = [];
   const room = opts.room === null ? undefined : { ...ROOM, ...opts.room };
@@ -43,6 +45,7 @@ function fakePort(opts: {
   const port = {
     userId: "u1",
     socketId: "s1",
+    blockedAmong: async (_userId: string, others: readonly string[]) => others.some((id) => opts.blocked?.includes(id)),
     watching: new Map<string, string>(opts.watching ?? []),
     store: {
       createRoom: async (
@@ -260,6 +263,18 @@ describe("room:spectate", () => {
     const { port, calls } = fakePort({ room: null });
     assert.deepEqual(await spectateRoomIntent(port, { code: "ABCDEF" }), told("ROOM_NOT_FOUND"));
     assert.deepEqual(calls.slice(1), []);
+  });
+
+  test("a block with anybody seated is told as an unknown code, and the table is never asked", async () => {
+    const { port, calls, watching } = fakePort({ seated: ["u0", "u2"], blocked: ["u2"] });
+    assert.deepEqual(await spectateRoomIntent(port, { code: "ABCDEF" }), told("ROOM_NOT_FOUND"));
+    assert.deepEqual(calls.slice(1), []);
+    assert.equal(watching.size, 0);
+  });
+
+  test("a seated player is still told so, whoever they blocked at the table", async () => {
+    const { port } = fakePort({ seated: ["u0", "u1"], blocked: ["u0"], admit: { ok: false, code: "ALREADY_IN_ROOM" } });
+    assert.deepEqual(await spectateRoomIntent(port, { code: "ABCDEF" }), told("ALREADY_IN_ROOM"));
   });
 
   test("a table refusal is told ALREADY_IN_ROOM and SPECTATORS_FULL by name and the rest as GAME_NOT_FOUND", async () => {
