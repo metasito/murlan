@@ -169,7 +169,7 @@ export function SettingsModal() {
           ...(user.hasPassword === false ? [] : [{ icon: <Ionicons name="lock-closed-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("profile.changePasswordAction"), onPress: () => setAsked("password") }]),
           { icon: <Ionicons name="download-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: exporting ? t("settings.exporting") : t("settings.exportDataShort"), label: t("settings.exportData"), hint: t("settings.exportDataA11yHint"), busy: exporting, onPress: handleExport },
         ],
-        [{ icon: <SwitchVisual on={mayWatch} scale={0.8} />, word: t("settings.friendsMayWatch"), hint: t("settings.friendsMayWatchA11yHint"), on: mayWatch, onPress: () => void letWatch(!mayWatch) },
+        [{ icon: <SwitchVisual on={mayWatch} scale={0.8} />, word: t("settings.friendsMayWatch"), hint: t("settings.friendsMayWatchA11yHint"), on: mayWatch, busy: asking !== null, onPress: () => void letWatch(!mayWatch) },
           { icon: <Ionicons name="log-out-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("settings.logout"), label: t("settings.logoutA11yLabel"), busy: loggingOut, onPress: confirmLogout }],
       ]
     : [];

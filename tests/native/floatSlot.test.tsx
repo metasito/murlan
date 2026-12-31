@@ -271,6 +271,9 @@ describe('the table puts up the viewer’s own pass', () => {
     const r = await render(table(LED, 0));
     await r.rerender(table(passed, 0));
     expect(await said()).toBe(1);
+    const watched = { ...passed, watchers: 1 };
+    await r.rerender(table(watched, 0));
+    expect(await said()).toBe(1);
     await r.rerender(table(drinPlayedTwoPassed, 0));
     expect(await said()).toBe(0);
     await r.rerender(table(closedByAna, 0));

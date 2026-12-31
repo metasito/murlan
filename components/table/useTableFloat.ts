@@ -39,7 +39,8 @@ export function useTableFloat(i: {
     const shown = nextFloat(
       float,
       {
-        viewerPassed: moved
+        // A state that only says who is watching now is no news to what is being read.
+        viewerPassed: moved && (move || seen.gameState.watchers === gameState.watchers)
           ? move?.kind === "pass" && viewerOwnsSeat(move.seat, viewerSeat, spectating)
           : undefined,
         error: erred ? error : undefined,

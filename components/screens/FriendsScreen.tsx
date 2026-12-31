@@ -296,6 +296,12 @@ export function FriendsScreen() {
     setAddLoading(false);
   }
 
+  function watchFriend(code: string) {
+    spectateRoom(code);
+    // A match that has ended since is off the list for the next press.
+    markStale(qc, [queryKey("friends")]);
+  }
+
   useFocusEffect(
     useCallback(() => {
       refresh();
@@ -408,7 +414,7 @@ export function FriendsScreen() {
             mark={here && <PresenceDot testID="friend-online-mark" size={ONLINE_DOT} online />}
             open={recordOf(friend)}
           >
-            {here && !room && friend.watchCode ? <FrameKey label={t("friends.watchA11yLabel", { username: friend.username })} words={t("onlineLobby.watch")} onPress={() => spectateRoom(friend.watchCode!)} /> : here && <FrameKey label={t("room.inviteA11yLabel", { username: friend.username })} words={t("room.invite")} onPress={() => invite(friend.id)} />}
+            {here && !room && friend.watchCode ? <FrameKey label={t("friends.watchA11yLabel", { username: friend.username })} words={t("onlineLobby.watch")} onPress={() => watchFriend(friend.watchCode!)} /> : here && <FrameKey label={t("room.inviteA11yLabel", { username: friend.username })} words={t("room.invite")} onPress={() => invite(friend.id)} />}
           </FriendFigure>
         );
       })}

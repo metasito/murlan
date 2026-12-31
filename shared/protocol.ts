@@ -33,7 +33,11 @@ export type WireExchangePhase =
   | { kind: "settled"; winnerIdx: number; loserIdx: number; cardToLoser?: Card; cardFromLoser?: Card };
 
 /** A state the table is drawn from: the engine's own offline, or one viewer's online. */
-export type ViewedGameState = Omit<GameState, "exchangePhase"> & { exchangePhase?: WireExchangePhase };
+export type ViewedGameState = Omit<GameState, "exchangePhase"> & {
+  exchangePhase?: WireExchangePhase;
+  /** How many are watching; absent for nobody. */
+  watchers?: number;
+};
 
 /**
  * Where a state stands in its table's order. A client applies a state only above the last one it
@@ -52,8 +56,6 @@ export type ViewerGameState = Omit<ViewedGameState, "players"> & {
   viewerSeatIndex: number | null;
   turnDeadlineMs?: number;
   turnRemainingMs: number;
-  /** How many are watching; absent for nobody. */
-  watchers?: number;
   /** Opaque to the client: a move intent echoes it as `turn`, and the server refuses one that names any other. */
   turn: string;
 };
