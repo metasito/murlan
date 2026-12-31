@@ -5,7 +5,7 @@
 // play, reactions and phrases, the end-of-match board's rematch vote, and the connection-loss
 // states (reconnect notice, a player leaving, a failed rejoin).
 
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useSeatBackGuard } from "@/context/useSeatBackGuard";
 import { View, Text, StyleSheet } from "react-native";
 import { router } from "expo-router";
@@ -60,11 +60,20 @@ import { useLiveMatchAwake } from "@/lib/device/keepAwake";
  */
 const OVERLAY_LAYER_Z = Layer.overlay;
 
-/** The way the room this table belongs to is played. */
+const ROOM_KEY = "murlan-table-room";
+/** The browser tab's own memory: what a page loaded again was drawn as. An app is never loaded again on its table. */
+const tab = typeof sessionStorage === "undefined" ? null : sessionStorage;
+
+/** The way the room this table belongs to is played: until the server says, as it was when the page was loaded again. */
 function useRoom(): HomeMode {
   const { room, isSpectator } = useOnlineRoom();
   // Whoever watches came in by a code, out of the friends' room.
-  return isSpectator || (room && !room.autoStart) ? "friends" : "online";
+  const said = isSpectator || (room && !room.autoStart) ? "friends" : room && "online";
+  const [before] = useState(() => tab?.getItem(ROOM_KEY));
+  useEffect(() => {
+    if (said) tab?.setItem(ROOM_KEY, said);
+  }, [said]);
+  return said ?? (before === "friends" ? "friends" : "online");
 }
 
 function OnlineGameScreen() {

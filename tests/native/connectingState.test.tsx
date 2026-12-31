@@ -23,6 +23,16 @@ jest.mock('expo-router', () => ({
 // factories above close over, and expo-router's would capture an undefined one.
 jest.mock('expo-router/react-navigation', () => ({ ...jest.requireActual<object>('expo-router/react-navigation'), usePreventRemove: () => {} }));
 
+const mockWaitedIn = jest.fn();
+jest.mock('@/components/RoomWait', () => {
+  const real = jest.requireActual<typeof import('@/components/RoomWait')>('@/components/RoomWait');
+  return { ...real, RoomWait: (props: Parameters<typeof real.RoomWait>[0]) => (mockWaitedIn(props.room), real.RoomWait(props)) };
+});
+
+// A browser tab's memory, which a phone has none of.
+const tab = new Map<string, string>();
+Object.assign(globalThis, { sessionStorage: { getItem: (key: string) => tab.get(key) ?? null, setItem: (key: string, value: string) => tab.set(key, value) } });
+
 const OnlineGameScreen = (require('@/app/(online)/game') as { default: React.ComponentType })
   .default;
 
@@ -56,6 +66,22 @@ describe('the online table with no state yet', () => {
     expect(view.getByText(locale['onlineGame.connecting'])).toBeTruthy();
 
     await view.unmount();
+  });
+
+  it('waits in the colour of the room the page was loaded again in', async () => {
+    tab.clear();
+    const user = { user: { id: 'u1', username: 'Ana' }, online: true, connected: true };
+    const first = await renderApp(<OnlineGameScreen />, user);
+    expect(mockWaitedIn).toHaveBeenLastCalledWith('online');
+    await first.unmount();
+
+    const watched = await mount();
+    await watched.unmount();
+    mockWaitedIn.mockClear();
+    const again = await renderApp(<OnlineGameScreen />, user);
+    expect(mockWaitedIn).toHaveBeenCalled();
+    expect(new Set(mockWaitedIn.mock.calls.flat())).toEqual(new Set(['friends']));
+    await again.unmount();
   });
 
   it('offers a back control a screen reader can reach', async () => {
