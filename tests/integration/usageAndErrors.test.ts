@@ -9,6 +9,7 @@ import { flushTelemetry } from "../../server/shared/telemetryBatch.ts";
 import { trackStep, usageByDay } from "../../server/shared/usage.ts";
 import { ERROR_GROUPS_KEPT, ERROR_GROUP_RETENTION_DAYS, recentServerErrors } from "../../server/http/serverErrors.ts";
 import { sweepRetention } from "../../server/game/retention.ts";
+import { openAdmin } from "../helpers/admin.ts";
 import { logger } from "../../server/shared/logger.ts";
 import { db } from "../../server/store/db.ts";
 import type { UsageName } from "../../shared/usage.ts";
@@ -112,8 +113,8 @@ describe("what the server records about itself", { skip: hasDatabase() ? false :
   });
 
   test("both are on /admin", async () => {
-    const { cookie } = await register(server, "usage_owner");
-    await server.query("UPDATE users SET is_admin = true WHERE username = 'usage_owner'");
+    const { cookie, user } = await register(server, "usage_owner");
+    await openAdmin(server, { userId: user.id, cookie });
     logger.error("a failure for the page");
     await flushTelemetry();
     const body = await (await fetch(`${server.url}/admin`, { headers: { cookie } })).text();

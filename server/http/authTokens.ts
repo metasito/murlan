@@ -19,6 +19,7 @@ export const EMAIL_VERIFY_CODE_TTL_MS = 15 * 60 * 1000;
 export const PASSWORD_RESET_CODE_TTL_MS = 30 * 60 * 1000;
 // Long enough for a browser to open the link the app just handed it.
 export const ACCOUNT_EXPORT_LINK_TTL_MS = 5 * 60 * 1000;
+export const ADMIN_ENTRY_LINK_TTL_MS = 15 * 60 * 1000;
 
 function hashToken(raw: string): string {
   return createHash("sha256").update(raw).digest("hex");
@@ -84,10 +85,11 @@ export async function mintAuthToken(
 
 /**
  * Redeems a token. Returns the token's userId, or null if it is unknown,
- * already used, expired or minted for a different purpose.
+ * already used, expired or minted for a different purpose. With a `holderId`
+ * only that account's own token redeems, and another's stays unspent.
  */
-export async function redeemAuthToken(rawToken: string, purpose: AuthTokenPurpose): Promise<string | null> {
-  return claimCredential({ tokenHash: hashToken(rawToken), purpose });
+export async function redeemAuthToken(rawToken: string, purpose: AuthTokenPurpose, holderId?: string): Promise<string | null> {
+  return claimCredential({ tokenHash: hashToken(rawToken), purpose, userId: holderId });
 }
 
 /**

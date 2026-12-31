@@ -21,6 +21,8 @@ const NON_API = new Set([
   ...Object.values(LEGAL_PAGES).map((path) => `GET ${path}`),
   // `requireAdmin`, and `adminLimiter` on the writes.
   "GET /admin",
+  "POST /admin/link",
+  "GET /admin/enter",
   "POST /admin/users/:userId/suspend",
   "POST /admin/users/:userId/restore",
   "POST /admin/users/:userId/reset-name",
