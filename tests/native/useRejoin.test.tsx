@@ -41,7 +41,8 @@ async function mount(room: WireRoomState | null) {
   const gameStateRef = { current: null as WireGameState | null };
   const seatLossRef = { current: null };
   const onSpent = jest.fn();
-  const view = await renderHook(() => useRejoin(mockSocket, 'u1', roomRef, gameStateRef, seatLossRef, onSpent));
+  const onWatched = jest.fn();
+  const view = await renderHook(() => useRejoin(mockSocket, 'u1', roomRef, gameStateRef, seatLossRef, onSpent, onWatched));
   return { ...view, roomRef, onSpent };
 }
 

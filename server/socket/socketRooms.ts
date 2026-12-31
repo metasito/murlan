@@ -5,10 +5,13 @@
 // `await`, exactly as it did inline. Socket.IO drops a packet that arrives
 // with no listener attached, and the client emits on its own `connect`.
 import type { HandlerContext } from "./socketTypes.ts";
+import type { TableRuntime } from "../game/tableRuntime.ts";
+import { logger } from "../shared/logger.ts";
+import { track } from "../shared/inFlight.ts";
 import { roomStore } from "../store/roomStore.ts";
-import { onEvent } from "./socketSafety.ts";
-import { socketRoomMap, spectatorRoomMap } from "../game/gameRoom.ts";
-import { clearLobbyGrace, seatHoldMs } from "../game/gameTimers.ts";
+import { inTurn, onEvent } from "./socketSafety.ts";
+import { isShuttingDown, socketRoomMap, spectatorRoomMap } from "../game/gameRoom.ts";
+import { clearLobbyGrace, quickMatchMergeMs, seatHoldMs } from "../game/gameTimers.ts";
 import { OK, type Outcome } from "../shared/refusal.ts";
 import { trackStep } from "../shared/usage.ts";
 import {
@@ -19,11 +22,12 @@ import {
   announceReleasedElsewhere,
   announceRoomChanged,
 } from "./socketTable.ts";
-import { seatSocket, stopSpectating, takeSeatBack, unseatSocket } from "./seating.ts";
+import { seatAccount, seatSocket, socketsSeatedHere, stopSpectating, takeSeatBack, unseatSocket } from "./seating.ts";
 import { REJOIN_LIMIT } from "../../shared/rejoin.ts";
 import {
   type LobbyPort,
   createRoomIntent,
+  joinEarlierQuickMatch,
   joinRoomIntent,
   quickmatchIntent,
   rejoinRoomIntent,
@@ -42,30 +46,65 @@ import {
   RoomStartSchema,
 } from "../../shared/socketSchemas.ts";
 
+function lobbyPort({ rt, socket, userId }: HandlerContext): LobbyPort {
+  return {
+    userId,
+    socketId: socket.id,
+    store: roomStore,
+    watching: spectatorRoomMap,
+    seat: (roomId) => seatSocket(rt, socket, userId, roomId),
+    takeSeatBack: (roomId) => takeSeatBack(rt, socket, userId, roomId),
+    connected: () => socket.connected,
+    releasedElsewhere: (released) => announceReleasedElsewhere(rt, userId, released),
+    leaveSeat: (roomId) => handleSeatRelease(rt, roomId, userId, { socket, source: "leave" }),
+    sendState: (state) => socket.emit("room:state", state),
+    broadcastState: (roomId, state) => rt.out.room(roomId).emit("room:state", state),
+    join: (roomId) => socket.join(roomId),
+    leave: (roomId) => socket.leave(roomId),
+    roomState: (room, players) => roomStatePayload(rt.presence, room, players),
+    table: (draft) => rt.route(draft),
+    announceFilled: (room, seated) => announceIfFilled(rt, room, seated),
+    armAutoStart: (room, seated) => scheduleAutoStart(rt, room, seated),
+    announceChanged: (roomId) => announceRoomChanged(rt, roomId),
+    clearLobbyGrace,
+    seatHoldMs,
+  };
+}
+
+/** Moves this instance's players out of the quick matches short of them into earlier ones. */
+export async function mergeQuickMatches(rt: TableRuntime): Promise<void> {
+  if (isShuttingDown() || socketRoomMap.size === 0) return;
+  for (const room of await roomStore.roomsToMerge(seatHoldMs())) {
+    for (const socket of socketsSeatedHere(rt, room.id)) {
+      const userId = socket.data.userId as string;
+      const port = { ...lobbyPort({ rt, socket, userId }), seat: (roomId: string) => seatAccount(rt, socket, userId, roomId) };
+      // Read again in its turn: it may have left, or been replaced, since the pass found it here.
+      await inTurn(socket, async () => {
+        if (socketRoomMap.get(socket.id) === room.id) await joinEarlierQuickMatch(port, room);
+      }).catch((err: unknown) => logger.warn({ err, roomId: room.id }, "Could not move a player to an earlier quick match"));
+    }
+  }
+}
+
+/** A pass still running when the next is due is let finish. */
+export function startMergingQuickMatches(rt: TableRuntime): () => void {
+  let running = false;
+  const timer = setInterval(() => {
+    if (running) return;
+    running = true;
+    void track(
+      mergeQuickMatches(rt)
+        .catch((err: unknown) => logger.warn({ err }, "Could not merge the quick matches short of players"))
+        .finally(() => { running = false; })
+    );
+  }, quickMatchMergeMs());
+  (timer as unknown as { unref?: () => void }).unref?.();
+  return () => clearInterval(timer);
+}
+
 export function registerRoomHandlers({ rt, socket, userId }: HandlerContext) {
 
-    const lobby: LobbyPort = {
-      userId,
-      socketId: socket.id,
-      store: roomStore,
-      watching: spectatorRoomMap,
-      seat: (roomId) => seatSocket(rt, socket, userId, roomId),
-      takeSeatBack: (roomId) => takeSeatBack(rt, socket, userId, roomId),
-      connected: () => socket.connected,
-      releasedElsewhere: (released) => announceReleasedElsewhere(rt, userId, released),
-      leaveSeat: (roomId) => handleSeatRelease(rt, roomId, userId, { socket, source: "leave" }),
-      sendState: (state) => socket.emit("room:state", state),
-      broadcastState: (roomId, state) => rt.out.room(roomId).emit("room:state", state),
-      join: (roomId) => socket.join(roomId),
-      leave: (roomId) => socket.leave(roomId),
-      roomState: (room, players) => roomStatePayload(rt.presence, room, players),
-      table: (draft) => rt.route(draft),
-      announceFilled: (room, seated) => announceIfFilled(rt, room, seated),
-      armAutoStart: (room, seated) => scheduleAutoStart(rt, room, seated),
-      announceChanged: (roomId) => announceRoomChanged(rt, roomId),
-      clearLobbyGrace,
-      seatHoldMs,
-    };
+    const lobby = lobbyPort({ rt, socket, userId });
 
     const countSeat = async (seating: Promise<Outcome>): Promise<Outcome> => {
       const outcome = await seating;
@@ -116,11 +155,10 @@ export function registerRoomHandlers({ rt, socket, userId }: HandlerContext) {
       RoomLeaveSchema,
       async ({ roomId }) => {
         const here = socketRoomMap.get(socket.id);
-        const leavingRoomId = roomId ?? here;
+        // A named room is the client's word: only a seat this account holds is released.
+        const leavingRoomId = roomId && roomId !== here ? (await roomStore.seatedRoom(roomId, userId))?.id : here;
         if (!leavingRoomId) return OK;
         if (leavingRoomId === here) unseatSocket(socket.id);
-        // A named room is the client's word: only a seat this account holds is released.
-        else if (!(await roomStore.getRoomPlayers(leavingRoomId)).some((p) => p.userId === userId)) return OK;
 
         await handleSeatRelease(rt, leavingRoomId, userId, { socket, source: "leave" });
         return OK;

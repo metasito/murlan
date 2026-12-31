@@ -1,7 +1,7 @@
 // The limiters every limited route names, written out once: tests/server/authRoutesLimited.test.ts
 // holds the routes to it, and tests/server/rateLimiterFactory.test.ts the limiters its scan finds.
 export const LIMITERS: Record<string, string[]> = {
-  "POST /api/auth/register": ["authLimiter", "verificationMailLimiter"],
+  "POST /api/auth/register": ["authLimiter", "verificationMailLimiter", "mailLimiter"],
   "POST /api/auth/login": ["authLimiter", "loginUsernameLimiter", "loginCeilingLimiter"],
   "POST /api/auth/apple": ["authLimiter", "appleLinkLimiter"],
   // Destroys the session; there is nothing here to amplify or brute-force.
@@ -9,11 +9,11 @@ export const LIMITERS: Record<string, string[]> = {
   // A read of the caller's own session — cheap, and answers 401 for anyone without one.
   "GET /api/auth/me": [],
   "POST /api/auth/change-password": ["changePasswordLimiter"],
-  "POST /api/auth/add-email": ["verificationMailLimiter"],
-  "POST /api/auth/verify-email": ["authLimiter", "verifyCodeLimiter", "verifyCodeCeilingLimiter"],
-  "POST /api/auth/resend-verification": ["verificationMailLimiter"],
-  "POST /api/auth/request-password-reset": ["authLimiter", "passwordResetRequestLimiter"],
-  "POST /api/auth/reset-password": ["resetPasswordLimiter", "passwordResetSubmitLimiter"],
+  "POST /api/auth/add-email": ["verificationMailLimiter", "mailLimiter"],
+  "POST /api/auth/verify-email": ["authLimiter", "verifyCodeLimiter"],
+  "POST /api/auth/resend-verification": ["verificationMailLimiter", "mailLimiter"],
+  "POST /api/auth/request-password-reset": ["authLimiter", "passwordResetRequestLimiter", "mailLimiter"],
+  "POST /api/auth/reset-password": ["resetPasswordLimiter"],
   "POST /api/auth/socket-ticket": ["ticketLimiter"],
   "POST /api/push/token": ["pushLimiter"],
   "GET /api/push/web": ["readLimiter"],

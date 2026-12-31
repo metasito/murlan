@@ -17,15 +17,15 @@ for (const [locale, verifyText, resetText] of [
   ["sq", /kodi yt i verifikimit është/, /rivendosur fjalëkalimin/],
 ] as const) {
   test(`writes both mails in ${locale}, the code alone on its line`, () => {
-    const verify = verificationEmailBody("mallory1", "123456", locale);
+    const verify = verificationEmailBody("mallory1", "ABCD2345", locale);
     assert.match(verify, verifyText);
     assert.match(verify, /@mallory1/);
-    assert.equal(verify.match(TOKEN_LINE)?.[1], "123456");
+    assert.equal(verify.match(TOKEN_LINE)?.[1], "ABCD-2345");
     assert.match(verify, /\b15\b/);
-    const reset = passwordResetEmailBody("besi_7", "abc123", locale);
+    const reset = passwordResetEmailBody("besi_7", "WXYZ6789", locale);
     assert.match(reset, resetText);
     assert.match(reset, /\bbesi_7\b/, "sign-in takes the username, and this mail is all a player who lost it gets");
-    assert.equal(reset.match(TOKEN_LINE)?.[1], "abc123");
+    assert.equal(reset.match(TOKEN_LINE)?.[1], "WXYZ-6789");
     assert.match(reset, /\b30\b/);
   });
 }
@@ -34,29 +34,29 @@ test("an unknown or missing locale falls back to English", () => {
   for (const value of ["fr", "", undefined, 42, null]) assert.equal(mailLocale(value), "en");
   assert.equal(mailLocale("sq"), "sq");
   assert.equal(
-    verificationEmailBody("mallory1", "123456", mailLocale("fr")),
-    verificationEmailBody("mallory1", "123456", "en")
+    verificationEmailBody("mallory1", "ABCD2345", mailLocale("fr")),
+    verificationEmailBody("mallory1", "ABCD2345", "en")
   );
 });
 
 test("names the account the code belongs to", () => {
-  const body = verificationEmailBody("mallory1", "123456", "en");
+  const body = verificationEmailBody("mallory1", "ABCD2345", "en");
   assert.match(body, /@mallory1/, "the mail must name the account, not just say 'a code'");
 });
 
 test("carries the token", () => {
-  const body = verificationEmailBody("mallory1", "123456", "en");
-  assert.ok(body.includes("123456"), "the token must still be in the body");
+  const body = verificationEmailBody("mallory1", "ABCD2345", "en");
+  assert.ok(body.includes("ABCD-2345"), "the token must still be in the body");
 });
 
 test("tells an unintended reader what to do — nothing", () => {
-  const body = verificationEmailBody("mallory1", "123456", "en");
+  const body = verificationEmailBody("mallory1", "ABCD2345", "en");
   assert.match(body, /if it was not you/i);
 });
 
 test("two different registrations render two distinguishable mails", () => {
-  const victimsOwn = verificationEmailBody("realvictim", "111111", "en");
-  const strangers = verificationEmailBody("mallory1", "222222", "en");
+  const victimsOwn = verificationEmailBody("realvictim", "AAAA2222", "en");
+  const strangers = verificationEmailBody("mallory1", "BBBB3333", "en");
   assert.notEqual(victimsOwn, strangers);
   assert.match(victimsOwn, /@realvictim/);
   assert.match(strangers, /@mallory1/);

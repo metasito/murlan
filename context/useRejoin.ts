@@ -66,9 +66,11 @@ export function useRejoin(
   roomRef: RefObject<WireRoomState | null>,
   gameStateRef: RefObject<WireGameState | null>,
   seatLossRef: RefObject<"vacated" | "reclaiming" | null>,
-  onSpent: (spent: RejoinSpent | null) => void
+  onSpent: (spent: RejoinSpent | null) => void,
+  /** A table watched before is all that is stored. */
+  onWatched: (code: string) => void
 ): Rejoin {
-  const handlesRef = useRef<TableHandles>({ roomId: null, waitingCode: null });
+  const handlesRef = useRef<TableHandles>({ roomId: null, waitingCode: null, watchedCode: null });
   // The room id a `game:rejoin` is in flight for. The round-trip is async, so a
   // failure for an old room can land after the player has moved to another one
   // and would wipe that one out instead.
@@ -206,7 +208,7 @@ export function useRejoin(
 
   const release = useCallback(() => {
     answered();
-    hold({ roomId: null, waitingCode: null });
+    hold({ roomId: null, waitingCode: null, watchedCode: null });
   }, [answered, hold]);
 
   const failed = useCallback(
@@ -246,7 +248,11 @@ export function useRejoin(
     let cancelled = false;
     readTableHandles()
       .then((stored) => {
-        if (cancelled || (!stored.roomId && !stored.waitingCode)) return;
+        if (cancelled) return;
+        if (!stored.roomId && !stored.waitingCode) {
+          if (stored.watchedCode && !roomRef.current && !gameStateRef.current) onWatched(stored.watchedCode);
+          return;
+        }
         handlesRef.current = stored;
         if (socket?.connected) attempt();
       })
@@ -254,7 +260,7 @@ export function useRejoin(
     return () => {
       cancelled = true;
     };
-  }, [socket, userId, attempt]);
+  }, [socket, userId, attempt, onWatched, roomRef, gameStateRef]);
 
   // The retry timer emits, and an outcome still in flight arms it: neither may outlive the socket it was set for.
   useEffect(

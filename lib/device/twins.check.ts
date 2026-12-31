@@ -12,6 +12,8 @@ import type * as fonts from "./fonts";
 import * as fontsWeb from "./fonts.web";
 import type * as freshReload from "./freshReload";
 import * as freshReloadWeb from "./freshReload.web";
+import type * as getUpdate from "./getUpdate";
+import * as getUpdateWeb from "./getUpdate.web";
 import type * as hapticsEngine from "./hapticsEngine";
 import * as hapticsEngineWeb from "./hapticsEngine.web";
 import type * as inviteTaps from "./inviteTaps";
@@ -40,6 +42,7 @@ export const twins: [
   typeof deviceLocale,
   typeof fonts,
   typeof freshReload,
+  typeof getUpdate,
   typeof hapticsEngine,
   typeof inviteTaps,
   typeof keepAwake,
@@ -50,4 +53,4 @@ export const twins: [
   typeof flushSync,
   typeof saveAccountExport,
   typeof webPush,
-] = [ageSignalWeb, appleSignInWeb, audioEngineWeb, deviceLocaleWeb, fontsWeb, freshReloadWeb, hapticsEngineWeb, inviteTapsWeb, keepAwakeWeb, musicTracksWeb, pushRegistrationWeb, serviceWorkerWeb, storeReviewWeb, flushSyncWeb, saveAccountExportWeb, webPushWeb];
+] = [ageSignalWeb, appleSignInWeb, audioEngineWeb, deviceLocaleWeb, fontsWeb, freshReloadWeb, getUpdateWeb, hapticsEngineWeb, inviteTapsWeb, keepAwakeWeb, musicTracksWeb, pushRegistrationWeb, serviceWorkerWeb, storeReviewWeb, flushSyncWeb, saveAccountExportWeb, webPushWeb];

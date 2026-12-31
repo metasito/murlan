@@ -411,6 +411,12 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
   /** The ask to watch still unanswered: `watchRef` itself when the table on screen is asked for again. */
   const watchAskRef = useRef<{ code: string } | null>(null);
 
+  /** The code of a table watched before this provider mounted, to be watched again. */
+  const [watchedBefore, setWatchedBefore] = useState<string | null>(null);
+  /** The ask out is that one's, which the player did not make: its refusal is not theirs to read. */
+  const watchingAgainRef = useRef(false);
+  const watchedBeforeAskedRef = useRef<string | null>(null);
+
   const roomRef = useRef<RoomState | null>(null);
   const gameStateRef = useRef<WireGameState | null>(null);
   /** `matchState.over`, for the socket handlers. */
@@ -440,7 +446,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     [setLeftTable]
   );
   const takeoverNoticeRef = useRef<NotificationData | null>(null);
-  const rejoin = useRejoin(socket, userId, roomRef, gameStateRef, seatLossRef, onRejoinSpent);
+  const rejoin = useRejoin(socket, userId, roomRef, gameStateRef, seatLossRef, onRejoinSpent, setWatchedBefore);
 
   const reclaimSeat = useCallback(() => {
     if (seatLossRef.current !== "vacated") return;
@@ -609,12 +615,24 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
           else setIsSpectator(false);
         }
         // The table's own failure comes in the ack alone, and `deliver` has told only what never landed.
-        if (outcome.code && !undelivered(outcome)) refuse({ code: outcome.code, message: t("common.unknownError") });
+        if (watchingAgainRef.current) setRejoinFailed(true);
+        else if (outcome.code && !undelivered(outcome)) refuse({ code: outcome.code, message: t("common.unknownError") });
         return outcome;
       });
     },
     [deliver, refuse, resetTable, socket]
   );
+
+  useEffect(() => {
+    if (watchedBefore === null || watchedBefore === watchedBeforeAskedRef.current) return;
+    watchedBeforeAskedRef.current = watchedBefore;
+    // A table asked for since is the one wanted.
+    if (watchRef.current || seatRequestRef.current || tableHere() !== undefined) return;
+    watchingAgainRef.current = true;
+    watchRef.current = { code: watchedBefore };
+    // Down, the next connect asks.
+    if (socket?.connected) void askToWatch(watchedBefore);
+  }, [watchedBefore, askToWatch, socket, tableHere]);
 
   useEffect(() => {
     const onConnect = () => {
@@ -660,10 +678,17 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       const watchAsk = watchAskRef.current;
       if (watchAsk && resendIntent(payload.code)) {
         // `send` is still asking; `askToWatch` judges how that ends.
-        if (!gameStateRef.current) refuse(payload);
+        if (!gameStateRef.current && !watchingAgainRef.current) refuse(payload);
         return;
       }
       watchAskRef.current = null;
+      if (watchAsk && watchingAgainRef.current) {
+        watchingAgainRef.current = false;
+        watchRef.current = null;
+        rejoin.hold({ watchedCode: null });
+        setRejoinFailed(true);
+        return;
+      }
       const watching = isWatched(gameStateRef.current);
       // A watcher's table goes the same way: refused again, nothing more of it will arrive. A refusal
       // of anything else asked from it leaves it standing.
@@ -705,6 +730,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       const watch = !watched ? null : tableHere() === state.roomId ? watchRef.current : asked ?? watchRef.current;
       takeUp(state.roomId);
       watchRef.current = watch;
+      watchingAgainRef.current = false;
       // Still out until the server answers it: a state can come from before a drop.
       watchAskRef.current = watched ? asked : null;
       setIsSpectator(watched);
@@ -742,7 +768,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       }
       // A dealt table is not a lobby any more, and `room:start` broadcasts no
       // fresh room:state — this is the only thing that retires the handle.
-      rejoin.hold({ waitingCode: null });
+      rejoin.hold({ waitingCode: null, watchedCode: watch?.code ?? null });
     };
 
     const onGameNotification = (
@@ -830,7 +856,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
         ratingsAfter,
         recorded,
       } = parsed.data;
-      if (matchOver) rejoin.hold({ roomId: null });
+      if (matchOver) rejoin.hold({ roomId: null, watchedCode: null });
       matchOverRef.current = matchOver;
       roundsPlayedRef.current = roundsPlayed;
       // Kept whole and keyed by user id: this context has no identity of its
@@ -1087,6 +1113,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
           // What is watched stays watched until the answer; an earlier ask that never came to a table does not.
           if (!isWatched(gameStateRef.current)) watchRef.current = null;
           if (watchAskRef.current !== watchRef.current) watchAskRef.current = null;
+          watchingAgainRef.current = false;
           seatRequestRef.current = request;
           return send();
         },

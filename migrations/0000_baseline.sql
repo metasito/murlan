@@ -20,7 +20,6 @@ CREATE TABLE "auth_tokens" (
 	"user_id" uuid NOT NULL,
 	"purpose" text NOT NULL,
 	"token_hash" text NOT NULL,
-	"attempts" integer DEFAULT 0 NOT NULL,
 	"expires_at" timestamp NOT NULL,
 	"used_at" timestamp,
 	"created_at" timestamp DEFAULT now() NOT NULL
@@ -102,6 +101,7 @@ CREATE TABLE "room_players" (
 	"room_id" uuid NOT NULL,
 	"user_id" uuid NOT NULL,
 	"seat_index" integer NOT NULL,
+	"moved_from" uuid[],
 	CONSTRAINT "room_players_room_id_user_id_pk" PRIMARY KEY("room_id","user_id")
 );
 --> statement-breakpoint

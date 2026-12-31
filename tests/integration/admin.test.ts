@@ -64,6 +64,7 @@ describe("the admin dashboard", { skip: hasDatabase() ? false : skipMessage() },
 
     assert.equal(res.status, 200, body.slice(0, 200));
     assert.match(res.headers.get("content-type") ?? "", /text\/html/);
+    assert.equal(res.headers.get("referrer-policy"), "same-origin", "a browser would send the page's forms with no origin named");
   });
 
   test("all seven questions are answered on it", async () => {

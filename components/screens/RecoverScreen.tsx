@@ -104,12 +104,11 @@ export function RecoverScreen() {
         value={code}
         onChangeText={(v) => { setCode(v); errors.dismiss(); }}
         placeholder={t("recover.codePlaceholder")}
-        autoCapitalize="none"
+        autoCapitalize="characters"
         autoCorrect={false}
-        keyboardType="number-pad"
+        spellCheck={false}
         autoComplete="one-time-code"
         textContentType="oneTimeCode"
-        maxLength={6}
         {...codeReturn}
         {...a11yInvalid(errors.bad("code"))}
         accessibilityLabel={t("recover.codeA11yLabel")}

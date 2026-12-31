@@ -157,6 +157,13 @@ function intentIdOf(raw: unknown): { ok: true; intentId?: string } | { ok: false
   return parsed.success ? { ok: true, intentId: parsed.data } : { ok: false };
 }
 
+/** Runs the server's own change to a socket's seat between that socket's intents, never beside one. */
+export function inTurn<T>(socket: Socket, act: () => Promise<T>): Promise<T> {
+  const run = (socket.data.intentQueue ?? Promise.resolve()).then(act);
+  socket.data.intentQueue = track(run.catch(() => {}));
+  return run;
+}
+
 /**
  * How many of one socket's intents may wait at once. No client sends this many
  * ahead of its answers, and each one waiting holds up to `maxHttpBufferSize`.
@@ -230,8 +237,7 @@ export function onEvent<E extends keyof InboundSchemas>(
 
     // One socket's intents run in the order it sent them: a leave sent straight
     // after a create must not run first and find no room to leave.
-    const previous: Promise<unknown> = options.unqueued ? Promise.resolve() : (socket.data.intentQueue ?? Promise.resolve());
-    const run = previous.then(async () => {
+    const run = (options.unqueued ? Promise.resolve() : (socket.data.intentQueue ?? Promise.resolve())).then(async () => {
       try {
         const parsed = schema.safeParse(rawPayload);
         const intent = intentIdOf(rawPayload);

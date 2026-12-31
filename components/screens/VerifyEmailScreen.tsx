@@ -114,12 +114,11 @@ export function VerifyEmailScreen() {
         value={code}
         onChangeText={(v) => { setCode(v); errors.dismiss(); }}
         placeholder={t("verifyEmail.codePlaceholder")}
-        autoCapitalize="none"
+        autoCapitalize="characters"
         autoCorrect={false}
-        keyboardType="number-pad"
+        spellCheck={false}
         autoComplete="one-time-code"
         textContentType="oneTimeCode"
-        maxLength={6}
         returnKeyType="done"
         {...verify.field}
         editable={!verify.busy && !resending}

@@ -1,5 +1,6 @@
 import { now } from "../http/clock.ts";
-import { eq, and, asc, inArray, ne, or, isNotNull, sql } from "drizzle-orm";
+import { eq, and, asc, desc, gt, inArray, ne, or, isNotNull, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db, transaction, type Database, type Tx } from "./db.ts";
 import { users, rooms, roomPlayers, gameInvites, activeGames, activeGameSettled } from "../../shared/schema.ts";
 import type { User, Room, RoomPlayer, RoomVisibility } from "../../shared/schema.ts";
@@ -28,13 +29,15 @@ export type SeatedLive = { ok: false; reason: "seated_live"; room: Room };
 type SeatTaken = { ok: true; released: ReleasedSeat[] };
 
 export type RoomOpening = (SeatTaken & { room: Room }) | SeatedLive;
+/** `room_waiting`: a room the caller has not tried is waiting, so none was opened. */
+export type QuickMatchOpening = RoomOpening | { ok: false; reason: "room_waiting" };
 export type SeatReclaim = SeatTaken | SeatedLive;
 
 export type SeatClaim =
   | (SeatTaken & { seatIndex: number; room: Room })
   | { ok: false; reason: "already_joined"; room: Room }
   | SeatedLive
-  | { ok: false; reason: "no_room" | "not_waiting" | "full" | "held" | "not_public" | "empty" | "blocked" };
+  | { ok: false; reason: "no_room" | "not_waiting" | "full" | "held" | "not_public" | "empty" | "blocked" | "stays" };
 
 /** A seat and the only user fields a roster shows: never the hash or the email. */
 export type SeatedUser = RoomPlayer & { user: Pick<User, "id" | "username"> };
@@ -155,6 +158,72 @@ async function lockForOnlySeat(tx: Tx, userId: string, targetRoomId: string | nu
 }
 
 const QUICK_MATCH_PAGE = 20;
+const QUICK_MATCH_LOCK_CLASS = 0x6d757271;
+
+type RoomTable = typeof rooms;
+
+const seatsTaken = (room: RoomTable) =>
+  sql<number>`(select count(*) from ${roomPlayers} where ${roomPlayers.roomId} = ${room.id})`;
+
+/** The order quick match offers rooms in, and so the one its waiting rooms merge towards. */
+const offerTier = (room: RoomTable) =>
+  sql<number>`case when ${room.autoStart} and not ${room.joinedByCode} then 0 when ${room.autoStart} then 1 else 2 end`;
+const offerOrder = (room: RoomTable) => sql`(${offerTier(room)}, ${room.createdAt}, ${room.id})`;
+
+/**
+ * A quick match whose players may be moved to another: short of players, with nobody just invited to
+ * it, and holding no two who chose each other by a code.
+ */
+const mayMerge = (holdMs: number) =>
+  and(
+    eq(rooms.visibility, "public"),
+    eq(rooms.status, "waiting"),
+    eq(rooms.autoStart, true),
+    sql`${seatsTaken(rooms)} between 1 and ${rooms.maxPlayers} - 1`,
+    sql`(not ${rooms.joinedByCode} or ${seatsTaken(rooms)} = 1)`,
+    sql`not exists (select 1 from ${gameInvites} where ${gameInvites.roomId} = ${rooms.id}
+      and ${gt(gameInvites.createdAt, new Date(now() - holdMs))})`
+  );
+
+interface RoomWanted {
+  gameMode: "free_for_all" | "teams";
+  maxPlayers: number;
+}
+
+/** `refused` is asked once the account's own rows are locked, and what it answers is why no room opens. */
+async function openRoom<R extends { ok: false }>(
+  hostUserId: string,
+  opts: RoomWanted & { visibility?: RoomVisibility; autoStart?: boolean },
+  refused: (tx: Tx) => Promise<R | null>
+): Promise<RoomOpening | R> {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      return await transaction(async (tx): Promise<RoomOpening | R> => {
+        const seat = await lockForOnlySeat(tx, hostUserId, null);
+        if (seat.live) return { ok: false, reason: "seated_live", room: seat.live };
+        const refusal = await refused(tx);
+        if (refusal) return refusal;
+        const [room] = await tx.insert(rooms).values({
+          code: generateRoomCode(),
+          hostUserId,
+          status: "waiting",
+          gameMode: opts.gameMode,
+          maxPlayers: opts.maxPlayers,
+          visibility: opts.visibility ?? "private",
+          autoStart: opts.autoStart ?? false,
+          createdAt: new Date(now()),
+        }).returning();
+        if (!room) throw new Error("openRoom: insert returned no row");
+        await tx.insert(roomPlayers).values({ roomId: room.id, userId: hostUserId, seatIndex: 0 });
+        return { ok: true, room, released: await seat.releaseOthers() };
+      });
+    } catch (err) {
+      if (uniqueViolation(err)?.includes("code") && attempt < 9) continue;
+      throw err;
+    }
+  }
+  throw new Error("Failed to generate a free room code");
+}
 
 const statusWrites = new Map<string, Promise<void>>();
 
@@ -174,40 +243,31 @@ export const roomStore = {
    * without the player who opened it, and gives up the account's other seat as
    * a claim does.
    */
-  async createRoom(
+  createRoom(
     hostUserId: string,
-    opts: {
-      gameMode: "free_for_all" | "teams";
-      maxPlayers: number;
-      visibility?: RoomVisibility;
-      autoStart?: boolean;
-    }
+    opts: RoomWanted & { visibility?: RoomVisibility; autoStart?: boolean }
   ): Promise<RoomOpening> {
-    for (let attempt = 0; attempt < 10; attempt++) {
-      try {
-        return await transaction(async (tx): Promise<RoomOpening> => {
-          const seat = await lockForOnlySeat(tx, hostUserId, null);
-          if (seat.live) return { ok: false, reason: "seated_live", room: seat.live };
-          const [room] = await tx.insert(rooms).values({
-            code: generateRoomCode(),
-            hostUserId,
-            status: "waiting",
-            gameMode: opts.gameMode,
-            maxPlayers: opts.maxPlayers,
-            visibility: opts.visibility ?? "private",
-            autoStart: opts.autoStart ?? false,
-            createdAt: new Date(now()),
-          }).returning();
-          if (!room) throw new Error("createRoom: insert returned no row");
-          await tx.insert(roomPlayers).values({ roomId: room.id, userId: hostUserId, seatIndex: 0 });
-          return { ok: true, room, released: await seat.releaseOthers() };
-        });
-      } catch (err) {
-        if (uniqueViolation(err)?.includes("code") && attempt < 9) continue;
-        throw err;
+    return openRoom<never>(hostUserId, opts, async () => null);
+  },
+
+  /**
+   * Opens a quick match only while none the caller has not `tried` is waiting. Openings of one mode
+   * and size take turns, each seeing the rooms of those before it, or players pressing together
+   * would each open one and wait alone.
+   *
+   * The turn is taken last and held for one read and the insert: nothing under it waits for another
+   * lock or connection, so it cannot be part of a deadlock.
+   */
+  async openQuickMatch(userId: string, want: RoomWanted, tried: ReadonlySet<string>): Promise<QuickMatchOpening> {
+    return openRoom(userId, { ...want, visibility: "public", autoStart: true }, async (tx) => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(${QUICK_MATCH_LOCK_CLASS}, hashtext(current_schema() || ${`:${want.gameMode}:${want.maxPlayers}`}))`
+      );
+      for await (const id of this.findQuickMatchCandidates({ ...want, userId }, tx)) {
+        if (!tried.has(id)) return { ok: false as const, reason: "room_waiting" as const };
       }
-    }
-    throw new Error("Failed to generate a free room code");
+      return null;
+    });
   },
 
   async getRoomByCode(code: string) {
@@ -306,6 +366,18 @@ export const roomStore = {
     return held ? { roomId: held.roomId, code: held.code, live: held.live } : null;
   },
 
+  /** The room holding the seat a player names by `roomId`: that one, or the one a merge has moved them to since. */
+  async seatedRoom(roomId: string, userId: string): Promise<Room | undefined> {
+    const [seat] = await db()
+      .select({ room: rooms })
+      .from(roomPlayers)
+      .innerJoin(rooms, eq(rooms.id, roomPlayers.roomId))
+      .where(and(eq(roomPlayers.userId, userId), or(eq(roomPlayers.roomId, roomId), sql`${roomId} = any(${roomPlayers.movedFrom})`)))
+      .orderBy(desc(eq(roomPlayers.roomId, roomId)))
+      .limit(1);
+    return seat?.room;
+  },
+
   /**
    * Records the seat a player is about to take back from the bot that has it, on a claim's terms:
    * a live seat elsewhere refuses it, a waiting one is given up.
@@ -353,12 +425,15 @@ export const roomStore = {
    * would otherwise both pass.
    *
    * Any other claim marks the room `joinedByCode`.
+   *
+   * `from` is the quick match the player is moved out of, asked again under the lock whether it may
+   * still give them up: it can have filled since.
    */
   async claimRoomSeat(
     roomId: string,
     userId: string,
     holdMs: number,
-    { matchmaking = false }: { matchmaking?: boolean } = {}
+    { matchmaking = false, from }: { matchmaking?: boolean; from?: string } = {}
   ): Promise<SeatClaim> {
     return transaction(async (tx): Promise<SeatClaim> => {
       const seat = await lockForOnlySeat(tx, userId, roomId);
@@ -380,6 +455,17 @@ export const roomStore = {
       if (matchmaking && (await friendStore.blockedAmong(userId, seated.map((p) => p.userId), tx)))
         return { ok: false, reason: "blocked" };
 
+      let movedFrom: string[] | null = null;
+      if (from !== undefined) {
+        const [still] = await tx
+          .select({ movedFrom: roomPlayers.movedFrom })
+          .from(rooms)
+          .innerJoin(roomPlayers, and(eq(roomPlayers.roomId, rooms.id), eq(roomPlayers.userId, userId)))
+          .where(and(eq(rooms.id, from), mayMerge(holdMs)));
+        if (!still) return { ok: false, reason: "stays" };
+        movedFrom = [...(still.movedFrom ?? []), from];
+      }
+
       const invites = await tx
         .select({
           inviterId: gameInvites.inviterId,
@@ -400,7 +486,7 @@ export const roomStore = {
       });
       if (seatIndex === null) return { ok: false, reason: "held" };
 
-      await tx.insert(roomPlayers).values({ roomId, userId, seatIndex });
+      await tx.insert(roomPlayers).values({ roomId, userId, seatIndex, movedFrom });
       const [marked] = !matchmaking && !room.joinedByCode
         ? await tx.update(rooms).set({ joinedByCode: true }).where(eq(rooms.id, roomId)).returning()
         : [room];
@@ -452,25 +538,23 @@ export const roomStore = {
    * that changed since is a refused claim, not a wrong seat. Read a page at a
    * time, the next only once the caller has missed every room of the last:
    * seat holds are `claimRoomSeat`'s to judge, so a page can be all refusals.
+   *
+   * `aheadOf` keeps the rooms offered before that one.
    */
-  async *findQuickMatchCandidates(want: {
-    userId: string;
-    gameMode: Room["gameMode"];
-    maxPlayers: number;
-  }): AsyncGenerator<string> {
-    const seated = db()
-      .select({ count: sql<number>`count(*)` })
-      .from(roomPlayers)
-      .where(eq(roomPlayers.roomId, rooms.id));
-    const callerSeated = db()
+  async *findQuickMatchCandidates(
+    want: RoomWanted & { userId: string; aheadOf?: string },
+    on: Tx | Database = db()
+  ): AsyncGenerator<string> {
+    const own = alias(rooms, "own");
+    const callerSeated = on
       .select({ one: sql`1` })
       .from(roomPlayers)
       .where(and(eq(roomPlayers.roomId, rooms.id), eq(roomPlayers.userId, want.userId)));
     const age = sql`${rooms.createdAt}`;
-    const tier = sql<number>`case when ${rooms.autoStart} and not ${rooms.joinedByCode} then 0 when ${rooms.autoStart} then 1 else 2 end`;
+    const tier = offerTier(rooms);
     let after: { tier: number; age: string; id: string } | undefined;
     for (;;) {
-      const page = await db()
+      const page = await on
         .select({ id: rooms.id, tier, age: sql<string>`${age}::text` })
         .from(rooms)
         .where(
@@ -479,8 +563,9 @@ export const roomStore = {
             eq(rooms.status, "waiting"),
             eq(rooms.gameMode, want.gameMode),
             eq(rooms.maxPlayers, want.maxPlayers),
-            sql`(${seated}) between 1 and ${rooms.maxPlayers} - 1`,
+            sql`${seatsTaken(rooms)} between 1 and ${rooms.maxPlayers} - 1`,
             sql`not exists (${callerSeated})`,
+            want.aheadOf === undefined ? undefined : sql`exists (select 1 from ${rooms} own where ${own.id} = ${want.aheadOf} and ${offerOrder(rooms)} < ${offerOrder(own as unknown as RoomTable)})`,
             after && sql`(${tier}, ${age}, ${rooms.id}) > (${after.tier}::int, ${after.age}::timestamp, ${after.id})`
           )
         )
@@ -490,6 +575,31 @@ export const roomStore = {
       if (page.length < QUICK_MATCH_PAGE) return;
       after = page[page.length - 1];
     }
+  },
+
+  /**
+   * The waiting quick matches that could move their players into one offered before them, oldest
+   * first. Always towards the earlier room, so no two swap their players.
+   */
+  async roomsToMerge(holdMs: number): Promise<(RoomWanted & { id: string })[]> {
+    const ahead = alias(rooms, "ahead");
+    return db()
+      .select({ id: rooms.id, gameMode: rooms.gameMode, maxPlayers: rooms.maxPlayers })
+      .from(rooms)
+      .where(
+        and(
+          mayMerge(holdMs),
+          sql`exists (select 1 from ${rooms} ahead where ${and(
+            eq(ahead.visibility, "public"),
+            eq(ahead.status, "waiting"),
+            eq(ahead.gameMode, rooms.gameMode),
+            eq(ahead.maxPlayers, rooms.maxPlayers),
+            sql`${seatsTaken(ahead as unknown as RoomTable)} between 1 and ${ahead.maxPlayers} - 1`,
+            sql`${offerOrder(ahead as unknown as RoomTable)} < ${offerOrder(rooms)}`
+          )})`
+        )
+      )
+      .orderBy(asc(rooms.createdAt), asc(rooms.id));
   },
 
   /** The account's row, then every room it hosts or sits in: a seat claim's order, for a transaction that ends the account. */

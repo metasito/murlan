@@ -145,6 +145,8 @@ up-to-date checkout.
 `expo-updates` sends JavaScript and asset changes to installed store builds. Native changes (a new
 native module, an SDK upgrade, most `app.json` changes) need a store release: the `fingerprint`
 runtime version makes sure an update only reaches builds it fits.
+A build too old for the server shows "Update required": its button loads the update published for
+that build, or opens the store page when there is none (`lib/device/getUpdate.ts`).
 
 Publish only what the live server can serve (same `PROTOCOL_VERSION`), from a clean checkout of
 the released commit plus your fix:

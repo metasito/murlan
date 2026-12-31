@@ -78,7 +78,7 @@ export function useOnlineRouting(): void {
     const asked = setTimeout(() => {
       void readTableHandles().then(
         (kept) => {
-          if (still && !kept.roomId && !kept.waitingCode) goHome();
+          if (still && !kept.roomId && !kept.waitingCode && !kept.watchedCode) goHome();
         },
         () => {}
       );
