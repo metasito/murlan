@@ -48,14 +48,19 @@ function Answers({ flight, shown, leaving, children }: { flight: Flight; shown: 
   const [arrived, setArrived] = useState(false);
   useAnimatedReaction(
     () => keysIn(flight.clock.get(), flight.heading.get()),
-    (now) => scheduleOnRN(setArrived, now),
+    (now, was) => {
+      if (now !== was) scheduleOnRN(setArrived, now);
+    },
     webDeps([flight])
   );
   const open = shown && arrived && !leaving;
+  // The outer part keeps a finger from home's cards while the room is on its way.
   // Veiled too: in a browser `pointerEvents` does not reach what stands in a "box-none" part of the room.
   return (
-    <View testID="flying-room" pointerEvents={open ? "auto" : "none"} style={[styles.flyingRoom, !shown && styles.unseen]} {...a11yVeiled(!open)}>
-      {children}
+    <View testID="flying-room" pointerEvents={shown && !leaving ? "auto" : "none"} style={[styles.flyingRoom, !shown && styles.unseen]}>
+      <View pointerEvents={open ? "auto" : "none"} style={StyleSheet.absoluteFill} {...a11yVeiled(!open)}>
+        {children}
+      </View>
     </View>
   );
 }

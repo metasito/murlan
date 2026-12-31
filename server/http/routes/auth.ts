@@ -32,6 +32,7 @@ import {
   claimEmail,
   redeemAuthCode,
   replaceAuthCode,
+  renewEmailVerifyCode,
   replaceEmailVerifyCode,
   EMAIL_VERIFY_CODE_TTL_MS,
   PASSWORD_RESET_CODE_TTL_MS,
@@ -508,8 +509,15 @@ export function mountAuth(app: Express): void {
     mailLimiter,
     async (req, res, userId) => {
       const { email, username } = res.locals as { email: string; username: string };
-      const code = await replaceEmailVerifyCode({ userId, email, ttlMs: EMAIL_VERIFY_CODE_TTL_MS });
-      sendVerificationEmail(email, username, code, userId, mailLocale(req.body?.locale));
+      let renewed: Awaited<ReturnType<typeof renewEmailVerifyCode>>;
+      try {
+        renewed = await renewEmailVerifyCode({ userId, email, ttlMs: EMAIL_VERIFY_CODE_TTL_MS });
+      } catch (err) {
+        if (!(err instanceof EmailVerifiedError)) throw err;
+        res.status(409).json({ ...payload("EMAIL_ALREADY_VERIFIED") });
+        return;
+      }
+      sendVerificationEmail(renewed.email, username, renewed.code, userId, mailLocale(req.body?.locale));
       logger.info({ userId }, "Verification email resent");
       res.json({ ok: true });
     }

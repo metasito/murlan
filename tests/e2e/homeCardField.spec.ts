@@ -5,6 +5,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp, openWay } from "./helpers/navigation";
+import { tapPoint } from "./helpers/press";
 import { settled } from "./helpers/settle";
 import { it as copy } from "../../locales/it";
 
@@ -104,9 +105,9 @@ test("a double tap on the front card's button goes into the room and starts noth
   // The mouse and not the locator, which would wait for home's own button to be there again.
   const box = (await page.locator(HERO).boundingBox())!;
   const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
-  await page.mouse.click(...at);
-  await page.waitForTimeout(150);
-  await page.mouse.click(...at);
+  await tapPoint(page, ...at);
+  await page.waitForTimeout(100); // fixed wait on purpose: the gap between a double tap's two presses
+  await tapPoint(page, ...at);
   await page.waitForURL(/\/lobby\?mode=bot/);
   await settled(page, SETTLE_MS);
   expect(new URL(page.url()).pathname, "the second tap started a match").toBe("/lobby");

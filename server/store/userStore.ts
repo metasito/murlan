@@ -185,6 +185,12 @@ export const userStore = {
     return user;
   },
 
+  async unverifiedEmail(tx: Tx, userId: string): Promise<string> {
+    const [user] = await tx.select({ email: users.email }).from(users).where(and(eq(users.id, userId), isNull(users.emailVerifiedAt)));
+    if (!user?.email) throw new EmailVerifiedError();
+    return user.email;
+  },
+
   /**
    * Throws `UsernameTakenError` when the name is another account's. Both unique constraints can
    * raise it — the column's own, and `users_username_lower_uq` on `lower(username)` — so a caller

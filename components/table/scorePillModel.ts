@@ -55,7 +55,10 @@ export function rowNameSet(name: string, room: number, u: number, locale: Notice
   if ((need(name) * fontSize) / PILL_ROW_SET.text <= (room + WHOLE) * u) return { lines: [name], fontSize };
   const lines = parted(name, 2);
   const grown = Math.min(osFontScale, TABLE_FONT_SCALE_MAX);
-  const size = Math.min(NAME_IN_TWO, (PILL_ROW_SET.text * grown * room) / Math.max(...lines.map(need)));
+  const filling = (said: number) => (PILL_ROW_SET.text * grown * room) / said;
+  const size = Math.min(NAME_IN_TWO, filling(Math.max(...lines.map(need))));
+  // Whichever way it is drawn larger: one line has the row's whole height.
+  if (filling(need(name)) >= size) return { lines: [name], fontSize: tableFontSize(filling(need(name)), u) / grown };
   return { lines, fontSize: tableFontSize(size, u) / grown, lineHeight: (PILL_ROW.h * u) / 2 / grown };
 }
 /** What a name's priced width may be off. */

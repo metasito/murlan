@@ -32,6 +32,8 @@ it.each(WAYS_TO_PLAY)('%s: the second tap of two on home starts nothing, and a t
   };
 
   await at(CAMERA_MS.in / 2);
+  // Else a swipe on the way would turn home's cards behind the room.
+  expect(screen.getByTestId('flying-room', hidden).props.pointerEvents).toBe('auto');
   await press();
   expect(onStart).not.toHaveBeenCalled();
   expect(onBack).not.toHaveBeenCalled();

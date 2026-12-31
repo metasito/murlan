@@ -9,6 +9,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { offlineSave, resumeSaved } from "./helpers/offlineSeed";
+import { tap } from "./helpers/press";
 import { RANK_SLOTS } from "../../lib/game/gameEngine";
 
 const VIEWPORT = { width: 874, height: 402 };
@@ -45,7 +46,7 @@ test("the opening announcement lets the first tap through, and the light is on t
   await expect.poll(() => lights(page), { message: "the light is not under the hand that opens" }).toEqual([1, 0]);
 
   // One tap clears it, and chooses the card it lands on.
-  await page.getByTestId("card-box").first().click();
+  await tap(page, page.getByTestId("card-box").first());
   await expect(gate).toHaveCount(0);
   await expect(page.getByTestId("hand-slot").getByRole("button", { pressed: true })).toHaveCount(1);
 

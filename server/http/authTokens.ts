@@ -107,21 +107,21 @@ export async function replaceAuthCode(params: {
   email: string;
   purpose: AuthTokenPurpose;
   ttlMs: number;
-}, first?: (tx: Tx) => Promise<void>): Promise<string> {
+}, first?: (tx: Tx) => Promise<string>): Promise<string> {
   const { userId, email, purpose, ttlMs } = params;
   for (let attempt = 0; ; attempt++) {
     const code = randomCode(MAILED_CODE_LENGTH);
     try {
       await transaction(async (tx) => {
         await lockUsers(tx, [userId]);
-        await first?.(tx);
+        const to = (await first?.(tx)) ?? email;
         await tx
           .delete(authTokens)
           .where(and(eq(authTokens.userId, userId), eq(authTokens.purpose, purpose), isNull(authTokens.usedAt)));
         await insertCredential(tx, {
           userId,
           purpose,
-          tokenHash: hashToken(codeHashInput(email, purpose, code)),
+          tokenHash: hashToken(codeHashInput(to, purpose, code)),
           ttlMs,
         });
       });
@@ -144,8 +144,16 @@ export async function claimEmail(params: { userId: string; email: string; ttlMs:
   let user!: User;
   const code = await replaceAuthCode({ ...params, purpose: "email_verify" }, async (tx) => {
     user = await userStore.setUnverifiedEmail(tx, params.userId, params.email);
+    return params.email;
   });
   return { user, code };
+}
+
+/** A new code for the address the account claims by now, which another device may have changed since `email` was read. Throws as `claimEmail` does. */
+export async function renewEmailVerifyCode(params: { userId: string; email: string; ttlMs: number }): Promise<{ email: string; code: string }> {
+  let email = params.email;
+  const code = await replaceAuthCode({ ...params, purpose: "email_verify" }, async (tx) => (email = await userStore.unverifiedEmail(tx, params.userId)));
+  return { email, code };
 }
 
 /**

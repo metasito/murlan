@@ -129,7 +129,7 @@ function OnlineGameScreen() {
   // The table is closed once somebody has walked out, whatever is missing to the target.
   const matchOver = matchState.over || (playerLeft !== null && placementPointsCurrent);
   const matchIsOver = matchOver || uncounted;
-  useMatchTeaches(matchOver && !isSpectator);
+  useMatchTeaches(matchOver && !uncounted && !isSpectator);
   const leaveRoom = useCallback(
     (to?: "menu") =>
       fromTable(() => {
