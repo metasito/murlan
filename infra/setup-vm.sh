@@ -33,11 +33,13 @@ sshd -t || { rm /etc/ssh/sshd_config.d/00-murlan.conf; die "sshd rejects the new
 systemctl reload ssh
 
 # Valkey's background save can fail without overcommit; cloudflared's QUIC wants larger UDP
-# buffers (github.com/quic-go/quic-go/wiki/UDP-Buffer-Sizes).
+# buffers (github.com/quic-go/quic-go/wiki/UDP-Buffer-Sizes). The monitoring ports bind the
+# tailnet address, which Docker may want before Tailscale has set it: hence nonlocal_bind.
 cat > /etc/sysctl.d/99-murlan.conf <<'CONF'
 vm.overcommit_memory = 1
 net.core.rmem_max = 7500000
 net.core.wmem_max = 7500000
+net.ipv4.ip_nonlocal_bind = 1
 CONF
 sysctl --system >/dev/null
 

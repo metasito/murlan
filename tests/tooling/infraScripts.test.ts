@@ -2,7 +2,10 @@
 // from the backup image would be found on the server, during a setup or a restore.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { promisify } from "node:util";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -11,7 +14,7 @@ const root = path.resolve(import.meta.dirname, "..", "..");
 const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 
 test("the infra shell scripts parse", () => {
-  for (const file of ["setup-vm.sh", "coolify-resources.sh", "install-backups.sh", "backup/run.sh"]) {
+  for (const file of ["setup-vm.sh", "coolify-resources.sh", "install-backups.sh", "backup/run.sh", "monitoring/secrets.sh"]) {
     execFileSync("bash", ["-n", path.join(root, "infra", file)]);
   }
 });
@@ -99,5 +102,83 @@ test("a backup reports success or failure to the dead man's switch, and warns wh
     assert.deepEqual(run(3, 0, ""), { status: 3, warned: true, pinged: null });
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// A stand-in for Coolify's API that remembers what it was told, so a second run can be judged.
+function fakeCoolify() {
+  const writes: string[] = [];
+  const stored: Record<string, Record<string, any>[]> = { "/projects": [], "/databases": [], "/applications": [], "/services": [] };
+  const envs: { key: string }[] = [];
+  const backups: unknown[] = [];
+  let proxy = "    command:\n      - '--entrypoints.http.address=:80'\n";
+  const server = createServer((req, res) => {
+    let text = "";
+    req.on("data", (chunk) => (text += chunk));
+    req.on("end", () => {
+      const route = req.url!.replace("/api/v1", "");
+      const body = text ? JSON.parse(text) : {};
+      const send = (value: unknown) => res.end(JSON.stringify(value));
+      if (req.method !== "GET") writes.push(`${req.method} ${route}`);
+      const [, kind, id, sub] = route.split("/");
+      const list = stored[`/${kind}`];
+      if (route === "/servers") return send([{ uuid: "srv" }]);
+      if (sub === "proxy") {
+        if (req.method === "PUT") proxy = body.configuration;
+        return send({ configuration: proxy });
+      }
+      if (sub === "envs") {
+        if (req.method === "POST") envs.push(body);
+        return send(envs);
+      }
+      if (sub === "backups") {
+        if (req.method === "POST") backups.push(body);
+        return send(backups);
+      }
+      if (req.method === "POST" && !sub && list) {
+        const made = { ...body, uuid: body.name, status: "exited", internal_db_url: `scheme://u:p@${body.name}/db` };
+        list.push(made);
+        return send(made);
+      }
+      if (req.method === "PATCH" && list) Object.assign(list.find((x) => x.uuid === id)!, body);
+      if (route.endsWith("/start") && kind === "databases") list.find((x) => x.uuid === id)!.status = "running:healthy";
+      send(id ? (list?.find((x) => x.uuid === id) ?? {}) : (list ?? {}));
+    });
+  });
+  return { server, writes, envs, proxy: () => proxy };
+}
+
+test("coolify-resources.sh builds an empty Coolify, and a second run creates nothing", async () => {
+  const { server, writes, envs, proxy } = fakeCoolify();
+  await new Promise<void>((listening) => server.listen(0, "127.0.0.1", listening));
+  const run = () =>
+    promisify(execFile)("bash", [path.join(root, "infra", "coolify-resources.sh")], {
+      env: {
+        ...process.env,
+        COOLIFY_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+        COOLIFY_TOKEN: "t",
+        DOMAIN: "play.example.com",
+        IMAGE: "ghcr.io/x/y",
+        TAG: "abc",
+        TUNNEL_TOKEN: "tunnel",
+        RESEND_API_KEY: "re_key",
+        MAIL_FROM: "a@example.com",
+      },
+    });
+  try {
+    await run();
+    const created = (from: number) => writes.slice(from).filter((w) => /^POST \/(projects|databases|applications|services)(\/|$)/.test(w) && !/(start|restart)$/.test(w));
+    for (const made of ["projects", "databases/postgresql", "databases/redis", "databases/murlan-postgres/backups", "applications/dockerimage"]) {
+      assert.ok(writes.includes(`POST /${made}`), made);
+    }
+    for (const key of ["DATABASE_URL", "REDIS_URL", "PUBLIC_HOST", "METRICS_TOKEN", "RESEND_API_KEY"]) assert.ok(envs.some((e) => e.key === key), key);
+    assert.ok(writes.includes("POST /services"), "no tunnel service");
+    const before = writes.length;
+    await run();
+    assert.deepEqual(created(before), []);
+    assert.match(proxy(), /address=:80'\n      - '--entrypoints\.http\.forwardedHeaders\.trustedIPs=/);
+    assert.equal(writes.filter((w) => w.endsWith("/proxy/configuration")).length, 1);
+  } finally {
+    server.close();
   }
 });
