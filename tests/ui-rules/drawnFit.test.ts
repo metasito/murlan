@@ -114,7 +114,17 @@ describe("the drawn fits see what they are for", () => {
     const name = (w: number): Box => ({ x: solved.x, y: solved.y, w, h: solved.h, text });
     assert.ok(fits.line(name(128.8), solved, { align: "flex-start", overcount: 3.7 }));
     assert.ok(!fits.line(name(127.7), solved, { align: "flex-start", overcount: 3.7 }), "short by more than the two roundings");
-    assert.ok(!fits.line(name(128.8), solved, { align: "flex-start", overcount: 3.7, capped: true }), "a capped line gets no second rounding");
+  });
+
+  test("a capped name gets the second rounding only where its linear price fits the room", () => {
+    // CI's Chrome on an iPhone SE: the snapped price passed the room, the linear one is 3.4 inside it.
+    const solved = { x: 324.2, y: 17.8, w: 124.7, h: 16.4 };
+    const text = { words: "online2xxxxxxxxx13", em: 12, drawn: 111, linear: 110.4 };
+    const name = (w: number): Box => ({ x: solved.x, y: solved.y, w, h: solved.h, text });
+    const capped = (overcount: number) => ({ align: "flex-start", overcount, capped: true }) as const;
+    assert.ok(fits.line(name(120.8), solved, capped(3.4)));
+    assert.ok(!fits.line(name(119.8), solved, capped(3.4)), "short by more than the two roundings");
+    assert.ok(!fits.line(name(123.1), solved, capped(0)), "a line that fills its room is held to it");
   });
 
   test("a plate drawn wider than its linear price does not fit", () => {

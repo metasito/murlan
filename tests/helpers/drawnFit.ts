@@ -24,8 +24,9 @@ import { TEXT_METRICS } from "../../components/table/textMetrics.generated.ts";
  * - `line`: a seat's name. Its words are held as a pill's, and the label reserves a taller line
  *   than the font draws, under which the drawn line sits: the bottoms meet, the top may be lower.
  *   The drawn box is the union of the name and the count beside it, two boxes whose edges layout
- *   rounds separately, so an uncapped line may fall a second `TOLERANCE` short of its linear price;
- *   a capped line is held to its room as a pill is, with no second rounding to hide a clipping. Its box
+ *   rounds separately, so a line whose linear price fits its room may fall a second `TOLERANCE`
+ *   short of that price, capped or not: only its snapped price met the cap (`overcount` above 0). A
+ *   line whose linear price fills the room has no second rounding to hide a clipping. Its box
  *   holds the count and the gap too, so a line drawn whole is not as narrow as its words.
  */
 export type Fit = "same" | "inside" | "words" | "line";
@@ -83,5 +84,5 @@ export const fits: Record<Fit, (a: Box, b: Rect, priced: Priced) => boolean> = {
   inside: (a, b) => near(centre(a).x, centre(b).x) && near(centre(a).y, centre(b).y) && a.w <= b.w + TOLERANCE && a.h <= b.h + TOLERANCE,
   words: (a, b, p) => near(a.y, b.y) && near(a.h, b.h) && (p.drift ? within(a, b, p.drift) : placed(a, b, p.align)) && linearly(a, b, p.overcount, p.drift, p.capped),
   line: (a, b, p) =>
-    near(a.y + a.h, b.y + b.h) && a.y >= b.y - TOLERANCE && placed(a, b, p.align) && linearly(a, b, p.overcount, 0, p.capped, p.capped ? TOLERANCE : 2 * TOLERANCE, true),
+    near(a.y + a.h, b.y + b.h) && a.y >= b.y - TOLERANCE && placed(a, b, p.align) && linearly(a, b, p.overcount, 0, p.capped, p.capped && !p.overcount ? TOLERANCE : 2 * TOLERANCE, true),
 };
