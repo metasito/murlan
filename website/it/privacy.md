@@ -1,8 +1,8 @@
-<!-- translates legal/PRIVACY.md at b4129ddcc1e8 -->
+<!-- translates legal/PRIVACY.md at 05578a20f60d -->
 
 # Murlan — Informativa sulla privacy
 
-*Ultimo aggiornamento: 2026-12-30*
+*Ultimo aggiornamento: 2026-12-31*
 
 Murlan è un gioco di carte. Questa informativa descrive che cosa raccolgono l'app e il suo server, perché, per quanto tempo lo conservano e come farlo cancellare. Corrisponde al codice che fa funzionare il servizio alla data indicata sopra. È pubblicata a `/privacy` all'indirizzo del servizio stesso, quello a cui si collega l'app, con accanto le condizioni d'uso a `/terms`; entrambe si aprono dalle Impostazioni dell'app e dal modulo di registrazione.
 
@@ -12,7 +12,7 @@ Il titolare del trattamento dei dati descritti qui è lo sviluppatore di Murlan 
 
 ## Che cosa raccogliamo
 
-**Il tuo account.** Per creare un account servono un nome utente, una password e un indirizzo email. La password è conservata solo come hash con salt: la password vera e propria non la abbiamo mai. Insieme a questi conserviamo se l'email è stata confermata, la data di registrazione, l'ultima volta che eri online, se ti è già stato proposto il tutorial, se l'account è amministratore del servizio, la data in cui è stato sospeso, se lo è, e un codice amico di sei caratteri generato alla registrazione, che per ora nessuna funzione usa.
+**Il tuo account.** Per creare un account servono un nome utente, una password e un indirizzo email. La password è conservata solo come hash con salt: la password vera e propria non la abbiamo mai. Insieme a questi conserviamo se l'email è stata confermata, la data di registrazione, l'ultima volta che eri online, se ti è già stato proposto il tutorial, se i tuoi amici possono guardare le tue partite, se l'account è amministratore del servizio, la data in cui è stato sospeso, se lo è, e un codice amico di sei caratteri generato alla registrazione, che per ora nessuna funzione usa.
 
 **Accedi con Apple.** Su iPhone o iPad puoi accedere con Apple, e allora l'account non ha una password finché non ne imposti una. Apple ci comunica un identificativo che ha creato per te nelle nostre app e l'indirizzo email che hai scelto di condividere, che può essere uno che nasconde il tuo; non vediamo mai la tua password Apple e non chiediamo il tuo nome. Conserviamo l'identificativo, perché tu ritrovi lo stesso account, l'indirizzo e un token che serve soltanto a chiedere ad Apple di sciogliere il collegamento quando elimini l'account.
 

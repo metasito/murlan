@@ -1,8 +1,8 @@
-<!-- translates legal/PRIVACY.md at b4129ddcc1e8 -->
+<!-- translates legal/PRIVACY.md at 05578a20f60d -->
 
 # Murlan — Politika e privatësisë
 
-*Përditësuar më: 2026-12-30*
+*Përditësuar më: 2026-12-31*
 
 Murlani është një lojë letrash. Kjo politikë përshkruan çfarë mbledhin aplikacioni dhe serveri i tij, pse, për sa kohë ruhet dhe si mund të fshihet. Ajo përputhet me kodin që e mban në punë shërbimin në datën e mësipërme. Publikohet te `/privacy`, në adresën e vetë shërbimit me të cilin lidhet aplikacioni, dhe pranë saj kushtet e përdorimit te `/terms`; të dyja hapen nga Cilësimet e aplikacionit dhe nga formulari i regjistrimit.
 
@@ -12,7 +12,7 @@ Përgjegjës për të dhënat personale të përshkruara këtu është zhvillues
 
 ## Çfarë mbledhim
 
-**Llogaria jote.** Për të krijuar një llogari duhen një emër përdoruesi, një fjalëkalim dhe një adresë emaili. Fjalëkalimi ruhet vetëm si hash me salt: vetë fjalëkalimin nuk e kemi kurrë. Bashkë me to ruajmë nëse emaili është konfirmuar, datën e regjistrimit, herën e fundit që ishe online, nëse të është ofruar udhëzuesi, nëse llogaria është administrator i shërbimit, datën kur u pezullua, nëse është e pezulluar, dhe një kod shoku prej gjashtë karakteresh, i krijuar në regjistrim, që ende nuk e përdor asnjë funksion.
+**Llogaria jote.** Për të krijuar një llogari duhen një emër përdoruesi, një fjalëkalim dhe një adresë emaili. Fjalëkalimi ruhet vetëm si hash me salt: vetë fjalëkalimin nuk e kemi kurrë. Bashkë me to ruajmë nëse emaili është konfirmuar, datën e regjistrimit, herën e fundit që ishe online, nëse të është ofruar udhëzuesi, nëse shokët e tu mund t'i shikojnë ndeshjet e tua, nëse llogaria është administrator i shërbimit, datën kur u pezullua, nëse është e pezulluar, dhe një kod shoku prej gjashtë karakteresh, i krijuar në regjistrim, që ende nuk e përdor asnjë funksion.
 
 **Hyr me Apple.** Në iPhone ose iPad mund të hysh me Apple, dhe atëherë llogaria nuk ka fjalëkalim derisa të vendosësh një. Apple na jep një identifikues që ka krijuar për ty në aplikacionet tona dhe adresën e emailit që zgjodhe të ndash, e cila mund të jetë një që e fsheh tënden; fjalëkalimin tënd të Apple-it nuk e shohim kurrë dhe emrin nuk ta kërkojmë. Ruajmë identifikuesin, që të kthehesh te e njëjta llogari, adresën dhe një token që shërben vetëm për t'i kërkuar Apple-it ta heqë lidhjen kur e fshin llogarinë.
 
