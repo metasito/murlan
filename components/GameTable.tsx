@@ -1473,7 +1473,7 @@ export function GameTable({
             podium={podiumNow?.note}
             layout={layout}
             ending={podiumNow ? roundEnding.clock : matchEnding.clock}
-            givesWay={noteUp && podiumNow !== null}
+            givesWay={noteUp}
             veil={behindVeil}
           />
         )}

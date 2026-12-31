@@ -182,6 +182,11 @@ describe('a round ending online', () => {
     await advance(1);
     expect(overlayLeave()).not.toBeNull();
     expect(screen.getByTestId('medal-won-name', HIDDEN).props.children).toBe(t('achievements.matchChampion.name'));
+
+    // A note is said in the medal's place.
+    await view.socket().deliver('game:notification', { type: 'game_info', code: 'PLAYER_LEFT_ABANDONED', params: { username: 'P1' } });
+    await advance(1);
+    expect(screen.queryByTestId('medal-won', HIDDEN)).toBeNull();
     await view.unmount();
   });
 

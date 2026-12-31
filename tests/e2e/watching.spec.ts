@@ -89,6 +89,7 @@ test("a watcher follows a match through a reload to its result and the next one,
   const own = (await said(page).getAttribute("aria-label"))!;
   const winner = own.startsWith(copy["matchBoard.youWon"]) ? names.host : names.guest;
   await expect(said(watcher)).toHaveAttribute("aria-label", new RegExp(`^${copy["matchBoard.winsName"].replace("{{name}}", winner)}\\b`));
+  expect(own).toContain("Punti");
   const points = own.slice(own.indexOf("Punti")).replace("Tu,", `${names.host},`);
   expect((await said(watcher).getAttribute("aria-label"))!, "the players' own points, under their names").toContain(points);
 
