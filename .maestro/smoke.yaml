@@ -59,13 +59,14 @@ appId: "${MAESTRO_APP_ID}"
           notVisible: "Salta il tutorial"
           timeout: 30000
 # With `clearState` - never a saved game, never an account - the game against
-# bots stands in front, and what needs an account says so on its card.
+# bots stands in front. Neither device job gives its build a server, and home
+# says so on the card that needs one.
 #
 # The card's whole label, not "Gioca online": Maestro matches the *entire*
-# element, and iOS exposes this node only as the label with what it needs
+# element, and iOS exposes this node only as the label with its reason
 # appended, with no separate text node to match the shorter string against.
 - assertVisible: "Gioca contro i bot"
-- assertVisible: "Gioca online. Richiede un account"
+- assertVisible: "Gioca online. Il server non risponde"
 - assertVisible: "Personalizza"
 # The settings modal is where #389 crashed: Fabric converts accessibilityValue
 # to int while mounting the host view, and the music slider's default volume is

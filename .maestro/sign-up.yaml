@@ -10,11 +10,13 @@ appId: "${MAESTRO_APP_ID}"
       AppleLanguages: "(it-IT)"
       AppleLocale: "it_IT"
 - runFlow: _launch.yaml
-- tapOn: "Gioca online. Richiede un account"
+# By the settings: home's own ways to an account are shut in a build with no server.
+- tapOn: "Impostazioni"
+- tapOn: "Account"
+- tapOn: "Accedi o registrati"
 - extendedWaitUntil:
     visible: "Nome utente"
     timeout: 30000
-- tapOn: "Accedi"
 - takeScreenshot: sign-in
 - tapOn: "Crea account"
 - extendedWaitUntil:
@@ -27,3 +29,4 @@ appId: "${MAESTRO_APP_ID}"
 - tapOn: "Email"
 - inputText: "ana@example.com"
 - assertVisible: "ana@example.com"
+- takeScreenshot: sign-up-typed
