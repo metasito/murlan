@@ -40,8 +40,11 @@ test.use({ viewport: { width: 390, height: 844 } });
 
 test("every string smoke.yaml waits for on home is rendered there", async ({ page, baseURL }) => {
   // The state both device loops are always in: `clearState: true` means no account
-  // and no saved game, so `homeMenu` stands the game against bots in front.
+  // and no saved game, so `homeMenu` stands the game against bots in front, and
+  // neither job builds the app with a server to ask.
+  await page.route(/\/api\//, (route) => route.abort());
   await openApp(page, baseURL!);
+  await page.getByTestId("home-offline-banner").waitFor();
 
   const expected = homeAssertions();
   expect(expected.length, "no assertions found between the tutorial and settings").toBe(3);
