@@ -18,6 +18,7 @@ test("the installed Expo template's AppDelegate turns the SwiftUI filters on aft
   const call = at("MurlanReactNativeFlags.enableSwiftUIFilters()");
   assert.ok(call > at("ExpoReactNativeFactory(delegate:"), "after the factory sets its release level");
   assert.ok(call < at("return super.application(application, didFinishLaunchingWithOptions:"), "inside didFinishLaunching, before any scene connects");
+  assert.ok(at("MurlanReactNativeFlags.hideScrollEdgeEffects()") > call, "iOS 26 blurs the fields of a form at its scroller's edges");
   assert.equal(at("startReactNative("), -1, "the AppDelegate starts React Native itself, so the call must precede that start");
   assert.equal(insertSwiftUIFilters(out), out, "a second prebuild pass adds nothing");
 });

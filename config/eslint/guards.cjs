@@ -1593,6 +1593,18 @@ const GUARDS = [
     ].map((code) => ({ file: "components/Plant.tsx", code })),
   },
   {
+    id: "a-field-keeps-its-page",
+    why: "On a phone held sideways Android covers the whole app with an editor of its own unless the field tells it not to. Import TextInput from components/parts/TextInput.tsx.",
+    selector: "ImportDeclaration[source.value=\"react-native\"] > ImportSpecifier[imported.name=\"TextInput\"]",
+    files: [...DRAWN, "lib/**/*.tsx"],
+    ignores: [{ glob: "components/parts/TextInput.tsx", reason: "the shared piece itself" }],
+    plant: { file: "components/Plant.tsx", code: 'import { View, TextInput } from "react-native";', hits: 1 },
+    spare: [
+      'import { TextInput } from "@/components/parts/TextInput";',
+      'import { View, type TextInputProps } from "react-native";',
+    ].map((code) => ({ file: "components/Plant.tsx", code })),
+  },
+  {
     id: "box-pointer-events-need-a-sheet",
     why: "react-native-web turns `box-none` and `box-only` into CSS only in a StyleSheet.create style or the `pointerEvents` prop; in any other style the browser drops the word and keeps the last valid one. Use the prop, as components/NotificationBanner.tsx does.",
     selector: 'Property[key.name="pointerEvents"]:has(Literal[value=/^box-/]):not(CallExpression[callee.object.name="StyleSheet"][callee.property.name="create"] Property)',

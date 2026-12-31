@@ -1,0 +1,29 @@
+##
+# Every field of signing up takes what is typed into it, on a real keyboard: a field that loses it the moment it
+# is pressed looks the same in a browser and in every test without a device. From the view of signing in to that of
+# signing up, since the e-mail's line is only then slid in under the name's.
+appId: "${MAESTRO_APP_ID}"
+---
+- launchApp:
+    clearState: true
+    arguments:
+      AppleLanguages: "(it-IT)"
+      AppleLocale: "it_IT"
+- runFlow: _launch.yaml
+- tapOn: "Gioca online. Richiede un account"
+- extendedWaitUntil:
+    visible: "Nome utente"
+    timeout: 30000
+- tapOn: "Accedi"
+- takeScreenshot: sign-in
+- tapOn: "Crea account"
+- extendedWaitUntil:
+    visible: "Email"
+    timeout: 10000
+- tapOn: "Nome utente"
+- inputText: "anaprova"
+- assertVisible: "anaprova"
+- takeScreenshot: sign-up-typing
+- tapOn: "Email"
+- inputText: "ana@example.com"
+- assertVisible: "ana@example.com"

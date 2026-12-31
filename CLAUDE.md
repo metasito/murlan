@@ -44,9 +44,11 @@ Verify against source before changing any.
   itself, a suspend knob with no floor, a `--yes` baked into a destructive script — each reports
   green by not looking. A safeguard that can be satisfied without the guarded thing being true is
   worse than none.
-- **No unit test can see a layout bug**: `@testing-library/react-native` runs on
-  `react-test-renderer`, which never runs flexbox. Only `tests/e2e/` (Playwright) catches that
-  class.
+- **A page that is right in the browser can be broken on a phone.** `react-test-renderer` lays nothing
+  out, and Playwright (`tests/e2e/`) lays out by CSS, which React Native's Yoga departs from: what grows
+  takes all the height, words in a row do not shrink, a changed layer takes a view out and back in. A
+  new page or state goes into `tests/native/nativeLayout.test.tsx`, a new field into
+  `tests/native/fieldKeepsKeyboard.test.tsx`; `docs/agents/traps.md` lists the departures.
 
 ## Design
 

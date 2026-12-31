@@ -116,8 +116,8 @@ const PHRASE_RISE = Spacing.slim;
 /** A bubble's tail: a square on its corner, half of it out of the bubble. */
 const TAIL = PHRASE_TAIL * Math.SQRT2;
 const TAIL_AT = {
-  left: { left: -TAIL / 2, top: "50%", marginTop: -TAIL / 2 },
-  right: { right: -TAIL / 2, top: "50%", marginTop: -TAIL / 2 },
+  left: { left: -TAIL / 2 },
+  right: { right: -TAIL / 2 },
 } as const;
 
 /** How a reaction pops up at its sender, stands and is gone, in ms, and how small and how far turned it starts. */
@@ -217,7 +217,7 @@ function FloatingPhrase({ said, direction, layout, stage, watching }: { said: Ta
         style={[styles.phraseRoom, { ...boxStyle(room), alignItems: across, justifyContent: down }, aStyle]}
       >
         <Slab of="ivory" testID={`phrase-from-${said.fromSeat}`} corner={Radius.md} style={[styles.phrase, { paddingHorizontal: padX, paddingVertical: padY }]}>
-          {tail && <View style={[styles.tail, TAIL_AT[tail]]} />}
+          {tail && <View style={[styles.tailSide, TAIL_AT[tail]]}><View style={styles.tail} /></View>}
           {named && (
             <TableText grows={grows} numberOfLines={1} style={[styles.phraseName, { fontSize: name.fontSize, lineHeight: name.lineHeight }]}>
               {said.username}
@@ -434,7 +434,9 @@ const styles = StyleSheet.create({
   instead: { position: "absolute" },
   phraseRoom: { position: "absolute", zIndex: PHRASE_Z },
   phrase: { maxWidth: "100%" },
-  tail: { position: "absolute", width: TAIL, height: TAIL, backgroundColor: TableLook.ivory, transform: [{ rotate: "45deg" }] },
+  /** Its middle by its own height: of `top: 50%` a phone takes the half of what is inside the padding. */
+  tailSide: { position: "absolute", top: 0, bottom: 0, justifyContent: "center" },
+  tail: { width: TAIL, height: TAIL, backgroundColor: TableLook.ivory, transform: [{ rotate: "45deg" }] },
   phraseName: { flexShrink: 1, fontFamily: Font.name, color: withAlpha(Enamel.ivory.ink, 0.7) },
   phraseWords: { fontFamily: Font.name, color: Enamel.ivory.ink },
 

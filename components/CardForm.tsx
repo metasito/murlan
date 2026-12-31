@@ -51,8 +51,9 @@ function Slot({ at, step, away = false, enters = false, shares = false, h, child
   }, [at, away, reduceMotion, seen, y]);
   const flows = h === undefined;
   const placed = useAnimatedStyle(() => ({ opacity: seen.get(), transform: [{ translateY: flows ? 0 : y.get() * step }] }));
+  // Its layer never changes: a phone puts views in a new order by taking them out and back in, and a field taken out loses its keyboard.
   return (
-    <Animated.View pointerEvents={away ? "none" : "box-none"} style={[!flows && [styles.slot, { height: h, zIndex: away || enters ? Layer.felt : Layer.table }], shares && styles.share, placed]}>
+    <Animated.View pointerEvents={away ? "none" : "box-none"} style={[{ zIndex: enters ? Layer.felt : Layer.table }, !flows && [styles.slot, { height: h }], shares && styles.share, placed]}>
       {children}
     </Animated.View>
   );

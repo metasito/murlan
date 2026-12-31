@@ -127,8 +127,8 @@ export function SettingsControls({ lying, h, k }: { lying: boolean; /** The room
       </View>
       <View style={[styles.column, lying && styles.side]}>
         <View style={styles.volumes}>
-          <Volume icon={sounds.value === 0 ? "volume-mute-outline" : "volume-high-outline"} {...sounds} k={k} />
-          <Volume icon="musical-notes-outline" {...music} k={k} />
+          <View style={styles.volume}><Volume icon={sounds.value === 0 ? "volume-mute-outline" : "volume-high-outline"} {...sounds} k={k} /></View>
+          <View style={styles.volume}><Volume icon="musical-notes-outline" {...music} k={k} /></View>
         </View>
         {!lying ? <View style={styles.switches}>{switches}</View> : stacked ? <View style={styles.grid}>{switches}</View> : switches}
       </View>
@@ -141,6 +141,7 @@ const styles = StyleSheet.create({
   lying: { flexGrow: 1, flexDirection: "row", gap: COLUMNS_GAP, marginVertical: "auto" },
   column: { gap: Spacing.md },
   side: { flex: 1, gap: Spacing.slim, justifyContent: "space-between" },
+  volume: { flex: 1 },
   volumes: { flexDirection: "row", gap: Spacing.cosy },
   switches: { flexGrow: 1, gap: Spacing.cosy, justifyContent: "flex-end" },
   grid: { flexGrow: 1, flexDirection: "row", flexWrap: "wrap", gap: Spacing.cosy, alignContent: "stretch" },

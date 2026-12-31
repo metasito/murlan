@@ -38,7 +38,7 @@ export function Volume({ icon, label, a11yLabel, value, onChange, k }: { icon: R
   const { t } = useTranslation();
   const grown = large(k);
   return (
-    <Named label={label} k={k} style={styles.volume}>
+    <Named label={label} k={k}>
       <View style={[styles.pit, { height: TRACK_H * k }]}>
         <Sunk corner={Radius.key} />
         <Ionicons name={icon} size={IconSize.m * grown} color={Enamel.track.ink} {...a11yHidden()} />
@@ -92,7 +92,6 @@ const styles = StyleSheet.create({
   airy: { marginBottom: Spacing.cosy },
   label: { flexShrink: 1 },
   note: { flexShrink: 1, fontFamily: Font.text, fontSize: FontSize.sm, color: Enamel.slab.ink },
-  volume: { flex: 1 },
   pit: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, paddingHorizontal: Spacing.cosy },
   slider: { flex: 1 },
   switch: { flex: 1 },

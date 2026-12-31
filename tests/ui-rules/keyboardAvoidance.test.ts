@@ -25,7 +25,7 @@ const MENU_LAYOUT = "components/MenuLayout.tsx";
 const ACCOUNT_PAGE = "components/AccountPage.tsx";
 const ASK_CARD = "components/AskCard.tsx";
 /** Parts that hold a text field and are no screen. */
-const FIELD_PARTS = ["components/FormField.tsx", "components/FriendSearch.tsx"];
+const FIELD_PARTS = ["components/FormField.tsx", "components/FriendSearch.tsx", "components/parts/TextInput.tsx"];
 
 const openingTags = (src: string) => jsxTags(blankComments(src)).filter((t) => !t.isClose);
 const renders = (src: string, name: string) => openingTags(src).some((t) => t.name === name);

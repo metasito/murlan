@@ -64,7 +64,7 @@ export function ErrorBlock({
   if (line) {
     return (
       <View style={styles.staleRow}>
-        <Text style={styles.body}>{stale ? t("common.refreshFailed") : title}</Text>
+        <Text style={[styles.body, styles.gives]}>{stale ? t("common.refreshFailed") : title}</Text>
         <MenuButton
           label={retry.label}
           onPress={retry.onPress}
@@ -132,6 +132,8 @@ const styles = StyleSheet.create({
   start: { textAlign: "left" },
   keys: { alignSelf: "stretch" },
   face: { marginTop: FACE * FIGURE_OVER_MEDAL, marginBottom: Spacing.xs },
+  /** A phone's words keep their width in a row, and run off its edges, unless they are told to give way. */
+  gives: { flexShrink: 1 },
   staleRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.xs },
   title: { ...Type.heading, fontSize: FontSize.lg, textAlign: "center", maxWidth: BODY_MAX_W },
   body: { ...Type.body, color: Menu.line, fontSize: FontSize.md, textAlign: "center", lineHeight: BODY_LINE_H, maxWidth: BODY_MAX_W },

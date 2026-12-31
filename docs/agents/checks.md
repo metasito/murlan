@@ -24,6 +24,7 @@ Node major or a missing Playwright build, and names a build that is an alias or 
 | Whether any test asserts a line of `lib/game/` or `server/game/` | `npx stryker run config/stryker.config.mjs --mutate <file>` (`docs/agents/suites.md` § Mutation) | a mutant no node test notices; never a gate | nothing | ~2 min dry run, then per mutant |
 | A component's props or tree | `jest`, once per `Platform.OS` | render, memo, hook order, native-only branches | nothing | ~8s |
 | Anything with **layout** (flex, absolute, transform) | Playwright | which side of the screen it is on | Docker + a built web bundle | ~35s |
+| The same **on a phone** | `tests/native/nativeLayout.test.tsx`: the page through Yoga as React Native sets it, against CSS | how long a real word is, or anything only a device draws | nothing | ~10s |
 | Anything **visual** (colour, gradient, shadow, size) | pixel-sample two PNGs on the same grid | pixels vs the prototype | Docker + a built web bundle | ~40s |
 | What **moves or takes a press** | `docs/agents/play-check.md` | what a still cannot show | a web export | ~2 min |
 | The viewer's own connection: the drop, the hold, give-up, the way back | the files in `docs/agents/suites.md` § The viewer's own connection | the pill's states and paint, the recovery | Docker + a built web bundle for the specs | ~1s / ~3s / ~1 min, ~1.5 min |
@@ -56,6 +57,7 @@ Open the section when its trigger applies; each is in `docs/agents/traps.md` unl
 - **A shared style uses `shadow*`, `rx`/`ry`, a scaled text box, `overflow`, `willChange`,
   `boxShadow` or `<Use href>`** — § React Native Web traps, with the `react-native-svg` renderer
   table.
+- **You lay out a page, a key or a field** — § Where a phone departs from the browser.
 - **A loop or spec is green and you are about to believe it** (bot delays zeroed, a cached
   `EXPO_PUBLIC_*`, zero tests collected, a timed-out run, a stale `node_modules`) — § What a green
   loop does not mean.

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { Page } from "@/components/pageFrame";
+import { widthAbreast } from "@/components/abreast";
 import { PictureChoice } from "@/components/parts/PictureChoice";
 import { GoalMedal } from "@/components/profile/GoalMedal";
 import { nameStep } from "@/components/nameFit";
@@ -45,7 +46,7 @@ export function MedalWall({ page, achievements }: { page: Page; achievements: Ac
   const count = achievements.length;
   const cellOf = (columns: number, over: number) => {
     const rows = Math.ceil(count / columns);
-    return { w: (across - (columns - 1) * GAP.column) / columns, h: (h - over - (rows - 1) * GAP.row) / rows };
+    return { w: widthAbreast(across, columns, GAP.column), h: (h - over - (rows - 1) * GAP.row) / rows };
   };
   const head = HEAD_H[way] * text + Spacing.sm;
   const large = cellOf(COLUMNS[way], head);
