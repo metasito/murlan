@@ -22,7 +22,7 @@ groups:
         for: 2m
         labels: { severity: page, slo: availability }
         annotations:
-          summary: "A murlan instance has not answered a scrape for 2m"
+          summary: "The game server is not answering. Open Coolify > murlan > Logs, and restart it if it is stopped."
           runbook: "docs/operations/BACKEND-HARNESS.md#slos"
       # The 250ms action-latency SLO (docs/operations/BACKEND-HARNESS.md § SLOs).
       # The 10m rate window is the sample: a shorter one lets a handful of
@@ -35,7 +35,7 @@ groups:
         for: 10m
         labels: { severity: page, slo: action-p95 }
         annotations:
-          summary: "Table-action p95 above the 250ms SLO for 10m"
+          summary: "Moves feel slow to players (over a quarter of a second). Check the CPU of the server in Coolify."
           runbook: "docs/operations/BACKEND-HARNESS.md#slos"
       # A proxy, ticket not page: there is no move-ack denominator yet
       # (docs/operations/BACKEND-HARNESS.md § SLOs, known gaps), so this cannot prove
@@ -48,7 +48,7 @@ groups:
         for: 10m
         labels: { severity: ticket, slo: move-ack }
         annotations:
-          summary: "Sockets are not acknowledging game:state; move-ack SLO at risk"
+          summary: "Some players' phones are not confirming game updates. Usually bad connections; look further only if it stays."
           runbook: "docs/operations/BACKEND-HARNESS.md#slos"
       # 50ms is the sustained-lag ceiling the load harness reads beside a
       # run (docs/operations/BACKEND-HARNESS.md § Load); the gauge is already a p99
@@ -60,7 +60,7 @@ groups:
         for: 5m
         labels: { severity: page, slo: action-p95 }
         annotations:
-          summary: "Event-loop lag p99 above 50ms for 5m"
+          summary: "The game server is overloaded and every move waits. Check its CPU in Coolify and restart the app if it stays."
           runbook: "docs/operations/BACKEND-HARNESS.md#slos"
 
   - name: murlan-store
@@ -76,7 +76,7 @@ groups:
         expr: increase(store_misconfigured_total[10m]) > 0
         labels: { severity: page }
         annotations:
-          summary: "Key-value store is not the one deploy/runtime.json names"
+          summary: "Valkey is set up wrong and can silently lose live matches. Check murlan-valkey's configuration in Coolify."
           runbook: "docs/operations/DEPLOY-RUNBOOK.md#health-and-metrics"
       # store_evicted_keys is cumulative since the store started, so
       # `> 0` pages forever over a historical eviction — including one from
@@ -90,7 +90,7 @@ groups:
         expr: increase(store_evicted_keys[15m]) > 0
         labels: { severity: page }
         annotations:
-          summary: "Key-value store evicted keys in the last 15m; state was lost (policy must be noeviction)"
+          summary: "Valkey ran out of room and threw data away, so live matches were lost. Set maxmemory-policy noeviction."
           runbook: "docs/operations/DEPLOY-RUNBOOK.md#health-and-metrics"
       # 85% for 10m, ticket: the sizing in docs/operations/DEPLOY-RUNBOOK.md
       # § Key-value store memory leaves the last stretch for fragmentation
@@ -107,7 +107,7 @@ groups:
         for: 10m
         labels: { severity: ticket }
         annotations:
-          summary: "Key-value store above 85% of its memory limit"
+          summary: "Valkey is nearly full. Raise its maxmemory in Coolify before it starts refusing writes."
           runbook: "docs/operations/DEPLOY-RUNBOOK.md#key-value-store-memory"
       # The lag gauge reports 0 once nothing has been read for 30s, so a
       # plain `> 1` can never stay true for a 5m `for:` — that alert was
@@ -121,7 +121,7 @@ groups:
         expr: max_over_time(redis_stream_lag_seconds[10m]) > 1
         labels: { severity: ticket }
         annotations:
-          summary: "Cross-instance stream lag above 1s in the last 10m; tables on other instances hear late"
+          summary: "Messages between game servers arrive over a second late. Check Valkey and the server load."
           runbook: "docs/operations/BACKEND-HARNESS.md#slos"
       # The adapter stream carries a heartbeat every 3s, so its read age
       # growing past 30s is a stuck reader, not a quiet stream. The inbox
@@ -134,7 +134,7 @@ groups:
         for: 1m
         labels: { severity: ticket }
         annotations:
-          summary: "No adapter-stream entry read for over 30s despite 3s heartbeats; the reader is stuck"
+          summary: "This server stopped hearing the other game servers. Restart the app. (Means nothing with a single server.)"
           runbook: "docs/operations/BACKEND-HARNESS.md#slos"
       # More than 2 failures in 15m, ticket: a dead instance whose keys
       # fail the sweep fails it on every 3s heartbeat beat, so a genuinely
@@ -147,7 +147,7 @@ groups:
         expr: increase(presence_sweeps_failed_total[15m]) > 2
         labels: { severity: ticket }
         annotations:
-          summary: "Presence sweeps of a dead instance keep failing; its keys need inspecting"
+          summary: "Cleanup after a stopped game server keeps failing, so some players may look online. Check the app logs."
           runbook: "docs/operations/DEPLOY-RUNBOOK.md#health-and-metrics"
 
   - name: murlan-db
@@ -163,7 +163,7 @@ groups:
         for: 5m
         labels: { severity: page }
         annotations:
-          summary: "Requests queueing for a Postgres connection for 5m"
+          summary: "The database cannot keep up and players are waiting. Check murlan-postgres in Coolify."
           runbook: "docs/operations/BACKEND-HARNESS.md#slos"
       # Below 0 for 5m, page: headroom is what is left once every instance
       # seen holds its full share, so negative means the fleet's budget
@@ -176,7 +176,7 @@ groups:
         for: 5m
         labels: { severity: page }
         annotations:
-          summary: "Fleet connection budget overdrawn; the next instance cannot connect"
+          summary: "Too many database connections are reserved, so a new game server could not start. Check for a leftover container."
           runbook: "docs/operations/BACKEND-HARNESS.md#slos"
       # 60s, no for:: the gauge is itself the age of the oldest unlanded
       # result, so a for: would only add its length to the 60s
@@ -187,7 +187,7 @@ groups:
         expr: max(round_results_pending_age_seconds) > 60
         labels: { severity: page }
         annotations:
-          summary: "A finished round's result has not landed for over 60s"
+          summary: "A finished round's result is not being saved. Check the app logs and that the database is up."
           runbook: "docs/operations/DEPLOY-RUNBOOK.md#health-and-metrics"
 
   # A metric that stops being exported makes its alert above silently
@@ -214,35 +214,35 @@ groups:
         for: 5m
         labels: { severity: page, metric: up }
         annotations:
-          summary: "No murlan scrape target at all; MurlanInstanceDown cannot fire on a target that vanished"
+          summary: "Monitoring has lost the game completely and cannot warn you. Run infra/monitoring/coolify-monitoring.mjs again."
           runbook: "docs/operations/BACKEND-HARNESS.md#slos"
       - alert: MurlanMetricMissing
         expr: absent(event_loop_lag_p99_seconds)
         for: 10m
         labels: { severity: ticket, metric: event_loop_lag_p99_seconds }
         annotations:
-          summary: "event_loop_lag_p99_seconds is no longer exported; its alert is blind"
+          summary: "Monitoring can no longer see server load (event_loop_lag_p99_seconds), so that warning is off. Usually a release renamed or dropped it."
           runbook: "docs/operations/BACKEND-HARNESS.md#slos"
       - alert: MurlanMetricMissing
         expr: absent(state_acks_missed_total)
         for: 10m
         labels: { severity: ticket, metric: state_acks_missed_total }
         annotations:
-          summary: "state_acks_missed_total is no longer exported; its alert is blind"
+          summary: "Monitoring can no longer see missed game updates (state_acks_missed_total), so that warning is off. Usually a release renamed or dropped it."
           runbook: "docs/operations/BACKEND-HARNESS.md#slos"
       - alert: MurlanMetricMissing
         expr: absent(redis_stream_lag_seconds)
         for: 10m
         labels: { severity: ticket, metric: redis_stream_lag_seconds }
         annotations:
-          summary: "redis_stream_lag_seconds is no longer exported; its alert is blind"
+          summary: "Monitoring can no longer see message delay (redis_stream_lag_seconds), so that warning is off. Usually a release renamed or dropped it."
           runbook: "docs/operations/BACKEND-HARNESS.md#slos"
       - alert: MurlanMetricMissing
         expr: absent(store_misconfigured_total)
         for: 10m
         labels: { severity: ticket, metric: store_misconfigured_total }
         annotations:
-          summary: "store_misconfigured_total is no longer exported; its alert is blind"
+          summary: "Monitoring can no longer see Valkey settings (store_misconfigured_total), so that warning is off. Usually a release renamed or dropped it."
           runbook: "docs/operations/BACKEND-HARNESS.md#slos"
       # The store gauges read NaN, not absent, when INFO stops answering:
       # absent() alone would call that healthy. `x != x` is true only of NaN.
@@ -251,35 +251,35 @@ groups:
         for: 10m
         labels: { severity: ticket, metric: store_evicted_keys }
         annotations:
-          summary: "store_evicted_keys is absent or NaN; the store is not answering INFO and eviction is unobserved"
+          summary: "Monitoring can no longer see Valkey data loss (store_evicted_keys), so that warning is off. Usually a release renamed or dropped it."
           runbook: "docs/operations/DEPLOY-RUNBOOK.md#health-and-metrics"
       - alert: MurlanMetricMissing
         expr: absent(pg_pool_waiting)
         for: 10m
         labels: { severity: ticket, metric: pg_pool_waiting }
         annotations:
-          summary: "pg_pool_waiting is no longer exported; its alert is blind"
+          summary: "Monitoring can no longer see database queueing (pg_pool_waiting), so that warning is off. Usually a release renamed or dropped it."
           runbook: "docs/operations/BACKEND-HARNESS.md#slos"
       - alert: MurlanMetricMissing
         expr: absent(pg_connection_headroom) or pg_connection_headroom != pg_connection_headroom
         for: 10m
         labels: { severity: ticket, metric: pg_connection_headroom }
         annotations:
-          summary: "pg_connection_headroom is absent or NaN for 10m; the connection budget is unobserved"
+          summary: "Monitoring can no longer see database connections (pg_connection_headroom), so that warning is off. Usually a release renamed or dropped it."
           runbook: "docs/operations/BACKEND-HARNESS.md#slos"
       - alert: MurlanMetricMissing
         expr: absent(presence_sweeps_failed_total)
         for: 10m
         labels: { severity: ticket, metric: presence_sweeps_failed_total }
         annotations:
-          summary: "presence_sweeps_failed_total is no longer exported; its alert is blind"
+          summary: "Monitoring can no longer see cleanup failures (presence_sweeps_failed_total), so that warning is off. Usually a release renamed or dropped it."
           runbook: "docs/operations/DEPLOY-RUNBOOK.md#health-and-metrics"
       - alert: MurlanMetricMissing
         expr: absent(round_results_pending_age_seconds)
         for: 10m
         labels: { severity: ticket, metric: round_results_pending_age_seconds }
         annotations:
-          summary: "round_results_pending_age_seconds is no longer exported; its alert is blind"
+          summary: "Monitoring can no longer see unsaved results (round_results_pending_age_seconds), so that warning is off. Usually a release renamed or dropped it."
           runbook: "docs/operations/DEPLOY-RUNBOOK.md#health-and-metrics"
 
   - name: murlan-backup
@@ -295,7 +295,7 @@ groups:
         expr: absent(murlan_backup_last_success_timestamp_seconds)
         labels: { severity: ticket, slo: rpo }
         annotations:
-          summary: "No backup-age metric; RPO is unproven until the backup job publishes one"
+          summary: "Nothing reports when the last backup ran, so a broken backup would go unnoticed. Known gap: issue 2494."
           runbook: "docs/operations/BACKEND-HARNESS.md#backups"
       # 2h, no for:, page: the RPO target is 1h (docs/operations/BACKEND-HARNESS.md
       # § SLOs — hourly dumps or managed PITR), so the SLO is breached at
@@ -308,5 +308,5 @@ groups:
         expr: time() - max(murlan_backup_last_success_timestamp_seconds) > 7200
         labels: { severity: page, slo: rpo }
         annotations:
-          summary: "Last successful backup over 2h old; RPO SLO (1h) breached"
+          summary: "No database backup for over 2 hours. Run murlan-db backup on the server and read the error."
           runbook: "docs/operations/BACKEND-HARNESS.md#backups"

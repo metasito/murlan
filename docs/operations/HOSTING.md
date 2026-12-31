@@ -220,8 +220,8 @@ Schema and wire changes are expand, then migrate, then contract, in separate rel
 on a 15-minute schedule, but GitHub starts it only every few hours in practice: its failed-run email is
 a second look, not the alarm. The alarm is the external monitor on `/health/ready`, matching
 `"db":"connected","redis":"connected"` (`OPERATIONS.md` § First-time setup). Coolify
-notifications for disk, failed backups and failed deploys. The app's `/admin` for errors. No
-metrics server until something needs it.
+notifications for disk, failed backups and failed deploys. The app's `/admin` for errors. The game's
+metrics: the `monitoring` service (`OPERATIONS.md` § Monitoring).
 
 ## Build order
 

@@ -22,6 +22,9 @@ const SITE = "https://murlanroyale.com";
 // Ports bind to the tailnet address only. The server needs net.ipv4.ip_nonlocal_bind=1
 // (setup-vm.sh), or a reboot that starts Docker before Tailscale leaves these down.
 const TAILNET_IP = new URL(COOLIFY_URL).hostname;
+// Prometheus and Alertmanager have no login: refuse any address outside Tailscale's 100.64.0.0/10.
+const [first, second] = TAILNET_IP.split(".").map(Number);
+if (first !== 100 || second < 64 || second > 127) throw new Error(`COOLIFY_URL must hold the server's Tailscale IPv4, not ${TAILNET_IP}`);
 const SECRETS = "/etc/murlan/monitoring";
 const at = (port) => `http://${TAILNET_IP}:${port}`;
 
@@ -35,6 +38,11 @@ const file = (name, target, content) => {
   return { source, target };
 };
 const json = (value) => JSON.stringify(value, null, 2);
+
+// The app never reads its own adapter heartbeats, so with one server this rule fires for good.
+// Load it again when a second server runs.
+const oneServerRules = readFileSync(path.join(root, "deploy/alerts.yml"), "utf8")
+  .replace(/^ {6}- alert: MurlanStreamReaderStuck\r?\n(?:(?! {6}- alert:| {2}- name:| {6}#).*\n|\r?\n)*/m, "");
 
 const prometheus = {
   global: { scrape_interval: "30s", evaluation_interval: "30s" },
@@ -77,9 +85,10 @@ const probeRules = {
     {
       name: "murlan-probes",
       rules: [
-        rule("MurlanNotReady", 'probe_success{job="health"} == 0', "3m", "page", "/health/ready fails: the app, Postgres, Valkey or the tunnel"),
-        rule("MurlanWebsiteDown", 'probe_success{job="pages"} == 0', "10m", "ticket", "The website does not answer"),
-        rule("MurlanCertificateExpiring", "probe_ssl_earliest_cert_expiry - time() < 14 * 86400", "1h", "ticket", "A certificate expires within 14 days"),
+        rule("MurlanNotReady", 'probe_success{job="health"} == 0', "3m", "page", "Players cannot use the game. In Coolify check that murlan, murlan-postgres, murlan-valkey and cloudflared are running."),
+        rule("MurlanProbeDown", 'up{job=~"health|pages"} == 0', "5m", "page", "Monitoring cannot check the game or the website. Restart the monitoring service in Coolify."),
+        rule("MurlanWebsiteDown", 'probe_success{job="pages"} == 0', "10m", "ticket", "murlanroyale.com is not loading. Check GitHub Pages and the DNS in Cloudflare."),
+        rule("MurlanCertificateExpiring", "probe_ssl_earliest_cert_expiry - time() < 14 * 86400", "1h", "ticket", "An HTTPS certificate expires within 14 days. Check it renews, in Cloudflare or GitHub Pages."),
       ],
     },
   ],
@@ -104,15 +113,12 @@ const alertmanager = {
     group_by: ["alertname"],
     repeat_interval: "24h",
     routes: [
-      // The app never reads its own adapter heartbeats, so with one instance this always
-      // fires. Still listed in Prometheus. Drop this route when the server runs two.
-      { matchers: ['alertname="MurlanStreamReaderStuck"'], receiver: "nobody" },
-      // True until backups leave the server: a weekly reminder is enough.
-      { matchers: ['alertname="MurlanBackupAgeUnknown"'], receiver: "email", repeat_interval: "168h" },
+      // True until backups leave the server. 120h is the longest Alertmanager remembers a sent mail.
+      { matchers: ['alertname="MurlanBackupAgeUnknown"'], receiver: "email", repeat_interval: "120h" },
       { matchers: ['severity="page"'], receiver: "email", repeat_interval: "3h" },
     ],
   },
-  receivers: [{ name: "nobody" }, { name: "email", email_configs: [{ to: ALERT_EMAIL, send_resolved: true }] }],
+  receivers: [{ name: "email", email_configs: [{ to: ALERT_EMAIL, send_resolved: true }] }],
 };
 
 const datasource = {
@@ -121,10 +127,9 @@ const datasource = {
 };
 const provider = { apiVersion: 1, providers: [{ name: "murlan", type: "file", options: { path: "/var/lib/grafana-dashboards" } }] };
 
-const coolify = COOLIFY_URL;
 const links = `## Murlan control room
 **Play** [game](https://${GAME}) · [ready check](https://${GAME}/health/ready) · [app admin](https://${GAME}/admin) · [website](${SITE})
-**Run** [Coolify](${coolify}) · [alerts firing](${at(9090)}/alerts) · [silence an alert](${at(9093)}) · [Tailscale](https://login.tailscale.com/admin/machines)
+**Run** [Coolify](${COOLIFY_URL}) · [alerts firing](${at(9090)}/alerts) · [silence an alert](${at(9093)}) · [Tailscale](https://login.tailscale.com/admin/machines)
 **Ship** [Release](https://github.com/metasito/murlan/actions/workflows/release.yml) · [images](https://github.com/metasito/murlan/pkgs/container/murlan) · [CI](https://github.com/metasito/murlan/actions) · [issues](https://github.com/metasito/murlan/issues)
 **Accounts** [Cloudflare](https://dash.cloudflare.com) · [Hetzner](https://console.hetzner.cloud) · [Resend](https://resend.com/emails) · [Expo](https://expo.dev) · [App Store Connect](https://appstoreconnect.apple.com)
 **When something breaks** [incident table](https://github.com/metasito/murlan/blob/main/docs/operations/OPERATIONS.md#incidents)`;
@@ -147,7 +152,7 @@ const dashboard = {
   panels: [
     { type: "text", title: "Quick links", gridPos: { x: 0, y: 0, w: 24, h: 5 }, options: { mode: "markdown", content: links } },
     stat("Ready (1 = yes)", 0, 'min(probe_success{job="health"})'),
-    stat("Alerts firing", 4, 'count(ALERTS{alertstate="firing"}) or vector(0)'),
+    stat("Alerts firing", 4, 'count(ALERTS{alertstate="firing", alertname!="MurlanBackupAgeUnknown"}) or vector(0)'),
     stat("Players connected", 8, "sum(sockets_connected)"),
     stat("Live tables", 12, "sum(tables_live)"),
     stat("Certificate left", 16, "min(probe_ssl_earliest_cert_expiry - time())", "s"),
@@ -164,6 +169,8 @@ const dashboard = {
 dashboard.panels.at(-1).options = { textMode: "name" };
 
 const restart = "unless-stopped";
+// Long syntax: Coolify's Links menu turns "ip:port:port" into a broken address.
+const port = (published, target) => ({ host_ip: TAILNET_IP, published: String(published), target });
 // Without one, Coolify reports the service as "running:unknown".
 const healthy = (url) => ({ test: ["CMD", "wget", "-q", "-O", "/dev/null", url], interval: "30s", timeout: "5s", retries: 5 });
 const compose = {
@@ -173,7 +180,7 @@ const compose = {
       restart,
       healthcheck: healthy("http://localhost:9090/-/healthy"),
       command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=30d", "--storage.tsdb.retention.size=4GB"],
-      ports: [`${TAILNET_IP}:9090:9090`],
+      ports: [port(9090, 9090)],
       mem_limit: "600m",
       volumes: [
         "prometheus-data:/prometheus",
@@ -181,7 +188,7 @@ const compose = {
       ],
       configs: [
         file("prometheus.yml", "/etc/prometheus/prometheus.yml", json(prometheus)),
-        file("alerts.yml", "/etc/prometheus/alerts.yml", readFileSync(path.join(root, "deploy/alerts.yml"), "utf8")),
+        file("alerts.yml", "/etc/prometheus/alerts.yml", oneServerRules),
         file("probes.yml", "/etc/prometheus/probes.yml", json(probeRules)),
       ],
     },
@@ -189,7 +196,7 @@ const compose = {
       image: "prom/alertmanager:v0.35.1",
       restart,
       healthcheck: healthy("http://localhost:9093/-/healthy"),
-      ports: [`${TAILNET_IP}:9093:9093`],
+      ports: [port(9093, 9093)],
       mem_limit: "128m",
       volumes: [
         "alertmanager-data:/alertmanager",
@@ -211,8 +218,8 @@ const compose = {
       image: "grafana/grafana:13.4.1",
       restart,
       healthcheck: healthy("http://localhost:3000/api/health"),
-      ports: [`${TAILNET_IP}:3002:3000`],
-      mem_limit: "400m",
+      ports: [port(3002, 3000)],
+      mem_limit: "600m",
       environment: [
         "GF_SECURITY_ADMIN_PASSWORD=${SERVICE_PASSWORD_GRAFANA}",
         "GF_USERS_ALLOW_SIGN_UP=false",

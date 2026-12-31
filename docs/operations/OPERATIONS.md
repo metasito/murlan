@@ -142,7 +142,14 @@ c=$(docker ps -qf name=<app uuid> | head -1)
 docker exec $c printenv METRICS_TOKEN | tr -d '\n' > $d/metrics-token
 docker exec $c printenv RESEND_API_KEY | tr -d '\n' > $d/resend-key
 chown 65534:65534 $d/*; chmod 400 $d/*
+test -s $d/metrics-token && test -s $d/resend-key && echo ok
 ```
+
+Without those files no mail leaves and nothing says so. Test it after any change; a mail arrives within a minute:
+
+    docker exec $(docker ps -qf name=alertmanager) amtool alert add Test severity=ticket --alertmanager.url=http://localhost:9093
+
+Grafana reads the admin password only on its first start: changing the variable later does nothing.
 
 **To install or change it,** including after `deploy/alerts.yml` changes, from your computer, with
 `ALERT_EMAIL` added to `~/.murlan-deploy.env`:
@@ -247,6 +254,7 @@ newer than the newest dump is then known only from `/etc/murlan/tombstones.jsonl
    `murlan-db restore <that-name> --promote` ("Restore the database" above).
 5. Deploy the app, then `bash murlan/infra/install-backups.sh` to start the backups. The tunnel
    reconnects with the same token.
+6. "Monitoring" above: the two secret files, then the script.
 
 ### Roll back by hand
 
