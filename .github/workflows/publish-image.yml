@@ -73,8 +73,8 @@ jobs:
           build-args: COMMIT_SHA=${{ env.SHA }}
           # An attestation would make the tag a manifest list, and release.yml reads the labels off the image.
           provenance: false
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # No layer cache: fetching `npm ci`'s layer back took 86 s where `npm ci` takes 36, writing
+          # the cache 27 more, and it held 2 GB of the repository's 10.
       # Told early here; release.yml runs the same pair again and refuses on it.
       - name: Is anything released yet?
         id: live
@@ -114,6 +114,9 @@ jobs:
         run: |
           # `--prefer-index=false` keeps the tag a plain manifest: release.yml reads the labels off it.
           docker buildx imagetools create --prefer-index=false --tag "$IMAGE:$SHA" "$IMAGE@$DIGEST"
+          # What the side-by-side run played is what the tag must name.
+          tagged=$(docker buildx imagetools inspect "$IMAGE:$SHA" --format '{{.Manifest.Digest}}')
+          [ "$tagged" = "$DIGEST" ] || { echo "::error::the tag names $tagged, not the built $DIGEST"; exit 1; }
           # An older commit that finishes last does not take `latest` back.
           head=$(git ls-remote origin refs/heads/main | cut -f1)
           if [ "$head" = "$SHA" ]; then
