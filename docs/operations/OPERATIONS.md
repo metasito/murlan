@@ -119,6 +119,36 @@ image cannot boot on a database made from another baseline.
    `npm run release -- game`, without flags.
 3. Then the store build (`store/README.md`, step 11).
 
+## Monitoring
+
+A Coolify service named `monitoring`, built by `infra/monitoring/coolify-monitoring.mjs`: Prometheus with
+`deploy/alerts.yml` and probes of `/health/ready` and the website, Alertmanager mailing through Resend, and
+Grafana, whose home dashboard has the quick links. All on the tailnet only:
+
+| Open | At |
+| --- | --- |
+| Grafana: graphs and links. User `admin`, password in Coolify, `monitoring` > Environment Variables, `SERVICE_PASSWORD_GRAFANA` | `http://<tailscale-ip>:3002` |
+| Prometheus: what is firing, and why | `http://<tailscale-ip>:9090/alerts` |
+| Alertmanager: silence an alert | `http://<tailscale-ip>:9093` |
+
+It runs on the machine it watches, so it cannot report that machine dying: the external uptime monitor does.
+
+**Once, on the server** (again after `METRICS_TOKEN` or `RESEND_API_KEY` changes): the two secrets, as
+root-only files.
+
+```bash
+d=/etc/murlan/monitoring; install -d -m 700 $d
+c=$(docker ps -qf name=<app uuid> | head -1)
+docker exec $c printenv METRICS_TOKEN | tr -d '\n' > $d/metrics-token
+docker exec $c printenv RESEND_API_KEY | tr -d '\n' > $d/resend-key
+chown 65534:65534 $d/*; chmod 400 $d/*
+```
+
+**To install or change it,** including after `deploy/alerts.yml` changes, from your computer, with
+`ALERT_EMAIL` added to `~/.murlan-deploy.env`:
+
+    node infra/monitoring/coolify-monitoring.mjs
+
 ## Routine maintenance
 
 **Daily:** nothing, unless something alerts you (uptime, dead man's switch, Coolify).

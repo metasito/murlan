@@ -8,3 +8,4 @@ Why it is built this way: `docs/operations/HOSTING.md`. What a release must meet
 | `setup-vm.sh` | A new machine: updates, firewall, kernel values, Coolify |
 | `coolify-resources.sh` | Postgres, Valkey and the app, in Coolify |
 | `install-backups.sh`, `backup/` | The hourly encrypted backup and its restore check |
+| `monitoring/` | Alerts, graphs and quick links, as a Coolify service (`OPERATIONS.md` § Monitoring) |
