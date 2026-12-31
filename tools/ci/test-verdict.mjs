@@ -468,7 +468,7 @@ export function run(env, { gh: hub = gh, git: at = git, log = console.log, sleep
     }
     const listing = at(["ls-tree", "-r", "-z", "--name-only", "HEAD"]).split("\0").filter(Boolean);
     const own = env.BASE === "HEAD";
-    const changed = own ? [] : at(["diff", "--name-only", "-z", env.BASE, "HEAD"]).split("\0").filter(Boolean);
+    const changed = own ? [] : at(["diff", "--no-renames", "--name-only", "-z", env.BASE, "HEAD"]).split("\0").filter(Boolean);
     const renamed = own ? [] : renames(at(["diff", "-M", "--name-status", "-z", env.BASE, "HEAD"]));
     const reached = partsOf(changed, (f) => textAt(at, /** @type {string} */ (env.BASE), f), (f) => textAt(at, "HEAD", f));
     const scope = own ? null : scopeOf(reached);

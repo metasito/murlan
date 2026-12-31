@@ -81,7 +81,8 @@ export const checkoutRoot = (from = path.dirname(fileURLToPath(import.meta.url))
 /**
  * The paths a change touches, as each caller names it: the commits from `base` to HEAD (`...` from
  * their merge base, `..` from `base` itself), plus uncommitted tracked edits when `worktree`, plus
- * files neither tracked nor ignored when `untracked`. A git failure throws.
+ * files neither tracked nor ignored when `untracked`. A rename counts under both names, so the suite that
+ * read the old one still runs. A git failure throws.
  *
  * @param {Git} at
  * @param {{base: string, range: "..."|"..", worktree: boolean, untracked: boolean}} which
@@ -90,8 +91,8 @@ export const checkoutRoot = (from = path.dirname(fileURLToPath(import.meta.url))
 export function changedFiles(at, { base, range, worktree, untracked }) {
   return [
     ...new Set([
-      ...at.lines(["diff", "--name-only", `${base}${range}HEAD`]),
-      ...(worktree ? at.lines(["diff", "--name-only", "HEAD"]) : []),
+      ...at.lines(["diff", "--no-renames", "--name-only", `${base}${range}HEAD`]),
+      ...(worktree ? at.lines(["diff", "--no-renames", "--name-only", "HEAD"]) : []),
       ...(untracked ? at.lines(["ls-files", "--others", "--exclude-standard"]) : []),
     ]),
   ];

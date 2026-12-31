@@ -134,7 +134,7 @@ if (isInvokedDirectly(process.argv[1], import.meta.url)) {
   const git = (/** @type {string[]} */ ...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   // `-z`, as the verdict lists the change (tools/ci/test-verdict.mjs), so both pick the same specs.
   const at = (/** @type {string} */ rev) => (/** @type {string} */ file) => (git("ls-tree", "--name-only", rev, "--", file).trim() ? git("show", `${rev}:${file}`) : null);
-  const changed = () => partsOf(git("diff", "--name-only", "-z", base, "HEAD").split("\0").filter(Boolean), at(base), at("HEAD"));
+  const changed = () => partsOf(git("diff", "--no-renames", "--name-only", "-z", base, "HEAD").split("\0").filter(Boolean), at(base), at("HEAD"));
   const files = base ? pullRequestSpecs(all, changed()) : all;
   const shards = matrixOf(files, timings);
   const out = `shards=${JSON.stringify(shards)}\nshard-count=${shards.length}\nall-specs=${files.length === all.length}\ntimings=${JSON.stringify(timings)}\n`;
