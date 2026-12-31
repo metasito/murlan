@@ -78,10 +78,8 @@ jobs:
           # the browser suite, which the pull request did not. Any question that goes unanswered
           # leaves the suite running, which is the direction to fail in.
           if [ "${{ github.event_name }}" = "push" ]; then
-            # A tree a run already passed in full runs nothing. A dependency change still runs, as
-            # main's run is what fills the caches every pull request restores.
-            if git diff --quiet "${{ github.event.before }}" HEAD -- .node-version package-lock.json patches \
-              && node tools/ci/full-green.mjs; then
+            # A tree a run already passed in full runs nothing (tools/ci/full-green.mjs).
+            if node tools/ci/full-green.mjs "${{ github.event.before }}"; then
               node tools/ci/scope.mjs --nothing | tee -a "$GITHUB_OUTPUT"
               exit 0
             fi
@@ -207,7 +205,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "${{ github.event_name }}" = "push" ] && node tools/ci/full-green.mjs; then exit 0; fi
+          if [ "${{ github.event_name }}" = "push" ] && node tools/ci/full-green.mjs "${{ github.event.before }}"; then exit 0; fi
           node tools/ci/scope.mjs ${{ github.event.pull_request.base.sha || github.event.before }} >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/install
         id: deps

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadWorkflow, step, stepIndex } from "../helpers/workflow.ts";
 
-const job = loadWorkflow("publish-image.yml").jobs.publish;
+const { publish: job, unpublished } = loadWorkflow("publish-image.yml").jobs;
 
 test("the build pushes by digest alone", () => {
   const build = step(job, "build").with ?? {};
@@ -19,14 +19,17 @@ test("no tag is written before CI passed the commit", () => {
   assert.match(String(wait.run), /await-run\.mjs/);
   const tagging = (job.steps ?? []).filter((s) => /imagetools create/.test(s.run ?? ""));
   assert.deepEqual(tagging.map((s) => s.name), ["Tag the image with its commit"]);
-  assert.equal(tagging[0].if, undefined, "a condition of its own would run it past a failed wait");
+  // No status function, so a failed wait still stops it.
+  assert.equal(tagging[0].if, "steps.ci.outputs.superseded != 'true'");
   assert.ok(stepIndex(job, "Tag the image with its commit") > stepIndex(job, "Wait for CI to pass this commit"));
 });
 
-test("a workflow_run publishes only a CI run that passed", () => {
-  for (const needed of ["conclusion == 'success'", "event == 'push'"]) assert.ok(String(job.if).includes(needed), needed);
+test("a workflow_run publishes only a passed commit that still has no tag", () => {
+  for (const needed of ["conclusion == 'success'", "event == 'push'"]) assert.ok(String(unpublished.if).includes(needed), needed);
+  assert.ok(String(job.if).includes("needs.unpublished.outputs.missing == 'true'"));
 });
 
 test("a failed side-by-side run still reds the publish", () => {
-  assert.equal(step(job, "The side-by-side run passed").if, "steps.overlap.outcome == 'failure'");
+  assert.equal(step(job, "The side-by-side run passed").if, "steps.deps.outcome == 'failure' || steps.overlap.outcome == 'failure'");
+  for (const key of ["deps", "overlap"]) assert.ok(step(job, key)["timeout-minutes"], `${key} could take the job's whole limit`);
 });
