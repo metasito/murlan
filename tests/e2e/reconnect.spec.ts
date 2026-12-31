@@ -184,7 +184,9 @@ async function pickUpFrom(page: Page, at: number, dx: number, dy: number) {
   const card = (await handOf(page))[at];
   await page.mouse.move(card.x, card.y);
   await page.mouse.down();
-  await page.waitForTimeout(PAST_HOLD_MS); // fixed wait on purpose: the hold's length is what the app reads
+  // Waited in the page, behind the hold's own timer: a busy page runs both late and in order, where a wait out here
+  // ends on time and the drag overtakes the hold.
+  await page.evaluate((ms) => new Promise((done) => setTimeout(done, ms)), PAST_HOLD_MS); // fixed wait on purpose: the hold's length is what the app reads
   await page.mouse.move(card.x + dx, card.y + dy, { steps: 12 });
   await expect(page.getByTestId("held-shadow"), "the card is up").toHaveCount(1);
   return card.name;
