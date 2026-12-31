@@ -242,8 +242,8 @@ describe('who the invite panel offers', () => {
   it('gives the names and keys the sheet while the keyboard is up, and keeps the field', async () => {
     const view = await renderRoom(undefined, { window: { width: 844, height: 390 } });
     await act(async () => {
-      DeviceEventEmitter.emit('keyboardWillShow', { endCoordinates: { height: 200 } });
-      DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { height: 200 } });
+      DeviceEventEmitter.emit('keyboardWillShow', { endCoordinates: { height: 200, screenY: 190 } });
+      DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { height: 200, screenY: 190 } });
     });
     const sheet = within(view.getByTestId('modal-orientation-root'));
     expect(sheet.queryAllByTestId('friend-figure')).toEqual([]);

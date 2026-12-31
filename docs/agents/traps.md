@@ -37,6 +37,25 @@ one that doesn't needs a device capture (`docs/agents/device-runs.md`).
 | `boxShadow` | real | real, bar Android below 9 |
 | `<Use href>` | one DOM node per reference | Android re-measures the template per reference per draw, one event each: draw in place (#1222) |
 
+## Where a phone departs from the browser
+
+Each of these shipped broken while every browser check passed.
+
+- **What grows, in a parent with no height of its own, takes all the height there is** (`YGErrataStretchFlexBasis`): no
+  `flexGrow` or `flex: 1` inside a part that is as tall as its words. Lay a ground behind them with `absoluteFill`.
+- **Words in a row keep their width** and run off its edges: give them `flexShrink: 1`, which CSS has by default.
+- **A change of `zIndex`, or of the style that makes a plain view one of the phone's own, takes the view out of the page and
+  puts it back**: an input in it loses its keyboard. Keep both constant round a field.
+- **Widths worked out to fill a row that wraps go over it by a digit** and the last falls to the next line: `widthAbreast`
+  (`components/abreast.ts`).
+- **`top: 50%` is of what is inside the padding.** Centre with a box from edge to edge.
+- **iOS 26 blurs what is under a scroller's edge**, and React Native has no prop for it
+  (`MurlanReactNativeFlags.hideScrollEdgeEffects`).
+- **Android covers a lying phone with an editor of its own** while a field is typed in, sets its words at the
+  top of it, and pads it by its theme: `components/parts/TextInput.tsx`.
+- **Android's keyboard height leaves out the navigation bar**, which the page is drawn behind: `useKeyboardLeaves`
+  (`lib/device/keyboard.ts`) reads where the keyboard starts.
+
 ## What a green loop does not mean
 
 - **`EXPO_PUBLIC_E2E_FAST=1`** (set by `scripts/dev/e2e-server.mjs`) zeroes every bot delay, so **no

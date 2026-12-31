@@ -82,6 +82,18 @@ appId: "${MAESTRO_APP_ID}"
     visible:
       id: "game-table"
     timeout: 90000
+# The new match opens on the exchange the last one earned, which an e2e build holds until it is
+# tapped (`exchangeHold`, lib/e2eConfig.ts) and which hides the keys under it.
+- repeat:
+    times: 30
+    while:
+      notVisible:
+        id: "btn-passa"
+    commands:
+      - tapOn:
+          id: "exchange-announce"
+          optional: true
+          waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible:
       id: "btn-passa"

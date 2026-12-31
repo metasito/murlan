@@ -47,6 +47,8 @@ const project = (platform) => ({
   // requiring react-native-reanimated throws before any test runs.
   resolver: require.resolve('react-native-reanimated/jest/resolver'),
   testEnvironment: `${rootDir}/tests/native/harness/timeoutHeadroomEnvironment.mjs`,
+  // jest-expo's own list, and Yoga, which comes as a module of the newer kind (tests/native/helpers/nativeLayout.ts).
+  transformIgnorePatterns: require(`jest-expo/${platform}/jest-preset`).transformIgnorePatterns.map((pattern) => pattern.replace('(?!(', '(?!(yoga-layout|')),
   // jest-expo stubs `react-native/asset-registry`, but react-native's index and its Image resolvers
   // require the private module behind that entry point directly, and so meet the real, empty registry.
   moduleNameMapper: { '(^|/)private/assets/AssetRegistry$': `${rootDir}/tests/native/harness/assetRegistry.ts` },

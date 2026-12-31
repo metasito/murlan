@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { KeyboardAvoidingView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
+import { KeyboardAvoidingView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { TextInput } from "@/components/parts/TextInput";
 import { Pressable } from "@/components/parts/Pressable";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppModal } from "@/components/AppModal";
@@ -412,7 +413,6 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     minHeight: TOUCH_TARGET_MIN,
     padding: Spacing.cosy,
-    textAlignVertical: "top",
   },
   actions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginTop: Spacing.xs },
   /** Cancel and its action stand the same height, even where the action's label wraps to two lines. */

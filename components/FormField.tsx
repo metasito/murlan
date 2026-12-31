@@ -1,5 +1,6 @@
 import React, { createContext, type ReactNode, type Ref, use, useEffect, useState } from "react";
-import { View, Text, StyleSheet, Platform, TextInput, type TextInputInstance, type TextInputProps } from "react-native";
+import { View, Text, StyleSheet, Platform, type TextInputInstance, type TextInputProps } from "react-native";
+import { TextInput } from "@/components/parts/TextInput";
 import { Pressable } from "@/components/parts/Pressable";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";

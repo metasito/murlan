@@ -39,7 +39,7 @@ const UNAUTHORIZED = "Failed to load resource: the server responded with a statu
 export const NO_SUCH_SCREEN = "/no-such-screen";
 const NOT_FOUND = /^Failed to load resource: the server responded with a status of 404/;
 
-// Only a context a spec set offline can raise these three: the reconnect specs drop the network on purpose.
+// Only a spec that takes the network away can raise these three: the context set offline, or its requests refused as if it were.
 const OFFLINE_RESOURCE = "Failed to load resource: net::ERR_INTERNET_DISCONNECTED";
 // The same picture or loop asked for through the service worker, which has not kept it; the server's own refusal is a status.
 const OFFLINE_WORKER_FILE = "Failed to load resource: net::ERR_FAILED";

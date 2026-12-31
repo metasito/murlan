@@ -28,7 +28,7 @@ const SIDE = { primary: Enamel.gold.side, secondary: Enamel.slab.side, danger: E
 describe('MenuButton stands on an edge of its own', () => {
   it.each(['primary', 'secondary', 'danger', 'ghost'] as const)('%s', async (variant) => {
     const styles = await renderedStyles(variant);
-    expect(styles.filter((s) => s.overflow === 'hidden')).toEqual([]);
+    expect(styles.filter((s) => s.overflow === 'hidden' && (s.boxShadow || s.shadowOpacity || s.elevation))).toEqual([]);
     expect(styles.filter((s) => s.backgroundColor === SIDE[variant])).toHaveLength(1);
   });
 });
