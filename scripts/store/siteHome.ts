@@ -181,7 +181,7 @@ export const HOME_CSS = `
 .line::after { z-index: -1; -webkit-text-stroke: 0; color: #9A9DB0; text-shadow: ${under(5, "#9A9DB0", 0.05)}; }
 .gold::after { color: ${Colors.actionSide}; text-shadow: ${under(5, Colors.actionSide, 0.05)}; }
 .tag { width: fit-content; margin: 1.6rem 0 0; padding: 0.42em 0.8em 0.46em; border-radius: 0.55em; font: clamp(1.15rem, 1rem + 0.9vw, 1.6rem)/1.15 "${Font.display}", system-ui, sans-serif; color: ${Enamel.ivory.ink}; background: linear-gradient(${Enamel.ivory.lit}, ${Enamel.ivory.foot}); box-shadow: 0 0.14em 0 ${Enamel.ivory.side}, 0 0.8rem 1.4rem rgba(0,0,12,.3); transform: rotate(-4deg); transform-origin: 0 0; text-wrap: balance; }
-.ask { margin: 1.1rem 0 0; font: clamp(1.3rem, 1.1rem + 0.9vw, 1.75rem)/1.25 "${Font.display}", system-ui, sans-serif; color: ${Colors.accentTextBright}; text-wrap: balance; }
+.ask { margin: 1.1rem 0 0; font: clamp(1.5rem, 1.1rem + 0.9vw, 1.75rem)/1.25 "${Font.display}", system-ui, sans-serif; color: ${Colors.accentTextBright}; text-wrap: balance; }
 .keys { display: flex; flex-wrap: wrap; gap: 10px; margin: 1.6rem 0 0; padding: 0; list-style: none; }
 .keys li { margin: 0; padding: 0.6em 0.95em; border-radius: 14px; font: clamp(1.05rem, 1rem + 0.3vw, 1.2rem)/1.25 "${Font.name}", system-ui, sans-serif; background: linear-gradient(${Enamel.slab.lit}, ${Enamel.slab.foot}); box-shadow: inset 0 1px 0 ${Enamel.slab.lip}, 0 4px 0 ${Enamel.slab.side}; }
 .go { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.6rem; margin: 1.8rem 0 0; }
