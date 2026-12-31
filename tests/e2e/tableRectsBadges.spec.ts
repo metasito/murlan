@@ -75,11 +75,12 @@ test.describe("a seat whose player is away is drawn in the solver's rects: onlin
       }
     };
     try {
-      for (const gone of table.others) await gone.context().setOffline(true);
+      // Left, not cut off: a cut line is found out at its next ping, up to 10 s apart, out of the one grace all three share.
+      await Promise.all(table.others.map((gone) => gone.goto(new URL("/health/live", baseURL).href)));
       await expect(table.page.getByTestId("seat-away-clock"), "every seat is reconnecting").toHaveCount(3, { timeout: 90_000 });
       await compare("every seat is reconnecting", ["top reconnecting", "left reconnecting", "right reconnecting"]);
 
-      await table.others[2].context().setOffline(false);
+      await table.others[2].goBack();
       await expect(table.page.getByTestId("seat-vacated-chip"), "the two still away are vacated").toHaveCount(2, { timeout: 90_000 });
       await expect(table.page.getByTestId("seat-away-clock"), "the one back is no longer reconnecting").toHaveCount(0);
       const seats = await seated(table.page);

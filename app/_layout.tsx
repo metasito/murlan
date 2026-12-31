@@ -1,7 +1,7 @@
 import { Stack, useGlobalSearchParams, usePathname, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect, useState } from "react";
-import { Platform, View } from "react-native";
+import { Platform, StatusBar, View } from "react-native";
 import { ReducedMotionConfig, ReduceMotion } from "react-native-reanimated";
 import { useBanner } from "@/context/NotificationContext";
 import { AppProviders } from "@/context/AppProviders";
@@ -80,6 +80,8 @@ export function RootLayoutNav() {
     <View style={{ flex: 1 }}>
       {/* Reanimated reads only the OS flag for every animation left at ReduceMotion.System. */}
       <ReducedMotionConfig mode={reduceMotion ? ReduceMotion.Always : ReduceMotion.Never} />
+      {/* iOS has it from app.json (ADR-0034). Android draws its clock over the page, and takes 24 points off the table's height. */}
+      <StatusBar hidden />
       <Stack screenOptions={reduceMotion ? STILL_SCREENS : SCREENS} screenLayout={zoomedScreen}>
         <Stack.Screen name="index" />
         <Stack.Screen name="lobby" options={flownScreen} />

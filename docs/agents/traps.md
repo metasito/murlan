@@ -53,6 +53,7 @@ Each of these shipped broken while every browser check passed.
   (`MurlanReactNativeFlags.hideScrollEdgeEffects`).
 - **Android covers a lying phone with an editor of its own** while a field is typed in, sets its words at the
   top of it, and pads it by its theme: `components/parts/TextInput.tsx`.
+- **`app.json`'s `UIStatusBarHidden` is iOS alone**: Android's clock is hidden by `<StatusBar hidden />` in `app/_layout.tsx`.
 - **Android's keyboard height leaves out the navigation bar**, which the page is drawn behind: `useKeyboardLeaves`
   (`lib/device/keyboard.ts`) reads where the keyboard starts.
 
