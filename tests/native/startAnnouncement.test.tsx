@@ -9,7 +9,7 @@
 // table having moved on is enough, on its own, to take the announcement away.
 import { describe, it, expect, beforeEach } from '@jest/globals';
 import React, { useEffect } from 'react';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, render, screen, waitFor, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -24,6 +24,7 @@ import { RANK_SLOTS, type Card, type GameState, type Player } from '@/lib/game/g
 import { cardSpokenName } from '@/lib/cardNames';
 import { activate } from './tapHelpers';
 import { setMotion, setWindow } from './harness/env';
+import { touch } from './harness/touch';
 
 const INSETS = { top: 0, left: 47, right: 0, bottom: 21 };
 const METRICS = { frame: { x: 0, y: 0, width: WINDOW.width, height: WINDOW.height }, insets: INSETS };
@@ -101,11 +102,9 @@ describe('the round-opening announcement', () => {
 
     expect(screen.getByTestId('start-reason-gate', { includeHiddenElements: true })).toBeTruthy();
     // Under reduced motion, and with nothing animating: the sentence itself is
-    // what carries the cue, on a live region of its own rather than on the
-    // gate, which no reader may land on.
+    // what carries the cue, on a live region of its own.
     const alert = screen.getByRole('alert');
     expect(String(alert.props.accessibilityLabel)).toContain('P1');
-    expect(withdrawn(screen.getByTestId('start-reason-gate', { includeHiddenElements: true }).props)).toBe(true);
 
     await view.unmount();
   });
@@ -190,25 +189,25 @@ describe('the round-opening announcement', () => {
     await view.unmount();
   });
 
-  // Withdrawing the table from the reader is half of it; the other half is
-  // covering it, and only the gate's own box says whether it does. A layer that
-  // paints under the table gates nothing — every card and both buttons stay
-  // where a finger can reach them, with nothing else in the suite the wiser.
-  it('covers the whole window, over the table rather than under it', async () => {
+  it('ends at a touch, which goes on to the card under it', async () => {
+    const view = await render(table(state(OPENER), { viewerSeat: OPENER }));
+    expect(screen.getByTestId('start-reason-gate').props.pointerEvents).toBe('none');
+    const chosen = screen.getAllByLabelText(cardSpokenName(card('any'), t), { includeHiddenElements: true })[0]!;
+    await touch(chosen);
+    expect(screen.queryByTestId('start-reason-gate', { includeHiddenElements: true })).toBeNull();
+    await act(async () => { await activate(chosen); });
+    expect(screen.getAllByRole('button', { name: cardSpokenName(card('any'), t), selected: true })).toHaveLength(1);
+
+    await view.unmount();
+  });
+
+  it('ends for a reader too, who has the table back with it', async () => {
     const view = await render(table(state(OPENER)));
-
-    const gate = StyleSheet.flatten(
-      screen.getByTestId('start-reason-gate', { includeHiddenElements: true }).props.style
-    ) as Record<string, number | string>;
-    expect(gate.position).toBe('absolute');
-    for (const edge of ['top', 'left', 'right', 'bottom'] as const) {
-      expect(gate[edge]).toBe(0);
-    }
-
-    const tableStyle = StyleSheet.flatten(
-      screen.getByTestId('game-table', { includeHiddenElements: true }).props.style
-    ) as Record<string, number>;
-    expect(Number(gate.zIndex)).toBeGreaterThan(tableStyle.zIndex);
+    const key = screen.getByRole('button', { name: t('gameShared.startReasonDismiss') });
+    // What a reader's activation calls: no finger reaches the key.
+    await act(async () => key.props.onClick({ stopPropagation: noop }));
+    expect(screen.queryByTestId('start-reason-gate', { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByTestId('game-table')).toBeTruthy();
 
     await view.unmount();
   });
@@ -224,7 +223,7 @@ describe('the round-opening announcement', () => {
 
     expect(rings()).toBe(0);
 
-    await fireEvent.press(screen.getByTestId('start-reason-gate', { includeHiddenElements: true }));
+    await touch(screen.getByTestId('start-reason-gate', { includeHiddenElements: true }));
     expect(screen.queryByTestId('start-reason-gate', { includeHiddenElements: true })).toBeNull();
     expect(rings()).toBe(1);
 
@@ -278,7 +277,7 @@ describe('the round-opening announcement', () => {
     expect(said()).toHaveLength(1);
     expect(screen.getAllByRole('alert')).toHaveLength(1);
 
-    await fireEvent.press(screen.getByTestId('start-reason-gate', { includeHiddenElements: true }));
+    await touch(screen.getByTestId('start-reason-gate', { includeHiddenElements: true }));
     expect(screen.queryByTestId('start-reason-gate', { includeHiddenElements: true })).toBeNull();
     expect(said()).toHaveLength(1);
     expect(screen.getAllByRole('alert')).toHaveLength(1);
@@ -292,8 +291,8 @@ describe('the round-opening announcement', () => {
   it('holds the table while it is up, and hands it back afterwards', async () => {
     const view = await render(table(state(OPENER)));
 
-    // A gate a finger cannot get past must not be one a reader can play
-    // through, so the table itself is withdrawn for as long as it is up.
+    // A reader hears who starts before the cards, so the table itself is
+    // withdrawn for as long as it is up.
     expect(screen.queryByTestId('game-table')).toBeNull();
     expect(
       withdrawn(screen.getByTestId('game-table', { includeHiddenElements: true }).props)
@@ -332,7 +331,7 @@ describe('the round-opening announcement', () => {
       return null;
     }
     const view = await render(<NotificationProvider><Shows />{table({ ...state(OPENER), openingCard: card(`3_${OPENER}`) })}</NotificationProvider>);
-    await fireEvent.press(screen.getByTestId('start-reason-gate', { includeHiddenElements: true }));
+    await touch(screen.getByTestId('start-reason-gate', { includeHiddenElements: true }));
     const said = () => screen.queryAllByTestId('who-starts', { includeHiddenElements: true });
     expect(said()).toHaveLength(1);
     await act(async () => show({ type: 'game_info', title: '', message: 'P2 left' }));

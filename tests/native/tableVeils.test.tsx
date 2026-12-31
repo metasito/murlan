@@ -13,6 +13,7 @@ import { t } from '@/lib/i18n';
 import { TableProviders } from './harness/tableProviders';
 import { RANK_SLOTS, type Card, type GameState, type Player } from '@/lib/game/gameEngine';
 import { setStoredMotion, setWindow } from './harness/env';
+import { touch } from './harness/touch';
 
 const METRICS = { frame: { x: 0, y: 0, width: LANDSCAPE.width, height: LANDSCAPE.height }, insets: { top: 0, left: 47, right: 0, bottom: 21 } };
 const card = (id: string): Card => ({ id, rank: '3', suit: 'spades', isJoker: false });
@@ -92,7 +93,7 @@ async function mount(fixture: Fixture, reason: Reason): Promise<RenderResult> {
   );
   const gate = screen.queryByTestId('start-reason-gate', { includeHiddenElements: true });
   if (reason === 'holdingForStart') expect(gate).not.toBeNull();
-  else if (gate) await fireEvent.press(gate);
+  else if (gate) await touch(gate);
   if (fixture === 'scoreOpen') await fireEvent.press(screen.getByTestId('score-pill', { includeHiddenElements: true }));
   if (reason === 'settingsOpen') await fireEvent.press(screen.getByLabelText(t('gameTable.settingsA11yLabel')));
   return view;
@@ -133,7 +134,7 @@ const ROLE: Record<string, keyof typeof VEILED_UNDER | 'silent'> = {
   'bomb-word': 'silent',
   effects: 'silent',
   'grey-scrim': 'silent',
-  'start-reason-gate': 'silent',
+  'start-reason-gate': 'sheet',
   'notice-errorToast': 'silent',
   'table-status': 'table',
   'table-summary': 'table',
