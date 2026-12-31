@@ -413,7 +413,6 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     minHeight: TOUCH_TARGET_MIN,
     padding: Spacing.cosy,
-    textAlignVertical: "top",
   },
   actions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginTop: Spacing.xs },
   /** Cancel and its action stand the same height, even where the action's label wraps to two lines. */

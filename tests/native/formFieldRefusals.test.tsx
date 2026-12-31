@@ -3,7 +3,7 @@
 // the rule of the field in use is over them, or one field is seen at a time where they do not fit side by side.
 import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 import React from 'react';
-import { Keyboard, StyleSheet } from 'react-native';
+import { Dimensions, Keyboard, StyleSheet } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 jest.mock('expo-router', () => ({
@@ -39,12 +39,12 @@ const refused = (fields: Record<string, { code: string; params: object }>) => ({
 
 /** The keyboard, brought up and put away by hand. */
 function hearsKeyboard() {
-  const heard: Record<string, (e: { endCoordinates: { height: number } }) => void> = {};
+  const heard: Record<string, (e: { endCoordinates: { height: number; screenY: number } }) => void> = {};
   const listens = jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, on: (typeof heard)[string]) => {
     heard[name] = on;
     return { remove: () => {} };
   }) as unknown as typeof Keyboard.addListener);
-  const keyboard = (does: 'Show' | 'Hide', height: number) => act(async () => Object.entries(heard).forEach(([name, on]) => name.endsWith(does) && on({ endCoordinates: { height } })));
+  const keyboard = (does: 'Show' | 'Hide', height: number) => act(async () => Object.entries(heard).forEach(([name, on]) => name.endsWith(does) && on({ endCoordinates: { height, screenY: Dimensions.get('window').height - height } })));
   return { keyboard, listens };
 }
 

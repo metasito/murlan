@@ -3,11 +3,12 @@
 // back, and the keyboard went with it: nobody could type a name to sign up with. A browser moves nothing for a `z-index`.
 import { describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
-import { DeviceEventEmitter, View } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { DeviceEventEmitter, Dimensions, Platform, StyleSheet, View } from 'react-native';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import { AddEmailDialog, ChangePasswordDialog } from '@/components/AccountDialogs';
 import { BugForm } from '@/components/BugForm';
 import { PlayerSheet } from '@/components/PlayerMenu';
+import { useKeyboardLeaves } from '@/lib/device/keyboard';
 import { en } from '@/locales/en';
 import { setWindow } from './harness/env';
 import { queriesSettled, renderApp } from './harness/renderApp';
@@ -38,10 +39,9 @@ const Waiting = page(() => require('@/app/(online)/room'));
 const ANA = { id: 'u1', username: 'Ana' };
 const online = { user: ANA, online: true, connected: true };
 const HIDDEN = { includeHiddenElements: true };
-const KEYBOARD = { endCoordinates: { height: 210 } };
 const noop = () => {};
 const fields = () => screen.container.queryAll((node) => node.type === 'TextInput', { deep: true } as never);
-const emit = (...names: string[]) => act(async () => names.forEach((name) => void DeviceEventEmitter.emit(name, KEYBOARD)));
+const emit = (...names: string[]) => act(async () => names.forEach((name) => void DeviceEventEmitter.emit(name, { endCoordinates: { height: 210, screenY: Dimensions.get('window').height - 210 } })));
 
 /** Presses every field there is in turn, and says which of them were moved while their keyboard came up. */
 async function pressed(count: number): Promise<string[]> {
@@ -51,6 +51,8 @@ async function pressed(count: number): Promise<string[]> {
   for (const field of all) {
     const name = String(field.props.accessibilityLabel);
     if (!field.props.disableFullscreenUI) lost.push(`${name}: Android covers the page with an editor of its own`);
+    const { textAlignVertical, padding } = StyleSheet.flatten(field.props.style);
+    if (textAlignVertical !== (field.props.multiline ? 'top' : 'center') || padding === undefined) lost.push(`${name}: Android sets its words where no other phone does`);
     const before = nativePlace(field);
     await fireEvent(field, 'focus', { nativeEvent: {} });
     await emit('keyboardWillShow', 'keyboardDidShow');
@@ -119,4 +121,14 @@ describe.each([[874, 402], [568, 320]])('no field is moved as its keyboard comes
     await queriesSettled();
     expect(await pressed(count)).toEqual([]);
   });
+});
+
+// The numbers of an Android phone 411 points high, 24 of them its navigation bar, and of an iPhone that cross-fades its keyboard.
+it.each([['android', { height: 237, screenY: 150 }, 150], ['ios', { height: 237, screenY: 0 }, 174]] as const)('the page ends where the keyboard starts, on %s', async (os, endCoordinates, to) => {
+  const was = jest.replaceProperty(Platform, 'OS', os);
+  await setWindow({ width: 914, height: 411, fontScale: 1 });
+  const { result } = await renderHook(() => useKeyboardLeaves());
+  await act(async () => ['keyboardWillShow', 'keyboardDidShow'].forEach((name) => void DeviceEventEmitter.emit(name, { endCoordinates })));
+  expect(result.current).toEqual({ from: 0, to });
+  was.restore();
 });

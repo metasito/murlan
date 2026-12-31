@@ -51,7 +51,10 @@ Each of these shipped broken while every browser check passed.
 - **`top: 50%` is of what is inside the padding.** Centre with a box from edge to edge.
 - **iOS 26 blurs what is under a scroller's edge**, and React Native has no prop for it
   (`MurlanReactNativeFlags.hideScrollEdgeEffects`).
-- **Android covers a lying phone with an editor of its own** while a field is typed in: `components/parts/TextInput.tsx`.
+- **Android covers a lying phone with an editor of its own** while a field is typed in, sets its words at the
+  top of it, and pads it by its theme: `components/parts/TextInput.tsx`.
+- **Android's keyboard height leaves out the navigation bar**, which the page is drawn behind: `useKeyboardLeaves`
+  (`lib/device/keyboard.ts`) reads where the keyboard starts.
 
 ## What a green loop does not mean
 

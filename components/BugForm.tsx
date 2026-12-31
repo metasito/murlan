@@ -92,7 +92,6 @@ const styles = StyleSheet.create({
     padding: Spacing.cosy,
     borderRadius: Radius.md,
     ...Surface.sunk,
-    textAlignVertical: "top",
   },
   tall: { height: undefined, flexGrow: 1, minHeight: INPUT.least, maxHeight: INPUT.most },
   beside: { flex: 1 },
