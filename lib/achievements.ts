@@ -4,8 +4,7 @@
 // bus, no rule DSL. Each entry in `ACHIEVEMENTS` pairs an id with a plain
 // `(result: GameResult) => boolean` predicate; `evaluateAchievements` just
 // filters the array. That is the whole design: a general-purpose achievements
-// framework was considered and rejected as YAGNI — issue #63, kept open and
-// labelled `rejected` so it is not re-proposed.
+// framework was considered and rejected as YAGNI (issue #63).
 //
 // No React/React Native/expo-* imports here on purpose: this module must be
 // importable by plain `node --test` (tests/engine/achievements.test.ts) with no

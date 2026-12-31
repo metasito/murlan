@@ -144,7 +144,7 @@ export async function notifiableAmong(userIds: readonly string[]): Promise<Set<s
  * triggered it: the invite still reaches a connected friend, and the game is
  * unaffected either way.
  *
- * Until FCM and APNs credentials are uploaded to EAS (issue #32) Expo
+ * Until FCM and APNs credentials are uploaded to EAS (issue #44) Expo
  * accepts the request and cannot deliver it. Everything here still runs.
  */
 export async function notifyUser(userId: string, message: PushMessage): Promise<void> {
