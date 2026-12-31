@@ -12,6 +12,7 @@ jest.mock('expo-router', () => ({
 }));
 
 import GameScreen from '@/app/game';
+import { AuthProvider } from '@/context/AuthContext';
 import { GameProvider, useGameSession, useGameTable } from '@/context/GameContext';
 import { NotificationProvider } from '@/context/NotificationContext';
 import { encodeOfflineSave, OFFLINE_SAVE_KEY } from '@/lib/offlineSave';
@@ -81,9 +82,11 @@ describe('an offline match resumed with a play on the pile', () => {
     const view = await render(
       <SafeAreaProvider initialMetrics={METRICS}>
         <NotificationProvider>
-          <GameProvider>
-            <Screen />
-          </GameProvider>
+          <AuthProvider>
+            <GameProvider>
+              <Screen />
+            </GameProvider>
+          </AuthProvider>
         </NotificationProvider>
       </SafeAreaProvider>
     );

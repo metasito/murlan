@@ -121,7 +121,7 @@ test("online — watching a room that does not exist keeps the player in the lob
   // Announced, not just drawn — and by text, because NotificationBanner and
   // OfflineBanner are always mounted and both carry role="alert".
   await expect(
-    page.getByRole("alert").filter({ hasText: "Stanza non trovata" })
+    page.getByRole("alert").filter({ hasText: it["server.ROOM_NOT_FOUND"] })
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Crea stanza" })).toBeVisible();
   expect(page.url()).not.toMatch(/\/game/);

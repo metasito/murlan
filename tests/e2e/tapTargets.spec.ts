@@ -288,7 +288,7 @@ atEverySize("no control is buried on the online lobby", SIZES, 2 * 60_000, async
   await settled(page, 1500);
   await sweepSizes(page, "online lobby, a code typed");
   await page.getByRole("button", { name: "Guarda" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Stanza non trovata" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: copy["server.ROOM_NOT_FOUND"] })).toBeVisible();
   await settled(page, 1500);
   await sweepSizes(page, "online lobby, no such room", [], ["Guarda"]);
 
