@@ -4,10 +4,8 @@
 // the runtime role's privileges are enumerated and capped, because the whole
 // point of the split is what a compromised app process cannot do. The denial
 // itself is proved against a real server in
-// tests/integration/dbRolesPg.test.ts, which verify runs in `npm test`
-// against a disposable database it creates and
-// .github/workflows/db-roles.yml runs against a Postgres service;
-// docs/operations/DEPLOY-RUNBOOK.md § "Database roles"
+// tests/integration/dbRolesPg.test.ts, which CI's verify job runs against a
+// disposable database it creates; docs/operations/DEPLOY-RUNBOOK.md § "Database roles"
 // gives the non-mutating checks to run on a deployed one.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -117,28 +115,6 @@ test("future objects the migrator creates are usable by the runtime role without
     flat.includes("ALTER DEFAULT PRIVILEGES FOR ROLE murlan_migrator REVOKE EXECUTE ON ROUTINES FROM PUBLIC"),
     "future functions stay PUBLIC-executable: the schema-scoped revoke cannot reach the global default"
   );
-});
-
-test("the roles workflow runs on every file that can change the split", () => {
-  const workflow = readFileSync(
-    path.join(root, ".github", "workflows", "db-roles.yml"),
-    "utf8"
-  );
-  // Twice each: the pull_request list and the push list are separate copies,
-  // and a path added to one alone leaves the other event unchecked. The
-  // migrations decide which object kinds the roles must cover.
-  for (const input of [
-    "deploy/db-roles.sql",
-    "server/store/migrate.ts",
-    "migrations/**",
-    "scripts/database/migrateSchema.ts",
-    "tests/integration/dbRolesPg.test.ts",
-    "tests/server/dbRoles.test.ts",
-    ".github/workflows/db-roles.yml",
-  ]) {
-    const occurrences = workflow.split(`- "${input}"`).length - 1;
-    assert.equal(occurrences, 2, `db-roles.yml triggers on ${input} ${occurrences} times, not on both events`);
-  }
 });
 
 test("advisory locks stay available to the runtime role", () => {
