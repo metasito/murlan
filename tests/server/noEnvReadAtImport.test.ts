@@ -11,9 +11,10 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
  * made while a module loads is settled by whoever imported it first.
  * `NODE_ENV` and `LOG_PRETTY` in `createLogger` are the settings left: they pick
  * pino's level and transport, fixed when the instance every module imports is
- * built. Named by line, so another read, even of the same variable, fails.
+ * built. One entry per line that reads, so another read, even of the same
+ * variable, fails; the line numbers are dropped, so an edit above one does not.
  */
-const KNOWN = ["LOG_PRETTY @ server/shared/logger.ts:108", "NODE_ENV @ server/shared/logger.ts:111", "NODE_ENV @ server/shared/logger.ts:119"];
+const KNOWN = ["LOG_PRETTY @ server/shared/logger.ts", "NODE_ENV @ server/shared/logger.ts", "NODE_ENV @ server/shared/logger.ts"];
 
 const reads = new Set<string>();
 const env = process.env;
@@ -46,10 +47,9 @@ test("no server module reads the environment while it loads", async () => {
   assert.ok(MODULES.length >= 80, `only ${MODULES.length} server modules found — the derived list is broken`);
   for (const name of MODULES) await import(`../../server/${name}`);
 
-  assert.deepEqual([...reads].filter((r) => !KNOWN.includes(r)).sort(), [], "read at import, settled by import order");
   assert.deepEqual(
-    KNOWN.filter((r) => !reads.has(r)),
-    [],
-    "a known read is gone: drop it from KNOWN so it cannot come back unseen"
+    [...reads].map((r) => r.replace(/:\d+$/, "")).sort(),
+    KNOWN,
+    `an added read is settled by import order; a gone one leaves KNOWN, so it cannot come back unseen. Read at: ${[...reads].join(", ")}`
   );
 });
