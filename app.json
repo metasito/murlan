@@ -26,6 +26,7 @@
       },
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true,
+        "NSMicrophoneUsageDescription": "Murlan Royale does not record audio and never asks for the microphone. Its sound library includes recording features that stay unused.",
         "GCSupportsGameMode": true,
         "LSSupportsGameMode": true,
         "UIStatusBarHidden": true,

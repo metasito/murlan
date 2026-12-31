@@ -96,3 +96,9 @@ test("a build counter in app.json is what that check reports", () => {
     "android.versionCode = 7",
   ]);
 });
+
+// react-native-audio-api links Apple's recording APIs, and App Store Connect rejects such an
+// upload without the text (error 90683), after the build and only by mail.
+test("app.json explains the microphone the audio library links", () => {
+  assert.ok(config("app.json").expo.ios.infoPlist.NSMicrophoneUsageDescription);
+});
