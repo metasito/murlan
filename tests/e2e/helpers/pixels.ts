@@ -65,7 +65,7 @@ const drawnPictures = (page: Page): Promise<Drawn[]> =>
 
 /** A largest copy that is named debt may be drawn as wide as the debt says it is, and no wider. A smaller copy is not excused: the larger was not taken. */
 const allowed = ({ file, has }: Drawn): number => {
-  const debt = /\/(large|sharp)\/|\/cloth_/.test(file) ? PICTURE_DEBT.find((entry) => entry.file === file) : undefined;
+  const debt = /\/large\//.test(file) ? PICTURE_DEBT.find((entry) => entry.file === file) : undefined;
   return 1.01 * (debt?.wanted[0] ?? has);
 };
 

@@ -211,7 +211,7 @@ def depth():
 
 
 def shadow():
-    k = 3
+    k = 4
     w, h = 360 * k, 470 * k
     im = Image.new("L", (w, h))
     ImageDraw.Draw(im).rounded_rectangle((70 * k, 70 * k, w - 70 * k, h - 70 * k), 26 * k, fill=255)
@@ -279,13 +279,19 @@ def spread(channel, w, h):
     return np.asarray(Image.fromarray(small[40:-40, 40:-40].astype(np.float32)).resize((w, h), Image.BICUBIC))
 
 
+#: The part of a wall that home ever shows (`roomBox` in components/HomeBackdrop.tsx): its left, top, right and foot, in shares of the render.
+WALL_SEEN = (0.0933, 0.1333, 0.76, 0.8)
+
+
 def walls():
-    w, h = 4096, 1893
-    film = grain(w, h)
     for mode, name in MODES.items():
         a = np.asarray(raw("wall_" + mode, "RGB"), np.float32)
-        o = np.stack([0.55 * np.asarray(Image.fromarray(a[..., i]).resize((w, h), Image.BICUBIC)) + 0.45 * spread(a[..., i], w, h) for i in range(3)], -1)
-        keep(picture(grained(o, 0.006, film)), f"home/large/room_{name}", 86, use_sharp_yuv=True)
+        h, w = a.shape[:2]
+        x0, y0, x1, y1 = [round(v * of) for v, of in zip(WALL_SEEN, (w, h, w, h))]
+        o = np.stack([(0.55 * a[..., i] + 0.45 * spread(a[..., i], w, h))[y0:y1, x0:x1] for i in range(3)], -1)
+        for size, folder in (((4096, 1893), "home/large"), ((2880, 1331), "home")):
+            sized = np.stack([np.asarray(Image.fromarray(o[..., i]).resize(size, Image.LANCZOS)) for i in range(3)], -1)
+            keep(picture(grained(sized, 0.006, grain(*size))), f"{folder}/room_{name}", 86, use_sharp_yuv=True)
 
 
 def hatted(im, seat, turn):
