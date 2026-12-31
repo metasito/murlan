@@ -1,15 +1,18 @@
 // tests/native/nativeLayout.test.tsx — what the browser specs cannot see: a screen that CSS lays out right and a phone does not.
 // Every key that says a page failed or has nothing yet was as tall as the page on a phone, and the table's settings stood
 // under their sheet's foot, while each spec that looks at them passed.
-import { describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
-import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { GameTable } from '@/components/GameTable';
 import { SettingsModal } from '@/components/SettingsModal';
 import { Spacing } from '@/lib/theme';
 import { setLocale } from '@/lib/i18n';
+import { ACHIEVEMENTS } from '@/lib/achievements';
 import { en } from '@/locales/en';
+import { sq } from '@/locales/sq';
 import { aThreePlayed, card, state } from '../support/game';
 import { setWindow } from './harness/env';
 import { offlineSave, queriesSettled, renderApp } from './harness/renderApp';
@@ -114,6 +117,47 @@ describe('a phone lays the page as CSS does, on any device', () => {
     });
   });
 
+  /** What stands behind a press or two, in Albanian, whose words are the longest: an account without a verified address, medals won. */
+  const Settings = page(() => require('@/app/settings'));
+  const Rules = PLAIN.rules;
+  const byId = /^(btn-|player-menu)/;
+  it.each<[string, React.ComponentType, string[]]>([
+    ['the medals', LOADED.profile, [sq['profile.achievementsTitle']]],
+    ['the card backs and felts', LOADED.profile, [sq['home.customize']]],
+    ['the figures to choose from', LOADED.profile, ['btn-figure']],
+    ['the name being changed', LOADED.profile, ['btn-rename']],
+    ['the account', Settings, [sq['settings.viewAccount']]],
+    ['the account being deleted', Settings, [sq['settings.viewAccount'], sq['settings.deleteAccount']]],
+    ['the password being changed', Settings, [sq['settings.viewAccount'], sq['profile.changePasswordAction']]],
+    ['the help', Settings, [sq['settings.viewHelp']]],
+    ['the combinations', Rules, [sq['rules.viewCombos']]],
+    ['the questions', Rules, [sq['rules.viewQuestions']]],
+    ['whom to report or block of a round', LOADED.history, ['player-menu']],
+    ['the report of one of them', LOADED.history, ['player-menu', sq['playerMenu.openA11yLabel'].replace('{{username}}', 'Besi')]],
+    ['the tutorial', page(() => require('@/app/tutorial')), []],
+    ['the code sent by e-mail', page(() => require('@/app/verify-email')), []],
+  ])('%s', async (_, Page, presses) => {
+    answer('something to show');
+    route('GET', '/api/stats/achievements', { body: ACHIEVEMENTS.map(({ id, nameKey, descKey }, i) => ({ id, nameKey, descKey, unlocked: i % 2 === 0, unlockedAt: i % 2 === 0 ? '2026-08-01T00:00:00.000Z' : null })) });
+    route('GET', '/api/friends/f0/record', { body: { won: 2, lost: 1 } });
+    route('GET', '/api/blocks', { body: [] });
+    route('GET', '/api/stats/history', { body: (SOME['/api/stats/history'] as object[]).map((row) => ({ ...row, participants: ['Besi', 'Dita', 'Luan'].map((name, i) => ({ name, bot: false, userId: `f${i}` })) })) });
+    await setWindow({ width: 568, height: 320, fontScale: 1 });
+    const view = await renderApp(<Page />, { user: { ...ANA, email: 'ana@example.test', emailVerified: false }, online: true, connected: true });
+    await act(async () => setLocale('sq'));
+    try {
+      await queriesSettled();
+      for (const press of presses) {
+        const key = byId.test(press) ? view.getAllByTestId(press)[0] : view.getAllByLabelText(press)[0];
+        await fireEvent.press(key);
+        await queriesSettled();
+      }
+      expect(await unlike()).toEqual([]);
+    } finally {
+      await act(async () => setLocale('en'));
+    }
+  });
+
   it.each([
     ['a question', <ConfirmDialog key="q" request={{ title: 'Leave?', body: 'The match is lost.', confirmLabel: 'Leave', cancelLabel: 'Stay', destructive: true, onConfirm: noop }} onClose={noop} />],
     ['the settings', <SettingsModal key="s" />],
@@ -169,5 +213,41 @@ describe("the table's settings", () => {
     const stands = rows.map((row) => Math.max(...within(list).getAllByText(row, HIDDEN).map(box).map(({ y, h }) => y + h)));
     expect(await unlikeCss(whole(list), { width, height })).toEqual([]);
     expect(rows.filter((_, i) => stands[i] > foot)).toEqual([]);
+  });
+});
+
+describe('the table lays its own as CSS does', () => {
+  const names = ['Ana', 'Wilhelmina_Mammola', 'Erion', 'Besnik'];
+  const seats = (hand: boolean) => names.map((name, i) => ({ id: `player_${i}`, name, hand: hand ? [card('5', 'spades'), card('9', 'hearts')] : [], type: i === 0 ? ('human' as const) : ('bot' as const) }));
+  const playing = state({ players: seats(true), currentTurnIndex: 0, lastPlayedCombination: null, lastPlayedBy: -1, playedRanks: aThreePlayed() });
+  const over = state({ ...playing, players: seats(false), roundOver: true, finishingOrder: ['player_0', 'player_1', 'player_2', 'player_3'] });
+  const points = { player_0: 3, player_1: 2, player_2: 1, player_3: 0 };
+  beforeEach(() => void jest.useFakeTimers());
+  afterEach(() => void jest.useRealTimers());
+
+  it.each<[string, Partial<React.ComponentProps<typeof GameTable>>, string]>([
+    ['in play', { gameState: playing }, 'seat-ring'],
+    ['at the end of a round', { roundResult: { onContinue: noop }, placementPoints: points }, 'podium-portrait'],
+    ['at the end of a match', { matchOver: true, placementPoints: points, matchActions: { onHome: noop, again: { onPress: noop, testID: 'btn-new-match' } } }, 'btn-new-match'],
+  ])('%s', async (_, props, shows) => {
+    await act(async () => setLocale('sq'));
+    try {
+      const found: string[] = [];
+      for (const [width, height] of DEVICES) {
+        await setWindow({ width, height, fontScale: 1 });
+        const view = await render(
+          <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width, height }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
+            <GameTable gameState={over} viewerSeat={0} matchScore={{ scores: { player_0: 22, player_1: 4, player_2: 2, player_3: 1 }, target: 21 }} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} onRoundLanded={noop} {...props} />
+          </SafeAreaProvider>
+        );
+        for (let t = 0; t < 9_000; t += 100) await act(async () => void jest.advanceTimersByTime(100));
+        const shown = view.getAllByTestId(shows, HIDDEN)[0];
+        found.push(...(await unlikeCss(whole(shown), { width, height })).map((one) => `${width}x${height}: ${one}`));
+        await view.unmount();
+      }
+      expect(found).toEqual([]);
+    } finally {
+      await act(async () => setLocale('en'));
+    }
   });
 });
