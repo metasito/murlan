@@ -25,7 +25,7 @@ import {
   type PlayerReportReason,
 } from "@/shared/playerReport";
 
-export type PlayerStep = "menu" | "record" | "report" | "block" | "remove";
+export type PlayerStep = "choose" | "menu" | "record" | "report" | "block" | "remove";
 
 const REASON_LABEL = {
   offensive_username: "playerMenu.reasonOffensiveUsername",
@@ -59,6 +59,8 @@ export function PlayerSheet({
   onRemoveFriend,
   onInvite,
   onDismiss,
+  choices = [],
+  onChoose,
 }: {
   player: Player;
   /** `record`, the rounds the two played together, is a friend's; null is closed. */
@@ -71,6 +73,9 @@ export function PlayerSheet({
   onInvite?: () => void;
   /** Once it is gone: where focus goes back to when what opened it has gone too. */
   onDismiss?: () => void;
+  /** Who `choose` offers. */
+  choices?: readonly Player[];
+  onChoose?: (index: number) => void;
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -159,6 +164,7 @@ export function PlayerSheet({
   });
 
   const titles: Record<PlayerStep, string> = {
+    choose: t("playerMenu.chooseTitle"),
     menu: username,
     record: t("friendRecord.title", { username }),
     remove: t("friends.removeConfirmTitle"),
@@ -171,7 +177,7 @@ export function PlayerSheet({
   const more = step === "record" && <IconButton name="ellipsis-horizontal-outline" label={t("playerMenu.openA11yLabel", { username })} onPress={() => onStep("menu")} testID="player-menu" />;
 
   return (
-    <AppModal visible={step !== null} onRequestClose={close} onDismiss={onDismiss} onBackdropPress={close} accessibilityLabel={username}>
+    <AppModal visible={step !== null} onRequestClose={close} onDismiss={onDismiss} onBackdropPress={close} accessibilityLabel={step === "choose" ? titles.choose : username}>
       <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={[styles.backdrop, step === "report" && styles.reportBackdrop]} pointerEvents="box-none">
         {step !== null && (
         <DialogCard
@@ -180,9 +186,20 @@ export function PlayerSheet({
           titleLines={named ? 1 : undefined}
           lead={named && <Avatar name={username} size="md" />}
           more={!onInvite && more}
-          close={named ? { label: t("common.close"), onPress: close } : undefined}
+          close={named || step === "choose" ? { label: t("common.close"), onPress: close } : undefined}
           style={step === "report" && styles.reportCard}
         >
+          {step === "choose" &&
+            choices.map((choice, i) => (
+              <MenuButton
+                key={choice.id}
+                size="sm"
+                label={choice.username}
+                accessibilityLabel={t("playerMenu.openA11yLabel", { username: choice.username })}
+                variant="secondary"
+                onPress={() => onChoose?.(i)}
+              />
+            ))}
           {step === "menu" && (
             <>
               {!onRemoveFriend && <AddFriend player={player} loading={adding} onPress={add} />}
@@ -392,6 +409,40 @@ export function PlayerMenu({
         />
       )}
       <PlayerSheet player={player} step={step} onStep={setStep} onBlocked={onBlocked} />
+    </>
+  );
+}
+
+/** The same for a whole table's players, behind one glyph: who is meant is asked first where there is more than one. */
+export function PlayersMenu({ players }: { players: readonly Player[] }) {
+  const { t } = useTranslation();
+  const [step, setStep] = useState<PlayerStep | null>(null);
+  const [chosen, setChosen] = useState<Player | null>(null);
+  const [first] = players;
+  if (!first) return null;
+  return (
+    <>
+      <IconButton
+        name="ellipsis-horizontal-outline"
+        label={players.length === 1 ? t("playerMenu.openA11yLabel", { username: first.username }) : t("playerMenu.chooseA11yLabel", { names: players.map((p) => p.username).join(", ") })}
+        onPress={() => {
+          setChosen(first);
+          setStep(players.length === 1 ? "menu" : "choose");
+        }}
+        color={Colors.textMuted}
+        testID="player-menu"
+      />
+      <PlayerSheet
+        // Kept as who they are: the list can change under an open sheet.
+        player={chosen ?? first}
+        step={step}
+        onStep={setStep}
+        choices={players}
+        onChoose={(i) => {
+          setChosen(players[i]);
+          setStep("menu");
+        }}
+      />
     </>
   );
 }

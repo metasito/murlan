@@ -1,5 +1,7 @@
 // One figure per player: the same on every screen, and apart from its neighbours wherever the app itself does the naming.
-import { figureOf, figuresAt, guestAt, type AtTable } from "../../components/parts/figureModel.ts";
+import * as model from "../../components/parts/figureModel.ts";
+import { drawnBy, figureAt, guestAt, type AtTable } from "../../components/parts/figureModel.ts";
+import { FIGURE_COLOURS, FIGURE_COUNT, FIGURE_HATS, NONE_CHOSEN } from "../../shared/figure.ts";
 import { BOT_PERSONALITIES, botSeatNames } from "../../lib/game/botPersonalities.ts";
 import { FigureMedals } from "../../lib/tokens.ts";
 import { en } from "../../locales/en.ts";
@@ -14,6 +16,8 @@ import { trackedFiles } from "../helpers/trackedFiles.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
+const figureOf = (name: string) => model.figureOf(name, NONE_CHOSEN);
+const figuresAt = (seats: readonly AtTable[]) => model.figuresAt(seats, NONE_CHOSEN);
 const look = (f: ReturnType<typeof figureOf>) => `${f.hat} ${f.medal[0]}`;
 const distinct = (seats: AtTable[]) => new Set(figuresAt(seats).map(look)).size;
 const HATS = 5;
@@ -94,11 +98,27 @@ test("every person keeps their own figure, and no hat comes twice while there ar
   }
 });
 
-test("a room, a table, its podium and its result ask the one function, and tell it nothing but who sits there", () => {
+test("a room, a table, its podium and its result ask the one function, and tell it nothing but who sits there and what they chose", () => {
   const callers = trackedFiles(repoRoot, "components").filter((file) => /\.tsx?$/.test(file) && !file.endsWith("figureModel.ts"));
   const calls = callers.flatMap((file) => [...readFileSync(path.join(repoRoot, file), "utf8").matchAll(/figuresAt\((?=[^)])/g)].map(() => file));
   assert.ok(new Set(calls).size >= 4, calls.join(", "));
-  assert.equal(figuresAt.length, 1);
+  assert.equal(model.figuresAt.length, 2);
+});
+
+test("whoever chose a figure is drawn as it, alone and at a table, and the bots keep clear of it", () => {
+  const theirs = (drawnBy("Arta") + 1) % FIGURE_COUNT;
+  const chosen = new Map([["arta", theirs]]);
+  assert.deepEqual(model.figureOf(" Arta", chosen), figureAt(theirs));
+  assert.deepEqual(model.figureOf("Besa", chosen), figureOf("Besa"));
+  const [arta, ...bots] = model.figuresAt([person("Arta"), ...["Luan", "Besnik", "Gent"].map(bot)], chosen);
+  assert.deepEqual(arta, figureAt(theirs));
+  assert.ok(bots.every((one) => one.hat !== arta.hat));
+});
+
+test("there is a figure for every number an account may store", () => {
+  assert.equal(FIGURE_COLOURS, FigureMedals.length);
+  const all = Array.from({ length: FIGURE_COUNT }, (_, i) => figureAt(i));
+  assert.equal(new Set(all.map(look)).size, FIGURE_HATS * FIGURE_COLOURS);
 });
 
 test("a bot that changes hands changes its own figure and nobody else's", () => {

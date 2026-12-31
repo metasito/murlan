@@ -7,6 +7,7 @@ import { figuresAt, TEAM_SLOTS } from "@/components/parts/figureModel";
 import { Slab } from "@/components/parts/Slab";
 import { KEY_W, KEY_WORDS, Places, type PlaceView } from "@/components/rooms/Places";
 import { waitingLayout } from "@/components/rooms/placesLayout";
+import { useChosenFigures } from "@/lib/chosenFigures";
 import { A11yStatus, a11yHidden } from "@/lib/a11y";
 import { useTextRoom } from "@/components/textRoom";
 import { tallRoom } from "@/components/textRoomModel";
@@ -129,7 +130,7 @@ export function RoomSeatList({
   const filling = bots ? botSeatNames(seated.filter((player) => !player).map(() => bots.personality)) : [];
   const names = seated.map((player) => player?.username ?? filling.shift());
   const known = names.flatMap((name, seat) => (name ? [{ name, seat, type: seated[seat] ? ("human" as const) : ("bot" as const) }] : []));
-  const looks = figuresAt(known);
+  const looks = figuresAt(known, useChosenFigures());
   const lookAt = (seat: number) => looks[known.findIndex((one) => one.seat === seat)];
   const size = Math.max(KEY_WORDS.floor, KEY_WORDS.size * k);
 

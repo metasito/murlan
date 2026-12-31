@@ -34,6 +34,7 @@ import { tallHome } from "@/components/textRoomModel";
 import { useNotification } from "@/context/NotificationContext";
 import { useInvites } from "@/context/SocketContext";
 import { A11yStatus, a11yGroup, a11yHidden } from "@/lib/a11y";
+import { useChosenFigures } from "@/lib/chosenFigures";
 import { useChosenCloth } from "@/lib/cosmetics";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { clamp01 } from "@/lib/timeline/easing";
@@ -137,6 +138,7 @@ function WordKey({ text, label = text, testID, k, onPress }: { k: number; text: 
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
+  const chosenFigures = useChosenFigures();
   const { user, loading: authLoading, remembering, unanswered } = useAuth();
   // Until the server has answered for a session this device has no copy of, home is laid out signed
   // out and says neither.
@@ -474,7 +476,7 @@ export default function HomeScreen() {
         turn={turn}
         deal={deal}
         flight={flight}
-        flies={trip && rooms?.bringsObject(trip.mode, trip.way === "out" ? trip.draft : keptDraft(trip.mode), user?.username ?? t("lobby.defaultPlayerName1"), t) ? trip.mode : null}
+        flies={trip && rooms?.bringsObject(trip.mode, trip.way === "out" ? trip.draft : keptDraft(trip.mode), user?.username ?? t("lobby.defaultPlayerName1"), t, chosenFigures) ? trip.mode : null}
         field={layout.cards}
         onChoose={(mode) => whenHome(() => choose(mode))}
         onTake={(mode) => whenHome(() => take(mode))}

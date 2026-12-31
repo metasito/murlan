@@ -6,6 +6,7 @@ import { InsideFades, SLAB_FADE_H } from "@/components/BackdropFade";
 import { CARD_H, CARD_W, FIELD_SCALE } from "@/components/cardFaceModel";
 import { CardView, HeldCardArt, useWarmCardArt } from "@/components/CardView";
 import { figuresAt } from "@/components/parts/figureModel";
+import { NONE_CHOSEN } from "@/shared/figure";
 import { GoldButton, KEY_CORNER } from "@/components/parts/GoldButton";
 import { Slab } from "@/components/parts/Slab";
 import { Mark } from "@/components/parts/Note";
@@ -42,7 +43,7 @@ import { fitSize } from "@/components/nameFit";
 import { evenly } from "@/lib/evenly";
 
 const DEA: Player = { id: "dea", name: "Dea", hand: [], type: "bot" };
-const DEA_LOOK = figuresAt([DEA])[0];
+const DEA_LOOK = figuresAt([DEA], NONE_CHOSEN)[0];
 const SIDE = "left";
 const UNLIT = { opacity: 0 };
 const WORDS = 16;

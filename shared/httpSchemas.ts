@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SUPPORTED_LOCALES, type Locale, type TranslationParams } from "./i18n.ts";
+import { FIGURE_COUNT } from "./figure.ts";
 import { USERNAME_MAX, USERNAME_MIN, usernameProblem, type UsernameProblem } from "./username.ts";
 import { passwordProblem, type PasswordProblem } from "./password.ts";
 import { PASSWORD_MAX, PASSWORD_MIN } from "./passwordLength.ts";
@@ -117,6 +118,8 @@ export const ResetPasswordSchema = z.object({
  * so the two cannot drift into accepting different names.
  */
 export const RenameSchema = z.object({ username: RegisterSchema.shape.username });
+
+export const FigureSchema = z.object({ figure: z.int().min(0).max(FIGURE_COUNT - 1) });
 
 export const FriendsMayWatchSchema = z.object({ allowed: z.boolean() });
 

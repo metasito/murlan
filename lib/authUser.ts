@@ -1,6 +1,8 @@
 export interface AuthUser {
   id: string;
   username: string;
+  /** The figure they chose to be drawn as; null or absent, the one their name draws. */
+  figure?: number | null;
   /** When this account first opened the tutorial, on any device; null if never. */
   tutorialSeenAt?: string | null;
   /** Null while the account holds no address (#861) — see lib/emailNudge.ts. */
@@ -31,6 +33,7 @@ export function parseCachedUser(raw: string | null): AuthUser | null {
   const v = parsed as Record<string, unknown>;
   if (typeof v.id !== "string" || typeof v.username !== "string") return null;
   const user: AuthUser = { id: v.id, username: v.username };
+  if (v.figure === null || typeof v.figure === "number") user.figure = v.figure;
   if (isStringOrNull(v.tutorialSeenAt)) user.tutorialSeenAt = v.tutorialSeenAt;
   if (isStringOrNull(v.email)) user.email = v.email;
   if (typeof v.emailVerified === "boolean") user.emailVerified = v.emailVerified;

@@ -20,6 +20,16 @@ export function mailHealth(): MailHealth {
 }
 
 /**
+ * Resend's name for a refusal, and whether it is of the player's address: a malformed sender of ours has the same name,
+ * and only the message says which. The message is read and never handed on, since it can quote the address.
+ */
+async function refusalOf(res: Response): Promise<{ reason: string; ofRecipient: boolean }> {
+  const body = (await res.json().catch(() => null)) as { name?: unknown; message?: unknown } | null;
+  const reason = typeof body?.name === "string" && /^[a-z_]{1,60}$/.test(body.name) ? body.name : "unnamed";
+  return { reason, ofRecipient: res.status === 422 && reason === "validation_error" && /^Invalid `to`/.test(String(body?.message)) };
+}
+
+/**
  * One outbound email, sent via Resend's HTTP API through Node's built-in
  * `fetch` — no SDK dependency, per
  * docs/adr/0007-account-recovery-email-verification-and-password-reset.md, Box 3.
@@ -83,8 +93,15 @@ export async function sendMail(
       signal: AbortSignal.timeout(OUTBOUND_TIMEOUT_MS),
     });
     if (!res.ok) {
-      logger.error({ status: res.status, userId }, "sendMail: provider rejected the send");
-      trackStep("mail.sendFailed.rejected", userId);
+      const { reason, ofRecipient } = await refusalOf(res);
+      if (ofRecipient) {
+        logger.warn({ status: res.status, reason, userId }, "sendMail: provider refused the player's address");
+        trackStep("mail.sendFailed.recipient", userId);
+      } else {
+        // In the message, so that each reason is a row of its own in /admin's errors.
+        logger.error({ status: res.status, userId }, `sendMail: provider rejected the send: ${reason}`);
+        trackStep("mail.sendFailed.rejected", userId);
+      }
       counts.failed += 1;
       return false;
     }

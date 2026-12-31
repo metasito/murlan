@@ -40,7 +40,7 @@ export type SeatClaim =
   | { ok: false; reason: "no_room" | "not_waiting" | "full" | "held" | "not_public" | "empty" | "blocked" | "stays" };
 
 /** A seat and the only user fields a roster shows: never the hash or the email. */
-export type SeatedUser = RoomPlayer & { user: Pick<User, "id" | "username"> };
+export type SeatedUser = RoomPlayer & { user: Pick<User, "id" | "username" | "figure"> };
 
 export type StartClose =
   | { ok: true; room: Room; roster: SeatedUser[] }
@@ -69,7 +69,7 @@ export function seatedUsersQuery(tx: Tx | Database, roomId: string) {
   return tx
     .select({
       room_players: roomPlayers,
-      user: { id: users.id, username: users.username },
+      user: { id: users.id, username: users.username, figure: users.figure },
     })
     .from(roomPlayers)
     .innerJoin(users, eq(roomPlayers.userId, users.id))

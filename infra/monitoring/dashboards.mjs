@@ -125,7 +125,9 @@ FROM round_history WHERE $__timeFilter(finished_at) GROUP BY 1 ORDER BY 1`, 12, 
     ]),
 
     dashboard("murlan-errors", "Errors and reports", "now-30d", [
-      table("Server errors", "One row per cause. Open a cell's eye icon to read the full line.", serverErrors(100), 24, 10),
+      table("Server errors", "Our fault, one row per cause. Open a cell's eye icon to read the full line.", serverErrors(100), 24, 10),
+      table("Caused by a player", "Nothing to fix here, and never counted as a server error. An address refused: the mail provider will not deliver to what the player typed.", `SELECT day::text AS day, 'E-mail address refused' AS what, count AS times, players
+FROM usage_daily WHERE name = 'mail.sendFailed.recipient' AND $__timeFilter(day) ORDER BY day DESC`, 24, 6),
       table("App crashes, by cause", "From players' devices, in the chosen period, and who hit each.", `SELECT max(c.occurred_at) AS "last seen", count(*) AS times, string_agg(DISTINCT u.username, ', ') AS who, min(c.message) AS message,
 min(c.screen) AS screen, string_agg(DISTINCT c.platform, ', ') AS platforms, max(c.app_version) AS "newest version", min(c.stack) AS stack
 FROM client_errors c LEFT JOIN users u ON u.id = c.user_id WHERE $__timeFilter(c.occurred_at) GROUP BY c.fingerprint ORDER BY 1 DESC LIMIT 100`, 24, 10),

@@ -241,7 +241,7 @@ Each watcher covers what the others cannot see:
 4. **Rehearse:** release under live test matches, pull the power, restore onto an empty machine,
    load test on the real VM. A second throwaway Coolify app with its own stores serves as staging.
 5. **Before the first store submission:** separate `MIN_PROTOCOL_VERSION` from
-   `PROTOCOL_VERSION`; fill the `submit` placeholders in `eas.json`.
+   `PROTOCOL_VERSION`. For Google Play, add the key file `eas.json` names under `submit`.
 
 **Unverified:** Coolify with Postgres 19 and Valkey 9, the real overlap timing, Tailscale from
 Actions, and every step of the release workflow against a real Coolify.

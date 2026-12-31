@@ -79,13 +79,15 @@ test("a backup reports success or failure to the dead man's switch, and warns wh
     writeFileSync(path.join(dir, "rclone"), '#!/bin/sh\nexit "$COPY_EXIT"\n', { mode: 0o755 });
     writeFileSync(path.join(dir, "wget"), '#!/bin/sh\nfor url; do :; done\necho "$url" >>pings\n', { mode: 0o755 });
     const run = (dump: number, copy: number, ping: string) => {
-      rmSync(path.join(dir, "pings"), { force: true });
+      for (const left of ["pings", "murlan_backup.prom"]) rmSync(path.join(dir, left), { force: true });
+      const started = Math.floor(Date.now() / 1000);
       const { status, stderr } = spawnSync("sh", [path.join(root, "infra/backup/run.sh"), "backup"], {
         encoding: "utf8",
         env: {
           ...process.env,
           PATH: `${dir}${path.delimiter}${process.env.PATH}`,
           MURLAN_WORKDIR: dir,
+          MURLAN_METRICS: dir,
           BACKUP_BUCKET: "b",
           BACKUP_PING_URL: ping,
           DUMP_EXIT: String(dump),
@@ -93,6 +95,9 @@ test("a backup reports success or failure to the dead man's switch, and warns wh
         },
       });
       const pings = path.join(dir, "pings");
+      const stamp = path.join(dir, "murlan_backup.prom");
+      const stampedAt = existsSync(stamp) ? Number(/^murlan_backup_last_success_timestamp_seconds (\d+)\n$/.exec(readFileSync(stamp, "utf8"))?.[1]) : 0;
+      assert.equal(stampedAt >= started, status === 0, "only a backup that reached the bucket is stamped");
       return { status, warned: /WARNING: BACKUP_PING_URL/.test(stderr), pinged: existsSync(pings) ? readFileSync(pings, "utf8").trim() : null };
     };
     assert.deepEqual(run(0, 0, "https://hc.test/id"), { status: 0, warned: false, pinged: "https://hc.test/id" });

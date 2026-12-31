@@ -21,6 +21,9 @@ const TYPES = {
   ".ttf": "font/ttf", ".woff2": "font/woff2", ".mp3": "audio/mpeg", ".webm": "audio/webm", ".flac": "audio/flac",
 };
 
+/** Kept for good, as the server says it (`server/http/precompressed.ts`): a browser that keeps none draws a blank where a sharp picture takes a small one's place. */
+const HASHED = /\.[0-9a-f]{16,}\.\w+$|-[0-9a-f]{16,}\.js$/;
+
 /** The file a path is answered with, a page of the app for any that is none; null outside the build. */
 export function fileFor(root, pathname) {
   const file = path.join(root, pathname);
@@ -33,10 +36,12 @@ export function serve(root, port) {
   return http
     .createServer((req, res) => {
       const { pathname } = new URL(req.url, "http://localhost");
+      // Signed out, as the server says it. Said here and not by `page.route`, which turns the browser's cache off.
+      if (pathname === "/api/auth/me") return res.writeHead(401, { "content-type": "application/json" }).end("{}");
       if (/^\/(api|socket\.io)\b/.test(pathname)) return res.writeHead(503).end();
       const file = fileFor(root, decodeURIComponent(pathname));
       if (!file) return res.writeHead(403).end();
-      res.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream" });
+      res.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream", ...(HASHED.test(file) && { "cache-control": "public, max-age=31536000, immutable" }) });
       createReadStream(file).pipe(res);
     })
     .listen(port, "127.0.0.1");

@@ -120,7 +120,7 @@ owner once a scraper exists.
 | Availability | 99.9%/mo | Synthetic login+socket+move probe (host-side, to wire) + `up` | `MurlanInstanceDown` |
 | Move-ack success | ≥ 99.95% | Probe acks; `state_acks_missed_total` is the in-server proxy until then | `MurlanStateAcksMissed` |
 | Table action latency | p95 < 250 ms in-region | `table_action_seconds` histogram | `MurlanActionP95Slow`, `MurlanEventLoopLag` (lag p99 > 50 ms) |
-| RPO | ≤ 1 h | Backup job's last-success stamp | `MurlanBackupStale` (> 2 h), `MurlanBackupAgeUnknown` until the job publishes it |
+| RPO | ≤ 1 h | Backup job's last-success stamp (`infra/backup/run.sh`, read by node-exporter) | `MurlanBackupStale` (> 2 h), `MurlanBackupAgeUnknown` until a first backup succeeds |
 | RTO | ≤ 1 h | Timed restore drill (§ Backups) | Drill report, quarterly |
 | Launch cost | Alarm ceiling $90/mo | Host billing alarms at 50/80/100% + forecast | Host-side; no repo metric can see a bill |
 
@@ -132,10 +132,9 @@ target 5 m), presence sweeps failing more than twice in 15 m,
 `pg_pool_waiting` > 0 for 5 m, connection headroom < 0 for 5 m, pending
 round results older than 60 s.
 
-Known gaps: no move-ack success metric and no backup-age exporter yet,
-and the synthetic probe needs a vantage point outside the fleet. Each
-is a host-selection wiring job; the `absent()` backup alert stays a
-ticket until then so it cannot page before launch.
+Known gaps: no move-ack success metric yet, and the synthetic probe needs
+a vantage point outside the fleet. The `absent()` backup alert is a
+ticket, so a server whose backups are not set up yet pages nobody.
 
 ## Dependency audit
 

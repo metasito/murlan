@@ -123,18 +123,17 @@ groups:
         annotations:
           summary: "Messages between game servers arrive over a second late. Check Valkey and the server load."
           runbook: "docs/operations/BACKEND-HARNESS.md#slos"
-      # The adapter stream carries a heartbeat every 3s, so its read age
-      # growing past 30s is a stuck reader, not a quiet stream. The inbox
-      # stream is legitimately quiet and is deliberately not alerted on.
-      # 30s is ten missed heartbeats — past any single reconnect — and
-      # the 1m for: keeps a reader that recovers on its own from
-      # ticketing; past both, cross-instance delivery is stalled.
+      # Each read loop is answered at least every 2s (`BLOCK_MS`), by an
+      # empty reply when the stream is quiet or this is the only server, so
+      # an age past 30s is a stuck reader. That is past any single
+      # reconnect, and the 1m for: keeps a reader that recovers on its own
+      # from ticketing; past both, cross-instance delivery is stalled.
       - alert: MurlanStreamReaderStuck
-        expr: max(redis_stream_read_age_seconds{stream="adapter"}) > 30
+        expr: max(redis_stream_read_age_seconds) > 30
         for: 1m
         labels: { severity: ticket }
         annotations:
-          summary: "This server stopped hearing the other game servers. Restart the app. (Means nothing with a single server.)"
+          summary: "A game server stopped reading its messages from Valkey. Check murlan-valkey, then restart the app."
           runbook: "docs/operations/BACKEND-HARNESS.md#slos"
       # More than 2 failures in 15m, ticket: a dead instance whose keys
       # fail the sweep fails it on every 3s heartbeat beat, so a genuinely
@@ -284,18 +283,15 @@ groups:
 
   - name: murlan-backup
     rules:
-      # No exporter emits this yet: absent() is the honest state until the
-      # backup job publishes it, and severity ticket keeps it from paging
-      # before launch. Wiring it is part of choosing the host. No for: —
-      # unlike the missing-metric rules above there is no deploy churn to
-      # ride out, because nothing has ever exported it; the ticket is a
-      # standing known-gap marker (docs/operations/BACKEND-HARNESS.md § SLOs) that
-      # clears itself the day the exporter lands.
+      # The backup job writes its stamp to a file node-exporter reads
+      # (infra/backup/run.sh), so this fires until backups are installed and
+      # the first one succeeds, and clears itself then. No for: there is no
+      # deploy churn to ride out.
       - alert: MurlanBackupAgeUnknown
         expr: absent(murlan_backup_last_success_timestamp_seconds)
         labels: { severity: ticket, slo: rpo }
         annotations:
-          summary: "Nothing reports when the last backup ran, so a broken backup would go unnoticed. Known gap: issue 2494."
+          summary: "No backup has ever succeeded on this server. Install them: OPERATIONS.md, First-time setup, step 12."
           runbook: "docs/operations/BACKEND-HARNESS.md#backups"
       # 2h, no for:, page: the RPO target is 1h (docs/operations/BACKEND-HARNESS.md
       # § SLOs — hourly dumps or managed PITR), so the SLO is breached at

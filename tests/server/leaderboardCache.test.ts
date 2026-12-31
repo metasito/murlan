@@ -14,7 +14,7 @@ function counted(t: TestContext, failFirst = false) {
   const memo = leaderboardMemo(async (asOf: Date): Promise<LeaderboardEntryDto[]> => {
     loads.push(asOf.toISOString());
     if (failFirst && loads.length === 1) throw new Error("pool exhausted");
-    return [{ rank: 1, userId: `u${loads.length}`, username: "ana", rating: 1600, rounds: 30 }];
+    return [{ rank: 1, userId: `u${loads.length}`, username: "ana", figure: null, rating: 1600, rounds: 30 }];
   });
   const ask = () => memo(new Date(clock.at));
   return { clock, loads, memo, ask };

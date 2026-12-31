@@ -188,7 +188,7 @@ describe("stats persistence (Task 8)", { skip: hasDatabase() ? false : skipMessa
        VALUES ($1, 'free_for_all', 1, 2, 2, $2::jsonb)`,
       [user.id, JSON.stringify([gone.id])]
     );
-    assert.deepEqual((await getRoundHistoryView(user.id))[0]!.participants, [{ name: gone.username, bot: false, userId: gone.id }]);
+    assert.deepEqual((await getRoundHistoryView(user.id))[0]!.participants, [{ name: gone.username, figure: null, bot: false, userId: gone.id }]);
     await deleteUser(gone.id);
     assert.deepEqual((await getRoundHistoryView(user.id))[0]!.participants, [{ name: null, bot: false, userId: null }]);
   });

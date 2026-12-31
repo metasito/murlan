@@ -25,10 +25,11 @@ const REQUEST: FriendRequestInfo = {
   id: 'req-1',
   userId: 'u-blerim',
   username: 'Blerim',
+  figure: null,
   createdAt: '2026-09-02T10:00:00.000Z',
 };
 
-const FRIEND: FriendInfo = { id: 'u2', username: 'Blerim', lastSeen: null };
+const FRIEND: FriendInfo = { id: 'u2', username: 'Blerim', figure: null, lastSeen: null };
 
 async function harness() {
   // No route answers a fetch: every assertion below is about what the push put
@@ -62,6 +63,7 @@ describe('a friend request carries its row', () => {
       id: 'req-0',
       userId: 'u-dea',
       username: 'Dea',
+      figure: null,
       createdAt: '2026-09-01T10:00:00.000Z',
     };
     qc.setQueryData(['/api/friends/requests'], [existing]);
@@ -117,7 +119,7 @@ describe('an acceptance carries its row too', () => {
 
   it('keeps the friends already listed', async () => {
     const { qc, view } = await harness();
-    const existing: FriendInfo = { id: 'u3', username: 'Dea', lastSeen: null };
+    const existing: FriendInfo = { id: 'u3', username: 'Dea', figure: null, lastSeen: null };
     qc.setQueryData(['/api/friends'], [existing]);
 
     await fire('friend:request_accepted', { by: 'Blerim', friend: FRIEND });

@@ -22,6 +22,7 @@ import {
   type StartReason,
   placementPoints as pointsFor,
 } from "@/lib/game/gameEngine";
+import { useChosenFigures } from "@/lib/chosenFigures";
 import type { Laid } from "@/lib/game/replay";
 import { isOneWay, type ExchangeAnnounceData, type ExchangeHold } from "@/lib/game/sharedGameFlow";
 import {
@@ -646,7 +647,8 @@ export function GameTable({
   const seating = React.useMemo<Seating>(() => ({ viewerSeat, players, opponents }), [viewerSeat, players, opponents]);
   const { frame, handCardH } = layout;
   const seated = JSON.stringify(players.map((p): AtTable => ({ name: p.name, type: p.type, vacated: vacatedOf(p), guest: mode === "passAndPlay" })));
-  const looks = useMemo(() => figuresAt(JSON.parse(seated) as AtTable[]), [seated]);
+  const chosenFigures = useChosenFigures();
+  const looks = useMemo(() => figuresAt(JSON.parse(seated) as AtTable[], chosenFigures), [seated, chosenFigures]);
   const seatFigures = useMemo(() => players.map((p, seat): Seated => ({ name: p.name, look: looks[seat], difficulty: botDifficultyOf(p.name), mine: p.id === ownId })), [players, looks, ownId]);
   const rowFigures: RowFigures = useMemo(() => {
     const rows: Record<string, Seated[]> = {};
@@ -1288,7 +1290,7 @@ export function GameTable({
   const leavers = !arrival
     ? NOBODY
     : spectating
-    ? watches && watcher ? [{ name: watcher, look: figureOf(watcher), from: watches, to: nearSide(watches), sits: "bottom" as const }] : NOBODY
+    ? watches && watcher ? [{ name: watcher, look: figureOf(watcher, chosenFigures), from: watches, to: nearSide(watches), sits: "bottom" as const }] : NOBODY
     : players.flatMap((p, seat): Leaving[] => {
         const from = arrival.seats[seat];
         const place = OPPONENT_SIDES.find((side) => opponents[side]?.seat === seat);

@@ -181,6 +181,28 @@ describe('one round of the history', () => {
     await view.unmount();
   });
 
+  it('reports or blocks whoever was at the table, asking which one only where there are several', async () => {
+    const person = (name: string, userId: string | null) => ({ name, bot: userId === null, userId });
+    const view = await rounds([
+      hand([person('Bea', 'u2'), person('Dea', 'u3'), person('Bot', null)], 'r1'),
+      { ...hand([person('Luan', 'u4')]), id: 'one' },
+      { ...hand([person('Bot', null)]), id: 'none' },
+    ]);
+    const [several, one, ...rest] = view.getAllByTestId('player-menu');
+    expect(rest).toHaveLength(0);
+
+    await fireEvent.press(several!);
+    await fireEvent.press(view.getByLabelText(t('playerMenu.openA11yLabel', { username: 'Dea' })));
+    expect(view.getByLabelText(t('playerMenu.blockA11yLabel', { username: 'Dea' }))).toBeTruthy();
+    expect(view.getByLabelText(t('playerMenu.reportTitle', { username: 'Dea' }))).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByLabelText(t('common.close')));
+
+    await fireEvent.press(one!);
+    expect(view.getByLabelText(t('playerMenu.blockA11yLabel', { username: 'Luan' }))).toBeTruthy();
+    await view.unmount();
+  });
+
   it('offers nothing on a round whose replay is gone', async () => {
     const view = await rounds([hand([{ name: 'Bea', bot: false }])]);
     expect(view.getByLabelText(seats('Bea'))).toBeTruthy();

@@ -12,12 +12,12 @@ type Executor = Pick<Database, "select">;
 export type AddFriendRefusal = "already_friends" | "already_sent" | "incoming_pending";
 
 /** The far side of a friend row: everything any caller reads of that account. */
-export type FriendUser = Pick<User, "id" | "username" | "lastSeen">;
+export type FriendUser = Pick<User, "id" | "username" | "figure" | "lastSeen">;
 
-type RequestUser = Pick<User, "id" | "username">;
+type RequestUser = Pick<User, "id" | "username" | "figure">;
 type RequestRow = Pick<Friend, "id" | "createdAt">;
 
-const requestUser = { id: users.id, username: users.username };
+const requestUser = { id: users.id, username: users.username, figure: users.figure };
 const friendUser = { ...requestUser, lastSeen: users.lastSeen };
 const requestRow = { id: friends.id, createdAt: friends.createdAt };
 
@@ -276,7 +276,7 @@ export const friendStore = {
    */
   async getGameInvites(
     inviteeId: string
-  ): Promise<{ id: string; roomCode: string; fromUsername: string; createdAt: Date }[]> {
+  ): Promise<{ id: string; roomCode: string; fromUsername: string; figure: number | null; createdAt: Date }[]> {
     const seatCount = db()
       .select({ count: sql<number>`count(*)::int` })
       .from(roomPlayers)
@@ -290,6 +290,7 @@ export const friendStore = {
         id: gameInvites.id,
         roomCode: rooms.code,
         fromUsername: users.username,
+        figure: users.figure,
         createdAt: gameInvites.createdAt,
       })
       .from(gameInvites)
@@ -387,9 +388,9 @@ export const friendStore = {
   },
 
   /** Whom this player has blocked, newest first. */
-  async getBlocked(blockerId: string): Promise<{ id: string; username: string }[]> {
+  async getBlocked(blockerId: string): Promise<RequestUser[]> {
     return db()
-      .select({ id: users.id, username: users.username })
+      .select(requestUser)
       .from(userBlocks)
       .innerJoin(users, eq(userBlocks.blockedId, users.id))
       .where(eq(userBlocks.blockerId, blockerId))

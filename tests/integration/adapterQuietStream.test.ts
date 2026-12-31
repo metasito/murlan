@@ -4,6 +4,7 @@ import { test, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
+import { register } from "@prometheus-io/client";
 import { createClient } from "redis";
 import { Server } from "socket.io";
 import { io as connect, type Socket as ClientSocket } from "socket.io-client";
@@ -50,6 +51,16 @@ describe("a broadcast on a quiet stream", { skip: hasDatabase() ? false : skipMe
     probe.destroy();
     closeRedis();
     await dropKeyspace(scoped);
+  });
+
+  test("a single instance's reader does not look stuck", { timeout: 30_000 }, async () => {
+    const age = async () => {
+      const metric = (await register.getMetricsAsJSON()).find((m) => m.name === "redis_stream_read_age_seconds");
+      return (metric?.values as { value: number; labels: { stream?: string } }[]).find((v) => v.labels.stream === "adapter")!.value;
+    };
+    boot("alone");
+    await new Promise((r) => setTimeout(r, BLOCK_MS + 1_000));
+    assert.ok((await age()) < BLOCK_MS / 1_000 + 0.5, `nothing was read for ${await age()} s`);
   });
 
   test("reaches a peer whose next read was on its way when it was appended", { timeout: 30_000 }, async () => {

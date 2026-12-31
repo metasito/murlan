@@ -98,6 +98,7 @@ export async function getLeaderboard(asOf: Date): Promise<LeaderboardEntryDto[]>
     .select({
       userId: userRatings.userId,
       username: users.username,
+      figure: users.figure,
       rating: userRatings.rating,
       rounds: userRatings.rounds,
     })
@@ -159,7 +160,7 @@ export async function getCircleLeaderboard(userIds: string[], asOf: Date): Promi
   const season = seasonKey(asOf);
   const [members, current] = await Promise.all([
     db()
-      .select({ userId: users.id, username: users.username })
+      .select({ userId: users.id, username: users.username, figure: users.figure })
       .from(users)
       .where(inArray(users.id, [...new Set(userIds)])),
     currentRows(db(), userIds, season),

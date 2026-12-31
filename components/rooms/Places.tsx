@@ -49,7 +49,7 @@ export interface PlaceView {
   id: string;
   testID?: string;
   /** Whoever sits here. */
-  player?: { name: string; look: Figure; difficulty?: BotDifficulty };
+  player?: { name: string; look?: Figure; difficulty?: BotDifficulty };
   /** Under the portrait: the name, or what an empty place waits for. */
   words?: string;
   /** Whoever sits here has lost their line, in a word: the frame goes dark under it, and they may still come back to it. */

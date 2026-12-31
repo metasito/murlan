@@ -73,8 +73,6 @@ try {
   const app = await open({ url, ...SIZES[size], reduced: !flags.motion, settle: 0 });
   browser = app.browser;
   const { page, errors } = app;
-  // Signed out, as the server says it; left unanswered, every screen says the server is down.
-  await page.route("**/api/auth/me", (route) => route.fulfill({ status: 401, json: {} }));
   for (const name of names) {
     const table = tables.has(name);
     const file = path.join(out, `${name.replace(/[^\w-]+/g, "_")}-${size}`);

@@ -2,7 +2,6 @@ import React, { type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Pressable } from "@/components/parts/Pressable";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { figureOf } from "@/components/parts/figureModel";
 import { FRAME_CORNER, FRAME_TALL } from "@/components/parts/frameModel";
 import { UNDER_FRAME } from "@/components/parts/underFrame";
 import { Portrait, PortraitName } from "@/components/parts/Portrait";
@@ -109,7 +108,7 @@ export function FriendFigure({
   const figure = (
     <>
       {away && <View testID="frame-dark" style={[styles.dark, { width: w, height: w * FRAME_TALL, borderRadius: w * FRAME_CORNER, top: w * HAT }]} />}
-      <Portrait name={name} look={figureOf(name)} w={w} frameStyle={away ? styles.away : undefined} />
+      <Portrait name={name} w={w} frameStyle={away ? styles.away : undefined} />
       <View style={[styles.words, { width: room, minHeight: words === undefined ? NAME_H : WORDS_H }]}>
         <View {...(open && a11yHidden())}><PortraitName name={name} room={room} /></View>
         {words !== undefined && (

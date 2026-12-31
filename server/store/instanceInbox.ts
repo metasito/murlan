@@ -1,5 +1,5 @@
 import { logger } from "../shared/logger.ts";
-import { clusterMessages, noteStreamRead } from "../shared/metrics.ts";
+import { clusterMessages, noteStreamAnswered, noteStreamRead } from "../shared/metrics.ts";
 import {
   BLOCK_MS,
   CLUSTER_GAP_SECONDS,
@@ -150,6 +150,7 @@ export function openInbox({
     while (reader.isOpen) {
       try {
         const reply = await reader.xRead({ key: inboxKey(id), id: cursor }, { BLOCK: BLOCK_MS, COUNT: READ_COUNT });
+        noteStreamAnswered("inbox");
         const streams = (reply ?? []) as { messages: { id: string; message: Record<string, string> }[] }[];
         fetched = streams.at(-1)?.messages.at(-1)?.id ?? fetched;
         for (const { messages } of streams) {

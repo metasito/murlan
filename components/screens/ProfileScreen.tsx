@@ -12,6 +12,7 @@ import { MenuLayout } from "@/components/MenuLayout";
 import { ASIDE_GAP, HEADER_TABS_H, usePage, type Page } from "@/components/pageFrame";
 import { Panel } from "@/components/Panel";
 import { frameWidth, SHADE_H } from "@/components/parts/Frame";
+import { drawnBy, figureAt } from "@/components/parts/figureModel";
 import { OwnCard } from "@/components/parts/OwnCard";
 import { PortraitName } from "@/components/parts/Portrait";
 import { LIP, SlabKey, SlabText } from "@/components/parts/Slab";
@@ -20,6 +21,7 @@ import { Placing } from "@/components/PlaceMedal";
 import { useOpenPage } from "@/components/pageFlight";
 import { Strip, useStripH } from "@/components/parts/Strip";
 import { emailTodo } from "@/lib/emailNudge";
+import { FigureChoice } from "@/components/profile/FigureChoice";
 import { MedalWall } from "@/components/profile/MedalWall";
 import { ABREAST_UP_TO, Figured, NoRounds, Statistics } from "@/components/profile/Statistics";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -39,6 +41,7 @@ import { ratingWords } from "@/lib/ratingWords";
 import { Colors, Font, FontSize, IconSize, Motion, Spacing, TOUCH_TARGET_MIN, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import type { RatingDto, RoundHistoryDto, UserStatsDto } from "@/shared/http";
+import { isFigure } from "@/shared/figure";
 import { USERNAME_MAX } from "@/shared/username";
 
 type Shown = "me" | "earned" | "look";
@@ -134,8 +137,8 @@ function FormKey({ history, w, h }: { history: RoundHistoryDto[]; w: number; h: 
   );
 }
 
-/** Another name for the player, which is another figure: their card changes as it is typed. */
-function Rename({ username, draft, tight, onDraft, onDone }: { username: string; /** On the shortest phones. */ tight: boolean; draft: string; onDraft: (name: string) => void; onDone: () => void }) {
+/** Another name for the player, and another figure while they have not chosen one: their card changes as it is typed. */
+function Rename({ username, draft, drawn, tight, onDraft, onDone }: { username: string; /** On the shortest phones. */ tight: boolean; draft: string; /** Their name draws their figure. */ drawn: boolean; onDraft: (name: string) => void; onDone: () => void }) {
   const { t } = useTranslation();
   const { rename } = useAuth();
   const queryClient = useQueryClient();
@@ -178,7 +181,7 @@ function Rename({ username, draft, tight, onDraft, onDone }: { username: string;
           testID="input-rename"
         />
       </FormField>
-      <Text style={styles.label}>{t("profile.renameFigure")}</Text>
+      {drawn && <Text style={styles.label}>{t("profile.renameFigure")}</Text>}
       <View style={styles.actions}>
         <View style={styles.action}>
           <MenuButton label={t("common.cancel")} variant="ghost" style={styles.actionKey} onPress={onDone} disabled={saving} />
@@ -206,7 +209,7 @@ function AccountKey({ word, note, onPress }: { word: string; note?: string; onPr
 }
 
 /** The player themself: the card that turns, and the name they go by. */
-function Own({ username, drawn, page, under, onRename }: { username: string; /** The name the figure is drawn for. */ drawn: string; page: Page; /** How tall what stands under it upright is. */ under: number; onRename?: () => void }) {
+function Own({ username, drawn, figure, page, under, onRename, onFigure }: { username: string; /** The name on the card as it is typed. */ drawn: string; figure: number; page: Page; /** How tall what stands under it upright is. */ under: number; onRename?: () => void; onFigure?: () => void }) {
   const { t } = useTranslation();
   const { cardBack } = useSettings();
   const text = useTextRoom();
@@ -214,7 +217,10 @@ function Own({ username, drawn, page, under, onRename }: { username: string; /**
   const w = lying ? frameWidth(page, SHADE_H * text) : Math.max(CARD_LEAST, frameWidth({ w: room, h: h - under - Spacing.md }, NAME_H * text));
   return (
     <View style={[styles.own, lying && { width: room, height: h, justifyContent: "center", alignSelf: "flex-start" }]}>
-      <OwnCard name={drawn} back={cardBack} w={w} label={t("profile.turnCardA11yLabel")} />
+      <View testID="own-portrait">
+        <OwnCard name={drawn} look={figureAt(figure)} back={cardBack} w={w} label={t("profile.turnCardA11yLabel")} />
+        {onFigure && <IconButton name="color-palette-outline" label={t("profile.figureA11yLabel")} onPress={onFigure} style={styles.corner} testID="btn-figure" />}
+      </View>
       <View style={styles.named}>
         <View style={styles.name} {...a11yGroup(t("profile.loggedInAs", { username }))}>
           <View {...a11yHidden()}><PortraitName name={drawn} room={room - TOUCH_TARGET_MIN - Spacing.sm} /></View>
@@ -300,6 +306,11 @@ function Profile() {
   const achievements = achievementsQuery.data ?? [];
   /** The name being typed, while it is. */
   const [draft, setDraft] = useState<string | null>(null);
+  /** The figure being chosen, while it is. */
+  const [figureDraft, setFigureDraft] = useState<number | null>(null);
+  const typed = draft?.trim() || (user?.username ?? "");
+  const own = isFigure(user?.figure) ? user.figure : null;
+  const figure = figureDraft ?? own ?? drawnBy(typed);
   // Signed out, home's door here is Customise, so the screen is that alone.
   const look = signedOut || view === "look";
   const tabsH = signedIn && !page.lying ? HEADER_TABS_H : 0;
@@ -319,6 +330,7 @@ function Profile() {
   ] as const;
   const turnTo = (next: Shown) => {
     setDraft(null);
+    setFigureDraft(null);
     setView(next);
   };
 
@@ -359,12 +371,16 @@ function Profile() {
       {look && <LookStage page={laid} />}
       {user && view === "me" && (
         <View style={lying ? [styles.beside, { minHeight: h }] : styles.under}>
-          <Own username={user.username} drawn={draft?.trim() || user.username} page={laid} under={(fresh ? H.rating + Spacing.sm + EMPTY_H : BESIDE_H) * text + accountH} onRename={draft === null ? () => setDraft(user.username) : undefined} />
+          <Own username={user.username} drawn={typed} figure={figure} page={laid} under={(fresh ? H.rating + Spacing.sm + EMPTY_H : BESIDE_H) * text + accountH} onRename={draft === null && figureDraft === null ? () => setDraft(user.username) : undefined} onFigure={draft === null && figureDraft === null ? () => setFigureDraft(figure) : undefined} />
           {draft !== null ? (
             // At once: what is still arriving on the web is hidden, and a field that is hidden takes no focus.
             <View style={[styles.board, lying && { width: w }]}>
-              <Rename username={user.username} draft={draft} tight={lying && h < RENAME_AIRY_H} onDraft={setDraft} onDone={() => setDraft(null)} />
+              <Rename username={user.username} draft={draft} drawn={own === null} tight={lying && h < RENAME_AIRY_H} onDraft={setDraft} onDone={() => setDraft(null)} />
               <AccountKey word={t("profile.accountDoor")} onPress={openAccount} />
+            </View>
+          ) : figureDraft !== null ? (
+            <View style={[styles.board, lying && { width: w }]}>
+              <FigureChoice figure={own} draft={figureDraft} tight={lying && h < RENAME_AIRY_H} onDraft={setFigureDraft} onDone={() => setFigureDraft(null)} />
             </View>
           ) : (
             <Animated.View entering={entering} style={[styles.board, lying && { width: w }]}>
@@ -395,6 +411,7 @@ const styles = StyleSheet.create({
   earned: { justifyContent: "center" },
   board: { gap: Spacing.sm, paddingBottom: LIP },
   own: { alignItems: "center" },
+  corner: { position: "absolute", right: -Spacing.md, bottom: -Spacing.sm },
   named: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, maxWidth: "100%", height: NAME_H },
   name: { flexShrink: 1 },
   abreast: { flex: 1, flexDirection: "row", alignItems: "flex-start" },

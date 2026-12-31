@@ -6,6 +6,7 @@ import { Gradient } from "@/components/parts/Gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Eyes, type Mood } from "@/components/parts/Eyes";
 import { botDifficultyOf, figureOf, type Figure as FigureOf, type Hat } from "@/components/parts/figureModel";
+import { useChosenFigures } from "@/lib/chosenFigures";
 import { a11yHidden } from "@/lib/a11y";
 import { nameInitial } from "@/lib/game/initials";
 import { faded, lightInSteps } from "@/lib/motion";
@@ -148,7 +149,8 @@ export function Figure({
   /** Rings on the medal, which the figure stands in front of. */
   children?: ReactNode;
 }) {
-  const { hat, who, medal } = look ?? figureOf(name);
+  const chosen = useChosenFigures();
+  const { hat, who, medal } = look ?? figureOf(name, chosen);
   const u = unit ?? size / MEDAL.size;
   const tall = size * stature;
   const picture = useSharpest(BUST[who][hat](), tall * BUST_IN_MEDALS.w);

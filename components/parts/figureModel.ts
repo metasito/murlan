@@ -1,6 +1,7 @@
 import { BOT_PERSONALITIES } from "../../lib/game/botPersonalities.ts";
 import type { BotDifficulty } from "../../lib/game/gameEngine.ts";
 import { FigureMedals } from "../../lib/tokens.ts";
+import { calledAs, FIGURE_COUNT, FIGURE_HATS, type Chosen } from "../../shared/figure.ts";
 
 export type Hat = "crown" | "horns" | "nightcap" | "cone" | "topper";
 
@@ -44,12 +45,15 @@ const GUESTS = [1, 3, 5, 0] as const;
 /**
  * The one figure a person is drawn as wherever they stand alone, found by their name because that is all an
  * invitation, a friend and a row of the ranking have in common. Never a bot's, whatever the name: a person may
- * take a bot's. Everyone at one table together is `figuresAt`.
+ * take a bot's. The one they chose, or else the one their name draws. Everyone at one table together is `figuresAt`.
  */
-export function figureOf(name: string): Figure {
-  if (name === JESTER) return MASTER;
-  const pick = hashOf(name.trim().toLowerCase()) % (HATS.length * FigureMedals.length);
-  return { hat: HATS[pick % HATS.length], who: "person", medal: FigureMedals[Math.floor(pick / HATS.length)] };
+export function figureOf(name: string, chosen: Chosen): Figure {
+  return name === JESTER ? MASTER : figureAt(chosen.get(calledAs(name)) ?? drawnBy(name));
+}
+/** The number of the figure a name draws. */
+export const drawnBy = (name: string): number => hashOf(calledAs(name)) % FIGURE_COUNT;
+export function figureAt(pick: number): Figure {
+  return { hat: HATS[pick % FIGURE_HATS], who: "person", medal: FigureMedals[Math.floor(pick / FIGURE_HATS)] };
 }
 
 const PLAYS = new Map(BOT_PERSONALITIES.flatMap(({ name, aliases, difficulty }) => [name, ...aliases].map((called): [string, BotDifficulty] => [called, difficulty])));
@@ -68,8 +72,8 @@ const RINGS = [[1, 5, 3], [2, 0, 4]] as const;
  * in turn, those nobody wears first, so no two of them are alike while there are hats enough. A bot's hat comes from its
  * place among the bots and its colour from how well it plays, so one bot changing hands changes no other seat.
  */
-export function figuresAt(seats: readonly AtTable[]): Figure[] {
-  const alone = seats.map(({ name, guest }, seat): Figure => (guest ? { hat: HATS[seat % HATS.length], who: "person", medal: FigureMedals[GUESTS[seat % GUESTS.length]] } : figureOf(name)));
+export function figuresAt(seats: readonly AtTable[], chosen: Chosen): Figure[] {
+  const alone = seats.map(({ name, guest }, seat): Figure => (guest ? { hat: HATS[seat % HATS.length], who: "person", medal: FigureMedals[GUESTS[seat % GUESTS.length]] } : figureOf(name, chosen)));
   const people = alone.filter((_, seat) => seats[seat].type !== "bot");
   const wearing = (hat: Hat) => people.filter((person) => person.hat === hat);
   const free = [...HATS].sort((one, other) => wearing(one).length - wearing(other).length);

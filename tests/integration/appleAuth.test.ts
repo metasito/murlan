@@ -124,7 +124,7 @@ describe("sign in with Apple", { skip: hasDatabase() ? false : skipMessage() }, 
     assert.equal(made.status, 200, JSON.stringify(made.body));
     assert.deepEqual(
       { ...made.body, id: undefined },
-      { id: undefined, username: "apple_new", tutorialSeenAt: null, friendsMayWatch: true, email: "sub_new@example.test", emailVerified: true, hasPassword: false }
+      { id: undefined, username: "apple_new", figure: null, tutorialSeenAt: null, friendsMayWatch: true, email: "sub_new@example.test", emailVerified: true, hasPassword: false }
     );
     const me = await fetch(`${server.url}/api/auth/me`, { headers: { cookie: made.cookie } });
     assert.deepEqual(await me.json(), made.body);

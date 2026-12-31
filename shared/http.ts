@@ -34,6 +34,7 @@ export interface LeaderboardEntryDto {
   rank: number;
   userId: string;
   username: string;
+  figure: number | null;
   rating: number;
   rounds: number;
 }
@@ -49,6 +50,7 @@ export interface AchievementStatusDto {
 export interface FriendInfo {
   id: string;
   username: string;
+  figure: number | null;
   lastSeen: string | null;
   /** Whether any of their devices or browsers can be pushed to; only `GET friends` answers it, and only as a yes or no. */
   notifiable?: boolean;
@@ -68,6 +70,7 @@ export interface FriendRequestInfo {
   /** The account at the far end, which a block or report names. */
   userId: string;
   username: string;
+  figure: number | null;
   createdAt: string;
 }
 
@@ -98,6 +101,8 @@ export interface HistoryParticipantDto {
    * because it does not know the reader's language.
    */
   name: string | null;
+  /** Never of a bot: it may have a person's name. */
+  figure?: number | null;
   bot: boolean;
   /** The account a report or block reaches: null for a bot and for an account deleted since. */
   userId: string | null;
@@ -124,6 +129,8 @@ export interface RoundHistoryDto {
 export interface SessionUserDto {
   id: string;
   username: string;
+  /** The figure they chose to be drawn as; null, the one their name draws. Beside every name the server sends of an account. */
+  figure: number | null;
   tutorialSeenAt: string | null;
   friendsMayWatch: boolean;
   email: string | null;
@@ -136,18 +143,22 @@ export interface GameInviteDto {
   id: string;
   roomCode: string;
   fromUsername: string;
+  figure: number | null;
   createdAt: string;
 }
 
 export interface UserSearchHit {
   id: string;
   username: string;
+  figure: number | null;
 }
 
 /** One player the viewer has blocked, as `/api/blocks` serves it. */
 export interface BlockedPlayer {
   id: string;
   username: string;
+  /** Absent on one blocked just now, until the list is read again. */
+  figure?: number | null;
 }
 
 export interface SocketTicketDto {
@@ -228,6 +239,7 @@ export const HTTP = {
   "POST /api/auth/socket-ticket": ep<SocketTicketDto>()(),
   "PATCH /api/users/me": ep<SessionUserDto>()({ body: S.RenameSchema }),
   "POST /api/users/me/tutorial-seen": ep<Ok>()(),
+  "POST /api/users/me/figure": ep<SessionUserDto>()({ body: S.FigureSchema }),
   "POST /api/users/me/friends-may-watch": ep<SessionUserDto>()({ body: S.FriendsMayWatchSchema }),
   "DELETE /api/users/me": ep<ErrorBody>()(),
   "GET /api/users/me/export": ep<AccountExportDto>()(),

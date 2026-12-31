@@ -18,6 +18,10 @@ backup)
   ping_url=${BACKUP_PING_URL:-}
   [ -n "$ping_url" ] || echo "WARNING: BACKUP_PING_URL is empty: nobody is told when backups fail or stop" >&2
   if node scripts/database/backup-encrypted.mjs && rclone copy backups "$remote" --s3-no-check-bucket; then
+    # Read by node-exporter; renamed into place so that it never reads half a file.
+    stamp="${MURLAN_METRICS:-/metrics}/murlan_backup.prom"
+    { echo "murlan_backup_last_success_timestamp_seconds $(date +%s)" >"$stamp.tmp" && mv "$stamp.tmp" "$stamp"; } ||
+      echo "WARNING: $stamp was not written: the backup is safe, but monitoring will say it is late" >&2
     [ -z "$ping_url" ] || wget -q -O /dev/null "$ping_url"
   else
     status=$?

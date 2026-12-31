@@ -3,6 +3,7 @@ import NetInfo from "@react-native-community/netinfo";
 import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { Platform } from "react-native";
 import type { BodyOf, ParamsOf, QueryOf, ResOf, Route } from "@/shared/http";
+import { learnFigures } from "./chosenFigures";
 import { ApiError, parseServerPayload } from "./apiError";
 import { REQUEST_TIMEOUT_MS } from "./requestTimeout";
 import type { Answer, ApiKey, Read } from "./queries";
@@ -106,7 +107,10 @@ export async function api(target: string | ApiKey, input: { body?: unknown; para
     if (res.status === 204 || res.status === 205) return undefined;
     const text = await res.text();
     try {
-      return JSON.parse(text);
+      const answer: unknown = JSON.parse(text);
+      // The ranking is kept up to half a minute, by the server and by the client.
+      learnFigures(answer, url.pathname.startsWith("/api/ratings/leaderboard"));
+      return answer;
     } catch {
       throw new ApiError(res.status, null, text);
     }

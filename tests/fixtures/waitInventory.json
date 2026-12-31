@@ -4,6 +4,10 @@
       "n": 2,
       "why": "nothingArrives' window, since absence has no event to await; and eventually's poll cadence, for state that pushes nothing"
     },
+    "tests/integration/adapterQuietStream.test.ts": {
+      "n": 1,
+      "why": "Redis itself holds the blocking read for its real two seconds: outlasting one read is the subject"
+    },
     "tests/integration/clusterCount.test.ts": {
       "n": 2,
       "why": "the asks are spread across a real 1.5 s outage and the seconds after it: real time is the subject"

@@ -12,7 +12,7 @@ const metrics = readFileSync(new URL("../../server/shared/metrics.ts", import.me
 const EXTERNAL = new Set(["up", "murlan_backup_last_success_timestamp_seconds"]);
 const PROMQL = new Set([
   "rate", "increase", "sum", "max", "min", "avg", "by", "le", "absent",
-  "histogram_quantile", "clamp_min", "time", "and", "or", "job", "stream",
+  "histogram_quantile", "clamp_min", "time", "and", "or", "job",
   "max_over_time",
 ]);
 

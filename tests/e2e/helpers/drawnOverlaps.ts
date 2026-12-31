@@ -15,6 +15,8 @@ const ONE_THING = [
   '[data-testid="pile-area"]',
   '[data-testid^="side-seat-"]',
   '[data-testid="portrait"]',
+  // The player's own card, with the key that changes its figure on its corner.
+  '[data-testid="own-portrait"]',
   // A place at a table: who sits there, their name and the key under it.
   '[data-testid^="room-place"]',
   '[data-testid^="room-seat-"]',

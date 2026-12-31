@@ -10,6 +10,7 @@ import type { AppleProof } from "@/lib/device/appleSignIn";
 import { forgetPushRegistration } from "@/lib/device/pushRegistration";
 import { ACCOUNT_KEYS, AUTH_USER_KEY as STORAGE_KEY, HAD_ACCOUNT_KEY } from "@/lib/storageKeys";
 import { parseCachedUser, type AuthUser } from "@/lib/authUser";
+import { learnFigures } from "@/lib/chosenFigures";
 import { getLocale } from "@/lib/i18n";
 
 export type { AuthUser };
@@ -46,6 +47,8 @@ interface AuthContextValue {
   register: (username: string, password: string, email: string) => Promise<AuthUser | null | undefined>;
   /** Throws `ApiError` when the server refuses; the account is left untouched. */
   rename: (username: string) => Promise<void>;
+  /** The figure the account is drawn as, by its number (`shared/figure.ts`). */
+  chooseFigure: (figure: number) => Promise<void>;
   /** Whether friends are offered this account's match to watch. */
   letFriendsWatch: (allowed: boolean) => Promise<void>;
   /** Throws `ApiError` when the current password is wrong; the account is left untouched. */
@@ -146,6 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await forgetSession();
         return true;
       }
+      learnFigures(result);
       setUser(result);
       await cacheUser(result);
       return true;
@@ -157,6 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const raw = await AsyncStorage.getItem(STORAGE_KEY).catch(() => null);
         if (cancelled) return;
         const cached = parseCachedUser(raw);
+        learnFigures(cached);
         if (cached) setUser(cached);
         else setNewcomer((await AsyncStorage.getItem(HAD_ACCOUNT_KEY).catch(() => "")) === null);
         if (cancelled) return;
@@ -260,6 +265,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await cacheUser(data);
   }, []);
 
+  const chooseFigure = useCallback(async (figure: number) => {
+    const asked = generation.current;
+    const data = await api("POST users/me/figure", { body: { figure } });
+    if (asked !== generation.current) return;
+    setUser(data);
+    await cacheUser(data);
+  }, []);
+
   const letFriendsWatch = useCallback(async (allowed: boolean) => {
     const asked = generation.current;
     const data = await api("POST users/me/friends-may-watch", { body: { allowed } });
@@ -311,8 +324,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [under13, userId, forgetSession]);
 
   const contextValue = useMemo(
-    () => ({ user, loading, remembering, unanswered, newcomer, login, loginWithApple, register, rename, letFriendsWatch, changePassword, addEmail, refreshUser, forgetSession, logout }),
-    [user, loading, remembering, unanswered, newcomer, login, loginWithApple, register, rename, letFriendsWatch, changePassword, addEmail, refreshUser, forgetSession, logout]
+    () => ({ user, loading, remembering, unanswered, newcomer, login, loginWithApple, register, rename, chooseFigure, letFriendsWatch, changePassword, addEmail, refreshUser, forgetSession, logout }),
+    [user, loading, remembering, unanswered, newcomer, login, loginWithApple, register, rename, chooseFigure, letFriendsWatch, changePassword, addEmail, refreshUser, forgetSession, logout]
   );
 
   return (

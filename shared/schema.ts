@@ -24,6 +24,8 @@ export const users = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
     lastSeen: timestamp("last_seen"),
     tutorialSeenAt: timestamp("tutorial_seen_at"),
+    /** Which figure the player chose to be drawn as (`shared/figure.ts`); null, the one their name draws. */
+    figure: integer("figure"),
     /** Off, no friend is offered this account's match to watch. */
     friendsMayWatch: boolean("friends_may_watch").notNull().default(true),
     // One boolean, not a roles table. If a second admin ever exists, that is

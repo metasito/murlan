@@ -5,7 +5,7 @@ import { CARD_TALL, homeLayout } from "@/components/homeCardField";
 import { HOME_MODES } from "@/components/homeModes";
 import { fitStep } from "@/components/nameFit";
 import type { Flight } from "@/components/parts/camera";
-import { figureOf, TEAM_SLOTS } from "@/components/parts/figureModel";
+import { TEAM_SLOTS } from "@/components/parts/figureModel";
 import { GoldButton } from "@/components/parts/GoldButton";
 import { Mark } from "@/components/parts/Note";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
@@ -88,7 +88,7 @@ export function HubRoom({
     places: { ...thing, y: thing.y + (thing.h - w * CARD_TALL) / 2, rowH: 0, span: thing.w, w, gap: Math.min(MOST_GAP * k, (thing.w - SEATS * w) / (SEATS - 1)), nameY: 0, nameSize: 0, keyY: w * CARD_TALL, keyH: 0 },
   };
   const places = Array.from({ length: maxPlayers }, (_, seat): PlaceView =>
-    seat === 0 ? { id: "me", player: { name: me, look: figureOf(me) }, a11yLabel: me, team: teamForSeat(0, maxPlayers, gameMode) ?? undefined } : { id: String(seat), a11yLabel: t("room.waitingSeat") }
+    seat === 0 ? { id: "me", player: { name: me }, a11yLabel: me, team: teamForSeat(0, maxPlayers, gameMode) ?? undefined } : { id: String(seat), a11yLabel: t("room.waitingSeat") }
   );
   const typed = code.length === ROOM_CODE_LENGTH;
   const typing = t("onlineLobby.roomCodeA11yHint");

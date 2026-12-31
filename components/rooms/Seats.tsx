@@ -20,6 +20,8 @@ import { useLane } from "@/components/rooms/useLane";
 import type { TableDraft } from "@/components/rooms/useTableSetup";
 import { pairBox, pairNameRoom, placeAt, SEATS, type RowLayout } from "@/components/rooms/placesLayout";
 import type { PlayerSetupConfig } from "@/context/GameContext";
+import type { Chosen } from "@/shared/figure";
+import { useChosenFigures } from "@/lib/chosenFigures";
 import { a11yGroup, a11yHidden, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -96,11 +98,11 @@ function heroSeat(looks: readonly Figure[]): number {
   return looks.findIndex(({ who, hat }) => who === "bot" && hat === HERO_HAT);
 }
 /** Several people set up on one phone are its guests. */
-const looksAt = (seats: readonly PlayerSetupConfig[]) => {
+const looksAt = (seats: readonly PlayerSetupConfig[], chosen: Chosen) => {
   const guest = seats.filter(({ type }) => type === "human").length > 1;
-  return figuresAt(seats.map(({ name, type }) => ({ name, type, guest: guest && type === "human" })));
+  return figuresAt(seats.map(({ name, type }) => ({ name, type, guest: guest && type === "human" })), chosen);
 };
-export const hasJester = ({ players }: TableDraft): boolean => heroSeat(looksAt(players)) >= 0;
+export const hasJester = ({ players }: TableDraft, chosen: Chosen): boolean => heroSeat(looksAt(players, chosen)) >= 0;
 
 interface SeatProps {
   /** What it is called here. */
@@ -336,7 +338,8 @@ export function Seats({
   const count = players.length;
   const slotOf = (seat: number) => (teams ? TEAM_SLOTS[seat] : seat);
   const atOf = (seat: number) => placeAt(layout, slotOf(seat), count, teams);
-  const looks = [...looksAt(players), ...looksAt(cast).slice(count)];
+  const chosen = useChosenFigures();
+  const looks = [...looksAt(players, chosen), ...looksAt(cast, chosen).slice(count)];
   useStandsHere(players.map((_, seat) => {
     const { x, y } = atOf(seat);
     return { x: x - box.w / 2, y, w: box.w };
