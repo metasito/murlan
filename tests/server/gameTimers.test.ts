@@ -15,6 +15,7 @@ import {
   clearTurnTimers,
   deadline,
   disconnectGraceMs,
+  leaveWaitMs,
   lobbyGraceMs,
   msUntil,
   pending,
@@ -105,6 +106,7 @@ describe("a timer armed through gameTimers", () => {
 const KNOBS: { name: string; env: string; read: () => number; fallback: number }[] = [
   { name: "afkTimeoutMs", env: "MURLAN_AFK_TIMEOUT_MS", read: afkTimeoutMs, fallback: TURN_TIMEOUT_MS },
   { name: "disconnectGraceMs", env: "MURLAN_DISCONNECT_GRACE_MS", read: disconnectGraceMs, fallback: 60_000 },
+  { name: "leaveWaitMs", env: "MURLAN_LEAVE_WAIT_MS", read: leaveWaitMs, fallback: 120_000 },
   { name: "lobbyGraceMs", env: "MURLAN_LOBBY_GRACE_MS", read: lobbyGraceMs, fallback: 20_000 },
   { name: "seatHoldMs", env: "MURLAN_SEAT_HOLD_MS", read: seatHoldMs, fallback: 120_000 },
   { name: "stateAckTimeoutMs", env: "MURLAN_STATE_ACK_TIMEOUT_MS", read: stateAckTimeoutMs, fallback: 5_000 },

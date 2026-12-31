@@ -7,6 +7,7 @@ import { seatOfUser, walkoutWinners } from "./onlineGameLogic.ts";
 import { vacate } from "./seatLedger.ts";
 import { withdrawRematchVote } from "./matchLedger.ts";
 import { payload } from "../shared/payload.ts";
+import { holdBack } from "../store/presence.ts";
 import { now } from "../http/clock.ts";
 import type { OnlineGameState } from "./gameRoom.ts";
 import {
@@ -17,6 +18,7 @@ import {
   botMoveDelayMs,
   clearAfkTimer,
   clearTurnTimers,
+  leaveWaitMs,
   turnDeadlineOf,
 } from "./gameTimers.ts";
 import { closeTable, disposeGame, publishState, safeTimer, serveState, tableOrderOf } from "./gamePersistence.ts";
@@ -243,10 +245,13 @@ export async function vacateSeat(
   {
     playOn = false,
     left = false,
+    waits = false,
   }: {
     /** Whether one player left goes on against the bots mid-round, as between rounds, or the match is over. */
     playOn?: boolean;
     left?: boolean;
+    /** The leaver asked for it, so it costs them a wait: not a crash, and not an account taken from the table. */
+    waits?: boolean;
   } = {}
 ) {
   const game = activeGames.get(roomId);
@@ -262,6 +267,9 @@ export async function vacateSeat(
   clearAfkTimer(roomId, userId);
 
   const remaining = Object.keys(game.playerMap).length;
+  // Only a leave that ended the match for somebody else costs a wait.
+  // Never awaited: everything up to the end of the match is one turn of the loop, or a second leave comes between.
+  if (waits && remaining > 0 && !game.matchOver) void track(holdBack(userId, leaveWaitMs()));
   const tellWalkout = () => {
     rt.out.room(roomId).emit("game:player_left", { userId, username, seatIndex: seat });
     rt.out.room(roomId).emit("game:notification", {
