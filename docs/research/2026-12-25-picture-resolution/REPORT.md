@@ -90,6 +90,7 @@ Named in `tools/ci/pictureDebt.json`, which that check reads: no picture may be 
 | Picture | Ships | Wanted on phones, tablets, 1440 | Why not |
 | --- | --- | --- | --- |
 | home/large/room_*, on a 13" iPad | 4096x1893 | 4467x2064 | 1.09 times. 4096 is the most every GPU takes in one piece, and the home pictures' budget (`scripts/build/asset-budget.mjs`) |
+| home/room_*, in the app on an Android phone of 1440 lines | 2880x1331 | 3203x1480 | 1.11 times. An app keeps all four decoded, and every phone would pay for the few that show it |
 | room/large/depth | 600x840 | 740x1036 | A blur: more pixels would not show |
 
 **2026-12-31, the walls and the cloths.** What each lacked was less a larger picture than the right piece of it:

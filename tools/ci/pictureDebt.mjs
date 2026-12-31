@@ -14,7 +14,7 @@ import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
 
 /** @typedef {{ file: string, ships: readonly [number, number], wanted: readonly [number, number] }} PictureDebt */
 /** How many pictures the debt names. Paying one off lowers this in the same change; raising it is a review-visible decision. */
-export const PICTURE_DEBT_COUNT = 5;
+export const PICTURE_DEBT_COUNT = 9;
 
 /** In a file of data, since the browser tests read it too and their loader takes no `import.meta`. @type {PictureDebt[]} */
 export const PICTURE_DEBT = JSON.parse(readFileSync(new URL("./pictureDebt.json", import.meta.url), "utf8"));

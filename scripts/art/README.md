@@ -25,7 +25,7 @@ Small first: `things.py bots /tmp/renders 200 6` takes seconds and shows whether
 | | `<name>_left`, `<name>_right`, the same in the light of a lamp on that side | 520x680 | `table/large/lit_<name>`, `table/lit_<name>`; `table/lit_medal`, drawn by `finish.py` | `lit` |
 | `things.py` | `<mode>`, `<mode>_inside`, `frame` | 1560x2040 | `home/large/front_*`, `wait_*` 1210x1658; `object_*`; `room/large/frame` 840x1152 | `panes`, then `node homecard.cjs <renders>`, then `cards` |
 | | `bots_inside` | | `room/large/depth` 600x840 | `depth` |
-| none | | | `home/large/shadow` 1080x1410 | `shadow` |
+| none | | | `home/large/shadow` 1440x1880 | `shadow` |
 | `things.py` | `suit_<suit>`, `link_<white\|pink>` | 440, 640 wide | `room/suit_*` 400x400, `room/link_*` 600x372 | `suits` |
 | `rooms.py` | `wide`, `mid`, `tall` | 3240, 3000, 2064 wide | `room/large/*_wide` 3204x1529, `*_mid` 2880x2065, `*_tall` 2064x2880 | `insides` |
 | `rooms.py` | `wall_<mode>` | 6710 wide | the part of it that home shows: `home/large/room_*` 4096x1893, `home/room_*` 2880x1331 | `walls` |

@@ -1,4 +1,8 @@
 [
+  { "file": "assets/images/home/room_online.webp", "ships": [2880, 1331], "wanted": [3203, 1480] },
+  { "file": "assets/images/home/room_bots.webp", "ships": [2880, 1331], "wanted": [3203, 1480] },
+  { "file": "assets/images/home/room_friends.webp", "ships": [2880, 1331], "wanted": [3203, 1480] },
+  { "file": "assets/images/home/room_passAndPlay.webp", "ships": [2880, 1331], "wanted": [3203, 1480] },
   { "file": "assets/images/home/large/room_online.webp", "ships": [4096, 1893], "wanted": [4467, 2064] },
   { "file": "assets/images/home/large/room_bots.webp", "ships": [4096, 1893], "wanted": [4467, 2064] },
   { "file": "assets/images/home/large/room_friends.webp", "ships": [4096, 1893], "wanted": [4467, 2064] },
