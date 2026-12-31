@@ -78,6 +78,12 @@ describe("the admin dashboard", { skip: hasDatabase() ? false : skipMessage() },
     assert.equal((await askLink(cookie)).status, 404, "a player learnt of the door");
     await server.query(`UPDATE "${server.schema}".users SET is_admin = true WHERE id = $1`, [user.id]);
     assert.equal((await askLink(cookie)).status, 403, "a link went to an address nobody verified");
+    const swapped = await fetch(`${server.url}/api/auth/add-email`, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ email: "somebody.else@example.test" }),
+    });
+    assert.equal(swapped.status, 403, "a session alone chose where the link goes");
     await server.query(`UPDATE "${server.schema}".users SET email_verified_at = now() WHERE id = $1`, [user.id]);
 
     const [status, door] = await text(await get(cookie));

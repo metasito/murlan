@@ -27,7 +27,7 @@ import { passwordHashShed } from "./passwordHash.ts";
  *
  * `session` falls back to `"anonymous"`, so an unauthenticated caller on a
  * session-keyed route shares one budget with every other. Every such route is
- * behind requireAuth, so that bucket is only ever reached by a request that
+ * behind requireAuth or requireOwner, so that bucket is only ever reached by a request that
  * was going to be refused anyway.
  */
 type LimiterKey = "ip" | "session" | "email" | "email+ip" | "username" | "username+ip";

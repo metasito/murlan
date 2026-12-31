@@ -28,6 +28,15 @@ export const adminLinkLimiter = routeLimiter({
   message: payload("RATE_LIMITED"),
 });
 
+/** After `requireAdmin` on each route, so nobody else is answered anything but its 404. */
+export const adminLimiter = routeLimiter({
+  name: "admin",
+  windowMs: 60 * 1000,
+  defaultMax: 60,
+  keyBy: "session",
+  message: payload("RATE_LIMITED"),
+});
+
 // Server-rendered on purpose. This is never part of the app bundle, so no
 // admin code reaches a player's browser (#103). Plain `app.get`, never the
 // contract: shared/http.ts reaches the client's types, and /admin is not to be
@@ -59,6 +68,8 @@ export function mountAdmin(app: Express): void {
       return;
     }
     req.session.adminUntil = now() + ADMIN_OPEN_MS;
+    // Saved before the redirect goes out, which can arrive ahead of a save left to the response's end.
+    await new Promise<void>((resolve, reject) => req.session.save((err) => (err ? reject(err) : resolve())));
     logger.info({ adminId: id }, "Admin page opened to a session");
     res.redirect(303, "/admin");
   });
@@ -73,7 +84,7 @@ export function mountAdmin(app: Express): void {
     }
   });
 
-  app.post("/admin/users/:userId/suspend", requireAdmin, async (req, res) => {
+  app.post("/admin/users/:userId/suspend", requireAdmin, adminLimiter, async (req, res) => {
     const userId = readParam(res, req.params.userId);
     if (userId === null) return;
     const seatedRoomIds = await userStore.suspend(userId);
@@ -86,7 +97,7 @@ export function mountAdmin(app: Express): void {
     res.redirect(303, "/admin");
   });
 
-  app.post("/admin/users/:userId/restore", requireAdmin, async (req, res) => {
+  app.post("/admin/users/:userId/restore", requireAdmin, adminLimiter, async (req, res) => {
     const userId = readParam(res, req.params.userId);
     if (userId === null) return;
     await userStore.restore(userId);
@@ -94,7 +105,7 @@ export function mountAdmin(app: Express): void {
     res.redirect(303, "/admin");
   });
 
-  app.post("/admin/users/:userId/reset-name", requireAdmin, async (req, res) => {
+  app.post("/admin/users/:userId/reset-name", requireAdmin, adminLimiter, async (req, res) => {
     const userId = readParam(res, req.params.userId);
     if (userId === null) return;
     await userStore.resetUsername(userId);

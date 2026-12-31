@@ -29,13 +29,14 @@ import { createClient } from "redis";
 import { keyspace } from "../../server/store/redis.ts";
 import { startProxy, targetOf, viaProxy, type Proxy } from "../helpers/tcpProxy.ts";
 import { boot, stopInstance, type Instance } from "../helpers/instance.ts";
+import { openAdmin } from "../helpers/admin.ts";
 import { playRoundOut } from "../helpers/gameDriver.ts";
 import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { userStore } from "../../server/store/userStore.ts";
 import { replaceAuthCode } from "../../server/http/authTokens.ts";
 import { closeDatabase, db, openDatabase } from "../../server/store/db.ts";
 import { eq } from "drizzle-orm";
-import { roomPlayers, users } from "../../shared/schema.ts";
+import { roomPlayers } from "../../shared/schema.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 
 const PORTS: number[] = [];
@@ -308,7 +309,7 @@ describe("broadcasts cross server instances", {
 
   const suspendAsAdmin = async (leaver: { id: string }) => {
     const admin = await accountOnSecond("ad");
-    await withDatabase(() => db().update(users).set({ isAdmin: true }).where(eq(users.id, admin.id)));
+    await withDatabase(() => openAdmin({ url: at(PORTS[0]) }, { userId: admin.id, cookie: admin.cookie }));
     return fetch(`${at(PORTS[0])}/admin/users/${leaver.id}/suspend`, {
       method: "POST",
       headers: { cookie: admin.cookie },

@@ -181,7 +181,7 @@ ${body}
 
 /** The second step of signing in: what an administrator is shown until a mailed link has confirmed the session. */
 export function renderAdminDoor(hasMailbox: boolean, said?: string): string {
-  if (!hasMailbox) return page(`<p>Verify your email address in the app first: the link that opens this page is sent there.</p>`);
+  if (!hasMailbox) return page(`<p>This account has no verified email address, and the link that opens this page is only sent to one. The runbook says how to give it one.</p>`);
   return page(`<p>${said ?? "One more step: open the link sent to your verified address, in this browser."}</p>
 <form method="post" action="/admin/link"><button>Send the link</button></form>`);
 }

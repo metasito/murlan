@@ -18,6 +18,7 @@ import { connectAs, intent, leaveRooms, nothingArrives, sendMove, type TestSocke
 import { playRoundOut } from "../helpers/gameDriver.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
 import { closeMatch } from "../../server/game/matchLedger.ts";
+import { friendStore } from "../../server/store/friendStore.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 import type { WireGameState } from "../../shared/protocol.ts";
 
@@ -185,6 +186,20 @@ describe("spectator mode", { skip: hasDatabase() ? false : skipMessage() }, () =
     activeGames.get(room.roomId)!.gameState.roundOver = true;
     closeMatch(activeGames.get(room.roomId)!, { endedByVote: true });
     assert.equal((await intent(watcher.socket, "room:spectate", { code: room.code })).code, "GAME_NOT_FOUND");
+  });
+
+  test("a block either way with a seated player refuses the watch, and lifting it lets them in", async () => {
+    const { room, alice, bob } = await seatedGame("spec_block");
+    const watcher = await connectAs(server, "spec_block_eve");
+    sockets.push(watcher.socket);
+    const watch = () => intent(watcher.socket, "room:spectate", { code: room.code });
+
+    for (const [blocker, blocked] of [[alice.user.id, watcher.user.id], [watcher.user.id, bob.user.id]] as const) {
+      await friendStore.block(blocker, blocked);
+      assert.equal((await watch()).code, "ROOM_NOT_FOUND");
+      await friendStore.unblock(blocker, blocked);
+    }
+    assert.deepEqual(await watch(), { ok: true });
   });
 
   test("spectating a room that does not exist is refused", async () => {

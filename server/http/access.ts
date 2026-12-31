@@ -23,7 +23,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   next();
 }
 
-/** The caller's row, on a route behind `requireAuth`. */
+/** The caller's row, on a route behind `requireAuth` or `requireOwner`. */
 export const signedInUser = (res: Response): User => res.locals.user as User;
 
 /**

@@ -260,6 +260,12 @@ const refuseVerified: RequestHandler = (_req, res, next) => {
   res.status(409).json({ ...payload("EMAIL_ALREADY_VERIFIED") });
 };
 
+/** An administrator's address is what opens /admin (`POST /admin/link`), so a session alone may not choose it. */
+const refuseAdministrator: RequestHandler = (_req, res, next) => {
+  if (signedInUser(res).isAdmin) return void res.sendStatus(403);
+  next();
+};
+
 /** Resolves the unverified address a resend would mail, for `verificationMailLimiter` to key on. */
 const findUnverifiedEmail: RequestHandler = (_req, res, next) => {
   const user = signedInUser(res);
@@ -442,7 +448,7 @@ export function mountAuth(app: Express): void {
   // Gives an account its address, or another in place of one it has not verified. Whether the address is
   // anybody else's is never said here: that surfaces as this claim is verified.
   // docs/adr/0007-account-recovery-email-verification-and-password-reset.md, Box 1.
-  onSignedIn(app, "POST /api/auth/add-email", validate(AddEmailSchema), refuseVerified, verificationMailLimiter, mailLimiter, async (req, res, userId) => {
+  onSignedIn(app, "POST /api/auth/add-email", validate(AddEmailSchema), refuseVerified, refuseAdministrator, verificationMailLimiter, mailLimiter, async (req, res, userId) => {
     const { email, locale } = req.body;
 
     let claim: Awaited<ReturnType<typeof claimEmail>>;
