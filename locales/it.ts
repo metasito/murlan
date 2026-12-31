@@ -326,7 +326,7 @@ export const it: Record<keyof typeof en, string> = {
   // ---------------------------------------------------------- offlineBanner.*
   "home.serverSilent": "Il server non risponde",
   "offlineBanner.text": "Senza Internet",
-  "offlineBanner.homeBody": "Intanto puoi giocare contro i bot.",
+  "offlineBanner.homeBody": "Intanto puoi giocare offline.",
 
   // -------------------------------------------------------- sessionReplaced.*
   // The body copy is server.SESSION_REPLACED — the server says why.
