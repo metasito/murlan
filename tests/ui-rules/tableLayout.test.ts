@@ -30,6 +30,7 @@ import { readThrownPlay } from "../../components/table/throws.ts";
 import { topBandHeight } from "../../components/tableFrame.ts";
 import { noticeBox, tableNoteKind } from "../../components/table/noticeModel.ts";
 import { faceWordsWidth } from "../../components/table/noticeWidth.ts";
+import { matchStands } from "../../components/table/matchBoardModel.ts";
 import { scorePillHitBox } from "../../components/table/scorePillModel.ts";
 import { CLOTH_SLAB, LINE_SLAB, lineHolds, LOW_SLAB } from "../../components/table/clothSlabModel.ts";
 import { IconSize } from "../../lib/tokens.ts";
@@ -608,6 +609,21 @@ test("at every table, a note at the round's result has room for its own height b
       tables++;
     }
   assert.ok(tables > 20);
+});
+
+test("at every table, a note at the end of the match stands over the board, clear of its players and of the corner keys", () => {
+  for (const { width, height } of WINDOWS)
+    for (const [name, insets] of Object.entries(INSETS)) {
+      const l = tableLayout({ width, height, insets, reactions: true });
+      const { x, y, w, h } = l.noteRoom.board;
+      const at = `${width}x${height} ${name}`;
+      const box = noticeBox("tableNoteRow", l.scale);
+      const foot = y + h / 2 + box.padY + (box.lineHeight ?? box.fontSize) / 2;
+      const row = matchStands(l.matchBoard, [{ players: 1, won: true }, { players: 1, won: false }]).stands.flat();
+      assert.ok(foot <= Math.min(...row.map((stand) => stand.frame.y)), `${at}: the note's foot ${foot} is over a player's portrait`);
+      const { menu, reactions } = l.corners;
+      assert.ok(x >= menu.x + menu.w && x + w <= reactions!.x, `${at}: the note's room meets a corner key`);
+    }
 });
 
 describe("the table's sentence has room for every state it can carry", () => {

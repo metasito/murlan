@@ -111,7 +111,7 @@ export interface TableLayout {
   chipsBottom: number;
   /** The banner band's sides, a pad inside the table's, as distances from the window's edges; its top is `chipsBottom`. */
   bannerBand: { left: number; right: number };
-  /** The room a note no seat says stands in: over the pile's foot, a row of it whole once the round is over, and in the keys' row under the match board, which takes the keys away. */
+  /** The room a note no seat says stands in: over the pile's foot, a row of it whole once the round is over, and between the corner keys over the match board, whose names reach the table's foot. */
   noteRoom: Record<TableStage, Rect>;
   /** Where a slab over the cloth stands (`ClothSlab`), centred on the pile, clear of every seat. */
   slab: Rect;
@@ -298,14 +298,15 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const slabW = Math.min(CLOTH_SLAB.w * u, 2 * fansApart);
   const slab = { x: anchors.pile.x - slabW / 2, y: pileBand.y, w: slabW, h: pileBand.h };
   const onCloth = { x: rim.x + frame.pad, w: rim.w - 2 * frame.pad };
-  const strip = { x: frame.tableLeft + frame.pad, w: tableW - 2 * frame.pad };
   const noteH = Math.ceil(tableNoteRowH(scale));
   const noteTop = Math.min(pileFoot, handZone.y - noteH);
+  const besideKey = (touch + row) / 2 + frame.pad;
   const noteRoom = {
     // Where the two are too near for a row, it laps the resting hand rather than the play.
     play: { ...onCloth, y: pileFoot, h: Math.max(noteH, handZone.y - pileFoot) },
     result: { ...onCloth, y: noteTop, h: handZone.y - noteTop },
-    board: { ...strip, y: gioca.y, h: gioca.h },
+    // Over the match board's row and its names, between the two corner keys.
+    board: { x: frame.tableLeft + besideKey, y: topRow.y, w: tableW - 2 * besideKey, h: topRow.h },
   };
   const lit = (at: Point, dx: number, dy: number, { w, h }: { w: number; h: number }): Rect => ({ x: at.x + (dx - w / 2) * u, y: at.y + (dy - h / 2) * u, w: w * u, h: h * u });
   const refusedHalf = Math.min(pileY - anchors.top.y - topReach, chosenTop - pileY) - CLEAR.apart;

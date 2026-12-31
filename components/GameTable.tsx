@@ -745,10 +745,7 @@ export function GameTable({
   // ── Screen-reader table description ─────────────────────────────────────────
   //
   // describeTableForA11y (tableA11y.ts) does the ordering; this just
-  // gathers the translated pieces it asks for. The bottom seat's size comes
-  // from `sortedHand`, which is the real hand when playing and the count-derived
-  // face-down set when spectating — `viewer.hand.length` is 0 in that case,
-  // because a watcher is sent no cards at all.
+  // gathers the translated pieces it asks for.
 
   const tableA11yStrings = React.useMemo(() => tableStrings(t, tn), [t, tn]);
 
@@ -762,7 +759,7 @@ export function GameTable({
         }
       : null;
     const opponentsA11y: TableA11yOpponent[] = players
-      .filter((_, seat) => seat !== viewerSeat)
+      .filter((_, seat) => spectating || seat !== viewerSeat)
       .map((p) => ({ name: p.name, cardCount: handCountOf(p) }));
     const exchangeA11y: TableA11yExchange | undefined = exchange.open
       ? {
@@ -781,7 +778,7 @@ export function GameTable({
       isMyTurn: turnShown,
       turnAnswered: turnShown && !turnCalls,
       currentTurnName: players[gameState.currentTurnIndex]?.name ?? "",
-      myCardCount: sortedHand.length,
+      myCardCount: spectating ? null : sortedHand.length,
       lastPlay,
       opponents: opponentsA11y,
       exchange: exchangeA11y,

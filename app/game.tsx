@@ -28,7 +28,7 @@ import { routeErrorBoundary } from "@/components/RouteErrorBoundary";
 import { useNotification } from "@/context/NotificationContext";
 import { useSystemBack } from "@/lib/useBackGuard";
 import { useInFront } from "@/lib/useInFront";
-import { holdsLiveTable } from "@/lib/tableHandles";
+import { readTableHandles } from "@/lib/tableHandles";
 import { TABLE_AGAIN } from "@/context/onlineRouting";
 import { awaySummaryNotice } from "@/context/awaySummary";
 import { useMatchTeaches } from "@/context/useMatchTeaches";
@@ -62,7 +62,7 @@ function GameScreen() {
     if (gameState || going.current) return;
     going.current = true;
     // Both tables have this address, and one loaded again starts here: the online one is asked for before home is.
-    holdsLiveTable().then((live) => (live ? router.replace(TABLE_AGAIN) : router.dismissTo("/")), () => router.dismissTo("/"));
+    readTableHandles().then(({ roomId, watchedCode }) => (roomId || watchedCode ? router.replace(TABLE_AGAIN) : router.dismissTo("/")), () => router.dismissTo("/"));
   }, [gameState]);
 
   const { showNotification } = useNotification();
