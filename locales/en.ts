@@ -1164,8 +1164,7 @@ export const en = {
   "profile.addEmailFailed": "The email could not be added. Try again.",
 
   "profile.verifyEmailTitle": "Verify your email",
-  "profile.verifyEmailNote": "Verify your email to recover your password.",
-  "profile.addEmailNote": "Add an email to recover your password.",
+  "profile.emailNote": "Needed to recover your password.",
   "profile.verifyEmailBody": "We sent a code to {{email}}. Enter it to verify your address.",
   "profile.verifyEmailEnterCode": "Enter code",
   "profile.verifyEmailResend": "Resend",

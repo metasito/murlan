@@ -384,7 +384,7 @@ function Profile() {
             </View>
           ) : (
             <Animated.View entering={entering} style={[styles.board, lying && { width: w }]}>
-              {unproved && <AccountKey word={t(unproved)} note={t(unproved === "profile.verifyEmailTitle" ? "profile.verifyEmailNote" : "profile.addEmailNote")} onPress={prove} />}
+              {unproved && <AccountKey word={t(unproved)} note={t("profile.emailNote")} onPress={prove} />}
               {standing}
             </Animated.View>
           )}

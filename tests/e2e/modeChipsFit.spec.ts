@@ -409,6 +409,8 @@ test("the keyboard reaches every online friend in the room, each row whole, at e
   const found: string[] = [];
   for (const { width, height } of [SMALL_WINDOW, { width: 667, height: 375 }, { width: 844, height: 390 }, { width: 1180, height: 820 }]) {
     await page.setViewportSize({ width, height });
+    // The smallest window has room for their names and keys alone; the keys are new ones where the figures come.
+    await expect(page.getByTestId("friend-figure")).toHaveCount(height === SMALL_WINDOW.height ? 0 : friends.length);
     await row(friends[0]!.username).focus();
     for (const { username } of friends) {
       const where = `${width}x${height}: ${username}`;

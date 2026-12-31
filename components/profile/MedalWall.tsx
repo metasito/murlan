@@ -54,7 +54,7 @@ export function MedalWall({ page, achievements }: { page: Page; achievements: Ac
   const told = large.w >= WORDS_W * text && large.h >= MEDAL.least + wordsH;
   const small = cellOf(ROWS_OF_SMALL, head + CHOSEN_H[way] * text + Spacing.sm);
   const size = told ? Math.min(MEDAL.most, large.w * MEDAL.ofCell, large.h - wordsH) : Math.max(MEDAL.least, Math.min(MEDAL.small, small.w, small.h));
-  const dated = told && large.h >= size + wordsH + LINE_H * text;
+  const dateLines = told ? Math.min(2, Math.floor((large.h - size - wordsH) / (LINE_H * text))) : 0;
   const all: Said[] = achievements.map(({ id, unlocked, unlockedAt, nameKey, descKey }) => ({
     id,
     won: unlocked,
@@ -88,7 +88,7 @@ export function MedalWall({ page, achievements }: { page: Page; achievements: Ac
               <View style={styles.words} {...a11yHidden()}>
                 <Text numberOfLines={1} style={[styles.name, { fontSize: nameSize }]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{medal.name}</Text>
                 <Text numberOfLines={2} style={styles.how} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{medal.how}</Text>
-                {dated && medal.won && <Text numberOfLines={1} style={styles.how} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{medal.when}</Text>}
+                {dateLines > 0 && medal.won && <Text numberOfLines={dateLines} style={styles.how} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{medal.when}</Text>}
               </View>
             </View>
           ) : (

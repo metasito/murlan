@@ -95,7 +95,7 @@ function HomeLink({ text, label = text, testID, glyph, face, badge, offReason, s
       disabled={off}
       accessibilityLabel={off ? `${label}. ${offReason}` : label}
       {...a11yState({ role: "button", disabled: off })}
-      style={[styles.link, off && styles.off]}
+      style={[styles.link, strong && styles.gives, off && styles.off]}
     >
       <Animated.View style={[styles.linkInner, { gap: Math.max(GLYPH_GAP * k, counted ? BADGE_OUT.right + BADGE_OUT.clear : 0) }, sunk]}>
       <View {...a11yHidden()}>
@@ -206,7 +206,7 @@ export function HomeLinks({
   const gap = { gap: GAP * k };
   return (
     <View style={[styles.row, boxStyle(links)]}>
-      <View style={[styles.group, gap]}>
+      <View style={[styles.group, styles.gives, gap]}>
         {profile}
         {signIn}
         {friends}
@@ -221,14 +221,16 @@ export function HomeLinks({
 }
 
 const styles = StyleSheet.create({
-  row: { position: "absolute", flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  row: { position: "absolute", flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: Spacing.md },
   wrapped: { position: "absolute", flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
   group: { flexDirection: "row", alignItems: "center" },
   link: { justifyContent: "center", minHeight: TOUCH_TARGET_MIN, minWidth: TOUCH_TARGET_MIN },
   linkInner: { flexDirection: "row", alignItems: "center" },
   off: { opacity: Opacity.disabled },
   text: { fontFamily: Font.textStrong, color: Menu.words },
-  strong: { fontFamily: Font.small },
+  /** Only the player's own name is cut where the row has no room: a word of the app never is, nor does one run into the next. */
+  gives: { flexShrink: 1 },
+  strong: { fontFamily: Font.small, flexShrink: 1 },
   badge: {
     position: "absolute",
     top: -BADGE_OUT.up,

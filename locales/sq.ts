@@ -1165,8 +1165,7 @@ export const sq: Record<keyof typeof en, string> = {
   "profile.addEmailFailed": "Email-i nuk u shtua dot. Provo sërish.",
 
   "profile.verifyEmailTitle": "Verifiko email-in tënd",
-  "profile.verifyEmailNote": "Verifiko email-in për të rikuperuar fjalëkalimin.",
-  "profile.addEmailNote": "Shto një email për të rikuperuar fjalëkalimin.",
+  "profile.emailNote": "Duhet për të rikuperuar fjalëkalimin.",
   "profile.verifyEmailBody": "Të dërguam një kod te {{email}}. Shkruaje për të verifikuar adresën tënde.",
   "profile.verifyEmailEnterCode": "Shkruaj kodin",
   "profile.verifyEmailResend": "Dërgoje sërish",
