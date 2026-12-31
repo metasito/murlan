@@ -3,6 +3,7 @@
 // Safe to run again. Settings from the environment or ~/.murlan-deploy.env:
 // COOLIFY_URL, COOLIFY_TOKEN, ALERT_EMAIL. The two secrets are files on the server
 // (docs/operations/OPERATIONS.md § Monitoring), never values here.
+import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -11,7 +12,9 @@ import path from "node:path";
 const root = path.resolve(import.meta.dirname, "../..");
 const settingsFile = path.join(homedir(), ".murlan-deploy.env");
 if (existsSync(settingsFile)) process.loadEnvFile(settingsFile);
-const { COOLIFY_URL, COOLIFY_TOKEN, ALERT_EMAIL } = process.env;
+const COOLIFY_URL = process.env.COOLIFY_URL;
+const COOLIFY_TOKEN = process.env.COOLIFY_TOKEN;
+const ALERT_EMAIL = process.env.ALERT_EMAIL;
 if (!COOLIFY_URL || !COOLIFY_TOKEN || !ALERT_EMAIL) throw new Error("set COOLIFY_URL, COOLIFY_TOKEN and ALERT_EMAIL");
 
 const GAME = "game.murlanroyale.com";
