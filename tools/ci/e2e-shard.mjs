@@ -132,7 +132,7 @@ if (isInvokedDirectly(process.argv[1], import.meta.url)) {
   // `-z`, as the verdict lists the change (tools/ci/test-verdict.mjs), so both pick the same specs.
   const files = base ? pullRequestSpecs(all, execFileSync("git", ["diff", "--name-only", "-z", base, "HEAD"], { encoding: "utf8" }).split("\0").filter(Boolean)) : all;
   const shards = matrixOf(files, timings);
-  const out = `shards=${JSON.stringify(shards)}\nshard-count=${shards.length}\ntimings=${JSON.stringify(timings)}\n`;
+  const out = `shards=${JSON.stringify(shards)}\nshard-count=${shards.length}\nall-specs=${files.length === all.length}\ntimings=${JSON.stringify(timings)}\n`;
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, out);
   process.stdout.write(`${files.length} of ${all.length} specs\n${out}`);
 }
