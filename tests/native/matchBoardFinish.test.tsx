@@ -106,4 +106,12 @@ describe('the match board, once the viewer has voted for the rematch', () => {
     expect(labelInk()).toBe(Enamel.gold.ink);
     expect(screen.getByTestId('btn-rivincita', HIDDEN).props.accessibilityHint).toBeUndefined();
   });
+
+  it('tells a player who has not voted how many have', async () => {
+    await render(<MatchBoardButtons actions={again({ ...voted, voted: false })} unit={1} live />);
+    const ready = t('roundOverOverlay.nextRoundWaiting', { count: 1, total: 2 });
+    expect(screen.getByText(t('result.newMatch'), HIDDEN)).toBeTruthy();
+    expect(screen.getByText(ready, HIDDEN)).toBeTruthy();
+    expect(screen.getByTestId('btn-rivincita', HIDDEN).props.accessibilityLabel).toContain(ready);
+  });
 });

@@ -48,6 +48,7 @@ import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
 import { useBlockedIds } from "@/lib/queries";
 import { useCatchUp } from "@/lib/useOwnLink";
+import { useMatchTeaches } from "@/context/useMatchTeaches";
 import { useLiveMatchAwake } from "@/lib/device/keepAwake";
 
 /**
@@ -123,10 +124,12 @@ function OnlineGameScreen() {
   // Every hook must run unconditionally, before the `if (!gameState)` guard below.
 
   // Everybody left, or everyone agreed to stop, before anybody had a point: there is no result to show.
-  const uncounted = matchState.over && Object.values(cumulativeScores).every((points) => points === 0);
+  const pointless = Object.values(cumulativeScores).every((points) => points === 0);
+  const uncounted = matchState.over && pointless;
   // The table is closed once somebody has walked out, whatever is missing to the target.
   const matchOver = matchState.over || (playerLeft !== null && placementPointsCurrent);
   const matchIsOver = matchOver || uncounted;
+  useMatchTeaches(matchOver && !isSpectator);
   const leaveRoom = useCallback(
     (to?: "menu") =>
       fromTable(() => {
@@ -142,14 +145,14 @@ function OnlineGameScreen() {
         ? leaveRoom()
         : setConfirming({
             title: t("onlineGame.quitConfirmTitle"),
-            body: t("onlineGame.quitConfirmBody"),
+            body: t(pointless ? "onlineGame.quitConfirmNoPoints" : "onlineGame.quitConfirmBody"),
             cancelLabel: t("common.cancel"),
             confirmLabel: t("onlineGame.quitConfirmConfirm"),
             destructive: true,
             onConfirm: leaveRoom,
             onDismiss: returnFocusToMenu,
           }),
-    [matchIsOver, isSpectator, t, leaveRoom]
+    [matchIsOver, isSpectator, pointless, t, leaveRoom]
   );
 
   // Off only once the table is gone: leaveRoom clears `gameState` before the router leaves,
