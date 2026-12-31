@@ -170,7 +170,7 @@ jobs:
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -183,83 +183,11 @@ jobs:
             exit 1
           fi
 
-      # The pinned image, not the official gitleaks-action: that action scans
-      # only the commits a push adds, and main's push and schedule read main's
-      # whole history. A pull request answers for its own commits, never for
-      # another branch's. Runs through the shared script (see there) rather than
-      # a docker command written out here, so the self-test below exercises the
-      # identical invocation.
-      - name: gitleaks
-        shell: bash
-        env:
-          SCAN_RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || 'HEAD' }}
-        run: bash .github/scripts/gitleaks-scan.sh "$PWD" gitleaks-output.txt "$SCAN_RANGE"
-
-      # gitleaks logs "N commits scanned" to stderr, not stdout — the step
-      # above must fold both into gitleaks-output.txt or this reads an empty
-      # file on every run.
-      - name: The scan actually inspected commit history
-        env:
-          SCAN_RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || 'HEAD' }}
-        run: |
-          # gitleaks counts no merge and no empty commit, so a range of only those has nothing to scan.
-          if [ -z "$(git log --no-merges --format= --name-only "$SCAN_RANGE" | head -1)" ]; then
-            echo "No commit in $SCAN_RANGE changes a file."
-            exit 0
-          fi
-          scanned=$(grep -oE '[0-9]+ commits scanned' gitleaks-output.txt | grep -oE '^[0-9]+' || true)
-          if [ -z "$scanned" ] || [ "$scanned" -eq 0 ]; then
-            echo "::error::gitleaks reported scanning ${scanned:-no} commits — the scan inspected nothing."
-            exit 1
-          fi
-
-      # A scanner nobody has seen fail is a scanner nobody knows is running.
-      # The planted credential is assembled at runtime so no committed line
-      # ever matches the rule it exists to prove fires — including in the
-      # history of this very step. It carries no key/api/token/secret keyword,
-      # so generic-api-key cannot substitute for the rule under test; its
-      # charset is restricted to aws-access-token's own `[A-Z2-7]` (no
-      # 0/1/8/9), which the regex requires character-for-character, and drawn
-      # without repeats so its Shannon entropy always clears the rule's
-      # threshold — an unfiltered A-Z0-9 draw fails both, unpredictably.
-      - name: Self-test — a planted credential still fires the gate
-        shell: bash
-        run: |
-          scratch=$(mktemp -d)
-          git -C "$scratch" init -q
-          git -C "$scratch" config user.email "ci@murlan.invalid"
-          git -C "$scratch" config user.name "CI"
-          cp .gitleaks.toml "$scratch/.gitleaks.toml"
-          suffix=$(head -c 8192 /dev/urandom | LC_ALL=C tr -dc 'A-Z2-7' | fold -w1 | awk '!seen[$0]++' | head -16 | tr -d '\n')
-          printf 'AKIA%s\n' "$suffix" > "$scratch/planted.txt"
-          git -C "$scratch" add -A
-          git -C "$scratch" commit -q -m "planted"
-
-          # bash runs this script with -e, and the leak-found exit below is
-          # the expected outcome, not a script error — `|| status=$?` reads
-          # it without that exit code aborting the step before it is checked.
-          bash .github/scripts/gitleaks-scan.sh "$scratch" gitleaks-selftest.txt HEAD || status=$?
-          status=${status:-0}
-          rm -rf "$scratch"
-
-          if [ "$status" -ne 1 ]; then
-            echo "::error::planting a credential should make gitleaks exit 1 (leak found); got $status."
-            exit 1
-          fi
-          if ! grep -q "leaks found: 1" gitleaks-selftest.txt; then
-            echo "::error::gitleaks exited 1 but did not report the planted finding."
-            exit 1
-          fi
-          if ! grep -qE 'RuleID:[[:space:]]+aws-access-token' gitleaks-selftest.txt; then
-            echo "::error::the planted credential fired a different rule than aws-access-token — the self-test no longer proves what it claims."
-            exit 1
-          fi
-
       # The browser shards' web bundle, exported once for all of them. Here because this is the one
-      # job that waits on nothing: it starts ~35 s before a shard and has the bundle up about when the
-      # shards are ready for it, where a job behind `scope` has it a whole export later. A shard that
-      # finds none builds its own, so nothing here can turn the scan red but an upload that failed twice:
-      # each step has a limit of its own, together under the job's, which no `continue-on-error` covers.
+      # job that waits on nothing, and ahead of the scan, which reads the whole history on main: the
+      # shards are waiting on this and nothing waits on the scan. A shard that finds no bundle builds
+      # its own, so nothing here can turn the job red but an upload that failed twice, and the scan
+      # steps run even then. Each step here has a limit of its own, which no `continue-on-error` covers.
       - name: Does this change run the browser tests?
         id: shards
         continue-on-error: true
@@ -302,6 +230,81 @@ jobs:
         with:
           path: /tmp/metro-cache
           key: ${{ steps.metro.outputs.cache-primary-key }}
+
+      # The pinned image, not the official gitleaks-action: that action scans
+      # only the commits a push adds, and main's push and schedule read main's
+      # whole history. A pull request answers for its own commits, never for
+      # another branch's. Runs through the shared script (see there) rather than
+      # a docker command written out here, so the self-test below exercises the
+      # identical invocation.
+      - name: gitleaks
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          SCAN_RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || 'HEAD' }}
+        run: bash .github/scripts/gitleaks-scan.sh "$PWD" gitleaks-output.txt "$SCAN_RANGE"
+
+      # gitleaks logs "N commits scanned" to stderr, not stdout — the step
+      # above must fold both into gitleaks-output.txt or this reads an empty
+      # file on every run.
+      - name: The scan actually inspected commit history
+        if: ${{ !cancelled() }}
+        env:
+          SCAN_RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || 'HEAD' }}
+        run: |
+          # gitleaks counts no merge and no empty commit, so a range of only those has nothing to scan.
+          if [ -z "$(git log --no-merges --format= --name-only "$SCAN_RANGE" | head -1)" ]; then
+            echo "No commit in $SCAN_RANGE changes a file."
+            exit 0
+          fi
+          scanned=$(grep -oE '[0-9]+ commits scanned' gitleaks-output.txt | grep -oE '^[0-9]+' || true)
+          if [ -z "$scanned" ] || [ "$scanned" -eq 0 ]; then
+            echo "::error::gitleaks reported scanning ${scanned:-no} commits — the scan inspected nothing."
+            exit 1
+          fi
+
+      # A scanner nobody has seen fail is a scanner nobody knows is running.
+      # The planted credential is assembled at runtime so no committed line
+      # ever matches the rule it exists to prove fires — including in the
+      # history of this very step. It carries no key/api/token/secret keyword,
+      # so generic-api-key cannot substitute for the rule under test; its
+      # charset is restricted to aws-access-token's own `[A-Z2-7]` (no
+      # 0/1/8/9), which the regex requires character-for-character, and drawn
+      # without repeats so its Shannon entropy always clears the rule's
+      # threshold — an unfiltered A-Z0-9 draw fails both, unpredictably.
+      - name: Self-test — a planted credential still fires the gate
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          scratch=$(mktemp -d)
+          git -C "$scratch" init -q
+          git -C "$scratch" config user.email "ci@murlan.invalid"
+          git -C "$scratch" config user.name "CI"
+          cp .gitleaks.toml "$scratch/.gitleaks.toml"
+          suffix=$(head -c 8192 /dev/urandom | LC_ALL=C tr -dc 'A-Z2-7' | fold -w1 | awk '!seen[$0]++' | head -16 | tr -d '\n')
+          printf 'AKIA%s\n' "$suffix" > "$scratch/planted.txt"
+          git -C "$scratch" add -A
+          git -C "$scratch" commit -q -m "planted"
+
+          # bash runs this script with -e, and the leak-found exit below is
+          # the expected outcome, not a script error — `|| status=$?` reads
+          # it without that exit code aborting the step before it is checked.
+          bash .github/scripts/gitleaks-scan.sh "$scratch" gitleaks-selftest.txt HEAD || status=$?
+          status=${status:-0}
+          rm -rf "$scratch"
+
+          if [ "$status" -ne 1 ]; then
+            echo "::error::planting a credential should make gitleaks exit 1 (leak found); got $status."
+            exit 1
+          fi
+          if ! grep -q "leaks found: 1" gitleaks-selftest.txt; then
+            echo "::error::gitleaks exited 1 but did not report the planted finding."
+            exit 1
+          fi
+          if ! grep -qE 'RuleID:[[:space:]]+aws-access-token' gitleaks-selftest.txt; then
+            echo "::error::the planted credential fired a different rule than aws-access-token — the self-test no longer proves what it claims."
+            exit 1
+          fi
 
   # The three checks that need the Postgres service, and only those: jest and
   # eslint are their own jobs so this one's ~150s of tests stops standing in
