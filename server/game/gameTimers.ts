@@ -118,7 +118,7 @@ function timeoutFromEnv(name: string, defaultMs: number, ceilingMs = Infinity): 
 
 export const afkTimeoutMs = () => timeoutFromEnv("MURLAN_AFK_TIMEOUT_MS", TURN_TIMEOUT_MS, CLOCK_CEILING_MS);
 export const disconnectGraceMs = () => timeoutFromEnv("MURLAN_DISCONNECT_GRACE_MS", DISCONNECT_GRACE_MS);
-/** docs/product/GAME-DECISIONS.md, "The wait after leaving". */
+/** How long a player who left a match by choice waits for quick match (docs/product/GAME-DECISIONS.md). */
 export const leaveWaitMs = () => timeoutFromEnv("MURLAN_LEAVE_WAIT_MS", 2 * 60_000);
 /**
  * Shorter than the in-game grace on purpose. A player who drops mid-round is
