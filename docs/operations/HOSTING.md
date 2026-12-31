@@ -223,12 +223,15 @@ Schema and wire changes are expand, then migrate, then contract, in separate rel
 
 ## Watching it
 
-`.github/workflows/uptime.yml` asks `/health/ready` (`db` and `redis` in the body) and the website
-on a 15-minute schedule, but GitHub starts it only every few hours in practice: its failed-run email is
-a second look, not the alarm. The alarm is the external monitor on `/health/ready`, matching
-`"db":"connected","redis":"connected"` (`OPERATIONS.md` § First-time setup). Coolify
-notifications for disk, failed backups and failed deploys. The app's `/admin` for errors. The game's
-metrics: the `monitoring` service (`OPERATIONS.md` § Monitoring).
+Each watcher covers what the others cannot see:
+
+| Watcher | Runs | Tells you |
+| --- | --- | --- |
+| External uptime monitor (`OPERATIONS.md` § First-time setup, step 14) | Outside the server | The server, its network or the tunnel is down: everything below but GitHub is then silent |
+| `monitoring` service (`OPERATIONS.md` § Monitoring) | On the server | The game is slow or unhealthy, and why |
+| Coolify notifications | On the server | A deploy or a Coolify backup failed, or the disk is filling |
+| `.github/workflows/uptime.yml` | GitHub | The same as the external monitor, hours late: GitHub rarely starts it on schedule. A second look, not the alarm |
+| The app's `/admin` | The game | Server errors, app crashes and player reports, when you open it |
 
 ## Build order
 
