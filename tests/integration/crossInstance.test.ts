@@ -31,7 +31,7 @@ import { startProxy, targetOf, viaProxy, type Proxy } from "../helpers/tcpProxy.
 import { boot, stopInstance, type Instance } from "../helpers/instance.ts";
 import { openAdmin } from "../helpers/admin.ts";
 import { playRoundOut } from "../helpers/gameDriver.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { userStore } from "../../server/store/userStore.ts";
 import { replaceAuthCode } from "../../server/http/authTokens.ts";
 import { closeDatabase, db, openDatabase } from "../../server/store/db.ts";

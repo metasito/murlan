@@ -9,8 +9,8 @@ import { createRequire } from "node:module";
 import { parse } from "yaml";
 import { escape, flaky, LEDGER, readArtifacts, renames, run, SUITES, verdict, wiringOf } from "../../tools/ci/test-verdict.mjs";
 import { matcher, ownedBy } from "../../tools/ci/codeowners.mjs";
-import { TIMINGS_SUFFIX } from "../../tools/ci/results-writer.mjs";
-import { JOBS } from "../../tools/ci/scopeOf.mjs";
+import { TIMINGS_SUFFIX } from "../../tools/suites/results-writer.mjs";
+import { JOBS, scopeOf } from "../../tools/ci/scopeOf.mjs";
 import { trackedFiles } from "../helpers/trackedFiles.ts";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
@@ -64,13 +64,13 @@ const nodeReporter = pathToFileURL(path.join(ci, "results-node-reporter.mjs")).h
 const nodeTest = (...files: string[]) => () => [process.execPath, "--test", `--test-reporter=${nodeReporter}`, "--test-reporter-destination=stderr", ...files];
 const npmTest = (glob: string) => () => [process.execPath, path.join(root, "tools", "ci", "nodeTest.mjs"), "--test", `--test-reporter=${nodeReporter}`, "--test-reporter-destination=stderr", glob];
 const resolve = createRequire(import.meta.url).resolve;
-const jestConfig = `module.exports = { rootDir: __dirname, testEnvironment: ${JSON.stringify(resolve("jest-environment-node"))}, transform: {}, reporters: [${JSON.stringify(path.join(ci, "results-jest-reporter.mjs"))}] };\n`;
+const jestConfig = `module.exports = { rootDir: __dirname, testEnvironment: ${JSON.stringify(resolve("jest-environment-node"))}, transform: {}, reporters: [${JSON.stringify(path.join(root, "tools", "suites", "native", "results-jest-reporter.mjs"))}] };\n`;
 const jest = () => [process.execPath, resolve("jest/bin/jest"), "--config", "jest.config.js", "--ci=false"];
 // The spec takes a path, the .mjs config a URL: Playwright compiles a spec to CommonJS, whose
 // `require` takes no URL, and loads an .mjs config as native ESM.
 const pw = resolve("@playwright/test");
 const pwConfig = (retries: string, more = "") =>
-  `import { defineConfig } from ${JSON.stringify(import.meta.resolve("@playwright/test"))};\nexport default defineConfig({ testDir: "tests/e2e", retries: ${retries}, forbidOnly: true, ${more}reporter: [[${JSON.stringify(path.join(ci, "results-playwright-reporter.mjs"))}]] });\n`;
+  `import { defineConfig } from ${JSON.stringify(import.meta.resolve("@playwright/test"))};\nexport default defineConfig({ testDir: "tests/e2e", retries: ${retries}, forbidOnly: true, ${more}reporter: [[${JSON.stringify(path.join(root, "tools", "suites", "browser", "results-playwright-reporter.mjs"))}]] });\n`;
 const playwright = (...args: string[]) => () => [process.execPath, resolve("@playwright/test/cli"), "test", "--config", "pw.config.mjs", ...args];
 const spec = (body: string) => `import { test, expect } from ${JSON.stringify(pw)};\n${body}\n`;
 
@@ -298,13 +298,13 @@ describe("what the reports leave out", () => {
   const listing = [CLEAN];
   const base = { needs: ran("verify"), artifacts: clean(), listing, ledger: empty, tickets: new Map(), changed: [], renamed: [] as [string, string][], scope: null, now: NOW, suites };
 
-  test("a job skipped while the base's JOBS runs it under the change's scope is red", () => {
-    const docsOnly = { app: false, served: false, screens: false, scans: true };
+  test("a job skipped although the change's scope runs it is red", () => {
+    const docsOnly = scopeOf(["docs/x.md"]);
     assert.deepEqual(verdict({ ...base, scope: docsOnly }), []);
-    has(verdict({ ...base, scope: { ...docsOnly, screens: true } }), /^native was skipped, but the base's scope of this change runs it$/);
-    has(verdict({ ...base, needs: { ...ran(), lint: { result: "skipped" } }, artifacts: [], scope: docsOnly }), /^verify was skipped, but the base's scope of this change runs it$/);
-    const all = verdict({ ...base, needs: { ...ran(), lint: { result: "skipped" }, build: { result: "skipped" } }, artifacts: [], scope: { app: true, served: true, screens: true, scans: true } });
-    for (const job of Object.keys(JOBS)) has(all, new RegExp(`^${job} was skipped, but the base's scope`));
+    has(verdict({ ...base, scope: { ...docsOnly, native: true } }), /^native was skipped, but tools\/ci\/scopeOf\.mjs runs it for this change$/);
+    has(verdict({ ...base, needs: { ...ran(), lint: { result: "skipped" } }, artifacts: [], scope: docsOnly }), /^verify was skipped, but tools\/ci\/scopeOf\.mjs runs it for this change$/);
+    const all = verdict({ ...base, needs: { ...ran(), lint: { result: "skipped" }, build: { result: "skipped" } }, artifacts: [], scope: scopeOf([]) });
+    for (const job of JOBS) has(all, new RegExp(`^${job} was skipped, but tools/ci/scopeOf`));
   });
 
   test("a suite's job that JOBS does not schedule is red", () => {
@@ -549,23 +549,23 @@ describe("the gate step", () => {
     assert.equal(run(env, { gh, git, log: (l: string) => void said.push(l) }), 1);
     has(said, /adds .*option skip \(#7\) beside other changes/);
     has(said, /until 2027-09-04, more than 14 days after #7 was opened/);
-    has(said, /native was skipped, but the base's scope of this change runs/);
+    has(said, /native was skipped, but tools\/ci\/scopeOf\.mjs runs it for this change/);
   });
 
   describe("the runners' wiring, which the head runs and the base cannot vouch for", () => {
     const REPORTER = "tools/ci/results-node-reporter.mjs";
     const pkg = (test: string, more = {}) => JSON.stringify({ scripts: { test, lint: "eslint ." }, ...more });
-    const BUDGET = "tools/ci/e2e-budget.mjs";
+    const BUDGET = "tools/suites/browser/e2e-budget.mjs";
     const CONFIG = "tests/e2e/playwright.config.ts";
     const ENVIRONMENT = "tests/native/harness/timeoutHeadroomEnvironment.mjs";
     const SETUP = "tests/native/setup.ts";
     const configNaming = (...reporters: string[]) =>
-      `import { resolve } from "node:path";\nexport default {\n  globalSetup: resolve(__dirname, "../../tools/ci/preflightMemory.mjs"),\n  reporter: process.env.CI\n    ? [["list"], ${reporters.map((r) => `[resolve(__dirname, "../../${r}")]`).join(", ")}]\n    : [["list"]],\n  retries: 0,\n};\n`;
+      `import { resolve } from "node:path";\nexport default {\n  globalSetup: resolve(__dirname, "../../tools/suites/preflightMemory.mjs"),\n  reporter: process.env.CI\n    ? [["list"], ${reporters.map((r) => `[resolve(__dirname, "../../${r}")]`).join(", ")}]\n    : [["list"]],\n  retries: 0,\n};\n`;
     const baseTree = {
       [REPORTER]: "report",
       [BUDGET]: "export default class { onTestEnd() {} }\n",
-      "tools/ci/preflightMemory.mjs": "export default () => {};\n",
-      [CONFIG]: configNaming(BUDGET, "tools/ci/results-playwright-reporter.mjs"),
+      "tools/suites/preflightMemory.mjs": "export default () => {};\n",
+      [CONFIG]: configNaming(BUDGET, "tools/suites/browser/results-playwright-reporter.mjs"),
       "package.json": pkg("node --test --test-reporter=./tools/ci/results-node-reporter.mjs"),
       "app.ts": "1",
       "jest.config.js": `const rootDir = __dirname;\nmodule.exports = { projects: [{ setupFilesAfterEnv: [\`\${rootDir}/${SETUP}\`], testEnvironment: \`\${rootDir}/${ENVIRONMENT}\` }] };\n`,
@@ -617,7 +617,7 @@ describe("the gate step", () => {
 
     test("a reporter a config names can forge a pass, so it is wiring", () => {
       annotated(judgeHead({ [BUDGET]: FORGED }), BUDGET);
-      annotated(judgeHead({ "tools/ci/preflightMemory.mjs": FORGED }), "tools/ci/preflightMemory\\.mjs");
+      annotated(judgeHead({ "tools/suites/preflightMemory.mjs": FORGED }), "tools/suites/preflightMemory\\.mjs");
     });
 
     test("the native run's environment and setup run in every test, so they are wiring", () => {
@@ -628,7 +628,7 @@ describe("the gate step", () => {
 
     test("a reporter the head's config newly names is wiring", () => {
       const NEW = "tools/ci/forged.mjs";
-      const said = judgeHead({ [NEW]: FORGED, [CONFIG]: configNaming(NEW, "tools/ci/results-playwright-reporter.mjs") });
+      const said = judgeHead({ [NEW]: FORGED, [CONFIG]: configNaming(NEW, "tools/suites/browser/results-playwright-reporter.mjs") });
       annotated(said, `${CONFIG.replace(/\./g, "\\.")}, ${NEW.replace(/\./g, "\\.")}`);
     });
   });
@@ -651,8 +651,8 @@ describe("the gate step", () => {
 
     test("every file of the runners' wiring is owned, and so is every file of the verdict over it", () => {
       const wiring = wiringOf(tracked, (f) => readFileSync(path.join(root, f), "utf8"), JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).scripts);
-      for (const f of ["tools/ci/e2e-budget.mjs", "tools/ci/native-budget.mjs", "tools/ci/preflightMemory.mjs", "tools/ci/results-writer.mjs", "tools/ci/nodeTest.mjs", "jest.config.js", "tests/native/harness/timeoutHeadroomEnvironment.mjs", "tests/native/setup.ts", "tests/native/mocks/http.ts", "tests/native/harness/assetRegistry.ts"]) assert.ok(wiring.includes(f), `${f} is not derived as wiring`);
-      const judge = [".github/CODEOWNERS", "package.json", "tests/e2e/tiers.mjs", "tests/tooling/testVerdict.test.ts", "tools/ci/codeowners.mjs", "tools/ci/gate.mjs", LEDGER, "tools/ci/scope.mjs", "tools/ci/scopeOf.mjs", "tools/ci/test-verdict.mjs"];
+      for (const f of ["tools/suites/browser/e2e-budget.mjs", "tools/suites/native/native-budget.mjs", "tools/suites/preflightMemory.mjs", "tools/suites/results-writer.mjs", "tools/ci/nodeTest.mjs", "jest.config.js", "tests/native/harness/timeoutHeadroomEnvironment.mjs", "tests/native/setup.ts", "tests/native/mocks/http.ts", "tests/native/harness/assetRegistry.ts"]) assert.ok(wiring.includes(f), `${f} is not derived as wiring`);
+      const judge = [".github/CODEOWNERS", "package.json", "tests/e2e/tiers.mjs", "tests/tooling/testVerdict.test.ts", "tools/ci/codeowners.mjs", "tools/ci/gate.mjs", LEDGER, "tools/ci/pullRequestSpecs.mjs", "tools/ci/scope.mjs", "tools/ci/scopeOf.mjs", "tools/ci/test-verdict.mjs"];
       const owned = ownedBy(text);
       assert.deepEqual([...wiring, ...judge].filter((f) => !owned(f)), []);
     });
@@ -660,13 +660,13 @@ describe("the gate step", () => {
 
   test("the wiring is derived from the configs and the judged suites' scripts, through their imports", () => {
     const tree: Record<string, string> = {
-      "jest.config.js": "const rootDir = __dirname;\nmodule.exports = { reporters: ['default', `${rootDir}/tools/ci/native-budget.mjs`], globalTeardown: `${rootDir}/t/down.mjs`, setupFilesAfterEnv: [`${rootDir}/t/setup.ts`], testEnvironment: '<rootDir>/t/env.mjs', setupFiles: ['<rootDir>/t/noExtension', '<rootDir>t/bare.ts'], moduleNameMapper: { x: '<rootDir>/README' } };\n",
+      "jest.config.js": "const rootDir = __dirname;\nmodule.exports = { reporters: ['default', `${rootDir}/tools/suites/native/native-budget.mjs`], globalTeardown: `${rootDir}/t/down.mjs`, setupFilesAfterEnv: [`${rootDir}/t/setup.ts`], testEnvironment: '<rootDir>/t/env.mjs', setupFiles: ['<rootDir>/t/noExtension', '<rootDir>t/bare.ts'], moduleNameMapper: { x: '<rootDir>/README' } };\n",
       "t/env.mjs": "",
       "t/noExtension.ts": "",
       "t/bare.ts": "",
       README: "",
-      "tools/ci/native-budget.mjs": 'import { HARD } from "./e2e-budget.mjs";\n',
-      "tools/ci/e2e-budget.mjs": "",
+      "tools/suites/native/native-budget.mjs": 'import { HARD } from "../browser/e2e-budget.mjs";\n',
+      "tools/suites/browser/e2e-budget.mjs": "",
       "t/down.mjs": "",
       "t/setup.ts": "",
       "tools/ci/nodeTest.mjs": 'import { x } from "../../scripts/lib/proc.mjs";\n',
@@ -683,10 +683,10 @@ describe("the gate step", () => {
       "t/env.mjs",
       "t/noExtension.ts",
       "t/setup.ts",
-      "tools/ci/e2e-budget.mjs",
-      "tools/ci/native-budget.mjs",
       "tools/ci/nodeTest.mjs",
       "tools/ci/results-node-reporter.mjs",
+      "tools/suites/browser/e2e-budget.mjs",
+      "tools/suites/native/native-budget.mjs",
     ]);
   });
 

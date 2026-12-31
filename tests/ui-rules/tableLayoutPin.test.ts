@@ -9,7 +9,7 @@ import path from "node:path";
 import { cardScale } from "../../components/cardFaceModel.ts";
 import { bannerTop, type EdgeInsets } from "../../components/tableFrame.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
-import { TABLETS } from "../helpers/tableScenes.ts";
+import { TABLETS } from "../e2e/helpers/tableScenes.ts";
 
 const [, IPAD_PRO] = TABLETS;
 const VIEWPORTS = [

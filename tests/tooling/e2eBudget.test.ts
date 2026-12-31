@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import BudgetReporter, { committedTimings, HARD_FACTOR, overBudget, RATIO, SLACK_S } from "../../tools/ci/e2e-budget.mjs";
+import BudgetReporter, { committedTimings, overBudget, RATIO, SLACK_S } from "../../tools/suites/browser/e2e-budget.mjs";
+import { HARD_FACTOR } from "../../tools/suites/hardFactor.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 const testDir = path.join(repoRoot, "tests", "e2e");
@@ -91,7 +92,7 @@ test("the reporter leaves a spec within budget, a skipping spec and an already r
 
 test("CI runs the budget", () => {
   const config = readFileSync(path.join(testDir, "playwright.config.ts"), "utf8");
-  assert.match(config, /process\.env\.CI\s*\?\s*\[[^\n]*tools\/ci\/e2e-budget\.mjs/);
+  assert.match(config, /process\.env\.CI\s*\?\s*\[[^\n]*tools\/suites\/browser\/e2e-budget\.mjs/);
 });
 
 test("a blocking spec is retried once in CI and never here, and its failure keeps its trace", () => {

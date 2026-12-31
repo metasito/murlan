@@ -13,7 +13,7 @@ import { dropSchema, hasDatabase, scopedDatabaseUrl, skipMessage, type TestServe
 import { boot, type Instance } from "../helpers/instance.ts";
 import { dropKeyspace } from "../helpers/redisKeys.ts";
 import { startProxy, targetOf, viaProxy, type Proxy } from "../helpers/tcpProxy.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { keyspace } from "../../server/store/redis.ts";
 import { openPresenceStore, type PresenceStore } from "../../server/store/presence.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";

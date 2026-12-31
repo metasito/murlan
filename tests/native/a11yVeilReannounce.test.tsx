@@ -8,7 +8,7 @@ import React from 'react';
 import { act, render, screen } from '@testing-library/react-native';
 
 import { A11yArriving, A11yStatus, A11yVeil, a11yVeiled } from '@/lib/a11y';
-import { liveRegions } from '../helpers/liveRegions';
+import { liveRegions } from './helpers/liveRegions';
 
 const spoken = () => {
   const regions = liveRegions(screen);

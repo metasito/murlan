@@ -87,6 +87,7 @@ graphify-out/
 # Database dumps — real account data, never committed
 backups/
 *.sql
+!infra/monitoring/grafana-role.sql
 !deploy/db-roles.sql
 !migrations/*.sql
 

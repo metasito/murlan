@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 import { actionBtnSize, HAND_ZONE_H, keyScale } from "../../components/seatLayout.ts";
 import { computeTableFrame, rimOf, surplusHeight, topBandHeight } from "../../components/tableFrame.ts";
 import { CARD_H, CARD_W, HAND_SCALE, HAND_SCALE_ON_TURN, INDEX_W, tableScale } from "../../components/cardFaceModel.ts";
-import { TABLETS } from "../helpers/tableScenes.ts";
+import { TABLETS } from "../e2e/helpers/tableScenes.ts";
 
 /** The ticket's own list: two phones, a large phone, and two tablets. */
 const [, IPAD_PRO] = TABLETS;

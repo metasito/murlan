@@ -7,7 +7,7 @@ import type { Socket } from "socket.io-client";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
 import { connectAs, eventually, waitFor, type TestSocket } from "../helpers/client.ts";
 import { boot, stopInstance, type Instance } from "../helpers/instance.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 
 // Off: the rejoin alone must take the table over.

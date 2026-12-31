@@ -14,7 +14,7 @@ import {
   type TestServer,
 } from "../helpers/testServer.ts";
 import { connectAs, waitFor, type TestSocket } from "../helpers/client.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { befriend, inviteRowsFor } from "../helpers/friends.ts";
 import { skewedClock } from "../helpers/fakeClock.ts";
 import { seatHoldMs } from "../../server/game/gameTimers.ts";

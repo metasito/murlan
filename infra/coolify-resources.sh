@@ -3,8 +3,12 @@
 # deploy/runtime.json. Safe to run again: what exists by name is left alone, and an env
 # variable that is set is never overwritten.
 #
-#   COOLIFY_URL=http://100.x.y.z:8000 COOLIFY_TOKEN=... DOMAIN=play.example.com \
+#   COOLIFY_URL=http://localhost:8000 COOLIFY_TOKEN=... DOMAIN=play.example.com \
 #   IMAGE=ghcr.io/metasito/murlan TAG=... bash infra/coolify-resources.sh
+#
+# Optional: TUNNEL_TOKEN (creates the cloudflared service), RESEND_API_KEY with MAIL_FROM (the
+# game's mail and Coolify's alert mail). It also makes Traefik trust the tunnel's forwarded
+# addresses.
 #
 # The token needs read, read:sensitive (to read the database URLs), write and deploy.
 set -euo pipefail
@@ -50,6 +54,19 @@ fi
 valkey=$(find_uuid /databases murlan-valkey)
 [ -n "$valkey" ] || valkey=$(api POST /databases/redis "$(jq --arg i "$kv_image" --arg c "$kv_conf" \
   '. + {name:"murlan-valkey", image:$i, redis_conf:($c | @base64), instant_deploy:true}' <<<"$base")" | jq -r .uuid)
+# A store without the settings has no memory limit.
+if [ -z "$(api GET "/databases/$valkey" | jq -r '.redis_conf // empty')" ]; then
+  api PATCH "/databases/$valkey" "$(jq -n --arg c "$kv_conf" '{redis_conf:($c | @base64)}')" >/dev/null
+  api POST "/databases/$valkey/restart" >/dev/null
+  echo "set the Valkey limit and restarted it"
+fi
+
+# Coolify's local dumps, for quick recovery. The off-server backup is install-backups.sh.
+if [ "$(api GET "/databases/$postgres/backups" | jq length)" = 0 ]; then
+  api POST "/databases/$postgres/backups" \
+    '{"frequency":"hourly","enabled":true,"database_backup_retention_amount_locally":72}' >/dev/null
+  echo "scheduled hourly dumps"
+fi
 
 # No published port, custom name or IP (each makes a deploy stop the old container first).
 # The health check must be on: with it off, Coolify calls a "Docker Image" app healthy at once
@@ -88,5 +105,47 @@ set_env PUBLIC_HOST "$DOMAIN"
 for secret in SESSION_COOKIE_SECRET SOCKET_TICKET_SECRET RATE_LIMIT_SECRET METRICS_TOKEN; do
   set_env "$secret" "$(openssl rand -hex 32)"
 done
+
+describe() { api PATCH "$1" "$(jq -n --arg d "$2" '{description:$d}')" >/dev/null; }
+describe "/applications/$app" "The game - web, API and live matches. Released by the GitHub Release workflow, never by hand here."
+describe "/databases/$postgres" "Accounts, results, history. The record. Hourly dumps, kept on this server only."
+describe "/databases/$valkey" "Live matches and messages between instances. noeviction, not backed up by design."
+
+if [ -n "${TUNNEL_TOKEN:-}" ]; then
+  tunnel=$(find_uuid /services cloudflared)
+  [ -n "$tunnel" ] || tunnel=$(api POST /services "$(jq '. + {name:"cloudflared", type:"cloudflared", instant_deploy:false}' <<<"$base")" | jq -r .uuid)
+  # Asked separately, so a run that stopped after creating it still gives it the token and starts it.
+  if [[ $(api GET "/services/$tunnel" | jq -r '.status // empty') != running* ]]; then
+    api PATCH "/services/$tunnel/envs" "$(jq -n --arg v "$TUNNEL_TOKEN" '{key:"CLOUDFLARE_TUNNEL_TOKEN", value:$v}')" >/dev/null
+    api POST "/services/$tunnel/start" >/dev/null
+  fi
+  describe "/services/$tunnel" "The only way in from the internet, a Cloudflare tunnel to Traefik. Manage at one.dash.cloudflare.com"
+fi
+
+if [ -n "${RESEND_API_KEY:-}" ]; then
+  : "${MAIL_FROM:?the address mail is sent from}"
+  set_env RESEND_API_KEY "$RESEND_API_KEY"
+  set_env MAIL_FROM_ADDRESS "$MAIL_FROM"
+  api PATCH /notifications/email "$(jq -n --arg k "$RESEND_API_KEY" --arg f "$MAIL_FROM" '{resend_enabled:true,
+    resend_api_key:$k, resend_from_address:$f, resend_from_name:"Murlan Server",
+    deployment_failure_email_notifications:true, backup_failure_email_notifications:true,
+    scheduled_task_failure_email_notifications:true, server_disk_usage_email_notifications:true,
+    server_unreachable_email_notifications:true, restart_limit_reached_email_notifications:true,
+    docker_cleanup_failure_email_notifications:true}')" >/dev/null
+  echo "Coolify mails failures. Send the test mail from Notifications."
+fi
+
+# Behind the tunnel every player would otherwise share one address (OPERATIONS.md, step 6).
+# Safe only while no port is open to the internet. Changed through the API: Coolify rewrites the
+# proxy's file from its own copy on every restart.
+proxy=$(api GET "/servers/$server/proxy" | jq -r '.configuration // empty')
+[ -n "$proxy" ] || { echo "Coolify has no proxy configuration yet: start the proxy (Servers > Proxy), then run again" >&2; exit 1; }
+if ! grep -q forwardedHeaders.trustedIPs <<<"$proxy"; then
+  proxy=$(sed -E "s#^( *)- '--entrypoints\.http\.address=:80'#&\n\1- '--entrypoints.http.forwardedHeaders.trustedIPs=127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,fd00::/8'#" <<<"$proxy")
+  grep -q forwardedHeaders.trustedIPs <<<"$proxy" || { echo "add the trustedIPs line to the proxy by hand: --entrypoints.http.forwardedHeaders.trustedIPs" >&2; exit 1; }
+  api PUT "/servers/$server/proxy/configuration" "$(jq -n --arg c "$proxy" '{configuration:$c}')" >/dev/null
+  api POST "/servers/$server/proxy/restart" >/dev/null
+  echo "Traefik now trusts the tunnel"
+fi
 
 echo "Coolify resources are in place. App uuid (for releases): $app"

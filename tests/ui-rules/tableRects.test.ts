@@ -13,7 +13,7 @@ import type { SeatMarkState } from "../../components/table/seatWords.ts";
 import type { NoticeContent } from "../../components/table/noticeWidth.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { INSETS } from "../helpers/tableMatrix.ts";
-import { capturedTable, EXCHANGES, LINK_SCENES, scoreWords, TABLETS } from "../helpers/tableScenes.ts";
+import { capturedTable, EXCHANGES, LINK_SCENES, scoreWords, TABLETS } from "../e2e/helpers/tableScenes.ts";
 
 const VIEWPORTS = [...PHONES, ...TABLETS];
 

@@ -1,15 +1,15 @@
 // The states a table is held to its rects in, and what its sentence and its slab say there.
-import type { CatalogueRun, NoticeContent, NoticePart } from "../../components/table/noticeWidth.ts";
-import { passedSeats } from "../../components/passes.ts";
-import type { GameState } from "../../lib/game/gameEngine.ts";
-import type { TranslationKey } from "../../lib/i18n.ts";
-import { CAPTURE_VIEWER_SEAT, captureGameState, type CaptureState } from "../../lib/captureStates.ts";
-import { seatDirection, type OpponentSide } from "../../components/seatLayout.ts";
-import type { TableState } from "../../components/tableRects.ts";
-import { catalogs, templateParts, translate, type Locale } from "../../shared/i18n.ts";
-import { tableLayout } from "../../components/tableLayout.ts";
-import type { EdgeInsets } from "../../components/tableFrame.ts";
-import { pricedWords, type PillWords } from "../../components/table/scorePillModel.ts";
+import type { CatalogueRun, NoticeContent, NoticePart } from "../../../components/table/noticeWidth.ts";
+import { passedSeats } from "../../../components/passes.ts";
+import type { GameState } from "../../../lib/game/gameEngine.ts";
+import type { TranslationKey } from "../../../lib/i18n.ts";
+import { CAPTURE_VIEWER_SEAT, captureGameState, type CaptureState } from "../../../lib/captureStates.ts";
+import { seatDirection, type OpponentSide } from "../../../components/seatLayout.ts";
+import type { TableState } from "../../../components/tableRects.ts";
+import { catalogs, templateParts, translate, type Locale } from "../../../shared/i18n.ts";
+import { tableLayout } from "../../../components/tableLayout.ts";
+import type { EdgeInsets } from "../../../components/tableFrame.ts";
+import { pricedWords, type PillWords } from "../../../components/table/scorePillModel.ts";
 
 /** The score pill's words for `total` of `target` at `place`, priced as the pill sets them on this window's table. */
 export function scoreWords(locale: Locale, window: { width: number; height: number; insets?: EdgeInsets; reactions?: boolean }, { total, target, place }: { total: number; target: number; place: 1 | 2 | 3 | 4 }): PillWords {

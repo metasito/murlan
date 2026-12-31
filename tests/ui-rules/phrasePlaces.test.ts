@@ -25,7 +25,7 @@ import { PHRASES } from "../../shared/reactions.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { INSETS, WINDOWS } from "../helpers/tableMatrix.ts";
-import { LINK_SCENES, scoreWords, TABLETS } from "../helpers/tableScenes.ts";
+import { LINK_SCENES, scoreWords, TABLETS } from "../e2e/helpers/tableScenes.ts";
 
 const DIRECTIONS: readonly FlyDirection[] = ["bottom", "left", "top", "right"];
 const VIEWPORTS = [...WINDOWS, ...PHONES, ...TABLETS, { width: 1280, height: 800 }];

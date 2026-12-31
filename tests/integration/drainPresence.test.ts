@@ -4,7 +4,7 @@ import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../h
 import { connectAs, nothingArrives, reconnectWith, waitFor, waitForWhere } from "../helpers/client.ts";
 import { at, boot, NO_SIGTERM, stopInstance } from "../helpers/instance.ts";
 import { befriend } from "../helpers/friends.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { beginShutdown, isShuttingDown } from "../../server/game/gameRoom.ts";
 import { inFlightCount } from "../../server/shared/inFlight.ts";
 import { HEARTBEAT_MS, LEAVING_MS } from "../../server/store/presence.ts";

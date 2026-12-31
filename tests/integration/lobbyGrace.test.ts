@@ -16,7 +16,7 @@ import {
   type TestServer,
 } from "../helpers/testServer.ts";
 import { connectAs, connectSocket, eventually, leaveRooms, reconnectWith, socketTicket, type TestSocket, waitFor, waitForWhere } from "../helpers/client.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { openedRoomGraceMs, pending, seatKey } from "../../server/game/gameTimers.ts";
 import { installClock } from "../../server/http/clock.ts";
 import { fakeClock, type FakeClock } from "../helpers/fakeClock.ts";

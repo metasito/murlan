@@ -15,7 +15,7 @@ import {
   type TestServer,
 } from "../helpers/testServer.ts";
 import { connectAs, leaveRooms, type TestSocket, waitFor } from "../helpers/client.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { befriend } from "../helpers/friends.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 import { db } from "../../server/store/db.ts";

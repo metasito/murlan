@@ -13,7 +13,7 @@ emulator; `ios.yml` runs them as parallel shards, one macOS job each, and its `D
 real iOS simulator` job is green only when every shard ran and passed
 (`tests/tooling/iosShards.test.ts`) and the run's attempt, first job start to last job end, took at most
 `HARD_FACTOR` times `BUDGET_S` in `tools/ci/ios-wall.mjs`, read from the run's own jobs API; past `BUDGET_S` alone it warns. Each shard boots its
-simulator beside the app job and waits for that job's upload (`tools/ci/await-artifact.mjs`),
+simulator beside the app job and waits for that job's upload (`tools/suites/browser/await-artifact.mjs`),
 going red when the app job ends without one. A shard never builds: when no native build for the branch's
 fingerprint is cached (a native change), it fails saying so, and `gh workflow run
 ios-app-cache.yml --ref <branch>` builds one (~21 min) before `ios.yml` is dispatched again. A ticket dispatches them from its own branch when its work needs a device run

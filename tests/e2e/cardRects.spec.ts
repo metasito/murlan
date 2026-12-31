@@ -9,7 +9,7 @@ import { setSafeArea } from "./helpers/safeArea";
 import { tap, tapPoint } from "./helpers/press";
 import { HAND_ZONE } from "./helpers/selectors.ts";
 import { paintedFrames, type EachPaint } from "./helpers/virtualClock";
-import { TABLETS } from "../helpers/tableScenes";
+import { TABLETS } from "./helpers/tableScenes";
 
 const [FOUR_THREE] = TABLETS;
 const VIEWPORTS = [{ name: "phone", width: 844, height: 390 }, FOUR_THREE];

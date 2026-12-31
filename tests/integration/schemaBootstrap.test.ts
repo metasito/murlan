@@ -16,7 +16,7 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import * as schemaModule from "../../shared/schema.ts";
 import { hasDatabase, skipMessage, startTestServer } from "../helpers/testServer.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { ensureSchema } from "../../server/store/migrate.ts";
 import { is } from "drizzle-orm";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";

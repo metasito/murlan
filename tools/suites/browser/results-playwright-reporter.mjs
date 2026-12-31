@@ -1,5 +1,5 @@
-/** Playwright's side of tools/ci/results-writer.mjs, listed in each Playwright config's `reporter`. */
-import { openResults, repoPath } from "./results-writer.mjs";
+/** Playwright's side of tools/suites/results-writer.mjs, listed in each Playwright config's `reporter`. */
+import { openResults, repoPath } from "../results-writer.mjs";
 
 export default class PlaywrightResults {
   /** @type {ReturnType<typeof openResults>} */

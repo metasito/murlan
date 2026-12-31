@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CONFIG, needsNative, patchReader } from "../../tools/ci/nativeScope.mjs";
+import { needsNative, patchReader } from "../../tools/ci/nativeScope.mjs";
+import { TABLE } from "../../tools/ci/scopeOf.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -32,7 +33,7 @@ test("what package.json tells the native builds beyond its dependencies needs th
 
 test("the check of what EAS links prebuilt runs when it is edited, in the job that runs it", () => {
   assert.equal(needsNative(["tools/ci/easPods.rb"], "", ""), true);
-  assert.equal(needsNative(["tools/ci/pickSimulator.mjs"], "", ""), false);
+  assert.equal(needsNative(["tools/ci/pick-simulator.mjs"], "", ""), false);
 });
 
 test("the Firebase config, which the Android project is generated from, compiles", () => {
@@ -93,21 +94,6 @@ test("the CLI reads a patch at HEAD, else at the base, else not at all", () => {
   assert.equal(patchReader(show({}), "main")("p"), null);
 });
 
-/** CONFIG's top-level alternatives, each a class of path that needs the native builds. */
-const configClasses = (): string[] => {
-  const body = /^\^\((.*)\)\$$/.exec(CONFIG.source)?.[1];
-  assert.ok(body, `CONFIG is not ^(…)$: ${CONFIG.source}`);
-  const parts = [""];
-  let depth = 0;
-  for (const ch of body) {
-    if (ch === "|" && depth === 0) parts.push("");
-    else parts[parts.length - 1] += ch;
-    if (ch === "(") depth++;
-    if (ch === ")") depth--;
-  }
-  return parts;
-};
-
 const NATIVE_SAMPLES = [
   "app.json",
   "app.config.js",
@@ -115,6 +101,8 @@ const NATIVE_SAMPLES = [
   "eas.json",
   "google-services.json",
   "modules/murlan-diagnostics/ios/MurlanDiagnosticsModule.swift",
+  "modules/murlan-diagnostics/android/build.gradle",
+  "modules/murlan-diagnostics/index.ts",
   "plugins/withReactNativeFromSource.js",
   "patches/react-native-audio-api+0.13.6.patch",
   ".github/actions/ios-app/action.yml",
@@ -122,10 +110,15 @@ const NATIVE_SAMPLES = [
   "package.json",
 ];
 
-test("every native class has a sample here", () => {
-  const unsampled = configClasses().filter((alt) => !NATIVE_SAMPLES.some((f) => new RegExp(`^(?:${alt})$`).test(f)));
-  assert.deepEqual(unsampled, []);
-  for (const f of NATIVE_SAMPLES) assert.equal(needsNative([f], "", "", () => null), true, f);
+/** native.yml's own steps, which the sideloaded app's build does not run. */
+const ITS_OWN = [".github/workflows/native.yml", "tools/ci/easPods.rb"];
+
+test("every row that compiles has a sample here", () => {
+  const sampled = (pattern: string) => NATIVE_SAMPLES.some((f) => path.posix.matchesGlob(f, pattern.endsWith("/") ? `${pattern}**` : pattern));
+  const compiles = TABLE.filter(([, jobs]) => jobs.split(" ").includes("compile")).map(([pattern]) => pattern);
+  assert.ok(compiles.length >= 8, `only ${compiles.length} rows compile`);
+  assert.deepEqual(compiles.filter((p) => !ITS_OWN.includes(p) && !sampled(p)), []);
+  for (const f of [...NATIVE_SAMPLES, ...ITS_OWN]) assert.equal(needsNative([f], "", "", () => null), true, f);
 });
 
 test("ios-device.yml builds on a push touching any native class", () => {

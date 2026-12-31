@@ -174,10 +174,10 @@ React state, which costs a render of the whole subtree per frame. No child, and 
 doesn't care how many workers you gave it. Check free memory and rerun with `-w 3` before
 believing a red.
 
-`tools/ci/preflightMemory.mjs` is the `globalSetup` of jest and Playwright and `npm test`'s
+`tools/suites/preflightMemory.mjs` is the `globalSetup` of jest and Playwright and `npm test`'s
 `pretest`; it's off under `CI` (a runner starts near its floor), and polls up to 60s before
 refusing since two sessions can share this machine. `MURLAN_PREFLIGHT_WAIT_MS=0` (env, not a
-flag) or `node tools/ci/preflightMemory.mjs --no-wait` skips the wait. **By the owner's decision,
+flag) or `node tools/suites/preflightMemory.mjs --no-wait` skips the wait. **By the owner's decision,
 verified intended:** waiting is the default, to survive a peer's teardown burst; the opt-out is
 not to become the default.
 

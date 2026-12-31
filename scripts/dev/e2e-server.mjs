@@ -7,7 +7,7 @@
  * directly; `npm run test:e2e` does not need its own orchestration.
  *
  * A stamped bundle that still matches the tree and the inlined env is reused
- * as-is (scripts/lib/distFresh.mjs), so a repeat boot listens without an
+ * as-is (scripts/dev/distFresh.mjs), so a repeat boot listens without an
  * export; `--fresh` forces one. E2E_SKIP_BUILD=1 reuses dist-e2e/ unchecked,
  * which is how CI boots the bundle another job exported. `--export` makes
  * that build, checks it as a boot would, and starts nothing.
@@ -30,14 +30,14 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { ownerArg } from "../../tools/ci/e2eOwner.mjs";
-import { PLAY_PORT } from "../../tools/ci/e2ePortRange.mjs";
-import { assertBundleHasRoutes } from "../build/bundleRoutes.mjs";
+import { ownerArg } from "../../tools/suites/browser/e2eOwner.mjs";
+import { PLAY_PORT } from "../../tools/suites/browser/e2ePortRange.mjs";
+import { assertBundleHasRoutes } from "./bundleRoutes.mjs";
 import { assertMark } from "./e2eBuildMark.mjs";
-import { distIsFresh, writeStamp } from "../lib/distFresh.mjs";
-import { exitWithParent } from "../lib/parentWatch.mjs";
+import { distIsFresh, writeStamp } from "./distFresh.mjs";
+import { exitWithParent } from "./parentWatch.mjs";
 import { startBin, stopTree } from "../lib/proc.mjs";
-import { routineRequest } from "../lib/routineRequest.mjs";
+import { routineRequest } from "./routineRequest.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const PLAY = process.argv.includes("--play");

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { awaitArtifact, triesWithin } from "../../tools/ci/await-artifact.mjs";
+import { awaitArtifact, triesWithin } from "../../tools/suites/browser/await-artifact.mjs";
 
 const APP = "Restore the app and bundle its JS";
 const env = { GITHUB_REPOSITORY: "metasito/murlan", GITHUB_RUN_ID: "37985630688" };

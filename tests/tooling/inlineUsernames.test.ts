@@ -1,6 +1,6 @@
 // The username filter reads digits as letters, so a name minted inline from the clock spells a
 // refused word about twice in 100,000 runs and the test fails for nothing it tests.
-// tests/helpers/uniqueUsername.ts mints names the filter accepts; this refuses the inline shapes.
+// tests/e2e/helpers/uniqueUsername.ts mints names the filter accepts; this refuses the inline shapes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -51,7 +51,7 @@ test("each inline shape is caught, and a clock-named schema is not a username", 
 test("no test mints a username inline from the clock", () => {
   const scanned = DIRS.flatMap(sources);
   assert.ok(scanned.length >= 100, `only ${scanned.length} files were scanned: the directories moved`);
-  assert.deepEqual(inlineBuilders(scanned), [], "mint the name with uniqueUsername (tests/helpers/uniqueUsername.ts)");
+  assert.deepEqual(inlineBuilders(scanned), [], "mint the name with uniqueUsername (tests/e2e/helpers/uniqueUsername.ts)");
   const minting = scanned.filter(([, text]) => text.includes("uniqueUsername("));
   assert.ok(minting.length >= 30, `only ${minting.length} files mint through uniqueUsername: the helper was renamed or bypassed`);
 });

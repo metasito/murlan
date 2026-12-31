@@ -12,7 +12,7 @@ import { Colors, FeltGradients, Enamel, Menu, NoticePalette, RoomGround, TableLo
 import { contrastRatio, relativeLuminance } from "../../lib/contrast.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BODY_MIN, LARGE_MIN, resolve } from "../helpers/contrastColours.ts";
+import { BODY_MIN, LARGE_MIN, resolve } from "../native/helpers/contrastColours.ts";
 
 test("lib/contrast reads hex pairs either way round, from 1:1 to 21:1", () => {
   assert.equal(relativeLuminance([255, 255, 255]), 1);

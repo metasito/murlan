@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { assignShards, matrixOf, MAX_SHARDS, medianTimings, readTimings, shardsFor, specFilesIn, TARGET_RUN_SECONDS, UNMEASURED_SECONDS } from "../../tools/ci/e2e-shard.mjs";
-import { NIGHTLY, PERF, pullRequestSpecs, SERVER_SMOKE, SMOKE } from "../e2e/tiers.mjs";
+import { pullRequestSpecs, SERVER_SMOKE, SMOKE } from "../../tools/ci/pullRequestSpecs.mjs";
+import { NIGHTLY, PERF } from "../e2e/tiers.mjs";
 import { moduleEdges } from "../helpers/moduleEdges.ts";
 import { localPath } from "../helpers/specifiers.ts";
 import { trackedFiles } from "../helpers/trackedFiles.ts";
@@ -85,9 +86,11 @@ describe("what a pull request runs", () => {
     assert.deepEqual(pullRequestSpecs(all, ["server/app.ts", "lib/game/bot.ts"]), [...SMOKE].sort());
   });
 
-  test("the smoke set alone, or with the specs it touches", () => {
-    assert.deepEqual(pullRequestSpecs(all, ["lib/game/bot.ts", "tests/bots/botCardMemory.test.ts", "tests/e2e/timings.json"]), [...SMOKE].sort());
-    assert.deepEqual(pullRequestSpecs(all, ["tests/e2e/cardRects.spec.ts"]), [...SMOKE, "cardRects.spec.ts"].sort());
+  test("the smoke set for a bot or the runner's tools, and a spec that alone changed by itself", () => {
+    assert.deepEqual(pullRequestSpecs(all, ["lib/game/bot.ts", "tests/bots/botCardMemory.test.ts", "tests/e2e/timings.json", "tools/suites/browser/e2eOwner.mjs"]), [...SMOKE].sort());
+    assert.deepEqual(pullRequestSpecs(all, ["tests/e2e/cardRects.spec.ts", "docs/adr/README.md"]), ["cardRects.spec.ts"]);
+    assert.deepEqual(pullRequestSpecs(all, ["tests/e2e/cardRects.spec.ts", "lib/game/bot.ts"]), [...SMOKE, "cardRects.spec.ts"].sort());
+    assert.deepEqual(pullRequestSpecs(all, ["tests/e2e/deleted.spec.ts"]), [...SMOKE].sort());
   });
 
   test("all of them when it can change what a player sees, a path no rule names included", () => {

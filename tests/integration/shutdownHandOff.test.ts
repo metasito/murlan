@@ -12,7 +12,7 @@ import type { ChildProcess } from "node:child_process";
 import { connectAs, DEADLINE_SCALE, eventually, reconnectWith, waitFor, waitForWhere, type TestSocket } from "../helpers/client.ts";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
 import { boot, NO_SIGTERM, type Instance } from "../helpers/instance.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { realClock, type Clock } from "../../server/http/clock.ts";
 import { ownershipKey, ownsRoom } from "../../server/game/gameOwnership.ts";
 import { activeGames, userSocketMap } from "../../server/game/gameRoom.ts";

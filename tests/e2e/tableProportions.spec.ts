@@ -9,8 +9,8 @@ import { DEAL_SIZE, offlineSave } from "./helpers/offlineSeed";
 import { HAND_ZONE } from "./helpers/selectors";
 import { PHONES } from "./helpers/phones";
 import { check, open, turnTo } from "./helpers/tableRectsCheck";
-import { INSETS } from "../helpers/phoneTable";
-import { gameTable } from "../helpers/tableScenes";
+import { INSETS } from "./helpers/phoneTable";
+import { gameTable } from "./helpers/tableScenes";
 
 /** `toBeCloseTo` precision: 0 admits half a point, which is sub-pixel rounding. */
 const SUB_PIXEL = 0;
