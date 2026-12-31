@@ -62,6 +62,8 @@ export interface LobbyPort {
   armAutoStart(room: Parameters<typeof scheduleAutoStart>[1], seated: number): void;
   announceChanged(roomId: string): Promise<void>;
   clearLobbyGrace(roomId: string, userId: string): void;
+  /** `server/store/presence.ts` `heldBackMs`. */
+  heldBackMs(): Promise<number>;
   /** `server/game/gameTimers.ts` `seatHoldMs`. */
   seatHoldMs(): number;
 }
@@ -270,6 +272,9 @@ export async function quickmatchIntent(
 ): Promise<Outcome> {
   const teams = teamsSizeRefusal(gameMode, maxPlayers);
   if (teams) return teams;
+
+  const wait = await port.heldBackMs();
+  if (wait > 0) return refuse("LEFT_MATCH_WAIT", { seconds: Math.ceil(wait / 1000) });
 
   const tried = new Set<string>();
   for (;;) {

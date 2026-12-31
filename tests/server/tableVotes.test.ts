@@ -77,6 +77,22 @@ test("a leave that ends the match while the last vote reads the room deals nothi
   assert.deepEqual([events("game:started"), writes("updateRoomStatus")], [[], []]);
 });
 
+test("two leaves at once end the match once, for the player who was still there after the first", async () => {
+  const id = (i: number) => ({ id: `player_${i}`, name: `U${i}`, type: "human" as const });
+  const game = onlineTable({
+    roomId: "both-leave",
+    playerMap: { 0: "u0", 1: "u1" },
+    gameState: startRound([id(0), id(1)], "free_for_all"),
+    cumulativeScores: { u0: 1, u1: 0 },
+    roundsPlayed: 1,
+  });
+  activeGames.set(game.roomId, game);
+  const { rt, events } = recordingRuntime({});
+  const leaves = ["u1", "u0"].map((userId) => vacateSeat(rt, game.roomId, userId, { left: true, waits: true }));
+  await Promise.all(leaves);
+  assert.deepEqual(events("game:round_over").map((over) => (over as { matchWinnerIds: string[] }).matchWinnerIds), [["player_0"]]);
+});
+
 describe("a tally holding an id no seat holds", () => {
   const table = () =>
     onlineTable({
