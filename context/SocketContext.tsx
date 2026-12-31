@@ -13,6 +13,7 @@ import { AppState } from "react-native";
 import NetInfo from "@react-native-community/netinfo";
 import { router } from "expo-router";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { placeNow } from "@/lib/authRedirect";
 import { api, hasServer } from "@/lib/query-client";
 import { markStale, queryKey, readBefore, stale, useApi, type Answer, type ApiKey, type ListRead, type Row } from "@/lib/queries";
 import { useAuth } from "@/context/AuthContext";
@@ -373,7 +374,8 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
     const onAuthFailure = () => {
       if (!bound) return;
       halt();
-      void forgetSession().finally(() => router.replace("/auth"));
+      const next = placeNow();
+      void forgetSession().finally(() => router.replace({ pathname: "/auth", params: { notice: "sessionEnded", next } }));
     };
     const socket = connectSocket(userId, { onAuthFailure });
     socketRef.current = socket;
@@ -462,7 +464,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
       // "inactive" (a pulled shade, an incoming call) is still looked at.
       if (state !== "inactive") reportHidden(state === "background");
       if (state !== "active") {
-        slept ||= state === "background";
+        if (state === "background") slept = true;
         if (awaySince === null) awaySince = Date.now();
         return;
       }

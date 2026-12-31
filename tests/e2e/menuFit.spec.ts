@@ -353,15 +353,12 @@ test("no key is cut where a screen has nothing yet, or only a message", async ({
       await page.route(/\/api\/auth\/resend-verification/, (route) => route.fulfill({ json: { ok: true } }));
       await button(page, say("verifyEmail.resend")).click();
       await page.getByText(say("verifyEmail.resendSent").split("{{email}}")[0].trim()).first().waitFor();
-      await look("a new code sent", [say("verifyEmail.submit"), say("verifyEmail.resend")]);
+      await look("a new code sent", [say("verifyEmail.submit"), say("verifyEmail.resend"), say("verifyEmail.later")]);
       await page.route(/\/api\/auth\/verify-email/, (route) => route.fulfill({ json: { ok: true } }));
       await page.getByLabel(say("verifyEmail.codeA11yLabel"), { exact: true }).fill("ABCD-2345");
       await page.getByRole("button", { name: say("verifyEmail.submit"), exact: true }).click();
       await page.getByRole("button", { name: say("verifyEmail.done"), exact: true }).waitFor();
       await look("verified", [say("verifyEmail.done")]);
-      await page.goBack();
-      await page.getByRole("button", { name: say("auth.checkEmailContinue"), exact: true }).waitFor();
-      await look("check your email", [say("auth.checkEmailContinue")]);
       return failures;
     }
 

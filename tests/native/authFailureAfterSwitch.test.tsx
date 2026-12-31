@@ -7,6 +7,7 @@ import { Text } from 'react-native';
 import { act } from '@testing-library/react-native';
 
 import { useAuth } from '@/context/AuthContext';
+import { standsAt } from '@/lib/authRedirect';
 import { renderApp } from './harness/renderApp';
 import { route } from './mocks/http';
 import { fakeSockets } from './mocks/socketIo';
@@ -41,8 +42,10 @@ describe('a 401 after the account changed', () => {
     expect(ben.disconnect).not.toHaveBeenCalled();
 
     // The control: the signed-in account's own 401 still signs it out.
+    standsAt('/(online)/friends');
     await act(async () => void (await ben.handshake()));
     expect(account()).toBe('signed out');
+    expect(mockReplace.mock.calls).toEqual([[{ pathname: '/auth', params: { notice: 'sessionEnded', next: '/(online)/friends' } }]]);
     await view.unmount();
   });
 });

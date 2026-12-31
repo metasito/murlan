@@ -1,4 +1,4 @@
-import { Stack, usePathname } from "expo-router";
+import { Stack, useGlobalSearchParams, usePathname, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect, useState } from "react";
 import { Platform, View } from "react-native";
@@ -10,6 +10,7 @@ import { OfflineBanner } from "@/components/OfflineBanner";
 import { Opening } from "@/components/Opening";
 import { beginOpening } from "@/components/openingStage";
 import { isTableRoute } from "@/components/tableFrame";
+import { returnPathFor, standsAt } from "@/lib/authRedirect";
 import { SCREENS, STILL_SCREENS, useLandscapeApp, zoomedScreen } from "@/lib/device/orientation";
 import { followAgeSignal } from "@/lib/device/ageSignal";
 import { installTurnedCoordinates } from "@/lib/device/turned";
@@ -60,6 +61,8 @@ export function RootLayoutNav() {
   // The reporter is a plain module, so the route reaches it by being pushed
   // rather than read — a crash in a timer has no hook to call.
   useEffect(() => setCurrentScreen(pathname), [pathname]);
+  const here = returnPathFor(useSegments(), useGlobalSearchParams());
+  useEffect(() => standsAt(here), [here]);
   useEffect(() => followInviteTaps(), []);
   useEffect(() => followAgeSignal(), []);
 

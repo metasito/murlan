@@ -24,6 +24,15 @@ export function returnPathFor(
   return destinationAfterAuth(`/${place.join("/")}${query ? `?${query}` : ""}`);
 }
 
+let place = "/";
+
+/** The root layout says where the player is, for what is no screen and can send them to sign in from any. */
+export function standsAt(path: string): void {
+  place = path;
+}
+
+export const placeNow = (): string => place;
+
 /** What waits behind signing in, and the room it stands in, by the screen asked for. */
 const WAITING = {
   "": { key: "home.lockedFriends", room: "friends" },

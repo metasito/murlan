@@ -70,7 +70,7 @@ describe('renderApp', () => {
     });
 
     expect(text(view, 'user')).toBe('none');
-    expect(replace).toHaveBeenCalledWith('/auth');
+    expect(replace).toHaveBeenCalledWith({ pathname: '/auth', params: { notice: 'sessionEnded', next: '/' } });
     replace.mockRestore();
   });
 

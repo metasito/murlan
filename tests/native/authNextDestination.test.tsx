@@ -26,8 +26,11 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (on: () => void) => (require('react') as typeof React).useEffect(on, [on]),
 }));
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import AuthScreen from '@/app/auth';
+import { useAuth } from '@/context/AuthContext';
 import { returnPathFor } from '@/lib/authRedirect';
+import { HAD_ACCOUNT_KEY } from '@/lib/storageKeys';
 import { en as locale } from '@/locales/en';
 import { renderApp } from './harness/renderApp';
 import { route } from './mocks/http';
@@ -101,6 +104,36 @@ describe('where signing in lands', () => {
     await signIn();
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
 
+    await view.unmount();
+  });
+
+  it('takes a player signed in already straight there', async () => {
+    mockParams = { next: '/join/QX7K2M' };
+    const view = await renderApp(<AuthScreen />, { user: { id: 'u1', username: 'ana' } });
+    expect(mockReplace.mock.calls).toEqual([['/join/QX7K2M']]);
+    await view.unmount();
+  });
+});
+
+describe('which view the page opens on', () => {
+  it.each([
+    ['a sign-up where something waits and nobody ever signed in', false, { next: '/join/QX7K2M' }, 'auth.tabRegister'],
+    ['a sign-in where nothing waits', false, {}, 'auth.tabLogin'],
+    ['a sign-in where somebody has signed in before', true, { next: '/join/QX7K2M' }, 'auth.tabLogin'],
+  ] as const)('%s', async (_what, before, params, tab) => {
+    await (before ? AsyncStorage.setItem(HAD_ACCOUNT_KEY, '1') : AsyncStorage.removeItem(HAD_ACCOUNT_KEY));
+    mockParams = params;
+    // As every way there has it: the page is made once the device has said who was here.
+    const Late = () => (useAuth().loading ? null : <AuthScreen />);
+    const view = await renderApp(<Late />);
+    expect(screen.getByRole('tab', { name: locale[tab] }).props.accessibilityState.selected).toBe(true);
+    await view.unmount();
+  });
+
+  it('says that the session ended where that is what led here', async () => {
+    mockParams = { notice: 'sessionEnded', next: '/(online)/friends' };
+    const view = await mount();
+    expect(screen.getByText(locale['auth.sessionEndedNotice'])).toBeTruthy();
     await view.unmount();
   });
 });
