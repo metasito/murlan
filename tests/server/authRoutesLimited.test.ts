@@ -34,9 +34,9 @@ const UNLIMITED_READS = [
 /** Destroys the caller's own session, and a caller without one costs no query. */
 const UNLIMITED_WRITES = ["POST /api/auth/logout"];
 
-test("every write under /api names a limiter", () => {
-  const writes = allRouteCalls().filter((m) => /^(POST|PUT|PATCH|DELETE) \/api\//.test(m.route));
-  assert.ok(writes.length >= 25, `only ${writes.length} writes were found`);
+test("every write names a limiter", () => {
+  const writes = allRouteCalls().filter((m) => /^(POST|PUT|PATCH|DELETE) /.test(m.route));
+  assert.ok(writes.length >= 28, `only ${writes.length} writes were found`);
   const unlimited = writes.filter((m) => !m.middleware.some((name) => /Limiter$/.test(name))).map((m) => m.route);
   assert.deepEqual(unlimited, UNLIMITED_WRITES);
 });

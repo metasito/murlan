@@ -510,7 +510,7 @@ test("scrolled to its end, the settings list shows its last row whole under no f
     })
       .toPass({ timeout: 10_000 })
       .catch(async () => failures.push(`${name}: the fade is still drawn at the list's end (${await metrics()})`));
-    const last = (await page.getByRole("radiogroup", { name: L["settings.language"] }).boundingBox())!;
+    const last = (await rows.getByRole("radiogroup", { name: L["settings.turnClockA11yLabel"] }).boundingBox())!;
     const list = (await rows.boundingBox())!;
     if (last.y + last.height > list.y + list.height + 1) failures.push(`${name}: the last row is cut by the list (${await metrics()})`);
   }
