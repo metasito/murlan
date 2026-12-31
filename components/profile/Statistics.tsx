@@ -1,5 +1,6 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { widthAbreast } from "@/components/abreast";
 import { router } from "expo-router";
 import type { Page } from "@/components/pageFrame";
 import { LIP, Slab } from "@/components/parts/Slab";
@@ -75,7 +76,7 @@ export function Statistics({ page, stats, history }: { page: Page; stats: UserSt
   const spanH = spanned ? SPAN_H + Spacing.xs : 0;
   const grown = lying && history.length > 0 ? Math.max(1, Math.min(TALLER, (h - LIP) / ((FIGURE_H + Spacing.sm + spanH + BOARD_H) * text))) : 1;
   const columns = lying ? figures.length : 2;
-  const w = (across - (columns - 1) * Spacing.sm) / columns;
+  const w = widthAbreast(across, columns, Spacing.sm);
   return (
     <View style={[styles.page, lying && { minHeight: h }]}>
       <View testID="profile-stats" style={styles.figures}>

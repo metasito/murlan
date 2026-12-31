@@ -53,5 +53,11 @@ describe("each caller's change set", () => {
 });
 
 test("a base git cannot read runs every suite", () => {
-  assert.deepEqual(scopeAt("no-such-ref", git(dir)), { app: true, served: true, screens: true, scans: true, native: true });
+  assert.deepEqual(scopeAt("no-such-ref", git(dir)), { jobs: { verify: true, native: true, lint: true, browser: true, build: true }, compile: true });
+});
+
+test("a renamed file counts under both names", () => {
+  git(dir)(["mv", "committed.txt", "moved.txt"]);
+  git(dir)(["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "move"]);
+  assert.deepEqual(changedFiles(git(dir), { base: "HEAD~1", range: "..", worktree: false, untracked: false }).sort(), ["committed.txt", "moved.txt"]);
 });

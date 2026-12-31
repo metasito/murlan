@@ -14,7 +14,7 @@ import { register } from "@prometheus-io/client";
 import { pathToFileURL } from "node:url";
 import { startTestServer, hasDatabase, type TestServer } from "../helpers/testServer.ts";
 import { connectAs, reconnectWith, sendMove, DEADLINE_SCALE, type TestEmits, type TestSocket } from "../helpers/client.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { disconnectGraceMs, lobbyGraceMs } from "../../server/game/gameTimers.ts";
 import {
   createDeck,

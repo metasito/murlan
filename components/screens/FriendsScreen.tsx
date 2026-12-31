@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import { AppState, StyleSheet, View } from "react-native";
+import { HAIR, widthAbreast } from "@/components/abreast";
 import { useFocusEffect } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppModal } from "@/components/AppModal";
@@ -68,13 +69,13 @@ function figureSize({ lying, h, across, head }: ReturnType<typeof usePage>, text
     const rows = one >= inTwo ? 1 : 2;
     const abreast = rows === 1 ? Math.floor((across + FIGURE_APART) / (one + FIGURE_APART) + 0.001) : Math.floor((across - inTwo) / Math.max(TWO.step, inTwo + FIGURE_APART)) + 1;
     const w = rows === 1 ? one : Math.min(inTwo, wide(abreast));
-    return { row: true, rows, abreast, w, between: (across - abreast * w) / (abreast - 1), places: rows * abreast };
+    return { row: true, rows, abreast, w, between: (across - abreast * w - HAIR) / (abreast - 1), places: rows * abreast };
   }
   const row = lying && text === 1 && figureWidth(h - line) >= ROW.least;
   const most = row ? Math.min(ROW.w * Math.max(1, head.k), figureWidth(h - line)) : W.most;
   const least = row ? most * ROW.gives : across > W.wide ? W.most : W.least;
   const abreast = Math.max(row ? PLACES : 2, Math.floor((across + FIGURE_APART) / (least + FIGURE_APART)));
-  const w = Math.min(row ? figureWidth(h - line) : most, (across - FIGURE_APART * (abreast - 1)) / abreast);
+  const w = Math.min(row ? figureWidth(h - line) : most, widthAbreast(across, abreast, FIGURE_APART));
   return { row, rows: 1, abreast, between: row ? (across - abreast * w) / (abreast - 1) : FIGURE_APART, w: Math.max(TOUCH_TARGET_MIN, w), places: row ? abreast : Math.ceil(Math.max(PLACES, count) / abreast) * abreast };
 }
 

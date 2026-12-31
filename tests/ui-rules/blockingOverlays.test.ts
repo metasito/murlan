@@ -61,6 +61,8 @@ const NOT_A_BLOCKER: [string, number, string][] = [
   ["components/parts/Figure.tsx", 1, "the first letter of a name where its picture did not come, absolute within that figure's own box"],
   ["components/table/menuGlyph.tsx", 2, "the menu key's cross and the bars it turns through, over its own icon inside the key, which takes no touch"],
   ["components/table/playWord.tsx", 1, "the bomb's word in letters where its picture did not come, absolute within the word's own box, which takes no touch"],
+  ["components/MenuButton.tsx", 1, "a key's enamel, laid behind the key's own words, absolute within that key's own box"],
+  ["components/ReactionLayer.tsx", 1, "the side of a phrase's bubble its tail stands in the middle of, absolute within that bubble, in a layer that takes no touch"],
   ["components/OneCard.tsx", 1, "the figure's half of a page's one card, absolute within that half's own box, which takes no touch"],
   ["components/parts/Portrait.tsx", 2, "a portrait's head as it turns on its collar, and its frame, each absolute within that portrait's own box"],
   ["components/rooms/FlyingRoom.tsx", 2, "the room home draws while the camera flies into it: hidden and out of reach before and after, and for those 640 ms the screen itself, home's own parts having flown out of sight; and its inside, which answers once its keys have arrived"],

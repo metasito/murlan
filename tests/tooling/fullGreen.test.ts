@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MARK, passedInFull } from "../../tools/ci/full-green.mjs";
-import { JOBS, output } from "../../tools/ci/scope.mjs";
+import { output } from "../../tools/ci/scope.mjs";
+import { JOBS } from "../../tools/ci/scopeOf.mjs";
 import { loadWorkflow, step, stepIndex } from "../helpers/workflow.ts";
 
 const RUN = { path: ".github/workflows/ci.yml", conclusion: "success", html_url: "u" };
@@ -23,7 +24,7 @@ test("only an unexpired mark of this repository's green CI run counts", () => {
 test("the gate marks a tree only when every job ran and passed, on every spec", () => {
   const gate = loadWorkflow("ci.yml").jobs["ci-gate"];
   const marking = step(gate, "tree");
-  for (const job of Object.keys(JOBS)) assert.ok(String(marking.if).includes(`needs.${job}.result == 'success'`), job);
+  for (const job of JOBS) assert.ok(String(marking.if).includes(`needs.${job}.result == 'success'`), job);
   assert.ok(String(marking.if).startsWith("success() &&"), "a red verdict must not mark");
   assert.ok(String(marking.if).includes("needs.scope.outputs.all-specs == 'true'"));
   assert.ok(stepIndex(gate, "tree") > stepIndex(gate, "Every test that ran passed, and none was skipped unheard"));
@@ -32,5 +33,5 @@ test("the gate marks a tree only when every job ran and passed, on every spec", 
 
 test("a marked tree runs no suite", () => {
   const jobs = JSON.parse(output(["--nothing"]).replace("jobs=", ""));
-  assert.deepEqual(jobs, Object.fromEntries(Object.keys(JOBS).map((job) => [job, false])));
+  assert.deepEqual(jobs, Object.fromEntries(JOBS.map((job) => [job, false])));
 });

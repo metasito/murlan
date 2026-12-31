@@ -6,37 +6,23 @@ import { fileURLToPath } from "node:url";
 import { STEPS } from "../../tools/agent/check-steps.mjs";
 import ts from "typescript";
 import { parse } from "yaml";
-import { JOBS, output, scopeOf } from "../../tools/ci/scope.mjs";
+import { pullRequestSpecs } from "../../tools/ci/pullRequestSpecs.mjs";
+import { output } from "../../tools/ci/scope.mjs";
+import { JOBS, partsOf, reaches, scopeOf, specsOf, TABLE, WORKFLOW } from "../../tools/ci/scopeOf.mjs";
 import { SUITES } from "../../tools/ci/test-verdict.mjs";
+import { jobReads } from "../helpers/jobReads.ts";
 import { moduleEdges } from "../helpers/moduleEdges.ts";
 import { localPath } from "../helpers/specifiers.ts";
 import { trackedFiles } from "../helpers/trackedFiles.ts";
+import { specFilesIn } from "../../tools/ci/e2e-shard.mjs";
 
 /**
- * `scopeOf` decides which suites a change runs, so a path it wrongly exempts is a suite that never
- * sees the change that breaks it.
+ * tools/ci/scopeOf.mjs's table decides which jobs a change runs, so a file in a folder that skips a job
+ * reading it is a job that never sees the change that breaks it.
  */
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (file: string) => readFileSync(path.join(repoRoot, file), "utf8");
 const tracked = trackedFiles(repoRoot);
-const SOURCE = /\.(m?[jt]sx?|cjs)$/;
-
-/** Every tracked `docs/`, `legal/`, `store/` or `website/` file a test names in a string literal, or sits under a named directory. */
-function docsTestsRead(): string[] {
-  const named = new Set<string>();
-  for (const file of tracked.filter((f) => f.startsWith("tests/") && SOURCE.test(f))) {
-    const src = read(file);
-    for (const m of src.matchAll(/["'](?:\.\.\/)*((?:docs|legal|store|website)\/[^"'\s]*?)\/?["']/g)) named.add(m[1]);
-    for (const m of src.matchAll(/["'](?:\.\.\/)*([\w-]+\.md)["']/g)) named.add(m[1]);
-    for (const m of src.matchAll(/"(docs(?=",\s*")|legal|store|website)"((?:,\s*"[^"]+")*)/g)) {
-      named.add([m[1], ...[...m[2].matchAll(/"([^"]+)"/g)].map((s) => s[1])].join("/"));
-    }
-  }
-  return tracked.filter(
-    (f) => (/^(docs|legal|store|website)\//.test(f) || /^[\w-]+\.md$/.test(f)) && [...named].some((n) => f === n || f.startsWith(`${n}/`)),
-  );
-}
-
 /** `ls-files --others` lists only what git does not track, so `cli.mjs`'s `changedFiles` is not a lister. */
 const ROOT_LISTING =
   /\bls-files\b(?!["'],\s*["']--others)|\btracked(?:Root)?Files\(|\b(?:readdirSync|sourceFiles|walk)\(\s*(?:["']\.\/?["']|repoRoot|REPO_ROOT|ROOT|root|process\.cwd\(\))\s*[,)]/;
@@ -68,9 +54,9 @@ function conditionsOffJobs(workflow: string): string[] {
   const jobs = parse(workflow).jobs as Record<string, { needs?: string | string[]; if?: string }>;
   const own = (job: string) => `fromJSON(needs.scope.outputs.jobs)['${job}']`;
   return [
-    ...Object.keys(JOBS).filter((job) => jobs[job]?.if !== own(job)).map((job) => `${job}: if: is ${JSON.stringify(jobs[job]?.if)}, not ${own(job)}`),
+    ...JOBS.filter((job) => jobs[job]?.if !== own(job)).map((job) => `${job}: if: is ${JSON.stringify(jobs[job]?.if)}, not ${own(job)}`),
     ...Object.entries(jobs)
-      .filter(([job, j]) => !(job in JOBS) && /needs\.scope\.outputs\.jobs/.test(j.if ?? ""))
+      .filter(([job, j]) => !JOBS.includes(job) && /needs\.scope\.outputs\.jobs/.test(j.if ?? ""))
       .map(([job]) => `${job} reads the scope's jobs, but JOBS has no ${job}`),
     ...Object.entries(jobs)
       .filter(([, j]) => /needs\.scope\.outputs\.(app|harness|scans)\b/.test(j.if ?? ""))
@@ -78,108 +64,130 @@ function conditionsOffJobs(workflow: string): string[] {
   ];
 }
 
-type Key = "app" | "scans";
+const reads = jobReads(repoRoot, tracked);
 
-/** The paths among `files` that, changed alone, would not run the suite behind `key`. */
-const skips = (key: Key, files: string[]) => files.filter((f) => !scopeOf([f])[key]);
+/** In the image's build context, and opened by no step of it: Swift and Kotlin are native.yml's. */
+const NATIVE_SOURCE = /^modules\/[^/]+\/(ios|android)\//;
 
-const PLANTED_DOC = path.posix.join("docs", "PLANTED-POLICY.md");
+/** What each job reads that the table says it does not. */
+const unseen = (runs: (file: string, job: string) => boolean, of: Record<string, Set<string>> = reads) =>
+  Object.entries(of).flatMap(([job, files]) => [...files].filter((f) => !runs(f, job) && !(job === "build" && NATIVE_SOURCE.test(f))).map((f) => `${job} reads ${f}`));
 
-describe("scopeOf runs the suite that reads a change", () => {
-  test("a doc a test reads runs the app suites", () => {
-    const docs = docsTestsRead();
-    assert.ok(docs.length >= 7, `only ${docs.length} docs found read by tests`);
-    assert.deepEqual(skips("app", docs), [], "a change to only these skips the suite that reads them");
-  });
-
-  test("a doc a test reads that the allowlist misses is caught", () => {
-    assert.deepEqual(skips("app", [...docsTestsRead(), PLANTED_DOC]), [PLANTED_DOC]);
-  });
-
-  test("a test that lists the repository runs on a change to any tracked path", () => {
-    const listers = testsListingTheRepo();
-    for (const known of ["docReferences", "licence", "ciScope"]) {
-      assert.ok(listers.includes(`tests/tooling/${known}.test.ts`), `${known} is not seen to list the repo`);
+describe("the table holds to what each job reads", () => {
+  test("the reading sees each job's files, the ones named by path included", () => {
+    const known: Record<string, [number, string[]]> = {
+      native: [900, ["components/GameTable.tsx", "tests/native/setup.ts", "tools/suites/native/results-jest-reporter.mjs", "scripts/bench/diagnostics-verdict.mjs", "scripts/metro/minify.js", "config/eslint/guards.cjs"]],
+      browser: [900, ["app/index.tsx", "server/app.ts", "migrations/0000_baseline.sql", "scripts/dev/dev-stack.mjs", "tools/suites/browser/await-artifact.mjs", ".maestro/smoke.yaml", "public/index.html"]],
+      build: [900, ["app/index.tsx", "server/app.ts", "legal/PRIVACY.md", "scripts/build/bundle-budget.mjs", "scripts/health.mjs", "scripts/dev/e2eBuildMark.mjs", ".github/actions/install/action.yml"]],
+      lint: [2000, ["config/tsconfig.strictIndexed.json", "tools/ci/typecheck.mjs", "deploy/alerts.yml", "migrations/0000_baseline.sql"]],
+    };
+    assert.deepEqual(Object.keys(reads).sort(), JOBS.filter((job) => job !== "verify").sort());
+    for (const [job, [floor, files]] of Object.entries(known)) {
+      const seen = reads[job as keyof typeof reads];
+      assert.ok(seen.size >= floor, `${job}: only ${seen.size} files read`);
+      assert.deepEqual(files.filter((f) => !seen.has(f)), [], job);
     }
-    const skipped = listers.flatMap((lister) => {
-      const jobs = jobsRunning(lister);
-      if (jobs.length === 0) return [`${lister}: no CI job runs it`];
-      const runs = (f: string) => jobs.some((job) => JOBS[job]?.(scopeOf([f])));
-      return tracked.filter((f) => !runs(f)).map((f) => `${f} skips ${lister}`);
-    });
-    assert.deepEqual(skipped.slice(0, 20), [], `${skipped.length} path/scan pairs skip the scan`);
+  });
+
+  test("a file a job reads runs that job", () => assert.deepEqual(unseen(reaches), []));
+
+  test("planted: a server helper a native test imports, and a spec's input under docs/, are caught", () => {
+    const planted = unseen(reaches, { native: new Set(["server/app.ts"]), browser: new Set(["docs/a.json"]) });
+    assert.deepEqual(planted, ["native reads server/app.ts", "browser reads docs/a.json"]);
+  });
+
+  test("every row decides some tracked path, or one ci.yml or Expo names", () => {
+    const first = (file: string) => TABLE.findIndex(([pattern]) => path.posix.matchesGlob(file, `${pattern.startsWith("*") ? "**/" : ""}${pattern}${pattern.endsWith("/") ? "**" : ""}`));
+    const decided = new Set([...tracked, "app.config.ts", "google-services.json"].map(first));
+    assert.deepEqual(TABLE.filter(([pattern], i) => !pattern.includes("#") && !decided.has(i)).map(([pattern]) => pattern), []);
+  });
+
+  test("a job word is one ci.yml or native.yml runs, and a named spec exists", () => {
+    const specs = specFilesIn();
+    for (const [pattern, jobs] of TABLE) {
+      for (const word of jobs.split(" ").filter(Boolean)) {
+        const [job, asks] = word.split(":");
+        assert.ok(["native", "lint", "browser", "build", "compile"].includes(job!), `${pattern}: ${word}`);
+        assert.ok(asks === undefined || ["smoke", "server", "itself"].includes(asks) || specs.includes(asks), `${pattern}: ${word}`);
+      }
+    }
   });
 });
 
-describe("scopeOf, change by change", () => {
-  const rows: [string, string[], { app: boolean; scans: boolean }][] = [
-    ["prose alone skips the app suites and still runs the scans", ["docs/research/a-note.md"], { app: false, scans: true }],
-    ["a nested README is prose", ["tests/e2e/online-table-record/README.md"], { app: false, scans: true }],
-    ["the root README is asserted on, by licence.test.ts", ["README.md"], { app: true, scans: true }],
-    ["docs TypeScript is in tsconfig.json", ["docs/specs/a-note.ts"], { app: true, scans: true }],
-    ["research TypeScript is excluded from tsconfig.json", ["docs/research/a-note.ts"], { app: false, scans: true }],
-    ["a doc the suite asserts on is not prose", ["docs/product/GAME-RULES.md"], { app: true, scans: true }],
-    ["the agent docs run the app suites", ["docs/agents/RULES.md"], { app: true, scans: true }],
-    ["the root CLAUDE.md run the app suites", ["CLAUDE.md"], { app: true, scans: true }],
-    ["an area CLAUDE.md is read by the scans", ["components/CLAUDE.md"], { app: false, scans: true }],
-    ["a command file run the app suites", [".claude/commands/ticket.md"], { app: true, scans: true }],
-    ["game code runs the app suites only", ["app/index.tsx"], { app: true, scans: true }],
-    ["the agent tools run the app suites", ["tools/agent/reap.mjs"], { app: true, scans: true }],
-    ["this workflow run the app suites", [".github/workflows/ci.yml"], { app: true, scans: true }],
-    ["the preload in every test file's process run the app suites", ["scripts/lib/blockingStdout.mjs"], { app: true, scans: true }],
-    ["a path no rule names runs the app suites", ["newdir/thing.xyz"], { app: true, scans: true }],
-    ["prose beside code is not prose alone", ["docs/research/a-note.md", "app/index.tsx"], { app: true, scans: true }],
-    ["no change runs the app suites and nothing that reads paths", [], { app: true, scans: false }],
+describe("change by change", () => {
+  const APP = ["native", "lint", "browser", "build"];
+  const rows: [string, string[], string[]][] = [
+    ["a screen", ["components/GameTable.tsx"], APP],
+    ["a path in no row", ["newdir/thing.xyz"], APP],
+    ["a new file at the root", ["newtool.config.js"], APP],
+    ["a folder that only ends like a row's", ["newdir/docs/x.ts"], APP],
+    ["no change", [], APP],
+    ["documents", ["docs/agents/RULES.md", "README.md", "CLAUDE.md", "components/CLAUDE.md", ".claude/commands/ticket.md"], []],
+    ["a document beside a screen", ["docs/research/a-note.md", "app/index.tsx"], APP],
+    ["monitoring, alerts and the runbooks (PR 2495)", ["deploy/alerts.yml", "deploy/alerts.test.yml", "docs/operations/HOSTING.md", "infra/monitoring/coolify-monitoring.mjs", "infra/setup-vm.sh", "tests/tooling/infraScripts.test.ts"], ["lint"]],
+    ["the choice of what CI runs (PR 2498)", ["tools/ci/scopeOf.mjs", "tools/ci/scope.mjs", "tools/ci/gate.mjs", "tools/ci/test-verdict.mjs", "tools/ci/full-green.mjs", "tests/tooling/ciScope.test.ts"], ["lint"]],
+    ["the server, with its own tests", ["server/app.ts", "tests/server/x.test.ts"], ["lint", "browser", "build"]],
+    ["the agents' and a person's own commands", ["scripts/ci.mjs", "scripts/ios-device.mjs", ".githooks/pre-push", "tools/agent/reap.mjs", "eslint.config.js"], ["lint"]],
+    ["the image, releases, art and the store build", ["Dockerfile", "tools/release/release.mjs", "scripts/art/bake-card-art.mjs", "scripts/store/ios-store.sh", "deploy/db-roles.sql"], ["lint"]],
+    ["the browser run's own tools", ["tools/suites/browser/e2eGlobalTimeout.mjs"], ["lint", "browser"]],
+    ["jest's own tools", ["tools/suites/native/native-budget.mjs"], ["native", "lint"]],
+    ["one browser spec", ["tests/e2e/cardRects.spec.ts"], ["lint", "browser"]],
+    ["one native test", ["tests/native/dealFeel.test.tsx"], ["native", "lint"]],
+    ["a page the server serves", ["legal/PRIVACY.md"], ["build"]],
+    ["Swift", ["modules/murlan-orientation/ios/MurlanOrientationModule.swift"], []],
+    ["another workflow", [".github/workflows/soak.yml"], []],
   ];
   for (const [name, changed, want] of rows) {
-    test(name, () => {
-      const { app, scans } = scopeOf(changed);
-      assert.deepEqual({ app, scans }, want);
+    test(`${name} runs ${want.join(", ") || "none of them"}, and verify`, () => {
+      assert.deepEqual(JOBS.filter((job) => scopeOf(changed)[job]), JOBS.filter((job) => job === "verify" || want.includes(job)));
     });
   }
 
-  const suites: [string, string[], string[]][] = [
-    ["a screen", ["components/GameTable.tsx"], ["native", "browser", "build"]],
-    ["a path no rule names", ["newdir/thing.xyz"], ["native", "browser", "build"]],
-    ["the server, with its own tests", ["server/app.ts", "tests/server/x.test.ts"], ["browser", "build"]],
-    ["the server beside a screen", ["server/app.ts", "app/index.tsx"], ["native", "browser", "build"]],
-    ["a node test, a rule and a scheduled workflow", ["tests/tooling/x.test.ts", "docs/agents/RULES.md", ".github/workflows/soak.yml"], []],
-    ["the agents' own commands, hooks and lint", ["scripts/ci.mjs", "scripts/setup.mjs", ".githooks/pre-push", "tools/agent/reap.mjs", "eslint.config.js"], []],
-    ["monitoring, alerts and the runbooks (PR 2495)", ["deploy/alerts.yml", "deploy/alerts.test.yml", "docs/operations/HOSTING.md", "infra/monitoring/coolify-monitoring.mjs", "infra/setup-vm.sh"], []],
-    ["the image, releases, art and the store build", ["Dockerfile", "tools/release/release.mjs", "scripts/art/bake-card-art.mjs", "scripts/store/kit.ts", "scripts/build/ios-store.sh", "deploy/db-roles.sql"], []],
-    ["the runtime production and the build read", ["deploy/runtime.json"], ["native", "browser", "build"]],
-    ["a page the server serves", ["legal/PRIVACY.md"], ["native", "browser", "build"]],
-    ["this workflow", [".github/workflows/ci.yml"], ["native", "browser", "build"]],
-    ["a CI tool", ["tools/ci/e2eGlobalTimeout.mjs"], ["native", "browser", "build"]],
-    ["no change", [], ["native", "browser", "build"]],
-  ];
-  for (const [name, changed, want] of suites) {
-    test(`${name} runs ${want.join(", ") || "none of the app's own suites"}`, () => {
-      assert.deepEqual(["native", "browser", "build"].filter((job) => JOBS[job]!(scopeOf(changed))), want);
-    });
-  }
-
-  test("no native or browser test imports what those suites skip", () => {
-    const suite = tracked.filter((f) => /^tests\/(native|e2e)\/.*\.[mt]sx?$/.test(f) || f === "tests/e2e/playwright.config.ts");
-    assert.ok(suite.length > 300, `only ${suite.length} files read`);
-    const reached = suite.flatMap((f) => moduleEdges(f, read(f), { types: false }).filter((e) => e.local).map((e) => localPath(f, e.spec)).filter((to): to is string => to !== null && tracked.includes(to)).map((to) => ({ f, to })));
-    const skipped = reached.filter(({ f, to }) => !JOBS[f.startsWith("tests/native/") ? "native" : "browser"]!(scopeOf([to])));
-    assert.deepEqual(skipped.map(({ f, to }) => `${f} imports ${to}`), []);
+  test("the specs a pull request is asked for", () => {
+    const asks: [string, string | null][] = [["components/GameTable.tsx", "all"], ["server/app.ts", "server"], ["lib/game/bot.ts", "smoke"], ["tests/e2e/cardRects.spec.ts", "itself"], ["tests/e2e/helpers/bot.ts", "all"], [".maestro/smoke.yaml", "smokeFlowCopy.spec.ts"], ["docs/x.md", null]];
+    for (const [file, want] of asks) assert.equal(specsOf(file), want, file);
+    assert.deepEqual(pullRequestSpecs(specFilesIn(), [".maestro/smoke.yaml", "docs/x.md"]), ["smokeFlowCopy.spec.ts"]);
   });
 });
 
-describe("every tracked source file under a code directory runs the app suites", () => {
-  const dirs = ["app", "components", "context", "lib", "server", "shared", "modules"];
-  const missed = (scopeFn: typeof scopeOf) =>
-    dirs.flatMap((d) => tracked.filter((f) => f.startsWith(`${d}/`) && SOURCE.test(f) && !scopeFn([f]).app));
-  test("none of them is skipped, so a suite never misses the file it pins", () => {
-    for (const d of dirs) assert.ok(tracked.some((f) => f.startsWith(`${d}/`) && SOURCE.test(f)), `${d}/ holds no tracked source: the scan reads nothing`);
-    assert.deepEqual(missed(scopeOf), []);
+describe("ci.yml counts by the jobs whose steps moved", () => {
+  const text = read(WORKFLOW);
+  const moved = (after: string | null, before: string | null = text) => partsOf([WORKFLOW], () => before, () => after);
+  const into = (job: string, line: string) => text.replace(new RegExp(`^  ${job}:\n`, "m"), (at) => `${at}${line}\n`);
+  const jobsOf = (after: string) => JOBS.filter((job) => scopeOf(moved(after))[job]);
+
+  test("every job has a row, so none is read as new", () => {
+    const listed = Object.keys(parse(text).jobs);
+    assert.deepEqual(listed.filter((job) => !TABLE.some(([pattern]) => pattern === `${WORKFLOW}#${job}`)), []);
+    for (const job of listed) assert.deepEqual(moved(into(job, "    x: 1")), [`${WORKFLOW}#${job}`]);
   });
-  test("planted: a scope that exempts components/table/ is caught", () => {
-    const planted = ((changed: string[]) => (changed.every((f) => f.startsWith("components/table/")) ? { app: false, scans: true } : scopeOf(changed))) as typeof scopeOf;
-    assert.ok(missed(planted).includes("components/table/scorePillModel.ts"));
+
+  test("an edit to a job's own steps runs that job", () => {
+    for (const job of ["native", "lint", "browser", "build"]) assert.deepEqual(jobsOf(into(job, "    x: 1")), ["verify", job]);
+    assert.deepEqual(jobsOf(into("secrets", "    x: 1")), ["verify", "browser"]);
+    assert.deepEqual(jobsOf(into("scope", "    x: 1")), ["verify", "browser"]);
   });
+
+  test("a comment runs no job more, and anything that cannot be told apart runs them all", () => {
+    assert.deepEqual(moved(into("browser", "    # a word")), [`${WORKFLOW}#comments`]);
+    assert.deepEqual(jobsOf(into("browser", "    # a word")), ["verify"]);
+    for (const after of [text.replace("contents: read", "contents: write"), text.replace("GITLEAKS_IMAGE:", "OTHER:"), into("lint", "    x: 1").replace("name: CI", "name: C")]) assert.deepEqual(jobsOf(after), [...JOBS]);
+    assert.deepEqual(jobsOf(`${text}\n  brand-new:\n    runs-on: x\n`), [...JOBS]);
+    assert.deepEqual([moved(null), moved(text, null)], [[WORKFLOW], [WORKFLOW]]);
+  });
+
+  test("every scope output a job reads is one the scope job declares", () => {
+    const declared = Object.keys(parse(text).jobs.scope.outputs);
+    assert.deepEqual([...text.matchAll(/needs\.scope\.outputs\.([\w-]+)/g)].map((m) => m[1]!).filter((name) => !declared.includes(name)), []);
+  });
+
+  test("no job leans on another's text through a YAML anchor", () => assert.doesNotMatch(text, /^\s*(?:[\w-]+:|-)?\s*[&*][\w-]+\s*$/m));
+});
+
+test("a test that lists the repository runs on every change", () => {
+  const listers = testsListingTheRepo();
+  for (const known of ["docReferences", "licence", "ciScope"]) assert.ok(listers.includes(`tests/tooling/${known}.test.ts`), `${known} is not seen to list the repo`);
+  assert.deepEqual(listers.filter((f) => !jobsRunning(f).includes("verify")), []);
 });
 
 describe("the verdict's own test is in the suite no change can skip", () => {
@@ -187,7 +195,7 @@ describe("the verdict's own test is in the suite no change can skip", () => {
   test("npm test lists it, and verify runs on a change of any single path, prose included", () => {
     assert.ok(tracked.includes(TEST));
     assert.ok(SUITES.find((s) => s.name === "npm test")!.lists(TEST));
-    for (const changed of [["docs/research/a-note.md"], [TEST], ["lib/e2eTrace.ts"]]) assert.ok(JOBS.verify(scopeOf(changed)), changed.join());
+    for (const changed of [["docs/research/a-note.md"], [TEST], ["lib/e2eTrace.ts"]]) assert.ok(scopeOf(changed).verify, changed.join());
   });
 });
 
@@ -202,10 +210,10 @@ test("ci.yml's scope step asks scope.mjs", () => {
 /** A repository whose change is `files`. */
 const changing = (...files: string[]) => Object.assign(() => "", { text: () => "", lines: () => files });
 
-describe("every job the scope gates reads its own key of JOBS", () => {
+describe("every job the scope gates reads its own key", () => {
   const workflow = read(".github/workflows/ci.yml");
 
-  test("ci.yml's conditions are JOBS's", () => assert.deepEqual(conditionsOffJobs(workflow), []));
+  test("ci.yml's conditions are the table's jobs", () => assert.deepEqual(conditionsOffJobs(workflow), []));
 
   test("scope.mjs prints every JOBS key, in each of its modes", () => {
     const jobs = (line: string) => JSON.parse(line.slice("jobs=".length));
@@ -214,7 +222,7 @@ describe("every job the scope gates reads its own key of JOBS", () => {
     const again = jobs(output(["HEAD", "--browser-only"], changing("app/index.tsx")));
     assert.deepEqual(Object.entries(again).filter(([, runs]) => runs), [["browser", true]]);
     assert.ok(Object.values(jobs(output(["HEAD", "--browser-only"], changing("docs/research/a-note.md")))).every((v) => v === false));
-    for (const mode of [all, again, jobs(output(["HEAD"]))]) assert.deepEqual(Object.keys(mode).sort(), Object.keys(JOBS).sort());
+    for (const mode of [all, again, jobs(output(["HEAD"]))]) assert.deepEqual(Object.keys(mode).sort(), [...JOBS].sort());
   });
 
   test("scope.mjs --native compiles with no base to compare, and not for a change to game code", () => {

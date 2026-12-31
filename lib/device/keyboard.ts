@@ -48,14 +48,14 @@ function browserLeaves(): { from: number; to: number } | null {
 /** The part of the window a keyboard leaves free, in the points of the page this is asked in; null while there is none. */
 export function useKeyboardLeaves(): { from: number; to: number } | null {
   const [left, setLeft] = useState<{ from: number; to: number } | null>(null);
-  const [over, setOver] = useState(0);
+  const [keys, setKeys] = useState<{ height: number; screenY: number } | null>(null);
   const { height } = useOrientedWindow();
   const zoom = useZoom();
   useEffect(() => {
     if (Platform.OS !== "web") {
       const came = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
       const went = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
-      const heard = [Keyboard.addListener(came, (e) => setOver(e.endCoordinates.height)), Keyboard.addListener(went, () => setOver(0))];
+      const heard = [Keyboard.addListener(came, (e) => setKeys(e.endCoordinates)), Keyboard.addListener(went, () => setKeys(null))];
       return () => heard.forEach((one) => one.remove());
     }
     const seen = window.visualViewport;
@@ -73,6 +73,7 @@ export function useKeyboardLeaves(): { from: number; to: number } | null {
       seen.removeEventListener("scroll", read);
     };
   }, []);
-  if (Platform.OS !== "web") return over > 0 ? { from: 0, to: height - over } : null;
+  // Android's height leaves out the navigation bar, which the page is drawn behind; an iPhone that cross-fades its keyboard says it is at 0.
+  if (Platform.OS !== "web") return keys && keys.height > 0 ? { from: 0, to: Platform.OS === "ios" ? height - keys.height : keys.screenY } : null;
   return left && { from: left.from / zoom, to: left.to / zoom };
 }

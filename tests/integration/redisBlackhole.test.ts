@@ -11,7 +11,7 @@ import { dropSchema, hasDatabase, scopedDatabaseUrl, skipMessage } from "../help
 import { boot, type Instance } from "../helpers/instance.ts";
 import { dropKeyspace } from "../helpers/redisKeys.ts";
 import { startProxy, targetOf, viaProxy, type Proxy } from "../helpers/tcpProxy.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 
 const REPLACED_WITHIN_MS = 15_000;

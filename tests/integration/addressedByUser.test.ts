@@ -11,7 +11,7 @@
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { connectAs, reconnectWith, waitFor, waitForWhere, type TestSocket } from "../helpers/client.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import {
   startTestServer,
   hasDatabase,

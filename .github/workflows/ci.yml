@@ -1,7 +1,7 @@
 name: CI
 
 # Two lanes (docs/adr/0035-a-fast-pull-request-lane.md). A pull request runs everything but the
-# browser suite, of which it runs the specs its change can break (tests/e2e/tiers.mjs).
+# browser suite, of which it runs the specs its change can break (tools/ci/pullRequestSpecs.mjs).
 # A push to main or a release branch runs the whole browser suite unless a run already passed that
 # tree with every job and spec, and no image is published without it. The device compiles are
 # native.yml's, after the merge.
@@ -617,7 +617,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node tools/ci/await-artifact.mjs e2e-web "Secret scan" 60
+        run: node tools/suites/browser/await-artifact.mjs e2e-web "Secret scan" 60
       - name: Take the web bundle
         id: first-take
         if: steps.bundle.outcome == 'success'

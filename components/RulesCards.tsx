@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { widthAbreast } from "@/components/abreast";
 import { useOpenPage } from "@/components/pageFlight";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { CARD_H, CARD_W } from "@/components/cardFaceModel";
@@ -108,7 +109,7 @@ export function CombosView({ page: { across, h, lying } }: { page: Page }) {
   const gridW = lying ? across * GRID.share[set] : across;
   const side = GRID.side[set];
   const gridH = lying ? h : h * KEYS_H;
-  const keyW = (gridW - (GRID.across - 1) * GRID.gap) / GRID.across;
+  const keyW = widthAbreast(gridW, GRID.across, GRID.gap);
   const keyH = Math.min(GRID.most, (gridH - GRID.gap) / 2);
   const longest = Math.max(...TYPES.flatMap((type) => comboName(type, t).split(" ")).map((word) => word.length));
   const wordSize = fitSize(longest, keyW - 2 * side, WORD);

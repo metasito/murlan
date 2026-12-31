@@ -1,8 +1,8 @@
 // How a box the browser drew must sit on the rect `tableRects` solved for it: tests/e2e/tableRects.spec.ts
 // applies these to the page, tests/ui-rules/drawnFit.test.ts holds them to the evidence.
-import { aligned, type Align } from "../../components/flexAlign.ts";
-import type { Rect } from "../../components/tableRects.ts";
-import { TEXT_METRICS } from "../../components/table/textMetrics.generated.ts";
+import { aligned, type Align } from "../../../components/flexAlign.ts";
+import type { Rect } from "../../../components/tableRects.ts";
+import { TEXT_METRICS } from "../../../components/table/textMetrics.generated.ts";
 
 /**
  * How the solver's rect holds what the page draws.

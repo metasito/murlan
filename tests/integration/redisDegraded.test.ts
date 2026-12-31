@@ -12,7 +12,7 @@ import { boot, type Instance } from "../helpers/instance.ts";
 import { driveRound } from "../helpers/gameDriver.ts";
 import { dropKeyspace } from "../helpers/redisKeys.ts";
 import { startProxy, targetOf, viaProxy, type Proxy } from "../helpers/tcpProxy.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 
 describe("Redis stopped mid-game", { skip: hasDatabase() ? false : skipMessage() }, () => {

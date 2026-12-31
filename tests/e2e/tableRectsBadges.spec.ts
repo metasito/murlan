@@ -5,9 +5,9 @@ import { test, expect } from "./fixtures";
 import { openOnlineTable } from "./helpers/onlineTable";
 import { PHONES } from "./helpers/phones";
 import { BADGES, misfits, settled } from "./helpers/drawnRects";
-import { INSETS } from "../helpers/phoneTable";
+import { INSETS } from "./helpers/phoneTable";
 import { tableRects } from "../../components/tableRects";
-import { TABLETS } from "../helpers/tableScenes";
+import { TABLETS } from "./helpers/tableScenes";
 
 const SIXTEEN = PHONES.find((p) => p.name === "iPhone 16 Pro")!;
 const SE = PHONES.find((p) => p.name === "iPhone SE")!;

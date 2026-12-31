@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const watchModule = pathToFileURL(path.resolve(import.meta.dirname, "..", "..", "scripts", "lib", "parentWatch.mjs")).href;
+const watchModule = pathToFileURL(path.resolve(import.meta.dirname, "..", "..", "scripts", "dev", "parentWatch.mjs")).href;
 
 const alive = (pid: number) => {
   try {

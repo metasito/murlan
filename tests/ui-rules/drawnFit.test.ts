@@ -2,7 +2,7 @@
 // as the drawn tables measured, and see what they are for.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { fits, HINT_PER_GLYPH, TOLERANCE, unpriced, type Box } from "../helpers/drawnFit.ts";
+import { fits, HINT_PER_GLYPH, TOLERANCE, unpriced, type Box } from "../e2e/helpers/drawnFit.ts";
 import { noticeBox } from "../../components/table/noticeModel.ts";
 import { TEXT_METRICS } from "../../components/table/textMetrics.generated.ts";
 

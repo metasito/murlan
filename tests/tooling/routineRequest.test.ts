@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { Writable } from "node:stream";
 import { createLogger } from "../../server/shared/logger.ts";
 import { createRequestLogger } from "../../server/http/logger.ts";
-import { routineRequest } from "../../scripts/lib/routineRequest.mjs";
+import { routineRequest } from "../../scripts/dev/routineRequest.mjs";
 
 test("a browser run's server output loses the answered requests and keeps everything else", async () => {
   const lines: string[] = [];

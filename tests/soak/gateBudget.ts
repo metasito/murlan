@@ -4,10 +4,10 @@
 // multiply, and every wait around it is one it does. A budget shared between the two
 // is one a slow runner can spend the window's share of, so the timeout is derived
 // from the window instead, with the stall allowance beside it scaled, and the two
-// are what a passing test may spend of it (tests/helpers/timeoutHeadroom.mjs).
+// are what a passing test may spend of it (tests/native/helpers/timeoutHeadroom.mjs).
 import { readFileSync } from "node:fs";
 import { DEADLINE_SCALE, SLOW_RUNNER_SCALE } from "../helpers/client.ts";
-import { HEADROOM_SHARE } from "../helpers/timeoutHeadroom.mjs";
+import { HEADROOM_SHARE } from "../native/helpers/timeoutHeadroom.mjs";
 
 /** `settle`'s cap, so the reserve kept for it and the cap it waits to are one number. */
 export const SETTLE_CAP_MS = 4_000;

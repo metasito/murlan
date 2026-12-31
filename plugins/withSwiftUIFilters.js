@@ -1,9 +1,9 @@
 const { withAppDelegate } = require("expo/config-plugins");
 
 const FACTORY = "    reactNativeFactory = factory\n";
-const CALL = "    MurlanReactNativeFlags.enableSwiftUIFilters()\n";
+const CALL = "    MurlanReactNativeFlags.enableSwiftUIFilters()\n    MurlanReactNativeFlags.hideScrollEdgeEffects()\n";
 
-/** The generated AppDelegate, calling the override between creating the factory and starting it (MurlanReactNativeFlags.h). */
+/** The generated AppDelegate, calling the overrides between creating the factory and starting it (MurlanReactNativeFlags.h). */
 function insertSwiftUIFilters(source) {
   if (source.includes(CALL)) return source;
   if (!source.includes(FACTORY) || !source.includes("\nimport React\n")) {

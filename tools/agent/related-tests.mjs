@@ -8,7 +8,7 @@ import { minimatch } from "minimatch";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
 import { aliasedSpellings } from "../../scripts/lib/pathMappings.mjs";
 import { changedFiles, git } from "../../scripts/lib/cli.mjs";
-import { budgetLines } from "../ci/native-budget.mjs";
+import { budgetLines } from "../suites/native/native-budget.mjs";
 
 /** Untracked files are included: a test file not yet added is one the change adds (RULES.md 3). */
 export const RELATED_CHANGES = Object.freeze({ base: "origin/main", range: "...", worktree: true, untracked: true });
@@ -83,7 +83,7 @@ if (isInvokedDirectly(process.argv[1], import.meta.url)) {
     rmSync(out, { force: true });
     const status = spawnSync(process.execPath, [jest, ...onLocalProjects([...run, "--json", `--outputFile=${out}`])], { stdio: "inherit" }).status;
     if (existsSync(out)) {
-      console.log(`native budget — CI's run judges (tools/ci/native-budget.mjs); a file marked at risk is shrunk or split before review:`);
+      console.log(`native budget — CI's run judges (tools/suites/native/native-budget.mjs); a file marked at risk is shrunk or split before review:`);
       console.log(budgetLines(JSON.parse(readFileSync(out, "utf8")), localProjectOf, process.cwd(), changed).join("\n"));
     }
     process.exit(status ?? 1);

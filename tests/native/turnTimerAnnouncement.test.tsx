@@ -10,7 +10,7 @@ import { act, render, screen } from '@testing-library/react-native';
 import { TurnChip } from '@/components/table/notices/hud';
 import { urgentThresholdSeconds } from '@/components/turnTimerUi';
 import { tn } from '@/lib/i18n';
-import { liveRegions } from '../helpers/liveRegions';
+import { liveRegions } from './helpers/liveRegions';
 
 const CLOCK_SECONDS = 30;
 const THRESHOLD = urgentThresholdSeconds(CLOCK_SECONDS);

@@ -8,7 +8,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
-import { serve } from "../dev/play-check.mjs";
+import { serve } from "../play-check.mjs";
 import { SCREEN } from "./designs.ts";
 import { buildWeb, screenOf } from "./web.ts";
 import { webpOf } from "./webp.ts";

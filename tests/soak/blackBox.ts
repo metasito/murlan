@@ -6,7 +6,7 @@ import { io, type Socket } from "socket.io-client";
 import { gameStateSchema, PROTOCOL_VERSION, type PackedGameState, type WireGameState } from "../../shared/protocol.ts";
 import { getAllValidPlays, getValidGivebackCards, tableDemand } from "../../lib/game/gameEngine.ts";
 import { moveIntent } from "../helpers/moveIntent.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 
 export type AnySocket = Socket<Record<string, (...args: never[]) => void>, Record<string, (...args: never[]) => void>>;
 

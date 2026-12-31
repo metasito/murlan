@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { DEADLINE_SCALE, eventually, reconnectWith, register, connectAs, waitFor, waitForWhere, type TestSocket } from "../helpers/client.ts";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
 import { boot, stopInstance, type Instance } from "../helpers/instance.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { INSTANCE_TTL_MS, HEARTBEAT_MS } from "../../server/store/presence.ts";
 import { lobbyGraceMs, pending, seatKey } from "../../server/game/gameTimers.ts";
 import { roomStore } from "../../server/store/roomStore.ts";

@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { usePathname } from "expo-router";
 import Constants from "expo-constants";
+import { TextInput } from "@/components/parts/TextInput";
 import { MenuButton } from "@/components/MenuButton";
 import { MenuFrame } from "@/components/MenuLayout";
 import { usePage } from "@/components/pageFrame";
@@ -91,7 +92,6 @@ const styles = StyleSheet.create({
     padding: Spacing.cosy,
     borderRadius: Radius.md,
     ...Surface.sunk,
-    textAlignVertical: "top",
   },
   tall: { height: undefined, flexGrow: 1, minHeight: INPUT.least, maxHeight: INPUT.most },
   beside: { flex: 1 },

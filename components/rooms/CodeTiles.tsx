@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
+import { KeyboardAvoidingView, Platform, StyleSheet, Text, View, type TextInputInstance } from "react-native";
+import { TextInput } from "@/components/parts/TextInput";
 import { Picture } from "@/components/parts/Picture";
 import { useFontScale } from "@/lib/device/orientation";
 import Animated, { useAnimatedStyle, withSpring } from "react-native-reanimated";

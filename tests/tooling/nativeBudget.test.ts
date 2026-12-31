@@ -6,8 +6,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import { loadWorkflow, step } from "../helpers/workflow.ts";
-import { HARD_FACTOR } from "../../tools/ci/e2e-budget.mjs";
-import NativeBudgetReporter, { BUDGET_S, budgetLines, CI_SLOWER, EXCEPTIONS, MAX_EXCEPTION_S, OUTSIDE_S, overBudget } from "../../tools/ci/native-budget.mjs";
+import { HARD_FACTOR } from "../../tools/suites/hardFactor.mjs";
+import NativeBudgetReporter, { BUDGET_S, budgetLines, CI_SLOWER, EXCEPTIONS, MAX_EXCEPTION_S, OUTSIDE_S, overBudget } from "../../tools/suites/native/native-budget.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 const exceptions: Record<string, { seconds: number; why: string }> = EXCEPTIONS;
@@ -139,6 +139,6 @@ test("CI runs the budget over the native suite, and nothing else does", () => {
     const out = execFileSync(process.execPath, ["-e", "console.log(JSON.stringify(require('./jest.config.js').reporters))"], { cwd: repoRoot, env, encoding: "utf8" });
     return JSON.parse(out) as string[];
   };
-  assert.ok(reporters("true").some((r) => r.endsWith("tools/ci/native-budget.mjs")));
-  assert.ok(!reporters(undefined).some((r) => r.endsWith("tools/ci/native-budget.mjs")));
+  assert.ok(reporters("true").some((r) => r.endsWith("tools/suites/native/native-budget.mjs")));
+  assert.ok(!reporters(undefined).some((r) => r.endsWith("tools/suites/native/native-budget.mjs")));
 });

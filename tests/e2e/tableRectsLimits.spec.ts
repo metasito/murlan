@@ -7,14 +7,14 @@ import { skipToExchangePrompt } from "./helpers/exchangePrompt";
 import { installVirtualClock, stepUntil } from "./helpers/virtualClock";
 import { openOnlineTable } from "./helpers/onlineTable";
 import { PHONES } from "./helpers/phones";
-import { INSETS } from "../helpers/phoneTable";
+import { INSETS } from "./helpers/phoneTable";
 import { CORNER_KEYS, misfits, settled } from "./helpers/drawnRects";
 import { check, open, turnTo } from "./helpers/tableRectsCheck";
 import { tableRects } from "../../components/tableRects";
 import { createDeck } from "../../lib/game/gameEngine";
 import { LOCALE_KEY } from "../../lib/storageKeys";
 import { USERNAME_MAX } from "../../shared/username";
-import { gameTable, TABLETS, type DrawnTable } from "../helpers/tableScenes";
+import { gameTable, TABLETS, type DrawnTable } from "./helpers/tableScenes";
 import { readHandArrival } from "../../components/table/exchangeModel";
 
 const SIXTEEN = PHONES.find((p) => p.name === "iPhone 16 Pro")!;

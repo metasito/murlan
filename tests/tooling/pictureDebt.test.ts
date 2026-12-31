@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { debtProblems, dimensionsOf, PICTURE_DEBT, PICTURE_DEBT_COUNT } from "../../tools/ci/pictureDebt.mjs";
+import { debtProblems, dimensionsOf, PICTURE_DEBT, PICTURE_DEBT_COUNT } from "../../tools/suites/browser/pictureDebt.mjs";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
 

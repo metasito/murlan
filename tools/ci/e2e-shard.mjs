@@ -9,7 +9,9 @@ import { appendFileSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
-import { prSpec, pullRequestSpecs } from "../../tests/e2e/tiers.mjs";
+import { prSpec } from "../../tests/e2e/tiers.mjs";
+import { pullRequestSpecs } from "./pullRequestSpecs.mjs";
+import { partsOf } from "./scopeOf.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const E2E_DIR = path.join(here, "..", "..", "tests", "e2e");
@@ -129,8 +131,11 @@ if (isInvokedDirectly(process.argv[1], import.meta.url)) {
   if (command !== "plan" || base === undefined) throw new Error("usage: node tools/ci/e2e-shard.mjs plan <base, or an empty string for every spec> [timings.json…]");
   const timings = { ...readTimings(), ...medianTimings(runs.map(readTimings)) };
   const all = specFilesIn();
+  const git = (/** @type {string[]} */ ...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   // `-z`, as the verdict lists the change (tools/ci/test-verdict.mjs), so both pick the same specs.
-  const files = base ? pullRequestSpecs(all, execFileSync("git", ["diff", "--name-only", "-z", base, "HEAD"], { encoding: "utf8" }).split("\0").filter(Boolean)) : all;
+  const at = (/** @type {string} */ rev) => (/** @type {string} */ file) => (git("ls-tree", "--name-only", rev, "--", file).trim() ? git("show", `${rev}:${file}`) : null);
+  const changed = () => partsOf(git("diff", "--no-renames", "--name-only", "-z", base, "HEAD").split("\0").filter(Boolean), at(base), at("HEAD"));
+  const files = base ? pullRequestSpecs(all, changed()) : all;
   const shards = matrixOf(files, timings);
   const out = `shards=${JSON.stringify(shards)}\nshard-count=${shards.length}\nall-specs=${files.length === all.length}\ntimings=${JSON.stringify(timings)}\n`;
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, out);

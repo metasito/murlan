@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, StyleSheet, Text, View } from "react-native";
+import { TextInput } from "@/components/parts/TextInput";
 import { PortraitName } from "@/components/parts/Portrait";
 import { AppModal } from "@/components/AppModal";
 import { ModalBanner } from "@/components/ModalBanner";
@@ -136,8 +137,6 @@ function Friends({
             autoCorrect={false}
             maxLength={USERNAME_MAX}
             returnKeyType="search"
-            // Android would otherwise cover a lying phone with an editor of its own.
-            disableFullscreenUI
             style={fieldStyles.input}
           />
         </FormField>

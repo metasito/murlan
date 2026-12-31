@@ -14,7 +14,7 @@ import {
 } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { liveRegions } from '../helpers/liveRegions';
+import { liveRegions } from './helpers/liveRegions';
 
 const WINDOW = { width: 568, height: 320, scale: 2, fontScale: 1 };
 import { GameTable } from '@/components/GameTable';

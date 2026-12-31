@@ -104,7 +104,7 @@ export async function dismissStartAnnouncement(page: Page): Promise<void> {
   await Promise.race([gate.click({ force: true, timeout: 10_000 }).then(() => gone, () => gone), gone]);
 }
 
-export { uniqueUsername } from "../../helpers/uniqueUsername.ts";
+export { uniqueUsername } from "./uniqueUsername.ts";
 
 /** Registers a brand-new account through the UI and lands back on the home screen. */
 export async function registerNewAccount(page: Page, username: string): Promise<void> {

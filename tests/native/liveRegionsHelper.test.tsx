@@ -8,7 +8,7 @@ import { Text, View } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 
 import { a11yVeiled } from '@/lib/a11y';
-import { isLiveRegion, liveRegions } from '../helpers/liveRegions';
+import { isLiveRegion, liveRegions } from './helpers/liveRegions';
 
 const Region = ({ label, live }: { label: string; live?: 'aria' | 'native' }) => (
   <Text

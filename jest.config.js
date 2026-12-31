@@ -47,6 +47,8 @@ const project = (platform) => ({
   // requiring react-native-reanimated throws before any test runs.
   resolver: require.resolve('react-native-reanimated/jest/resolver'),
   testEnvironment: `${rootDir}/tests/native/harness/timeoutHeadroomEnvironment.mjs`,
+  // jest-expo's own list, and Yoga, which comes as a module of the newer kind (tests/native/helpers/nativeLayout.ts).
+  transformIgnorePatterns: require(`jest-expo/${platform}/jest-preset`).transformIgnorePatterns.map((pattern) => pattern.replace('(?!(', '(?!(yoga-layout|')),
   // jest-expo stubs `react-native/asset-registry`, but react-native's index and its Image resolvers
   // require the private module behind that entry point directly, and so meet the real, empty registry.
   moduleNameMapper: { '(^|/)private/assets/AssetRegistry$': `${rootDir}/tests/native/harness/assetRegistry.ts` },
@@ -73,9 +75,9 @@ const compiled = {
 module.exports = {
   projects: [project('ios'), project('android'), compiled],
   // Jest's own reporter that prints a file only when it failed, then the summary.
-  reporters: process.env.CI ? ['agent', `${rootDir}/tools/ci/native-budget.mjs`, `${rootDir}/tools/ci/results-jest-reporter.mjs`] : ['agent'],
-  globalSetup: `${rootDir}/tools/ci/preflightMemory.mjs`,
-  // Eight times the slowest test and hook measured on the default (tests/helpers/timeoutHeadroom.mjs):
+  reporters: process.env.CI ? ['agent', `${rootDir}/tools/suites/native/native-budget.mjs`, `${rootDir}/tools/suites/native/results-jest-reporter.mjs`] : ['agent'],
+  globalSetup: `${rootDir}/tools/suites/preflightMemory.mjs`,
+  // Eight times the slowest test and hook measured on the default (tests/native/helpers/timeoutHeadroom.mjs):
   // 4.3 s on CI's cold transform cache, 8.6 s in ten local runs at CI's two workers. A test that needs
   // more names its own.
   testTimeout: 80_000,

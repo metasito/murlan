@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { resolve } from "node:path";
 import os from "node:os";
 import { writeFileSync } from "node:fs";
-import { localGlobalTimeoutMs } from "../../tools/ci/e2eGlobalTimeout.mjs";
+import { localGlobalTimeoutMs } from "../../tools/suites/browser/e2eGlobalTimeout.mjs";
 import { E2E_VOTE_DEADLINE_MS } from "./helpers/voteDeadline";
 import { NIGHTLY, PERF } from "./tiers.mjs";
 
@@ -24,7 +24,7 @@ process.env.MURLAN_MAIL_SINK = MAIL_SINK;
 // database. Run explicitly via `npm run test:e2e`.
 export default defineConfig({
   testDir: __dirname,
-  globalSetup: resolve(__dirname, "../../tools/ci/preflightMemory.mjs"),
+  globalSetup: resolve(__dirname, "../../tools/suites/preflightMemory.mjs"),
   // Recorded by `npm run perf:web` through playwright.perf.config.ts, never
   // here: frame timing on a shared runner is noisy, and a perf check that
   // goes red at random gets disabled and then lies (#118).
@@ -50,7 +50,7 @@ export default defineConfig({
   // intermediate form instead and `merge-reports` makes the one report the
   // workflow uploads. Locally there is nothing to merge.
   reporter: process.env.CI
-    ? [["list"], ["blob", { outputDir: "blob-report" }], [resolve(__dirname, "../../tools/ci/e2e-budget.mjs")], [resolve(__dirname, "../../tools/ci/results-playwright-reporter.mjs")]]
+    ? [["list"], ["blob", { outputDir: "blob-report" }], [resolve(__dirname, "../../tools/suites/browser/e2e-budget.mjs")], [resolve(__dirname, "../../tools/suites/browser/results-playwright-reporter.mjs")]]
     : [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]],
   forbidOnly: !!process.env.CI,
   use: {

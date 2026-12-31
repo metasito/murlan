@@ -1,5 +1,6 @@
 import React, { useRef, type ComponentProps } from "react";
-import { StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
+import { StyleSheet, Text, View, type TextInputInstance } from "react-native";
+import { TextInput } from "@/components/parts/TextInput";
 import { Pressable } from "@/components/parts/Pressable";
 import Svg, { Path } from "react-native-svg";
 import { AskCard } from "@/components/AskCard";

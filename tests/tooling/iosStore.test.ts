@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
-const SCRIPT = "scripts/build/ios-store.sh";
+const SCRIPT = "scripts/store/ios-store.sh";
 const { GIT_DIR: _dir, GIT_INDEX_FILE: _index, GIT_WORK_TREE: _tree, ...env } = process.env;
 const PASSED = { check_runs: [{ status: "completed", conclusion: "success" }] };
 

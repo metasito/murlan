@@ -129,7 +129,7 @@ test("a shard boots beside the app job, which restores, and waits for the app it
   const upload = (app.steps ?? []).find((s) => s.uses?.startsWith("actions/upload-artifact@"));
   const uploaded = String(upload?.with?.name);
   assert.equal(flows.permissions?.actions, "read");
-  const wait = indexWhere(flows, (s) => s.run?.trim() === `node tools/ci/await-artifact.mjs ${uploaded} "${app.name}"`);
+  const wait = indexWhere(flows, (s) => s.run?.trim() === `node tools/suites/browser/await-artifact.mjs ${uploaded} "${app.name}"`);
   const download = indexWhere(flows, (s) => !!s.uses?.startsWith("actions/download-artifact@") && s.with?.name === uploaded);
   assert.ok(wait !== -1 && download !== -1 && wait < download, "the download waits on the app job's upload");
   assert.ok(stepIndex(flows, "Stop the simulator services no flow needs") < wait, "the simulator settles while the app job runs");

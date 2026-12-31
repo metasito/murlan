@@ -16,7 +16,7 @@ import {
   type TestServer,
 } from "../helpers/testServer.ts";
 import { connectAs, eventually, nothingArrives, settled, waitFor, withholdStateAcks, type TestSocket } from "../helpers/client.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import type { IntentReply, WireGameState } from "../../shared/protocol.ts";
 import { stateAckTimeoutMs } from "../../server/game/gameTimers.ts";
 

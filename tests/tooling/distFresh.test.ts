@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { distIsFresh, inlinedEnv, writeStamp } from "../../scripts/lib/distFresh.mjs";
+import { distIsFresh, inlinedEnv, writeStamp } from "../../scripts/dev/distFresh.mjs";
 
 const INPUTS = ["app", "entry.ts"];
 

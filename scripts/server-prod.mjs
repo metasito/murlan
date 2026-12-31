@@ -3,10 +3,10 @@
  * because `NODE_ENV=production node …` in an npm script is not a command under cmd.exe.
  */
 import path from "node:path";
-import { isInvokedDirectly } from "../lib/entry.mjs";
-import { relay } from "../lib/proc.mjs";
+import { isInvokedDirectly } from "./lib/entry.mjs";
+import { relay } from "./lib/proc.mjs";
 
-const ROOT = path.resolve(import.meta.dirname, "..", "..");
+const ROOT = path.resolve(import.meta.dirname, "..");
 
 if (isInvokedDirectly(process.argv[1], import.meta.url)) {
   process.env.NODE_ENV = "production";

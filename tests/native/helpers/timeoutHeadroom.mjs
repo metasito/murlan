@@ -27,4 +27,4 @@ export const overHeadroom = (spentMs, limitMs) => Number.isFinite(limitMs) && sp
 export const headroomMessage = (what, spentMs, limitMs) =>
   `${what} took ${Math.round(spentMs)} ms, over ${HEADROOM_SHARE * 100}% of its ${limitMs} ms time limit: ` +
   `a loaded CI runner can take it past that limit. Make it cheaper, or give it a limit of ` +
-  `${Math.ceil((2 * spentMs) / HEADROOM_SHARE / 1000)} s or more (tests/helpers/timeoutHeadroom.mjs).`;
+  `${Math.ceil((2 * spentMs) / HEADROOM_SHARE / 1000)} s or more (tests/native/helpers/timeoutHeadroom.mjs).`;

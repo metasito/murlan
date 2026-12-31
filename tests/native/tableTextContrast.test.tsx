@@ -18,7 +18,7 @@ import { FOUR_COLOUR_SUIT_COLORS, SUIT_COLORS } from "../../components/CardView"
 import { contrastRatio } from "../../lib/contrast.ts";
 import { NOTICE_FACES } from "../../components/table/noticeModel.ts";
 import { loadedAs, OSES, platformVariant, restoreVariants, variantsOf, variantTargets, type OS, type Variants } from "./harness/platformVariants";
-import { BODY_MIN, LARGE_MIN, readsOf, resolve, sourcesRead, withOpacity } from "../helpers/contrastColours.ts";
+import { BODY_MIN, LARGE_MIN, readsOf, resolve, sourcesRead, withOpacity } from "./helpers/contrastColours.ts";
 
 const repoRoot = path.resolve(__dirname, "..", "..");
 const THIS_TEST = "tests/native/tableTextContrast.test.tsx";

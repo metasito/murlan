@@ -36,6 +36,10 @@ the agents' own). `README.md` lists every folder and every command.
 | Store listing, public site, legal texts | `store/README.md`, `website/`, `legal/` | `store/README.md` | `tests/tooling/storeKit.test.ts`, `tests/server/legalPages.test.ts` |
 | CI, the agents' tools | `.github/workflows/`, `tools/` | `tools/README.md`, `docs/agents/suites.md` | `tests/tooling/` |
 
+**Which checks a change runs is its folder** (table: `tools/README.md`): the app runs all; `server/` no native tests;
+`tests/native/` and `tests/e2e/` their own suite; `tools/suites/` the suite it serves; `docs/`, `infra/`, `deploy/`,
+the rest of `tools/`, `scripts/` and `tests/` none of the app's suites. Put a file where the jobs that read it run.
+
 **Search these, never read them whole:** `locales/*.ts`, `components/GameTable.tsx`,
 `context/OnlineGameContext.tsx`, `lib/game/gameEngine.ts`, `config/eslint/guards.cjs`,
 `.github/workflows/ci.yml`, `docs/product/GAME-DECISIONS.md`, `docs/engineering/WEB-PERF.md`, `tests/fixtures/`.
