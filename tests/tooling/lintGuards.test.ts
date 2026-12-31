@@ -141,6 +141,8 @@ describe("the guard registry's floor", () => {
   const INTENT: Record<string, string[]> = {
     "no-focused-test": ["tests"],
     "no-cwd-root": ["tests"],
+    // Every tracked root that holds code, so a new one goes red until the guard reads it too.
+    "no-hand-built-install-path": [...new Set(tracked.filter((f) => /^[^.][^/]*\/.*\.(?:tsx?|[cm]?js)$/.test(f) && !/^(?:docs|public)\//.test(f)).map((f) => f.split("/")[0]!))],
     "old-safari-parses": CLIENT_ROOTS,
     "intents-through-send": CLIENT_ROOTS,
     "e2e-flag-owner": CLIENT_ROOTS,

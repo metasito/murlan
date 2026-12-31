@@ -242,6 +242,30 @@ function nativeEventEscapes(node) {
   return true;
 }
 
+const PATH_MODULE = /^(node:)?path$/;
+const PATH_JOINS = /^(join|resolve)$/;
+/** Whether a callee is node:path's own `join` or `resolve`, however the file names it: an array's `join` is not. */
+function joinsPaths(context, callee) {
+  const member = callee.type === "MemberExpression";
+  const def = referenceOf(context, member ? callee.object : callee)?.resolved?.defs[0];
+  if (def?.type === "ImportBinding") {
+    if (!PATH_MODULE.test(def.parent.source.value)) return false;
+    return member ? def.node.type !== "ImportSpecifier" : def.node.type === "ImportSpecifier" && PATH_JOINS.test(def.node.imported.name);
+  }
+  if (def?.type !== "Variable") return false;
+  const { id, init } = def.node;
+  if (init?.type !== "CallExpression" || init.callee.name !== "require" || !PATH_MODULE.test(init.arguments[0]?.value)) return false;
+  return member ? id === def.name : id.type === "ObjectPattern" && PATH_JOINS.test(namedIn(id, def.name) ?? "");
+}
+
+/** Whether an argument is, or opens with, the segment `node_modules`: written there, or held in a variable. */
+function namesInstall(context, arg) {
+  const literal = (node) => (node?.type === "TemplateLiteral" ? node.quasis[0].value.cooked : node?.value);
+  const def = arg.type === "Identifier" ? referenceOf(context, arg)?.resolved?.defs[0] : undefined;
+  const text = literal(def?.type === "Variable" ? def.node.init : arg);
+  return typeof text === "string" && /^node_modules(\/|$)/.test(text);
+}
+
 /** @type {readonly Guard[]} */
 const GUARDS = [
   {
@@ -674,7 +698,6 @@ const GUARDS = [
       { glob: "components/cardFaceModel.ts", reason: "cardScale and the base short edge it divides by are declared here" },
       { glob: "components/table/noticeModel.ts", reason: "the mockup's own stage height, a design constant the notices are authored at, not a window" },
       { glob: "tests/ui-rules/cardFace.test.ts", reason: "pins cardScale itself, short edge in and scale out" },
-      { glob: "tests/ui-rules/tableLayoutPin.test.ts", reason: "the deliberate independent copy of tableScale, which a regression in the owner cannot move" },
       { glob: "tests/ui-rules/noticeModel.test.ts", reason: "restates the mockup's unit as literals, never read back from the module, so a drifted mockupPx cannot move them" },
       { glob: "tests/e2e/helpers/cutout.ts", reason: "an iPhone notch's 209 pt over its own 390-pt edge, a device's measurement rather than the table's base" },
     ],
@@ -1048,6 +1071,38 @@ const GUARDS = [
     ],
     plant: { file: "tests/server/plant.test.ts", code: ['const root = path.resolve(process.cwd(), "sourcemaps");', "const home = process.cwd();"].join("\n"), hits: 2 },
     spare: [{ file: "tests/server/plant.test.ts", code: '// process.cwd() is wherever the run started\nconst s = "process.cwd()";\nconst root = path.resolve(import.meta.dirname, "..", "..");' }],
+  },
+  {
+    id: "no-hand-built-install-path",
+    why: "A git worktree may have no node_modules of its own, so a package path joined onto a root finds nothing there: ask Node (`require.resolve`, `import.meta.resolve`), as scripts/build/bundle-report.mjs does.",
+    selector: 'CallExpression:matches([callee.type="Identifier"], [callee.property.name=/^(join|resolve)$/])',
+    refine: (node, context) => joinsPaths(context, node.callee) && node.arguments.some((arg) => namesInstall(context, arg)),
+    files: ["{app,components,config,context,infra,lib,locales,modules,plugins,scripts,server,shared,tests,tools}/**/*.{ts,tsx,js,mjs,cjs}", "*.{js,ts}"],
+    ignores: [
+      { glob: "tests/server/postinstall.test.ts", reason: "plants a fake install in a temporary folder, for what a production install does when a package is absent" },
+      { glob: "tests/server/productionInstall.test.ts", reason: "plants a fake install in a temporary folder, for what the assembly does when a package is absent" },
+      { glob: "tests/tooling/lockDrift.test.ts", reason: "plants a fake install in a temporary folder, for the drift check to read off a real disk" },
+      { glob: "tools/agent/worktrees.mjs", reason: "reads another checkout's install for drift, which this process's own resolver cannot answer for (#938)" },
+      { glob: "tools/audit/plantDefects.mjs", reason: "links the main checkout's whole install into a checkout outside the repository; it locates no package" },
+    ],
+    plant: [
+      { file: "tests/tooling/plant.test.ts", code: [
+        'import path from "node:path";',
+        'import { join as onto } from "path";',
+        'const ENGINE = "node_modules/pkg/ios/Engine.mm";',
+        'const a = path.join(ROOT, "node_modules", pkg, "index.js");',
+        'const b = path.resolve(\n  root,\n  "node_modules/@expo/vector-icons/build",\n  `${family}.ttf`\n);',
+        'const c = onto(cwd, `node_modules`, "babel-preset-expo");',
+        "const d = path.join(root, ENGINE);",
+      ].join("\n"), hits: 4 },
+      { file: "metro.config.js", code: 'const path = require("path");\nconst a = path.join(__dirname, "node_modules", "x");\nconst { join } = require("node:path");\nconst b = join(__dirname, "node_modules");', hits: 2 },
+    ],
+    spare: [
+      'import path from "node:path";\nconst x = path.join(OUT_DIR, `${family}.ttf`);',
+      'const x = ["node_modules", "x"].join("/");',
+      'const SKIP = new Set(["node_modules", "dist"]);',
+      'import { join } from "./list.ts";\nconst x = join("node_modules", "x");',
+    ].map((code) => ({ file: "tests/tooling/plant.test.ts", code })),
   },
   {
     id: "audio-engine-owner",

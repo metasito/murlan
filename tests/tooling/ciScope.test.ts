@@ -98,7 +98,7 @@ describe("scopeOf runs the suite that reads a change", () => {
 
   test("a test that lists the repository runs on a change to any tracked path", () => {
     const listers = testsListingTheRepo();
-    for (const known of ["docReferences", "handBuiltNodeModulesPaths", "licence", "ciScope"]) {
+    for (const known of ["docReferences", "licence", "ciScope"]) {
       assert.ok(listers.includes(`tests/tooling/${known}.test.ts`), `${known} is not seen to list the repo`);
     }
     const skipped = listers.flatMap((lister) => {
