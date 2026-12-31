@@ -99,6 +99,13 @@ for (const seats of [2, 3, 4]) {
     }
   });
 
+  test(`${seats} seats: a plain straight that answers too is played, the royal kept`, () => {
+    const { top, hand } = onlyAnswerIsRoyal();
+    const plain = [c("5", "clubs"), c("6", "diamonds"), c("7", "clubs"), c("8", "diamonds"), c("9", "clubs")];
+    const choice = choose([...hand, ...plain], "besnik", 0.5, { toBeat: top, ...over([early, dealt, dealt]) });
+    assert.equal(choice?.type, "straight");
+  });
+
   test(`${seats} seats: that royal is played once an opponent is under ${early} cards`, () => {
     const { top, hand } = onlyAnswerIsRoyal();
     const choice = choose(hand, "besnik", 0.5, { toBeat: top, ...over([early - 1, dealt, dealt]) });

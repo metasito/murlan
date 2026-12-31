@@ -133,6 +133,11 @@ describe("scorePillStandings, teams", () => {
       ]
     );
   });
+
+  test("the pair that won comes first, ahead of one with more points", () => {
+    const won = scorePillStandings({ players, teams: true, scores: { player_1: 9 }, placementPoints: {}, finishingOrder: [], viewerId: "player_0", winners: ["player_0"] });
+    assert.deepEqual(won.rows.map((r) => [r.key, r.place]), [["A", 1], ["B", 2]]);
+  });
 });
 
 test("a seat missing from the finishing order counts its gain in after every seat that finished", () => {
