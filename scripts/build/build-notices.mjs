@@ -5,8 +5,9 @@
  *   node scripts/build/build-notices.mjs      (after adding or upgrading a dependency)
  *
  * shortcut: the native libraries are a hand-kept list (NATIVE below), read off the podspecs, Gradle
- * files and binaries of the versions shipped on 2026-12-30. The transitive Maven and pod list of a
- * real build is not audited, nor are the versions Gradle resolves to; do that after an SDK upgrade.
+ * files and binaries of the versions shipped on 2026-12-30, and the names left in a built iPhone app.
+ * The transitive Maven list of a real Android build is not audited, nor are the versions Gradle
+ * resolves to; do that after an SDK upgrade.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -102,6 +103,9 @@ const NATIVE = [
   "- Expat (in Skia): Copyright (c) 1998-2000 Thai Open Source Software Center Ltd and Clark Cooper; Copyright (c) 2001-2025 Expat maintainers. MIT.",
   "- libwebp (in Skia): Copyright (c) 2010, Google Inc. BSD-3-Clause.",
   "- Wuffs (in Skia): Apache-2.0.",
+  "- DNG SDK (in Skia): This product includes DNG technology under license by Adobe Systems Incorporated.",
+  "- piex (in Skia): Copyright 2015 Google Inc. Apache-2.0.",
+  "- libjpeg-turbo (in Skia): Copyright (C) 1991-2024 The libjpeg-turbo Project and many others. The Independent JPEG Group's terms, met by the sentence above.",
   "- libpng, zlib and HarfBuzz (in Skia): their own terms, below.",
   "- libgrapheme (iOS): Copyright 2019-2022 Laslo Hunhold <dev@frign.de>. ISC.",
   "- SocketRocket (iOS): Copyright (c) 2016-present, Facebook, Inc. BSD-3-Clause.",
