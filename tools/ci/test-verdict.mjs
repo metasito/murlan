@@ -1,15 +1,16 @@
 /**
  * RULES.md 53's verdict, over what the runners themselves reported: the files
- * tools/ci/results-writer.mjs collects in every test job, run by ci.yml's CI gate.
+ * tools/suites/results-writer.mjs collects in every test job, run by ci.yml's CI gate.
  */
 import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
-import { prSpec, pullRequestSpecs } from "../../tests/e2e/tiers.mjs";
+import { prSpec } from "../../tests/e2e/tiers.mjs";
 import { matcher } from "./codeowners.mjs";
-import { JOBS, scopeOf } from "./scopeOf.mjs";
+import { pullRequestSpecs } from "./pullRequestSpecs.mjs";
+import { JOBS, partsOf, scopeOf } from "./scopeOf.mjs";
 
 export const LEDGER = "tools/ci/quarantine.json";
 export const LABEL = "ci-flake";
@@ -27,7 +28,7 @@ export const NON_TEST_JOBS = ["scope", "secrets", "lint", "browser-report", "bui
 
 /**
  * Every suite a pull request's run executes, the jobs that run it and the files it must have heard
- * pass; when each job runs is tools/ci/scopeOf.mjs's JOBS. A floor is the fewest files the listing
+ * pass; when each job runs is tools/ci/scopeOf.mjs's table. A floor is the fewest files the listing
  * may hold: a listing that shrinks past it is a suite moved out of sight, not a smaller suite.
  * @typedef {ReturnType<typeof scopeOf>} Scope
  * @type {{ name: string, jobs: string[], runner: "node" | "jest" | "playwright", lists: (file: string) => boolean, floor: number }[]}
@@ -258,9 +259,9 @@ export function verdict({ needs, artifacts, listing, ledger, tickets, changed, r
     if (!judged.has(job) && !NON_TEST_JOBS.includes(job)) problems.push(`CI gate needs ${job}, which is neither a judged test job (SUITES) nor in NON_TEST_JOBS in tools/ci/test-verdict.mjs`);
   }
   for (const a of parsed) if (!judged.has(a.job)) problems.push(`${a.name} is from ${a.job}, which no suite in SUITES judges`);
-  for (const job of judged) if (!(job in JOBS)) problems.push(`${job} runs a suite, but tools/ci/scopeOf.mjs's JOBS does not say when it runs`);
+  for (const job of judged) if (!JOBS.includes(job)) problems.push(`${job} runs a suite, but tools/ci/scopeOf.mjs's JOBS does not say when it runs`);
   if (scope)
-    for (const [job, runs] of Object.entries(JOBS)) if (needs[job]?.result === "skipped" && runs(scope)) problems.push(`${job} was skipped, but the base's scope of this change runs it`);
+    for (const job of JOBS) if (needs[job]?.result === "skipped" && scope[job]) problems.push(`${job} was skipped, but tools/ci/scopeOf.mjs runs it for this change`);
 
   /** @type {Set<string>} */
   const passed = new Set();
@@ -469,14 +470,15 @@ export function run(env, { gh: hub = gh, git: at = git, log = console.log, sleep
     const own = env.BASE === "HEAD";
     const changed = own ? [] : at(["diff", "--name-only", "-z", env.BASE, "HEAD"]).split("\0").filter(Boolean);
     const renamed = own ? [] : renames(at(["diff", "-M", "--name-status", "-z", env.BASE, "HEAD"]));
-    const scope = own ? null : scopeOf(changed);
+    const reached = partsOf(changed, (f) => textAt(at, /** @type {string} */ (env.BASE), f), (f) => textAt(at, "HEAD", f));
+    const scope = own ? null : scopeOf(reached);
     const scripts = { base: scriptsAt(at, env.BASE), head: scriptsAt(at, "HEAD") };
     const wiringAt = (/** @type {string} */ rev, /** @type {string[]} */ tree) => wiringOf(tree, (f) => textAt(at, rev, f), rev === "HEAD" ? scripts.head : scripts.base);
     const baseListing = own ? [] : at(["ls-tree", "-r", "-z", "--name-only", env.BASE]).split("\0").filter(Boolean);
     const files = own ? [] : wiringIn(changed, scripts, new Set([...wiringAt(env.BASE, baseListing), ...wiringAt("HEAD", listing)]));
     const e2e = "tests/e2e/";
     const all = listing.filter((f) => f.startsWith(e2e)).map((f) => f.slice(e2e.length)).filter(prSpec);
-    const specs = env.EVENT === "pull_request" ? pullRequestSpecs(all, changed).map((f) => e2e + f) : null;
+    const specs = env.EVENT === "pull_request" ? pullRequestSpecs(all, reached).map((f) => e2e + f) : null;
     const problems = verdict({ needs, artifacts, listing, ledger, tickets, changed, renamed, scope, now: Date.now(), specs });
     for (const f of flaky(artifacts, browserShardsOf(needs))) log(`::warning title=Flaky test::${escape(`${f} failed, then passed on its second try. Fix it (RULES.md 53).`)}`);
     const records = artifacts.reduce((n, a) => n + a.runs.reduce((m, r) => m + r.records.length, 0), 0);
