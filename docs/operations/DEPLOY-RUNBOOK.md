@@ -518,7 +518,7 @@ both are fleet-shared, so failing on them empties rotation at once.
 command Coolify runs (`infra/coolify-resources.sh`). `/health` may go only once every reader named above
 has moved to `/health/ready`.
 
-**Alerts** need something that scrapes `/metrics`, and nothing does yet (`HOSTING.md` § Watching it); rules and rationale in
+**Alerts** are mailed by the `monitoring` service (`OPERATIONS.md` § Monitoring); rules and rationale in
 `deploy/alerts.yml`, SLOs in `docs/operations/BACKEND-HARNESS.md`. Likeliest to meet:
 
 - `round_results_pending_age_seconds` above 60: a finished round's result has not landed.
