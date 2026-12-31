@@ -1,8 +1,8 @@
 import { now } from "../http/clock.ts";
-import { eq, and, asc, desc, gt, inArray, ne, or, isNotNull, sql } from "drizzle-orm";
+import { eq, and, asc, desc, gt, inArray, ne, notExists, or, isNotNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, transaction, type Database, type Tx } from "./db.ts";
-import { users, rooms, roomPlayers, gameInvites, activeGames, activeGameSettled } from "../../shared/schema.ts";
+import { users, rooms, roomPlayers, gameInvites, activeGames, activeGameSettled, friends, userBlocks } from "../../shared/schema.ts";
 import type { User, Room, RoomPlayer, RoomVisibility } from "../../shared/schema.ts";
 import type { HeldSeat } from "../../shared/protocol.ts";
 import { heldSeats, renumbering, seatForClaim, settleRelease, startRefusal } from "../game/seatAllocation.ts";
@@ -356,6 +356,42 @@ export const roomStore = {
   async liveSeatElsewhere(userId: string, roomId: string): Promise<Room | undefined> {
     const live = (await seatsElsewhere(db(), userId, roomId)).find((s) => s.live);
     return live && this.getRoomById(live.roomId);
+  },
+
+  /**
+   * The code of the running match each of the account's friends sits at, but for a friend who refuses
+   * it, a table the account sits at itself, and one where a block stands between it and anybody seated.
+   */
+  async friendsMatches(userId: string): Promise<Map<string, string>> {
+    const seated = alias(roomPlayers, "seated");
+    const rows = await db()
+      .select({ friendId: friends.friendUserId, code: rooms.code })
+      .from(friends)
+      .innerJoin(users, and(eq(users.id, friends.friendUserId), eq(users.friendsMayWatch, true)))
+      .innerJoin(roomPlayers, eq(roomPlayers.userId, friends.friendUserId))
+      .innerJoin(rooms, eq(rooms.id, roomPlayers.roomId))
+      .innerJoin(activeGames, eq(activeGames.roomId, rooms.id))
+      .where(
+        and(
+          eq(friends.userId, userId),
+          eq(friends.status, "accepted"),
+          matchStillRuns,
+          notExists(
+            db()
+              .select({ one: sql`1` })
+              .from(seated)
+              .leftJoin(
+                userBlocks,
+                or(
+                  and(eq(userBlocks.blockerId, userId), eq(userBlocks.blockedId, seated.userId)),
+                  and(eq(userBlocks.blockerId, seated.userId), eq(userBlocks.blockedId, userId))
+                )
+              )
+              .where(and(eq(seated.roomId, rooms.id), or(eq(seated.userId, userId), isNotNull(userBlocks.blockerId))))
+          )
+        )
+      );
+    return new Map(rows.map(({ friendId, code }) => [friendId, code]));
   },
 
   /** The seat the account can go back to: in a running match before a waiting room, and none at a match that is over. */

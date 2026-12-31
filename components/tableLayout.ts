@@ -30,6 +30,8 @@ const VOTE_TAKES = 9;
 
 /** The most cards of a play that lie as large as in the hand. */
 const NEAR = 5;
+/** How tall the line saying how many watch is. */
+const WATCHERS_H = 18;
 /** What the cards of a play of `n` are drawn at on the cloth, over the table's own scale. */
 export function pileScale(n: number): number {
   "worklet";
@@ -139,6 +141,8 @@ export interface TableLayout {
   voteCall: Rect;
   /** The menu key's box at the top left, and the reactions key's at the top right where the table has one: drawn as tall as the row in the middle of a full touch target. */
   corners: { menu: Rect; reactions: Rect | null };
+  /** How many watch, under the menu key. */
+  watchers: Rect;
   /** The band across the table's head, the drawn cap's height: the top seat hangs centred from its top edge. */
   topBand: Rect;
   /** The band between the top band and the hand zone, the table's width: the side seats stand in it, the pile halfway down to the resting hand. */
@@ -320,8 +324,10 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const exchangeWords = { pass: { ...betweenFans, y: readFoot + (underRead - readH) / 2, h: readH }, ask: { ...betweenFans, y: pileY - wordH, h: 2 * wordH } };
   const playWord = { centreX: x, y: wordRoom.y + wordRoom.h - PLAY_WORD.h * u, h: PLAY_WORD.h * u };
   const menuKey = { x: frame.tableLeft - (touch - row) / 2, y: cornerY, w: touch, h: touch };
+  const watchers = { x: menuKey.x, y: topRow.y + row + CLEAR.apart, w: touch, h: WATCHERS_H * u };
   return {
     scale,
+    watchers,
     window: { width, height },
     frame,
     handCardH,

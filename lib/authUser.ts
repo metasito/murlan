@@ -8,6 +8,8 @@ export interface AuthUser {
   emailVerified?: boolean;
   /** False for an account that signs in with Apple only; absent means true. */
   hasPassword?: boolean;
+  /** Whether friends are offered this account's match to watch; absent means true. */
+  friendsMayWatch?: boolean;
 }
 
 const isStringOrNull = (v: unknown): v is string | null => v === null || typeof v === "string";
@@ -33,5 +35,6 @@ export function parseCachedUser(raw: string | null): AuthUser | null {
   if (isStringOrNull(v.email)) user.email = v.email;
   if (typeof v.emailVerified === "boolean") user.emailVerified = v.emailVerified;
   if (typeof v.hasPassword === "boolean") user.hasPassword = v.hasPassword;
+  if (typeof v.friendsMayWatch === "boolean") user.friendsMayWatch = v.friendsMayWatch;
   return user;
 }

@@ -1,5 +1,5 @@
 {
-  "id": "d8864828-7aaf-4df2-b225-031fa6da9208",
+  "id": "03aa4374-b797-4e82-a4dd-f10feb4bee17",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1951,6 +1951,13 @@
           "type": "timestamp",
           "primaryKey": false,
           "notNull": false
+        },
+        "friends_may_watch": {
+          "name": "friends_may_watch",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
         },
         "is_admin": {
           "name": "is_admin",

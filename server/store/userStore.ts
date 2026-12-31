@@ -308,6 +308,11 @@ export const userStore = {
     return recordLastSeen(userId, at, since);
   },
 
+  async setFriendsMayWatch(userId: string, allowed: boolean): Promise<User> {
+    const [user] = await db().update(users).set({ friendsMayWatch: allowed }).where(eq(users.id, userId)).returning();
+    return user!;
+  },
+
   /**
    * First time only: the answer is "has it ever been offered", so the first date is the true one.
    * True when this was that time.

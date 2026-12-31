@@ -46,6 +46,8 @@ interface AuthContextValue {
   register: (username: string, password: string, email: string) => Promise<AuthUser | null | undefined>;
   /** Throws `ApiError` when the server refuses; the account is left untouched. */
   rename: (username: string) => Promise<void>;
+  /** Whether friends are offered this account's match to watch. */
+  letFriendsWatch: (allowed: boolean) => Promise<void>;
   /** Throws `ApiError` when the current password is wrong; the account is left untouched. */
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   /** Gives the account an address, in place of one it has not verified. Throws `ApiError` once it has a verified one. */
@@ -258,6 +260,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await cacheUser(data);
   }, []);
 
+  const letFriendsWatch = useCallback(async (allowed: boolean) => {
+    const asked = generation.current;
+    const data = await api("POST users/me/friends-may-watch", { body: { allowed } });
+    if (asked !== generation.current) return;
+    setUser(data);
+    await cacheUser(data);
+  }, []);
+
   // No local state to update: unlike rename, a password change doesn't touch
   // anything AuthContext holds, only the server's stored hash and its other
   // live sessions.
@@ -301,8 +311,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [under13, userId, forgetSession]);
 
   const contextValue = useMemo(
-    () => ({ user, loading, remembering, unanswered, newcomer, login, loginWithApple, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout }),
-    [user, loading, remembering, unanswered, newcomer, login, loginWithApple, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout]
+    () => ({ user, loading, remembering, unanswered, newcomer, login, loginWithApple, register, rename, letFriendsWatch, changePassword, addEmail, refreshUser, forgetSession, logout }),
+    [user, loading, remembering, unanswered, newcomer, login, loginWithApple, register, rename, letFriendsWatch, changePassword, addEmail, refreshUser, forgetSession, logout]
   );
 
   return (

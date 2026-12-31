@@ -8,7 +8,7 @@ import { Linking, Share, StyleSheet, Text } from 'react-native';
 import Constants from 'expo-constants';
 
 import { renderApp } from './harness/renderApp';
-import { route } from './mocks/http';
+import { httpRequests, route } from './mocks/http';
 
 jest.mock('@/lib/device/pushRegistration', () => ({
   registerForPush: async () => {},
@@ -144,5 +144,19 @@ describe('the version line', () => {
     expect(Constants.expoConfig?.version).toBe(VERSION);
     await mount(SIGNED_IN);
     expect(StyleSheet.flatten(screen.getByText(locale['settings.version'].replace('{{version}}', VERSION)).props.style).fontSize).toBe(FontSize.sm);
+  });
+});
+
+describe('who may watch', () => {
+  it('is on until it is turned off, and stays so on this device', async () => {
+    await mount(SIGNED_IN, 'settings.viewAccount');
+    route('POST', '/api/users/me/friends-may-watch', { body: { ...SIGNED_IN, friendsMayWatch: false } });
+    const key = () => screen.getByRole('switch', { name: locale['settings.friendsMayWatch'] });
+    expect(key()).toBeChecked();
+    await act(async () => {
+      fireEvent.press(key());
+    });
+    expect(key()).not.toBeChecked();
+    expect(httpRequests().at(-1)).toEqual(expect.objectContaining({ path: '/api/users/me/friends-may-watch', body: { allowed: false } }));
   });
 });

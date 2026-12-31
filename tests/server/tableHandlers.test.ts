@@ -120,12 +120,16 @@ describe("a phrase", () => {
 });
 
 describe("watching a table", () => {
-  test("a stranger is let in and handed the table's state, and only them", async () => {
+  test("a stranger is let in and handed the table's state, and its players are told how many watch", async () => {
     const { rt, sent } = recordingRuntime();
     const game = live();
     assert.deepEqual(await applyTableAction(rt, act({ kind: "spectate", userId: "guest" })), { ok: true });
     assert.deepEqual([...game.spectators], ["guest"]);
-    assert.deepEqual(sent.map((e) => [e.to, e.event]), ["game:state", "game:match_state", "game:end_match_vote_state"].map((event) => [{ user: "guest" }, event]));
+    const to = (userId: string) => sent.filter((e) => "user" in e.to && e.to.user === userId);
+    assert.deepEqual(to("guest").map((e) => e.event), ["game:state", "game:match_state", "game:end_match_vote_state"]);
+    const players = Object.values(game.playerMap);
+    for (const userId of players) assert.deepEqual(to(userId).map((e) => [e.event, (e.payload as { watchers?: number }).watchers]), [["game:state", 1]]);
+    assert.equal(sent.length, 3 + players.length);
   });
 
   test("is refused once the match is over, with no one added", async () => {
