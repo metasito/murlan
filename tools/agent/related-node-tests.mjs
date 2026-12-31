@@ -15,7 +15,7 @@ const LISTS_FILES = /\b(?:trackedFiles|readdirSync|globSync|ls-files)\b/;
 /** Scans measured past 2 s (2026-12-30): run here only when the change is near them, and always in CI. */
 export const SLOW = new Set([
   "apiRequestPath", "cardArt", "checkStrictIndexed", "ciScope", "dbResetGuard", "diagnosticsGate",
-  "e2eRunnableImports", "engineExportsImported", "glossaryWords", "handBuiltNodeModulesPaths", "hooksLint", "i18n",
+  "e2eRunnableImports", "engineExportsImported", "hooksLint", "i18n",
   "importShellGuard", "inFlightScan", "incrementalTypecheck", "lintGuards", "matchStateScan", "mutationRun",
   "oneAudioMock", "parentWatch", "phrasePlaces", "proc", "protocolEvents", "reactCompiler", "refusalCodesTested",
   "relatedTests", "rulesModelIndependence", "shutdownReset", "sourceScan", "specifiers", "tableRects", "testHangs",

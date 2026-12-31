@@ -87,16 +87,25 @@ describe("per-screen asset budgets", () => {
     assert.equal(imageSize(Buffer.from("not an image at all........")), null);
   });
 
-  test("an unmeasured format or a symlink fails instead of passing unseen", () => {
+  test("an unmeasured format fails instead of passing unseen", () => {
     for (const name of ["table/big.avif", "table/big.gif", "table/big.jpg"]) {
       const dir = fixture({ "table/ok.webp": webp(10, 10, 100), [name]: Buffer.alloc(50_000) });
       try {
         assert.throws(() => measureAssets(dir), /not a measured picture format/, name);
       } finally { rmSync(dir, { recursive: true, force: true }); }
     }
+  });
+
+  test("a symlink fails instead of passing unseen", (t) => {
     const dir = fixture({ "table/ok.webp": webp(10, 10, 100), "cards/README.md": Buffer.from("docs") });
     try {
-      symlinkSync(path.join(dir, "table/ok.webp"), path.join(dir, "table/link.webp"));
+      try {
+        symlinkSync(path.join(dir, "table/ok.webp"), path.join(dir, "table/link.webp"));
+      } catch (error) {
+        // Windows lets only an administrator, or a machine in developer mode, make one.
+        if ((error as NodeJS.ErrnoException).code === "EPERM") return t.skip("this account may not make a symlink");
+        throw error;
+      }
       assert.throws(() => measureAssets(dir), /symlink/);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });

@@ -82,10 +82,8 @@ describe("noUncheckedIndexedAccess ratchet", () => {
     const before = process.env.FORCE_COLOR;
     process.env.FORCE_COLOR = "1";
     t.after(() => (before === undefined ? delete process.env.FORCE_COLOR : (process.env.FORCE_COLOR = before)));
-    // Dot-prefixed: `node --test` runs test files concurrently, and the two
-    // suites that walk the repo root (this one's neighbour typeSuppressions,
-    // and handBuiltNodeModulesPaths) skip dot directories. Under any other
-    // name, creating and removing this mid-run makes their walks throw ENOENT.
+    // Dot-prefixed: `node --test` runs test files concurrently, and a suite that walks the repo root
+    // skips dot directories. Under any other name, creating and removing this mid-run makes its walk throw ENOENT.
     const fixtureName = ".scratch-strict-indexed-fixture";
     const fixtureDir = path.join(REPO_ROOT, fixtureName);
     mkdirSync(fixtureDir, { recursive: true });

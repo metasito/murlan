@@ -118,6 +118,6 @@ Anything the table tells a player in words on a plate of its own; its kinds and 
 - **Name a domain concept with the repo's own word** — in an issue title, a test name, a
   hypothesis. A synonym for something the code already names starts a second vocabulary.
 - **An _Avoid_ word with no note in brackets is retired**: `tests/tooling/glossaryWords.test.ts`
-  fails on it anywhere but `locales/{it,sq}.ts`, vendored sources and verbatim quotes. A word with a note
-  has a meaning elsewhere, so only review can guard it.
+  fails on it in the English a player reads: the app, the public site, the legal texts and the store.
+  Everywhere else, and for a word with a note, which has a meaning elsewhere, only review can guard it.
 - **Say so when a change contradicts an ADR**, rather than quietly overriding it.

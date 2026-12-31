@@ -656,6 +656,19 @@ test("the lost link's row, its key and all, stands between the pile and the hand
     }
 });
 
+test("the table's box, its centre, the banner band and the sentence stand where the frame and the head row put them, on every window", () => {
+  for (const { width, height } of [...WINDOWS, ...TABLETS])
+    for (const [name, insets] of Object.entries(INSETS)) {
+      const l = tableLayout({ width, height, insets });
+      const { frame, sentence, corners } = l;
+      const at = `${width}×${height} at ${name}`;
+      assert.deepEqual(l.tableBox, { left: frame.tableLeft, top: frame.tableTop, right: frame.tableRight, bottom: frame.surplus }, at);
+      assert.deepEqual(l.tableCentre, { x: (frame.tableLeft + width - frame.tableRight) / 2, y: (frame.tableTop + height - frame.surplus) / 2 }, at);
+      assert.deepEqual(l.bannerBand, { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad }, at);
+      assert.ok(Math.abs(sentence.y + sentence.h / 2 - corners.menu.y - corners.menu.h / 2) < 1e-6, `${at}: the sentence is off the head row's middle`);
+    }
+});
+
 test("what an exchange says stands clear of the card that is read, of the hand at rest and, while one is chosen, of the chosen card", () => {
   for (const { width, height } of WINDOWS)
     for (const [name, insets] of Object.entries(INSETS)) {
