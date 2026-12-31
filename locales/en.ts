@@ -334,7 +334,7 @@ export const en = {
   // ---------------------------------------------------------- offlineBanner.*
   "home.serverSilent": "The server is not answering",
   "offlineBanner.text": "No internet",
-  "offlineBanner.homeBody": "You can still play against the bots.",
+  "offlineBanner.homeBody": "You can still play offline.",
 
   // -------------------------------------------------------- sessionReplaced.*
   "sessionReplaced.title": "Open somewhere else",

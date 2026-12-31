@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
+  Platform,
   PixelRatio,
   View,
   StyleSheet,
@@ -497,7 +498,7 @@ export function GameTable({
   }
   const holdingForStart = openingPending && !openingSpent;
 
-  const { withdrawn: tableWithdrawn, inView: tableInView, veil } = tableVeils({ settingsOpen, tableCovered, portrait, holdingForStart });
+  const { withdrawn: tableWithdrawn, inView: tableInView, veil } = tableVeils({ settingsOpen, tableCovered, portrait, holdingForStart, inert: Platform.OS === "web" });
   const tableNotice = useTableNotice(tableInView || (settingsOpen && !tableCovered && !portrait), settingsOpen);
   const behindVeil = a11yVeiled(veil.table);
   const behindSheetOnly = a11yVeiled(veil.sheetOnly);
@@ -1001,6 +1002,7 @@ export function GameTable({
     touchedTurn.current = viewerOwnsSeat(shownTurn.now(), viewerSeat, concealed) ? turnCalled : null;
     touchSpent.current = roundEnding.skip() || scoreOpen;
     matchEnding.skip();
+    if (startGated) setOpeningSpent(true);
     if (deal.dealing) deal.hurry();
     if (scoreOpen) {
       const hit = scorePillHitBox(1, { ...pillAnchor, fit: panelFit.get() }, topRowTouch(furniture));
@@ -1514,7 +1516,6 @@ export function GameTable({
           scale={scale}
           veiled={tableWithdrawn}
         />
-        {/* Over the whole table: while gated it takes the first tap, which clears it instead of playing a card. */}
         {opening && <WhoStartsGate {...opening} gated={startGated} veiled={veil.sheet} choosing={() => shownSelection.get().ids.length > 0} onDone={() => setOpeningSpent(true)} />}
 
         <Animated.View testID="control-rail-layer" pointerEvents="box-none" style={[StyleSheet.absoluteFill, RAIL_Z, edgeGreyStyle, standing]}>

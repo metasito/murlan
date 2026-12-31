@@ -1,10 +1,9 @@
 // tests/e2e/startAnnouncement.spec.ts — the announcement of who opens the
-// round holds the table until it has been read, with the light on the seat it names
-// (#817).
+// round stands until it has been read or the table is touched, with the light on the seat it names
+// (#817), and takes nothing from the touch.
 //
-// Whether a layer actually covers a control is a hit-test — `document.elementFromPoint` at the
-// button's own centre — and `react-test-renderer` runs no layout, so it has no
-// point to test.
+// Whether a layer covers a control is a hit-test, and `react-test-renderer` runs no layout, so it
+// has no point to test.
 //
 // tests/native/startAnnouncement.test.tsx pins that the announcement cannot outlive the turn it names.
 import type { Page } from "@playwright/test";
@@ -27,22 +26,11 @@ const openingSave = () =>
     },
   });
 
-/** Whether the gate is what a finger would land on at this control's own centre. */
-async function coveredByGate(page: Page, testId: string): Promise<boolean> {
-  return page.evaluate((id) => {
-    const el = document.querySelector(`[data-testid="${id}"]`);
-    if (!el) throw new Error(`no ${id} on the table`);
-    const r = el.getBoundingClientRect();
-    const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-    return top?.closest('[data-testid="start-reason-gate"]') !== null && top !== null;
-  }, testId);
-}
-
 /** What is lit: the light under the viewer's hand and the one that goes round the other seats. */
 const lights = (page: Page) =>
   Promise.all(["hand-light", "turn-light"].map((id) => page.getByTestId(id).evaluate((el) => Number(getComputedStyle(el).opacity))));
 
-test("the opening announcement holds the table, and the light is on the seat it names", async ({
+test("the opening announcement lets the first tap through, and the light is on the seat it names", async ({
   page,
   baseURL,
 }) => {
@@ -54,23 +42,12 @@ test("the opening announcement holds the table, and the light is on the seat it 
   const gate = page.locator('[data-testid="start-reason-gate"]');
   await expect(gate).toBeVisible({ timeout: 15_000 });
 
-  // Nothing the player could act with is reachable: both the play button and
-  // the cards in hand answer to the gate rather than to themselves.
-  expect(await coveredByGate(page, "btn-gioca"), "GIOCA is still tappable through the gate").toBe(
-    true
-  );
-  expect(await coveredByGate(page, "card-box"), "a hand card is still tappable through it").toBe(
-    true
-  );
-
   await expect.poll(() => lights(page), { message: "the light is not under the hand that opens" }).toEqual([1, 0]);
 
-  // One tap clears it — and is spent doing exactly that.
-  await gate.click();
-  await expect(gate).toHaveCount(0, { timeout: 15_000 });
-  expect(await coveredByGate(page, "btn-gioca"), "GIOCA is still covered after the gate left").toBe(
-    false
-  );
+  // One tap clears it, and chooses the card it lands on.
+  await page.getByTestId("card-box").first().click();
+  await expect(gate).toHaveCount(0);
+  await expect(page.getByTestId("hand-slot").getByRole("button", { pressed: true })).toHaveCount(1);
 
   await expect.poll(() => lights(page), { message: "the light left the seat on move with the gate" }).toEqual([1, 0]);
 });

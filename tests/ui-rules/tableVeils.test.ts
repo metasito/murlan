@@ -3,7 +3,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { tableVeils, type VeilRole } from "../../components/table/tableVeils.ts";
 
-const NONE = { settingsOpen: false, tableCovered: false, portrait: false, holdingForStart: false };
+const NONE = { settingsOpen: false, tableCovered: false, portrait: false, holdingForStart: false, inert: false };
 const veiled = (reason: Partial<typeof NONE>) => {
   const { veil } = tableVeils({ ...NONE, ...reason });
   return (Object.keys(veil) as VeilRole[]).filter((role) => veil[role]).sort();
@@ -22,6 +22,11 @@ describe("tableVeils", () => {
     assert.deepEqual(veiled({ holdingForStart: true }), ["coverOnly", "table"]);
   });
 
+  test("in a browser the opening gate veils nothing, since its veil would keep out the touch that ends it", () => {
+    assert.deepEqual(veiled({ holdingForStart: true, inert: true }), []);
+    assert.deepEqual(veiled({ holdingForStart: true, tableCovered: true, inert: true }), veiled({ tableCovered: true }));
+  });
+
   test("the sheet open over a cover leaves the rail reachable, since its knob closes the sheet", () => {
     assert.deepEqual(veiled({ settingsOpen: true, tableCovered: true }), ["clock", "sheet", "sheetOnly", "table"]);
     assert.deepEqual(veiled({ settingsOpen: true, holdingForStart: true }), ["clock", "sheet", "sheetOnly", "table"]);
@@ -35,7 +40,7 @@ describe("tableVeils", () => {
         portrait: (n & 4) > 0,
         holdingForStart: (n & 8) > 0,
       };
-      const { withdrawn, veil } = tableVeils(reason);
+      const { withdrawn, veil } = tableVeils({ ...NONE, ...reason });
       assert.equal(withdrawn, n > 0);
       assert.equal(veil.table, withdrawn);
     }

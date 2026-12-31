@@ -106,6 +106,12 @@ export function beatAt(beat: Beat, clock: number, heading: 1 | -1): number {
   return heading > 0 ? t : 1 - t;
 }
 
+/** Whether a room's keys have come to where they are pressed. */
+export function keysIn(clock: number, heading: 1 | -1): boolean {
+  "worklet";
+  return heading > 0 && clock >= Math.max(IN.action[1], IN.back[1]);
+}
+
 /** Whether the camera has left home, or has not come back to it yet. */
 export function away(clock: number, heading: 1 | -1): boolean {
   "worklet";

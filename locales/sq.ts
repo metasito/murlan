@@ -155,7 +155,7 @@ export const sq: Record<keyof typeof en, string> = {
   "auth.usernameRuleShort": "{{min}}–{{max}} shkronja, numra\u00a0ose\u00a0_",
   "auth.passwordRule": "Të paktën {{min}} karaktere. Fjalëkalimet e zakonshme nuk pranohen.",
   "auth.passwordRuleShort": "Të paktën {{min}} karaktere",
-  "auth.missingFields": "Shkruaj emrin e përdoruesit dhe fjalëkalimin",
+  "auth.missingFields": "Shkruaj përdoruesin dhe fjalëkalimin",
   "auth.missingFieldsRegister": "Shkruaj emrin e përdoruesit, email-in dhe fjalëkalimin",
   "auth.unknownError": "Gabim i panjohur",
   "auth.serverSilent": "Serveri nuk përgjigjet. Provo sërish pas pak.",
@@ -345,7 +345,7 @@ export const sq: Record<keyof typeof en, string> = {
   // ---------------------------------------------------------- offlineBanner.*
   "home.serverSilent": "Serveri nuk përgjigjet",
   "offlineBanner.text": "Pa internet",
-  "offlineBanner.homeBody": "Ndërkohë mund të luash kundër bot-ëve.",
+  "offlineBanner.homeBody": "Mund të luash në këtë pajisje.",
 
   // -------------------------------------------------------- sessionReplaced.*
   "sessionReplaced.title": "Hapur diku tjetër",
@@ -875,7 +875,7 @@ export const sq: Record<keyof typeof en, string> = {
   "tutorial.pass": "Pas",
   "tutorial.right": "Saktë!",
 
-  "tutorial.beat.open.title": "Fiton kush mbetet pa letra",
+  "tutorial.beat.open.title": "Fiton kush mbaron",
   "tutorial.beat.open.instruction": "Dora e parë në një tavolinë të re fillon me 3♠: luaje.",
 
   "tutorial.beat.respond.title": "Përgjigja",
@@ -896,7 +896,7 @@ export const sq: Record<keyof typeof en, string> = {
   "tutorial.beat.straight.title": "Shkallët",
   "tutorial.beat.straight.instruction": "Tani një shkallë, 5 letra radhazi: nga 5 te 9, pa kupa.",
 
-  "tutorial.beat.royal.title": "Katërshja dhe shkalla mbretërore",
+  "tutorial.beat.royal.title": "Shkalla mbretërore",
   "tutorial.beat.royal.instruction": "Katërshe me asa! E mund shkalla mbretërore: të gjitha kupa.",
   "tutorial.beat.royal.opponentLabel": "Dea luajti: katërshe me asa",
   "tutorial.beat.royal.success": "Mbete pa letra: dora është jotja!",

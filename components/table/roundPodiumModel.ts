@@ -2,7 +2,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import { FRAME_TALL } from "../parts/frameModel.ts";
-import { fitSize } from "../nameFit.ts";
+import { fitSize, LEAST } from "../nameFit.ts";
 import { CLEAR } from "../seatLayout.ts";
 import { tableFontSize } from "../cardFaceModel.ts";
 import type { Rect, TableLayout } from "../tableLayout.ts";
@@ -73,8 +73,6 @@ export interface NameSet {
 }
 
 export const NAME = { lead: 1.2, apart: 7, dot: 9 } as const;
-/** What a name is not set under: on one line, before it takes a second, and then before a third. */
-const NAME_LEAST = [12, 10];
 /** A name's width in shares of its size: a letter's, and what a capital or a figure adds, and an M or a W. */
 const INK = { letter: 0.56, tall: 0.1, wide: 0.25 };
 const inked = (name: string) => name.length * INK.letter + name.replace(/[^A-Z\d]/g, "").length * INK.tall + name.replace(/[^MW]/gi, "").length * INK.wide;
@@ -103,7 +101,7 @@ function shared(names: readonly string[], fits: (line: string) => boolean): stri
 /** `names` whole on a plate `w` wide: partners together or a line each, smaller first, and in up to `most` parts before too small to read. With one part alone it is cut there, partners' names each at their own end. */
 export function nameSet(names: readonly string[], w: number, u: number, team: boolean, most = 3): NameSet {
   const room = w - ((PODIUM.plate.wide * 2) / 3 + (team ? NAME.apart + NAME.dot : 0)) * u;
-  const full = tableFontSize(PODIUM.name, u);
+  const full = tableFontSize(PODIUM.name, u, LEAST);
   const fits = (line: string) => fitSize(1, room, { letter: inked(line), least: 0, full });
   const set = (all: readonly string[], parts: number): NameSet => {
     const size = Math.min(...all.map((name) => Math.min(...parted(name, parts).map(fits))));
@@ -112,12 +110,12 @@ export function nameSet(names: readonly string[], w: number, u: number, team: bo
   };
   const together = set([names.join(" · ")], 1);
   if (most === 1) {
-    const size = Math.max(together.size, Math.min(full, NAME_LEAST[1]));
+    const size = Math.max(together.size, LEAST);
     return { ...together, size, lines: names.length > 1 ? [shared(names, (line) => fits(line) >= size)] : together.lines };
   }
-  if (together.size >= Math.min(full, NAME_LEAST[0])) return together;
+  if (together.size >= LEAST) return together;
   const tries = Array.from({ length: most }, (_, i) => set(names, i + 1));
-  return tries.find(({ size }, i) => size >= Math.min(full, NAME_LEAST[i] ?? 0)) ?? together;
+  return tries.find(({ size }, i) => i === most - 1 || size >= LEAST) ?? together;
 }
 
 /** The players of a round's end and of a match's, on one line from `left`, their hats under `top`, each group over its plate. */

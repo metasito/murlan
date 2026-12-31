@@ -46,6 +46,7 @@ import { useTraceSource } from "@/lib/e2eTrace";
 import { positionLabel } from "@/lib/placement";
 import { pillRace, pillRowName, type PillRow, type PillStandings } from "@/lib/game/scorePill";
 import { tableFontSize } from "@/components/cardFaceModel";
+import { LEAST } from "@/components/nameFit";
 import { SLAB_SIDE, topRowTouch } from "@/components/seatLayout";
 import {
   PILL_BORDER,
@@ -250,7 +251,9 @@ export const ScorePill = memo(function ScorePill({
       : tn("scorePill.a11yLabelUnplaced", mine.total, { target });
   const spokenStandings = standingsSpoken(standings, t, tn);
 
-  const small = tableFontSize(PX.small, u);
+  /** The panel is drawn at its `fit`, and its words are read at that. */
+  const least = LEAST / anchor.fit;
+  const small = tableFontSize(PX.small, u, least);
   const k = anchor.scale;
   const other = standings.teams ? standings.rows.find((row) => !row.mine) : undefined;
   const says = pillSays(mineShown ? { ...mineShown, place: ranks ? mineShown.place : null, target, them: other && shownOf(other).total } : undefined, anchor.brief, t);
@@ -314,6 +317,7 @@ export const ScorePill = memo(function ScorePill({
               pos={pos}
               ending={clock}
               fit={fit}
+              least={least}
               team={standings.teams ? (row.key as Team) : null}
               unit={u}
             />
@@ -335,6 +339,7 @@ function StandingRowView({
   ending,
   team,
   fit,
+  least,
   unit: u,
   shown: { total, place },
 }: {
@@ -349,6 +354,8 @@ function StandingRowView({
   /** In teams mode, the team the row stands for: its medals are ringed in the team's colour. */
   team: Team | null;
   fit: SharedValue<number>;
+  /** What its words are not set under. */
+  least: number;
   unit: number;
   shown: { total: number; place: number };
 }) {
@@ -364,8 +371,8 @@ function StandingRowView({
   });
   const face = PX.figure * u;
   const ink = row.mine ? styles.mineInk : styles.ink;
-  const points = tableFontSize(PX.points, u);
-  const named = rowNameSet(name, rowNameRoom(seated.length, gains, openW), u, locale, PixelRatio.getFontScale());
+  const points = tableFontSize(PX.points, u, least);
+  const named = rowNameSet(name, rowNameRoom(seated.length, gains, openW), u, locale, PixelRatio.getFontScale(), least);
   return (
     <Animated.View
       {...a11yHidden()}
@@ -373,7 +380,7 @@ function StandingRowView({
       style={[styles.row, { width: (openW - 2 * PILL_ROW.x) * u, height: PILL_ROW.h * u, paddingLeft: PX.padL * u, paddingRight: PX.padR * u, gap: PX.between * u }, placed]}
     >
       {row.mine && <Slab of="ivory" flat k={u} corner={PX.rowRadius} style={StyleSheet.absoluteFill} />}
-      <TableText style={[styles.place, ink, { width: PX.place * u, fontSize: tableFontSize(PX.small, u) }]}>{place}</TableText>
+      <TableText style={[styles.place, ink, { width: PX.place * u, fontSize: tableFontSize(PX.small, u, least) }]}>{place}</TableText>
       {seated.map((who, i) => (
         <Figure key={i} name={who.name} look={who.look} size={face} style={{ marginTop: (face * FIGURE_OVER_MEDAL) / 2, marginLeft: i > 0 ? -(PX.tuck + PX.between) * u : 0 }}>
           {team && <TeamRing team={team} size={face} stroke={TEAM_RING * u} />}

@@ -88,10 +88,9 @@ export async function startOfflineGame(page: Page, setup: OfflineSetup): Promise
 /**
  * Clears the round-opening announcement if one is up (#817).
  *
- * It is a gate: it covers the table so the first tap is spent reading it
- * rather than playing a card, which is exactly what a spec's own first tap
- * would otherwise be spent on. A real player's tap, so a spec does what a
- * player does instead of reaching under it. A no-op when nothing is up — a
+ * It holds the table's own clock until it has been read or touched, and the touch goes on to what
+ * is under it: forced, for the notice itself takes none, and in the middle of the table, where
+ * there is nothing to play. A no-op when nothing is up — a
  * seeded table has no start reason to announce.
  *
  * The gate also lifts on its own clock, so it can go between the count and the
@@ -102,7 +101,7 @@ export async function dismissStartAnnouncement(page: Page): Promise<void> {
   const gate = page.locator('[data-testid="start-reason-gate"]');
   if ((await gate.count()) === 0) return;
   const gone = gate.waitFor({ state: "detached", timeout: 10_000 });
-  await Promise.race([gate.click({ timeout: 10_000 }).then(() => gone, () => gone), gone]);
+  await Promise.race([gate.click({ force: true, timeout: 10_000 }).then(() => gone, () => gone), gone]);
 }
 
 export { uniqueUsername } from "../../helpers/uniqueUsername.ts";
