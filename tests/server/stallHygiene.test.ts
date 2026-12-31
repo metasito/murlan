@@ -3,6 +3,7 @@ import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { sendMail } from "../../server/http/mail.ts";
+import { logger } from "../../server/shared/logger.ts";
 import { OUTBOUND_TIMEOUT_MS } from "../../server/http/outbound.ts";
 import { notifyUser } from "../../server/socket/push.ts";
 import { dealRound } from "../../server/game/dealRound.ts";
@@ -35,7 +36,7 @@ function quietDb(t: TestContext) {
   t.mock.method(db(), "insert", () => ({ values: async () => {} }));
 }
 
-test("a mail provider that never answers resolves false", async (t) => {
+function mailConfigured(t: TestContext) {
   quietDb(t);
   const saved = { key: process.env.RESEND_API_KEY, from: process.env.MAIL_FROM_ADDRESS };
   process.env.RESEND_API_KEY = "re_test";
@@ -46,6 +47,32 @@ test("a mail provider that never answers resolves false", async (t) => {
       else process.env[k] = v;
     }
   });
+}
+
+test("only an address the mail provider refuses is the player's doing, and every other refusal is a server error with its name", async (t) => {
+  mailConfigured(t);
+  const errors = t.mock.method(logger, "error", () => {});
+  const warnings = t.mock.method(logger, "warn", () => {});
+  const refusals: [number, string, "warn" | "error", RegExp][] = [
+    [422, '{"name":"validation_error","message":"Invalid `to`: a@example.test"}', "warn", /validation_error/],
+    [422, '{"name":"invalid_from_address"}', "error", /invalid_from_address/],
+    [403, '{"name":"validation_error"}', "error", /validation_error/],
+    [502, "<html>a@example.test</html>", "error", /unnamed/],
+  ];
+  for (const [status, body, level, said] of refusals) {
+    errors.mock.resetCalls();
+    warnings.mock.resetCalls();
+    t.mock.method(globalThis, "fetch", async () => new Response(body, { status }));
+    assert.equal(await sendMail("a@example.test", "s", "t", "user-1"), false);
+    assert.deepEqual([warnings.mock.callCount(), errors.mock.callCount()], level === "warn" ? [1, 0] : [0, 1], `${status} ${body}`);
+    const line = JSON.stringify([...warnings.mock.calls, ...errors.mock.calls].map((c) => c.arguments));
+    assert.match(line, said);
+    assert.doesNotMatch(line, /example\.test/, "the address reached the log");
+  }
+});
+
+test("a mail provider that never answers resolves false", async (t) => {
+  mailConfigured(t);
   const fetchHangs = neverAnswering(t);
   const sent = sendMail("a@example.test", "s", "t", "user-1");
   fetchHangs.expire();

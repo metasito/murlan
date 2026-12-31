@@ -61,7 +61,7 @@ test("the funnel states what is lost between steps, over the window and per day,
   assert.ok(funnel.includes("<td>Took a seat</td><td>30</td><td>30</td><td>25%</td>"), funnel);
   assert.ok(funnel.includes("<td>Match began</td><td>30</td><td>30</td><td>0%</td>"), funnel);
   assert.ok(funnel.includes("<td>2026-12-29</td><td>0</td><td>10</td><td>5</td><td>50%</td><td>4</td><td>20%</td><td>1</td><td>25%</td>"), funnel);
-  assert.match(panelText(html, "Mail health"), /<td>2026-12-29<\/td><td>0<\/td><td>7<\/td><td>0<\/td>/);
+  assert.match(panelText(html, "Mail health"), /<td>2026-12-29<\/td><td>0<\/td><td>0<\/td><td>7<\/td><td>0<\/td>/);
 });
 
 test("a server error's text reaches the page escaped, in its row and in its example", () => {

@@ -15,7 +15,9 @@ export const USAGE_NAMES = [
   "game.abandoned",
   /** No RESEND_API_KEY or MAIL_FROM_ADDRESS. */
   "mail.sendFailed.unconfigured",
-  /** The provider answered with an error. */
+  /** The provider will not deliver to the address the player gave. */
+  "mail.sendFailed.recipient",
+  /** The provider answered with any other error. */
   "mail.sendFailed.rejected",
   /** The request never completed. */
   "mail.sendFailed.network_error",

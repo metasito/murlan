@@ -85,6 +85,7 @@ const FUNNEL = [
 
 const MAIL_FAILURES = [
   ["mail.sendFailed.unconfigured", "Not configured"],
+  ["mail.sendFailed.recipient", "Player's address refused"],
   ["mail.sendFailed.rejected", "Rejected by provider"],
   ["mail.sendFailed.network_error", "Could not connect"],
 ] as const satisfies [UsageName, string][];

@@ -19,6 +19,12 @@ export function mailHealth(): MailHealth {
   return { configured: Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM_ADDRESS), ...counts };
 }
 
+/** Resend's name for a refusal, never its message, which can quote the address. */
+async function refusalName(res: Response): Promise<string> {
+  const body = (await res.json().catch(() => null)) as { name?: unknown } | null;
+  return typeof body?.name === "string" && /^[a-z_]{1,60}$/.test(body.name) ? body.name : "unnamed";
+}
+
 /**
  * One outbound email, sent via Resend's HTTP API through Node's built-in
  * `fetch` — no SDK dependency, per
@@ -83,8 +89,17 @@ export async function sendMail(
       signal: AbortSignal.timeout(OUTBOUND_TIMEOUT_MS),
     });
     if (!res.ok) {
-      logger.error({ status: res.status, userId }, "sendMail: provider rejected the send");
-      trackStep("mail.sendFailed.rejected", userId);
+      const reason = await refusalName(res);
+      // What Resend answers for an address it will never deliver to, a made-up one included. A bad
+      // sender or key has a name of its own.
+      if (res.status === 422 && reason === "validation_error") {
+        logger.warn({ status: res.status, reason, userId }, "sendMail: provider refused the player's address");
+        trackStep("mail.sendFailed.recipient", userId);
+      } else {
+        // In the message, so that each reason is a row of its own in /admin's errors.
+        logger.error({ status: res.status, userId }, `sendMail: provider rejected the send: ${reason}`);
+        trackStep("mail.sendFailed.rejected", userId);
+      }
       counts.failed += 1;
       return false;
     }
