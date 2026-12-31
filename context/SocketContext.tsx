@@ -462,7 +462,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
       // "inactive" (a pulled shade, an incoming call) is still looked at.
       if (state !== "inactive") reportHidden(state === "background");
       if (state !== "active") {
-        slept ||= state === "background";
+        slept = slept || state === "background";
         if (awaySince === null) awaySince = Date.now();
         return;
       }

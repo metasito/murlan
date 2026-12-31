@@ -191,7 +191,8 @@ export async function spectateRoomIntent(
   if (!admitted.ok) {
     if (notAnAnswer(admitted.code)) return admitted;
     const why = admitted.code;
-    return refuse(why === "ALREADY_IN_ROOM" || why === "SPECTATORS_FULL" ? why : "GAME_NOT_FOUND");
+    if (why === "SPECTATORS_FULL") return refuse("SPECTATORS_FULL");
+    return refuse(why === "ALREADY_IN_ROOM" ? "ALREADY_IN_ROOM" : "GAME_NOT_FOUND");
   }
 
   const previous = port.watching.get(port.socketId);
