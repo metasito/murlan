@@ -68,14 +68,20 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 1440, height: 900 
         const { x, y, width, height } = el.getBoundingClientRect();
         return width ? [x, y, width, height] : null;
       };
-      const look = () => {
+      const see = () => {
         const page = drawn(document.querySelector("#first-paint img"));
         const word = drawn(document.querySelector('[data-testid="opening-word"]'));
         const plate = drawn(document.querySelector('[data-testid="opening-plate"]'));
         const [who, box] = plate ? ["film", plate] : word ? ["app", word] : page ? ["page", page] : ["nobody", []];
         if (document.body && kept.at(-1)?.who !== who) kept.push({ who, box });
-        if (who !== "film") requestAnimationFrame(look);
+        return who;
       };
+      const look = () => {
+        if (see() !== "film") requestAnimationFrame(look);
+      };
+      // The document is `interactive` before its deferred scripts run. With the bundle in the cache the app can
+      // take the page over inside the first frame, and a look taken only once a frame then never sees the page's word.
+      document.addEventListener("readystatechange", see, { once: true });
       requestAnimationFrame(look);
     }, E2E_OPENING_KEY);
     await withPicturesIn(page, baseURL!);
