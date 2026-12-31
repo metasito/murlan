@@ -16,6 +16,7 @@ import { sq } from '@/locales/sq';
 import { aThreePlayed, card, state } from '../support/game';
 import { setWindow } from './harness/env';
 import { offlineSave, queriesSettled, renderApp } from './harness/renderApp';
+import { TableProviders } from './harness/tableProviders';
 import { room } from './harness/wire';
 import { layNatively, unlikeCss, type Host } from './helpers/nativeLayout';
 import { route, type HttpReply } from './mocks/http';
@@ -249,5 +250,23 @@ describe('the table lays its own as CSS does', () => {
     } finally {
       await act(async () => setLocale('en'));
     }
+  });
+
+  it.each(PHONES)("the vote to end a match stands in the settings with the rest, unscrolled, at %s by %s", async (width, height) => {
+    await setWindow({ width, height, fontScale: 1 });
+    await render(
+      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width, height }, insets: { top: 0, left: 0, right: 0, bottom: 21 } }}>
+        <TableProviders>
+          <GameTable gameState={playing} viewerSeat={0} endMatchVote={{ voted: false, votes: 1, total: 3, onPress: noop }} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} onRoundLanded={noop} />
+        </TableProviders>
+      </SafeAreaProvider>
+    );
+    await fireEvent.press(screen.getByRole('button', { name: en['gameTable.settingsA11yLabel'], ...HIDDEN }));
+    for (let t = 0; t < 1_000; t += 100) await act(async () => void jest.advanceTimersByTime(100));
+    const list = screen.getByTestId('settings-rows', HIDDEN);
+    const box = await layNatively(whole(list), { width, height });
+    const foot = box(list).y + box(list).h;
+    const keys = [within(list).getByTestId('end-match-vote', HIDDEN), ...within(list).getAllByRole('switch', HIDDEN)];
+    expect(keys.map((key) => Math.round(box(key).y + box(key).h - foot)).filter((under) => under > 0)).toEqual([]);
   });
 });
