@@ -95,5 +95,5 @@ if __name__ == "__main__":
     if name in SHAPES:
         inside(s, name, px or {"wide": 3240, "mid": 3000, "tall": 2064}[name])
     else:
-        wall(s, name[5:], px or 4320)
+        wall(s, name[5:], px or 6710)
     render(name, [], [])

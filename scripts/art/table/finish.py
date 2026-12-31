@@ -19,15 +19,11 @@ ROLLS = .88
 #: How much of the soft light's fall is kept, on the cloth and on the floor.
 FALLS = {"cloth": .5, "floor": .62}
 STEEL = np.array([1.12, 1.09, 1.13], "f4")
-TABLE = {"px": 4, "x": 60, "y": 0, "w": 880, "h": 640}
+TABLE = {"px": 4, "x": 60, "y": 0, "w": 880, "h": 660}
 #: From where to where of that height cloth.py renders at those pixels.
 RENDERED = (20, 620)
 #: All a phone held sideways sees, its cutouts beside the table and a bomb shaking it: a little more of the floor than the table's render, and less of its height.
 WIDE = {"x": 28, "y": 28, "w": 944, "h": 468}
-#: To past the table's foot: a phone held upright sees that far.
-TALL = {"x": 280, "y": 0, "w": 440, "h": 880}
-#: How far past the table's foot the light on the cloth still falls, in its pixels: as in the whole picture.
-FALLS_FOR = 57 * 4
 THREAD = {"long": 1.9, "thick": 0.32, "nap": 0.3, "strength": 0.019}
 #: The shade where no lamp reaches (`REST_SHADE` in components/table/lampLight.ts), how much light of a lamp lifts most of it and how fast that falls off, and how much deeper its own shadows go.
 REST, REACH, LOCAL, DEEPER = .58, .33, 1.2, .1
@@ -103,29 +99,6 @@ def write(a, path, size, quality):
     if im.size != size:
         im = im.resize(size, Image.LANCZOS)
     im.save(path, quality=quality, method=6, use_sharp_yuv=True)
-
-
-def grown(a, to):
-    """The cloth runs on past the render's foot: its last hand's breadth turned over again and again, so no seam shows, in a
-    light that goes on falling as it did there and comes to rest."""
-    piece = a[-160:]
-    at = np.arange(len(piece))
-    fall, rest = np.polyfit(at, piece.mean(1), 1)
-    light = lambda rows: (rows[:, None] * fall + rest)[:, None]
-    threads_only = piece / light(at)
-    rows = []
-    while sum(len(r) for r in rows) < to - len(a):
-        threads_only = threads_only[::-1]
-        rows.append(threads_only)
-    past = np.arange(1, to - len(a) + 1)
-    return np.concatenate([a, np.concatenate(rows)[: len(past)] * light(at[-1] + FALLS_FOR * (1 - np.exp(-past / FALLS_FOR)))]).astype("f4")
-
-
-def tall(table):
-    """The middle of the table from over its rail to past its foot, for a window that stands upright."""
-    px = TABLE["px"]
-    column = table[: RENDERED[1] * px, (TALL["x"] - TABLE["x"]) * px : (TALL["x"] + TALL["w"] - TABLE["x"]) * px]
-    return grown(column, TALL["h"] * px)
 
 
 def shade(lamp, light=None):
@@ -315,12 +288,11 @@ if __name__ == "__main__":
         table = wide[:, past:-past]
         wide = wide[top : top + WIDE["h"] * px]
         write(whole, f"{out}/cloth_{cloth}.webp", (2000, 1760), 80)
-        write(table, f"{out}/sharp/table_large_{cloth}.webp", (3520, 2560), 86)
-        write(table, f"{out}/sharp/table_mid_{cloth}.webp", (3080, 2240), 88)
-        write(table, f"{out}/sharp/table_{cloth}.webp", (2640, 1920), 84)
+        write(table, f"{out}/sharp/table_large_{cloth}.webp", (3520, 2640), 86)
+        write(table, f"{out}/sharp/table_mid_{cloth}.webp", (3080, 2310), 88)
+        write(table, f"{out}/sharp/table_{cloth}.webp", (2640, 1980), 84)
         write(wide, f"{out}/sharp/wide_mid_{cloth}.webp", (3304, 1638), 88)
         write(wide, f"{out}/sharp/wide_{cloth}.webp", (2832, 1404), 88)
-        write(tall(table), f"{out}/sharp/tall_{cloth}.webp", (TALL["w"] * px, TALL["h"] * px), 82)
         write(head, f"{out}/sharp/head_large_{cloth}.webp", (3520, 2816), 83)
         write(head, f"{out}/sharp/head_{cloth}.webp", (2640, 2112), 82)
         print(cloth, flush=True)

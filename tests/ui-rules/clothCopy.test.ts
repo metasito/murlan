@@ -90,13 +90,16 @@ test("the head of a table drawn past both sides of the window has a copy of its 
   assert.equal(clothCopyFor(rim, window, 2), "headLarge");
 });
 
-test("a table behind a page of a phone held upright is sharp from over its rail to the window's foot", () => {
-  // The page that chooses a cloth on an iPhone 17 Pro and Pro Max, `y` its rail's place in a browser and under the camera's cutout, as components/LookTable.tsx lays it out.
-  for (const [width, height, y] of [[402, 874, 130], [402, 874, 192], [440, 956, 130], [440, 956, 192]] as const) {
-    const w = Math.max(width * 1.36, ((height - y) / (TABLE_ART.h - TABLE_ART.rimY)) * RIM_ART.rimW);
-    const rim = { x: (width - w) / 2, y, w, h: height };
-    const copy = clothCopyFor(rim, { width, height }, 3);
-    assert.ok(CLOTH_COPIES[copy].px >= (w / RIM_ART.rimW) * 3, `${width}x${height}, its rail at ${y}, is drawn from ${copy}`);
+test("on a tablet the page that chooses a cloth and the lesson are drawn from a copy with a pixel for each of its own", () => {
+  const sharp = (rim: Parameters<typeof clothCopyFor>[0], window: { width: number; height: number }, density: number, of: string) => {
+    const copy = clothCopyFor(rim, window, density);
+    assert.ok(CLOTH_COPIES[copy].px >= (rim.w / RIM_ART.rimW) * density, `${of} at ${window.width}x${window.height} is drawn from ${copy}`);
+  };
+  // `top`: where components/LookTable.tsx lays the rail, in the app and in the browser's page, which is a smaller window drawn larger.
+  for (const [width, height, density, top] of [[1376, 1032, 2, 149], [1366, 1024, 2, 148], [1024, 768, 2, 108], [844, 633, 3.26, 87]] as const) {
+    const w = width * 1.36;
+    sharp({ x: (width - w) / 2, y: top, w, h: height }, { width, height }, density, "the cloth");
+    sharp(tableLayout({ width, height, insets: NO_INSETS, reactions: false }).rim, { width, height }, density, "the lesson");
   }
 });
 

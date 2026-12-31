@@ -24,7 +24,7 @@ from studio import SUITS
 GREY = "#BCBCBC"
 # Pixels to a unit, the piece of the picture, and the samples its ground light takes; a lamp's shade is softer and takes four times as many.
 PIECES = {
-    "table": (4, (60, 20, 940, 620), 12), "head": (8, (280, 88, 720, 440), 8), "light": (2, (0, 0, 1000, 880), 16),
+    "table": (4, (60, 20, 940, 620), 12), "head": (8, (280, 76, 720, 428), 8), "light": (2, (0, 0, 1000, 880), 16),
     "rim_left": (4, (204, 120, 324, 440), 24), "rim_top": (4, (320, 120, 680, 160), 24), "rim_hand": (4, (204, 220, 244, 640), 24),
 }
 #: Where each lamp hangs and what it points at, its two sides and its power: over the seat, low, so that the rim shades the cloth beside it and the carved suit shows its walls.
