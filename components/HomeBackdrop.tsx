@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, type ComponentProps } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { Gradient } from "@/components/parts/Gradient";
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
@@ -34,9 +34,9 @@ const roomBox = (window: Size) => {
   const height = width / ROOM_WIDE;
   return { left: PAST.left * (window.width - width), top: PAST.top * (window.height - height), width, height };
 };
-/** The most of a phone's height on its side. Its browser keeps large only the walls in sight, since all four are over a hundred megabytes decoded, and its app none: a wall whose picture is another one blinks as it comes in front. */
+/** The most of a phone's height on its side: its app keeps every wall small. Everything else keeps large only the walls in sight, since all four are over a hundred megabytes decoded. */
 const PHONE_TALL = 500;
-const askedWide = (window: Size, near: boolean) => ((WEB && near) || window.height >= PHONE_TALL ? drawnWide(window) : 0);
+const askedWide = (window: Size, near: boolean) => (near && (WEB || window.height >= PHONE_TALL) ? drawnWide(window) : 0);
 
 /** What the room behind home is drawn from in this window, to fetch before it is shown. */
 export const backdropPictures = (mode: HomeMode, window: Size, density: number): number[] => drawnFrom(ROOMS[mode](), askedWide(window, true), density);
@@ -64,20 +64,36 @@ function RoomPicture({ mode, front, near }: { mode: HomeMode; front: boolean; /*
   const shown = useAnimatedStyle(() => ({ opacity: picture.get() }));
   const window = useOrientedWindow();
   const source = useSharpest(ROOMS[mode](), askedWide(window, near));
+  // One copy stands until the other has been drawn over it, so the wall never blinks between the two.
+  const [standing, setStanding] = useState(source);
+  const size = (copy: number) => (copy === ROOMS[mode]() ? "small" : "large");
+  const came = () => {
+    picture.set(seen.has(mode) || !front ? 1 : withTiming(1, { duration: motionMs("reveal", reduceMotion), reduceMotion: ReduceMotion.Never }));
+    seen.add(mode);
+    setStanding(source);
+  };
+  return (
+    <>
+      {standing !== source && <Copy key={size(standing)} source={standing} style={[roomBox(window), shown]} />}
+      <Copy key={size(source)} testID={`home-room-${mode}`} source={source} style={[roomBox(window), shown]} onCame={came} />
+    </>
+  );
+}
+
+function Copy({ source, style, testID, onCame }: { source: number; style: ComponentProps<typeof Animated.Image>["style"]; testID?: string; onCame?: () => void }) {
   const { asked, onError, onLoad } = usePicture(source);
   return (
     <Animated.Image
       key={asked}
-      testID={`home-room-${mode}`}
+      testID={testID}
       source={source}
       resizeMode="stretch"
       fadeDuration={0}
-      style={[styles.room, roomBox(window), shown]}
+      style={[styles.room, style]}
       onError={onError}
       onLoad={() => {
         onLoad?.();
-        picture.set(seen.has(mode) || !front ? 1 : withTiming(1, { duration: motionMs("reveal", reduceMotion), reduceMotion: ReduceMotion.Never }));
-        seen.add(mode);
+        onCame?.();
       }}
     />
   );

@@ -1,4 +1,4 @@
-// The rail's settings sheet — focus mode, the language, the mid-round subset
+// The rail's settings sheet — focus mode, the mid-round subset
 // of sound, music and vibration, the left-handed swap, and the exit flow. Anchored
 // beside the rail rather than as a React Native Modal: the rail's own menu
 // knob has to stay tappable to close it, and a full-screen modal would take
@@ -16,7 +16,6 @@ import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import { TableText } from "./TableText";
 import { Gradient } from "@/components/parts/Gradient";
 import { Colors, Enamel, Font, FontSize, IconSize, Layer, Radius, Scrim, Spacing, Surface, withAlpha } from "@/lib/theme";
-import { LanguageTrack } from "@/components/LanguageTrack";
 import { SheetIn } from "@/components/sheetMotion";
 import { Named, SwitchKey, TRACK_H, Volume } from "@/components/SettingsParts";
 import { SettingsGrid, useSound } from "@/components/SettingsRows";
@@ -76,7 +75,7 @@ function SheetHolds({ onClose }: { onClose: () => void }) {
 /** A key's lower edge and shadow, which the list would cut at its own sides. */
 const SIDE_AIR = 6;
 
-/** What a switch and the language stand at, side by side: at least a touch. */
+/** What a switch stands at: at least a touch. */
 const controlHeight = (scale: number) => Math.max(TRACK_H * scale, physicalTouchTarget(scale));
 
 export function SheetSwitch({ scale, icon, ...choice }: Omit<ComponentProps<typeof SwitchKey>, "k"> & { scale: number }) {
@@ -131,7 +130,6 @@ export function GameSettingsSheet({
             <TurnClockTrack k={scale} height={CLOCK_H * scale} />
           </Named>
         )}
-        <LanguageTrack k={scale} height={controlHeight(scale)} />
       </SettingsGrid>
     </>
   );
