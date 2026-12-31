@@ -7,7 +7,7 @@ What to do to a screen before calling it done, for whoever changed it and for `u
 screens and table states): it exports when the tree has moved and prints the saved paths. For anything
 it cannot reach, write a check.
 
-`scripts/dev/play-check.mjs` serves a web export with no Docker, opens a phone-sized page and films real
+`scripts/play-check.mjs` serves a web export with no Docker, opens a phone-sized page and films real
 frames. Write the check in your scratch directory, look at the frames in order, and keep the ones you
 hand to the reviewer.
 

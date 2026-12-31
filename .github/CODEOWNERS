@@ -3,6 +3,7 @@
 /.github/CODEOWNERS                                  @rotonmeta
 /tools/ci/codeowners.mjs                             @rotonmeta
 /tests/e2e/tiers.mjs                                 @rotonmeta
+/tools/ci/pullRequestSpecs.mjs                       @rotonmeta
 /tools/ci/test-verdict.mjs                           @rotonmeta
 /tools/ci/quarantine.json                            @rotonmeta
 /tools/ci/results-*.mjs                              @rotonmeta
@@ -18,17 +19,14 @@
 /tests/tooling/regen.test.ts                         @rotonmeta
 /tests/tooling/testReportComplete.test.ts            @rotonmeta
 package.json                                         @rotonmeta
-/tools/ci/nodeTest.mjs                                @rotonmeta
+/tools/ci/nodeTest.mjs                               @rotonmeta
 jest.config.js                                       @rotonmeta
 /tests/e2e/playwright*.config.ts                     @rotonmeta
-/tools/ci/e2e-budget.mjs                             @rotonmeta
-/tools/ci/native-budget.mjs                          @rotonmeta
-/tools/ci/preflightMemory.mjs                        @rotonmeta
-/tools/ci/e2eGlobalTimeout.mjs                       @rotonmeta
+/tools/suites/                                       @rotonmeta
 /tests/e2e/helpers/voteDeadline.ts                   @rotonmeta
 /tests/helpers/fileDeadline.mjs                      @rotonmeta
 /tests/helpers/timeoutHeadroomReporter.mjs           @rotonmeta
-/tests/helpers/timeoutHeadroom.mjs                   @rotonmeta
+/tests/native/helpers/timeoutHeadroom.mjs            @rotonmeta
 /tests/helpers/filesRunReporter.mjs                  @rotonmeta
 /tests/helpers/exitGuard.mjs                         @rotonmeta
 /scripts/lib/entry.mjs                               @rotonmeta
@@ -48,5 +46,5 @@ jest.config.js                                       @rotonmeta
 /tests/helpers/clothDepartures.ts                    @rotonmeta
 /tests/e2e/seatNameContrast.spec.ts                  @rotonmeta
 /tests/tooling/litFloor.test.ts                      @rotonmeta
-/docs/product/GAME-RULES.md                                  @rotonmeta
-/docs/product/GAME-DECISIONS.md                              @rotonmeta
+/docs/product/GAME-RULES.md                          @rotonmeta
+/docs/product/GAME-DECISIONS.md                      @rotonmeta

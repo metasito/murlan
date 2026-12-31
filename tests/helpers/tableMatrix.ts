@@ -1,7 +1,7 @@
 // Every window and safe area the table's layout rules are run over: the phones' own insets, and the
 // gesture-bar cells small Androids add.
 import type { EdgeInsets } from "../../components/tableFrame.ts";
-import { INSETS as PHONE_INSETS } from "./phoneTable.ts";
+import { INSETS as PHONE_INSETS } from "../e2e/helpers/phoneTable.ts";
 
 export const INSETS: Record<string, EdgeInsets> = {
   ...PHONE_INSETS,

@@ -5,7 +5,7 @@ import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../h
 import { connectAs, eventually, waitFor, type TestSocket } from "../helpers/client.ts";
 import { boot, type Instance } from "../helpers/instance.ts";
 import type { Client } from "../helpers/table.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import type { WireGameState, WireRoomState } from "../../shared/protocol.ts";
 import { shutdown } from "../../server/http/shutdown.ts";
 import { userStore } from "../../server/store/userStore.ts";

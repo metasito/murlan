@@ -26,7 +26,7 @@ import {
   waitForWhere,
   type TestSocket,
 } from "../helpers/client.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { AUTH_UNAVAILABLE, type IntentReply } from "../../shared/protocol.ts";
 import { payload } from "../../server/shared/payload.ts";
 import { userStore } from "../../server/store/userStore.ts";

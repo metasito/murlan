@@ -6,7 +6,7 @@
 // count keeps a worker's apart, the random tail other workers'. The
 // username filter reads leetspeak, so about 3 random names in 100,000
 // spell a refused word; those are re-minted, never sent.
-import { usernameProblem } from "../../shared/username.ts";
+import { usernameProblem } from "../../../shared/username.ts";
 
 let minted = 0;
 

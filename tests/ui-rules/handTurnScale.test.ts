@@ -29,7 +29,7 @@ import {
 } from "../../components/cardFaceModel.ts";
 import { HAND_ZONE_GAP, handRowHeadroom } from "../../components/seatLayout.ts";
 import { PILE_HAND_GAP, pileScale } from "../../components/tableLayout.ts";
-import { INSETS, phoneTable } from "../helpers/phoneTable.ts";
+import { INSETS, phoneTable } from "../e2e/helpers/phoneTable.ts";
 import { computeTableFrame } from "../../components/tableFrame.ts";
 import { chosenLift, handStepFloor, LIFT_SHARE, layoutHandRow, MIN_STRIP_PT, minReadableStep, risen, SELECT_TILT } from "../../components/handLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";

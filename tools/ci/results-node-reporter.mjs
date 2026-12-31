@@ -1,6 +1,6 @@
-/** node:test's side of tools/ci/results-writer.mjs: `--test-reporter=./tools/ci/results-node-reporter.mjs`. */
+/** node:test's side of tools/suites/results-writer.mjs: `--test-reporter=./tools/ci/results-node-reporter.mjs`. */
 import { writeFileSync } from "node:fs";
-import { openResults, repoPath, TIMINGS_SUFFIX } from "./results-writer.mjs";
+import { openResults, repoPath, TIMINGS_SUFFIX } from "../suites/results-writer.mjs";
 
 const FILTER = /^--test-(name-pattern|skip-pattern|only|shard)\b/;
 const filters = [...process.execArgv, ...(process.env.NODE_OPTIONS ?? "").split(/\s+/)].filter((a) => FILTER.test(a));

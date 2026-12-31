@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hasDatabase, skipMessage, startTestServer } from "../helpers/testServer.ts";
 import { register } from "../helpers/client.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 
 test("a second server boots in the process after the first one stops", { timeout: 60_000 }, async (t) => {
   if (!hasDatabase()) {

@@ -5,11 +5,11 @@
 import { test } from "./fixtures";
 import { DEAL_SIZE, offlineSave } from "./helpers/offlineSeed";
 import { PHONES } from "./helpers/phones";
-import { INSETS } from "../helpers/phoneTable";
+import { INSETS } from "./helpers/phoneTable";
 import { check, open, turnTo } from "./helpers/tableRectsCheck";
 import { captureGameState, captureStateById, type CaptureState } from "../../lib/captureStates";
 import type { Locale } from "../../shared/i18n";
-import { gameTable, TABLETS } from "../helpers/tableScenes";
+import { gameTable, TABLETS } from "./helpers/tableScenes";
 
 const VIEWPORTS = [...PHONES, ...TABLETS];
 const PHONE_INSETS = Object.entries(INSETS);

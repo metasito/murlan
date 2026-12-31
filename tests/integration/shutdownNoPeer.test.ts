@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import { connectAs, waitFor, type TestSocket } from "../helpers/client.ts";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { shutdown } from "../../server/http/shutdown.ts";
 import { ownershipKey } from "../../server/game/gameOwnership.ts";
 

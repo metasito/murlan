@@ -1,5 +1,5 @@
 /**
- * Pictures drawn larger than they ship, named as debt: `node tools/ci/pictureDebt.mjs` fails when a
+ * Pictures drawn larger than they ship, named as debt: `node tools/suites/browser/pictureDebt.mjs` fails when a
  * listed picture shrinks below the pixels the measurement found, vanishes, or reaches the size it
  * wants while still listed. The count below makes any change to the list review-visible; it is
  * not a mechanical shrinking ratchet, since list and count can rise together in one diff. Sizes are the measurement in
@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
+import { isInvokedDirectly } from "../../../scripts/lib/entry.mjs";
 
 /** @typedef {{ file: string, ships: readonly [number, number], wanted: readonly [number, number] }} PictureDebt */
 /** How many pictures the debt names. Paying one off lowers this in the same change; raising it is a review-visible decision. */
@@ -61,7 +61,7 @@ export function debtProblems(entries, read) {
 }
 
 if (isInvokedDirectly(process.argv[1], import.meta.url)) {
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
   const problems = debtProblems(PICTURE_DEBT, (file) => readFileSync(path.join(root, file)));
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);

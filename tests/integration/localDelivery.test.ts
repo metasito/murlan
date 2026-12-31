@@ -8,7 +8,7 @@ import { register } from "@prometheus-io/client";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
 import { connectAs, waitFor, type TestSocket } from "../helpers/client.ts";
 import { playRoundOut } from "../helpers/gameDriver.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import type { WireGameState } from "../../shared/protocol.ts";
 
 async function clusterMessages(): Promise<number> {

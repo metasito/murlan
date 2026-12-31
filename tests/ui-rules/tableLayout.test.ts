@@ -41,8 +41,8 @@ import { pileSlots } from "../../components/flightPose.ts";
 import { ownSlotFrom, PILE_HAND_GAP, PILE_MIN_H, pileScale, seatLines, sentencePlace, tableLayout, WIDEST_DEAL, type Delta, type TableLayout } from "../../components/tableLayout.ts";
 import { dealCards, type Card, type Combination, type Player } from "../../lib/game/gameEngine.ts";
 import { intersects } from "../../components/tableRects.ts";
-import { phoneTable } from "../helpers/phoneTable.ts";
-import { TABLETS } from "../helpers/tableScenes.ts";
+import { phoneTable } from "../e2e/helpers/phoneTable.ts";
+import { TABLETS } from "../e2e/helpers/tableScenes.ts";
 import { INSETS, WINDOWS } from "../helpers/tableMatrix.ts";
 
 const NO_INSETS = { top: 0, bottom: 0, left: 0, right: 0 };

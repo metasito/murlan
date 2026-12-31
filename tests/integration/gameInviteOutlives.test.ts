@@ -18,7 +18,7 @@ import {
   type TestServer,
 } from "../helpers/testServer.ts";
 import { connectAs, DEADLINE_SCALE, eventually, reconnectWith, waitFor, type TestSocket } from "../helpers/client.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { isShownOnline } from "../../server/socket/socketRegistry.ts";
 import { befriend, inviteRowsFor } from "../helpers/friends.ts";
 

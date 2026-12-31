@@ -1,7 +1,7 @@
-/** jest's side of tools/ci/results-writer.mjs, listed in jest.config.js's `reporters`. */
-import { openResults, repoPath } from "./results-writer.mjs";
+/** jest's side of tools/suites/results-writer.mjs, listed in jest.config.js's `reporters`. */
+import { openResults, repoPath } from "../results-writer.mjs";
 
-/** @type {Record<string, import("./results-writer.mjs").Status>} */
+/** @type {Record<string, import("../results-writer.mjs").Status>} */
 const STATUS = { passed: "passed", failed: "failed", todo: "todo", pending: "skipped", skipped: "skipped", disabled: "skipped" };
 
 export default class JestResults {

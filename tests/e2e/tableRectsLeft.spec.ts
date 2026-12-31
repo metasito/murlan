@@ -3,10 +3,10 @@
 import { test, expect } from "./fixtures";
 import { offlineSave } from "./helpers/offlineSeed";
 import { PHONES } from "./helpers/phones";
-import { INSETS } from "../helpers/phoneTable";
+import { INSETS } from "./helpers/phoneTable";
 import { check, open } from "./helpers/tableRectsCheck";
 import { catalogs } from "../../shared/i18n";
-import { gameTable, TABLETS } from "../helpers/tableScenes";
+import { gameTable, TABLETS } from "./helpers/tableScenes";
 
 const SIXTEEN = PHONES.find((p) => p.name === "iPhone 16 Pro")!;
 const ISLAND = INSETS["62/21/62"];

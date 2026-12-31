@@ -5,6 +5,7 @@
 
 import { execFileSync } from "node:child_process";
 import path from "node:path";
+import { HARD_FACTOR } from "../hardFactor.mjs";
 
 /** @returns {Record<string, number>} */
 export function committedTimings() {
@@ -13,7 +14,6 @@ export function committedTimings() {
 
 export const RATIO = 2;
 export const SLACK_S = 30;
-export const HARD_FACTOR = 3;
 
 /**
  * @param {Record<string, number>} measured seconds this run spent per spec file

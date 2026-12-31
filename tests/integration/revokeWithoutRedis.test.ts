@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { connectSocket, register, waitFor, waitForOrNull, type TestSocket } from "../helpers/client.ts";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
 import { startProxy, targetOf, viaProxy, type Proxy } from "../helpers/tcpProxy.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 
 describe("Redis unreachable", { skip: hasDatabase() ? false : skipMessage() }, () => {
   const redisUrl = process.env.REDIS_URL!;

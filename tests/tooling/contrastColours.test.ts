@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Colors, LastCard } from "../../lib/tokens.ts";
-import { sourceArrays } from "../helpers/contrastColours.ts";
+import { sourceArrays } from "../native/helpers/contrastColours.ts";
 
 function arraysIn(files: Record<string, string>): (name: string) => string[] {
   const root = mkdtempSync(path.join(tmpdir(), "contrast-arrays-"));

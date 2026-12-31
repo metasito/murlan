@@ -104,7 +104,7 @@ about 5 s to bisect one match over ~550 commits.
 
 Rule 53 is judged from what the runners report, not from what the source says. Each of `npm test`,
 `test:native` and `test:e2e` carries a results reporter (`tools/ci/results-*.mjs`,
-through `tools/ci/results-writer.mjs`) that writes one JSON-lines file per runner invocation into
+through `tools/suites/results-writer.mjs`) that writes one JSON-lines file per runner invocation into
 `$MURLAN_TEST_RESULTS`: a `run` record naming the runner and every name filter it ran under, one
 `test` record per test with its status and its retry attempt, and an `end` record with the
 runner's own verdict. The writer unsets the variable for the runner's children, so a nested run
@@ -134,7 +134,7 @@ has none) is green, and named in a `Flaky test` warning on the run. The step fai
   from a job no suite judges, and a job the gate needs that is neither in `SUITES` nor in
   `NON_TEST_JOBS` (so a new test job cannot pass by uploading nothing);
 - a test file in a suite's listing (from the head's tree) in which no test passed (on a pull
-  request, of the browser specs `pullRequestSpecs` in `tests/e2e/tiers.mjs` says it runs), a listing
+  request, of the browser specs `pullRequestSpecs` in `tools/ci/pullRequestSpecs.mjs` says it runs), a listing
   under the suite's floor in `SUITES`, and a test file renamed out of its suite's listing;
 - a test job skipped although `scopeOf` (`tools/ci/scopeOf.mjs`) over the change runs its suite.
 
@@ -170,11 +170,11 @@ import, transitively; plus `package.json` when a script that runs a suite or nam
 So a budget reporter that rewrites a result to "passed" before the results reporter reads it is
 wiring, and so is a reporter a config newly names, and so is a native test environment that empties
 a failed test's errors at `test_done`. `tests/tooling/testVerdict.test.ts` holds every
-derived file owned in `.github/CODEOWNERS`. Which jobs a change runs is `JOBS` in `tools/ci/scopeOf.mjs`: `scope.mjs` prints it as the
+derived file owned in `.github/CODEOWNERS`. Which jobs a change runs is `TABLE` in `tools/ci/scopeOf.mjs`, read as folders in `tools/README.md`: `scope.mjs` prints it as the
 scope job's `jobs` output, every job's `if:` reads its own key, and the verdict reds a job the
 scope runs that was skipped. On such a push the scope is not bound, since the scope job runs the
 browser suite alone on a tree its pull request already passed. The verdict, the ledger, the reporters, `gate.mjs`,
-`scope.mjs`, `scopeOf.mjs`, `ci.yml`, `package.json` and every derived wiring file are listed in
+`scope.mjs`, `scopeOf.mjs`, `pullRequestSpecs.mjs`, `ci.yml`, `package.json` and every derived wiring file are listed in
 `.github/CODEOWNERS`, which is written by hand. Text from the head is escaped before it reaches a
 `::error::` line. `tests/tooling/testVerdict.test.ts` plants every bypass in a scratch project, runs
 the real runner over it with its real reporter, and asserts the verdict over that output is red.

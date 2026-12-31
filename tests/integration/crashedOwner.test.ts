@@ -9,7 +9,7 @@ import pg from "pg";
 import { connectAs, dropped, eventually, reconnectWith, register, waitFor, type TestSocket } from "../helpers/client.ts";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
 import { boot, stopInstance, type Instance } from "../helpers/instance.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { scraped } from "../helpers/scrape.ts";
 import { playRoundOut } from "../helpers/gameDriver.ts";
 import { INSTANCE_TTL_MS, HEARTBEAT_MS } from "../../server/store/presence.ts";

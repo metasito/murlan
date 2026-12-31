@@ -6,7 +6,7 @@ import path from "node:path";
 import { crc32, inflateRawSync } from "node:zlib";
 import { doneScenarios, gateTable, untilRunEnd, waitForRunEnd } from "../../scripts/bench/bench-gates.mjs";
 import { GATES } from "../../scripts/bench/diagnostics-verdict.mjs";
-import { benchUrl, figuresTable, patchBenchHost, printable, tableRefusal, withBenchHost } from "../../scripts/dev/ios-device.mjs";
+import { benchUrl, figuresTable, patchBenchHost, printable, tableRefusal, withBenchHost } from "../../scripts/ios-device.mjs";
 import { benchLaunchHref, benchTargetHost } from "../../lib/diagnostics/benchLaunch.ts";
 
 const RELEASE = { k: "build", t: 0, dev: false, scriptURL: "file:///var/x/murlan.app/main.jsbundle" };

@@ -1,63 +1,200 @@
 /**
- * Which suites a change set runs, as a pure decision: tools/ci/scope.mjs reads the change set for
- * ci.yml's scope job, and the base's tools/ci/test-verdict.mjs holds the run to it. It imports
- * nothing, so the verdict can run it from a `git archive` of tools/ci alone.
+ * What a change runs, as one table from folder to jobs. Everything that asks reads it here: ci.yml's
+ * scope job (scope.mjs), the browser specs a pull request runs (pullRequestSpecs.mjs), native.yml
+ * (nativeScope.mjs) and CI gate's verdict (test-verdict.mjs). tests/tooling/ciScope.test.ts holds it
+ * to what each job really reads, so a file in a folder that skips a job reading it is red.
  *
- * Every rule is an allowlist of what may skip, so a path no rule names runs the suite.
+ * It imports nothing: the scope job runs it before any `npm ci`, on the runner's own Node.
  */
+
+/** The jobs of ci.yml the scope gates. `verify` is in no row: it runs on every change, since its scans read every tracked file. */
+export const JOBS = Object.freeze(["verify", "native", "lint", "browser", "build"]);
+
+/** What a path in no row runs: the app, and anything new. */
+export const EVERYTHING = "native lint browser build";
+
+export const WORKFLOW = ".github/workflows/ci.yml";
 
 /**
- * Prose the suite asserts *on* is not prose to this decision: `rulesAreSingleSourced.test.ts`
- * reads RULES.md, CLAUDE.md, the command files and docs/agents/, and `docs/**` TypeScript outside
- * `docs/research/` is in tsconfig.json. Derived by `tests/tooling/ciScope.test.ts`, which reds on a path it misses.
+ * The first row that matches a path decides. A pattern is a path from the root, a folder when it ends in `/`;
+ * `*` stays inside one name, and a pattern that starts with it matches in any folder. `browser` alone runs every spec on a pull request;
+ * after a colon are the ones it runs instead: `smoke` and `server` (pullRequestSpecs.mjs), `itself`, or
+ * a spec's name. `compile` is native.yml, after the merge.
+ * @type {readonly (readonly [pattern: string, jobs: string])[]}
  */
-export const ASSERTED_PROSE =
-  /^(docs\/agents\/|store\/|website\/|legal\/|docs\/MAP\.md$|docs\/(product|engineering|operations|adr)\/.*\.md$|docs\/(?!research\/).*\.tsx?$|\.claude\/commands\/|CLAUDE\.md$|CONTEXT\.md$|README\.md$)/;
+export const TABLE = Object.freeze([
+  // ci.yml counts by the jobs whose steps changed (`partsOf`).
+  [`${WORKFLOW}#native`, "native"],
+  [`${WORKFLOW}#lint`, "lint"],
+  [`${WORKFLOW}#browser`, "browser:smoke"],
+  [`${WORKFLOW}#build`, "build"],
+  // The secret scan exports the shards' web bundle, and the report is made of what they upload.
+  [`${WORKFLOW}#secrets`, "browser:smoke"],
+  [`${WORKFLOW}#browser-report`, "browser:smoke"],
+  // The scope job's steps run on every change, but what it hands the shard matrix is read only where shards run.
+  [`${WORKFLOW}#scope`, "browser:smoke"],
+  // These run on every change, so their own steps are always exercised.
+  [`${WORKFLOW}#verify`, ""],
+  [`${WORKFLOW}#ci-gate`, ""],
+  [`${WORKFLOW}#comments`, ""],
+  // A job with no row of its own is new.
+  [`${WORKFLOW}#*`, EVERYTHING],
+  [WORKFLOW, "native lint browser:smoke build"],
+  [".github/workflows/native.yml", "compile"],
+  [".github/actions/install/", "native lint browser:smoke build"],
+  [".github/actions/upload/", "native browser:smoke"],
+  [".github/actions/ios-app/", "compile"],
+  [".github/", ""],
 
-export const PROSE = /^(docs\/|store\/|website\/|\.claude\/)|\.md$/;
+  // Words, pictures of the app elsewhere, and the agents' settings.
+  ["legal/", "build"],
+  ["*.md", ""],
+  ["docs/", ""],
+  ["store/", ""],
+  ["website/", ""],
+  [".claude/", ""],
+  [".githooks/", ""],
+  [".impeccable/", ""],
+  [".maestro/", "browser:smokeFlowCopy.spec.ts"],
 
-/**
- * Read by no screen, no bundle and no server a browser meets: a change to these alone runs neither the
- * native suite, the browser suite nor the build. tools/ci/ and ci.yml
- * reach those suites, and the server serves legal/, so none of them is here.
- */
-export const BESIDE_THE_APP =
-  /^(?!legal\/)(?:(tests\/(tooling|ui-rules|engine|bots|model|server|integration|differential|soak)|tools\/(agent|audit|release)|scripts\/(art|bench|fonts|sounds|store)|infra|docs|store|website|\.claude|\.githooks|\.maestro|\.impeccable)\/|deploy\/(?!runtime\.json$)|(\.gitignore|\.gitleaks\.toml|\.squawk\.toml|\.mcp\.json|\.dockerignore|\.easignore|Dockerfile|skills-lock\.json|config\/stryker\.config\.mjs|eslint\.config\.js)$|scripts\/(ci|cloud-session|dev\/ios-device|dev\/play-check|setup|shot|toolchain)\.mjs$|scripts\/build\/ios-store\.sh$|\.github\/(?!workflows\/ci\.yml$|actions\/)|.*\.md$)/;
+  // The machine and the release contract.
+  ["infra/", "lint"],
+  ["deploy/runtime.json", "lint browser:smoke build"],
+  ["deploy/", "lint"],
 
-/** The server's own: no native test imports it (tests/tooling/ciScope.test.ts), and the browser suite plays against it. */
-export const SERVER_ONLY = /^(server|migrations)\//;
+  // The server: no native test imports it, and it moves no pixel.
+  ["server/", "lint browser:server build"],
+  ["migrations/", "lint browser:server build"],
 
-/**
- * `scans` holds `docReferences.test.ts` and the other scans that list the repository from its
- * root: they reach every tracked path, so any change runs them.
- *
- * @param {string[]} changed
- * @returns {{app: boolean, served: boolean, screens: boolean, scans: boolean}}
- */
-export function scopeOf(changed) {
-  const only = (/** @type {RegExp} */ re) => changed.length > 0 && changed.every((f) => re.test(f));
-  const reaching = changed.filter((f) => !BESIDE_THE_APP.test(f));
-  return {
-    served: changed.length === 0 || reaching.length > 0,
-    screens: changed.length === 0 || reaching.some((f) => !SERVER_ONLY.test(f)),
-    app: changed.some((f) => ASSERTED_PROSE.test(f)) || !only(PROSE),
-    scans: changed.length > 0,
-  };
+  ["tests/native/", "native lint"],
+  // The shard budgets are this file's times (tools/suites/browser/e2e-budget.mjs).
+  ["tests/e2e/timings.json", "browser:smoke"],
+  ["tests/e2e/*.nightly.spec.ts", "lint"],
+  ["tests/e2e/webPerf.spec.ts", "lint"],
+  // A native test holds this spec to its threshold (tests/native/tableTextContrast.test.tsx).
+  ["tests/e2e/seatNameContrast.spec.ts", "native lint browser:itself"],
+  ["tests/e2e/*.spec.ts", "lint browser:itself"],
+  ["tests/e2e/", "lint browser"],
+  ["tests/support/", "native lint browser"],
+  ["tests/", "lint"],
+
+  // What splits the specs into the shards' matrix: its unit tests cannot see the matrix run.
+  ["tools/ci/e2e-shard.mjs", "lint browser:smoke"],
+  ["tools/ci/pullRequestSpecs.mjs", "lint browser:smoke"],
+  // Only one spec reads the ledger, and it is not a smoke one.
+  ["tools/suites/browser/pictureDebt.json", "lint browser:sharpArrives.spec.ts"],
+  ["tools/suites/browser/", "lint browser:smoke"],
+  ["tools/suites/native/", "native lint"],
+  ["tools/suites/", "native lint browser:smoke"],
+  // Run by the iOS compile, over what it resolved.
+  ["tools/ci/easPods.rb", "compile"],
+  ["tools/", "lint"],
+
+  ["scripts/postinstall.mjs", EVERYTHING],
+  ["scripts/health.mjs", "lint build"],
+  ["scripts/metro/", EVERYTHING],
+  // The two helpers in scripts/lib/ the app's own jobs load; the rest serve the tools.
+  ["scripts/lib/entry.mjs", EVERYTHING],
+  ["scripts/lib/proc.mjs", "lint browser"],
+  // The build's proof too: which flags a bundle was built with.
+  ["scripts/dev/e2eBuildMark.mjs", "lint browser build"],
+  ["scripts/dev/", "lint browser"],
+  ["scripts/build/", "lint build"],
+  ["scripts/bench/", "native lint"],
+  ["scripts/", "lint"],
+
+  // The app, where a folder does not say it all.
+  ["modules/*/ios/", "compile"],
+  ["modules/*/android/", "compile"],
+  ["modules/", `${EVERYTHING} compile`],
+  ["plugins/", `${EVERYTHING} compile`],
+  ["app.json", `${EVERYTHING} compile`],
+  ["app.config.js", `${EVERYTHING} compile`],
+  ["app.config.ts", `${EVERYTHING} compile`],
+  ["google-services.json", `${EVERYTHING} compile`],
+  ["assets/fonts/SpecialGothic_*.ttf", `${EVERYTHING} compile`],
+  ["eas.json", "native lint compile"],
+  // What no component imports and no screen is made of.
+  ["lib/game/autoMove.ts", "native lint browser:smoke build"],
+  ["lib/game/bot.ts", "native lint browser:smoke build"],
+  ["lib/game/matchFlow.ts", "native lint browser:smoke build"],
+  ["lib/game/simulate.ts", "native lint browser:smoke build"],
+
+  ["config/", "native lint"],
+  ["jest.config.js", "native lint"],
+  ["eslint.config.js", "lint"],
+  ["fingerprint.config.js", "lint"],
+  [".squawk.toml", "lint"],
+  ["Dockerfile", ""],
+  [".dockerignore", ""],
+  [".easignore", ""],
+  [".gitignore", ""],
+  [".gitleaks.toml", ""],
+  [".mcp.json", ""],
+  ["skills-lock.json", ""],
+]);
+
+/** @param {string} pattern */
+function matcher(pattern) {
+  const glob = pattern.split("*").map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join("[^/]*");
+  const re = new RegExp(`${pattern.startsWith("*") ? "(^|/)" : "^"}${glob}${pattern.endsWith("/") ? "" : "$"}`);
+  return (/** @type {string} */ file) => re.test(file);
+}
+
+const rows = TABLE.map(([pattern, jobs]) => ({ matches: matcher(pattern), jobs: jobs.split(" ").filter(Boolean) }));
+
+/** @param {string} file @returns {string[]} the row's words, `browser:smoke` among them */
+const rowOf = (file) => (rows.find((r) => r.matches(file))?.jobs ?? EVERYTHING.split(" "));
+
+/** Whether `file` alone runs `job`: one of JOBS, or `compile`. @param {string} file @param {string} job */
+export const reaches = (file, job) => job === "verify" || rowOf(file).some((word) => word === job || word.startsWith(`${job}:`));
+
+/** The specs `file` asks a pull request for: `all`, `smoke`, `server`, `itself` or a spec's name; null for none. @param {string} file */
+export function specsOf(file) {
+  const word = rowOf(file).find((w) => /^browser(:|$)/.test(w));
+  return word === undefined ? null : word.slice("browser:".length) || "all";
 }
 
 /**
- * The one map from a scope to the jobs it runs: ci.yml's scope job prints it as `jobs`, each job's
- * `if:` reads its own key (tests/tooling/ciScope.test.ts), and the base's verdict holds a skipped
- * job to the base's copy.
- * @type {Readonly<Record<string, (scope: ReturnType<typeof scopeOf>) => boolean>>}
+ * The jobs a change runs; no change at all is a question nobody could answer, and runs them all.
+ * @param {string[]} changed
+ * @returns {Record<string, boolean>}
  */
-export const JOBS = Object.freeze({
-  verify: (s) => s.app || s.scans,
-  native: (s) => s.screens,
-  lint: (s) => s.app,
-  browser: (s) => s.served,
-  build: (s) => s.served,
-});
+export const scopeOf = (changed) => Object.fromEntries(JOBS.map((job) => [job, changed.length === 0 || changed.some((f) => reaches(f, job))]));
 
-/** @param {ReturnType<typeof scopeOf>} scope @returns {Record<string, boolean>} */
-export const jobsOf = (scope) => Object.fromEntries(Object.entries(JOBS).map(([job, runs]) => [job, runs(scope)]));
+/** A workflow's text by job, `""` holding what stands outside them. Whole-line comments change no run. @param {string} text */
+function sections(text) {
+  /** @type {Map<string, string>} */
+  const out = new Map([["", ""]]);
+  let [inJobs, name] = [false, ""];
+  for (const line of text.split(/\r?\n/)) {
+    if (/^\s*(#|$)/.test(line)) continue;
+    if (/^\S/.test(line)) [inJobs, name] = [/^jobs:/.test(line), ""];
+    else if (inJobs && /^ {2}\S/.test(line)) name = line.trim().replace(/:.*$/, "").replace(/^(["'])(.*)\1$/, "$2");
+    out.set(name, `${out.get(name) ?? ""}${line}\n`);
+  }
+  return out;
+}
+
+/** The jobs of ci.yml whose own text moved; null when what stands above the jobs did, which reaches each of them. @param {string} before @param {string} after */
+function jobsMoved(before, after) {
+  const [was, is] = [sections(before), sections(after)];
+  const moved = [...new Set([...was.keys(), ...is.keys()])].filter((job) => was.get(job) !== is.get(job));
+  if (moved.includes("")) return null;
+  return moved.length ? moved : ["comments"];
+}
+
+/**
+ * `changed` with ci.yml named by the jobs that moved: `ci.yml#browser`. A side that cannot be read, or a
+ * change to what all jobs share, leaves the bare path, which runs everything.
+ * @param {string[]} changed
+ * @param {(file: string) => string | null} before a file at the base
+ * @param {(file: string) => string | null} after a file at the head
+ */
+export const partsOf = (changed, before, after) =>
+  changed.flatMap((file) => {
+    if (file !== WORKFLOW) return [file];
+    const [was, is] = [before(file), after(file)];
+    const parts = was === null || is === null ? null : jobsMoved(was, is);
+    return parts ? parts.map((part) => `${file}#${part}`) : [file];
+  });

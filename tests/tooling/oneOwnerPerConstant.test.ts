@@ -7,8 +7,8 @@ import { test } from "node:test";
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 
 const OWNERS: Record<string, string> = {
-  HARD_FACTOR: "tools/ci/e2e-budget.mjs",
-  PLAY_PORT: "tools/ci/e2ePortRange.mjs",
+  HARD_FACTOR: "tools/suites/hardFactor.mjs",
+  PLAY_PORT: "tools/suites/browser/e2ePortRange.mjs",
   COLLECTOR_PORT: "scripts/bench/diagnostics-collector.mjs",
 };
 

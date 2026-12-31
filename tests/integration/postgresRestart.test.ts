@@ -7,7 +7,7 @@ import { connectSocket as connectTo, eventually, waitFor, type TestSocket } from
 import { dropSchema, hasDatabase, scopedDatabaseUrl, skipMessage } from "../helpers/testServer.ts";
 import { dropKeyspace } from "../helpers/redisKeys.ts";
 import { boot, NO_SIGTERM, type Instance } from "../helpers/instance.ts";
-import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
 import { FORCED_EXIT_MS } from "../../server/http/shutdown.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 

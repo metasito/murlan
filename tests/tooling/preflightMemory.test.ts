@@ -1,7 +1,7 @@
 // tests/tooling/preflightMemory.test.ts
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import preflightMemory, { memoryVerdict, memoryFloor } from "../../tools/ci/preflightMemory.mjs";
+import preflightMemory, { memoryVerdict, memoryFloor } from "../../tools/suites/preflightMemory.mjs";
 
 const GB = 1024 ** 3;
 

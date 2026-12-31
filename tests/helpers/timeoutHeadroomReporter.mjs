@@ -1,5 +1,5 @@
 // A node:test reporter warning, as a CI annotation, when a test that passed spent over its share of its
-// own time limit (tests/helpers/timeoutHeadroom.mjs). It fails the run only when it cannot judge: a
+// own time limit (tests/native/helpers/timeoutHeadroom.mjs). It fails the run only when it cannot judge: a
 // timeout it cannot compute, or a run with no limit at all. A test's limit is its `timeout` option,
 // else the run's --test-timeout. A suite has a limit only when it names one; node gives it none from
 // --test-timeout. A file's limit is tests/helpers/fileDeadline.mjs's, when the run imports it: the only
@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { deadlineMs } from "./fileDeadline.mjs";
-import { HEADROOM_SHARE, headroomMessage, overHeadroom } from "./timeoutHeadroom.mjs";
+import { HEADROOM_SHARE, headroomMessage, overHeadroom } from "../native/helpers/timeoutHeadroom.mjs";
 
 const UNREADABLE = "unreadable";
 const FILE_DEADLINE = fileURLToPath(new URL("./fileDeadline.mjs", import.meta.url));

@@ -5,7 +5,7 @@
 // into a beforeAll or a module body cannot leave the budget.
 
 import path from "node:path";
-import { HARD_FACTOR } from "./e2e-budget.mjs";
+import { HARD_FACTOR } from "../hardFactor.mjs";
 
 /** Under twice the slowest file outside the exceptions, exchangeOnTable's 8.5 s in run 36817916976. */
 export const BUDGET_S = 15;
@@ -107,7 +107,7 @@ export default class NativeBudgetReporter {
       for (const { file, seconds, budget, what } of over) {
         const level = seconds > budget * HARD_FACTOR ? "error" : "warning";
         process.stdout.write(
-          `::${level}::${file} spent ${seconds.toFixed(1)}s ${what} against a budget of ${budget}s (tools/ci/native-budget.mjs; red past ${HARD_FACTOR}x). ` +
+          `::${level}::${file} spent ${seconds.toFixed(1)}s ${what} against a budget of ${budget}s (tools/suites/native/native-budget.mjs; red past ${HARD_FACTOR}x). ` +
             `Find what made it slow; split it, or shrink what it plays to what it asserts.\n`
         );
       }
