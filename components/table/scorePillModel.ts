@@ -3,6 +3,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import { drawnShortEdge, tableFontSize } from "../cardFaceModel.ts";
+import { LEAST } from "../nameFit.ts";
 import { topRowH, TOP_ROW_RADIUS } from "../seatLayout.ts";
 import { MOCKUP_STAGE_H } from "./noticeModel.ts";
 import { parted } from "./roundPodiumModel.ts";
@@ -48,9 +49,9 @@ export function rowNameSize(need: number, room: number): number {
 /** The most a name in two lines is set at, which a row is tall enough for. */
 const NAME_IN_TWO = 11;
 /** What a row's name is drawn at in points, `u` of them for one of the panel's: on one line, or in two of half the row each where it would be cut. */
-export function rowNameSet(name: string, room: number, u: number, locale: NoticeLocale, osFontScale = 1): { lines: readonly string[]; fontSize: number; lineHeight?: number } {
+export function rowNameSet(name: string, room: number, u: number, locale: NoticeLocale, osFontScale = 1, least = LEAST): { lines: readonly string[]; fontSize: number; lineHeight?: number } {
   const need = (said: string) => rowNameNeed(said, locale, osFontScale);
-  const fontSize = tableFontSize(rowNameSize(need(name), room), u);
+  const fontSize = tableFontSize(rowNameSize(need(name), room), u, least);
   if ((need(name) * fontSize) / PILL_ROW_SET.text <= (room + WHOLE) * u) return { lines: [name], fontSize };
   const lines = parted(name, 2);
   const grown = Math.min(osFontScale, TABLE_FONT_SCALE_MAX);

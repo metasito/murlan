@@ -1,4 +1,4 @@
-import React from "react";
+import React, { type ComponentProps } from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import Animated, { useAnimatedStyle, withSequence, withTiming } from "react-native-reanimated";
@@ -56,7 +56,7 @@ function SuitMarks({ k }: { k: number }) {
 /** One knock of the table, on the key that turns it on. */
 const KNOCK = [5, -3, 0];
 
-function ShakeKey({ k, style, stacked }: { k: number; style: object; stacked?: boolean }) {
+function ShakeKey({ style, ...key }: { style: object } & Pick<ComponentProps<typeof SwitchKey>, "k" | "stacked" | "among">) {
   const { t } = useTranslation();
   const { screenShake, setScreenShake } = useSettings();
   const reduceMotion = usePrefersReducedMotion();
@@ -74,8 +74,7 @@ function ShakeKey({ k, style, stacked }: { k: number; style: object; stacked?: b
           setScreenShake(on);
           if (on && !reduceMotion) knock.set(withSequence(...KNOCK.map((x) => withTiming(x, { duration: Motion.duration.flash }))));
         }}
-        k={k}
-        stacked={stacked}
+        {...key}
       />
     </Animated.View>
   );
@@ -96,19 +95,20 @@ export function SettingsControls({ lying, h, k }: { lying: boolean; /** The room
   /** Lying down, a switch is a row as wide as its side of the console; two stand abreast, their words over them, only where a short page has no room for that. */
   const stacked = lying && rowH === null;
   const cell = !lying ? box : stacked ? [styles.cell, { minHeight: SWITCH.least * text }] : { height: rowH ?? undefined };
+  const key = { k, stacked, among: [...(vibration ? [vibration.label] : []), t("settings.screenShake"), t("settings.fourColourSuits"), t("settings.reduceFlashes")] };
   const switches = (
     <>
       {vibration && (
         <View style={cell}>
-          <SwitchKey icon="phone-portrait-outline" {...vibration} k={k} stacked={stacked} />
+          <SwitchKey icon="phone-portrait-outline" {...vibration} {...key} />
         </View>
       )}
-      <ShakeKey k={k} style={cell} stacked={stacked} />
+      <ShakeKey style={cell} {...key} />
       <View style={cell}>
-        <SwitchKey icon="color-palette-outline" label={t("settings.fourColourSuits")} a11yHint={t("settings.fourColourSuitsA11yHint")} on={fourColourSuits} onChange={setFourColourSuits} k={k} sign={<SuitMarks k={large(k) * (stacked ? STACKED_SWITCH : 1)} />} stacked={stacked} />
+        <SwitchKey icon="color-palette-outline" label={t("settings.fourColourSuits")} a11yHint={t("settings.fourColourSuitsA11yHint")} on={fourColourSuits} onChange={setFourColourSuits} sign={<SuitMarks k={large(k) * (stacked ? STACKED_SWITCH : 1)} />} {...key} />
       </View>
       <View style={cell}>
-        <SwitchKey icon="eye-off-outline" label={t("settings.reduceFlashes")} a11yHint={t("settings.reduceFlashesA11yHint")} on={reduceFlashes} onChange={setReduceFlashes} k={k} stacked={stacked} />
+        <SwitchKey icon="eye-off-outline" label={t("settings.reduceFlashes")} a11yHint={t("settings.reduceFlashesA11yHint")} on={reduceFlashes} onChange={setReduceFlashes} {...key} />
       </View>
     </>
   );

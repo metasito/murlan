@@ -116,15 +116,16 @@ export function GameSettingsSheet({
   const titleSize = tableFontSize(FontSize.lg, scale);
   const target = physicalTouchTarget(scale);
   const exitSize = tableFontSize(FontSize.md, scale);
+  const among = [...(vibration ? [vibration.label] : []), ...(watching ? [] : [t("gameSettingsSheet.playOnLeft")]), t("gameSettingsSheet.focusMode")];
   const rows = (
     <>
       {extra}
       <SettingsGrid least={COLUMN_W * scale} gap={Spacing.cosy * scale}>
         <Volume icon={sounds.value === 0 ? "volume-mute-outline" : "volume-high-outline"} {...sounds} k={scale} />
         <Volume icon="musical-notes-outline" {...music} k={scale} />
-        {vibration && <SheetSwitch icon="phone-portrait-outline" {...vibration} scale={scale} />}
-        {!watching && <SheetSwitch icon="hand-left-outline" label={t("gameSettingsSheet.playOnLeft")} a11yHint={t("gameSettingsSheet.playOnLeftA11yHint")} on={playOnLeft} onChange={setPlayOnLeft} scale={scale} />}
-        <SheetSwitch icon="eye-outline" label={t("gameSettingsSheet.focusMode")} a11yHint={t("gameSettingsSheet.focusModeA11yHint")} on={focusMode} onChange={setFocusMode} scale={scale} />
+        {vibration && <SheetSwitch icon="phone-portrait-outline" {...vibration} among={among} scale={scale} />}
+        {!watching && <SheetSwitch icon="hand-left-outline" label={t("gameSettingsSheet.playOnLeft")} a11yHint={t("gameSettingsSheet.playOnLeftA11yHint")} on={playOnLeft} onChange={setPlayOnLeft} among={among} scale={scale} />}
+        <SheetSwitch icon="eye-outline" label={t("gameSettingsSheet.focusMode")} a11yHint={t("gameSettingsSheet.focusModeA11yHint")} on={focusMode} onChange={setFocusMode} among={among} scale={scale} />
         {clock && (
           <Named label={t("settings.turnClock")} k={scale}>
             <TurnClockTrack k={scale} height={CLOCK_H * scale} />
