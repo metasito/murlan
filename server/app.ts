@@ -228,7 +228,7 @@ function configureWebBuild(app: express.Application) {
       // /admin is server-rendered and owner-only, and mountApi runs
       // after this mount — without the exclusion the SPA shell answers it, so
       // every visitor gets a 200 and the owner never sees the dashboard.
-      if (req.path.startsWith("/api") || req.path === "/admin") return next();
+      if (req.path.startsWith("/api") || req.path === "/admin" || req.path.startsWith("/admin/")) return next();
       // Read by `loggedRequest`: the shell answering a request shaped like a
       // build file is how a deploy that lost one looks from the outside.
       (req as Request & { [ANSWERED_BY_SHELL]?: true })[ANSWERED_BY_SHELL] = true;

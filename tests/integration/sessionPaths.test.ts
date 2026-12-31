@@ -9,6 +9,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import os from "node:os";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
+import { openAdmin } from "../helpers/admin.ts";
 import { openSocket, register } from "../helpers/client.ts";
 import { pool as appPool } from "../../server/store/db.ts";
 
@@ -39,8 +40,9 @@ describe("the session is read where it is used, and never touched", { skip: hasD
       return query(...args);
     };
 
-    ({ cookie } = await register(server, "session_paths"));
-    await server.query(`UPDATE "${server.schema}".users SET is_admin = true WHERE username = $1`, ["session_paths"]);
+    const owner = await register(server, "session_paths");
+    cookie = owner.cookie;
+    await openAdmin(server, { userId: owner.user.id, cookie });
   });
 
   after(async () => {
