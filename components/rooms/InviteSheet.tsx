@@ -13,6 +13,7 @@ import { useInvites, usePresence } from "@/context/SocketContext";
 import { keyboardBehavior, useKeyboardLeaves } from "@/lib/device/keyboard";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { useTranslation } from "@/lib/i18n";
+import { wholeOnFocus } from "@/lib/platform";
 import { queryKey, useApi } from "@/lib/queries";
 import { Colors, Menu, Spacing, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE, Type } from "@/lib/theme";
 import type { FriendInfo } from "@/shared/http";
@@ -164,7 +165,7 @@ function Friends({
             const online = onlineIds.has(friend.id);
             const told = toldOf(friend);
             return compact ? (
-              <View key={friend.id} style={styles.named}>
+              <View key={friend.id} style={styles.named} {...wholeOnFocus}>
                 <PortraitName name={friend.username} room={NAME_W} />
                 {told !== undefined && <Text style={styles.told} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{told}</Text>}
                 <View style={styles.keyRow}>{friendKey(friend)}</View>
