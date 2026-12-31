@@ -1157,8 +1157,7 @@ export const it: Record<keyof typeof en, string> = {
   "profile.addEmailFailed": "Non è stato possibile aggiungere l'email. Riprova.",
 
   "profile.verifyEmailTitle": "Verifica la tua email",
-  "profile.verifyEmailNote": "Verifica l'email per recuperare la password.",
-  "profile.addEmailNote": "Aggiungi un'email per recuperare la password.",
+  "profile.emailNote": "Serve per recuperare la password.",
   "profile.verifyEmailBody": "Abbiamo inviato un codice a {{email}}. Inserisci il codice per verificare il tuo indirizzo.",
   "profile.verifyEmailEnterCode": "Inserisci codice",
   "profile.verifyEmailResend": "Invia di nuovo",

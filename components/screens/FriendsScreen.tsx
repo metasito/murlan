@@ -447,7 +447,7 @@ export function FriendsScreen() {
         nonce={searchNonce}
         label={searchResult ? t("friends.foundA11yLabel", { username: searchResult.username }) : ""}
       />
-      {!asks && <View style={[styles.line, { minHeight: lineH }]}>{count > 0 && (pushAsk ? <PushAsk offer={pushAsk} onAllow={allowPush} /> : error)}</View>}
+      {!asks && !(nobody && error) && <View style={[styles.line, { minHeight: lineH }]}>{count > 0 && (pushAsk ? <PushAsk offer={pushAsk} onAllow={allowPush} /> : error)}</View>}
       {loading && count === 0 ? (
         <View style={row && styles.middle}>
           <View style={row && { height: figureTall(w), paddingTop: w * HAT }}>

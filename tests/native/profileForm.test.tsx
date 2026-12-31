@@ -71,7 +71,7 @@ type View = Awaited<ReturnType<typeof renderApp>>;
 /** The account is looked after in the settings, which the profile leads to. */
 const openAccount = async (view: View, door: 'profile.accountDoor' | 'profile.addEmailTitle' = 'profile.accountDoor') => {
   if (door === 'profile.accountDoor') await fireEvent.press(view.getByTestId('btn-rename'));
-  await fireEvent.press(view.getByLabelText(door === 'profile.addEmailTitle' ? `${t(door)}. ${t('profile.addEmailNote')}` : t(door)));
+  await fireEvent.press(view.getByLabelText(door === 'profile.addEmailTitle' ? `${t(door)}. ${t('profile.emailNote')}` : t(door)));
 };
 
 const refusedFields = (view: View) => view.queryAllByTestId('field-refused', { includeHiddenElements: true });
@@ -328,7 +328,7 @@ describe('a new player with an address to verify', () => {
   it('is told why, and taken from the profile straight to where the code is typed', async () => {
     user = { id: 'u1', username: 'Ana', email: 'ana@example.test', emailVerified: false };
     const view = await show([], 0);
-    await fireEvent.press(view.getByLabelText(`${t('profile.verifyEmailTitle')}. ${t('profile.verifyEmailNote')}`));
+    await fireEvent.press(view.getByLabelText(`${t('profile.verifyEmailTitle')}. ${t('profile.emailNote')}`));
     expect(mockPush).toHaveBeenLastCalledWith('/verify-email', { inTransition: true });
     await view.unmount();
   });
