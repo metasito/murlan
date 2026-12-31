@@ -26,10 +26,10 @@ const query = (rawSql, format = "table") => [{ refId: "A", rawQuery: true, edito
 const statOptions = { graphMode: "none", colorMode: "background", reduceOptions: { calcs: ["lastNotNull"], fields: "", values: false } };
 const stat = (title, description, expr, defaults = { thresholds: steps("blue") }) =>
   panel(title, description, [4, 4], "stat", PROM, prom([[expr, title]]), defaults, statOptions);
-const count = (title, description, rawSql, thresholds = steps("blue")) =>
-  panel(title, description, [4, 4], "stat", DB, query(rawSql), { thresholds }, statOptions);
+const count = (title, description, rawSql, thresholds = steps("blue"), unit = "short") =>
+  panel(title, description, [4, 4], "stat", DB, query(rawSql), { thresholds, unit }, statOptions);
 const graph = (title, description, pairs, unit = "short", width = 12) =>
-  panel(title, description, [width, 7], "timeseries", PROM, prom(pairs), { unit, min: 0 });
+  panel(title, description, [width, 7], "timeseries", PROM, prom(pairs), { unit, min: 0, noValue: "None yet", ...(unit === "short" && { custom: { axisSoftMax: 4 } }) });
 const bars = (title, description, rawSql, width = 12) =>
   panel(title, description, [width, 7], "timeseries", DB, query(rawSql, "time_series"), { min: 0, decimals: 0, custom: { drawStyle: "bars", fillOpacity: 60 } });
 const table = (title, description, rawSql, width = 24, height = 8) =>
@@ -92,7 +92,10 @@ export function dashboards({ coolify, at }) {
       stat("Live matches", "Tables being played.", "sum(tables_live)"),
       count("Server errors today", "Log lines at error level since midnight UTC.", "SELECT coalesce(sum(day_count), 0) FROM error_groups WHERE last_seen >= date_trunc('day', now() AT TIME ZONE 'UTC')", steps("green", [1, "orange"])),
       count("App crashes, 24 h", "Errors reported by players' devices.", "SELECT count(*) FROM client_errors WHERE occurred_at >= (now() AT TIME ZONE 'UTC') - interval '1 day'", steps("green", [1, "orange"])),
-      panel("What is firing", "Empty is good. Each row says what to do.", [24, 6], "table", PROM, prom([['ALERTS_FOR_STATE and on (alertname) ALERTS{alertstate="firing"}', ""]], true)),
+      {
+        ...panel("What is firing", "Empty is good. What to do about each is on the Prometheus alerts page (quick links, what is firing).", [24, 5], "table", PROM, prom([['ALERTS{alertstate="firing", alertname!="MurlanBackupAgeUnknown"}', ""]], true), { noValue: "Nothing is firing" }),
+        transformations: [{ id: "organize", options: { excludeByName: { Time: true, __name__: true, alertstate: true, Value: true, slo: true } } }],
+      },
       graph("Players and matches", "How busy the game is.", [["sum(sockets_connected)", "players"], ["sum(tables_live)", "matches"]]),
       graph("How fast a move is", "95 of 100 moves are faster than this. Target: under 0.25 s. Empty while nobody plays.", [["histogram_quantile(0.95, sum by (le) (rate(table_action_seconds_bucket[5m])))", "p95"]], "s"),
       table("Latest server errors", "Newest first. The whole list is under Errors and reports.", serverErrors(5), 24, 6),
@@ -109,8 +112,8 @@ AND NOT EXISTS (SELECT 1 FROM round_history m WHERE m.user_id = u.id AND m.finis
       count("Rooms open now", "Waiting or in progress.", "SELECT count(*) FROM rooms WHERE status <> 'finished'"),
       bars("New accounts a day", "", `SELECT date_trunc('day', created_at) AS time, count(*) AS accounts FROM users WHERE $__timeFilter(created_at) GROUP BY 1 ORDER BY 1`),
       bars("Active players a day", "", `SELECT date_trunc('day', finished_at) AS time, count(DISTINCT user_id) AS players FROM round_history WHERE $__timeFilter(finished_at) GROUP BY 1 ORDER BY 1`),
-      table("How far players get, per day", "How many times each step was taken, and by how many players.", `SELECT day, name AS step, count AS times, players FROM usage_daily WHERE $__timeFilter(day) ORDER BY day DESC, name LIMIT 200`, 12),
-      table("Do new players play?", "By the week they joined.", `SELECT date_trunc('week', u.created_at)::date AS "joined week", count(*) AS joined,
+      table("How far players get, per day", "How many times each step was taken, and by how many players.", `SELECT day::text AS day, name AS step, count AS times, players FROM usage_daily WHERE $__timeFilter(day) ORDER BY day DESC, name LIMIT 200`, 12),
+      table("Do new players play?", "By the week they joined.", `SELECT date_trunc('week', u.created_at)::date::text AS "joined week", count(*) AS joined,
 count(*) FILTER (WHERE EXISTS (SELECT 1 FROM round_history m WHERE m.user_id = u.id)) AS "finished a round"
 FROM users u WHERE u.created_at >= now() - interval '60 days' GROUP BY 1 ORDER BY 1 DESC`, 12),
       table("Newest accounts", "Suspend or rename on the app admin page.", `SELECT username, created_at AS joined, last_seen AS "last seen", email_verified_at IS NOT NULL AS "email checked", suspended_at IS NOT NULL AS suspended
@@ -150,7 +153,7 @@ FROM player_reports p LEFT JOIN users u ON u.id = p.reporter_id ORDER BY p.creat
       stat("Server up for", "Since the last reboot.", "time() - node_boot_time_seconds", { unit: "s", thresholds: steps("blue") }),
       stat("Certificate expires in", "Red under 14 days.", "min(probe_ssl_earliest_cert_expiry - time())", { unit: "s", thresholds: steps("red", [14 * 86400, "green"]) }),
       stat("Valkey memory used", "Of its limit. A full store refuses writes.", "max(store_used_memory_bytes / clamp_min(store_maxmemory_bytes, 1))", { unit: "percentunit", thresholds: steps("green", [0.7, "orange"], [0.85, "red"]) }),
-      count("Database size", "In bytes.", "SELECT pg_size_pretty(pg_database_size(current_database()))"),
+      count("Database size", "", "SELECT pg_database_size(current_database())", steps("blue"), "bytes"),
       graph("Processor", "Share of all cores in use.", [['1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m]))', "used"]], "percentunit"),
       graph("Memory", "", [["node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes", "used"], ["node_memory_MemTotal_bytes", "total"]], "bytes"),
       graph("Database connections", "Waiting above 0 means players are queueing.", [["sum(pg_pool_total)", "open"], ["sum(pg_pool_idle)", "idle"], ["sum(pg_pool_waiting)", "waiting"], ["min(pg_connection_headroom)", "spare on the server"]]),
