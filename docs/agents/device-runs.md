@@ -22,8 +22,8 @@ can read only its own cache and main's, so a branch's first run restores main's 
 instead of compiling it cold, and a cache unread for 7 days is evicted. `ios-app-cache.yml` saves
 that build on every push to main whose native fingerprint has none yet, and looks it up in about a
 minute when it has; it is also set two hours before each scheduled `ios.yml`, because a full 10 GB cache drops the
-build within a day. GitHub delays each schedule by hours, so a red run on a missing build can still happen: fill, then
-wait for the next. It drives no device (`tests/tooling/iosAppCache.test.ts`).
+build within a day. A scheduled `ios.yml` first waits for the build of its own commit when one is being made. GitHub delays each
+schedule by hours, so a red run on a build it dropped can still happen: fill, then wait for the next. It drives no device (`tests/tooling/iosAppCache.test.ts`).
 
 **By the owner's decision, verified intended:** the device jobs run on dispatch and on that
 twice-weekly schedule, which keeps the native-build cache from eviction, and never gate a PR —

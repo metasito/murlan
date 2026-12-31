@@ -1,14 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { HARD_FACTOR } from "../../tools/suites/hardFactor.mjs";
-import { overBudget, overCeiling, run, wallSeconds, BUDGET_S } from "../../tools/ci/ios-wall.mjs";
+import { overBudget, overCeiling, run, wallSeconds, BUDGET_S, OPENS } from "../../tools/ci/ios-wall.mjs";
 
 const GATE = "Drive the app on a real iOS simulator";
 const at = (minute: number, second = 0) => `2026-10-08T04:${String(minute).padStart(2, "0")}:${String(second).padStart(2, "0")}Z`;
 const job = (name: string, started_at: string | null, completed_at: string | null) => ({ name, started_at, completed_at });
 
-test("the wall runs from the first job's start to the last job's end, the gate's own excluded", () => {
+test("the wall runs from the first job's start to the last job's end, the gate's own and the wait for a build excluded", () => {
   const jobs = [
+    job(OPENS, "2026-10-08T03:40:00Z", at(0)),
     job("Restore the app and bundle its JS", at(0), at(1, 24)),
     job("flows (rematch-prompt)", at(1, 30), at(15, 43)),
     job("flows (offline-game)", at(1, 31), at(12)),

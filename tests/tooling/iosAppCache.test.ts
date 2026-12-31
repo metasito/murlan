@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { allSteps, loadAction, loadWorkflow, step, stepIndex, workflowFiles, type Step } from "../helpers/workflow.ts";
+import { OPENS } from "../../tools/ci/ios-wall.mjs";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
 const code = (rel: string) => readFileSync(path.join(root, rel), "utf8").replace(/^[ \t]*#.*$/gm, "");
@@ -41,6 +44,22 @@ test("ios-app-cache.yml runs on every push to main, when dispatched, and two hou
   const parts = (cron: string) => cron.split(" ");
   const [minute, hour, ...days] = parts((loadWorkflow("ios.yml").on as Record<string, { cron: string }[]>).schedule![0]!.cron);
   assert.deepEqual(schedule!.map((s) => parts(s.cron)), [[minute, String(Number(hour) - 2), ...days]]);
+});
+
+test("a scheduled ios.yml waits for the build of its own commit, for longer than one takes, outside the device run's budget", () => {
+  const { gate } = loadWorkflow("ios.yml").jobs!;
+  const wait = step(gate!, "Main's native build of this commit is made");
+  assert.equal(wait.if, "github.event_name == 'schedule'");
+  assert.match(wait.env?.MAKING ?? "", /\/workflows\/ios-app-cache\.yml\/runs\?head_sha=\$\{\{ github\.sha \}\}$/);
+  // Two answers of a build still being made, one GitHub never gave, then none left.
+  const dir = mkdtempSync(path.join(tmpdir(), "wait-"));
+  writeFileSync(path.join(dir, "gh"), `#!/bin/bash\necho x >> "${dir}/asked"\ncase $(wc -l < "${dir}/asked" | tr -d ' ') in 1|2) echo 1;; 3) exit 1;; *) echo 0;; esac\n`, { mode: 0o755 });
+  writeFileSync(path.join(dir, "sleep"), "#!/bin/bash\n", { mode: 0o755 });
+  assert.equal(spawnSync("bash", ["-e", "-c", wait.run!], { env: { ...process.env, MAKING: "x", PATH: `${dir}:${process.env.PATH}` } }).status, 0);
+  assert.equal(readFileSync(path.join(dir, "asked"), "utf8").trim().split("\n").length, 4);
+  rmSync(dir, { recursive: true });
+  assert.ok(Number(gate!["timeout-minutes"]) >= 60);
+  assert.equal(gate!.name, OPENS);
 });
 
 test("a fill run is green only on a real hit, or once the build it saved is in the cache; a restore never builds", () => {

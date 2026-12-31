@@ -175,9 +175,12 @@ jobs:
           [ -f "$app/main.jsbundle" ] || { echo "::error::The Release .app embeds no main.jsbundle."; exit 1; }
           node scripts/dev/e2eBuildMark.mjs --absent "$app" --mark diagnostics
           node scripts/dev/e2eBuildMark.mjs --absent "$app"
-          if /usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$app/Info.plist" >/dev/null 2>&1; then
-            echo "::error::A production build asks for the microphone."; exit 1
-          fi
+          # Apple refuses an upload without them (90683), and a diagnostics build has words of its own for the microphone.
+          node -p 'Object.entries(require("./app.json").expo.ios.infoPlist).filter(([k]) => k.endsWith("UsageDescription")).map((e) => e.join("\t")).join("\n")' |
+            while IFS=$'\t' read -r key words; do
+              [ "$(/usr/libexec/PlistBuddy -c "Print :$key" "$app/Info.plist")" = "$words" ] ||
+                { echo "::error::Info.plist does not say of $key what app.json does."; exit 1; }
+            done
           lib=node_modules/react-native-audio-api
           test -d "$lib/android/src/main"
           test -d "$lib/common/cpp/audioapi/external/include_ffmpeg"

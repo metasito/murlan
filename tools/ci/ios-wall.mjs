@@ -1,4 +1,4 @@
-// Warns in ios.yml's gate when the run's attempt, first job start to last job end, took longer than the owner's
+// Warns in ios.yml's gate when the run's attempt, first job start after `OPENS` to last job end, took longer than the owner's
 // budget for a device run (#1405), and fails it past `HARD_FACTOR` times that, read from the run's own jobs API.
 
 import { execFileSync } from "node:child_process";
@@ -6,6 +6,8 @@ import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
 import { HARD_FACTOR } from "../suites/hardFactor.mjs";
 
 export const BUDGET_S = 15 * 60;
+/** The job that lets the others start, and first waits for a build that is still being made: no part of the device run. */
+export const OPENS = "Dispatched on a ticket's own branch";
 
 /** @param {number} seconds */
 export const overBudget = (seconds) => seconds > BUDGET_S;
@@ -21,7 +23,7 @@ export const overCeiling = (seconds) => seconds > BUDGET_S * HARD_FACTOR;
  */
 export function wallSeconds(jobs, gate, attemptStart) {
   if (!jobs.some((j) => j.name === gate)) throw new Error(`the run has no job named "${gate}"`);
-  const others = jobs.filter((j) => j.name !== gate);
+  const others = jobs.filter((j) => j.name !== gate && j.name !== OPENS);
   const untimed = others.filter((j) => !j.started_at || !j.completed_at).map((j) => j.name);
   if (untimed.length) throw new Error(`no start or end time for: ${untimed.join(", ")}`);
   const timed = others.filter((j) => Date.parse(j.started_at) >= Date.parse(attemptStart));
