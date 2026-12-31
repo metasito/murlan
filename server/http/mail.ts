@@ -19,10 +19,14 @@ export function mailHealth(): MailHealth {
   return { configured: Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM_ADDRESS), ...counts };
 }
 
-/** Resend's name for a refusal, never its message, which can quote the address. */
-async function refusalName(res: Response): Promise<string> {
-  const body = (await res.json().catch(() => null)) as { name?: unknown } | null;
-  return typeof body?.name === "string" && /^[a-z_]{1,60}$/.test(body.name) ? body.name : "unnamed";
+/**
+ * Resend's name for a refusal, and whether it is of the player's address: a malformed sender of ours has the same name,
+ * and only the message says which. The message is read and never handed on, since it can quote the address.
+ */
+async function refusalOf(res: Response): Promise<{ reason: string; ofRecipient: boolean }> {
+  const body = (await res.json().catch(() => null)) as { name?: unknown; message?: unknown } | null;
+  const reason = typeof body?.name === "string" && /^[a-z_]{1,60}$/.test(body.name) ? body.name : "unnamed";
+  return { reason, ofRecipient: res.status === 422 && reason === "validation_error" && /^Invalid `to`/.test(String(body?.message)) };
 }
 
 /**
@@ -89,10 +93,8 @@ export async function sendMail(
       signal: AbortSignal.timeout(OUTBOUND_TIMEOUT_MS),
     });
     if (!res.ok) {
-      const reason = await refusalName(res);
-      // What Resend answers for an address it will never deliver to, a made-up one included. A bad
-      // sender or key has a name of its own.
-      if (res.status === 422 && reason === "validation_error") {
+      const { reason, ofRecipient } = await refusalOf(res);
+      if (ofRecipient) {
         logger.warn({ status: res.status, reason, userId }, "sendMail: provider refused the player's address");
         trackStep("mail.sendFailed.recipient", userId);
       } else {

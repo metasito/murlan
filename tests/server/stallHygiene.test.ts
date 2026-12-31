@@ -55,6 +55,8 @@ test("only an address the mail provider refuses is the player's doing, and every
   const warnings = t.mock.method(logger, "warn", () => {});
   const refusals: [number, string, "warn" | "error", RegExp][] = [
     [422, '{"name":"validation_error","message":"Invalid `to`: a@example.test"}', "warn", /validation_error/],
+    [422, '{"name":"validation_error","message":"Invalid `from` field. a@example.test"}', "error", /validation_error/],
+    [422, '{"name":"validation_error"}', "error", /validation_error/],
     [422, '{"name":"invalid_from_address"}', "error", /invalid_from_address/],
     [403, '{"name":"validation_error"}', "error", /validation_error/],
     [502, "<html>a@example.test</html>", "error", /unnamed/],

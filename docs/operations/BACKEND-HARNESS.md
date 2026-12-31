@@ -132,10 +132,9 @@ target 5 m), presence sweeps failing more than twice in 15 m,
 `pg_pool_waiting` > 0 for 5 m, connection headroom < 0 for 5 m, pending
 round results older than 60 s.
 
-Known gaps: no move-ack success metric and no backup-age exporter yet,
-and the synthetic probe needs a vantage point outside the fleet. Each
-is a host-selection wiring job; the `absent()` backup alert stays a
-ticket until then so it cannot page before launch.
+Known gaps: no move-ack success metric yet, and the synthetic probe needs
+a vantage point outside the fleet. The `absent()` backup alert is a
+ticket, so a server whose backups are not set up yet pages nobody.
 
 ## Dependency audit
 

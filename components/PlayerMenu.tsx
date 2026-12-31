@@ -417,7 +417,7 @@ export function PlayerMenu({
 export function PlayersMenu({ players }: { players: readonly Player[] }) {
   const { t } = useTranslation();
   const [step, setStep] = useState<PlayerStep | null>(null);
-  const [chosen, setChosen] = useState(0);
+  const [chosen, setChosen] = useState<Player | null>(null);
   const [first] = players;
   if (!first) return null;
   return (
@@ -425,17 +425,21 @@ export function PlayersMenu({ players }: { players: readonly Player[] }) {
       <IconButton
         name="ellipsis-horizontal-outline"
         label={players.length === 1 ? t("playerMenu.openA11yLabel", { username: first.username }) : t("playerMenu.chooseA11yLabel", { names: players.map((p) => p.username).join(", ") })}
-        onPress={() => setStep(players.length === 1 ? "menu" : "choose")}
+        onPress={() => {
+          setChosen(first);
+          setStep(players.length === 1 ? "menu" : "choose");
+        }}
         color={Colors.textMuted}
         testID="player-menu"
       />
       <PlayerSheet
-        player={players[chosen] ?? first}
+        // Kept as who they are: the list can change under an open sheet.
+        player={chosen ?? first}
         step={step}
         onStep={setStep}
         choices={players}
         onChoose={(i) => {
-          setChosen(i);
+          setChosen(players[i]);
           setStep("menu");
         }}
       />

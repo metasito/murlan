@@ -6,7 +6,7 @@
     },
     "tests/integration/adapterQuietStream.test.ts": {
       "n": 1,
-      "why": "Redis itself holds the blocking read for its real five seconds: outlasting one read is the subject"
+      "why": "Redis itself holds the blocking read for its real two seconds: outlasting one read is the subject"
     },
     "tests/integration/clusterCount.test.ts": {
       "n": 2,
