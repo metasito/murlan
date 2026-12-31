@@ -10,6 +10,7 @@ import React, { useEffect } from 'react';
 import { fireEvent, waitFor } from '@testing-library/react-native';
 import { useOnlineRoom } from '@/context/onlineGameHooks';
 import { renderApp } from './harness/renderApp';
+import { room } from './harness/wire';
 
 import { en as locale } from '@/locales/en';
 
@@ -82,6 +83,17 @@ describe('the online table with no state yet', () => {
     expect(mockWaitedIn).toHaveBeenCalled();
     expect(new Set(mockWaitedIn.mock.calls.flat())).toEqual(new Set(['friends']));
     await again.unmount();
+  });
+
+  it('keeps the colour of the table being left, whatever an earlier one was', async () => {
+    tab.set('murlan-table-room', 'friends');
+    const view = await renderApp(<OnlineGameScreen />, { user: { id: 'u1', username: 'Ana' }, online: true, connected: true });
+    await view.socket().deliver('room:state', room({ autoStart: true, players: [{ seatIndex: 0, userId: 'u1', username: 'Ana' }] }));
+    expect(mockWaitedIn).toHaveBeenLastCalledWith('online');
+    await fireEvent.press(view.getByRole('button', { name: BACK_LABEL }));
+    await waitFor(() => expect(view.socket().sentAs('room:leave')).toHaveLength(1));
+    expect(mockWaitedIn).toHaveBeenLastCalledWith('online');
+    await view.unmount();
   });
 
   it('offers a back control a screen reader can reach', async () => {

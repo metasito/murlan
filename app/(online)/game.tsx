@@ -62,18 +62,26 @@ const OVERLAY_LAYER_Z = Layer.overlay;
 
 const ROOM_KEY = "murlan-table-room";
 /** The browser tab's own memory: what a page loaded again was drawn as. An app is never loaded again on its table. */
-const tab = typeof sessionStorage === "undefined" ? null : sessionStorage;
+function tab(): Storage | null {
+  try {
+    return globalThis.sessionStorage ?? null;
+  } catch {
+    // Where a browser blocks what a site stores, asking for it throws.
+    return null;
+  }
+}
 
-/** The way the room this table belongs to is played: until the server says, as it was when the page was loaded again. */
+/** The way the room this table belongs to is played: until the server says, as it was when the page was loaded again, and once it has, what it said last: a table being left has no room any more. */
 function useRoom(): HomeMode {
   const { room, isSpectator } = useOnlineRoom();
   // Whoever watches came in by a code, out of the friends' room.
   const said = isSpectator || (room && !room.autoStart) ? "friends" : room && "online";
-  const [before] = useState(() => tab?.getItem(ROOM_KEY));
+  const [last, setLast] = useState<HomeMode>(() => (tab()?.getItem(ROOM_KEY) === "friends" ? "friends" : "online"));
+  if (said && said !== last) setLast(said);
   useEffect(() => {
-    if (said) tab?.setItem(ROOM_KEY, said);
+    if (said) tab()?.setItem(ROOM_KEY, said);
   }, [said]);
-  return said ?? (before === "friends" ? "friends" : "online");
+  return said ?? last;
 }
 
 function OnlineGameScreen() {
