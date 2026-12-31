@@ -47,4 +47,14 @@ describe("the wait after leaving a match", { skip: hasDatabase() ? false : skipM
     assert.deepEqual(await quick(back), { ok: true });
     await leaveRooms([back, stayer!.socket]);
   });
+
+  test("a crash that gives the table up costs nothing", async () => {
+    const [crashed, stayer] = await makeClients(server, ["wait_crashed", "wait_stays"]);
+    const { roomId } = await setUpRoom([crashed!, stayer!], 2);
+    await startGame([crashed!, stayer!]);
+    await intent(crashed!.socket, "room:leave", { crashed: true });
+    await eventually(() => !hasActiveGame(roomId), "the match ended");
+    assert.deepEqual(await quick(crashed!.socket), { ok: true });
+    await leaveRooms([crashed!.socket, stayer!.socket]);
+  });
 });

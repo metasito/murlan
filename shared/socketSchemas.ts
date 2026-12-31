@@ -45,11 +45,11 @@ export const RoomRejoinSchema = RoomJoinSchema;
 
 /**
  * `roomId` names a seat to give up at a table this socket is not at, which `SEATED_ELSEWHERE` told
- * the client of. Naming none leaves the room the socket is in.
+ * the client of. Naming none leaves the room the socket is in. `crashed`: the app gave the table up, not its player.
  */
 export const RoomLeaveSchema = z
-  .union([z.undefined(), z.null(), z.looseObject({ roomId: rowId().optional() })])
-  .transform((v) => ({ roomId: v?.roomId }));
+  .union([z.undefined(), z.null(), z.looseObject({ roomId: rowId().optional(), crashed: z.boolean().optional() })])
+  .transform((v) => ({ roomId: v?.roomId, crashed: v?.crashed }));
 
 export const RoomSetVisibilitySchema = z.object({
   visibility: z.enum(["public", "private"]),

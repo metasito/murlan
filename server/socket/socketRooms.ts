@@ -155,14 +155,14 @@ export function registerRoomHandlers({ rt, socket, userId }: HandlerContext) {
       socket,
       "room:leave",
       RoomLeaveSchema,
-      async ({ roomId }) => {
+      async ({ roomId, crashed }) => {
         const here = socketRoomMap.get(socket.id);
         // A named room is the client's word: only a seat this account holds is released.
         const leavingRoomId = roomId && roomId !== here ? (await roomStore.seatedRoom(roomId, userId))?.id : here;
         if (!leavingRoomId) return OK;
         if (leavingRoomId === here) unseatSocket(socket.id);
 
-        await handleSeatRelease(rt, leavingRoomId, userId, { socket, source: "leave" });
+        await handleSeatRelease(rt, leavingRoomId, userId, { socket, source: "leave", waits: !crashed });
         return OK;
       },
       { limit: 20, windowMs: 60_000 }
