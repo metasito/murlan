@@ -103,6 +103,10 @@ export interface PresenceStore {
   isHidden(userId: string): Promise<boolean>;
   /** True for the first caller per friend and room in INVITE_PUSH_GAP_MS, across instances. Never rejects: unknown is true. */
   claimInvitePush(userId: string, roomId: string): Promise<boolean>;
+  /** Keeps an account that left a match by choice out of quick match for `ms`. Never rejects. */
+  holdBack(userId: string, ms: number): Promise<void>;
+  /** How long of that wait is left, 0 for none. Never rejects: unknown is none. */
+  heldBackMs(userId: string): Promise<number>;
   /** Marks each account's friend and invite lists as changed. Never rejects; a failed mark is retried on the beat. */
   bumpSocial(userIds: readonly string[]): void;
   /** What the account's lists were last marked with; null when that cannot be known. Rejects while Redis is unreachable. */
@@ -172,6 +176,7 @@ export function openPresenceStore({
     presence: (userId: string) => `${ns}:online:${userId}`,
     hidden: (userId: string) => `${ns}:hidden:${userId}`,
     invitePushed: (userId: string, roomId: string) => `${ns}:invite-pushed:${userId}:${roomId}`,
+    heldBack: (userId: string) => `${ns}:held-back:${userId}`,
     table: (socketId: string) => `${ns}:table:${socketId}`,
     instance: (of: string) => `${ns}:instance:${of}`,
     instances: `${ns}:instances`,
@@ -674,6 +679,14 @@ export function openPresenceStore({
         .set(key.invitePushed(userId, roomId), "1", { condition: "NX", expiration: { type: "PX", value: INVITE_PUSH_GAP_MS } })
         .then((reply) => reply !== null, () => true);
     },
+    async holdBack(userId, ms) {
+      await client
+        .set(key.heldBack(userId), "1", { expiration: { type: "PX", value: ms } })
+        .catch(warn("Could not record that an account left a match"));
+    },
+    async heldBackMs(userId) {
+      return client.pTTL(key.heldBack(userId)).then((ms) => Math.max(0, Number(ms)), () => 0);
+    },
     seat(socketId, roomId) {
       seats.set(socketId, roomId);
       writeSeat(socketId, roomId);
@@ -847,6 +860,14 @@ export function isHidden(userId: string): Promise<boolean> {
 
 export function claimInvitePush(userId: string, roomId: string): Promise<boolean> {
   return store?.claimInvitePush(userId, roomId) ?? Promise.resolve(true);
+}
+
+export function holdBack(userId: string, ms: number): Promise<void> {
+  return store?.holdBack(userId, ms) ?? Promise.resolve();
+}
+
+export function heldBackMs(userId: string): Promise<number> {
+  return store?.heldBackMs(userId) ?? Promise.resolve(0);
 }
 
 export function bumpSocial(userIds: readonly string[]): void {

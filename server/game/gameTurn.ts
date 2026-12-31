@@ -7,6 +7,7 @@ import { seatOfUser, walkoutWinners } from "./onlineGameLogic.ts";
 import { vacate } from "./seatLedger.ts";
 import { withdrawRematchVote } from "./matchLedger.ts";
 import { payload } from "../shared/payload.ts";
+import { holdBack } from "../store/presence.ts";
 import { now } from "../http/clock.ts";
 import type { OnlineGameState } from "./gameRoom.ts";
 import {
@@ -17,6 +18,7 @@ import {
   botMoveDelayMs,
   clearAfkTimer,
   clearTurnTimers,
+  leaveWaitMs,
   turnDeadlineOf,
 } from "./gameTimers.ts";
 import { closeTable, disposeGame, publishState, safeTimer, serveState, tableOrderOf } from "./gamePersistence.ts";
@@ -262,6 +264,8 @@ export async function vacateSeat(
   clearAfkTimer(roomId, userId);
 
   const remaining = Object.keys(game.playerMap).length;
+  // Only a leave that ended the match for somebody else costs a wait.
+  if (left && remaining > 0 && !game.matchOver) await holdBack(userId, leaveWaitMs());
   const tellWalkout = () => {
     rt.out.room(roomId).emit("game:player_left", { userId, username, seatIndex: seat });
     rt.out.room(roomId).emit("game:notification", {

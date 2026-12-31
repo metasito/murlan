@@ -16,6 +16,10 @@ the table, won by the most points still seated there ("Leaving a match" in
 `docs/product/GAME-DECISIONS.md`). What follows describes a lost connection; principle 4 of §4 now
 holds for the leaver's own record only.
 
+**Changed 2026-12-31 (#2466):** a deliberate leave that ends a match for somebody else keeps the
+leaver out of quick match for 2 minutes ("The wait after leaving" in the same table). A lost
+connection still costs no wait, however often it happens: clause 12 stays rejected.
+
 Written 2026-09-02 against `origin/main` at `d5f234d`, after #815 landed.
 
 ---

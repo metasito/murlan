@@ -35,6 +35,7 @@ function fakePort(opts: {
   held?: { ok: boolean; code?: string };
   takeBack?: { ok: boolean; code?: string };
   live?: unknown;
+  heldBackMs?: number;
 }) {
   const calls: string[] = [];
   const room = opts.room === null ? undefined : { ...ROOM, ...opts.room };
@@ -81,6 +82,7 @@ function fakePort(opts: {
         }
       },
     },
+    heldBackMs: async () => opts.heldBackMs ?? 0,
     sendState: (s: { roomId: string }) => calls.push(`sendState ${s.roomId}`),
     broadcastState: (id: string) => calls.push(`broadcastState ${id}`),
     join: (id: string) => calls.push(`join ${id}`),
@@ -362,6 +364,16 @@ describe("room:quickmatch", () => {
   test("a teams match not sized four is refused before any room is looked at", async () => {
     const { port, calls } = fakePort({ waiting: ["r1"] });
     assert.deepEqual(await quickmatchIntent(port, { gameMode: "teams", maxPlayers: 3 }), told("TEAMS_REQUIRE_FOUR"));
+    assert.deepEqual(calls, []);
+  });
+
+  test("a player who left a match waits, is told how long, and is offered no room", async () => {
+    const { port, calls } = fakePort({ waiting: ["r1"], heldBackMs: 61_200 });
+    assert.deepEqual(await quickmatchIntent(port, { gameMode: "free_for_all", maxPlayers: 4 }), {
+      ok: false,
+      code: "LEFT_MATCH_WAIT",
+      notice: payload("LEFT_MATCH_WAIT", { seconds: 62 }),
+    });
     assert.deepEqual(calls, []);
   });
 

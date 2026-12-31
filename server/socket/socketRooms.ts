@@ -8,6 +8,7 @@ import type { HandlerContext } from "./socketTypes.ts";
 import type { TableRuntime } from "../game/tableRuntime.ts";
 import { logger } from "../shared/logger.ts";
 import { track } from "../shared/inFlight.ts";
+import { heldBackMs } from "../store/presence.ts";
 import { roomStore } from "../store/roomStore.ts";
 import { inTurn, onEvent } from "./socketSafety.ts";
 import { isShuttingDown, socketRoomMap, spectatorRoomMap } from "../game/gameRoom.ts";
@@ -67,6 +68,7 @@ function lobbyPort({ rt, socket, userId }: HandlerContext): LobbyPort {
     armAutoStart: (room, seated) => scheduleAutoStart(rt, room, seated),
     announceChanged: (roomId) => announceRoomChanged(rt, roomId),
     clearLobbyGrace,
+    heldBackMs: () => heldBackMs(userId),
     seatHoldMs,
   };
 }
