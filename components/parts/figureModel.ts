@@ -1,7 +1,7 @@
 import { BOT_PERSONALITIES } from "../../lib/game/botPersonalities.ts";
 import type { BotDifficulty } from "../../lib/game/gameEngine.ts";
 import { FigureMedals } from "../../lib/tokens.ts";
-import { FIGURE_COUNT, FIGURE_HATS } from "../../shared/figure.ts";
+import { calledAs, FIGURE_COUNT, FIGURE_HATS, type Chosen } from "../../shared/figure.ts";
 
 export type Hat = "crown" | "horns" | "nightcap" | "cone" | "topper";
 
@@ -18,12 +18,6 @@ export const JESTER = "";
 const MASTER: Figure = { hat: "crown", who: "bot", medal: FigureMedals[1] };
 
 const HATS: readonly Hat[] = ["crown", "horns", "nightcap", "cone", "topper"];
-
-/** The figures people chose, by `calledAs`: what the server says of each name it sends (`lib/chosenFigures.ts`). */
-export type Chosen = ReadonlyMap<string, number>;
-export const NONE_CHOSEN: Chosen = new Map();
-/** One name, however it is spaced or cased. */
-export const calledAs = (name: string): string => name.trim().toLowerCase();
 
 /** FNV-1a. */
 function hashOf(text: string): number {

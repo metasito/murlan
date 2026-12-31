@@ -1,4 +1,4 @@
-<!-- translates legal/PRIVACY.md at 05578a20f60d -->
+<!-- translates legal/PRIVACY.md at cba7968bb78c -->
 
 # Murlan — Politika e privatësisë
 

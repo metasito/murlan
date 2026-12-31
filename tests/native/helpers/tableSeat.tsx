@@ -1,6 +1,7 @@
 import React from 'react';
 import { OpponentSeat as Seat } from '@/components/table/seats';
-import { figureOf, NONE_CHOSEN } from '@/components/parts/figureModel';
+import { figureOf } from '@/components/parts/figureModel';
+import { NONE_CHOSEN } from '@/shared/figure';
 import { seatLines, tableLayout } from '@/components/tableLayout';
 
 /** The table a phone lays out, whose seats a test mounts on their own. */

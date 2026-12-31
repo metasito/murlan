@@ -1,7 +1,7 @@
 // One figure per player: the same on every screen, and apart from its neighbours wherever the app itself does the naming.
 import * as model from "../../components/parts/figureModel.ts";
-import { drawnBy, figureAt, guestAt, NONE_CHOSEN, type AtTable } from "../../components/parts/figureModel.ts";
-import { FIGURE_COLOURS, FIGURE_COUNT, FIGURE_HATS } from "../../shared/figure.ts";
+import { drawnBy, figureAt, guestAt, type AtTable } from "../../components/parts/figureModel.ts";
+import { FIGURE_COLOURS, FIGURE_COUNT, FIGURE_HATS, NONE_CHOSEN } from "../../shared/figure.ts";
 import { BOT_PERSONALITIES, botSeatNames } from "../../lib/game/botPersonalities.ts";
 import { FigureMedals } from "../../lib/tokens.ts";
 import { en } from "../../locales/en.ts";

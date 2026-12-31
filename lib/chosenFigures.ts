@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { FIGURE_COUNT } from "../shared/figure.ts";
-import { calledAs, NONE_CHOSEN, type Chosen } from "../components/parts/figureModel.ts";
+import { calledAs, FIGURE_COUNT, NONE_CHOSEN, type Chosen } from "../shared/figure.ts";
 
 let chosen: Chosen = NONE_CHOSEN;
 const readers = new Set<() => void>();

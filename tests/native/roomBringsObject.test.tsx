@@ -2,7 +2,8 @@
 // the room it flies into draws it: otherwise the card is empty until the room is there.
 import { expect, it } from '@jest/globals';
 import { bringsObject } from '@/components/rooms/rooms';
-import { figureOf, NONE_CHOSEN } from '@/components/parts/figureModel';
+import { figureOf } from '@/components/parts/figureModel';
+import { NONE_CHOSEN } from '@/shared/figure';
 import type { TFn } from '@/lib/i18n';
 import type { TableDraft } from '@/components/rooms/useTableSetup';
 

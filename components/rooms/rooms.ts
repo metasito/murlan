@@ -1,7 +1,7 @@
 /** What home needs to fly into a room. On web it comes with the inner screens, after the first load: until then a room simply opens. */
 import { PixelRatio } from "react-native";
 import type { HomeMode } from "@/components/homeMenuModel";
-import type { Chosen } from "@/components/parts/figureModel";
+import type { Chosen } from "@/shared/figure";
 import { portraitPictures } from "@/components/parts/Portrait";
 import { CLOTH_OF_MODE } from "@/components/table/cloth";
 import { TABLE_COPIES, tablePictures } from "@/components/table/tableArt";
