@@ -13,6 +13,8 @@ const read = (file: string) => readFileSync(path.join(repoRoot, file), "utf8");
 /** Each group of what a player reads in English; `localeGlossary.test.ts` holds Italian and Albanian to their own words. */
 const READ_BY_PLAYERS: Record<string, RegExp> = {
   "the app": /^locales\/en\.ts$/,
+  "the web page and its install card": /^public\/(?:index\.html|manifest\.webmanifest)$/,
+  "the permission texts": /^app\.json$/,
   "the public site": /^website\/en\/[^/]+\.(?:md|json)$/,
   "the legal texts": /^legal\/(?!README)[^/]+\.md$/,
   "the store listing": /^store\/(?:metadata|play)\/en-[A-Z]{2}\/[^/]+\.txt$/,

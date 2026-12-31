@@ -16,6 +16,7 @@ import {
   SELECT_TILT,
   selectTilt,
   cardUnder,
+  entryOffset,
   restingOrigin,
   risen,
   computeHandLayout,
@@ -272,7 +273,11 @@ describe("a card's place says one thing three ways", () => {
           for (const [how, out] of Object.entries({ whole: {}, arriving: { arriving: Math.floor(ids.length / 2) }, held: { held: ids[2] } })) {
             const row = layoutHandRow({ ids, ...out, size: handCardSize(scale, onTurn, false), roomW: frame.handRoomW, availW: frame.handAvailW, ceiling: Infinity });
             const { w, h } = row.size;
+            const from = { dx: 37, dy: -91 };
             row.cards.forEach((at, i) => {
+              const enters = entryOffset(row, at, from);
+              near(at.restX + enters.dx, row.left + row.width / 2 + w / 2 + from.dx, `${how}, ${row.strips.ids[i]}: enters from one point across`);
+              near(at.restY + enters.dy, row.base - row.arrivalRise + from.dy, `${how}, ${row.strips.ids[i]}: enters from one point down`);
               const card = `${how}, ${row.strips.ids[i]}`;
               near(at.restX, row.left + at.left + w / 2, `${card}: across`);
               near(at.restY, row.base - at.bottom - h / 2, `${card}: down`);

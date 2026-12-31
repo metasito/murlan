@@ -37,4 +37,7 @@ test("every game:state frame of five seeded rounds parses", () => {
   }
   micros.sort((a, b) => a - b);
   const at = (q: number) => +micros[Math.min(micros.length - 1, Math.floor(micros.length * q))]!.toFixed(1);
-  console.log(`[game-state-parse] ${JSON.stringify({ frames: micros.length, p50Us: at(0.5), p95Us: at(0.95), maxUs: at(1) })}`);});
+  console.log(`[game-state-parse] ${JSON.stringify({ frames: micros.length, p50Us: at(0.5), p95Us: at(0.95), maxUs: at(1) })}`);
+  // Far above a shared runner's noise (p95 has read 116 µs with nothing changed): it catches a parse grown by orders.
+  assert.ok(at(0.95) < 2000, `parsing a frame takes ${at(0.95)} µs at p95`);
+});
