@@ -17,6 +17,8 @@ const NON_API = new Set([
   "GET /.well-known/assetlinks.json",
   ...Object.values(LEGAL_PAGES).map((path) => `GET ${path}`),
   "GET /admin",
+  "POST /admin/link",
+  "GET /admin/enter",
   "POST /admin/users/:userId/suspend",
   "POST /admin/users/:userId/restore",
   "POST /admin/users/:userId/reset-name",

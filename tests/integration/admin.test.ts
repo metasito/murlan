@@ -7,6 +7,9 @@
 // what a stranger gets, and neither may learn that the page exists.
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import {
   startTestServer,
   hasDatabase,
@@ -14,6 +17,7 @@ import {
   type TestServer,
 } from "../helpers/testServer.ts";
 import { dropped, eventually, openSocket, reconnectWith, register, waitFor } from "../helpers/client.ts";
+import { openAdmin } from "../helpers/admin.ts";
 import { userStore } from "../../server/store/userStore.ts";
 import { replaceAuthCode } from "../../server/http/authTokens.ts";
 import { usernameProblem } from "../../shared/username.ts";
@@ -28,13 +32,11 @@ describe("the admin dashboard", { skip: hasDatabase() ? false : skipMessage() },
   before(async () => {
     server = await startTestServer();
 
-    ({ cookie: ownerCookie } = await register(server, "the_owner"));
+    const owner = await register(server, "the_owner");
+    ownerCookie = owner.cookie;
     ({ cookie: playerCookie } = await register(server, "a_player"));
 
-    await server.query(
-      `UPDATE "${server.schema}".users SET is_admin = true WHERE username = $1`,
-      ["the_owner"]
-    );
+    await openAdmin(server, { userId: owner.user.id, cookie: ownerCookie });
   });
 
   after(async () => {
@@ -65,6 +67,38 @@ describe("the admin dashboard", { skip: hasDatabase() ? false : skipMessage() },
     assert.equal(res.status, 200, body.slice(0, 200));
     assert.match(res.headers.get("content-type") ?? "", /text\/html/);
     assert.equal(res.headers.get("referrer-policy"), "same-origin", "a browser would send the page's forms with no origin named");
+  });
+
+  test("signed in alone, an administrator gets the door, and only their own mailed link opens it, once", async () => {
+    const { cookie, user } = await register(server, "second_step");
+    const text = async (res: Response) => [res.status, await res.text()] as const;
+    const enter = (token: string, as: string) => fetch(`${server.url}/admin/enter?token=${token}`, { headers: { cookie: as }, redirect: "manual" });
+    const askLink = (as: string) => fetch(`${server.url}/admin/link`, { method: "POST", headers: { cookie: as } });
+
+    assert.equal((await askLink(cookie)).status, 404, "a player learnt of the door");
+    await server.query(`UPDATE "${server.schema}".users SET is_admin = true WHERE id = $1`, [user.id]);
+    assert.equal((await askLink(cookie)).status, 403, "a link went to an address nobody verified");
+    await server.query(`UPDATE "${server.schema}".users SET email_verified_at = now() WHERE id = $1`, [user.id]);
+
+    const [status, door] = await text(await get(cookie));
+    assert.equal(status, 403);
+    assert.match(door, /action="\/admin\/link"/);
+    assert.doesNotMatch(door, /Signups over time/);
+    for (const [method, path] of [["GET", "/api/admin/version"], ["POST", `/admin/users/${user.id}/reset-name`]] as const) {
+      assert.equal((await fetch(`${server.url}${path}`, { method, headers: { cookie } })).status, 403, path);
+    }
+
+    const sink = path.join(mkdtempSync(path.join(tmpdir(), "murlan-mail-")), "sink.jsonl");
+    process.env.MURLAN_MAIL_SINK = sink;
+    assert.equal((await askLink(cookie)).status, 200);
+    delete process.env.MURLAN_MAIL_SINK;
+    const token = /enter\?token=([\w-]+)/.exec(readFileSync(sink, "utf8"))![1]!;
+
+    assert.equal((await enter(token, playerCookie)).status, 404);
+    assert.equal((await enter(token, ownerCookie)).status, 403, "another administrator's link opened a session");
+    assert.equal((await enter(token, cookie)).status, 303);
+    assert.equal((await get(cookie)).status, 200);
+    assert.equal((await enter(token, cookie)).status, 403, "the link worked twice");
   });
 
   test("all seven questions are answered on it", async () => {

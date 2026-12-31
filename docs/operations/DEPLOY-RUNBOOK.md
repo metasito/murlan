@@ -402,6 +402,11 @@ Nothing in the app grants `/admin`; an account becomes an administrator by hand:
 psql "$DATABASE_URL" -c "UPDATE users SET is_admin = true WHERE username = '<username>';"
 ```
 
+Opening `/admin` takes a second step: the page mails the administrator's verified address a link that
+works once, within 15 minutes, in the browser that is signed in, and keeps the page (and
+`/api/admin/version`) open there for 12 hours. Without a verified address or working mail nobody gets
+in, so read the server log and the database meanwhile.
+
 Player reports are mailed to each administrator whose own address is verified, so verify it in the
 app. `/admin` lists each report with Suspend or Restore, and Reset name; its "Suspended
 accounts" panel restores one whose report is gone.
