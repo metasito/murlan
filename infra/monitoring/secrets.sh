@@ -1,21 +1,40 @@
 #!/usr/bin/env bash
-# On the server, as root: copies the two secrets monitoring reads out of the running app into
-# root-only storage. Run again after METRICS_TOKEN or RESEND_API_KEY changes, and on a new server
-# before coolify-monitoring.mjs.
+# Run on the server, as root, after the app and Postgres are up: writes the files the monitoring
+# service reads, and (re)creates Grafana's read-only database login (grafana-role.sql, beside
+# this file). Safe to run again. Nothing secret is printed.
 set -euo pipefail
-
 dir=/etc/murlan/monitoring
-app=$(docker ps -q --filter label=coolify.type=application --filter label=coolify.resourceName=murlan | head -1)
-[ -n "$app" ] || { echo "secrets: the app is not running" >&2; exit 1; }
+role_sql="$(dirname "$0")/grafana-role.sql"
+
+container() { docker ps -q --filter "label=coolify.resourceName=$1" | head -1; }
+app=$(container murlan)
+postgres=$(container murlan-postgres)
+[ -n "$app" ] && [ -n "$postgres" ] || { echo "murlan and murlan-postgres must be running" >&2; exit 1; }
+
 install -d -m 700 "$dir"
-for pair in METRICS_TOKEN:metrics-token RESEND_API_KEY:resend-key; do
-  value=$(docker exec "$app" printenv "${pair%:*}") || value=
-  [ -n "$value" ] || { echo "secrets: the app has no ${pair%:*}" >&2; exit 1; }
-  file=$dir/${pair#*:}
-  # A directory is what Docker leaves where a mounted file was missing.
-  [ ! -d "$file" ] || { echo "secrets: $file is a directory: delete it by hand, then run again" >&2; exit 1; }
-  printf %s "$value" > "$file"
-  chown 65534:65534 "$file"
-  chmod 400 "$file"
+# A container that mounts a file which does not exist yet makes a directory in its place.
+for name in metrics-token resend-key db-password; do
+  [ ! -d "$dir/$name" ] || { echo "$dir/$name is a directory: stop monitoring, remove it, run again" >&2; exit 1; }
 done
-echo "secrets: written to $dir"
+
+# Written through a temporary file, so a failed read leaves the old secret in place.
+from_app() { # env-name file
+  local value
+  value=$(docker exec "$app" printenv "$1") || { echo "the app has no $1" >&2; exit 1; }
+  (umask 077 && printf '%s' "$value" >"$dir/.new")
+  chown 65534:65534 "$dir/.new"
+  chmod 400 "$dir/.new"
+  mv -f "$dir/.new" "$dir/$2"
+}
+from_app METRICS_TOKEN metrics-token
+from_app RESEND_API_KEY resend-key
+
+[ -s "$dir/db-password" ] || (umask 077 && openssl rand -hex 32 | tr -d '\n' >"$dir/db-password")
+chown 472:0 "$dir/db-password"
+chmod 400 "$dir/db-password"
+psql() { docker exec -i "$postgres" sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'; }
+psql <"$role_sql"
+# Through stdin, so the password is in no process list.
+printf "ALTER ROLE grafana_ro PASSWORD '%s';\n" "$(cat "$dir/db-password")" | psql
+
+echo "ok: metrics-token, resend-key, db-password, role grafana_ro"

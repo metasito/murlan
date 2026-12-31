@@ -86,7 +86,13 @@ Every commit of `main` or a `release/<name>` branch that passes CI is published 
 `ghcr.io/metasito/murlan:<commit>` (main's newest also as `:latest`), labelled with its commit, `PROTOCOL_VERSION`,
 `MIN_PROTOCOL_VERSION` and `GAME_SCHEMA_VERSION` (`.github/workflows/publish-image.yml`). Nothing deploys.
 
-**To release:** GitHub → Actions → **Release** → Run workflow, from `main` or a release branch
+**The Release button** (GitHub → Actions → **Release** → Run workflow) has three choices in `what`: `game`
+(below), `status` (what runs, changes nothing) and `monitoring` (`OPERATIONS.md` § Monitoring; needs the
+`ALERT_EMAIL` secret in the `production` environment). Only people with write access to the repository can
+press it. The database, Valkey, the tunnel and the server itself are set up by the scripts in `infra/`, run
+on the server (`OPERATIONS.md` § First-time setup).
+
+**To release:** choose `game`, from `main` or a release branch
 (§ A release branch). `version` is `latest` or a full commit SHA. The run (`.github/workflows/release.yml`) is `tools/release/release.mjs`, which:
 
 1. **Refuses** on the guards (§ Guards), and runs the live image beside the candidate.

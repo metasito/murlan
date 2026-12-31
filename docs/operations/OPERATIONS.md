@@ -138,7 +138,7 @@ Cloudflare route (step 9), and the canvas, which is a drawing only. The canvas d
 ## Monitoring
 
 `monitoring` holds Prometheus with `deploy/alerts.yml` and probes of `/health/ready` and the website,
-Alertmanager mailing through Resend, and Grafana, whose home dashboard has the quick links. All on the
+node-exporter (the server's disk, memory and processor) and Grafana, whose home dashboard has the quick links. All on the
 tailnet only:
 
 | Open | At |
@@ -147,16 +147,31 @@ tailnet only:
 | Prometheus: what is firing, and why | `http://<tailscale-ip>:9090/alerts` |
 | Alertmanager: silence an alert | `http://<tailscale-ip>:9093` |
 
+Grafana's dashboards, one per topic (`infra/monitoring/dashboards.mjs`), linked from the bar at the top:
+
+| Dashboard | For |
+| --- | --- |
+| Overview | Is it up, what is firing, latest server errors, quick links |
+| Players | Accounts, activity, ladder, rooms |
+| Errors and reports | Server errors, app crashes, bug and player reports, suspensions |
+| Game server | Move speed, disconnects, rejoins, bots, anything dropped |
+| Machine and data | Disk, memory, processor, database, Valkey, certificate |
+
+The database panels read Postgres as `grafana_ro` (`infra/monitoring/grafana-role.sql`), which cannot read a
+password, token, e-mail address or hand of cards. Grafana changes nothing: suspend, restore and rename stay on
+`https://<domain>/admin`.
+
 It runs on the machine it watches, so it cannot report that machine dying: the external uptime monitor does.
 
-**Once, on the server** (again after `METRICS_TOKEN` or `RESEND_API_KEY` changes): write the two secrets
-as root-only files.
+**On the server** (once, and again after `METRICS_TOKEN` or `RESEND_API_KEY` changes or the database is
+recreated): write the secret files and Grafana's database login.
 
 ```bash
 bash murlan/infra/monitoring/secrets.sh
 ```
 
-**To install or change it,** including after `deploy/alerts.yml` changes, from your computer, with
+**To change it** after merging a change to `deploy/alerts.yml` or `infra/monitoring/`: GitHub → Actions →
+**Release** → `what` = `monitoring`. **To install it** (or without GitHub), from your computer, with
 `COOLIFY_URL` (the Tailscale address), `COOLIFY_TOKEN` and `ALERT_EMAIL` in `~/.murlan-deploy.env`:
 
     node infra/monitoring/coolify-monitoring.mjs
@@ -167,7 +182,7 @@ a minute:
     docker exec $(docker ps -qf name=alertmanager) amtool alert add Test severity=ticket --alertmanager.url=http://localhost:9093
 
 Grafana reads the admin password only on its first start: changing the variable later does nothing.
-It loads only the Prometheus data source; to add another, remove it from `GF_PLUGINS_DISABLE_PLUGINS`
+It loads only the Prometheus and Postgres data sources; to add another, remove it from `GF_PLUGINS_DISABLE_PLUGINS`
 in the script.
 
 ## Routine maintenance
