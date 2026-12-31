@@ -22,6 +22,8 @@ const LINE = 20;
 /** Of the page lying down, what the questions have beside the answer. */
 const LIST = 0.43;
 const ROW = { least: 46, pad: Spacing.sm };
+/** How much of one more row the foot of the list shows: that is what says it goes on. */
+const PEEK = 0.75;
 /** On a page this tall the answer is set this large, as the board it stands on is. */
 const ROOMY = 400;
 const ANSWER_LARGE = 16;
@@ -31,8 +33,8 @@ export function QuestionsView({ page: { across, h }, questions }: { page: Page; 
   const [open, setOpen] = useState(0);
   const { question, answer, id } = questions[open];
   const roomy = h >= ROOMY;
-  const room = h - 2 * ROW.pad;
-  const rowH = room / Math.max(1, Math.floor(room / (ROW.least * useTextRoom())));
+  const room = h - ROW.pad;
+  const rowH = room / (Math.max(1, Math.floor(room / (ROW.least * useTextRoom()) - PEEK)) + PEEK);
   return (
     <View style={[styles.split, { height: h }]}>
       <ScrollPanel testID="rules-questions" style={{ width: across * LIST }} within={styles.list} rowH={rowH}>

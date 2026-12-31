@@ -4,19 +4,16 @@ import { SLAB_FADE_H, SlabFade } from "@/components/BackdropFade";
 import { OnSlab, Panel } from "@/components/Panel";
 import { useMoreBelow } from "@/components/useMoreBelow";
 
-/** Over whole rows, which end with the panel: no more than what they keep clear of it. */
-const ROWS_FADE_H = 12;
 /** A slab with more on it than it is high, one of several on its page: it scrolls by itself, and comes to rest on a whole row where `rowH` is given. */
 export function ScrollPanel({ style, within, rowH, testID, children }: { style?: StyleProp<ViewStyle>; within?: StyleProp<ViewStyle>; rowH?: number; testID?: string; children: React.ReactNode }) {
-  const fadeH = rowH ? ROWS_FADE_H : SLAB_FADE_H;
-  const { hasMore, hasPast, scroller } = useMoreBelow(fadeH);
+  const { hasMore, hasPast, scroller } = useMoreBelow(SLAB_FADE_H);
   return (
     <Panel clips style={style}>
       <ScrollView testID={testID} contentContainerStyle={within} showsVerticalScrollIndicator={false} snapToInterval={rowH} decelerationRate={rowH ? "fast" : undefined} {...scroller}>
         <OnSlab.Provider value>{children}</OnSlab.Provider>
       </ScrollView>
-      {hasPast && <SlabFade edge="head" h={fadeH} />}
-      {hasMore && <SlabFade edge="foot" h={fadeH} testID="menu-more-below" />}
+      {hasPast && <SlabFade edge="head" />}
+      {hasMore && <SlabFade edge="foot" testID="menu-more-below" />}
     </Panel>
   );
 }
