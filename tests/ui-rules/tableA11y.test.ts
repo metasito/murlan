@@ -65,6 +65,15 @@ describe("describeTableForA11y", () => {
     assert.match(text, /3/);
   });
 
+  test("whoever only watches is told of every seat and of no hand of their own", () => {
+    const text = describeTableForA11y(
+      { isMyTurn: false, currentTurnName: "Ana", myCardCount: null, lastPlay: null, opponents: [{ name: "Ana", cardCount: 3 }, { name: "Ben", cardCount: 9 }] },
+      a11yStrings
+    );
+    assert.match(text, /OPP\(Ana=3\).*OPP\(Ben=9\)/);
+    assert.doesNotMatch(text, /YOU=/);
+  });
+
   test("whose turn leads the description, and it differs for the viewer vs someone else", () => {
     const base = {
       myCardCount: 5,

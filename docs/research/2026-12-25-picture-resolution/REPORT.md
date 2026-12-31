@@ -89,11 +89,19 @@ Named in `tools/ci/pictureDebt.json`, which that check reads: no picture may be 
 
 | Picture | Ships | Wanted on phones, tablets, 1440 | Why not |
 | --- | --- | --- | --- |
-| home/large/room_*, on the web | 4096x1893 | 6710x3101 | The iPad asks for it, and it decodes to 83 MB for a wall with no detail but one carved suit. 4096 is the most every GPU takes in one piece, and enough for a 1920x1080 window and a Pro held flat; a 1440 at 2x wants 5849. Held upright, only the plain middle of the wall shows |
-| home/room_*, in the app | 2532x1170 | 4303x1989 | The app keeps the smaller one: the same wall, and four of them to fetch |
-| home/large/shadow; room/large/depth | 1080x1410; 600x840 | 1430x1867; 740x1036 | Blurs: more pixels would not show |
-| table/sharp/tall_*, on an iPad | 1760x3520 | 2860x5720 | 65 MB decoded, to stand behind a page. `scripts/art/table/cloth.py`, its `PIECES`, then `finish.py`; 6 renders |
-| table/cloth_*, behind the tutorial on an iPad | 2000x1760 | 3200x2816 | No sharper copy reaches the window's edges. The same render |
+| home/large/room_*, on a 13" iPad | 4096x1893 | 4467x2064 | 1.09 times. 4096 is the most every GPU takes in one piece, and the home pictures' budget (`scripts/build/asset-budget.mjs`) |
+| home/room_*, in the app on an Android phone of 1440 lines | 2880x1331 | 3203x1480 | 1.11 times. An app keeps all four decoded, and every phone would pay for the few that show it |
+| room/large/depth | 600x840 | 740x1036 | A blur: more pixels would not show |
+
+**2026-12-31, the walls and the cloths.** What each lacked was less a larger picture than the right piece of it:
+
+- **home/room_*** held the whole wall, and home showed two thirds of it each way. They hold that part alone now, rendered again
+  at 6710 for the whole wall: 2880x1331 for a phone, where 4303x1989 was wanted of the whole one, in 15 MB decoded, and 4096x1893 for
+  everything larger, the app on a tablet too. A phone's app keeps the small one: an Android phone set to 1440 lines draws it 1.11 times.
+- **home/large/shadow** is drawn at 1440x1880 by its own script.
+- **table/sharp/head_*** began 4 units below the top of a tablet's window behind Personalise, and **table_*** ended 1.4 above the
+  foot of a tablet's browser in the lesson, so both fell back to `tall_*` and `cloth_*`. They begin and end past them now. Nothing
+  drew `tall_*` any more, with every page lying down, and it is gone. A 5:4 window at 2x is the one still drawn from `cloth_*`, 1.49 times.
 
 At 2560 at 2x these would want more: `table_large_*` and `head_large_*` 6698x4567 and 5320x4256, `cards/faces` 452x725,
 `home/front_*` 1702x2332, `home/object_online` 1337x1227, `home/object_bots` 1349x1851, `room/person_horns` 1011x1364, the

@@ -2,7 +2,7 @@
 // front are asked for, and the old room stays until the new one has covered it, with its own colour where it has no picture.
 import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
-import { PixelRatio } from 'react-native';
+import { Dimensions, PixelRatio } from 'react-native';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { HomeBackdrop } from '@/components/HomeBackdrop';
@@ -58,6 +58,17 @@ describe('the home backdrop', () => {
     jest.spyOn(PixelRatio, 'get').mockReturnValue(4);
     await render(<HomeBackdrop mode="online" />);
     expect(source()).toEqual(small);
+    jest.restoreAllMocks();
+  });
+
+  it("draws a tablet's wall from the large picture", async () => {
+    await render(<HomeBackdrop mode="online" />);
+    const source = () => screen.getByTestId('home-room-online', HIDDEN).props.source;
+    const small = source();
+    await screen.unmount();
+    jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 1376, height: 1032, scale: 2, fontScale: 1 });
+    await render(<HomeBackdrop mode="online" />);
+    expect(source()).not.toEqual(small);
     jest.restoreAllMocks();
   });
 

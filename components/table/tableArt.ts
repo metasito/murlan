@@ -15,7 +15,6 @@ export const TABLE_COPIES: Record<TableFeltId, Record<ClothCopy, () => number>> 
     tableMid: () => require("../../assets/images/table/sharp/table_mid_verde.webp") as number,
     tableLarge: () => require("../../assets/images/table/sharp/table_large_verde.webp") as number,
     head: () => require("../../assets/images/table/sharp/head_verde.webp") as number,
-    tall: () => require("../../assets/images/table/sharp/tall_verde.webp") as number,
     headLarge: () => require("../../assets/images/table/sharp/head_large_verde.webp") as number,
   },
   blu: {
@@ -26,7 +25,6 @@ export const TABLE_COPIES: Record<TableFeltId, Record<ClothCopy, () => number>> 
     tableMid: () => require("../../assets/images/table/sharp/table_mid_blu.webp") as number,
     tableLarge: () => require("../../assets/images/table/sharp/table_large_blu.webp") as number,
     head: () => require("../../assets/images/table/sharp/head_blu.webp") as number,
-    tall: () => require("../../assets/images/table/sharp/tall_blu.webp") as number,
     headLarge: () => require("../../assets/images/table/sharp/head_large_blu.webp") as number,
   },
   bordeaux: {
@@ -37,7 +35,6 @@ export const TABLE_COPIES: Record<TableFeltId, Record<ClothCopy, () => number>> 
     tableMid: () => require("../../assets/images/table/sharp/table_mid_bordeaux.webp") as number,
     tableLarge: () => require("../../assets/images/table/sharp/table_large_bordeaux.webp") as number,
     head: () => require("../../assets/images/table/sharp/head_bordeaux.webp") as number,
-    tall: () => require("../../assets/images/table/sharp/tall_bordeaux.webp") as number,
     headLarge: () => require("../../assets/images/table/sharp/head_large_bordeaux.webp") as number,
   },
   rosso: {
@@ -48,7 +45,6 @@ export const TABLE_COPIES: Record<TableFeltId, Record<ClothCopy, () => number>> 
     tableMid: () => require("../../assets/images/table/sharp/table_mid_rosso.webp") as number,
     tableLarge: () => require("../../assets/images/table/sharp/table_large_rosso.webp") as number,
     head: () => require("../../assets/images/table/sharp/head_rosso.webp") as number,
-    tall: () => require("../../assets/images/table/sharp/tall_rosso.webp") as number,
     headLarge: () => require("../../assets/images/table/sharp/head_large_rosso.webp") as number,
   },
   notte: {
@@ -59,7 +55,6 @@ export const TABLE_COPIES: Record<TableFeltId, Record<ClothCopy, () => number>> 
     tableMid: () => require("../../assets/images/table/sharp/table_mid_notte.webp") as number,
     tableLarge: () => require("../../assets/images/table/sharp/table_large_notte.webp") as number,
     head: () => require("../../assets/images/table/sharp/head_notte.webp") as number,
-    tall: () => require("../../assets/images/table/sharp/tall_notte.webp") as number,
     headLarge: () => require("../../assets/images/table/sharp/head_large_notte.webp") as number,
   },
   petrolio: {
@@ -70,7 +65,6 @@ export const TABLE_COPIES: Record<TableFeltId, Record<ClothCopy, () => number>> 
     tableMid: () => require("../../assets/images/table/sharp/table_mid_petrolio.webp") as number,
     tableLarge: () => require("../../assets/images/table/sharp/table_large_petrolio.webp") as number,
     head: () => require("../../assets/images/table/sharp/head_petrolio.webp") as number,
-    tall: () => require("../../assets/images/table/sharp/tall_petrolio.webp") as number,
     headLarge: () => require("../../assets/images/table/sharp/head_large_petrolio.webp") as number,
   },
 };

@@ -14,25 +14,32 @@ import { drawnFrom, inTwo, useSharpest } from "@/lib/sharp";
 import { Menu, motionMs, withAlpha } from "@/lib/theme";
 import { evenly } from "@/lib/evenly";
 
-/** A phone's app packs only the small walls. */
 const WEB = Platform.OS === "web";
 const ROOMS: Record<HomeMode, () => number> = {
-  online: inTwo(2532, () => require("../assets/images/home/room_online.webp") as number, WEB ? () => require("../assets/images/home/large/room_online.webp") as number : null),
-  friends: inTwo(2532, () => require("../assets/images/home/room_friends.webp") as number, WEB ? () => require("../assets/images/home/large/room_friends.webp") as number : null),
-  offline: inTwo(2532, () => require("../assets/images/home/room_bots.webp") as number, WEB ? () => require("../assets/images/home/large/room_bots.webp") as number : null),
-  passAndPlay: inTwo(2532, () => require("../assets/images/home/room_passAndPlay.webp") as number, WEB ? () => require("../assets/images/home/large/room_passAndPlay.webp") as number : null),
+  online: inTwo(2880, () => require("../assets/images/home/room_online.webp") as number, () => require("../assets/images/home/large/room_online.webp") as number),
+  friends: inTwo(2880, () => require("../assets/images/home/room_friends.webp") as number, () => require("../assets/images/home/large/room_friends.webp") as number),
+  offline: inTwo(2880, () => require("../assets/images/home/room_bots.webp") as number, () => require("../assets/images/home/large/room_bots.webp") as number),
+  passAndPlay: inTwo(2880, () => require("../assets/images/home/room_passAndPlay.webp") as number, () => require("../assets/images/home/large/room_passAndPlay.webp") as number),
 };
 
-/** How wide a room's picture is to its height: it covers the window. */
-const ROOM_WIDE = 2532 / 1170;
-/** How large that picture is drawn, in windows. */
-const DRAWN = 1.5;
-const drawnWide = ({ width, height }: { width: number; height: number }) => DRAWN * Math.max(width, height * ROOM_WIDE);
-/** The most of a phone's height on its side. Its browser keeps large only the walls in sight: all four are over a hundred megabytes decoded. */
+interface Size { width: number; height: number }
+
+/** How wide a room's picture is to its height: it covers the window, and holds no more of the wall than that ever shows (`WALL_SEEN` in scripts/art/menus/finish.py). */
+const ROOM_WIDE = 2880 / 1331;
+/** Of what the window leaves out of it, the share past its left and past its top, so that the suit pressed into it lies behind the cards and no edge of it under the words. */
+const PAST = { left: 0.39, top: 0.55 };
+const drawnWide = ({ width, height }: Size) => Math.max(width, height * ROOM_WIDE);
+const roomBox = (window: Size) => {
+  const width = drawnWide(window);
+  const height = width / ROOM_WIDE;
+  return { left: PAST.left * (window.width - width), top: PAST.top * (window.height - height), width, height };
+};
+/** The most of a phone's height on its side. Its browser keeps large only the walls in sight, since all four are over a hundred megabytes decoded, and its app none: a wall whose picture is another one blinks as it comes in front. */
 const PHONE_TALL = 500;
+const askedWide = (window: Size, near: boolean) => ((WEB && near) || window.height >= PHONE_TALL ? drawnWide(window) : 0);
 
 /** What the room behind home is drawn from in this window, to fetch before it is shown. */
-export const backdropPictures = (mode: HomeMode, window: { width: number; height: number }, density: number): number[] => drawnFrom(ROOMS[mode](), drawnWide(window), density);
+export const backdropPictures = (mode: HomeMode, window: Size, density: number): number[] => drawnFrom(ROOMS[mode](), askedWide(window, true), density);
 
 /** The rooms already drawn once: a screen opened in one of them shows its picture at once, so the room seems never to have left. */
 const seen = new Set<HomeMode>();
@@ -56,16 +63,16 @@ function RoomPicture({ mode, front, near }: { mode: HomeMode; front: boolean; /*
   const picture = useOwnedValue(seen.has(mode) ? 1 : 0);
   const shown = useAnimatedStyle(() => ({ opacity: picture.get() }));
   const window = useOrientedWindow();
-  const source = useSharpest(ROOMS[mode](), near || window.height >= PHONE_TALL ? drawnWide(window) : 0);
+  const source = useSharpest(ROOMS[mode](), askedWide(window, near));
   const { asked, onError, onLoad } = usePicture(source);
   return (
     <Animated.Image
       key={asked}
       testID={`home-room-${mode}`}
       source={source}
-      resizeMode="cover"
+      resizeMode="stretch"
       fadeDuration={0}
-      style={[styles.room, shown]}
+      style={[styles.room, roomBox(window), shown]}
       onError={onError}
       onLoad={() => {
         onLoad?.();
@@ -111,6 +118,5 @@ const FOOT_SHADE = [withAlpha(Menu.shade, 0), withAlpha(Menu.shade, 0.42)] as co
 const FOOT_STOPS = [0.74, 1] as const;
 
 const styles = StyleSheet.create({
-  // Drawn the other way round and larger, so that the suit pressed into it lies behind the cards and no edge of it under the words.
-  room: { position: "absolute", left: "-36%", top: "-20%", width: `${100 * DRAWN}%`, height: `${100 * DRAWN}%`, transform: [{ scaleX: -1 }] },
+  room: { position: "absolute", transform: [{ scaleX: -1 }] },
 });

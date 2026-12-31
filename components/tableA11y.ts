@@ -56,10 +56,11 @@ export interface TableA11yInput {
   isMyTurn: boolean;
   /** Ignored when `isMyTurn` is true. */
   currentTurnName: string;
-  myCardCount: number;
+  /** Null for whoever only watches: every seat is then among `opponents`. */
+  myCardCount: number | null;
   /** Null when nobody has led the round yet. */
   lastPlay: TableA11yLastPlay | null;
-  /** Every opponent — never the viewer. */
+  /** Every player but the viewer. */
   opponents: TableA11yOpponent[];
   exchange?: TableA11yExchange;
   /** The round is over and its ending still holds the table: nobody is on move. */
@@ -112,7 +113,7 @@ export function describeTableForA11y(input: TableA11yInput, strings: TableA11ySt
     parts.push(strings.opponentCardCount(opp.name, opp.cardCount));
   }
 
-  parts.push(strings.yourCardCount(input.myCardCount));
+  if (input.myCardCount !== null) parts.push(strings.yourCardCount(input.myCardCount));
 
   return parts.join(" ");
 }
