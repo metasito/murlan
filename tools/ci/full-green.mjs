@@ -1,12 +1,15 @@
 /**
  * Whether CI already passed the checked-out tree with every job and every browser spec: exit 0 if
  * so. ci.yml's gate marks such a tree with an artifact named `full-green-<tree>`, and a push of the
- * same tree asks here. Any question unanswered is a no, so the suite runs.
+ * same tree asks here, giving the commit it pushed over: a dependency change since then is a no, as
+ * main's run is what fills the caches every pull request restores. Any question unanswered is a no
+ * too, so the suite runs.
  */
 import { execFileSync } from "node:child_process";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
 
 export const MARK = "full-green-";
+const DEPENDENCIES = [".node-version", "package-lock.json", "patches"];
 
 /**
  * @param {string} tree
@@ -27,6 +30,8 @@ export function passedInFull(tree, repo, api) {
 if (isInvokedDirectly(process.argv[1], import.meta.url)) {
   let run = null;
   try {
+    const before = process.argv[2];
+    if (before) execFileSync("git", ["diff", "--quiet", before, "HEAD", "--", ...DEPENDENCIES]);
     const tree = execFileSync("git", ["rev-parse", "HEAD^{tree}"], { encoding: "utf8" }).trim();
     run = passedInFull(tree, process.env.GITHUB_REPOSITORY ?? "", (route) => JSON.parse(execFileSync("gh", ["api", route], { encoding: "utf8" })));
     console.error(run ? `This tree already passed in full: ${run}` : "No run passed this tree in full.");

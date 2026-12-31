@@ -1,7 +1,8 @@
 # Every commit of main or a release branch that CI passed becomes an image in GHCR. Nothing deploys:
 # release.yml does, when someone runs it (docs/operations/HOSTING.md § Releasing).
 # The build runs beside CI and pushes no tag: a commit's tag, which is what release.yml reads, is
-# written only once CI passed it. A CI run that passed only on a re-run arrives by `workflow_run`.
+# written only once CI passed it. `workflow_run` publishes any commit CI passed that still has no tag:
+# the push run died, or CI needed a re-run.
 name: Publish image
 # GitHub files these runs under main's newest commit, so tools/release/release.mjs finds a commit's by this title.
 run-name: Publish image ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -29,12 +30,28 @@ env:
   SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
 
 jobs:
+  # The group above holds this until the push run of the same commit has ended.
+  unpublished:
+    name: Does the commit CI passed still lack its image?
+    # `push` only: a fork's pull request from its own `main` also matches the branch filter.
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      missing: ${{ steps.tag.outputs.missing }}
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: tag
+        run: docker buildx imagetools inspect "$IMAGE:$SHA" > /dev/null || echo "missing=true" >> "$GITHUB_OUTPUT"
+
   publish:
     name: Build and push
-    # `push` only: a fork's pull request from its own `main` also matches the branch filter.
-    if: >-
-      github.event_name == 'push' || (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' && github.event.workflow_run.run_attempt > 1)
+    needs: unpublished
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.unpublished.outputs.missing == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -84,31 +101,44 @@ jobs:
           else
             echo "::notice::no $IMAGE:live yet, so there is nothing to run this build beside"
           fi
-      - uses: ./.github/actions/install
+      - id: deps
+        uses: ./.github/actions/install
         if: steps.live.outputs.exists == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
       # Beside CI, and red only at the end: the tag does not wait on it, as release.yml runs it again.
       - name: The live release and this build run side by side
         id: overlap
         if: steps.live.outputs.exists == 'true'
         continue-on-error: true
+        timeout-minutes: 8
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: LIVE_IMAGE="$IMAGE:live" CANDIDATE_IMAGE="$IMAGE@$DIGEST" node tools/release/two-version.ts
       - name: Wait for CI to pass this commit
+        id: ci
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           for _ in $(seq 1 30); do
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push" --jq '.workflow_runs[0].id // empty' || true)
+            # A failed `gh api` prints its error body, which must not pass for a run id.
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push" --jq '.workflow_runs[0].id // empty') || run=
             [ -n "$run" ] && break
             sleep 10
           done
           [ -n "$run" ] || { echo "::error::CI has no push run for $SHA"; exit 1; }
           code=3
           while [ "$code" = 3 ]; do code=0; node tools/ci/await-run.mjs "$run" || code=$?; done
+          # A newer push replaces a waiting run: nothing failed, and this commit is not to be released.
+          if [ "$code" != 0 ] && [ "$(gh run view "$run" --json conclusion --jq .conclusion)" = cancelled ]; then
+            echo "::notice::CI for $SHA was cancelled, so it gets no tag."
+            echo "superseded=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           [ "$code" = 0 ] || { echo "::error::CI did not pass $SHA, so it gets no tag. A green re-run of CI publishes it."; exit 1; }
       - name: Tag the image with its commit
+        if: steps.ci.outputs.superseded != 'true'
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
@@ -123,5 +153,5 @@ jobs:
             docker buildx imagetools create --prefer-index=false --tag "$IMAGE:latest" "$IMAGE@$DIGEST"
           fi
       - name: The side-by-side run passed
-        if: steps.overlap.outcome == 'failure'
+        if: steps.deps.outcome == 'failure' || steps.overlap.outcome == 'failure'
         run: exit 1
