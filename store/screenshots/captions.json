@@ -2,12 +2,12 @@
   "1-table": {
     "en-US": { "kicker": "Drop bombs. Empty your hand.", "title": "The\nultimate\ncard game" },
     "it": { "kicker": "Cala bombe. Svuota la mano.", "title": "Il gioco\ndi carte\ndefinitivo" },
-    "sq": { "kicker": "Hidh katërshe. Mbaro letrat.", "title": "Loja\nmbretërore\ne letrave" }
+    "sq": { "kicker": "Hidh bombë. Mbaro letrat.", "title": "Loja\nmbretërore\ne letrave" }
   },
   "2-bots": {
     "en-US": { "kicker": "Four of a kind. Boom.", "title": "Drop the\nbomb" },
     "it": { "kicker": "Quattro uguali. Boom.", "title": "Cala la\nbomba" },
-    "sq": { "kicker": "Katër njësoj. Bum!", "title": "Hidh\nkatërshen" }
+    "sq": { "kicker": "Katër njësoj. Bum!", "title": "Hidh\nbombën" }
   },
   "3-friends": {
     "en-US": { "kicker": "Open a room. Share the code.", "title": "Battle\nyour\nfriends" },
