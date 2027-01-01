@@ -5,7 +5,7 @@
 // own: a logout must still cut them, and a friend connected here is still online.
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
-import { connectSocket, register, waitFor, waitForOrNull, type TestSocket } from "../helpers/client.ts";
+import { connectSocket, eventually, register, settled, waitFor, waitForOrNull, type TestSocket } from "../helpers/client.ts";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
 import { startProxy, targetOf, viaProxy, type Proxy } from "../helpers/tcpProxy.ts";
 import { uniqueUsername } from "../e2e/helpers/uniqueUsername.ts";
@@ -54,7 +54,18 @@ describe("Redis unreachable", { skip: hasDatabase() ? false : skipMessage() }, (
     }
   });
 
-  test("a revocation retried once Redis is back spares a socket opened after it", { timeout: 420_000 }, async () => {
+  test("a revocation retried once Redis is back spares a socket opened after it", { timeout: 420_000 }, async (t) => {
+    const passes: boolean[] = [];
+    const { transport } = server.rt;
+    const send = transport.serverSideEmit.bind(transport) as (...args: unknown[]) => boolean;
+    t.mock.method(transport, "serverSideEmit", (...args: unknown[]) => {
+      const answered = args.at(-1);
+      if (typeof answered !== "function") return send(...args);
+      return send(...args.slice(0, -1), (err: unknown, ...rest: unknown[]) => {
+        passes.push(!err);
+        answered(err, ...rest);
+      });
+    });
     const name = uniqueUsername("rc");
     const { cookie } = await register(server, name);
     proxy.refuse(true);
@@ -68,8 +79,10 @@ describe("Redis unreachable", { skip: hasDatabase() ? false : skipMessage() }, (
     assert.equal(login.status, 200, await login.text());
     const fresh = await connectSocket(server, { cookie: login.headers.get("set-cookie")! });
     sockets.push(fresh);
-    // Past the last retry of the cluster pass the change-password failed.
-    assert.equal(await waitForOrNull(fresh, "disconnect", 12_000), null, "a retried revocation cut a socket signed in after it");
+    await eventually(() => passes.at(-1), "the cluster pass the change-password failed to be answered on a retry", 15_000);
+    assert.equal(passes[0], false, "the first pass was answered, so nothing was retried");
+    await settled(fresh).catch(() => {});
+    assert.ok(fresh.connected, "a retried revocation cut a socket signed in after it");
   });
 
   test("a friend connected to this instance is still online", async () => {
