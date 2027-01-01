@@ -278,7 +278,7 @@ export const usageDaily = pgTable("usage_daily", {
   players: integer("players").notNull(),
 }, (t) => [primaryKey({ columns: [t.day, t.name] })]);
 
-/** Server log lines at `error` or above, one row per cause (`server/http/serverErrors.ts`). Names no account. */
+/** Server log lines at `error` or above, one row per cause (`server/http/serverErrors.ts`). Names no account: `errorGroupUsers` does. */
 export const errorGroups = pgTable("error_groups", {
   fingerprint: text("fingerprint").primaryKey(),
   message: text("message").notNull(),
@@ -292,6 +292,14 @@ export const errorGroups = pgTable("error_groups", {
   /** The latest line of the group, redacted. */
   sample: text("sample").notNull(),
 });
+
+/** Which accounts a cause hit. Apart from `error_groups`, so that deleting an account takes its name off an error and leaves the error. */
+export const errorGroupUsers = pgTable("error_group_users", {
+  fingerprint: text("fingerprint").notNull(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  count: integer("count").notNull(),
+  lastSeen: timestamp("last_seen").notNull(),
+}, (t) => [primaryKey({ columns: [t.fingerprint, t.userId] }), index("error_group_users_user_id_idx").on(t.userId)]);
 
 /**
  * What a player says is wrong, in their own words, plus the context they would

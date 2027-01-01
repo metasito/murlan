@@ -212,8 +212,9 @@ Reasoning for the contentious items:
 - **Usage counts are not linked, and not tracking.** Our own server stores one total per step and day
   (`usage_daily`), with no account id, and never sends it to a third party or combines it with
   outside data. Which accounts were counted today is held in server memory only.
-- **Server error records.** The server's own error table (`error_groups`) is not collected from the
-  app and has ids, email and network addresses removed before it is written, so it is not a label item.
+- **Server error records.** Which accounts an error hit (`error_group_users`) falls under Other Diagnostic Data,
+  already declared as linked. The errors themselves (`error_groups`) are not collected from the
+  app and has ids, email and network addresses removed before it is written, so they are not a label item.
 - **Crash data is linked.** `PRIVACY.md` says reports are tied to the signed-in account, so the
   "linked to identity" box is ticked even though it is a diagnostic.
 - **The age band is not collected.** Apple defines collecting as sending data off the device. The band Apple

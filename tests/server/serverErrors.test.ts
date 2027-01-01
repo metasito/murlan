@@ -17,7 +17,8 @@ const COLUMNS = ["fingerprint", "message", "cause", "location", "count", "firstS
 /** What `raise` leaves to be written, one object per group. */
 async function groupsFrom(t: TestContext, raise: () => void) {
   const rows: Record<(typeof COLUMNS)[number], unknown>[] = [];
-  t.mock.method(pool(), "query", async (_sql: string, values: unknown[][]) => {
+  t.mock.method(pool(), "query", async (sql: string, values: unknown[][]) => {
+    if (!sql.includes("INSERT INTO error_groups ")) return { rows: [], rowCount: 0 };
     values[0]!.forEach((_v, i) => rows.push(Object.fromEntries(COLUMNS.map((c, n) => [c, values[n]![i]])) as never));
     return { rows: [], rowCount: values[0]!.length };
   });

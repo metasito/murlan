@@ -1,5 +1,5 @@
 -- The login Grafana reads the database with. No column holding a password, token, e-mail address
--- or hand of cards is granted; the last four tables hold no such column and are granted whole.
+-- or hand of cards is granted; the last five tables hold no such column and are granted whole.
 -- Text players type, and crash messages, can still quote anything. secrets.sh sets its password.
 -- Run again after the database is recreated: grants go with it.
 DO $$ BEGIN
@@ -16,4 +16,4 @@ GRANT SELECT (id, user_id, finished_at, game_mode, placement, player_count, poin
 GRANT SELECT (id, status, game_mode, visibility, created_at) ON rooms TO grafana_ro;
 GRANT SELECT (user_id, season, rating, rounds, updated_at) ON user_ratings TO grafana_ro;
 GRANT SELECT (id, user_id, occurred_at, app_version, platform, screen, message, stack, fingerprint) ON client_errors TO grafana_ro;
-GRANT SELECT ON usage_daily, error_groups, bug_reports, player_reports TO grafana_ro;
+GRANT SELECT ON usage_daily, error_groups, error_group_users, bug_reports, player_reports TO grafana_ro;

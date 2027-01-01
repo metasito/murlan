@@ -8,6 +8,7 @@ import { makeClients, setUpRoom, startGame } from "../helpers/table.ts";
 import { flushTelemetry } from "../../server/shared/telemetryBatch.ts";
 import { trackStep, usageByDay } from "../../server/shared/usage.ts";
 import { ERROR_GROUPS_KEPT, ERROR_GROUP_RETENTION_DAYS, recentServerErrors } from "../../server/http/serverErrors.ts";
+import { exportAccount } from "../../server/http/exportAccount.ts";
 import { sweepRetention } from "../../server/game/retention.ts";
 import { openAdmin } from "../helpers/admin.ts";
 import { logger } from "../../server/shared/logger.ts";
@@ -84,6 +85,23 @@ describe("what the server records about itself", { skip: hasDatabase() ? false :
     fail(id);
     const later = (await errors()).find((g) => g.message === "planted failure")!;
     assert.deepEqual([later.count, later.dayCount], [4, 1], "an earlier day's count was read as the latest day's");
+  });
+
+  test("a cause names whom it hit, in the player's own copy too, until the account is deleted", async () => {
+    const { cookie, user } = await register(server, "usage_hit");
+    const fail = (userId: string) => logger.error({ err: new Error("lost seat"), userId }, "planted hit");
+    for (const id of [user.id, user.id, "0b1f6e0c-1111-4222-8333-444455556666", "not an id"]) fail(id);
+    await flushTelemetry();
+    const group = async () => (await errors()).find((g) => g.message === "planted hit")!;
+    assert.deepEqual([(await group()).count, (await group()).players], [4, [user.username]]);
+
+    const { tables } = await exportAccount(user.id);
+    assert.deepEqual(tables.error_group_users?.map((r) => [r.message, r.count]), [["planted hit", 2]]);
+
+    const res = await fetch(`${server.url}/api/users/me`, { method: "DELETE", headers: { cookie } });
+    assert.equal(res.status, 200, await res.text());
+    fail(user.id);
+    assert.deepEqual([(await group()).count, (await group()).players], [5, []], "the error went with the account, or kept its name");
   });
 
   test("what is failing now is listed above what failed more often earlier", async () => {

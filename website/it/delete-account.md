@@ -23,7 +23,7 @@ Preferisci chiederlo a noi? Scrivi a **[support@murlanroyale.com](mailto:support
 - Amici, inviti e blocchi, sia quelli fatti da te sia quelli contro di te.
 - Storico, statistiche, punteggi e obiettivi.
 - Il tuo posto in qualsiasi stanza, e ogni stanza che ospiti con la smazzata che vi si gioca.
-- Le segnalazioni di giocatori fatte da te, e i tuoi rapporti di errore e di problemi.
+- Le segnalazioni di giocatori fatte da te, i tuoi rapporti di errore e di problemi, e quali errori del server ti hanno colpito.
 - Token push, sessioni e codici email non usati.
 
 ## Che cosa resta, e per quanto

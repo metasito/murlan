@@ -23,7 +23,7 @@ Prefer to ask us? Write to **[support@murlanroyale.com](mailto:support@murlanroy
 - Your friends list, invites and blocks, both the ones you made and the ones against you.
 - Your match history, stats, ratings and achievements.
 - Your seat in any room, and any room you host with the round being played in it.
-- The reports you made about players, and your crash and bug reports.
+- The reports you made about players, your crash and bug reports, and the note of which server errors hit you.
 - Your push tokens, sessions and unused email codes.
 
 ## What stays, and for how long
