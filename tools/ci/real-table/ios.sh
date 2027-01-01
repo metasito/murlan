@@ -36,24 +36,25 @@ start() {
   node "$root/scripts/bench/diagnostics-collector.mjs" "$2" > "$out/collector.log" 2>&1 &
   collector=$!
   for _ in {1..40}; do curl -sf -m 2 http://127.0.0.1:5099/ > /dev/null && break; sleep 0.5; done
-  limit 60 xcrun simctl launch "$SIMULATOR_UDID" "$APP_ID"
+  limit 60 xcrun simctl launch "$SIMULATOR_UDID" "$APP_ID" -AppleLanguages "(sq)" -AppleLocale sq_AL
 }
 
 ended() { grep -q '"k":"run".*"phase":"end"' "$1" 2>/dev/null; }
 
 play() {
   local record="$out/ios.$1.$2.ndjson" film= most=420
-  [ -z "$arms" ] || most=200
+  [ -z "$arms" ] || most=320
   start "$(app_of "$1")" "$record"
   python3 "$here/threads.py" "$out/ios.$1.$2.threads.ndjson" "$APP_EXE\.app/|backboardd|SimRenderServer|SimMetalHost" &
   local sampler=$! until=$((SECONDS + most))
   until ended "$record"; do
     [ -e "$out/ios.$1.$2.png" ] || ! grep -q '"name":"bomb"' "$record" 2>/dev/null || limit 15 xcrun simctl io "$SIMULATOR_UDID" screenshot "$out/ios.$1.$2.png" > /dev/null 2>&1
-    if [ -n "$arms" ] && [ -z "$film" ] && grep -q '"round":4' "$record" 2>/dev/null; then
+    if [ -n "$arms" ] && [ -z "$film" ] && grep -q '"k":"run"' "$record" 2>/dev/null; then
       # A script's background jobs ignore the interrupt that ends a film, unless job control is on.
       set -m
       xcrun simctl io "$SIMULATOR_UDID" recordVideo --codec h264 --force "$out/ios.$1.$2.mp4" > "$out/film.log" 2>&1 &
       film=$!
+      echo "ios.$1.$2 film asked for at wall $(node -p "Date.now()")" | tee -a "$out/films.txt"
       set +m
     fi
     [ $SECONDS -lt $until ] || { echo "::error::ios.$1.$2 never ended."; failed=1; break; }
@@ -62,15 +63,20 @@ play() {
   [ -z "$film" ] || stop INT "$film"
   stop TERM "$sampler"
   stop TERM "$collector"
+  echo "::group::ios.$1.$2 words"
+  grep -hE '"k":"(word|round|moment|scenario|crash)"' "$record"
+  echo "::endgroup::"
+  limit 60 xcrun simctl spawn "$SIMULATOR_UDID" log show --last 6m --style compact --predicate "process == \"$APP_EXE\" AND (eventMessage CONTAINS[c] \"image\" OR eventMessage CONTAINS[c] \"webp\")" > "$out/ios.$1.$2.images.log" 2>&1
   echo "ios.$1.$2 done"
 }
 
 if [ -n "$arms" ]; then
   read -ra list <<< "${arms//,/ }"
-  for arm in "${list[@]}"; do aim "$(app_of "$arm")" realTable; done
+  for arm in "${list[@]}"; do aim "$(app_of "$arm")" playWords; done
   sleep 20
   for arm in "${list[@]}"; do play "$arm" 0; done
   play "${list[0]}" 1
+  exit $failed # TEMPORARY #2528: nothing here is profiled.
 else
   aim "$(app_of before)" realTable; aim "$(app_of now)" realTable surfaceProof
   sleep 20

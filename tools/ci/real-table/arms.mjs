@@ -25,8 +25,18 @@ const OFF = {
   shake: [["components/impact.ts", "return reduceMotion || shakeOff ? 0 : strikes[", "return reduceMotion || shakeOff || strikes.length > 0 ? 0 : strikes["]],
   ring: [["components/table/seats.tsx", "{clock.shown && <CountdownRing", "{clock.shown && size < 0 && <CountdownRing"]],
 };
+const WORD = "components/table/playWord.tsx";
 const ARMS = {
   now: [],
+  // TEMPORARY #2528: the last two words alone mounted, as the app shipped it.
+  old: [
+    [TABLE, "<PlayWord at=", "<PlayWord play={playWordOf(lastPlayedCombination?.type, grade)} at="],
+    [WORD, 'import { useEffect } from "react";', 'import { useEffect, useState } from "react";'],
+    [WORD, "PlayWord({ at, landing }: { at", "PlayWord({ play, at, landing }: { play: Stamped | null; at"],
+    [WORD, "  return WORDS.map(", '  const [words, setWords] = useState<readonly Stamped[]>([play ?? "bomb"]);\n  if (play !== null && play !== words[0]) setWords([play, words[0]]);\n  return words.map('],
+    [WORD, "    if (landedWord(landing.value) !== word) return { opacity: 0 };\n", ""],
+    [WORD, "return { opacity, transform", "return { opacity: landedWord(landing.value) === word ? opacity : 0, transform"],
+  ],
   ...OFF,
   bare: Object.values(OFF).flat(),
   // On the web, the flying cards and the shaking table as pictures the compositor moves, and not drawn anew at each frame.

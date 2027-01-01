@@ -14,5 +14,6 @@ import "./sustained";
 import "./dealBurst";
 import "./restCaptures";
 import "./realTable";
+import "./playWords";
 import "./effectsOnOff";
 import "./surfaceProof";
