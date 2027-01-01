@@ -11,6 +11,7 @@ import {
   activeGameSettled,
   clientErrors,
   errorGroups,
+  errorGroupUsers,
   usageDaily,
   roundReplays,
   authTokens,
@@ -21,7 +22,7 @@ import {
 } from "../../shared/schema.ts";
 import { activeGames as liveGames } from "./gameRoom.ts";
 import { CLIENT_ERROR_RETENTION_DAYS } from "../http/clientErrors.ts";
-import { expiredErrorGroups } from "../http/serverErrors.ts";
+import { expiredErrorGroups, pastErrorRetention } from "../http/serverErrors.ts";
 import { USAGE_RETENTION_DAYS } from "../shared/usage.ts";
 import { REPLAY_RETENTION_DAYS } from "../../lib/game/replay.ts";
 import { BUG_REPORT_RETENTION_DAYS } from "../http/bugReports.ts";
@@ -253,6 +254,7 @@ async function sweepRetentionRules(): Promise<void> {
     deleteInBatches(clientErrors, lt(clientErrors.occurredAt, daysAgo(CLIENT_ERROR_RETENTION_DAYS)))
   );
   await pruneOlderThan("error_groups", () => deleteInBatches(errorGroups, expiredErrorGroups()));
+  await pruneOlderThan("error_group_users", () => deleteInBatches(errorGroupUsers, pastErrorRetention()));
   await pruneOlderThan("usage_daily", () =>
     deleteInBatches(usageDaily, lt(usageDaily.day, sql`(now() - make_interval(days => ${USAGE_RETENTION_DAYS}))::date`))
   );

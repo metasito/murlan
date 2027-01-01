@@ -2,8 +2,8 @@
 // rows the game already keeps for its own reasons, plus two kept for this page
 // alone: how many players reach each step, and what is failing on the server.
 //
-// Neither of those names an account (server/shared/usage.ts, serverErrors.ts),
-// so no per-user tracking is introduced.
+// The first names no account (server/shared/usage.ts); the second names whom an error hit
+// (serverErrors.ts), which legal/PRIVACY.md states.
 //
 // Every query is bounded — by an aggregate, a date window, or a LIMIT. This
 // database has tables that grow with every match played, and a dashboard that

@@ -15,6 +15,7 @@ export const ERROR_GROUP_RETENTION_DAYS = 30;
 /** The most groups the retention sweep leaves; those seen longest ago go first. */
 export const ERROR_GROUPS_KEPT = 500;
 
+const PLAYERS_SHOWN = 20;
 const TEXT_MAX = 300;
 const FRAMES_KEPT = 8;
 
@@ -27,9 +28,11 @@ export interface ServerErrorGroup {
   firstSeen: string;
   lastSeen: string;
   sample: string;
+  /** Who it hit, where the line named an account that still exists; the latest first. */
+  players: string[];
 }
 
-type Tallied = Omit<ServerErrorGroup, "dayCount"> & { fingerprint: string };
+type Tallied = Omit<ServerErrorGroup, "dayCount" | "players"> & { fingerprint: string };
 
 const tally = telemetryTally<Tallied>({
   table: "error_groups",
@@ -58,6 +61,28 @@ const tally = telemetryTally<Tallied>({
   ],
   merge: (kept, later) => ({ ...later, count: kept.count + later.count, firstSeen: kept.firstSeen }),
 });
+
+interface Hit {
+  fingerprint: string;
+  userId: string;
+  count: number;
+  lastSeen: string;
+}
+
+const tallyHit = telemetryTally<Hit>({
+  table: "error_group_users",
+  cap: 1_000,
+  insert: `INSERT INTO error_group_users AS h (fingerprint, user_id, count, last_seen)
+    SELECT t.fingerprint, u.id, t.count, t.last_seen
+    FROM unnest($1::text[], $2::uuid[], $3::int[], $4::timestamptz[]) AS t(fingerprint, user_id, count, last_seen)
+    JOIN users u ON u.id = t.user_id
+    ON CONFLICT (fingerprint, user_id) DO UPDATE SET
+      count = h.count + excluded.count, last_seen = greatest(h.last_seen, excluded.last_seen)`,
+  columns: (rows) => [rows.map((r) => r.fingerprint), rows.map((r) => r.userId), rows.map((r) => r.count), rows.map((r) => r.lastSeen)],
+  merge: (kept, later) => ({ ...later, count: kept.count + later.count }),
+});
+
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** What could name a player or quote what one sent. The rows outlive an account, so none of it is stored. */
 const PERSONAL: [RegExp, string][] = [
@@ -110,6 +135,10 @@ export function installServerErrorRecorder(): void {
     const at = new Date(now()).toISOString();
     const group = groupOf(line);
     tally(group.fingerprint, { ...group, count: 1, firstSeen: at, lastSeen: at });
+    const { userId } = line;
+    if (typeof userId === "string" && UUID.test(userId)) {
+      tallyHit(`${group.fingerprint} ${userId}`, { fingerprint: group.fingerprint, userId, count: 1, lastSeen: at });
+    }
   });
 }
 
@@ -117,8 +146,10 @@ export function installServerErrorRecorder(): void {
 export async function recentServerErrors(database: Database, limit: number): Promise<ServerErrorGroup[]> {
   const { rows } = await database.execute<ServerErrorGroup & Record<string, unknown>>(sql`
     SELECT message, cause, location, count, day_count AS "dayCount",
-           first_seen AS "firstSeen", last_seen AS "lastSeen", sample
-    FROM error_groups, LATERAL (SELECT last_seen >= ${new Date(now() - 3_600_000).toISOString()}::timestamp AS going) AS recent
+           first_seen AS "firstSeen", last_seen AS "lastSeen", sample,
+           ARRAY(SELECT u.username FROM error_group_users h JOIN users u ON u.id = h.user_id
+                 WHERE h.fingerprint = error_groups.fingerprint ORDER BY h.last_seen DESC LIMIT ${PLAYERS_SHOWN}) AS players
+    FROM error_groups, LATERAL (SELECT last_seen >= ${new Date(now()).toISOString()}::timestamp - interval '1 hour' AS going) AS recent
     ORDER BY going DESC, CASE WHEN NOT going THEN last_seen::date END DESC, day_count DESC, last_seen DESC
     LIMIT ${limit}
   `);
@@ -129,7 +160,10 @@ export async function recentServerErrors(database: Database, limit: number): Pro
   }));
 }
 
+/** Of `error_groups` and `error_group_users` both. */
+export const pastErrorRetention = (): SQL => sql`last_seen < ${new Date(now() - ERROR_GROUP_RETENTION_DAYS * 86_400_000).toISOString()}::timestamp`;
+
 export function expiredErrorGroups(): SQL {
-  return sql`last_seen < ${new Date(now() - ERROR_GROUP_RETENTION_DAYS * 86_400_000).toISOString()}::timestamp
+  return sql`${pastErrorRetention()}
     OR fingerprint IN (SELECT fingerprint FROM ${errorGroups} ORDER BY last_seen DESC OFFSET ${ERROR_GROUPS_KEPT})`;
 }

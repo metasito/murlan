@@ -23,7 +23,7 @@ Do të na e kërkosh neve? Shkruaj te **[support@murlanroyale.com](mailto:suppor
 - Shokët, ftesat dhe bllokimet, si ato që ke bërë ti, ashtu edhe ato kundër teje.
 - Historiku i ndeshjeve, statistikat, vlerësimet dhe arritjet.
 - Vendi yt në çdo dhomë, dhe çdo dhomë ku je hosti bashkë me dorën që luhet aty.
-- Raportimet e lojtarëve që ke bërë, dhe raportet e tua të gabimeve dhe të problemeve.
+- Raportimet e lojtarëve që ke bërë, raportet e tua të gabimeve dhe të problemeve, dhe cilat gabime të serverit të prekën.
 - Token-ët push, sesionet dhe kodet e papërdorura të emailit.
 
 ## Çfarë mbetet, dhe për sa kohë

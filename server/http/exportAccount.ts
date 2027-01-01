@@ -13,6 +13,8 @@ import {
   userStats,
   roundHistory,
   clientErrors,
+  errorGroups,
+  errorGroupUsers,
   bugReports,
   userAchievements,
   roundReplays,
@@ -126,6 +128,15 @@ async function replayRows(userId: string): Promise<Rows> {
   }));
 }
 
+/** What failed is said in the error's own words; its text names nobody (`serverErrors.ts`). */
+function serverErrorRows(userId: string): Promise<Rows> {
+  return db()
+    .select({ message: errorGroups.message, count: errorGroupUsers.count, lastSeen: errorGroupUsers.lastSeen })
+    .from(errorGroupUsers)
+    .leftJoin(errorGroups, eq(errorGroups.fingerprint, errorGroupUsers.fingerprint))
+    .where(eq(errorGroupUsers.userId, userId));
+}
+
 /** Keyed by table name: `tests/server/accountExportCoverage.test.ts` holds every table naming an account to a key here or in NOT_EXPORTED. */
 export const EXPORT_SECTIONS: Record<string, (userId: string) => Promise<Rows>> = {
   users: userRows,
@@ -141,6 +152,7 @@ export const EXPORT_SECTIONS: Record<string, (userId: string) => Promise<Rows>> 
   push_tokens: own(pushTokens, pushTokens.userId, "userId"),
   web_push_subscriptions: own(webPushSubscriptions, webPushSubscriptions.userId, "userId", "p256dh", "auth"),
   client_errors: own(clientErrors, clientErrors.userId, "id", "userId"),
+  error_group_users: serverErrorRows,
   bug_reports: own(bugReports, bugReports.userId, "id", "userId"),
   user_blocks: blockRows,
   player_reports: own(playerReports, playerReports.reporterId, "id", "reporterId", "reportedId", "mailedAt"),

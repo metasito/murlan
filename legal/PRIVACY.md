@@ -106,8 +106,10 @@ advertising SDKs of any kind.
 
 **Server error records.** When something fails on our server, we store what failed, where in our
 code, how often, and one example. Account numbers, email addresses, network addresses and text
-quoted from a request are removed automatically before it is stored, and it is not linked to your
-account. A record is deleted 30 days after the error last happened.
+quoted from a request are removed from it automatically before it is stored. Beside it, where the
+failure concerned one account, we keep which account it was, how often and when last, so that we can
+find the cause and put right what it did to you. A record is deleted 30 days after the error last happened;
+the note of your account, 30 days after it last happened to you, or as soon as you delete your account.
 
 **Session cookie.** Signing in sets a session cookie so the server knows it's still you between
 requests. It is cleared when you sign out, when you delete your account, and in any case 30 days
@@ -192,7 +194,7 @@ You can delete your account at any time from Settings, in the app or in the web 
 email: [how to delete your account](https://murlanroyale.com/delete-account/) gives the steps. It is permanent and immediate, with no
 recovery period: your account, friends list, invites, seat in any room, any room you host along
 with the round being played in it, match history, stats, ratings, achievements, blocks you made
-and blocks against you, the player reports you made, crash and bug reports, push
+and blocks against you, the player reports you made, crash and bug reports, the note of which server errors hit you, push
 tokens and browser subscriptions, outstanding email codes, and sessions are all deleted in one step. If you signed in
 with Apple, we also ask Apple to end the link. Your account number is
 also removed from other players' match history, where the seat you sat in stays as an unnamed one,
@@ -208,13 +210,13 @@ name are erased from the replay — other players see an unnamed seat — and th
 until the replay expires 14 days after the round. A replay with no remaining players is deleted
 outright.
 
-Usage counts and server error records are not removed by deleting your account, because neither
-says whose account was involved.
+Usage counts are not removed by deleting your account, because they do not say whose account was
+involved. A server error record stays without your account on it.
 
 You can download a copy of your data at any time, while signed in, from Settings → "Download my
 data": a file holding your account details (whether Apple is linked, but never your password or Apple's token), friends and invites, any room
 you host and your seats, stats, ratings, achievements, match history, the replays you played in,
-push tokens and browser subscriptions, crash and bug reports, the players you have blocked, and the player
+push tokens and browser subscriptions, crash and bug reports, the server errors that hit you, the players you have blocked, and the player
 reports you made. On a phone the app opens the file in your browser through a link that works
 once and for five minutes. Other players appear in it by username only. Outstanding email codes
 and download links are left out: only a hash of each is stored, which cannot be turned back into
@@ -275,7 +277,7 @@ it.
 | Installation number for app updates | On your device, until you delete the app; Expo keeps what it receives for as long as its privacy policy says |
 | Age band from Apple or Google | In the app's memory, until the app closes |
 | Usage counts | 90 days. Totals only, not linked to an account |
-| Server error records | 30 days after the error last happened. Not linked to an account |
+| Server error records | 30 days after the error last happened; that it hit your account, 30 days after it last did or until you delete your account |
 | Blocks | Until the block is lifted, or either account is deleted |
 | Player reports | 90 days, or until the account that made the report is deleted; a report about an account deleted since stays its 90 days |
 | Rate-limit counts | Each is kept twice, against your IP address, email address, username, account or a pair of these: in the store our servers share, until its window ends, 24 hours at most, under a keyed hash of that value and never the value itself; and in that server's own memory, for up to twice its window, 48 hours at most, under the value itself |

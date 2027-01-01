@@ -4,6 +4,7 @@ import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
 import { ACCOUNT_DELETION_RETENTION_DAYS, sweepRetention, deleteInBatches } from "../../server/game/retention.ts";
+import { ERROR_GROUP_RETENTION_DAYS } from "../../server/http/serverErrors.ts";
 import { CLIENT_ERROR_RETENTION_DAYS } from "../../server/http/clientErrors.ts";
 import { USAGE_RETENTION_DAYS } from "../../server/shared/usage.ts";
 import { BUG_REPORT_RETENTION_DAYS } from "../../server/http/bugReports.ts";
@@ -92,12 +93,18 @@ describe("retention sweep batches", { skip: hasDatabase() ? false : skipMessage(
       `INSERT INTO usage_daily VALUES (${aged(USAGE_RETENTION_DAYS)}, 'retention-aged', 1, 1), (now(), 'retention-fresh', 1, 1)`
     );
 
+    await server.query(
+      `INSERT INTO error_group_users (fingerprint, user_id, count, last_seen) VALUES ('retention-aged', $1, 1, ${aged(ERROR_GROUP_RETENTION_DAYS)}), ('retention-fresh', $1, 1, now())`,
+      [reporter]
+    );
+
     await sweepRetention();
 
     const left = async (table: string, column: string) =>
       (await server.query<{ v: string }>(`SELECT ${column} AS v FROM ${table} WHERE ${column} LIKE 'retention-%'`)).map((r) => r.v);
     assert.deepEqual(await left("client_errors", "message"), ["retention-fresh"]);
     assert.deepEqual(await left("usage_daily", "name"), ["retention-fresh"]);
+    assert.deepEqual(await left("error_group_users", "fingerprint"), ["retention-fresh"]);
     assert.deepEqual(await left("bug_reports", "description"), ["retention-fresh"]);
     assert.deepEqual(await left("player_reports", "reported_username"), ["retention-fresh"]);
   });
@@ -113,7 +120,7 @@ describe("retention sweep batches", { skip: hasDatabase() ? false : skipMessage(
     assert.deepEqual(
       error.mock.calls.map((c) => (c.arguments[0] as unknown as { table: string }).table).sort(),
       [
-        "account_deletions", "active_games", "auth_tokens", "bug_reports", "client_errors", "error_groups",
+        "account_deletions", "active_games", "auth_tokens", "bug_reports", "client_errors", "error_group_users", "error_groups",
         "player_reports", "rooms", "round_replays", "session", "socket_ticket_nonces", "usage_daily",
       ]
     );

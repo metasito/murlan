@@ -63,8 +63,8 @@ function serverErrorsPanel({ serverErrors, generatedAt }: AdminSnapshot): string
   return panel(
     "Server errors",
     `<div class="worded">` + table(
-      ["Problem", "Cause", "Where", "On its latest day", "In all", "Last seen", "First seen"],
-      serverErrors.map((g) => [g.message, g.cause, g.location, g.dayCount, g.count, ago(g.lastSeen, generatedAt), ago(g.firstSeen, generatedAt)])
+      ["Problem", "Cause", "Where", "Who", "On its latest day", "In all", "Last seen", "First seen"],
+      serverErrors.map((g) => [g.message, g.cause, g.location, g.players.join(", "), g.dayCount, g.count, ago(g.lastSeen, generatedAt), ago(g.firstSeen, generatedAt)])
     ) + `</div>` +
       serverErrors
         .map((g) => `<details><summary>${escapeHtml(g.message)}</summary><pre>${escapeHtml(g.sample)}</pre></details>`)
