@@ -48,7 +48,7 @@ test("the lesson and the rules both name the one play that beats a royal straigh
 const OVER_A_BOMB = [
   [en, /higher bomb/i, /royal straight/i],
   [it, /bomba più alta/i, /scala reale/i],
-  [sq, /katërshe(je)? më (e|të) lartë/i, /shkall(a|ë|e) mbretërore/i],
+  [sq, /bomb(ë|e) më (e|të) lartë/i, /shkall(a|ë|e) mbretërore/i],
 ] as const;
 
 test("every sentence that says what beats a bomb names both a higher bomb and a royal straight (§7.3)", () => {

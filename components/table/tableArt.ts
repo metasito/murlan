@@ -153,7 +153,7 @@ export interface WordArt { art: () => number; aspect: number }
 export const BOMB_ART: Record<Locale, WordArt> = {
   it: { art: () => require("../../assets/images/table/bomb_it.webp") as number, aspect: 300 / 117 },
   en: { art: () => require("../../assets/images/table/bomb_en.webp") as number, aspect: 244 / 117 },
-  sq: { art: () => require("../../assets/images/table/bomb_sq.webp") as number, aspect: 384 / 117 },
+  sq: { art: () => require("../../assets/images/table/bomb_sq.webp") as number, aspect: 700 / 312 },
 };
 
 export const ROYAL_ART: Record<Locale, WordArt> = {

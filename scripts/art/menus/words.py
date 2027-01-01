@@ -7,7 +7,7 @@ from moulded import *
 SAYS = {
     "bomb_it": "BOMBA",
     "bomb_en": "BOMB",
-    "bomb_sq": "KATËRSHE",
+    "bomb_sq": "BOMBË",
     "royal_it": "SCALA REALE",
     "royal_en": "ROYAL STRAIGHT",
     "royal_sq": "Shkallë mbretërore",
@@ -35,7 +35,7 @@ def say(m, name, px):
     if kind == "run":
         letters, _ = word(text, RUN_TALL * width(text) / CAP)
     else:
-        w = 5 * {"bomb_it": 1, "bomb_en": 0.8, "bomb_sq": 1.55}.get(name, width(text) / width("BOMBA"))
+        w = 5 * {"bomb_it": 1, "bomb_en": 0.8, "bomb_sq": 0.95}.get(name, width(text) / width("BOMBA"))
         letters, cap = word(text, w)
         letters = arched(letters, w, cap, *((1.62, 0.26) if kind == "bomb" else (1.56, 0.18)))
     b = unary_union(letters).buffer(0.30, quad_segs=24).buffer(-0.15, quad_segs=24)
