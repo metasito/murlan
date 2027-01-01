@@ -1,24 +1,44 @@
-import { test } from "./fixtures";
-import { offlineSave, seedSave } from "./helpers/offlineSeed";
-import { driveSeats } from "./helpers/bot";
+import { test, type Page } from "@playwright/test";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
-import { createRoom, goToOnlineLobby, joinRoom, startRoom } from "./helpers/online";
-const app = test;
-app("play", async ({ browser, page, baseURL }) => {
-  app.setTimeout(9 * 60_000);
-  const b = await (await browser.newContext()).newPage();
-  for (const [p, n] of [[page, "pa"], [b, "pb"]] as const) { await openApp(p, baseURL!); await registerNewAccount(p, uniqueUsername(n)); await goToOnlineLobby(p); }
-  const code = await createRoom(page, { playerCount: 2, gameMode: "free_for_all" }); await joinRoom(b, code); await startRoom(page);
-  const t0 = Date.now();
-  try { await driveSeats([page, b], { isFinished: (p: any) => p.getByTestId("match-said").isVisible() }); console.log("PLAYED", Date.now() - t0); }
-  catch (e) {
-    console.log("STUCK", Date.now() - t0, String(e).slice(0, 400));
-    for (const p of [page, b]) console.log("STATE", await p.evaluate(() => JSON.stringify({ table: document.querySelector('[data-testid="table-status"]')?.textContent, hand: [...document.querySelectorAll('[data-testid="hand-row"] [aria-label]')].map((x) => `${x.getAttribute("aria-label")}/${x.getAttribute("aria-pressed") ?? x.getAttribute("aria-selected") ?? x.getAttribute("aria-checked")}`), g: document.querySelector('[data-testid="btn-gioca"]')?.getAttribute("aria-label"), pa: document.querySelector('[data-testid="btn-passa"]')?.getAttribute("aria-label") })));
-    for (let i = 0; i < 14; i++) {
-      for (const p of [page, b]) console.log("AFTER", i, await p.evaluate(async () => { const t = performance.now(); let n = 0; while (performance.now() - t < 500) { await new Promise((r) => requestAnimationFrame(r)); n++; } return `${n * 2}fps ${document.hasFocus()} ${document.visibilityState} ${document.querySelector('[data-testid="btn-gioca"]')?.getAttribute("aria-label")} | ${document.querySelector('[data-testid="btn-passa"]')?.getAttribute("aria-label")} | ${document.querySelector('[data-testid="btn-passa"]')?.getAttribute("aria-disabled")}`; }));
-      // fixed wait on purpose: a probe of what time alone changes, deleted before this merges
-      await page.waitForTimeout(500);
-    }
-    throw e;
+const base = () => `http://localhost:${process.env.E2E_PORT}`;
+async function watch(page: Page) {
+  await page.addInitScript(() => {
+    const log: string[] = ((window as any).__log = []);
+    const say = (s: string) => log.push(`${Math.round(performance.now())} ${s}`);
+    for (const t of ["pointerdown", "pointerup", "pointercancel", "click", "dragstart", "selectstart", "focusin"]) window.addEventListener(t, (e: any) => { const el = e.target?.closest?.("[data-testid],[aria-label]"); say(`${t} ${el?.getAttribute("data-testid")}/${el?.getAttribute("aria-label")} ${Math.round(e.clientX ?? 0)}`); }, true);
+    let was = "";
+    const look = () => { const now = [...document.querySelectorAll('[data-testid="home-hero"],[data-testid="home-mode-tile"]')].map((e) => e.getAttribute("aria-label")).join(" | "); if (now !== was) { was = now; say("CARDS " + now); } requestAnimationFrame(look); };
+    requestAnimationFrame(look);
+  });
+}
+const tell = async (page: Page, who: string) => { for (const l of await page.evaluate(() => (window as any).__log.splice(0))) console.log("LOG", who, l); };
+for (const [w, h] of [[844, 390], [667, 375], [1180, 820]]) test(`friends ${w}`, async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: w, height: h });
+  await watch(page);
+  await openApp(page, base());
+  await registerNewAccount(page, uniqueUsername("pr"));
+  await page.locator('[data-testid="home-mode-tile"] >> visible=true').and(page.getByRole("button", { name: "Gioca con amici" })).click({ timeout: 20_000 }).catch((e) => console.log("LOG no click", String(e).slice(0, 200)));
+  await page.waitForURL((u) => u.pathname !== "/", { timeout: 10_000 }).catch(() => {});
+  console.log("LOG", w, "URL", page.url()); await tell(page, String(w));
+});
+for (const off of [false, true]) test(`drag ${off}`, async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await watch(page);
+  await openApp(page, base(), { flies: true });
+  if (off) await page.addStyleTag({ content: "body{-webkit-user-select:none;user-select:none}" });
+  const front = page.locator('[data-testid="home-front-card"]');
+  console.log("LOG styles", await front.evaluate((e) => { const o = []; for (let n: any = e; n; n = n.parentElement) o.push(`${n.dataset?.testid ?? n.tagName}:${getComputedStyle(n).getPropertyValue("-webkit-user-select")}`); return o.join(" "); }));
+  for (const cards of [1, 1, -1, -1]) {
+    // fixed wait on purpose: a probe of what time alone changes, deleted before this merges
+    await page.waitForTimeout(3000);
+    const b = (await front.boundingBox())!; const x = b.x + b.width / 2, y = b.y + b.height / 2;
+    await page.mouse.move(x, y); await page.mouse.down();
+    for (let i = 1; i <= 12; i++) await page.mouse.move(x - (cards * b.width * 0.85 * i) / 12, y);
+    await page.mouse.up();
+    // fixed wait on purpose: a probe of what time alone changes, deleted before this merges
+    await page.waitForTimeout(2000);
+    console.log("LOG drag", off, cards, await page.locator('[data-testid="home-hero"]').getAttribute("aria-label"), JSON.stringify(await page.evaluate(() => getSelection()?.toString()))); await tell(page, `drag${off}`);
   }
 });
