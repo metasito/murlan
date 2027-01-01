@@ -32,6 +32,14 @@
       /* These styles disable body scrolling if you are using <ScrollView> */
       body {
         overflow: hidden;
+        /* Safari begins a selection under a dragged card, and takes the next drag for the selection's. */
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      input,
+      textarea {
+        -webkit-user-select: text;
+        user-select: text;
       }
       /* These styles make the root element full-height */
       #root {
