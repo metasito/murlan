@@ -379,7 +379,7 @@ export const FeltGradients = {
   bordeaux: ['#9A3A5E', '#80304E', '#66263F', '#4C1C2F', '#331320'],
   rosso:    ['#CC4426', '#A93319', '#882611', '#641A0B', '#411006'],
   notte:    ['#566878', '#475765', '#394652', '#2B353F', '#1E252C'],
-  petrolio: ['#219482', '#197A6B', '#125F53', '#0B473E', '#062D28'],
+  petrolio: ['#0E6B5C', '#0A584C', '#06443B', '#03332C', '#01201C'],
 } as const;
 
 /** Per felt: its room and its cloth in the flat, under the table's picture while it loads, the dust a card raises off it, and `lit`, the cloth's own colour with a play's light on it. */
@@ -389,7 +389,7 @@ export const TablePlain = {
   bordeaux: { room: '#5D1E31', cloth: '#9A1A3F', dust: '#F0CCD4', lit: '#D42A5C' },
   rosso:    { room: '#731608', cloth: '#9E2111', dust: '#F6D2BE', lit: '#F03A18' },
   notte:    { room: '#212940', cloth: '#37455B', dust: '#CCD6E8', lit: '#7390AC' },
-  petrolio: { room: '#1B453C', cloth: '#106C58', dust: '#BFE9DF', lit: '#22AF9B' },
+  petrolio: { room: '#10322A', cloth: '#044E3E', dust: '#BFE9DF', lit: '#0C7E6E' },
 } as const satisfies Record<keyof typeof FeltGradients, { room: string; cloth: string; dust: string; lit: string }>;
 
 /** Card backs: one drawing, near black, each in its own tint from the middle to the edge, with its line in its ink. */
@@ -460,10 +460,10 @@ export const Menu = {
     online:      ['#2334AB', '#12217F'],
     friends:     ['#9D224C', '#721232'],
     offline:     ['#A62D21', '#771A12'],
-    passAndPlay: ['#1F6758', '#0F493C'],
+    passAndPlay: ['#104A3E', '#06352A'],
   },
   /** What a screen's room looks like along its lower edge, for a list to fade into. */
-  foot: { online: '#040E3D', friends: '#2D0216', offline: '#280402', passAndPlay: '#02201C' },
+  foot: { online: '#040E3D', friends: '#2D0216', offline: '#280402', passAndPlay: '#001714' },
   /** How much of that lies over the whole of its cloth, where white words need it. */
   dimmed: { online: 0, friends: 0, offline: 0, passAndPlay: 0.06 },
   /** What a control not chosen, or a field to write in, sinks into: the room or the panel under it, darker. */
@@ -474,7 +474,7 @@ export const Menu = {
     online:      { back: '#07134F', lit: ['#3E74FF', '#1436BE'] },
     friends:     { back: '#3E0524', lit: ['#FF5AA6', '#AF1259'] },
     offline:     { back: '#470D02', lit: ['#FF9638', '#CC4209'] },
-    passAndPlay: { back: '#022F2B', lit: ['#2AD3BE', '#06796D'] },
+    passAndPlay: { back: '#00221F', lit: ['#109887', '#00574E'] },
   },
 } as const;
 
@@ -505,7 +505,7 @@ export const RoomGround = {
   online:      ['#2350EE', '#08207E'],
   friends:     ['#D4215F', '#6A0631'],
   offline:     ['#C62A07', '#5E0B01'],
-  passAndPlay: ['#0E8872', '#05483D'],
+  passAndPlay: ['#006250', '#00342B'],
 } as const;
 
 /** The half of a page's one card that is written on, from its light to its foot. */
@@ -513,7 +513,7 @@ export const CardInside = {
   online:      ['#17329F', '#081249'],
   friends:     ['#8A0F40', '#3A0219'],
   offline:     ['#8A1D05', '#360500'],
-  passAndPlay: ['#0A5F50', '#032B25'],
+  passAndPlay: ['#004438', '#001F1A'],
 } as const;
 
 /**

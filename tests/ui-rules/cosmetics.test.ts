@@ -72,7 +72,7 @@ test("the felts and card backs are the lantern colours the owner kept", () => {
       bordeaux: ["#9A3A5E", "#80304E", "#66263F", "#4C1C2F", "#331320"],
       rosso:    ["#CC4426", "#A93319", "#882611", "#641A0B", "#411006"],
       notte:    ["#566878", "#475765", "#394652", "#2B353F", "#1E252C"],
-      petrolio: ["#219482", "#197A6B", "#125F53", "#0B473E", "#062D28"],
+      petrolio: ["#0E6B5C", "#0A584C", "#06443B", "#03332C", "#01201C"],
     }
   );
   assert.deepEqual(

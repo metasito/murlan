@@ -13,7 +13,7 @@ from PIL import Image
 #: The cloth and the floor of each table where the light is full, which is as bright as a table is ever painted: past `ROLLS` of it more light adds ever less.
 FULL = {
     "rosso": ("#C72A17", "#98200C"), "blu": ("#264AE6", "#2A39AE"), "bordeaux": ("#C42350", "#832945"),
-    "verde": ("#2A7E55", "#267355"), "petrolio": ("#178A6F", "#266457"), "notte": ("#495C76", "#313C5C"),
+    "verde": ("#2A7E55", "#267355"), "petrolio": ("#07634E", "#16483E"), "notte": ("#495C76", "#313C5C"),
 }
 ROLLS = .88
 #: How much of the soft light's fall is kept, on the cloth and on the floor.

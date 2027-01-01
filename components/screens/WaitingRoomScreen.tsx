@@ -41,7 +41,7 @@ import { MATCH_LENGTH_START, matchLengthOptions } from "@/lib/matchLengthLabel";
 import { modeLabel } from "@/lib/modeLabel";
 import { getApiUrl } from "@/lib/query-client";
 import { useInFront } from "@/lib/useInFront";
-import { Enamel, Font, Highlight, IconSize, Menu, Motion, Spacing, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
+import { Enamel, Font, Highlight, IconSize, Motion, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { absoluteBox } from "@/components/boxStyle";
 
 /** Long enough to read as a confirmation rather than as a flicker. */
@@ -53,6 +53,14 @@ const COPIED_FOR_MS = 1500;
  * offer arriving late is what keeps a bot from ever looking like the default.
  */
 export const BOTS_OFFERED_AFTER_MS = 10_000;
+
+/** Who takes the places still empty at a table of the host's own. */
+const FILLS = [
+  { value: "friends", label: "room.fill.friends" },
+  { value: "anyone", label: "room.fill.anyone" },
+  { value: "bots", label: "room.fill.bots" },
+] as const;
+type Fill = (typeof FILLS)[number]["value"];
 
 /** One second, as the countdown's step and as its ms-to-seconds divisor. */
 const COUNTDOWN_TICK_MS = 1_000;
@@ -114,7 +122,7 @@ function CodeKey({ code, copied, k, box, onPress }: { code: string; copied: bool
 }
 
 export function WaitingRoomScreen() {
-  const { t } = useTranslation();
+  const { t, tn } = useTranslation();
   const { user } = useAuth();
   const { room, hasGame, isSpectator, leaveRoom, startGame, setRoomVisibility } = useOnlineRoom();
   const { connected, rejoinFailed, clearError } = useOnlineConnection();
@@ -122,10 +130,11 @@ export function WaitingRoomScreen() {
   const error = useServerError("room");
   const { notifyError } = useNotification();
 
-  const [fillWithBots, setFillWithBots] = useState(false);
+  const [botsOn, setBotsOn] = useState(false);
+  const [filling, setFilling] = useState<Fill>("friends");
   const [botsOffered, setBotsOffered] = useState(false);
   const showBots = useCallback(() => setBotsOffered(true), []);
-  const [botsClockStartedAt, setBotsClockStartedAt] = useState(() => Date.now());
+  const [botsClockStartedAt] = useState(() => Date.now());
   const [botPersonality, setBotPersonality] = useState<BotPersonalityId>(DEFAULT_BOT_PERSONALITY);
   const [matchLength, setMatchLength] = useState<MatchLength>(DEFAULT_MATCH_LENGTH);
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
@@ -173,6 +182,11 @@ export function WaitingRoomScreen() {
   if (!room) return null;
 
   const isHost = room.hostUserId === user?.id;
+  const dealsItself = room.autoStart === true;
+  const searching = !dealsItself && room.visibility === "public";
+  // A room open to strangers says so, whatever was pressed since and has not reached the server.
+  const fill: Fill = searching ? "anyone" : filling;
+  const fillWithBots = dealsItself ? botsOn : fill === "bots";
   const maxSeats = room.maxPlayers;
   const hasEmptySeats = room.players.length < maxSeats;
   const showInvitePanel = room.status === "waiting" && hasEmptySeats && !!user;
@@ -184,15 +198,10 @@ export function WaitingRoomScreen() {
   const teamsNeedFour = !modeFits(room.gameMode, seatsAtStart);
   const canStart =
     isHost && connected && !notEnoughPlayers && !teamsNeedFour && room.status === "waiting";
-  // Offered, never assumed: the card is not on screen until the host has
-  // actually been kept waiting, so a bot can only ever be something they
-  // reached for.
   const hostIsWaiting = isHost && setting && hasEmptySeats;
-  const showBotFillControls = hostIsWaiting && botsOffered;
-  const dealsItself = room.autoStart === true;
-  const searching = !dealsItself && room.visibility === "public";
-  // The host's one button looks for players until every place has somebody, or a bot is on its way to it.
-  const finds = hostIsWaiting && !dealsItself && !fillWithBots;
+  // At a table of strangers bots are offered, never assumed: only once the host has been kept waiting.
+  const showBotFillControls = hostIsWaiting && dealsItself && botsOffered;
+  const choosesFill = hostIsWaiting && !dealsItself;
   const modeName = modeLabel(room.gameMode, t);
   // A table the matchmaker made belongs to online play; one a player opened, to friends.
   const mode: HomeMode = dealsItself ? "online" : "friends";
@@ -254,9 +263,13 @@ export function WaitingRoomScreen() {
 
   function handleSearch() {
     if (!connected) return;
-    // The wait for bots is counted from the search, and an offer already made stands.
-    if (!searching && !botsOffered) setBotsClockStartedAt(Date.now());
+    setFilling("anyone");
     setRoomVisibility(searching ? "private" : "public");
+  }
+
+  function handleFill(next: Fill) {
+    setFilling(next);
+    if (searching && connected && next !== "anyone") setRoomVisibility("private");
   }
 
   function handleStart() {
@@ -278,7 +291,9 @@ export function WaitingRoomScreen() {
   const counting = hostIsWaiting && dealsItself && !botsOffered && short;
   const missing = teamsNeedFour ? t("room.needsFour") : t("room.waitingForPlayers");
   const starts = isHost && setting && !counting && (canStart || !dealsItself);
-  const action: StageAction | null = finds
+  const action: StageAction | null = choosesFill && fill === "friends"
+    ? { text: t("room.inviteFriendsTitle"), hint: link.words ?? undefined, feedback: "medium", onPress: () => setInviting(true) }
+    : choosesFill && fill === "anyone"
     ? { text: t(searching ? "room.stopSearching" : "room.findPlayers"), hint: link.words ?? undefined, feedback: "medium", disabled: !connected, onPress: handleSearch }
     : starts
     ? {
@@ -292,13 +307,19 @@ export function WaitingRoomScreen() {
   // Nothing to press under the places, so what is waited for stands there, large.
   const alone = !action && !!waitingFor && !hostIsWaiting;
   // One sentence, whatever there is to say: what is in the way, what comes with a choice, what is waited for, and else what is played for.
-  const said = link.words ? "link" : unrecorded ? "unrecorded" : fillWithBots && hasEmptySeats ? "bots" : dealsItself && waitingFor && !alone && !counting ? "waiting" : "format";
+  const said = link.words ? "link" : unrecorded ? "unrecorded" : choosesFill ? "fill" : fillWithBots && hasEmptySeats ? "bots" : dealsItself && waitingFor && !alone && !counting ? "waiting" : "format";
   const { k, format, code, share, bots } = layout;
   const strip = { ...layout.line, y: layout.action.y, h: layout.action.h };
   // Until somebody or a bot sits down there is no other way on.
   const botsNext = dealsItself && !fillWithBots && !canStart;
   const narrow = bots.w < NARROW;
-  const stacked = dealsItself || !layout.landscape;
+  const company = room.players.filter((p) => p.userId !== user?.id);
+  const open = maxSeats - room.players.length;
+  const fillText = [
+    fill === "anyone" && !searching && company.length > 0 && (company.length === 1 ? t("room.oneStays", { username: company[0].username }) : t("room.allStay")),
+    fill === "friends" ? t("room.fillFriends") : fill === "bots" ? tn("room.fillBots", open) : tn(searching ? "room.fillSearching" : "room.fillAnyone", open),
+    room.rankedFor && t("room.notRanked"),
+  ].filter(Boolean).join(" · ");
   const botsSize = narrow ? WORDS_FLOOR : WORDS * Math.max(1, k);
   const botsGap = (narrow ? BOTS_GAP.over : BOTS_GAP.beside) * k;
 
@@ -313,9 +334,10 @@ export function WaitingRoomScreen() {
             hostUserId={room.hostUserId}
             myUserId={user?.id}
             seatHolds={room.seatHolds}
-            bots={isHost && hasEmptySeats && botsOffered && fillWithBots ? { personality: botPersonality, onChange: setBotPersonality } : null}
-            onInvite={showInvitePanel ? () => setInviting(true) : undefined}
-            seeking={(dealsItself || (searching && !fillWithBots)) && hasEmptySeats && !underway}
+            bots={isHost && hasEmptySeats && fillWithBots ? { personality: botPersonality, onChange: setBotPersonality } : null}
+            onInvite={showInvitePanel && !(choosesFill && fill !== "friends") ? () => setInviting(true) : undefined}
+            taker={choosesFill && fill === "anyone" ? t("room.fill.anyone") : undefined}
+            seeking={(dealsItself || searching) && hasEmptySeats && !underway}
             linked={!dealsItself}
           />
           <Leaves>
@@ -343,6 +365,8 @@ export function WaitingRoomScreen() {
               <RoomWords k={layout.lineK} role="alert">{link.words}</RoomWords>
             ) : said === "unrecorded" ? (
               <RoomWords k={layout.lineK} testID="bots-unrecorded-note" role="alert">{t("room.botsUnrecordedNote")}</RoomWords>
+            ) : said === "fill" ? (
+              <RoomWords k={layout.lineK} testID="room-fill">{fillText}</RoomWords>
             ) : said === "bots" ? (
               <RoomWords k={layout.lineK}>{botIntro(botPersonality, t(botBlurbKey(botPersonality)))}</RoomWords>
             ) : said === "waiting" && waitingFor ? (
@@ -365,7 +389,20 @@ export function WaitingRoomScreen() {
               </SlabKey>
             </>
           )}
-          {showBotFillControls ? (
+          {choosesFill ? (
+            <View style={absoluteBox(bots)}>
+              <Track
+                byLabel
+                options={FILLS.map(({ value, label }) => ({ value, label: t(label) }))}
+                value={fill}
+                onChange={handleFill}
+                width={bots.w}
+                height={bots.h}
+                k={k}
+                a11yLabel={t("room.fillLabel")}
+              />
+            </View>
+          ) : showBotFillControls ? (
             <SlabKey
               k={k}
               role="switch"
@@ -374,7 +411,7 @@ export function WaitingRoomScreen() {
               hint={t("room.fillWithBotsA11yHint")}
               feedback="selection"
               gold={botsNext}
-              onPress={() => setFillWithBots(!fillWithBots)}
+              onPress={() => setBotsOn(!botsOn)}
               style={absoluteBox(bots)}
             >
               <View style={[styles.botsWords, narrow && styles.botsOver, { gap: botsGap }]}>
@@ -384,11 +421,10 @@ export function WaitingRoomScreen() {
                 <SwitchVisual on={fillWithBots} scale={narrow ? SWITCH_SMALL : SWITCH * Math.max(1, k)} />
               </View>
             </SlabKey>
-          ) : hostIsWaiting && (dealsItself || searching) ? (
+          ) : hostIsWaiting && dealsItself ? (
             <RoomLine box={counting ? strip : bots}>
-              <View style={[styles.status, stacked && styles.statusOver]}>
-                {counting && <RoomWords k={k} testID="room-waiting-for">{(dealsItself && waitingFor) || missing}</RoomWords>}
-                {counting && !stacked && <View style={styles.dot} />}
+              <View style={styles.status}>
+                {counting && <RoomWords k={k} testID="room-waiting-for">{waitingFor || missing}</RoomWords>}
                 <BotsComingHint startedAt={botsClockStartedAt} onDue={showBots} k={k} />
               </View>
             </RoomLine>
@@ -418,16 +454,13 @@ const WORDS_FLOOR = 12.5;
 const COPY_PAD = 6;
 const CODE_CORNER = 13;
 const BOTS_GAP = { over: 3, beside: 10 };
-const DOT = 4;
 const SWITCH = 0.72;
 const SWITCH_SMALL = 0.62;
 /** A key this wide has its words over its switch rather than beside it. */
 const NARROW = 172;
 
 const styles = StyleSheet.create({
-  status: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
-  statusOver: { flexDirection: "column", gap: 0 },
-  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: Menu.line },
+  status: { alignItems: "center" },
   kind: { alignItems: "flex-end", justifyContent: "center" },
   code: { flexDirection: "row", alignItems: "center" },
   copy: { flex: 1, alignItems: "center" },

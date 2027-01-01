@@ -14,6 +14,7 @@ export function PairTray({ box, own, k }: { box: Box; own: boolean; k: number })
   const reduceMotion = usePrefersReducedMotion();
   return (
     <Animated.View
+      testID="room-pair"
       pointerEvents="none"
       entering={reduceMotion ? undefined : FadeIn.duration(Motion.duration.shift)}
       exiting={reduceMotion ? undefined : FadeOut.duration(Motion.duration.tap)}

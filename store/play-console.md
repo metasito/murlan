@@ -58,7 +58,7 @@ time, from any country, with no code sent by mail.
 
 ```
 Only online play needs this account. On the home screen tap "Sign in".
-Alone? "With friends" opens a room, "Fill with bots" takes the empty seats.
+Alone? "With friends" opens a room, and "Bots" beside the match length takes the empty seats.
 Offline: "Bots" on the home screen, no account.
 Delete account: Settings, "Delete account".
 Report or block: "..." beside a player in Friends, Ranking or a room, or a tap on their seat during an online match.
