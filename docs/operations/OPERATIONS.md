@@ -85,11 +85,12 @@ Keep every password and key in a password manager.
 
     - While that limit holds (15 minutes), logging in from another network (a phone on mobile data)
       must still work. If it is refused too, everyone shares one bucket: recheck the proxy line `coolify-resources.sh` adds.
-    Then set up "Monitoring" below: it needs the app running.
+    Then set up "Monitoring" below: it needs the app running. And run `bash murlan/infra/install-maintenance.sh`
+    ("Maintenance that runs itself" below) once Coolify has made its first hourly dump.
 12. [ ] **Backups.** On the VM: `bash murlan/infra/install-backups.sh`, fill in
         `/etc/murlan/backup.env` as it says, run it again. Put `BACKUP_ENCRYPTION_KEY` in your
         password manager. Then `touch /etc/murlan/tombstones.jsonl && murlan-db restore`, which must
-        end "Restored and verified".
+        end "Restored and verified". From then on the weekly restore test covers these dumps too.
 13. [ ] **Coolify's own backup.** Coolify > Settings > Backup: add the bucket as S3 storage and turn
         it on. Save `APP_KEY` from `/data/coolify/source/.env` in your password manager: the backup
         is useless without it ([Coolify's guide](https://coolify.io/docs/core/backup-and-recovery/instance-backup)).
@@ -103,8 +104,7 @@ Keep every password and key in a password manager.
           checklist (#44): nothing in this repository can tell whether the monitor exists.
 15. [ ] GitHub: add the settings in `HOSTING.md` § Settings, once. Its `COOLIFY_TOKEN` is a second token,
         without `read:sensitive`.
-16. [ ] Before the first store submission: name Cloudflare and Expo in `PRIVACY.md`, set
-        `EXPO_PUBLIC_DOMAIN` in the EAS `preview` and `production` environments (for app updates), and fill the
+16. [ ] Before the first store submission: name Cloudflare and Expo in `PRIVACY.md`, and fill the
         `submit` placeholders in `eas.json`.
 
 ## Launching
@@ -196,10 +196,32 @@ in the script.
 
 **Daily:** nothing, unless something alerts you (uptime, dead man's switch, Coolify).
 
+### Maintenance that runs itself
+
+Installed once, and again after a change to either script. From your computer, in an up-to-date checkout, then on the server:
+
+    scp -r infra root@<tailscale-ip>:murlan/
+    ssh root@<tailscale-ip> bash murlan/infra/install-maintenance.sh
+
+It ends with a first restore test, which must print `ok:`. Then release `monitoring` (above), which brings the alert.
+
+| When (the server's clock, UTC) | What | If it goes wrong |
+| --- | --- | --- |
+| Hourly | `murlan-update-check`: looks for a pending reboot or security updates. It changes nothing, and **nothing reboots by itself** | You get mail: `MurlanRebootNeeded`, `MurlanSecurityUpdatesWaiting` (2 days), or `MurlanUpdateCheckStopped` |
+| Sunday 01:20 | `murlan-restore-test`: restores the newest dump into a throwaway Postgres, counts the accounts, deletes it. It never connects to the live database | `MurlanRestoreTestFailing` mails you when it failed, stopped or was never installed. Read `journalctl -u murlan-restore-test` |
+
+The restore test reads Coolify's hourly dump **on this server**, and the off-server one too once step 12 is
+done. Until then it prints `NOT TESTED`: a pass does not mean the data survives losing the machine, which
+`MurlanBackupAgeUnknown` keeps saying. Docker, Tailscale and Coolify are never upgraded by either.
+
+### By hand
+
+**When a reboot is mailed:** pick a quiet hour and run `reboot`. Every connection drops for about a minute.
+
 **Monthly, at a quiet hour** (a reboot drops every connection for about a minute):
 
 - [ ] `apt update && apt full-upgrade`, then `reboot`. Security fixes install themselves; this picks
-      up Docker, Tailscale and the kernel.
+      up Docker and Tailscale.
 - [ ] Update Coolify from its dashboard, and its proxy if it says it is outdated.
 - [ ] Glance at disk usage, and that the newest dump in the bucket is under an hour old.
 
@@ -221,20 +243,45 @@ runtime version makes sure an update only reaches builds it fits.
 A build too old for the server shows "Update required": its button loads the update published for
 that build, or opens the store page when there is none (`lib/device/getUpdate.ts`).
 
-Publish only what the live server can serve (same `PROTOCOL_VERSION`), from a clean checkout of
-the released commit plus your fix:
+**To publish:** release the server first, then GitHub → Actions → **App update** → Run workflow, from `main` or a
+release branch whose `CI gate` is green. The run (`.github/workflows/app-update.yml`):
 
-```bash
-npx eas-cli@latest login                 # once
-# the fingerprint must match the installed build's, or no one gets the update:
-npx eas-cli@latest fingerprint:compare --build-id <production build id>
-npx eas-cli@latest update --channel preview --environment preview --message "what changed"
-# try it on a preview build, then:
-npx eas-cli@latest update --channel production --environment production --message "what changed"
-```
+1. **Checks** (`tools/release/appUpdate.mjs`): `CI gate`, the same `PROTOCOL_VERSION` as the live server, and a
+   fingerprint that a recorded store build has. What it cannot read, it refuses.
+2. Publishes to the `preview` channel, with the settings of `eas.json`'s `production` profile.
+3. Waits for your approval. **Try it first** on a phone with a `preview` build of the same native code (EAS Build →
+   `preview`; a TestFlight build listens to `production` only), then approve; reject it otherwise, since the next
+   run waits for this one.
+4. Checks again, against the commit the live server reports, and gives production the very update preview got.
 
-Players get it on the second launch: the first downloads it. To undo, run
+The protocol does not cover the HTTP routes: an update that calls a new one needs the server that has it live.
+
+**Recorded builds.** EAS knows its own. `npm run ios:store` builds have no EAS build ID, so after the upload it
+pushes the fingerprint Xcode built into the app as the tag `store-ios-<fingerprint>`; the Mac needs `git push`
+access. A build uploaded before this existed has no tag and gets no update: upload a new one, or, if its archive is
+still there, `node tools/release/appUpdate.mjs record <the .app inside the archive> <its commit>`. To stop updates to
+a build, delete its tag.
+
+Players get it on the second launch: the first downloads it. To undo, run `npx eas-cli@latest login` once, then
 `npx eas-cli@latest update:rollback`. The web app is not affected; it ships with the server.
+
+## App crashes
+
+Grafana, "Errors and reports", lists them. An iPhone or Android stack holds addresses, not lines; its version
+names the bundle that ran, as `1.0.0 (3f2a91bc)`. On the computer that kept that bundle's source map:
+
+    npm run crash -- read 3f2a91bc      # paste the stack, Enter, Ctrl-D
+
+Maps are kept in `~/.murlan-sourcemaps` there, and nowhere public: back that folder up, as a lost map cannot be made again.
+
+| Built by | Its map is kept by |
+| --- | --- |
+| `npm run ios:store` | Itself |
+| EAS (**EAS Build** workflow, Android) | You, once the build is done: `npm run crash -- keep <build id>`, signed in to `eas-cli`. EAS deletes old builds' files |
+| `eas update` run by hand | You, straight after: `npm run crash -- keep dist` |
+| The **App update** workflow | Nobody yet: its crashes cannot be read |
+
+Builds from before this was added name no bundle, and cannot be read. Web crashes need none of this: `/admin` shows their line.
 
 ## Incidents
 

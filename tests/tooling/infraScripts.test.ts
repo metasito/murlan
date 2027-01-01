@@ -6,7 +6,7 @@ import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { promisify } from "node:util";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -14,7 +14,7 @@ const root = path.resolve(import.meta.dirname, "..", "..");
 const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 
 test("the infra shell scripts parse", () => {
-  for (const file of ["setup-vm.sh", "coolify-resources.sh", "install-backups.sh", "backup/run.sh", "monitoring/secrets.sh"]) {
+  for (const file of ["setup-vm.sh", "coolify-resources.sh", "install-backups.sh", "install-maintenance.sh", "backup/run.sh", "backup/restore-test.sh", "update-check.sh", "monitoring/secrets.sh"]) {
     execFileSync("bash", ["-n", path.join(root, "infra", file)]);
   }
 });
@@ -105,6 +105,79 @@ test("a backup reports success or failure to the dead man's switch, and warns wh
     assert.deepEqual(run(0, 4, "https://hc.test/id"), { status: 4, warned: false, pinged: "https://hc.test/id/fail" });
     assert.deepEqual(run(0, 0, ""), { status: 0, warned: true, pinged: null });
     assert.deepEqual(run(3, 0, ""), { status: 3, warned: true, pinged: null });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the update check reports a waiting reboot and security updates, and stamps nothing when apt fails", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "update-check-"));
+  const stamp = path.join(dir, "var/lib/murlan/metrics/murlan_updates.prom");
+  try {
+    mkdirSync(path.dirname(stamp), { recursive: true });
+    mkdirSync(path.join(dir, "run"));
+    mkdirSync(path.join(dir, "bin"));
+    writeFileSync(path.join(dir, "bin/apt-get"), '#!/bin/sh\nprintf "%s\\n" "$PLAN"; exit "${APT_EXIT:-0}"\n', { mode: 0o755 });
+    const run = (env: Record<string, string>) => {
+      rmSync(stamp, { force: true });
+      const { status } = spawnSync("bash", [path.join(root, "infra/update-check.sh")], {
+        env: { ...process.env, PATH: `${path.join(dir, "bin")}${path.delimiter}${process.env.PATH}`, MURLAN_ROOT: dir, ...env },
+      });
+      return status === 0 ? readFileSync(stamp, "utf8") : null;
+    };
+    assert.match(run({ PLAN: "Inst vim (2 Debian:13/stable [amd64])" })!, /^murlan_reboot_required 0\nmurlan_security_updates_waiting 0\n/);
+    writeFileSync(path.join(dir, "run/reboot-required"), "");
+    assert.match(run({ PLAN: "Inst ssl (2 Debian-Security:13/stable-security [amd64])" })!, /^murlan_reboot_required 1\nmurlan_security_updates_waiting 1\n/);
+    assert.equal(run({ PLAN: "", APT_EXIT: "100" }), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the weekly restore test never connects to the live database, and stamps only a backup that came back with accounts", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "restore-test-"));
+  const put = (file: string, text: string, mode?: number) => {
+    mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    writeFileSync(path.join(dir, file), text, { mode });
+  };
+  try {
+    put("bin/docker", '#!/bin/sh\necho "$*" >>"$LOG"\ncase "$*" in "ps "*) echo live ;; inspect*) echo image ;; *pg_restore*) cat >/dev/null; exit "$RESTORE_EXIT" ;; *count*) echo "$USERS" ;; esac\n', 0o755);
+    put("var/lib/murlan/metrics/.keep", "");
+    const dump = "data/coolify/backups/databases/team-0/db/pg-dump-murlan-1.dmp";
+    put(dump, "dump");
+    const aged = (minutes: number) => utimesSync(path.join(dir, dump), new Date(), new Date(Date.now() - minutes * 60_000));
+    const run = (users: string, restoreExit = "0") => {
+      const log = path.join(dir, "log");
+      rmSync(log, { force: true });
+      const { status, stderr } = spawnSync("bash", [path.join(root, "infra/backup/restore-test.sh")], {
+        encoding: "utf8",
+        env: { ...process.env, PATH: `${path.join(dir, "bin")}${path.delimiter}${process.env.PATH}`, MURLAN_ROOT: dir, LOG: log, USERS: users, RESTORE_EXIT: restoreExit },
+      });
+      const stamp = Number(/^murlan_restore_test_passed_timestamp_seconds (\d+)\n$/.exec(readFileSync(path.join(dir, "var/lib/murlan/metrics/murlan_restore_test.prom"), "utf8"))?.[1]);
+      assert.equal(stamp > 0, status === 0, "the stamp says what the run did");
+      const calls = readFileSync(log, "utf8").trim().split("\n");
+      assert.deepEqual(calls.filter((call) => /\blive\b/.test(call)), ["inspect -f {{.Image}} live"]);
+      assert.equal(calls.at(-1), "network rm murlan-restore-test", "the throwaway database is left behind");
+      return { ok: status === 0, stderr, calls };
+    };
+    aged(10);
+    const local = run("3");
+    assert.equal(local.ok, true, local.stderr);
+    assert.match(local.stderr, /NOT TESTED: there is no off-server backup/);
+    assert.equal(run("0").ok, false, "a dump with no accounts");
+    assert.equal(run("3", "1").ok, false, "a dump pg_restore refuses");
+    for (const minutes of [0, 2000]) {
+      aged(minutes);
+      assert.match(run("3").stderr, /no dump of murlan in the last day/, `a dump ${minutes} minutes old`);
+    }
+
+    aged(10);
+    put("usr/local/sbin/murlan-db", "", 0o755);
+    const both = run("3");
+    assert.equal(both.ok, true, both.stderr);
+    assert.doesNotMatch(both.stderr, /NOT TESTED/);
+    const offsite = both.calls.find((call) => call.endsWith("murlan-backup restore"));
+    assert.match(offsite ?? "", /--network murlan-restore-test --env-file \S+ -e DATABASE_URL=postgres:\/\/postgres:[0-9a-f]+@murlan-restore-test\/murlan /);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

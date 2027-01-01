@@ -6,6 +6,8 @@ import type * as appleSignIn from "./appleSignIn";
 import * as appleSignInWeb from "./appleSignIn.web";
 import type * as audioEngine from "./audioEngine";
 import * as audioEngineWeb from "./audioEngine.web";
+import type * as bundleId from "./bundleId";
+import * as bundleIdWeb from "./bundleId.web";
 import type * as deviceLocale from "./deviceLocale";
 import * as deviceLocaleWeb from "./deviceLocale.web";
 import type * as fonts from "./fonts";
@@ -39,6 +41,7 @@ export const twins: [
   typeof ageSignal,
   typeof appleSignIn,
   typeof audioEngine,
+  typeof bundleId,
   typeof deviceLocale,
   typeof fonts,
   typeof freshReload,
@@ -53,4 +56,4 @@ export const twins: [
   typeof flushSync,
   typeof saveAccountExport,
   typeof webPush,
-] = [ageSignalWeb, appleSignInWeb, audioEngineWeb, deviceLocaleWeb, fontsWeb, freshReloadWeb, getUpdateWeb, hapticsEngineWeb, inviteTapsWeb, keepAwakeWeb, musicTracksWeb, pushRegistrationWeb, serviceWorkerWeb, storeReviewWeb, flushSyncWeb, saveAccountExportWeb, webPushWeb];
+] = [ageSignalWeb, appleSignInWeb, audioEngineWeb, bundleIdWeb, deviceLocaleWeb, fontsWeb, freshReloadWeb, getUpdateWeb, hapticsEngineWeb, inviteTapsWeb, keepAwakeWeb, musicTracksWeb, pushRegistrationWeb, serviceWorkerWeb, storeReviewWeb, flushSyncWeb, saveAccountExportWeb, webPushWeb];

@@ -1,13 +1,13 @@
 import { before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { parse } from "yaml";
-import { escape, flaky, LEDGER, readArtifacts, renames, run, SUITES, verdict, wiringOf } from "../../tools/ci/test-verdict.mjs";
+import { escape, flaky, gh, LEDGER, readArtifacts, renames, run, SUITES, verdict, wiringOf } from "../../tools/ci/test-verdict.mjs";
 import { matcher, ownedBy } from "../../tools/ci/codeowners.mjs";
 import { TIMINGS_SUFFIX } from "../../tools/suites/results-writer.mjs";
 import { JOBS, scopeOf } from "../../tools/ci/scopeOf.mjs";
@@ -461,7 +461,7 @@ describe("the gate step", () => {
     const gh = (args: string[]) => {
       if (args[0] === "api" && args[1]!.includes("/artifacts")) return `${artifact.name}\n`;
       if (args[0] === "run") {
-        const dir = path.join(args[args.indexOf("--dir") + 1]!, artifact.name);
+        const dir = args[args.indexOf("--dir") + 1]!.replace("{}", artifact.name);
         mkdirSync(dir, { recursive: true });
         writeFileSync(path.join(dir, "node-1.jsonl"), artifact.records.map((r) => JSON.stringify(r)).join("\n"));
         return "";
@@ -486,7 +486,7 @@ describe("the gate step", () => {
         if (args[0] === "api") return `${NAME}\n`;
         assert.deepEqual(args.slice(0, 2), ["run", "download"]);
         calls.downloads++;
-        const dir = args[args.indexOf("--dir") + 1]!;
+        const dir = path.dirname(args[args.indexOf("--dir") + 1]!);
         if (calls.downloads <= refusals) {
           mkdirSync(path.join(dir, "test-results-verify-9-1"), { recursive: true });
           writeFileSync(path.join(dir, "test-results-verify-9-1", "node-1.jsonl"), "");
@@ -520,6 +520,20 @@ describe("the gate step", () => {
       assert.deepEqual(waits, [5, 10, 20]);
       has(said, /^::error::the results could not be read: Command failed: gh run download .*HTTP 503: Egress is over the account limit/);
     });
+  });
+
+  test("one download of several that fails fails them all, and says what gh said", () => {
+    const bin = mkdtempSync(path.join(tmpdir(), "fake-gh-"));
+    writeFileSync(path.join(bin, "gh"), '#!/bin/sh\n[ "$2" != b ] || { echo "HTTP 503 for $2" >&2; exit 1; }\necho "$1 $2"\n', { mode: 0o755 });
+    const PATH = process.env.PATH;
+    process.env.PATH = `${bin}${path.delimiter}${PATH}`;
+    try {
+      assert.deepEqual(gh(["got", "{}"], ["a", "c"]).trim().split("\n").sort(), ["got a", "got c"]);
+      assert.throws(() => gh(["got", "{}"], ["a", "b", "c"]), (err: { stderr: string }) => /HTTP 503 for b/.test(err.stderr));
+    } finally {
+      process.env.PATH = PATH;
+      rmSync(bin, { recursive: true, force: true });
+    }
   });
 
   test("a push to main or a release branch whose test jobs were all skipped by scope has nothing to judge, and is green", () => {

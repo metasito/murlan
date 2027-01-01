@@ -336,7 +336,7 @@ const records = (text) =>
       }
     });
 
-/** @param {string} dir the `gh run download` directory, one subdirectory per artifact */
+/** @param {string} dir one subdirectory per artifact, as downloaded */
 export function readArtifacts(dir) {
   return readdirSync(dir, { withFileTypes: true })
     .filter((d) => d.isDirectory())
@@ -349,9 +349,18 @@ export function readArtifacts(dir) {
     }));
 }
 
-/** @typedef {(args: string[]) => string} Exec */
-/** @type {Exec} */
-export const gh = (args) => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 256 * 1024 * 1024, timeout: 5 * 60_000 });
+/** @typedef {(args: string[], each?: string[]) => string} Exec */
+/** How many downloads at once: `gh run download` of a pattern takes its artifacts one by one, 14 s of a pull request's wait. */
+const AT_ONCE = 6;
+/** With `each`, one `gh` for every value, `{}` in `args` standing for it; any that fails fails the call. @type {Exec} */
+export const gh = (args, each) =>
+  execFileSync(each ? "xargs" : "gh", each ? ["-P", String(AT_ONCE), "-I{}", "gh", ...args] : args, {
+    encoding: "utf8",
+    input: each ? each.map((v) => `${v}\n`).join("") : "",
+    stdio: "pipe",
+    maxBuffer: 256 * 1024 * 1024,
+    timeout: 5 * 60_000,
+  });
 /** @type {Exec} */
 const git = (args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
 /** @param {number} seconds */
@@ -366,14 +375,15 @@ const failure = (err) => {
 /**
  * @param {Exec} hub
  * @param {string[]} args
+ * @param {string[]} names
  * @param {string} dir
  * @param {(seconds: number) => void} sleep
  * @param {(line: string) => void} log
  */
-function download(hub, args, dir, sleep, log) {
+function download(hub, args, names, dir, sleep, log) {
   for (let attempt = 0; ; attempt++) {
     try {
-      hub(args);
+      hub(args, names);
       return;
     } catch (err) {
       if (attempt >= RETRY_WAITS_S.length) throw err;
@@ -455,7 +465,7 @@ export function run(env, { gh: hub = gh, git: at = git, log = console.log, sleep
     const names = hub(["api", `repos/${repo}/actions/runs/${runId}/artifacts?per_page=100`, "--paginate", "--jq", `.artifacts[] | select(.name | startswith("${ARTIFACT_PREFIX}")) | .name`])
       .split("\n")
       .filter(Boolean);
-    if (names.length) download(hub, ["run", "download", String(runId), "--repo", repo, "--pattern", `${ARTIFACT_PREFIX}*`, "--dir", dir], dir, sleep, log);
+    if (names.length) download(hub, ["run", "download", String(runId), "--repo", repo, "--name", "{}", "--dir", path.join(dir, "{}")], [...new Set(names)], dir, sleep, log);
     const artifacts = readArtifacts(dir);
     if (artifacts.length !== new Set(names).size) log(`::error::${artifacts.length} of ${new Set(names).size} results artifacts arrived`);
     const ledger = { head: ledgerAt(at, "HEAD") ?? { quarantine: [] }, base: ledgerAt(at, env.BASE) };

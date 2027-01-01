@@ -1,4 +1,4 @@
-<!-- translates legal/PRIVACY.md at 3fd39ba2872b -->
+<!-- translates legal/PRIVACY.md at c808ab39001c -->
 
 # Murlan — Politika e privatësisë
 
@@ -16,7 +16,7 @@ Përgjegjës për të dhënat personale të përshkruara këtu është zhvillues
 
 **Hyr me Apple.** Në iPhone ose iPad mund të hysh me Apple, dhe atëherë llogaria nuk ka fjalëkalim derisa të vendosësh një. Apple na jep një identifikues që ka krijuar për ty në aplikacionet tona dhe adresën e emailit që zgjodhe të ndash, e cila mund të jetë një që e fsheh tënden; fjalëkalimin tënd të Apple-it nuk e shohim kurrë dhe emrin nuk ta kërkojmë. Ruajmë identifikuesin, që të kthehesh te e njëjta llogari, adresën dhe një token që shërben vetëm për t'i kërkuar Apple-it ta heqë lidhjen kur e fshin llogarinë.
 
-**Emaili.** Adresa jote përdoret saktësisht për dy gjëra: për të konfirmuar se është e jotja dhe për të vendosur një fjalëkalim të ri nëse e harron. I vetmi përjashtim janë administratorët e shërbimit, adresa e të cilëve merr edhe njoftimet për raportimet, të përshkruara më poshtë. Nuk dërgojmë buletine, reklama ose njoftime loje me email, dhe nuk e shesim e nuk e ndajmë kurrë adresën tënde. Sa kohë një konfirmim ose rivendosje është në pritje, ruajmë hash-in e kodit njëpërdorimsh. Kur e përdor kodin, ai shënohet si i përdorur; hash-i fshihet kur skadon, pak minuta më vonë.
+**Emaili.** Adresa jote përdoret saktësisht për dy gjëra: për të konfirmuar se është e jotja dhe për të vendosur një fjalëkalim të ri nëse e harron. I vetmi përjashtim janë administratorët e shërbimit, adresa e të cilëve merr edhe njoftimet për raportimet, gabimet dhe problemet, të përshkruara më poshtë. Nuk dërgojmë buletine, reklama ose njoftime loje me email, dhe nuk e shesim e nuk e ndajmë kurrë adresën tënde. Sa kohë një konfirmim ose rivendosje është në pritje, ruajmë hash-in e kodit njëpërdorimsh. Kur e përdor kodin, ai shënohet si i përdorur; hash-i fshihet kur skadon, pak minuta më vonë.
 
 **Njoftimet push.** Nëse i aktivizon, mund të të tregojmë kur një shok të fton në një lojë. Është i vetmi njoftim që dërgojmë: asnjë kujtesë për radhën dhe asnjë rezultat. Në aplikacion pajisja jote regjistron një token te shërbimi push i Expo-s; ruajmë token-in, platformën (iOS ose Android) dhe gjuhën e aplikacionit, dhe asgjë tjetër për pajisjen tënde. Për t'u regjistruar, aplikacioni i jep Expo-s edhe token-in që Apple ose Google i ka dhënë pajisjes dhe një numër të rastësishëm të krijuar për këtë instalim; iPhone e ruan atë numër te keychain, të cilin fshirja e aplikacionit mund të mos e pastrojë. Në shfletues, vetë shfletuesi abonohet te shërbimi push i prodhuesit të tij (Google, Mozilla, Apple ose Microsoft) dhe na jep një adresë te ai shërbim dhe dy çelësa me të cilët kodohet çdo njoftim; ruajmë ato dhe gjuhën tënde.
 
@@ -49,7 +49,7 @@ Rreshta të tjerë të të njëjtit regjistër e përmendin një llogari: çdo m
 
 ## Palët e treta
 
-- **Resend** dorëzon emailet tona të verifikimit dhe të rivendosjes së fjalëkalimit. Adresa jote dhe përmbajtja e atij mesazhi kalojnë përmes Resend-it që të dërgohen. Ai dorëzon edhe emailin që i njofton administratorët tanë se ka një raportim për të lexuar, pa përmendur askënd. Resend nuk merr asgjë tjetër për ty.
+- **Resend** dorëzon emailet tona të verifikimit dhe të rivendosjes së fjalëkalimit. Adresa jote dhe përmbajtja e atij mesazhi kalojnë përmes Resend-it që të dërgohen. Ai dorëzon edhe emailin që i njofton administratorët tanë se ka një raportim për të lexuar dhe atë që numëron gabimet e reja, raportet e gabimeve të aplikacionit dhe problemet e raportuara: asnjëri nuk përmend njeri dhe nuk citon atë që ke shkruar. Resend nuk merr asgjë tjetër për ty.
 - **Apple** konfirmon kush je kur hyn me Apple, prandaj e di që e përdor lojën. I kthejmë vetëm kodet dhe token-ët që na dha. Ai dorëzon postën te një adresë që e fsheh tënden.
 - **Expo** dorëzon njoftimet push. Token-i yt push dhe teksti i njoftimit kalojnë përmes shërbimit push të Expo-s, që ia jep shërbimit push të Apple-it në iPhone ose Firebase Cloud Messaging të Google-it në Android, që të arrijnë te pajisja jote. Asnjëri prej tyre nuk merr adresë emaili, fjalëkalim ose të dhëna loje. Expo dorëzon edhe përditësimet e aplikacionit dhe merr atë që renditet më lart te Përditësimet e aplikacionit. Të dyja i bën për ne, siç e përshkruan [politika e saj e privatësisë](https://expo.dev/privacy).
 - **Shërbimi push i shfletuesit tënd** (Google, Mozilla, Apple ose Microsoft, sipas shfletuesit që përdor) i dorëzon njoftimet lojës web. Ai e merr secilin të koduar, prandaj nuk mund ta lexojë, dhe sheh kur dërgohet një dhe te cili abonim.

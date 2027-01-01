@@ -141,12 +141,18 @@ function usbmuxd(message) {
   });
 }
 
+/** The iPhones this PC sees now, those on a cable first. */
+export const connectedIphones = async () => parseDevices(await usbmuxd({ MessageType: "ListDevices" }));
+
+/** `%LOCALAPPDATA%\murlan-ios`, where the iPhone tools keep what they download. */
+export const iosHome = () => path.join(process.env.LOCALAPPDATA ?? os.homedir(), "murlan-ios");
+
 async function waitForIphone() {
   let told = false;
   for (;;) {
     let devices;
     try {
-      devices = parseDevices(await usbmuxd({ MessageType: "ListDevices" }));
+      devices = await connectedIphones();
     } catch (error) {
       if (error.code === "ECONNREFUSED") {
         fail('Windows cannot talk to iPhones. Install "Apple Devices" from the Microsoft Store, open it once, and rerun.');
@@ -284,7 +290,7 @@ async function latestBuild(home, ref, bench, table, older) {
   return { ipa: path.join(dir, ipa), fingerprint: readFileSync(path.join(dir, "fingerprint.txt"), "utf8").trim() };
 }
 
-function ask(question) {
+export function ask(question) {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
   return new Promise((resolve) =>
     rl.question(question, (answer) => {
@@ -570,7 +576,7 @@ async function main() {
       fail("npm install failed.");
     }
   }
-  const home = path.join(process.env.LOCALAPPDATA ?? os.homedir(), "murlan-ios");
+  const home = iosHome();
   mkdirSync(path.join(home, "builds"), { recursive: true });
 
   if (args.includes("--gpu-remove")) {

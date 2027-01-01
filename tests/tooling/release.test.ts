@@ -5,6 +5,7 @@ import { databaseFits, dropRefusal, forwardRefusal, isReleaseBranch, rollbackRef
 describe("what a release refuses to do on its own", () => {
   it("reads `backend` as the game, and no other unknown target", () => {
     assert.equal(targetOf("backend"), "game");
+    assert.equal(targetOf("website"), "site");
     assert.equal(targetOf("db"), "db");
     assert.equal(targetOf("gmae"), null);
     assert.equal(targetOf(undefined), null);

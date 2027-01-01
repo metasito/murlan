@@ -1,0 +1,139 @@
+name: iOS gallery
+
+# A picture of every screen and capture state on a usual iPhone and a small one. Apart from ios.yml, whose wall
+# budget and runners it would take; maestro.yml takes Android's as an input. Dispatch only, and no gate on a merge.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ios-gallery-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: Dispatched on a ticket's own branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: tools/ci
+      - name: A dispatch on agent/<n>-… or claude/<n>-…
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref_name }}
+        run: bash tools/ci/device-gate.sh
+
+  photograph:
+    name: Photograph every screen (${{ matrix.device }})
+    needs: gate
+    if: github.run_attempt == 1
+    runs-on: macos-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [ios-phone, ios-small]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/install
+
+      # The runner ships no SE; without a runtime named, simctl takes the newest the SE runs.
+      - name: Find and boot the iPhone simulator
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: |
+          if [ "$DEVICE" = ios-small ]; then
+            udid=$(xcrun simctl create gallery-small com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation)
+          else
+            udid=$(xcrun simctl list devices available -j | node tools/ci/pick-simulator.mjs)
+          fi
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+
+      # Red on a miss: `gh workflow run ios-app-cache.yml --ref <branch>` makes the build.
+      - name: Restore the app, its JS bundled from this commit
+        id: native
+        uses: ./.github/actions/ios-app
+        with:
+          mode: restore
+          flavour: e2e
+
+      - name: Install Maestro
+        run: |
+          bash tools/ci/install-maestro.sh
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Wait for the simulator to finish booting
+        run: xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+
+      - name: Stop the simulator services no flow needs
+        run: bash tools/ci/stop-simulator-services.sh
+
+      - name: Install the app on the simulator
+        env:
+          APP_BUNDLE: ${{ steps.native.outputs.app }}
+        run: |
+          id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_BUNDLE/Info.plist")
+          echo "APP_ID=$id" >> "$GITHUB_ENV"
+          xcrun simctl install "$SIMULATOR_UDID" "$APP_BUNDLE"
+
+      - name: Photograph the gallery
+        env:
+          DEVICE: ${{ matrix.device }}
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000"
+        run: |
+          node tools/ci/gallery.mjs flow "$DEVICE" > .maestro/_gallery.yaml
+          maestro --device "$SIMULATOR_UDID" test -e MAESTRO_APP_ID="$APP_ID" .maestro/_warmup.yaml ||
+            echo "::warning::The warm-up failed; the first touch of the gallery may be lost."
+          status=0
+          maestro --device "$SIMULATOR_UDID" test -e MAESTRO_APP_ID="$APP_ID" .maestro/_gallery.yaml || status=1
+          node tools/ci/gallery.mjs collect "$DEVICE" "$HOME/.maestro/tests" "$RUNNER_TEMP/gallery" || status=1
+          exit $status
+
+      - name: Upload the gallery
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gallery-${{ matrix.device }}
+          path: ${{ runner.temp }}/gallery/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Fail if the app died of a native crash
+        if: always()
+        run: |
+          [ -n "$APP_ID" ] || exit 0
+          node tools/ci/find-native-crash.mjs ios "$APP_ID" --copy-to "$RUNNER_TEMP/crash-reports" \
+            "$HOME/Library/Logs/DiagnosticReports"
+
+      - name: Upload what a red run leaves
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: debug-${{ matrix.device }}
+          path: |
+            ~/.maestro/tests/
+            ${{ runner.temp }}/crash-reports/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  verdict:
+    name: Every device was photographed on this attempt
+    needs: [gate, photograph]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every job ran and passed, on the first attempt
+        env:
+          RESULTS: ${{ needs.gate.result }} ${{ needs.photograph.result }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          [ "$ATTEMPT" = 1 ] || { echo "::error::A device run is never rerun: dispatch it again after a change."; exit 1; }
+          echo "The gate's and the devices' results: $RESULTS"
+          [ "$RESULTS" = "success success" ]

@@ -1588,7 +1588,7 @@ const GUARDS = [
   },
   {
     id: "one-animation-owner",
-    why: "lib/motion.ts owns every per-frame callback and endless loop: use useDuring or useAmbient from there, and a CSS animation only through it. The exemptions are pinned in tests/ui-rules/animationOwner.test.ts and only shrink.",
+    why: "lib/motion.ts owns every per-frame callback and endless loop: use useDuring or useAmbient from there, and a CSS animation only through it.",
     selector: 'Identifier[name=/^(useFrameCallback|requestAnimationFrame|withRepeat|animationName)$/], Literal[value="animationName"]',
     files: CLIENT,
     ignores: [

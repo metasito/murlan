@@ -1,4 +1,4 @@
-<!-- translates legal/PRIVACY.md at 3fd39ba2872b -->
+<!-- translates legal/PRIVACY.md at c808ab39001c -->
 
 # Murlan — Informativa sulla privacy
 
@@ -16,7 +16,7 @@ Il titolare del trattamento dei dati descritti qui è lo sviluppatore di Murlan 
 
 **Accedi con Apple.** Su iPhone o iPad puoi accedere con Apple, e allora l'account non ha una password finché non ne imposti una. Apple ci comunica un identificativo che ha creato per te nelle nostre app e l'indirizzo email che hai scelto di condividere, che può essere uno che nasconde il tuo; non vediamo mai la tua password Apple e non chiediamo il tuo nome. Conserviamo l'identificativo, perché tu ritrovi lo stesso account, l'indirizzo e un token che serve soltanto a chiedere ad Apple di sciogliere il collegamento quando elimini l'account.
 
-**Email.** Il tuo indirizzo serve esattamente a due cose: confermare che è tuo e reimpostare la password se la dimentichi. L'unica eccezione sono gli amministratori del servizio, il cui indirizzo riceve anche gli avvisi di segnalazione descritti più sotto. Non mandiamo newsletter, pubblicità o notifiche di gioco per email, e non vendiamo né condividiamo mai il tuo indirizzo. Finché una conferma o una reimpostazione è in corso conserviamo l'hash del codice monouso. Quando usi il codice viene segnato come usato; l'hash viene cancellato alla scadenza, pochi minuti dopo.
+**Email.** Il tuo indirizzo serve esattamente a due cose: confermare che è tuo e reimpostare la password se la dimentichi. L'unica eccezione sono gli amministratori del servizio, il cui indirizzo riceve anche gli avvisi su segnalazioni, errori e problemi descritti più sotto. Non mandiamo newsletter, pubblicità o notifiche di gioco per email, e non vendiamo né condividiamo mai il tuo indirizzo. Finché una conferma o una reimpostazione è in corso conserviamo l'hash del codice monouso. Quando usi il codice viene segnato come usato; l'hash viene cancellato alla scadenza, pochi minuti dopo.
 
 **Notifiche push.** Se le attivi, possiamo avvisarti quando un amico ti invita a una partita. È l'unica notifica che mandiamo: niente promemoria di turno né risultati. Nell'app il tuo dispositivo registra un token presso il servizio push di Expo; conserviamo il token, la piattaforma (iOS o Android) e la lingua dell'app, e nient'altro del tuo dispositivo. Per registrarsi, l'app dà a Expo anche il token che Apple o Google ha assegnato al dispositivo e un numero casuale creato per questa installazione; un iPhone conserva quel numero nel portachiavi, che l'eliminazione dell'app potrebbe non svuotare. In un browser, è il browser a iscriversi al servizio push del suo produttore (Google, Mozilla, Apple o Microsoft) e a darci un indirizzo presso quel servizio e due chiavi con cui ogni notifica viene cifrata; conserviamo questi dati e la tua lingua.
 
@@ -49,7 +49,7 @@ Altre righe dello stesso log nominano invece un account: ogni messaggio di gioco
 
 ## Terze parti
 
-- **Resend** consegna le nostre email di verifica e di reimpostazione della password. Il tuo indirizzo e il contenuto di quel messaggio passano da Resend per poter essere inviati. Consegna anche l'email che avvisa i nostri amministratori che c'è una segnalazione da leggere, senza nominare nessuno. Resend non riceve altro su di te.
+- **Resend** consegna le nostre email di verifica e di reimpostazione della password. Il tuo indirizzo e il contenuto di quel messaggio passano da Resend per poter essere inviati. Consegna anche l'email che avvisa i nostri amministratori che c'è una segnalazione da leggere e quella che conta i nuovi errori, i rapporti di errore dell'app e i problemi segnalati: nessuna delle due nomina qualcuno o riporta quello che hai scritto. Resend non riceve altro su di te.
 - **Apple** conferma chi sei quando accedi con Apple, quindi sa che usi il gioco. Le rimandiamo solo i codici e i token che ci ha dato. Consegna la posta a un indirizzo che nasconde il tuo.
 - **Expo** consegna le notifiche push. Il tuo token push e il testo della notifica passano dal servizio push di Expo, che li affida al servizio push di Apple su iPhone o a Firebase Cloud Messaging di Google su Android per raggiungere il tuo dispositivo. Nessuno di loro riceve indirizzo email, password o dati di gioco. Expo consegna anche gli aggiornamenti dell'app e riceve quanto elencato sopra in Aggiornamenti dell'app. Svolge entrambi i compiti per conto nostro, come descrive [la sua informativa sulla privacy](https://expo.dev/privacy).
 - **Il servizio push del tuo browser** (Google, Mozilla, Apple o Microsoft, secondo il browser che usi) consegna le notifiche al gioco web. Riceve ognuna cifrata, quindi non può leggerla, e vede quando ne viene inviata una e a quale iscrizione.

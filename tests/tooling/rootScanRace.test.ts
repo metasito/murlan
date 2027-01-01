@@ -138,9 +138,7 @@ describe("no test lists the repo root from the filesystem", () => {
     }
   });
 
-  // The scan reads call sites, so a listing reached through a helper —
-  // `tools/ci/contextSurface.mjs`'s `walk(ROOT)` — is invisible to it. That one
-  // is a hand-run CLI, never concurrent with `node --test`, so it has no race.
+  // The scan reads call sites, so a listing reached through a helper is invisible to it.
   test("every root scan goes through trackedRootFiles", () => {
     const files = trackedFiles(repoRoot, "tests", "scripts", "tools").filter((f) =>
       /\.(?:ts|tsx|mjs|cjs|js)$/.test(f)

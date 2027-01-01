@@ -297,13 +297,16 @@ describe('the account controls', () => {
     await view.unmount();
   });
 
-  it('announce a rename error as a live region', async () => {
+  it('announce a refused rename as a live region, in the words of that refusal', async () => {
+    route('PATCH', '/api/users/me', { status: 409, body: { code: 'USERNAME_TAKEN', message: '' } });
     const view = await show([]);
     await fireEvent.press(view.getByTestId('btn-rename'));
-    await fireEvent.changeText(view.getByTestId('input-rename'), 'a');
+    await fireEvent.changeText(view.getByTestId('input-rename'), 'Besi');
     await fireEvent.press(view.getByLabelText(t('common.save')));
 
-    expect(view.getByTestId('field-error').props.accessibilityLiveRegion).toBe('polite');
+    const error = await view.findByTestId('field-error');
+    expect(error.props.accessibilityLiveRegion).toBe('polite');
+    expect(error).toHaveTextContent(t('server.USERNAME_TAKEN'));
     await view.unmount();
   });
 

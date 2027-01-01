@@ -130,8 +130,8 @@ FROM round_history WHERE $__timeFilter(finished_at) GROUP BY 1 ORDER BY 1`, 12, 
 FROM error_group_users h JOIN users u ON u.id = h.user_id JOIN error_groups g ON g.fingerprint = h.fingerprint ORDER BY h.last_seen DESC LIMIT 100`),
       table("Caused by a player", "Nothing to fix here, and never counted as a server error. An address refused: the mail provider will not deliver to what the player typed.", `SELECT day::text AS day, 'E-mail address refused' AS what, count AS times, players
 FROM usage_daily WHERE name = 'mail.sendFailed.recipient' AND $__timeFilter(day) ORDER BY day DESC`, 24, 6),
-      table("App crashes, by cause", "From players' devices, in the chosen period, and who hit each.", `SELECT max(c.occurred_at) AS "last seen", count(*) AS times, string_agg(DISTINCT u.username, ', ') AS who, min(c.message) AS message,
-min(c.screen) AS screen, string_agg(DISTINCT c.platform, ', ') AS platforms, max(c.app_version) AS "newest version", min(c.stack) AS stack
+      table("App crashes, by cause", "From players' devices, in the chosen period, and who hit each. An iPhone or Android stack is read with npm run crash (OPERATIONS.md, App crashes).", `SELECT max(c.occurred_at) AS "last seen", count(*) AS times, string_agg(DISTINCT u.username, ', ') AS who, min(c.message) AS message,
+min(c.screen) AS screen, string_agg(DISTINCT c.platform, ', ') AS platforms, (array_agg(c.app_version ORDER BY c.occurred_at DESC))[1] AS "latest version", (array_agg(c.stack ORDER BY c.occurred_at DESC))[1] AS "latest stack"
 FROM client_errors c LEFT JOIN users u ON u.id = c.user_id WHERE $__timeFilter(c.occurred_at) GROUP BY c.fingerprint ORDER BY 1 DESC LIMIT 100`, 24, 10),
       table("Bug reports", "What players wrote.", `SELECT b.created_at AS at, u.username, b.description, b.screen, b.app_version AS version, b.platform, b.locale, b.resolved
 FROM bug_reports b LEFT JOIN users u ON u.id = b.user_id ORDER BY b.created_at DESC LIMIT 100`),

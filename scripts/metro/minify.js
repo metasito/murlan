@@ -1,4 +1,9 @@
+const { createHash } = require("node:crypto");
+const { readFileSync } = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const minify = require("metro-minify-terser");
+const { FileStore } = require("metro-cache");
 
 const FIRST = "etnaoisrclupdfmhgbvyxwkjqzETNAOISRCLUPDFMHGBVYXWKJQZ$_";
 const REST = `${FIRST}0123456789`;
@@ -30,6 +35,20 @@ function shortHashes(code) {
 
 // Terser orders its names by the letters of the one module it is given: in one order everywhere, like code reads
 // alike from module to module.
-module.exports = (options) => minify({ ...options, code: shortHashes(options.code), config: { ...options.config, mangle: { ...options.config.mangle, nth_identifier: { get } } } });
+const minified = (options) => minify({ ...options, code: shortHashes(options.code), config: { ...options.config, mangle: { ...options.config.mangle, nth_identifier: { get } } } });
+
+// A shaken export minifies every module again after Metro's own cache has answered, half of a warm export. Kept in
+// Metro's directory, so what clears or carries the one does the other.
+const store = new FileStore({ root: path.join(os.tmpdir(), "metro-cache") });
+const MINIFIER = [readFileSync(__filename, "utf8"), ...["terser", "metro-minify-terser"].map((name) => require(`${name}/package.json`).version)];
+
+module.exports = async (options) => {
+  const key = createHash("sha256").update(JSON.stringify([MINIFIER, options])).digest();
+  const kept = await store.get(key);
+  if (kept) return kept;
+  const { code, map } = await minified(options);
+  await store.set(key, { code, map });
+  return { code, map };
+};
 module.exports.nthName = get;
 module.exports.shortHashes = shortHashes;

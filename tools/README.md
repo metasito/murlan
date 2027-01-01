@@ -6,7 +6,7 @@ What CI and the agents run. What a person runs is in `scripts/`.
 | --- | --- |
 | `ci/` | What `.github/workflows/` calls: which jobs a change needs, verdicts, device helpers |
 | `suites/` | What runs inside a test job: `browser/` and `native/` in that one, a file beside them in both |
-| `release/` | The release itself (`release.mjs`, which a person runs too: `npm run release`), its guards, and the test of two versions running together |
+| `release/` | The release itself (`release.mjs`, which a person runs too: `npm run release`), its guards, the nightly offer, app updates to phones, and the test of two versions running together |
 | `agent/` | `npm run agent:check` and `test:related`, the guard on shell commands, the issue tracker over REST, worktree and process clean-up |
 | `audit/` | The static layer of the full audit (`.claude/commands/audit.md`) |
 

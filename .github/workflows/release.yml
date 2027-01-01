@@ -1,15 +1,15 @@
 # Releases one published image to production, or rolls back to an older one: the same run with an
 # older commit as the version (docs/operations/HOSTING.md § Releasing).
 name: Release
-run-name: Release ${{ inputs.what }} (${{ inputs.version }}) of ${{ github.ref_name }}
+run-name: Release ${{ inputs.what }} (${{ inputs.version }}) of ${{ github.ref_name }}${{ inputs.offer && ', offered' || '' }}
 
 on:
   workflow_dispatch:
     inputs:
       what:
-        description: "game: deploy a version. status: show what runs, change nothing. monitoring: apply main's alerts and dashboards"
+        description: "game: deploy a version. status: show what runs, change nothing. monitoring: apply main's alerts and dashboards. website: rebuild and push murlanroyale.com"
         type: choice
-        options: [game, status, monitoring]
+        options: [game, status, monitoring, website]
         default: game
       version:
         description: "Commit SHA of the image to release (an older one rolls back); latest = newest of the branch this runs from"
@@ -23,6 +23,10 @@ on:
         description: "Skip running the live image beside this one (only when the live one is broken)"
         type: boolean
         default: false
+      offer:
+        description: "Leave empty. The nightly offer writes what is unreleased here, and the run then needs an approval"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -31,8 +35,9 @@ permissions:
 
 concurrency:
   # Only releases queue behind each other: GitHub keeps one waiting run per group, so a status
-  # check in the same group would cancel a queued rollback.
-  group: ${{ inputs.what == 'game' && 'release' || format('release-{0}', inputs.what) }}
+  # check in the same group would cancel a queued rollback. An offer waits days for its approval, so it
+  # has a group of its own, and `offer.mjs alone` keeps two releases apart.
+  group: ${{ inputs.offer && format('release-offer-{0}', github.run_id) || inputs.what == 'game' && 'release' || format('release-{0}', inputs.what) }}
   cancel-in-progress: false
 
 env:
@@ -42,9 +47,20 @@ env:
   PUBLIC_URL: ${{ vars.PUBLIC_URL }}
 
 jobs:
+  unreleased:
+    name: What is unreleased
+    if: inputs.offer != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          OFFER: ${{ inputs.offer }}
+        run: printf '%s\n' "$OFFER" >> "$GITHUB_STEP_SUMMARY"
+
   release:
-    name: Release
-    if: inputs.what != 'monitoring'
+    # `offer.mjs alone` looks for this name.
+    name: ${{ inputs.what == 'game' && 'Release' || 'Status' }}
+    if: inputs.what == 'game' || inputs.what == 'status'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: production
@@ -71,6 +87,17 @@ jobs:
           # The guards are main's whatever the branch: a release branch holds the ones of the day it was cut.
           ref: main
           fetch-depth: 0
+      - uses: ./.github/actions/install
+      - name: The owner approved this offer
+        if: inputs.offer != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release/offer.mjs approved
+      - name: No other release is running
+        if: inputs.what == 'game'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release/offer.mjs alone
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -82,8 +109,6 @@ jobs:
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:ci
 
-      - uses: ./.github/actions/install
-
       # Guards, the two versions side by side, the deploy, its checks, the smoke match, `:live`,
       # and the rollback: tools/release/release.mjs, which a person runs too.
       - name: Release
@@ -94,7 +119,8 @@ jobs:
           WHAT: ${{ inputs.what }}
           PRELAUNCH: ${{ inputs.prelaunch && '--prelaunch' || '' }}
           SKIP: ${{ inputs.skip_side_by_side && '--skip-side-by-side' || '' }}
-        run: node tools/release/release.mjs "$WHAT" --branch="$GITHUB_REF_NAME" --version="$VERSION" $PRELAUNCH $SKIP
+          FORWARD: ${{ inputs.offer && '--forward' || '' }}
+        run: node tools/release/release.mjs "$WHAT" --branch="$GITHUB_REF_NAME" --version="$VERSION" $PRELAUNCH $SKIP $FORWARD
 
   monitoring:
     name: Monitoring
@@ -116,3 +142,30 @@ jobs:
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
         run: node infra/monitoring/coolify-monitoring.mjs
+
+  website:
+    name: Website
+    if: inputs.what == 'website'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: ./.github/actions/install
+      - name: Rebuild the website and push its repository
+        env:
+          # The run's own token writes to this repository only.
+          GH_TOKEN: ${{ secrets.SITE_TOKEN }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          [ -n "$GH_TOKEN" ] || { echo "::error::SITE_TOKEN is not set (docs/operations/HOSTING.md § Settings, once)"; exit 1; }
+          gh auth setup-git
+          node tools/release/release.mjs website --branch="$GITHUB_REF_NAME" --version="$VERSION"

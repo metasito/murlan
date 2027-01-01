@@ -2,8 +2,10 @@
 // nothing draws out of the web bundle. That holds only while the app draws none and the files it answers with say the same.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
+import os from "node:os";
 import path from "node:path";
 import { scanSources, sourcesUnder } from "../helpers/sourceScan.ts";
 
@@ -147,6 +149,22 @@ test("the minifier never gives two things one name", () => {
   const names = Array.from({ length: 20_000 }, (_, n) => nthName(n) as string);
   assert.equal(new Set(names).size, names.length);
   assert.deepEqual(names.filter((name) => !/^[a-zA-Z$_][\w$]*$/.test(name)), []);
+});
+
+test("a module minified before is answered as it was, and one that differs in anything is minified anew", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "murlan-minify-"));
+  const ask = (code: string, compress = true) => `await minify({ code: ${JSON.stringify(code)}, filename: "a.js", reserved: [], config: { compress: ${compress}, mangle: {} } })`;
+  const sums = [ask("x(1 + 2);"), ask("x(1 + 2);"), ask("x(1 + 3);"), ask("x(1 + 2);", false)];
+  const script = `const minify = require("./scripts/metro/minify.js"); (async () => console.log(JSON.stringify([${sums.join()}].map((r) => r.code))))()`;
+  try {
+    // Its directory is the system's temporary one, which a process reads from its own environment.
+    const env = { ...process.env, TMPDIR: dir, TEMP: dir, TMP: dir };
+    for (const when of ["first", "again"])
+      assert.deepEqual(JSON.parse(execFileSync(process.execPath, ["-e", script], { cwd: repoRoot, env, encoding: "utf8" })), ["x(3);", "x(3);", "x(4);", "x(1+2);"], when);
+    assert.equal(readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).length, 3);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("a worklet's shortened hash is there, and tells it from every other in its module", () => {

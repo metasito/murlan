@@ -30,7 +30,9 @@
     "play": "node scripts/dev/e2e-server.mjs --play",
     "dev:api": "node scripts/dev/e2e-server.mjs --play --api-only",
     "ios:device": "node scripts/ios-device.mjs",
+    "ios:control": "node scripts/ios-control.mjs",
     "ios:store": "bash scripts/store/ios-store.sh",
+    "crash": "node scripts/store/crash.mjs",
     "lint": "expo lint . -- --max-warnings 0 --cache --cache-strategy content --concurrency auto",
     "lint:fix": "expo lint . --fix",
     "pretest": "node tools/suites/preflightMemory.mjs",
@@ -50,14 +52,14 @@
     "load:sockets": "node tests/soak/load-sockets.ts",
     "db:backup:encrypted": "node scripts/database/backup-encrypted.mjs",
     "db:restore:verify": "node scripts/database/restore-verify.mjs",
-    "bench:deflate": "node scripts/bench/bench-deflate.mjs",
     "store:shots": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/shots.ts",
     "store:posters": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/posters.ts",
     "store:screens": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/screens.ts",
     "store:play": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/play.ts",
     "release": "node tools/release/release.mjs",
     "store:site": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/site.ts",
-    "store:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/check.ts"
+    "store:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/check.ts",
+    "store:feedback": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store/feedback.ts"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
