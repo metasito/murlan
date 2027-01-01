@@ -256,7 +256,7 @@ Confirm HTTPS only and the HTTP-to-HTTPS redirect on the production machine befo
 This action is irreversible."). Deletion is immediate and permanent (`legal/PRIVACY.md` "Your data,
 your control"), behind a per-session rate limit and no password prompt. Exceptions to declare in
 the form's description or the policy: server logs held by the hosting provider; database
-backups until they expire (at most 14 days, the newest always kept); replays are anonymised rather
+backups until they expire (at most 14 days); replays are anonymised rather
 than deleted, and the account id is erased from other players' match history; a report another
 player made about the account keeps the username it was made against until its 90 days are up. Because accounts can be created in-app, Google also requires a **web URL for
 requesting deletion** outside the app: <https://murlanroyale.com/delete-account/>, from

@@ -64,6 +64,9 @@ import { turnLagAutoPassed } from "@/lib/diagnostics";
 /** How many tables a client remembers the order of, and how many it remembers leaving. */
 const TABLES_REMEMBERED = 8;
 
+/** How often a match not begun is asked for again: inside the ten asks to watch a minute the server takes. */
+const WATCH_AGAIN_MS = 10_000;
+
 function forgetOldest(tables: Map<string, unknown>): void {
   for (const roomId of tables.keys()) {
     if (tables.size <= TABLES_REMEMBERED) return;
@@ -185,6 +188,9 @@ interface OnlineGameContextValue {
   joinRoom: (code: string) => Promise<IntentOutcome | null>;
   /** Watch a table without taking a seat. */
   spectateRoom: (code: string) => void;
+  /** The room asked to watch has not begun its match: it is asked for again until it has. */
+  watchWaits: boolean;
+  stopWatchWait: () => void;
   /** True while watching. No seat, no actions, every hand hidden. */
   isSpectator: boolean;
   /** Whether a table's state has arrived: `gameState !== null`, without waking on every move. */
@@ -273,6 +279,8 @@ type RoomSlice = Pick<
   | "createRoom"
   | "joinRoom"
   | "spectateRoom"
+  | "watchWaits"
+  | "stopWatchWait"
   | "leaveRoom"
   | "toMenu"
   | "seatElsewhere"
@@ -416,6 +424,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
   const [watchedBefore, setWatchedBefore] = useState<string | null>(null);
   /** The ask out is that one's, which the player did not make: its refusal is not theirs to read. */
   const watchingAgainRef = useRef(false);
+  const [watchWait, setWatchWait] = useState<string | null>(null);
+  const stopWatchWait = useCallback(() => setWatchWait(null), []);
   const watchedBeforeAskedRef = useRef<string | null>(null);
 
   const roomRef = useRef<RoomState | null>(null);
@@ -497,6 +507,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     seatRequestRef.current = null;
     watchRef.current = null;
     watchAskRef.current = null;
+    setWatchWait(null);
     setPlayerLeft(null);
     setToMenu(false);
     setRejoinFailed(false);
@@ -625,6 +636,14 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
   );
 
   useEffect(() => {
+    if (watchWait === null) return;
+    const timer = setInterval(() => {
+      if (socket?.connected && !watchAskRef.current) void askToWatch(watchWait);
+    }, WATCH_AGAIN_MS);
+    return () => clearInterval(timer);
+  }, [watchWait, askToWatch, socket]);
+
+  useEffect(() => {
     if (watchedBefore === null || watchedBefore === watchedBeforeAskedRef.current) return;
     watchedBeforeAskedRef.current = watchedBefore;
     // A table asked for since is the one wanted.
@@ -691,6 +710,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
         setRejoinFailed(true);
         return;
       }
+      const waits = payload.code === "MATCH_NOT_STARTED" && watchAsk && !gameStateRef.current ? watchAsk.code : null;
+      setWatchWait(waits);
       const watching = isWatched(gameStateRef.current);
       // A watcher's table goes the same way: refused again, nothing more of it will arrive. A refusal
       // of anything else asked from it leaves it standing.
@@ -701,7 +722,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       // send `room:unspectate` for the next table the player actually sits at,
       // which releases nothing — the seat stays occupied and keeps being dealt.
       setIsSpectator(isWatched(gameStateRef.current));
-      if (reading !== "told" && reading !== "gone") refuse(payload);
+      if (waits === null && reading !== "told" && reading !== "gone") refuse(payload);
       if (payload.code === "SEATED_ELSEWHERE" && typeof payload.params?.roomId === "string") {
         setSeatElsewhere({ at: "elsewhere", roomId: payload.params.roomId });
       }
@@ -736,6 +757,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       // Still out until the server answers it: a state can come from before a drop.
       watchAskRef.current = watched ? asked : null;
       setIsSpectator(watched);
+      setWatchWait(null);
       rejoin.answered();
       if (supersedes(order, deadlineOrderRef.current)) {
         setTurnDeadline({ turnDeadlineMs: state.turnDeadlineMs, turnRemainingMs: state.turnRemainingMs });
@@ -1114,6 +1136,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
           // hand and by nothing else, so a standing error otherwise outlives the
           // table it was about and hides this attempt's own answer behind it.
           setError(null);
+          setWatchWait(null);
           rejoin.cancelLobby();
           askAgainFor(code);
           // What is watched stays watched until the answer; an earlier ask that never came to a table does not.
@@ -1308,6 +1331,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       createRoom,
       joinRoom,
       spectateRoom,
+      watchWaits: watchWait !== null,
+      stopWatchWait,
       leaveRoom,
       toMenu,
       seatElsewhere,
@@ -1318,7 +1343,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       setRoomVisibility,
       startGame,
     }),
-    [room, entrySource, isSpectator, hasGame, createRoom, joinRoom, spectateRoom, leaveRoom, toMenu, seatElsewhere, returnToSeat, leaveSeatElsewhere, dismissSeatElsewhere, quickmatch, setRoomVisibility, startGame]
+    [room, entrySource, isSpectator, hasGame, createRoom, joinRoom, spectateRoom, watchWait, stopWatchWait, leaveRoom, toMenu, seatElsewhere, returnToSeat, leaveSeatElsewhere, dismissSeatElsewhere, quickmatch, setRoomVisibility, startGame]
   );
 
   const tableValue = useMemo(

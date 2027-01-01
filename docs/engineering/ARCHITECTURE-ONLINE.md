@@ -166,7 +166,7 @@ pill names the format alone.
   code is kept beside the seat's handles (`lib/tableHandles.ts`), so a page loaded again watches it again,
   without a word if the match is gone. A match is watched from its deal to its end, between rounds
   included: a watcher arriving is shown the table as a returning player is (`showTable`,
-  `server/socket/socketTable.ts`), without the room or a hand, and has no vote in what is put to one. At most eight watch a table at once (`SPECTATORS_FULL`), and a block either way with a seated player answers `ROOM_NOT_FOUND`.
+  `server/socket/socketTable.ts`), without the room or a hand, and has no vote in what is put to one. At most eight watch a table at once (`SPECTATORS_FULL`), and a block either way with a seated player answers `ROOM_NOT_FOUND`. A room whose first match has not begun answers `MATCH_NOT_STARTED`, and the client asks again every ten seconds until it is let in.
   `GET /api/friends` answers the code of a friend's running match as `watchCode`, but for a friend who refuses it, a table the reader
   sits at and one where a block stands between the reader and anybody seated (`friendsMatches`, `server/store/roomStore.ts`).
   Each player's own `game:state` says how many watch (`watchers`).

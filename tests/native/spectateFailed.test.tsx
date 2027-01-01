@@ -6,7 +6,7 @@
 // `room:leave`. Left set by a refusal it releases nothing on the next table the
 // player actually sits at: the seat keeps being dealt hands and auto-passed
 // while their own screen shows the lobby.
-import { describe, it, expect, beforeEach } from '@jest/globals';
+import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, waitFor } from '@testing-library/react-native';
 
@@ -68,6 +68,49 @@ describe('a refused spectate', () => {
     expect(sentEvents()).toContain('room:leave');
     expect(sentEvents()).not.toContain('room:unspectate');
 
+    await unmount();
+  });
+
+  const notBegun = async () => {
+    await live.deliver('room:error', { code: 'MATCH_NOT_STARTED', message: 'not started' });
+    await act(async () => live.acks.at(-1)!.answer({ ok: false, code: 'MATCH_NOT_STARTED' }));
+  };
+
+  it('of a match not begun waits without an error, asks again and goes in when it has', async () => {
+    const { result, unmount } = await mountProvider();
+    jest.useFakeTimers();
+    await act(async () => result.current.spectateRoom('ABCDEF'));
+    await notBegun();
+    expect(result.current).toMatchObject({ watchWaits: true, isSpectator: false, error: null });
+
+    await act(async () => jest.advanceTimersByTime(10_000));
+    expect(live.sentAs('room:spectate')).toHaveLength(2);
+    await notBegun();
+    expect(result.current.watchWaits).toBe(true);
+
+    await act(async () => jest.advanceTimersByTime(10_000));
+    await live.deliver('game:state', spectatorState(), () => {});
+    await act(async () => live.acks.at(-1)!.answer({ ok: true }));
+    expect(result.current).toMatchObject({ watchWaits: false, isSpectator: true });
+    await act(async () => jest.advanceTimersByTime(60_000));
+    expect(live.sentAs('room:spectate')).toHaveLength(3);
+    jest.useRealTimers();
+    await unmount();
+  });
+
+  it.each([
+    ['another room', (game: ReturnType<typeof useOnlineGame>) => void game.joinRoom('GHJKLM')],
+    ['stopping', (game: ReturnType<typeof useOnlineGame>) => game.stopWatchWait()],
+  ])('of a match not begun is not asked for again after %s', async (_, leave) => {
+    const { result, unmount } = await mountProvider();
+    jest.useFakeTimers();
+    await act(async () => result.current.spectateRoom('ABCDEF'));
+    await notBegun();
+    await act(async () => leave(result.current));
+    await act(async () => jest.advanceTimersByTime(30_000));
+    expect(result.current.watchWaits).toBe(false);
+    expect(live.sentAs('room:spectate')).toHaveLength(1);
+    jest.useRealTimers();
     await unmount();
   });
 

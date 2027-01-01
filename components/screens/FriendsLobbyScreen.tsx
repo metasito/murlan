@@ -14,7 +14,7 @@ import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 
 export function FriendsLobbyScreen() {
   const { t } = useTranslation();
-  const { createRoom, joinRoom, spectateRoom, room, hasGame } = useOnlineRoom();
+  const { createRoom, joinRoom, spectateRoom, watchWaits, stopWatchWait, room, hasGame } = useOnlineRoom();
   const { connected, clearError } = useOnlineConnection();
   const link = useLinkWords();
   const error = useServerError("lobby");
@@ -51,6 +51,8 @@ export function FriendsLobbyScreen() {
     if (asking) clearInvite();
   }, [asking, clearInvite]);
 
+  useEffect(() => stopWatchWait, [stopWatchWait]);
+
   const create = useKeptStart(pressed.start, connected, () => {
     const { gameMode, maxPlayers } = QUICK_MODES[table];
     createRoom(gameMode, maxPlayers);
@@ -71,6 +73,7 @@ export function FriendsLobbyScreen() {
   function type(next: string) {
     setCode(next);
     setTried(false);
+    stopWatchWait();
     if (wrong && error) clearError(error.seq);
   }
 
@@ -79,6 +82,8 @@ export function FriendsLobbyScreen() {
 
   const notice = joiningInvite ? (
     <Note of="waiting" lines={1}>{t("onlineLobby.joiningInvite")}</Note>
+  ) : watchWaits ? (
+    <Note of="waiting" lines={2}>{t("onlineLobby.watchWaits")}</Note>
   ) : error && !wrong ? (
     <Note of="failed" onDismiss={() => clearError(error.seq)} lines={2}>{error.text}</Note>
   ) : link.words ? (
