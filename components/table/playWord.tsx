@@ -104,7 +104,7 @@ function Stamp({ word, at, landing, elapsed }: { word: Stamped; at: WordPlace; l
           </ClothWord>
         </Animated.View>
       )}
-      <Animated.Image key={`${word}${asked}`} onLoadStart={() => wordRow(word, "loadStart")} onError={({ nativeEvent: { error } }) => { wordRow(word, `error ${error}`); onError(); }} onLoad={() => { wordRow(word, "load"); onLoad?.(); }} testID={word === "bomb" ? "bomb-word" : word === "royal_straight" ? "royal-word" : `run-word-${word}`} source={art()} resizeMode="stretch" fadeDuration={0} style={[{ width: w, height: h }, style]} />
+      <Animated.Image key={`${word}${asked}`} onLoadStart={() => wordRow(word, "loadStart")} onError={(e) => { wordRow(word, `error ${e?.nativeEvent?.error}`); onError(); }} onLoad={() => { wordRow(word, "load"); onLoad?.(); }} testID={word === "bomb" ? "bomb-word" : word === "royal_straight" ? "royal-word" : `run-word-${word}`} source={art()} resizeMode="stretch" fadeDuration={0} style={[{ width: w, height: h }, style]} />
     </View>
   );
 }
