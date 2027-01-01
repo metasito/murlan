@@ -36,9 +36,6 @@ export interface DiagRows {
   /** One stretch of `realTable`; `wall` is the epoch ms a host-side sampler reads the same clock in. */
   moment: { name: string; round: number; phase: "start" | "end"; wall: number };
   screen: { density: number };
-  /** TEMPORARY #2528: one picture of a word on the cloth, or the landing that should show it. */
-  word: { word: string; what: string; locale?: string; wall: number };
-  round: { round: number; wall: number };
   /** What `ios/Meter.swift` tells: a second of screen refreshes, `at` ms after the first, each with how late its callback ran and the time it was given. */
   refreshes: { at: number[]; late: number[]; budget: number[] };
   drawableWaits: { at: number[]; ms: number[] };

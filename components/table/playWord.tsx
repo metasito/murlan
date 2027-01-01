@@ -1,13 +1,11 @@
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
-import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
-import { scheduleOnRN } from "react-native-worklets";
+import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { isBombTier, playWordPose } from "@/components/impact";
 import { PLAY_WORD, type WordPlace } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { COMBO_NAME_KEYS } from "@/lib/comboName";
-import { diag } from "@/lib/diagnostics";
 import type { CombinationType } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
 import { fetchPictures, usePicture } from "@/lib/pictures";
@@ -17,7 +15,7 @@ import { ClothWord } from "./clothWord";
 import { useCloth } from "./cloth";
 import { BOMB_ART, playPictures, ROYAL_ART, RUN_ART } from "./tableArt";
 import type { LandingSignal } from "./useFlightClock";
-import { useLandingClock, useLandingReaction } from "./useLandingReaction";
+import { useLandingClock } from "./useLandingReaction";
 import { evenly } from "@/lib/evenly";
 
 const WORD_FOR = Motion.landing.word.end;
@@ -43,9 +41,6 @@ function landedWord({ tier, grade }: LandingSignal): Stamped | null {
   return isBombTier(tier) ? "bomb" : tier === "royal_straight" ? tier : grade.run >= 2 ? grade.cards : null;
 }
 
-// TEMPORARY #2528: what became of each word's picture, for the film to be read beside.
-const wordRow = (word: Stamped | null, what: string, locale?: string) => diag({ k: "word", t: performance.now(), word: String(word), what, locale, wall: Date.now() });
-
 /** The milliseconds of the word a landing stamps. */
 export function usePlayWordClock(landing: SharedValue<LandingSignal>) {
   return useLandingClock(landing, WORD_FOR, (l) => {
@@ -63,10 +58,6 @@ export function PlayWord({ at, landing }: { at: WordPlace; landing: SharedValue<
   const { locale } = useTranslation();
   const elapsed = usePlayWordClock(landing);
   const cloth = useCloth();
-  useLandingReaction(landing, (l) => {
-    "worklet";
-    scheduleOnRN(wordRow, landedWord(l), `landed seq=${l.seq} tier=${l.tier} cards=${l.cards} catchUp=${l.catchUp}`);
-  });
   useEffect(() => fetchPictures(playPictures(locale, cloth)), [locale, cloth]);
   return WORDS.map((word) => <Stamp key={word} word={word} at={at} landing={landing} elapsed={elapsed} />);
 }
@@ -84,16 +75,6 @@ function Stamp({ word, at, landing, elapsed }: { word: Stamped; at: WordPlace; l
     return { opacity, transform: [{ rotate: `${turn}deg` }, ...evenly(scale)] };
   });
   const { asked, missing, onError, onLoad } = usePicture(art());
-  useAnimatedReaction(
-    () => landedWord(landing.value) === word && playWordPose(elapsed.value, reduceMotion).opacity > 0.5,
-    (on, was) => {
-      if (on !== (was ?? false)) scheduleOnRN(wordRow, word, on ? "opaque" : "clear");
-    }
-  );
-  useEffect(() => {
-    wordRow(word, "mount", locale);
-    return () => wordRow(word, "unmount");
-  }, [word, locale]);
   const name = typeof word === "number" ? `${t(COMBO_NAME_KEYS.straight)} ${word}` : t(COMBO_NAME_KEYS[word]);
   return (
     <View pointerEvents="none" style={[styles.at, { left: at.centreX - w / 2, top: at.y + at.h - h }]} {...a11yHidden()}>
@@ -104,7 +85,7 @@ function Stamp({ word, at, landing, elapsed }: { word: Stamped; at: WordPlace; l
           </ClothWord>
         </Animated.View>
       )}
-      <Animated.Image key={`${word}${asked}`} onLoadStart={() => wordRow(word, "loadStart")} onError={(e) => { wordRow(word, `error ${e?.nativeEvent?.error}`); onError(); }} onLoad={() => { wordRow(word, "load"); onLoad?.(); }} testID={word === "bomb" ? "bomb-word" : word === "royal_straight" ? "royal-word" : `run-word-${word}`} source={art()} resizeMode="stretch" fadeDuration={0} style={[{ width: w, height: h }, style]} />
+      <Animated.Image key={`${word}${asked}`} onError={onError} onLoad={onLoad} testID={word === "bomb" ? "bomb-word" : word === "royal_straight" ? "royal-word" : `run-word-${word}`} source={art()} resizeMode="stretch" fadeDuration={0} style={[{ width: w, height: h }, style]} />
     </View>
   );
 }
