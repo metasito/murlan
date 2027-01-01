@@ -10,14 +10,14 @@ here=$(cd "$(dirname "$0")" && pwd)
 
 # Without either, security fixes would not install themselves.
 [ -x /etc/kernel/postinst.d/unattended-upgrades ] || die "unattended-upgrades is not installed: run setup-vm.sh"
-apt-config dump | grep -q '^APT::Periodic::Unattended-Upgrade "1"' || die "automatic security updates are off: run setup-vm.sh"
+apt-config dump | grep '^APT::Periodic::Unattended-Upgrade "1"' >/dev/null || die "automatic security updates are off: run setup-vm.sh"
 
 # After 50unattended-upgrades, whose values it overrides.
 cat > /etc/apt/apt.conf.d/52murlan-reboot <<'CONF'
 Unattended-Upgrade::Automatic-Reboot "false";
 Unattended-Upgrade::Package-Blacklist { "docker"; "containerd"; };
 CONF
-apt-config dump | grep -q '^Unattended-Upgrade::Automatic-Reboot "false"' || die "another file in /etc/apt/apt.conf.d turns the automatic reboot on"
+apt-config dump | grep '^Unattended-Upgrade::Automatic-Reboot "false"' >/dev/null || die "another file in /etc/apt/apt.conf.d turns the automatic reboot on"
 
 install -d -m 755 /var/lib/murlan/metrics
 install -m 755 "$here/backup/restore-test.sh" /usr/local/sbin/murlan-restore-test
