@@ -1,11 +1,11 @@
-import { test } from "@playwright/test";
-import { test as app } from "./fixtures";
+import { test } from "./fixtures";
 import { offlineSave, seedSave } from "./helpers/offlineSeed";
 import { driveSeats } from "./helpers/bot";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { createRoom, goToOnlineLobby, joinRoom, startRoom } from "./helpers/online";
+const app = test;
 const base = () => `http://localhost:${process.env.E2E_PORT}`;
-const read = (p: any) => p.evaluate(() => { const w = (id: string) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().width; return `${innerWidth} plate ${w("score-pill-plate")} total ${w("score-pill-total")} ${document.querySelector('[data-testid="score-pill-total"]')?.textContent}`; });
+const read = (p: any) => p.evaluate(() => { const w = (id: string) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().width; return `${innerWidth} plate ${w("score-pill-plate")} total ${w("score-pill-total")} ${document.querySelector('[data-testid="score-pill-total"]')?.textContent} card ${document.querySelector('[data-testid="hand-zone"] [data-testid="card-box"]')?.getBoundingClientRect().width} hidden ${document.visibilityState}`; });
 test("pill", async ({ page }) => {
   test.setTimeout(180_000);
   await page.addInitScript(() => {
@@ -15,7 +15,7 @@ test("pill", async ({ page }) => {
   await seedSave(page, offlineSave({ seats: 4, target: 21, scores: { player_0: 15, player_1: 11, player_2: 16, player_3: 10 } } as any), { holdTurn: true });
   for (const [w, h] of [[667, 375], [844, 390], [1112, 834]]) {
     await page.setViewportSize({ width: w, height: h });
-    await page.goto(base() + "/"); await page.getByRole("button", { name: /riprendi/i }).first().click({ timeout: 60_000 });
+    await openApp(page, base()); await page.getByRole("button", { name: /riprendi/i }).first().click({ timeout: 60_000 });
     for (const ms of [3000, 5000]) { await page.waitForTimeout(ms); console.log("FRESH", ms, await read(page)); }
     for (const [w2, h2] of [[1366, 1024], [667, 375], [1112, 834]]) {
       await page.setViewportSize({ width: w2, height: h2 });
