@@ -142,7 +142,11 @@ export type EnvelopeUpgrade = (row: Record<string, unknown>) => Record<string, u
  */
 export const ENVELOPE_UPGRADES: readonly EnvelopeUpgrade[] = [
   // 2: a pending entry may hold `standings`. One without is a round of version 1, rated by its own results.
-  (row) => ({ ...row, schemaVersion: 2 }),
+  // A match of version 1 past its first round has been moving the ranking round by round, so its end must not.
+  (row) => {
+    const match = row.match as Record<string, unknown> | undefined;
+    return { ...row, match: match?.roundsPlayed ? { ...match, ladder: null } : match, schemaVersion: 2 };
+  },
 ];
 
 /** A row below this is discarded. */

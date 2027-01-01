@@ -2,6 +2,7 @@
 import { afterEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { vacateSeat } from "../../server/game/gameTurn.ts";
+import { expireVoteDeadline, rematchVoteAction } from "../../server/game/tableVotes.ts";
 import { endMatchByAgreement, handleRoundOver } from "../../server/game/roundOver.ts";
 import { activeGames, type OnlineGameState } from "../../server/game/gameRoom.ts";
 import { clearAllTimersForUser, clearRoomTimers } from "../../server/game/gameTimers.ts";
@@ -106,11 +107,31 @@ describe("what a match hands the ladder", () => {
 
   for (const over of [true, false]) {
     test(`those gone first behind the last to go, ${over ? "between two rounds" : "during one"}`, async () => {
-      const { rt, entries } = table({ over, left: [[1, "besi"], [2, "carl"]] });
+      const { rt, game, entries } = table({ over, left: [[1, "besi"], [2, "carl"]] });
       await vacateSeat(rt, ROOM, "ana");
+      assert.deepEqual([game.matchOver, entries[0]!.outcome.matchOver], [true, true], "a row that outlives the table is not resumed as a match in play");
       assert.deepEqual(placed(entries[0]), [["ana", 1], ["besi", 2], ["carl", 2]]);
     });
   }
+
+  test("nothing between those who go together at the vote's deadline, behind whom is the one gone before", async () => {
+    const { rt, entries } = table({ left: [[2, "carl"]] });
+    await expireVoteDeadline(rt, ROOM);
+    assert.equal(entries.length, 1);
+    assert.deepEqual(placed(entries[0]), [["ana", 1], ["besi", 2], ["carl", 3]]);
+    assert.deepEqual(entries[0]!.ladder, { friends: [["ana", "besi"]] });
+  });
+
+  test("its end alone, though the others ask for the next round while it commits", async () => {
+    const { rt, game } = table();
+    const leaving = vacateSeat(rt, ROOM, "ana", { left: true });
+    for (const userId of ["besi", "carl"]) {
+      const voted = await rematchVoteAction(rt, game, { id: userId, kind: "rematchVote", roomId: ROOM, userId, wants: true });
+      assert.equal(voted.ok, false);
+    }
+    await leaving;
+    assert.equal(game.matchOver, true);
+  });
 
   test("nothing once it has been decided, whoever leaves the results", async () => {
     const { rt, entries } = table({ matchOver: true, left: [[1, "besi"], [2, "carl"]] });

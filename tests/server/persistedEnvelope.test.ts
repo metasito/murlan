@@ -292,6 +292,15 @@ describe("rows the restore path refuses", () => {
     });
   });
 
+  test("a match of version 1 past its first round, already rated round by round, is not rated again at its end", () => {
+    const row = pack();
+    const ladder = (roundsPlayed: number) => {
+      const restored = unpackPersistedState({ ...row, schemaVersion: 1, match: { ...row.match, roundsPlayed, ladder: { friends: [] } } });
+      return restored.ok ? restored.match.ladder : "refused";
+    };
+    assert.deepEqual([ladder(0), ladder(2)], [{ friends: [] }, null]);
+  });
+
   test("a row below the oldest version read", () => {
     assert.match(refusal({ ...pack(), schemaVersion: OLDEST_GAME_SCHEMA_VERSION - 1 }), new RegExp(`schema version ${OLDEST_GAME_SCHEMA_VERSION - 1}`));
   });

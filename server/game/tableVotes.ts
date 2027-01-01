@@ -4,7 +4,7 @@ import { payload } from "../shared/payload.ts";
 import { OK, refuse, type Outcome } from "../shared/refusal.ts";
 import { logger } from "../shared/logger.ts";
 import { activeGames, seatedVoters, type OnlineGameState } from "./gameRoom.ts";
-import { armVoteDeadline, endMatchByAgreement } from "./roundOver.ts";
+import { armVoteDeadline, endMatchByAgreement, rateEmptiedMatch } from "./roundOver.ts";
 import { closeTable } from "./gamePersistence.ts";
 import { handSeatToBot } from "./gameTurn.ts";
 import { knownAway } from "./presenceAnswer.ts";
@@ -214,6 +214,8 @@ export async function expireVoteDeadline(rt: TableRuntime, roomId: string): Prom
     const away = new Set(
       (await Promise.all(silent.map(async (userId) => (knownAway(await rt.presence.isAtTable(userId, roomId)) ? [userId] : [])))).flat()
     );
+    const live = activeGames.get(roomId) === game && game.gameState.roundOver && !isDealing(game);
+    if (live && Object.values(game.playerMap).every((userId) => away.has(userId))) rateEmptiedMatch(rt, game);
     const carried: string[] = [];
     // Votes keep landing through every await, so each seat is judged again just before it goes.
     for (const userId of silent) {

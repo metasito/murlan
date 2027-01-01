@@ -103,6 +103,8 @@ export function handleRoundOver(rt: TableRuntime, roomId: string, game: OnlineGa
   });
   const { roundByKey, matchWinners, isDraw, detailed, winnerEngineIds } = result;
   applyRoundFold(game, result);
+  // The caller disposes the table once its results land: until then it must not be dealt again, nor resumed.
+  if (walkout || last !== undefined) closeMatch(game, { endedByVote: true });
   // Before the awaits below, so no rejoin can read the vote without its deadline.
   if (!game.matchOver) armVoteDeadline(rt, roomId);
 
@@ -140,16 +142,15 @@ export function handleRoundOver(rt: TableRuntime, roomId: string, game: OnlineGa
   );
 
   const end = { cutShort: walkout !== undefined || last !== undefined, last };
-  const ended = game.matchOver || last !== undefined;
   if (!result.recordable) {
     logger.info({ roomId }, "Bot-majority table — stats, history and achievements not recorded");
-    const rated = ended ? oweRating(rt, game, outcome, end) : null;
+    const rated = game.matchOver ? oweRating(rt, game, outcome, end) : null;
     if (rated) return rated;
     announce(rt, game, outcome, null);
     return closeRound(rt, roomId, game, "Failed to set rooms.status = finished after the round ended");
   }
 
-  const { terms, standings } = ended ? ratedAtEnd(game, end) : { terms: null, standings: [] };
+  const { terms, standings } = game.matchOver ? ratedAtEnd(game, end) : { terms: null, standings: [] };
   return owe(rt, game, {
     ladder: terms,
     standings,
@@ -320,10 +321,13 @@ export async function voidAbandonedMatch(rt: TableRuntime, roomId: string, game:
   await closeMatchWithoutScoring(rt, roomId, game, true);
 }
 
-/** The last player gone between two rounds of an undecided match: whoever left before them owes the ladder last place. */
-export function rateEmptiedMatch(rt: TableRuntime, game: OnlineGameState, last: string): void {
+/**
+ * Nobody left between two rounds of an undecided match: whoever went before the `last` owes the ladder last
+ * place. Without one, those still seated went together and exchange nothing.
+ */
+export function rateEmptiedMatch(rt: TableRuntime, game: OnlineGameState, last?: string): void {
   if (game.matchOver) return;
-  closeMatch(game, { endedByVote: false });
+  closeMatch(game, { endedByVote: true });
   void track(oweRating(rt, game, closedMatchPayload(game, false), { cutShort: true, last }) ?? Promise.resolve());
 }
 
@@ -348,7 +352,8 @@ export async function endMatchBetweenRounds(rt: TableRuntime, roomId: string, ga
   };
   // A finished round whose results are still landing must not announce itself over this close.
   game.roundOverDue = undefined;
-  closeMatch(game, { endedByVote: false });
+  // As by vote: no deal may start at a table that is about to be disposed.
+  closeMatch(game, { endedByVote: true });
   if (last.recorded) void track(rt.writers.creditMatchWin(roomId, winners.flatMap((seat) => game.playerMap[seat] ?? [])));
   const over = {
     ...last,

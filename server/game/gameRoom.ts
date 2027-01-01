@@ -39,7 +39,7 @@ export interface OnlineGameState {
   /** Settled once a match, at its deal: a friendship made or ended later, or a bot taking a seat over, changes nothing. */
   readonly ladder: LadderTerms;
   /**
-   * The match was ended by the unanimous vote, not played out. There is no
+   * The match was ended by the unanimous vote, or by whoever left it, not played out. There is no
    * rematch from one (docs/product/GAME-RULES.md § Decisions) — the table goes back to the lobby,
    * and its finishingOrder are partial anyway.
    */
