@@ -2,6 +2,7 @@ import { Platform } from "react-native";
 import Constants from "expo-constants";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { api, type Sent } from "@/lib/query-client";
+import { bundleId } from "@/lib/device/bundleId";
 import { PENDING_CRASH_REPORTS_KEY } from "@/lib/storageKeys";
 
 const MESSAGE_MAX = 500;
@@ -12,7 +13,7 @@ const DEDUP_MS = 10_000;
 
 export const PENDING_CRASH_REPORTS_MAX = 5;
 
-const APP_VERSION = Constants.expoConfig?.version ?? undefined;
+const APP_VERSION = [Constants.expoConfig?.version, bundleId && `(${bundleId})`].filter(Boolean).join(" ") || undefined;
 
 let currentScreen: string | undefined;
 

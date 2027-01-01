@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals
 
 jest.mock('react-native', () => ({ Platform: { OS: 'web' } }));
 jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { version: '9.9.9' } } }));
+jest.mock('expo-updates', () => ({ __esModule: true, updateId: '3f2a91bc-0000-4000-8000-000000000000' }));
 // The server a device build names; this file never loads socket.io, which names it for the rest.
 process.env.EXPO_PUBLIC_DOMAIN ??= 'murlan.test';
 
@@ -81,7 +82,7 @@ afterEach(() => {
 });
 
 describe('an unhandled rejection reaches the endpoint', () => {
-  it('reports it, with the screen and the app version', () => {
+  it('reports it, with the screen, the app version and which bundle ran', () => {
     setCurrentScreen('/game');
     emit('unhandledrejection', { reason: new Error('socket ack never came') });
 
@@ -92,7 +93,7 @@ describe('an unhandled rejection reaches the endpoint', () => {
     expect(sent()[0]).toMatchObject({
       message: 'socket ack never came',
       screen: '/game',
-      appVersion: '9.9.9',
+      appVersion: '9.9.9 (3f2a91bc)',
       platform: 'web',
     });
     expect(typeof sent()[0].stack).toBe('string');
@@ -166,7 +167,7 @@ describe('reportSocketClose', () => {
     expect(sent()[0]).toMatchObject({
       message: 'socket disconnect: transport error',
       screen: '/game',
-      appVersion: '9.9.9',
+      appVersion: '9.9.9 (3f2a91bc)',
       platform: 'web',
     });
   });

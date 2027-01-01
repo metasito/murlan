@@ -192,3 +192,31 @@ tests:
       - eval_time: 1m
         alertname: MurlanBackupAgeUnknown
         exp_alerts: []
+
+  # The restore test: never installed, last failed or stopped (an old stamp), and passing.
+  - interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 61m
+        alertname: MurlanRestoreTestFailing
+        exp_alerts:
+          - exp_labels: { severity: ticket, slo: rto }
+            exp_annotations: { summary: "No backup has been shown to restore for 8 days: the weekly test failed, stopped or is not installed. On the server run murlan-restore-test and read the error, or infra/install-maintenance.sh.", runbook: "docs/operations/OPERATIONS.md#maintenance-that-runs-itself" }
+  - interval: 1m
+    input_series:
+      - series: 'murlan_restore_test_passed_timestamp_seconds'
+        values: '-700000x70'
+    alert_rule_test:
+      - eval_time: 61m
+        alertname: MurlanRestoreTestFailing
+        exp_alerts:
+          - exp_labels: { severity: ticket, slo: rto }
+            exp_annotations: { summary: "No backup has been shown to restore for 8 days: the weekly test failed, stopped or is not installed. On the server run murlan-restore-test and read the error, or infra/install-maintenance.sh.", runbook: "docs/operations/OPERATIONS.md#maintenance-that-runs-itself" }
+  - interval: 1m
+    input_series:
+      - series: 'murlan_restore_test_passed_timestamp_seconds'
+        values: '0x70'
+    alert_rule_test:
+      - eval_time: 61m
+        alertname: MurlanRestoreTestFailing
+        exp_alerts: []

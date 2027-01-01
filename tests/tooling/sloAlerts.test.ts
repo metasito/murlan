@@ -8,8 +8,8 @@ import { readFileSync } from "node:fs";
 const alerts = readFileSync(new URL("../../deploy/alerts.yml", import.meta.url), "utf8");
 const metrics = readFileSync(new URL("../../server/shared/metrics.ts", import.meta.url), "utf8");
 
-/** Metrics the scraper/host supplies, not the server: `up`, and the backup job's stamp. */
-const EXTERNAL = new Set(["up", "murlan_backup_last_success_timestamp_seconds"]);
+/** Metrics the scraper/host supplies, not the server: `up`, and the backup job's and the restore test's stamps. */
+const EXTERNAL = new Set(["up", "murlan_backup_last_success_timestamp_seconds", "murlan_restore_test_passed_timestamp_seconds"]);
 const PROMQL = new Set([
   "rate", "increase", "sum", "max", "min", "avg", "by", "le", "absent",
   "histogram_quantile", "clamp_min", "time", "and", "or", "job",
@@ -111,7 +111,7 @@ test("the fireable-risk rules keep the shapes promtool proves", () => {
   for (const name of [
     "MurlanScrapeTargetMissing", "MurlanMetricMissing", "MurlanStreamLag",
     "MurlanStreamReaderStuck", "MurlanStoreEvicting", "MurlanStoreMisconfigured",
-    "MurlanBackupAgeUnknown", "MurlanBackupStale", "MurlanInstanceDown",
+    "MurlanBackupAgeUnknown", "MurlanBackupStale", "MurlanRestoreTestFailing", "MurlanInstanceDown",
   ]) {
     assert.match(promTests, new RegExp(`alertname: ${name}`), `${name} has no promtool test`);
   }

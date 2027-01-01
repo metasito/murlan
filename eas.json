@@ -19,8 +19,26 @@
         "EAS_USE_CACHE": "1"
       }
     },
-    "preview": {
+    "release": {
       "extends": "base",
+      "ios": {
+        "env": {
+          "SOURCEMAP_FILE": "ios/main.jsbundle.map"
+        },
+        "buildArtifactPaths": [
+          "ios/main.jsbundle.map",
+          "ios/build/**/EXUpdates.bundle/app.manifest"
+        ]
+      },
+      "android": {
+        "buildArtifactPaths": [
+          "android/app/build/generated/sourcemaps/react/**/index.android.bundle.map",
+          "android/app/build/generated/**/app.manifest"
+        ]
+      }
+    },
+    "preview": {
+      "extends": "release",
       "distribution": "internal",
       "environment": "preview",
       "channel": "preview",
@@ -30,7 +48,7 @@
       }
     },
     "production": {
-      "extends": "base",
+      "extends": "release",
       "environment": "production",
       "channel": "production",
       "autoIncrement": true,

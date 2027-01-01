@@ -306,3 +306,12 @@ groups:
         annotations:
           summary: "No database backup for over 2 hours. Run murlan-db backup on the server and read the error."
           runbook: "docs/operations/BACKEND-HARNESS.md#backups"
+      # The weekly test (infra/backup/restore-test.sh) stamps when it passed, and 0 when it failed, so one rule
+      # covers failed, stopped and never installed. for: outlasts its retries.
+      - alert: MurlanRestoreTestFailing
+        expr: absent(murlan_restore_test_passed_timestamp_seconds) or time() - max(murlan_restore_test_passed_timestamp_seconds) > 8 * 86400
+        for: 1h
+        labels: { severity: ticket, slo: rto }
+        annotations:
+          summary: "No backup has been shown to restore for 8 days: the weekly test failed, stopped or is not installed. On the server run murlan-restore-test and read the error, or infra/install-maintenance.sh."
+          runbook: "docs/operations/OPERATIONS.md#maintenance-that-runs-itself"

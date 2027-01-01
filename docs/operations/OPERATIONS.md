@@ -85,11 +85,12 @@ Keep every password and key in a password manager.
 
     - While that limit holds (15 minutes), logging in from another network (a phone on mobile data)
       must still work. If it is refused too, everyone shares one bucket: recheck the proxy line `coolify-resources.sh` adds.
-    Then set up "Monitoring" below: it needs the app running.
+    Then set up "Monitoring" below: it needs the app running. And run `bash murlan/infra/install-maintenance.sh`
+    ("Maintenance that runs itself" below) once Coolify has made its first hourly dump.
 12. [ ] **Backups.** On the VM: `bash murlan/infra/install-backups.sh`, fill in
         `/etc/murlan/backup.env` as it says, run it again. Put `BACKUP_ENCRYPTION_KEY` in your
         password manager. Then `touch /etc/murlan/tombstones.jsonl && murlan-db restore`, which must
-        end "Restored and verified".
+        end "Restored and verified". From then on the weekly restore test covers these dumps too.
 13. [ ] **Coolify's own backup.** Coolify > Settings > Backup: add the bucket as S3 storage and turn
         it on. Save `APP_KEY` from `/data/coolify/source/.env` in your password manager: the backup
         is useless without it ([Coolify's guide](https://coolify.io/docs/core/backup-and-recovery/instance-backup)).
@@ -195,10 +196,30 @@ in the script.
 
 **Daily:** nothing, unless something alerts you (uptime, dead man's switch, Coolify).
 
+### Maintenance that runs itself
+
+Installed once, and again after a change to either script. From your computer, in an up-to-date checkout, then on the server:
+
+    scp -r infra root@<tailscale-ip>:murlan/
+    ssh root@<tailscale-ip> bash murlan/infra/install-maintenance.sh
+
+It ends with a first restore test, which must print `ok:`. Then release `monitoring` (above), which brings the alert.
+
+| When (the server's clock, UTC) | What | If it goes wrong |
+| --- | --- | --- |
+| 03:30, only after a security update that needs a reboot (on Debian, the kernel) | Reboots. Every connection drops for about a minute. `shutdown -c` cancels a pending one | The uptime monitor |
+| Sunday 01:20 | `murlan-restore-test`: restores the newest dump into a throwaway Postgres, counts the accounts, deletes it. It never connects to the live database | `MurlanRestoreTestFailing` mails you when it failed, stopped or was never installed. Read `journalctl -u murlan-restore-test` |
+
+The restore test reads Coolify's hourly dump **on this server**, and the off-server one too once step 12 is
+done. Until then it prints `NOT TESTED`: a pass does not mean the data survives losing the machine, which
+`MurlanBackupAgeUnknown` keeps saying. Docker, Tailscale and Coolify are never upgraded by either.
+
+### By hand
+
 **Monthly, at a quiet hour** (a reboot drops every connection for about a minute):
 
 - [ ] `apt update && apt full-upgrade`, then `reboot`. Security fixes install themselves; this picks
-      up Docker, Tailscale and the kernel.
+      up Docker and Tailscale.
 - [ ] Update Coolify from its dashboard, and its proxy if it says it is outdated.
 - [ ] Glance at disk usage, and that the newest dump in the bucket is under an hour old.
 
@@ -241,6 +262,24 @@ a build, delete its tag.
 
 Players get it on the second launch: the first downloads it. To undo, run `npx eas-cli@latest login` once, then
 `npx eas-cli@latest update:rollback`. The web app is not affected; it ships with the server.
+
+## App crashes
+
+Grafana, "Errors and reports", lists them. An iPhone or Android stack holds addresses, not lines; its version
+names the bundle that ran, as `1.0.0 (3f2a91bc)`. On the computer that kept that bundle's source map:
+
+    npm run crash -- read 3f2a91bc      # paste the stack, Enter, Ctrl-D
+
+Maps are kept in `~/.murlan-sourcemaps` there, and nowhere public: back that folder up, as a lost map cannot be made again.
+
+| Built by | Its map is kept by |
+| --- | --- |
+| `npm run ios:store` | Itself |
+| EAS (**EAS Build** workflow, Android) | You, once the build is done: `npm run crash -- keep <build id>`, signed in to `eas-cli`. EAS deletes old builds' files |
+| `eas update` run by hand | You, straight after: `npm run crash -- keep dist` |
+| The **App update** workflow | Nobody yet: its crashes cannot be read |
+
+Builds from before this was added name no bundle, and cannot be read. Web crashes need none of this: `/admin` shows their line.
 
 ## Incidents
 

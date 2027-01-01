@@ -14,7 +14,7 @@ the table in the root `README.md`.
 | `build/` | The web export, the server image, size budgets |
 | `metro/` | What `metro.config.js` loads |
 | `fonts/`, `art/`, `sounds/` | Making the shipped fonts, pictures and audio |
-| `store/` | Store pictures, the public site and their check, the iPhone store build, testers' feedback |
+| `store/` | Store pictures, the public site and their check, the iPhone store build, testers' feedback, a phone crash read back as files and lines |
 | `bench/` | Measuring speed, on a server or a phone |
 | `lib/` | Shared helpers |
 

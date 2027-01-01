@@ -43,12 +43,16 @@ plist="ios/$scheme/Supporting/Expo.plist"
   -c "Add :EXUpdatesRequestHeaders:expo-channel-name string $channel" "$plist"
 
 out=$(mktemp -d)
+# React Native's bundling step writes the source map here, and only when asked.
+export SOURCEMAP_FILE="$out/main.jsbundle.map"
 xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$out/app.xcarchive" \
   -allowProvisioningUpdates DEVELOPMENT_TEAM="$team" CODE_SIGN_STYLE=Automatic archive
 
 app=$(echo "$out"/app.xcarchive/Products/Applications/*.app)
 [ -s "$app/EXUpdates.bundle/fingerprint" ] || die "the build holds no fingerprint, so it could never get an app update."
+unmapped=
+node scripts/store/crash.mjs keep "$out" || unmapped=1
 
 # manageAppVersionAndBuildNumber: App Store Connect picks the next build number.
 cat > "$out/export.plist" <<PLIST
@@ -67,3 +71,4 @@ xcodebuild -exportArchive -archivePath "$out/app.xcarchive" -exportPath "$out/ex
 echo "Uploaded. It appears under TestFlight in App Store Connect in a few minutes. Archive: $out/app.xcarchive"
 node tools/release/appUpdate.mjs record "$app" "$sha" ||
   die "uploaded, but its fingerprint is not recorded, so app updates will refuse this build. Once 'git push' works here: node tools/release/appUpdate.mjs record '$app' $sha"
+[ -z "$unmapped" ] || echo "ios:store: WARNING: no source map was kept: this build's crashes cannot be read (docs/operations/OPERATIONS.md § App crashes)." >&2
