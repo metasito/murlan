@@ -63,7 +63,7 @@ test("a drag and the arrow keys each bring their card to the front and play noth
 
 test("a drag can select no words, and a field's own words can still be selected", async ({ page, baseURL }) => {
   await openApp(page, baseURL!);
-  const selects = (selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).userSelect);
+  const selects = (selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).getPropertyValue("-webkit-user-select"));
   expect(await selects('[data-testid="home-play"]')).toBe("none");
   await page.goto(`${baseURL}/auth`);
   expect(await selects("input")).toBe("text");
