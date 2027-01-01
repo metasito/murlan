@@ -1,8 +1,8 @@
-<!-- translates legal/PRIVACY.md at cba7968bb78c -->
+<!-- translates legal/PRIVACY.md at 4eeb6c70c4b1 -->
 
 # Murlan — Politika e privatësisë
 
-*Përditësuar më: 2026-12-31*
+*Përditësuar më: 2027-01-01*
 
 Murlani është një lojë letrash. Kjo politikë përshkruan çfarë mbledhin aplikacioni dhe serveri i tij, pse, për sa kohë ruhet dhe si mund të fshihet. Ajo përputhet me kodin që e mban në punë shërbimin në datën e mësipërme. Publikohet te `/privacy`, në adresën e vetë shërbimit me të cilin lidhet aplikacioni, dhe pranë saj kushtet e përdorimit te `/terms`; të dyja hapen nga Cilësimet e aplikacionit dhe nga formulari i regjistrimit.
 
@@ -61,7 +61,7 @@ Nuk shfaqim reklama dhe nuk ofrojmë lojë me para të vërteta, prandaj asgjë 
 
 ## Të dhënat e tua, kontrolli yt
 
-Mund ta fshish llogarinë në çdo kohë te Cilësimet, në aplikacion ose në lojën web, ose të na e kërkosh me email: [si ta fshish llogarinë](https://murlanroyale.com/sq/delete-account/) i tregon hapat. Fshirja është e përhershme dhe e menjëhershme, pa periudhë rikthimi: llogaria, shokët, ftesat, vendi në çdo dhomë, çdo dhomë ku je hosti bashkë me dorën që luhet aty, historiku i ndeshjeve, statistikat, vlerësimet, arritjet, bllokimet që ke bërë dhe ato kundër teje, raportimet e lojtarëve që ke bërë, raportet e gabimeve dhe të problemeve, token-ët push dhe abonimet e shfletuesve, kodet e emailit në pritje dhe sesionet fshihen të gjitha me një hap. Nëse ke hyrë me Apple, i kërkojmë edhe Apple-it ta heqë lidhjen. Numri i llogarisë tënde hiqet edhe nga historiku i lojtarëve të tjerë, ku vendi yt mbetet pa emër, dhe nga çdo raportim që një lojtar tjetër bëri për ty, i cili mban emrin e përdoruesit kundër të cilit u bë derisa të mbushen 90 ditët. Përjashtim bëjnë regjistrat e serverit, në masën e kufizuar të përshkruar më sipër, dhe kopjet e bazës së të dhënave: një llogari e fshirë mbetet në kopjet e bëra para fshirjes derisa secila të fshihet, 14 ditë pasi u bë; kopja më e re ruhet gjithmonë, sado e vjetër të jetë. Që rikthimi i një kopjeje të mos e sjellë llogarinë tënde përsëri, e ruajmë për 30 ditë numrin e saj dhe kohën e fshirjes.
+Mund ta fshish llogarinë në çdo kohë te Cilësimet, në aplikacion ose në lojën web, ose të na e kërkosh me email: [si ta fshish llogarinë](https://murlanroyale.com/sq/delete-account/) i tregon hapat. Fshirja është e përhershme dhe e menjëhershme, pa periudhë rikthimi: llogaria, shokët, ftesat, vendi në çdo dhomë, çdo dhomë ku je hosti bashkë me dorën që luhet aty, historiku i ndeshjeve, statistikat, vlerësimet, arritjet, bllokimet që ke bërë dhe ato kundër teje, raportimet e lojtarëve që ke bërë, raportet e gabimeve dhe të problemeve, token-ët push dhe abonimet e shfletuesve, kodet e emailit në pritje dhe sesionet fshihen të gjitha me një hap. Nëse ke hyrë me Apple, i kërkojmë edhe Apple-it ta heqë lidhjen. Numri i llogarisë tënde hiqet edhe nga historiku i lojtarëve të tjerë, ku vendi yt mbetet pa emër, dhe nga çdo raportim që një lojtar tjetër bëri për ty, i cili mban emrin e përdoruesit kundër të cilit u bë derisa të mbushen 90 ditët. Përjashtim bëjnë regjistrat e serverit, në masën e kufizuar të përshkruar më sipër, dhe kopjet e bazës së të dhënave: një llogari e fshirë mbetet në kopjet e bëra para fshirjes derisa secila të fshihet, 14 ditë pasi u bë. Që rikthimi i një kopjeje të mos e sjellë llogarinë tënde përsëri, e ruajmë për 30 ditë numrin e saj dhe kohën e fshirjes.
 
 Një gjë bëhet anonime në vend që të fshihet. Një përsëritje u përket të gjithëve që luajtën atë dorë, prandaj fshirja e sates do t'ua hiqte edhe të tjerëve. Në vend të kësaj, nga përsëritja fshihen id-ja e llogarisë dhe emri yt (të tjerët shohin një vend pa emër), dhe hedhjet mbeten derisa përsëritja të skadojë, 14 ditë pas dorës. Një përsëritje pa asnjë lojtar të mbetur fshihet krejtësisht.
 
@@ -109,7 +109,7 @@ Nëse kjo politikë ndryshon, teksti i ri publikohet në këtë faqe dhe bashkë
 | Raportimet e lojtarëve | 90 ditë, ose derisa të fshihet llogaria që e bëri raportimin; një raportim për një llogari të fshirë ndërkohë i ruan 90 ditët e veta |
 | Numërimet e kufizuesit të kërkesave | Secili mbahet dy herë, sipas adresës IP, adresës së emailit, emrit të përdoruesit, llogarisë ose një çifti prej tyre: në hapësirën që ndajnë serverët tanë, derisa të mbarojë dritarja, e shumta 24 orë, nën një hash me çelës të asaj vlere dhe kurrë vetë vlerën; dhe në kujtesën e atij serveri, deri në dyfishin e dritares, e shumta 48 orë, nën vetë vlerën |
 | Kodet e konfirmimit të emailit dhe të rivendosjes së fjalëkalimit | Derisa të skadojnë, pak minuta pasi dërgohen |
-| Kopjet e bazës së të dhënave | 14 ditë pasi bëhet secila, përveç më të resë, që ruhet gjithmonë; deri atëherë përfshijnë edhe llogaritë e fshira |
+| Kopjet e bazës së të dhënave | 14 ditë pasi bëhet secila; deri atëherë përfshijnë edhe llogaritë e fshira |
 | Numri i një llogarie të fshirë dhe koha e fshirjes | 30 ditë pas fshirjes |
 | Token-i push | Derisa të dalësh, të regjistrosh një pajisje të gjashtë (mbajmë pesë më të fundit), t'ia japësh pajisjen dikujt që hyn në të, të fshish llogarinë, ose një njoftim i mëvonshëm të gjejë se pajisja nuk është më |
 | Abonimi push i shfletuesit | Derisa të dalësh, të abonosh një shfletues të gjashtë (mbajmë pesë më të fundit), në atë shfletues të hyjë dikush tjetër, të fshish llogarinë, ose një njoftim i mëvonshëm të gjejë se abonimi nuk është më |

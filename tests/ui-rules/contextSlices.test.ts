@@ -79,7 +79,7 @@ const ONLINE: Record<string, string[]> = {
   ],
   useOnlineRoom: [
     "room", "entrySource", "isSpectator", "hasGame", "createRoom", "joinRoom",
-    "spectateRoom", "leaveRoom", "toMenu", "quickmatch", "setRoomVisibility", "startGame",
+    "spectateRoom", "watchWaits", "stopWatchWait", "leaveRoom", "toMenu", "quickmatch", "setRoomVisibility", "startGame",
     "seatElsewhere", "returnToSeat", "leaveSeatElsewhere", "dismissSeatElsewhere",
   ],
   useOnlineTable: [

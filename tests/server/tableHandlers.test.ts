@@ -132,9 +132,16 @@ describe("watching a table", () => {
     assert.equal(sent.length, 3 + players.length);
   });
 
-  test("is refused once the match is over, with no one added", async () => {
-    const { rt, sent } = recordingRuntime();
+  test("is let in at a match's result, which the next match follows", async () => {
+    const { rt } = recordingRuntime();
     const game = live({ matchOver: true }, between());
+    assert.deepEqual(await applyTableAction(rt, act({ kind: "spectate", userId: "guest" })), { ok: true });
+    assert.deepEqual([...game.spectators], ["guest"]);
+  });
+
+  test("is refused once a vote has ended the match, which has no next one", async () => {
+    const { rt, sent } = recordingRuntime();
+    const game = live({ matchOver: true, endedByVote: true }, between());
     assert.deepEqual(await applyTableAction(rt, act({ kind: "spectate", userId: "guest" })), {
       ok: false,
       code: "GAME_NOT_FOUND",

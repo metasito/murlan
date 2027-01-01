@@ -277,13 +277,14 @@ describe("room:spectate", () => {
     assert.deepEqual(await spectateRoomIntent(port, { code: "ABCDEF" }), told("ALREADY_IN_ROOM"));
   });
 
-  test("a table refusal is told ALREADY_IN_ROOM and SPECTATORS_FULL by name and the rest as GAME_NOT_FOUND", async () => {
-    for (const [code, sent] of [
-      ["ALREADY_IN_ROOM", "ALREADY_IN_ROOM"],
-      ["SPECTATORS_FULL", "SPECTATORS_FULL"],
-      ["NO_GAME", "GAME_NOT_FOUND"],
+  test("a table refusal is told ALREADY_IN_ROOM and SPECTATORS_FULL by name and the rest as a match not begun or not found", async () => {
+    for (const [code, status, sent] of [
+      ["ALREADY_IN_ROOM", "waiting", "ALREADY_IN_ROOM"],
+      ["SPECTATORS_FULL", "in_progress", "SPECTATORS_FULL"],
+      ["NO_GAME", "waiting", "MATCH_NOT_STARTED"],
+      ["NO_GAME", "finished", "GAME_NOT_FOUND"],
     ] as const) {
-      const { port, calls, watching } = fakePort({ admit: { ok: false, code } });
+      const { port, calls, watching } = fakePort({ room: { status }, admit: { ok: false, code } });
       assert.deepEqual(await spectateRoomIntent(port, { code: "ABCDEF" }), told(sent));
       assert.deepEqual(calls.slice(1), ["spectate room-1"]);
       assert.equal(watching.size, 0);

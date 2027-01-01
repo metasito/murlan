@@ -33,7 +33,7 @@ Preferisci chiederlo a noi? Scrivi a **[support@murlanroyale.com](mailto:support
 | I replay delle smazzate giocate con altri. Il tuo nome e il numero dell'account vengono cancellati subito; gli altri vedono un posto senza nome | 14 giorni dopo la smazzata |
 | Lo storico degli altri giocatori, dove il tuo posto resta senza nome | Finché quei giocatori non eliminano il loro account |
 | Una segnalazione che un altro giocatore ha fatto su di te, con il nome utente contro cui era rivolta | 90 giorni dopo la segnalazione |
-| Le copie di sicurezza del database fatte prima dell'eliminazione, cifrate | 14 giorni dopo che ciascuna è stata fatta. La più recente viene sempre tenuta, per quanto vecchia |
+| Le copie di sicurezza del database fatte prima dell'eliminazione, cifrate | 14 giorni dopo che ciascuna è stata fatta. |
 | Il numero dell'account e l'ora dell'eliminazione, perché il ripristino di una copia di sicurezza non riporti indietro l'account | 30 giorni dopo l'eliminazione |
 | Le righe dei log del server con il numero dell'account o il nome utente | Finché il nostro fornitore di hosting conserva i suoi log |
 | I conteggi contro gli abusi, legati all'account, all'indirizzo email o all'indirizzo IP | Al massimo 48 ore |

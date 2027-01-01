@@ -19,11 +19,15 @@ test("a watcher sees four players and no hand, and can open a player's menu", as
     await goToOnlineLobby(p as typeof page);
   }));
   const code = await createRoom(page, { playerCount: 4, gameMode: "free_for_all" });
-  await fillWithBotsAndStart(page);
-
+  // Before the start the watcher waits, and goes in with nothing more pressed.
   await codeField(watcher).fill(code);
   await watcher.getByRole("button", { name: copy["onlineLobby.watch"] }).last().click();
-  await watcher.waitForURL(/\/game/);
+  for (const [width, height] of SIZES) {
+    await watcher.setViewportSize({ width, height });
+    await expect(watcher.getByText(copy["onlineLobby.watchWaits"]).first()).toBeInViewport({ ratio: 1 });
+  }
+  await fillWithBotsAndStart(page);
+  await watcher.waitForURL(/\/game/, { timeout: 30_000 });
   await expect(watcher.getByTestId("watching")).toBeVisible();
   await expect(watcher.getByTestId("hand-slot")).toHaveCount(0);
 

@@ -1,6 +1,6 @@
 # Murlan — Privacy Policy
 
-*Last updated: 2026-12-31*
+*Last updated: 2027-01-01*
 
 Murlan is a card game. This policy describes what the app and its server collect, why, how long
 it is kept, and how to have it deleted. It matches the code that runs the service as of the date
@@ -199,8 +199,7 @@ also removed from other players' match history, where the seat you sat in stays 
 and from any report another player made about you, which keeps the username it was made against
 until its 90 days are up. Server logs are the exception, to the limited extent described
 above. So are our database backups: a deleted account stays in the backups taken before it
-was deleted until each is deleted, 14 days after it was made; the newest backup is always kept,
-however old. So that restoring one does not bring your account back, we keep its number and the time
+was deleted until each is deleted, 14 days after it was made. So that restoring one does not bring your account back, we keep its number and the time
 of deletion for 30 days.
 
 One thing is anonymised rather than deleted. A replay belongs to everyone who played that hand,
@@ -281,7 +280,7 @@ it.
 | Player reports | 90 days, or until the account that made the report is deleted; a report about an account deleted since stays its 90 days |
 | Rate-limit counts | Each is kept twice, against your IP address, email address, username, account or a pair of these: in the store our servers share, until its window ends, 24 hours at most, under a keyed hash of that value and never the value itself; and in that server's own memory, for up to twice its window, 48 hours at most, under the value itself |
 | Email confirmation and password-reset codes | Until they expire, minutes after being sent |
-| Database backups | 14 days after each is made, except that the newest is always kept; deleted accounts included until then |
+| Database backups | 14 days after each is made; deleted accounts included until then |
 | Number of a deleted account, and when it was deleted | 30 days after the deletion |
 | Push token | Until you sign out, register a sixth device (we keep your five most recent), give the device to someone who signs in on it, delete your account, or a later notification finds the device gone |
 | Browser push subscription | Until you sign out, subscribe a sixth browser (we keep your five most recent), sign in as someone else on that browser, delete your account, or a later notification finds the subscription gone |

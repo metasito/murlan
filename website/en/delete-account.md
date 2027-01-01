@@ -33,7 +33,7 @@ Prefer to ask us? Write to **[support@murlanroyale.com](mailto:support@murlanroy
 | Replays of rounds you played with others. Your name and account number are erased from them at once; the other players see an unnamed seat | 14 days after the round |
 | Other players' match history, where your seat stays as an unnamed one | Until those players delete their accounts |
 | A report another player made about you, with the username it was made against | 90 days after the report |
-| Database backups made before the deletion, encrypted | 14 days after each was made. The newest backup is always kept, however old |
+| Database backups made before the deletion, encrypted | 14 days after each was made. |
 | Your account number and the time of deletion, so that restoring a backup does not bring the account back | 30 days after the deletion |
 | Server log lines that name your account number or username | As long as our hosting provider keeps its logs |
 | Counts that stop abuse, kept against your account, email address or IP address | 48 hours at most |

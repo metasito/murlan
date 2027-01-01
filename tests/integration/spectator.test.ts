@@ -162,7 +162,7 @@ describe("spectator mode", { skip: hasDatabase() ? false : skipMessage() }, () =
     assert.deepEqual(after.openingCard, before.openingCard, "a spectator opened the game");
   });
 
-  test("a watcher who comes between two rounds is shown the result, no hand, and has no vote; a finished match is refused", async () => {
+  test("a watcher who comes between two rounds is shown the result, no hand, and has no vote; a match ended by vote is refused", async () => {
     const { room, alice, bob } = await seatedGame("spec_between");
     const watcher = await connectAs(server, "spec_between_eve");
     sockets.push(watcher.socket);
@@ -202,6 +202,23 @@ describe("spectator mode", { skip: hasDatabase() ? false : skipMessage() }, () =
       assert.equal((await watch()).code, "ROOM_NOT_FOUND");
       await friendStore.unblock(blocker, blocked);
     }
+    assert.deepEqual(await watch(), { ok: true });
+  });
+
+  test("a room whose match has not begun answers so, and lets the watcher in once it has", async () => {
+    const host = await connectAs(server, "spec_early_host");
+    const watcher = await connectAs(server, "spec_early_eve");
+    sockets.push(host.socket, watcher.socket);
+    const created = waitFor(host.socket, "room:state");
+    host.socket.emit("room:create", { gameMode: "free_for_all", maxPlayers: 2 });
+    const { code } = await created;
+    const watch = () => intent(watcher.socket, "room:spectate", { code });
+    assert.equal((await watch()).code, "MATCH_NOT_STARTED");
+    const guest = await connectAs(server, "spec_early_guest");
+    sockets.push(guest.socket);
+    tables.push([host.socket, guest.socket]);
+    await intent(guest.socket, "room:join", { code });
+    await intent(host.socket, "room:start");
     assert.deepEqual(await watch(), { ok: true });
   });
 

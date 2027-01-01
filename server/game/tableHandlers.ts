@@ -232,7 +232,8 @@ export async function applyTableAction(rt: TableRuntime, action: TableAction): P
     case "rejoin":
       return rejoinAction(rt, game, action);
     case "spectate": {
-      if (game.matchOver) return { ok: false, code: "GAME_NOT_FOUND" };
+      // After one ended by vote there is no next match to wait for.
+      if (game.matchOver && game.endedByVote) return { ok: false, code: "GAME_NOT_FOUND" };
       // A seated player watching their own table would be handed the seatless
       // view and lose sight of their own hand.
       if (seatOfUser(game.playerMap, action.userId) !== null) {
