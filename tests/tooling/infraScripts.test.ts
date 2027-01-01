@@ -14,7 +14,7 @@ const root = path.resolve(import.meta.dirname, "..", "..");
 const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 
 test("the infra shell scripts parse", () => {
-  for (const file of ["setup-vm.sh", "coolify-resources.sh", "install-backups.sh", "install-maintenance.sh", "backup/run.sh", "backup/restore-test.sh", "monitoring/secrets.sh"]) {
+  for (const file of ["setup-vm.sh", "coolify-resources.sh", "install-backups.sh", "install-maintenance.sh", "backup/run.sh", "backup/restore-test.sh", "update-check.sh", "monitoring/secrets.sh"]) {
     execFileSync("bash", ["-n", path.join(root, "infra", file)]);
   }
 });
@@ -105,6 +105,30 @@ test("a backup reports success or failure to the dead man's switch, and warns wh
     assert.deepEqual(run(0, 4, "https://hc.test/id"), { status: 4, warned: false, pinged: "https://hc.test/id/fail" });
     assert.deepEqual(run(0, 0, ""), { status: 0, warned: true, pinged: null });
     assert.deepEqual(run(3, 0, ""), { status: 3, warned: true, pinged: null });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the update check reports a waiting reboot and security updates, and stamps nothing when apt fails", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "update-check-"));
+  const stamp = path.join(dir, "var/lib/murlan/metrics/murlan_updates.prom");
+  try {
+    mkdirSync(path.dirname(stamp), { recursive: true });
+    mkdirSync(path.join(dir, "run"));
+    mkdirSync(path.join(dir, "bin"));
+    writeFileSync(path.join(dir, "bin/apt-get"), '#!/bin/sh\nprintf "%s\\n" "$PLAN"; exit "${APT_EXIT:-0}"\n', { mode: 0o755 });
+    const run = (env: Record<string, string>) => {
+      rmSync(stamp, { force: true });
+      const { status } = spawnSync("bash", [path.join(root, "infra/update-check.sh")], {
+        env: { ...process.env, PATH: `${path.join(dir, "bin")}${path.delimiter}${process.env.PATH}`, MURLAN_ROOT: dir, ...env },
+      });
+      return status === 0 ? readFileSync(stamp, "utf8") : null;
+    };
+    assert.match(run({ PLAN: "Inst vim (2 Debian:13/stable [amd64])" })!, /^murlan_reboot_required 0\nmurlan_security_updates_waiting 0\n/);
+    writeFileSync(path.join(dir, "run/reboot-required"), "");
+    assert.match(run({ PLAN: "Inst ssl (2 Debian-Security:13/stable-security [amd64])" })!, /^murlan_reboot_required 1\nmurlan_security_updates_waiting 1\n/);
+    assert.equal(run({ PLAN: "", APT_EXIT: "100" }), null);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

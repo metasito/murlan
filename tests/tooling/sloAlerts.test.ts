@@ -8,8 +8,8 @@ import { readFileSync } from "node:fs";
 const alerts = readFileSync(new URL("../../deploy/alerts.yml", import.meta.url), "utf8");
 const metrics = readFileSync(new URL("../../server/shared/metrics.ts", import.meta.url), "utf8");
 
-/** Metrics the scraper/host supplies, not the server: `up`, and the backup job's and the restore test's stamps. */
-const EXTERNAL = new Set(["up", "murlan_backup_last_success_timestamp_seconds", "murlan_restore_test_passed_timestamp_seconds"]);
+/** Metrics the scraper/host supplies, not the server: `up`, and what the backup job, the restore test and the update check stamp. */
+const EXTERNAL = new Set(["up", "murlan_backup_last_success_timestamp_seconds", "murlan_restore_test_passed_timestamp_seconds", "murlan_reboot_required", "murlan_security_updates_waiting", "murlan_update_check_timestamp_seconds"]);
 const PROMQL = new Set([
   "rate", "increase", "sum", "max", "min", "avg", "by", "le", "absent",
   "histogram_quantile", "clamp_min", "time", "and", "or", "job",
@@ -80,6 +80,8 @@ test("every alerted metric has an absent() rule or a named reason it cannot", ()
     ["store_used_memory_bytes", "present-but-NaN; covered by store_evicted_keys"],
     ["store_maxmemory_bytes", "present-but-NaN; covered by store_evicted_keys"],
     ["redis_stream_read_age_seconds", "exported with redis_stream_lag_seconds"],
+    ["murlan_reboot_required", "stamped with murlan_update_check_timestamp_seconds"],
+    ["murlan_security_updates_waiting", "stamped with murlan_update_check_timestamp_seconds"],
   ]);
   const absentCovered = new Set([...alerts.matchAll(/absent\(([a-z0-9_]+)/g)].map((m) => m[1]!));
   assert.ok(absentCovered.size >= 8, `only ${absentCovered.size} absent() rules; the scan is blind`);

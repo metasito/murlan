@@ -207,7 +207,7 @@ It ends with a first restore test, which must print `ok:`. Then release `monitor
 
 | When (the server's clock, UTC) | What | If it goes wrong |
 | --- | --- | --- |
-| 03:30, only after a security update that needs a reboot (on Debian, the kernel) | Reboots. Every connection drops for about a minute. `shutdown -c` cancels a pending one | The uptime monitor |
+| Hourly | `murlan-update-check`: looks for a pending reboot or security updates. It changes nothing, and **nothing reboots by itself** | You get mail: `MurlanRebootNeeded`, `MurlanSecurityUpdatesWaiting` (2 days), or `MurlanUpdateCheckStopped` |
 | Sunday 01:20 | `murlan-restore-test`: restores the newest dump into a throwaway Postgres, counts the accounts, deletes it. It never connects to the live database | `MurlanRestoreTestFailing` mails you when it failed, stopped or was never installed. Read `journalctl -u murlan-restore-test` |
 
 The restore test reads Coolify's hourly dump **on this server**, and the off-server one too once step 12 is
@@ -215,6 +215,8 @@ done. Until then it prints `NOT TESTED`: a pass does not mean the data survives 
 `MurlanBackupAgeUnknown` keeps saying. Docker, Tailscale and Coolify are never upgraded by either.
 
 ### By hand
+
+**When a reboot is mailed:** pick a quiet hour and run `reboot`. Every connection drops for about a minute.
 
 **Monthly, at a quiet hour** (a reboot drops every connection for about a minute):
 
