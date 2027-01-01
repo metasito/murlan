@@ -82,6 +82,7 @@ module.exports = {
   // more names its own.
   testTimeout: 80_000,
   // A worker holds a whole React Native module graph, and jest's default is one
-  // per core — enough of them to exhaust a developer machine's memory.
-  maxWorkers: '50%',
+  // per core — enough of them to exhaust a developer machine's memory. CI's runner has nothing else on it: a third
+  // worker takes a fifth off the suite, and a fourth slows each file toward its budget.
+  maxWorkers: process.env.CI ? 3 : '50%',
 };
