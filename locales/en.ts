@@ -733,6 +733,8 @@ export const en = {
   "ladder.friendsEmptyTitle": "No friends yet",
   "ladder.friendsEmptyBody": "Add friends to see how you rank against them.",
   "ladder.friendsEmptyAction": "Find friends",
+  "ladder.gameCenter": "Game Center",
+  "ladder.gameCenterSignIn": "Sign in from your device's Settings.",
 
   // -------------------------------------------------------------------- bot.*
   // The names are proper nouns and stay as they are; only the play style is translated.

@@ -1,4 +1,4 @@
-<!-- translates legal/PRIVACY.md at 3fd39ba2872b -->
+<!-- translates legal/PRIVACY.md at 7884a55284e2 -->
 
 # Murlan — Politika e privatësisë
 
@@ -53,6 +53,7 @@ Rreshta të tjerë të të njëjtit regjistër e përmendin një llogari: çdo m
 - **Apple** konfirmon kush je kur hyn me Apple, prandaj e di që e përdor lojën. I kthejmë vetëm kodet dhe token-ët që na dha. Ai dorëzon postën te një adresë që e fsheh tënden.
 - **Expo** dorëzon njoftimet push. Token-i yt push dhe teksti i njoftimit kalojnë përmes shërbimit push të Expo-s, që ia jep shërbimit push të Apple-it në iPhone ose Firebase Cloud Messaging të Google-it në Android, që të arrijnë te pajisja jote. Asnjëri prej tyre nuk merr adresë emaili, fjalëkalim ose të dhëna loje. Expo dorëzon edhe përditësimet e aplikacionit dhe merr atë që renditet më lart te Përditësimet e aplikacionit. Të dyja i bën për ne, siç e përshkruan [politika e saj e privatësisë](https://expo.dev/privacy).
 - **Shërbimi push i shfletuesit tënd** (Google, Mozilla, Apple ose Microsoft, sipas shfletuesit që përdor) i dorëzon njoftimet lojës web. Ai e merr secilin të koduar, prandaj nuk mund ta lexojë, dhe sheh kur dërgohet një dhe te cili abonim.
+- **Game Center i Apple-it**, në një iPhone ose iPad ku ke hyrë në të, merr vlerësimin tënd kur nuk është më i përkohshëm dhe arritjet që ke zhbllokuar, dhe i shfaq me emrin tënd të Game Center-it sipas cilësimeve që ke zgjedhur atje. Nuk merr asgjë tjetër nga ne, dhe identiteti yt i Game Center-it nuk arrin kurrë te serveri ynë. Në atë pajisje i dërgon vetëm llogaria e parë Murlan që pati diçka për të dërguar, dhe aplikacioni e mban mend atje. Apple e ruan atë që është dërguar sipas politikës së vet të privatësisë: fshirja e llogarisë sate Murlan nuk e fshin.
 - **Cloudflare** e përcjell, për ne, trafikun mes teje dhe serverit tonë. Ajo e sheh adresën tënde IP dhe gjithçka që kalon, edhe fjalëkalimin kur hyn në llogari.
 - **Një kompani ruajtjeje në BE**, e ndryshme nga ofruesi ynë i hostimit, mban kopje të koduara të kopjeve të bazës së të dhënave. Ajo nuk e ka çelësin për t'i lexuar.
 - **Ofruesi ynë i hostimit** e mban në punë serverin dhe ruan bazën e të dhënave dhe regjistrat e përshkruar më sipër.
