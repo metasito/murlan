@@ -937,7 +937,7 @@ export const sq: Record<keyof typeof en, string> = {
   "room.friendsAllHere": "Shokët e tu janë tashmë në dhomë",
   "room.friendsNoMatch": "Asnjë shok me atë emër",
   "room.friendsSearch": "Kërko shokët",
-  "room.friendOffline": "U shkëput",
+  "room.friendOffline": "Jo online",
   "room.invite": "Fto",
   "room.invited": "I ftuar",
   "room.inviteA11yLabel": "Fto {{username}}",
