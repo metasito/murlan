@@ -1,4 +1,5 @@
-import { test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { test } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 const base = () => `http://localhost:${process.env.E2E_PORT}`;
 async function watch(page: Page) {
@@ -19,7 +20,7 @@ for (const [w, h] of [[844, 390], [667, 375], [1180, 820]]) test(`friends ${w}`,
   await openApp(page, base());
   await registerNewAccount(page, uniqueUsername("pr"));
   await page.locator('[data-testid="home-mode-tile"] >> visible=true').and(page.getByRole("button", { name: "Gioca con amici" })).click({ timeout: 20_000 }).catch((e) => console.log("LOG no click", String(e).slice(0, 200)));
-  await page.waitForURL((u) => u.pathname !== "/", { timeout: 10_000 }).catch(() => {});
+  await page.getByRole("button", { name: "Crea stanza" }).waitFor({ timeout: 10_000 }).catch(() => console.log("LOG never there"));
   console.log("LOG", w, "URL", page.url()); await tell(page, String(w));
 });
 for (const off of [false, true]) test(`drag ${off}`, async ({ page }) => {
