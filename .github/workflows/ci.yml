@@ -58,8 +58,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The check diffs against the base commit.
+          # The check diffs against the base commit: every commit, and a file's contents only when asked for.
           fetch-depth: 0
+          filter: blob:none
       # A service's image can read a job output and no file, so production's Postgres reaches the jobs from here.
       - id: postgres
         shell: bash
@@ -152,20 +153,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUNS: 5
         run: |
-          runs=$(for shard in 0 1 2 3; do
-              gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=test-results-verify-$shard-1&per_page=100" || echo '{"artifacts":[]}'
-            done | jq -rs --argjson RUNS "$RUNS" '[.[].artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main"
+          # Asked for all at once: every other job waits on this one.
+          for shard in 0 1 2 3; do
+            { gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=test-results-verify-$shard-1&per_page=100" > "$RUNNER_TEMP/verify-$shard.json" \
+              || echo '{"artifacts":[]}' > "$RUNNER_TEMP/verify-$shard.json"; } &
+          done
+          wait
+          runs=$(jq -rs --argjson RUNS "$RUNS" '[.[].artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main"
               and .workflow_run.head_repository_id == .workflow_run.repository_id)] | group_by(.workflow_run.id)
-              | sort_by(.[0].created_at) | .[-$RUNS:] | .[] | map(.id | tostring) | join(" ")')
+              | sort_by(.[0].created_at) | .[-$RUNS:] | .[] | map(.id | tostring) | join(" ")' "$RUNNER_TEMP"/verify-?.json)
+          for id in $runs; do
+            mkdir -p "$RUNNER_TEMP/verify-timings/$id"
+            { gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/verify-timings/$id.zip" \
+              && unzip -q -o "$RUNNER_TEMP/verify-timings/$id.zip" '*.timings.json' -d "$RUNNER_TEMP/verify-timings/$id"; } || true &
+          done
+          wait
           layers=()
           while read -r ids; do
             [ -n "$ids" ] || continue
-            for id in $ids; do
-              mkdir -p "$RUNNER_TEMP/verify-timings/$id"
-              { gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/verify-timings/$id.zip" \
-                && unzip -q -o "$RUNNER_TEMP/verify-timings/$id.zip" '*.timings.json' -d "$RUNNER_TEMP/verify-timings/$id"; } || true &
-            done
-            wait
             layers+=("$(for id in $ids; do printf '%s,' "$RUNNER_TEMP"/verify-timings/"$id"/*.timings.json; done)")
           done <<< "$runs"
           node tools/ci/verify-shard.mjs plan "${layers[@]}"
@@ -221,8 +226,8 @@ jobs:
         timeout-minutes: 1
         with:
           path: /tmp/metro-cache
-          key: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'babel.config.js') }}-${{ github.run_id }}
-          restore-keys: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'babel.config.js') }}
+          key: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'scripts/metro/**', 'babel.config.js') }}-${{ github.run_id }}
+          restore-keys: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'scripts/metro/**', 'babel.config.js') }}
       - name: Export the browser tests' bundle
         id: web
         if: steps.deps.outcome == 'success'
@@ -564,8 +569,8 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /tmp/metro-cache
-          key: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'babel.config.js') }}-${{ github.run_id }}
-          restore-keys: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'babel.config.js') }}
+          key: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'scripts/metro/**', 'babel.config.js') }}-${{ github.run_id }}
+          restore-keys: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'scripts/metro/**', 'babel.config.js') }}
 
       # No `--with-deps`: every package it asks for is already the newest
       # version on this image, and it spends an 11.4 MB apt index fetch to say
