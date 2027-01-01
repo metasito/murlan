@@ -9,6 +9,7 @@ import type { GameMode, GameState } from "../../lib/game/gameEngine.ts";
 import type { OnlineGameState } from "../../server/game/gameRoom.ts";
 import type { RoundOverPayload } from "../../shared/protocol.ts";
 import type { PendingResult } from "../../shared/persistedEnvelope.ts";
+import { foldRatings } from "../../server/game/matchLedger.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 
 const ROOM = "table-state-room";
@@ -135,6 +136,16 @@ describe("a table's round trip through active_games", () => {
     const back = fromEnvelope(persisted(midMatch()));
     assert.ok(back.ok);
     assert.deepEqual(back.game.landedResults, new Set([PENDING.round]));
+  });
+
+  test("a match restored before its first round still adds up its whole rating change; one restored later claims none", () => {
+    for (const [roundsPlayed, want] of [[0, { alice: 12 }], [2, undefined]] as const) {
+      const back = fromEnvelope(persisted({ ...midMatch(), roundsPlayed }));
+      assert.ok(back.ok);
+      foldRatings(back.game, PENDING.round, { alice: 50 });
+      foldRatings(back.game, PENDING.round + 1, { alice: 12 });
+      assert.deepEqual(back.game.matchRatings?.deltas, want, `${roundsPlayed} rounds played`);
+    }
   });
 
   test("a pending round that does not parse is dropped, and costs the table nothing", () => {

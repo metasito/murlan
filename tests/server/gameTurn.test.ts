@@ -513,6 +513,33 @@ describe("vacateSeat", () => {
     assert.equal(activeGames.has(ROOM), false);
   });
 
+  test("the last person leaving a match with rounds behind it plays the round out: no void, and no bot wins by walkout", async () => {
+    const { rt, events } = setup();
+    seat(afterOpening(dealt([2])), [2], { roundsPlayed: 2 });
+
+    await vacateSeat(rt, ROOM, "cai", { left: true });
+
+    const [over] = events("game:round_over") as RoundOverPayload[];
+    assert.deepEqual([over?.voided, over?.matchOver, over?.roundsPlayed], [false, false, 3]);
+    assert.equal(activeGames.has(ROOM), false);
+  });
+
+  test("a seat given up on its trial turn and taken back is played when its clock runs out, not given up again", async () => {
+    const { rt, clock, events } = setup();
+    const game = playing([0, 1, 2, 3]);
+    const mover = actingSeat(game.gameState);
+    const userId = NAMES[mover]!.toLowerCase();
+    game.carriedIn.add(userId);
+    await vacateSeat(rt, ROOM, userId);
+    (game.playerMap as Record<number, string>)[mover] = userId;
+    armTurn(rt, ROOM);
+
+    clock.advance(AFK_MS);
+
+    assert.equal(game.playerMap[mover], userId);
+    assert.deepEqual((events("game:notification") as { code: string }[]).map((n) => n.code), ["PLAYER_AFK_AUTO_PASS"]);
+  });
+
   describe("a player who chooses to leave ends the match for the most points left at the table", () => {
     const LEFT = { left: true };
     const table = (over: Partial<OnlineGameState>, state: Partial<GameState> = {}, humans = [0, 1, 2, 3]) =>
@@ -520,7 +547,7 @@ describe("vacateSeat", () => {
     const told = (events: (name: string) => unknown[]) => {
       const over = events("game:round_over") as RoundOverPayload[];
       assert.equal(over.length, 1);
-      assert.equal(over[0]!.matchOver, true);
+      assert.deepEqual([over[0]!.matchOver, over[0]!.isDraw, over[0]!.voided], [true, false, false]);
       assert.equal(events("game:player_left").length, 1);
       assert.equal(activeGames.has(ROOM), false);
       return over[0]!;
@@ -572,7 +599,8 @@ describe("vacateSeat", () => {
       const scores = { ana: 4, ben: 9, cai: 6, dee: 2 };
       const game = table({ cumulativeScores: scores, roundOverDue: 7 }, { roundOver: true, finishingOrder: ["player_1", "player_0", "player_2", "player_3"] });
       const lines = game.gameState.players.map((p) => ({ engineId: p.id, points: 3 }));
-      game.pendingResults.push({ round: 7, outcome: { scores: lines, recorded: true } } as never);
+      const older = lines.map((line) => ({ ...line, points: 1 }));
+      game.pendingResults.push({ round: 5, outcome: { scores: older, recorded: true } } as never, { round: 7, outcome: { scores: lines, recorded: true } } as never);
       await vacateSeat(rt, ROOM, "ana", LEFT);
       const over = told(events);
       assert.deepEqual([over.recorded, over.scores.map((s) => s.points)], [true, [3, 3, 3, 3]]);
@@ -593,11 +621,29 @@ describe("vacateSeat", () => {
 
     test("between rounds after a restart, which keeps no payload, the win still counts and the round's points are shown", async () => {
       const { rt, events, writes } = setup();
-      table({ cumulativeScores: { ana: 4, ben: 9, cai: 6, dee: 2 } }, { roundOver: true, finishingOrder: ["player_1", "player_0", "player_2", "player_3"] });
+      const game = table({ cumulativeScores: { ana: 4, ben: 9, cai: 6, dee: 2 } }, { roundOver: true, finishingOrder: ["player_1", "player_0", "player_2", "player_3"] });
       await vacateSeat(rt, ROOM, "ana", LEFT);
       const over = told(events);
       assert.deepEqual([over.recorded, over.scores.map((s) => s.points)], [true, [2, 3, 1, 0]]);
       assert.deepEqual(writes("creditMatchWin").map((w) => w.args), [[ROOM, ["ben"]]]);
+      assert.ok(!game.endedByVote, "a walkout was kept as a vote");
+      assert.equal(writes("persistFinalState").length, 0, "a row owing nothing was written for a table being closed");
+    });
+
+    test("between rounds after a restart, one who left during that round still counts as a person at it", async () => {
+      const { rt, events, writes } = setup();
+      const state = { roundOver: true, finishingOrder: ["player_1", "player_0", "player_3", "player_2"] };
+      table({ cumulativeScores: { ana: 4, ben: 9, cai: 6 }, abandonedSeats: new Map([[2, "cai"]]) }, state, [0, 1]);
+      await vacateSeat(rt, ROOM, "ana", LEFT);
+      assert.equal(told(events).recorded, true);
+      assert.deepEqual(writes("creditMatchWin").map((w) => w.args), [[ROOM, ["ben"]]]);
+    });
+
+    test("in the first round too, which those who stayed see placed, not voided", async () => {
+      const { rt, events } = setup();
+      table({ roundsPlayed: 0 });
+      await vacateSeat(rt, ROOM, "dee", LEFT);
+      assert.equal(told(events).finishingOrder.length, 4);
     });
 
     test("in teams, the side with the most points, whose leaver is not named", async () => {

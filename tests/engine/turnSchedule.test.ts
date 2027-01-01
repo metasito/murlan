@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { applyMove, buildCombination, createDeck, startRound, TURN_TIMEOUT_MS, type GameState } from "../../lib/game/gameEngine.ts";
-import { BOT_THINK_MS, isOfflineClock, OFFLINE_CLOCKS, offlineTurnSeconds, playingOut, turnSchedule, type Gate, type TableKind, type TurnAction } from "../../lib/game/turnSchedule.ts";
+import { BOT_THINK_MS, isOfflineClock, OFFLINE_CLOCKS, offlineTurnSeconds, playingOut, standingPassMs, thinkLeft, turnSchedule, type Gate, type TableKind, type TurnAction } from "../../lib/game/turnSchedule.ts";
 import { flightEndMs } from "../../components/flightPose.ts";
 import { Motion } from "../../lib/tokens.ts";
 import { aThreePlayed } from "../support/game.ts";
@@ -215,6 +215,16 @@ test("a trick's winner and an emptied hand are given longer than an ordinary mov
     const { thinkMs } = pace(state, humans(0));
     assert.ok(thinkMs >= 1.5 * ordinary && thinkMs < BOT_THINK_MS, `${what}: ${thinkMs} ms against ${ordinary}`);
   }
+});
+
+test("a bot's think resumes from what the menu left of it, and is never negative", () => {
+  assert.deepEqual([thinkLeft(1_200, 0), thinkLeft(1_200, 500), thinkLeft(1_200, 2_000)], [1_200, 700, 0]);
+});
+
+test("a standing pass leaves the turn on the table for a bot's full beat, longer after a bomb", () => {
+  assert.equal(standingPassMs({ ...botAnswers(), lastMove: PASSED }), BOT_THINK_MS);
+  const bomb = buildCombination(createDeck().filter((c) => c.rank === "9"));
+  assert.ok(standingPassMs({ ...botAnswers(), lastPlayedCombination: bomb }) > BOT_THINK_MS);
 });
 
 test("after a bomb or a royal straight a bot acts only once the word on it has cleared, at every table and pace, and a human's turn waits for nothing", () => {

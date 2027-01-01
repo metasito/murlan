@@ -66,7 +66,8 @@ export default defineConfig({
     video: "off",
   },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    // Safari's engine, by hand (.github/workflows/parity-nightly.yml): what fails only there gates nothing.
+    process.env.E2E_BROWSER === "webkit" ? { name: "webkit", use: { ...devices["Desktop Safari"] } } : { name: "chromium", use: { ...devices["Desktop Chrome"] } },
   ],
   webServer: {
     command: `node ${JSON.stringify(resolve(__dirname, "../../scripts/dev/e2e-server.mjs"))}`,

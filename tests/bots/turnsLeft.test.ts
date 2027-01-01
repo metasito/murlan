@@ -20,6 +20,7 @@ const CASES: [string, Card[], number][] = [
   ["the Ace starts a straight low, the 2 above it", run("A", "2", "3", "4", "5"), 1],
   ["the Ace never joins both ends", run("Q", "K", "A", "2", "3"), 5],
   ["all thirteen ranks are one play", run("A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"), 1],
+  ["a second Ace outlives the thirteen, which use one", [...run("A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"), c("A", "spades")], 2],
   ["a straight through pairs leaves the pairs' other cards behind", [...run("3", "4", "5", "6", "7"), c("4", "spades"), c("5", "spades")], 3],
   ["a straight that clears a single rank saves nothing", [
     ...run("3", "4", "5", "6", "7"), c("3", "spades"), c("4", "spades"), c("5", "spades"), c("6", "spades"),
