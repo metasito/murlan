@@ -41,6 +41,7 @@ and server tests need Docker. `play` reuses the last web build while nothing cha
 | `npm run expo:dev` | The app with live reload, over a tunnel; needs `EXPO_PUBLIC_DOMAIN=<host:port>` |
 | `npm run dev:api` and `npm run expo:dev:lan` | The same for a phone on your Wi-Fi: server, then app |
 | `npm run ios:device` | The app on your iPhone, from Windows ([below](#on-a-real-iphone-from-windows)) |
+| `npm run ios:control -- <command>` | See and touch that iPhone from the PC ([`device-runs.md`](docs/agents/device-runs.md) § Driving the iPhone from Windows) |
 | `npm run ios:store` | On a Mac: build the iPhone app and upload it to App Store Connect |
 | `npm run expo:web:build && npm run server:build && npm run server:prod` | What production runs, without the image |
 | **Check** | |
@@ -54,6 +55,7 @@ and server tests need Docker. `play` reuses the last web build while nothing cha
 | `ALLOW_DESTRUCTIVE=1 node scripts/database/reset-db.mjs --yes` | Empties every table; refuses in production |
 | **Store and website** | |
 | `npm run store:check` | What the App Store listing still lacks |
+| `npm run store:feedback` | What TestFlight testers sent ([set up](store/app-store-connect.md#reading-testers-feedback)) |
 | `npm run store:site -- <folder>` | Writes the website |
 | **Production** | |
 | `npm run release -- <target>` | Releases by hand: `status`, `game`, `db`, `redis`, `site` or `all` ([`HOSTING.md`](docs/operations/HOSTING.md) § Releasing) |

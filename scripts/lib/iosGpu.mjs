@@ -2,6 +2,7 @@
  * What an app on an iPhone cannot read of itself, read over USB beside `--table` (`--gpu`): how busy
  * the graphics chip is and how many frames a second reach the screen, from Apple's developer
  * services through pymobiledevice3. All of it lives in one folder of ours, and a run never depends on it.
+ * `scripts/ios-control.mjs` drives the phone with the same installed tool.
  */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -148,25 +149,45 @@ async function install(folder) {
   writeFileSync(path.join(folder, "ready"), wanted());
 }
 
-/** True once the reader is there. Asks before its first download; says why not in one sentence, and never throws. */
-export async function ensureGpuReader(home, ask, say = console.log) {
+/** Null once the tool is there, else why it is not. Asks before its first download, and never throws. */
+export async function installReader(home, ask, purpose, say = console.log) {
   const folder = gpuFolder(home);
-  if (installed(folder)) return true;
-  if (!process.stdin.isTTY) return say("• The graphics chip will not be read: its reader must be installed once, from a terminal you can answer in."), false;
+  if (installed(folder)) return null;
+  if (!process.stdin.isTTY) return "its tool must be installed once, from a terminal you can answer in";
   const answer = await ask(
-    `• To read the graphics chip, a tool (pymobiledevice3, with its own Python) goes into ${folder}: about 130 MB to download, 500 MB on disk, no administrator.\n` +
+    `• To ${purpose}, a tool (pymobiledevice3, with its own Python) goes into ${folder}: about 130 MB to download, 500 MB on disk, no administrator.\n` +
       "  If the iPhone does not answer it at first, Apple's developer image (20 MB) is downloaded from the tool author's GitHub and checked, the chip's identifier is sent to Apple, which signs the image for this iPhone, and the image is put on the iPhone.\n" +
-      "  Nothing else on this PC changes; --gpu-remove deletes the tool from it. Install it? [y/N] ",
+      "  Nothing else on this PC changes; `npm run ios:device -- --gpu-remove` deletes the tool from it. Install it? [y/N] ",
   );
-  if (!/^y(es)?$/i.test(answer.trim())) return say("• Going on without the graphics chip."), false;
+  if (!/^y(es)?$/i.test(answer.trim())) return "you chose not to install its tool";
   say("• Installing it, a few minutes…");
   try {
     await install(folder);
-    return true;
+    return null;
   } catch (error) {
     clear(folder);
-    return say(`• The graphics chip will not be read (${error.code ? "its folder could not be written" : error.message}); everything else is measured as always.`), false;
+    return error.code ? "its folder could not be written" : error.message;
   }
+}
+
+/** True once the reader is there; says why not in one sentence. */
+export async function ensureGpuReader(home, ask, say = console.log) {
+  const why = await installReader(home, ask, "read the graphics chip", say);
+  if (why) say(`• The graphics chip will not be read (${why}); everything else is measured as always.`);
+  return !why;
+}
+
+const TOOL = ["-I", "-X", "utf8", "-m", "pymobiledevice3"];
+
+/** How to start the tool for one iPhone, or null before it is installed. */
+export const readerOf = (home, udid) =>
+  installed(gpuFolder(home)) ? { python: pythonOf(gpuFolder(home)), tool: TOOL, env: gpuEnv(process.env, gpuFolder(home), udid) } : null;
+
+/** Puts Apple's developer image on the iPhone. Throws only where the image itself could not be had. */
+export async function mountImage(command, tool, env, folder, place = placeImage) {
+  await place(folder);
+  // Any other kind of image would be downloaded without our check.
+  return spawnBin(command, [...tool, "mounter", "auto-mount", "--image", "cryptex"], { env, timeoutMs: MOUNT_MS });
 }
 
 /** Apple names these for people, so the words are matched and not the whole key. */
@@ -284,7 +305,7 @@ function watchDelays(file) {
 }
 
 /** Starts the reader beside a run whose rows land in `file`. Says how it went, and returns what ends it; so does the end of this process, Ctrl-C included. */
-export async function startGpu(home, udid, file, say = console.log, /** @type {{ python?: string, tool?: string[], place?: (folder: string) => Promise<void> }} */ { python, tool = ["-I", "-X", "utf8", "-m", "pymobiledevice3"], place = placeImage } = {}) {
+export async function startGpu(home, udid, file, say = console.log, /** @type {{ python?: string, tool?: string[], place?: (folder: string) => Promise<void> }} */ { python, tool = TOOL, place = placeImage } = {}) {
   const folder = gpuFolder(home);
   const command = python ?? pythonOf(folder);
   const env = gpuEnv(process.env, folder, udid);
@@ -313,9 +334,7 @@ export async function startGpu(home, udid, file, say = console.log, /** @type {{
   if (why) {
     say("• It did not answer; giving the iPhone Apple's developer image and trying once more…");
     try {
-      await place(folder);
-      // Any other kind of image would be downloaded without our check.
-      const mount = await spawnBin(command, [...tool, "mounter", "auto-mount", "--image", "cryptex"], { env, timeoutMs: MOUNT_MS });
+      const mount = await mountImage(command, tool, env, folder, place);
       ({ why } = await start());
       if (why === UNKNOWN && mount.status !== 0) why = reasonOf(mount.stderr);
     } catch (error) {
