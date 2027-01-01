@@ -28,12 +28,16 @@ export function isExpectedNoise(text: string, url: string): boolean {
     (NOT_FOUND.test(text) && url.endsWith(NO_SUCH_SCREEN)) ||
     text === OFFLINE_RESOURCE ||
     (text === OFFLINE_WORKER_FILE && /\/assets\/.*\.(webp|webm)$/.test(url)) ||
-    OFFLINE_SOCKET.test(text)
+    OFFLINE_SOCKET.test(text) ||
+    NOT_ISOLATED.test(text)
   );
 }
 
 // The crash report is account-only by design (server/http/routes/reports.ts); the error it reports is caught on its own.
 const UNAUTHORIZED = "Failed to load resource: the server responded with a status of 401 (Unauthorized)";
+
+// WebKit's word on a page without SharedArrayBuffer, which the game does not use.
+const NOT_ISOLATED = /^This document is not cross-origin isolated/;
 
 /** The one address a spec opens for the app's not-found screen; the server answers it 404, and Chrome logs that. */
 export const NO_SUCH_SCREEN = "/no-such-screen";

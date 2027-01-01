@@ -61,6 +61,14 @@ test("a drag and the arrow keys each bring their card to the front and play noth
   await page.waitForURL(/\/lobby\?mode=local/);
 });
 
+test("a drag can select no words, and a field's own words can still be selected", async ({ page, baseURL }) => {
+  await openApp(page, baseURL!);
+  const selects = (selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).getPropertyValue("-webkit-user-select"));
+  expect(await selects('[data-testid="home-play"]')).toBe("none");
+  await page.goto(`${baseURL}/auth`);
+  expect(await selects("input")).toBe("text");
+});
+
 test("the pictures are out of the accessibility tree and each waiting card is one named button", async ({ page, baseURL }) => {
   await page.setViewportSize(LANDSCAPE);
   await openApp(page, baseURL!, { flies: true });

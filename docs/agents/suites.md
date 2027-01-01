@@ -54,6 +54,7 @@ named after it (the default config ignores them, so rule 3's command finds no te
 
 Started by hand (`gh workflow run parity-nightly.yml`), that workflow also runs the whole browser suite in WebKit, Safari's
 engine (`E2E_BROWSER=webkit`). It gates nothing, and a spec that opens a Chromium debugging session fails there by nature.
+`-f specs=homeCardField` runs that one spec there and nothing else, in about five minutes.
 
 The same workflow then runs `menuFit`, `menuHeight` and `menuSweep` with `MENUS_IN_EVERY_WINDOW=1`: every menu page in every
 language and window. A pull request takes Albanian through every window, Italian and English through the shortest
