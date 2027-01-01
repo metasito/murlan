@@ -14,8 +14,8 @@ English column is the term itself.
 | Friends | "amici" | "shokë" | Owner, 2026-12-28. A named player is added "te shokët", never called "shok"; a request is "kërkesë" alone, since "shoqëri" is also a company. |
 | Match | "partita" | "ndeshje" | The unit that is won; "gioco" and "lojë" stay for the game itself. |
 | Play | "giocata" | "hedhje" | One throw of cards; "lojë" meant the game too. The verb is "luaj" (owner, 2026-12-28). |
-| Bomb | "bomba" | "bombë", "bomba", "bombën" | Owner, 2027-01-01: "katërshe" is not used. Players also name its rank, "bombë dyshash", "bombë pesash". |
-| Offline | "Offline" | "U shkëput" at a seat, "Jo online" for a friend not connected | Owner, 2027-01-01: "pa lidhje" reads as nonsense. |
+| Bomb | "bomba" | "bombë", "bomba", "bombën", "bombe" | Owner, 2027-01-01: "katërshe" is not used. Players also name its rank, "bombë dyshash", "bombë pesash". |
+| Offline | "Offline" | "U shkëput" at a seat, "Jo online" for a friend not connected | Owner, 2027-01-01: "pa lidhje" reads as nonsense. The two replacements are not yet theirs. |
 | Bot | "bot" | "bot", "bot-ë", "bot-ët", "bot-ëve" | Owner, 2026-12-01: the Bot entry's _Avoid_ words stay out of every language. The Albanian plural is hyphenated as "email-in" is; "botë" is the world. |
 | Team | "squadra" | "çift" | "coppia" is the pair combination in Italian. |
 | Sign in, sign out | "Accedi", "Esci" | "Hyr", "Dil" | Entering a room is "Entra" and "Bashkohu", never the sign-in verb. |
