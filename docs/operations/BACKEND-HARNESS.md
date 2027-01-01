@@ -161,11 +161,6 @@ against a staging build with it enabled showing move-ack p99 regression
 with numbers — socket payload is ~10 KB/s/table, so bandwidth alone
 never justifies CPU on the event loop.
 
-`npm run bench:deflate` (`scripts/bench/bench-deflate.mjs`) measures
-raw-deflate wire bytes and CPU per message at 1.5/2/2.5 KB, zlib levels
-1/3/6, with and without context takeover. It cannot measure ack latency
-or lag; its verdict vocabulary stops at "candidate".
-
 The load run: 100 tables of bots with a think time, the server on one core
 under 1 GB, Postgres and Valkey beside it, off and on alternated. "On" is
 level 1, memLevel 7, 1 KB threshold, no context takeover either way,

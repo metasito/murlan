@@ -12,12 +12,19 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fieldsOf } from "../../tools/ci/contextSurface.mjs";
+import ts from "typescript";
 import { blankComments } from "../helpers/sourceScan.ts";
 import { trackedFiles } from "../helpers/trackedFiles.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const read = (...p: string[]) => readFileSync(path.join(ROOT, ...p), "utf8");
+
+function fieldsOf(source: string, name: string): string[] {
+  const found = ts.createSourceFile("context.tsx", source, ts.ScriptTarget.Latest, true).statements
+    .find((s): s is ts.InterfaceDeclaration => ts.isInterfaceDeclaration(s) && s.name.text === name);
+  assert.ok(found && found.members.length > 0, `no interface ${name}`);
+  return found.members.map((m) => m.name!.getText());
+}
 
 /** The wide hooks: whatever reads one wakes on every field of its context. */
 const CONTEXT_HOOKS = /use(?:Online)?Game(?:Session|Table)?/.source;
@@ -159,7 +166,7 @@ test("the slices partition the context, leaving nothing unreachable", () => {
     ["context/GameContext.tsx", ["LocalSession", "LocalTable"], LOCAL],
   ] as const) {
     const iface = ifaces.join(" + ");
-    const all = ifaces.flatMap((name) => fieldsOf(read(contextFile), name) as string[]);
+    const all = ifaces.flatMap((name) => fieldsOf(read(contextFile), name));
     const covered = new Set(Object.values(slices).flat());
     // A field no slice offers is reachable only through the wide hook, which
     // no screen may call. A field in two slices is a concern boundary drawn in
