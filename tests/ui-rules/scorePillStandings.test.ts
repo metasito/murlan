@@ -224,6 +224,12 @@ describe("matchBoardFor", () => {
     assert.equal(none.winner.finish, undefined);
   });
 
+  test("a watcher, in no seat, is shown the winner and no place of their own", () => {
+    const standings = scorePillStandings({ players: four, teams: false, scores: { player_0: 21 }, placementPoints: {}, finishingOrder: [], viewerId: undefined });
+    const { winner } = matchBoardFor({ standings, players: four, winners: ["player_0"], actions, t });
+    assert.deepEqual([winner.name, winner.mine, winner.finish], ["Arta", false, undefined]);
+  });
+
   test("a teams win is keyed and named by the team", () => {
     const players = [
       { id: "player_0", name: "Arta", team: "A" },
@@ -261,4 +267,17 @@ describe("matchBoardFor", () => {
     assert.equal(board.winner.name, pillRowName(mine, false, t));
     assert.equal(pillRowName({ ...mine, name: "B" }, true, t), "lobby.team(B)");
   });
+});
+
+test("a disc's letter is the name's first character as a capital, whatever surrounds it, and nothing for no name", () => {
+  const names = ["  ana", "\u00ebmir", "\u{1F0A1}x", " "];
+  const { rows } = scorePillStandings({
+    players: names.map((name, i) => ({ id: `player_${i}`, name })),
+    teams: false,
+    scores: {},
+    placementPoints: {},
+    finishingOrder: [],
+    viewerId: undefined,
+  });
+  assert.deepEqual(rows.map((r) => r.initial), ["A", "\u00cb", "\u{1F0A1}", ""]);
 });

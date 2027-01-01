@@ -193,6 +193,16 @@ describe("handleRoundOver — the broadcast", () => {
     assert.deepEqual(payload.ratingsAfter, { u_alice: { rating: 1050, rounds: 3, matchDelta: 50 } });
   });
 
+  test("a round found already committed is still told to the table, without ratings", async () => {
+    const s = stubServer({}, { applyPendingResults: committing(null) });
+    const game = makeGame();
+
+    await handleRoundOver(s.rt, ROOM, game);
+
+    assert.deepEqual(s.emitted.map((e) => e.event), ["game:round_over", "game:vote_state"]);
+    assert.deepEqual((s.emitted[0].payload as Record<string, unknown>).ratingDeltas, {});
+  });
+
   test("game:over waits for the commit, however long it takes", async () => {
     let land!: () => void;
     const landed = new Promise<void>((resolve) => (land = resolve));
@@ -411,6 +421,16 @@ describe("handleRoundOver — a commit that fails", () => {
     assert.deepEqual(s.told.filter(([, event]) => event === "game:achievements_unlocked").slice(2), [
       ["u_bob", "game:achievements_unlocked", { achievementIds: ["runner_up"] }],
     ], "a rejoin at the results hears its own again");
+  });
+
+  test("a table another instance has taken is told nothing more from here, and its round is not retried", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    let attempts = 0;
+    const s = stubServer({}, { applyPendingResults: async () => (attempts++, { applied: [], held: false, failure: transient() }) });
+    await handleRoundOver(s.rt, ROOM, liveGame());
+    t.mock.timers.tick(5_000);
+    await settled();
+    assert.deepEqual([attempts, s.emitted, s.of("updateRoomStatus")], [1, [], []]);
   });
 
   test("two rounds waiting on one outage share one retry", async (t) => {

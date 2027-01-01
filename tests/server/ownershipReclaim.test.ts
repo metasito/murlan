@@ -1,6 +1,6 @@
 // A lock query that fails says nothing about who holds the lock, so a reclaim that meets one
 // keeps the room and asks again rather than disposing a table it may still own.
-import { test } from "node:test";
+import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { Client } from "pg";
@@ -9,8 +9,10 @@ import {
   closeOwnership,
   enterTable,
   forgetOwnerRecords,
+  lockHolder,
   recordsToRenew,
   ownerEpochOf,
+  ownershipConnected,
   ownsRoom,
   releaseForHandOff,
   releaseRoom,
@@ -19,6 +21,7 @@ import {
   unclaimedRooms,
   writeAsOwner,
 } from "../../server/game/gameOwnership.ts";
+import { closeDatabase, openDatabase, pool } from "../../server/store/db.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
 import { eventually } from "../helpers/client.ts";
 import { logger } from "../../server/shared/logger.ts";
@@ -216,10 +219,12 @@ test("a database that cannot be reached refuses the claim, and the next claim tr
   assert.equal(await claimRoom("own-down"), false);
   assert.equal(ownsRoom("own-down"), false);
   assert.equal(pg.clients[0].ended, 1, "the connection that failed was left open");
+  assert.equal(ownershipConnected(), false);
 
   pg.refuseConnect = false;
   assert.equal(await claimRoom("own-down"), true);
   assert.equal(pg.connects, 2);
+  assert.equal(ownershipConnected(), true);
 });
 
 test("a lock query that fails refuses the claim", async (t) => {
@@ -459,11 +464,14 @@ test("the connection asks for quick keepalives before it takes a lock, and bound
 });
 
 test("a reclaim that finds every room still held does not come back for them", async (t) => {
+  useMemoryTableStores(t, { rows: [["own-all-held", {}]] });
+  const epochs = t.mock.method(activeGameStore, "epochOf");
   const pg = fakePostgres(t);
   t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
   const lost = openOwnership(t);
 
   await claimRoom("own-all-held");
+  assert.equal((await enterTable("own-all-held")).held, true);
   pg.clients[0].emit("error", new Error("Connection terminated unexpectedly"));
   await settle();
   const locks = pg.sent(/pg_try_advisory_lock/).length;
@@ -472,6 +480,7 @@ test("a reclaim that finds every room still held does not come back for them", a
   t.mock.timers.tick(10_000);
   await settle();
   assert.equal(pg.sent(/pg_try_advisory_lock/).length, locks, "a settled reclaim asked again");
+  assert.equal(epochs.mock.callCount(), 1, "a settled reclaim reads the rows every second");
   assert.deepEqual(lost, []);
 });
 
@@ -535,6 +544,88 @@ test("a lock refused while the replaced session lingers is asked again, and give
     await settle();
   }
   assert.deepEqual(lost, ["own-lingering"]);
+});
+
+test("a claim made while the replaced session is leaving waits for it, and is granted", async (t) => {
+  const pg = fakePostgres(t);
+  t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+  openOwnership(t);
+  assert.equal(await claimRoom("own-leaving"), true);
+  let lingering = true;
+  pg.alive = () => lingering;
+  pg.lockAnswer = () => !lingering;
+  pg.clients[0].emit("error", new Error("Connection terminated unexpectedly"));
+
+  const claim = claimRoom("own-leaving-next");
+  for (let i = 0; i < 6; i++) {
+    lingering = i < 3;
+    await settle();
+    t.mock.timers.tick(100);
+  }
+  assert.equal(await claim, true, "a room nobody else holds was refused while this process's old session closed");
+  assert.equal(ownsRoom("own-leaving"), true);
+});
+
+describe("who holds a room's lock", () => {
+  type Row = { pid: number; started: string; current: boolean };
+  const held = (pid: number, started: string): Row[] => [{ pid, started, current: false }];
+
+  before(openDatabase);
+  after(async () => void (await closeDatabase()));
+
+  /** The app pool answering with the rows set on it, apart from the ownership connection. */
+  function appPool(t: import("node:test").TestContext) {
+    const app = { rows: [] as Row[], down: false };
+    t.mock.method(pool(), "query", async () => {
+      if (app.down) throw new Error("Query read timeout");
+      return { rows: app.rows };
+    });
+    return app;
+  }
+
+  test("is read on the app pool, and named by the backend's pid and start together", async (t) => {
+    const app = appPool(t);
+    const pg = fakePostgres(t);
+    openOwnership(t);
+    assert.equal(await claimRoom("holder-known"), true);
+
+    for (const [what, rows, holder] of [
+      ["no session", [], "free"],
+      ["this process's session", held(100, "start-0"), "mine"],
+      ["its pid, since given to another session", held(100, "start-9"), "elsewhere"],
+      ["another session started in the same instant", held(999, "start-0"), "elsewhere"],
+    ] as const) {
+      app.rows = [...rows];
+      assert.equal(await lockHolder("holder-known"), holder, what);
+    }
+    app.down = true;
+    assert.equal(await lockHolder("holder-known"), "unreachable");
+    assert.equal(pg.sent(/pg_locks/).length, 0, "a probe queued ahead of the claims on the ownership connection");
+  });
+
+  test("is this process while a session it dropped has not left Postgres", async (t) => {
+    const app = appPool(t);
+    const pg = fakePostgres(t);
+    t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+    openOwnership(t);
+    assert.equal(await claimRoom("holder-dropped"), true);
+    pg.alive = () => true;
+    pg.clients[0].emit("error", new Error("Connection terminated unexpectedly"));
+    await settle();
+
+    app.rows = held(100, "start-0");
+    assert.equal(await lockHolder("holder-dropped"), "mine");
+    app.rows = held(999, "start-9");
+    assert.equal(await lockHolder("holder-dropped"), "elsewhere");
+  });
+});
+
+test("who holds a room's lock is read on the ownership connection while the app pool is not open", async (t) => {
+  const pg = fakePostgres(t);
+  openOwnership(t);
+  assert.equal(await claimRoom("holder-poolless"), true);
+  assert.equal(await lockHolder("holder-poolless"), "mine");
+  assert.equal(pg.sent(/pg_locks/).length, 1);
 });
 
 test("a reclaim that finds the row at another claim's epoch gives the room up once; one at its own keeps it", async (t) => {
@@ -857,6 +948,7 @@ test("a heartbeat renews only records of rooms locked on its own session, and no
   const pg = fakePostgres(t);
   t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
   openOwnership(t);
+  assert.equal(await claimRoom("own-only-claimed"), true);
   assert.equal(await claimRoom("own-renewed"), true);
   assert.equal((await enterTable("own-renewed")).held, true);
   assert.deepEqual(recordsToRenew(pg.clients[0] as unknown as Client).map(([room]) => room), ["own-renewed"]);

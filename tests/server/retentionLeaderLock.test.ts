@@ -3,7 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { register } from "@prometheus-io/client";
-import { withRetentionLock, type RetentionLockClient } from "../../server/game/retention.ts";
+import { sweepRetention, withRetentionLock, type RetentionLockClient } from "../../server/game/retention.ts";
+import { closeDatabase, openDatabase, pool } from "../../server/store/db.ts";
+import { scraped } from "../helpers/scrape.ts";
 
 const lockFailures = async () =>
   (await register.getSingleMetric("retention_sweep_lock_failures_total")?.get())?.values[0]?.value ?? 0;
@@ -45,6 +47,7 @@ function fakePostgres() {
 
 test("exactly one of two instances sweeping at once runs the deletes", async () => {
   const pg = fakePostgres();
+  const skipped = await scraped("retention_sweeps_skipped_total");
   let runs = 0;
   let releaseRun!: () => void;
   const first = withRetentionLock(pg.connect, async () => {
@@ -57,6 +60,8 @@ test("exactly one of two instances sweeping at once runs the deletes", async () 
     runs++;
   });
   assert.equal(second, "skipped");
+  assert.deepEqual(pg.clients[1]!.releasedWith, [undefined], "the skipped sweep kept its pooled connection");
+  assert.equal((await scraped("retention_sweeps_skipped_total")) - skipped, 1);
   assert.equal(runs, 1, "the second instance deleted too");
   releaseRun();
   assert.equal(await first, "ran");
@@ -113,10 +118,20 @@ test("a database that cannot hand out the lock is counted, not read as a peer ho
   };
   await assert.rejects(withRetentionLock(connect, async () => {}), /connection lost/);
   assert.equal(await lockFailures(), before + 2);
+  assert.ok(pg.clients[0]!.releasedWith[0] instanceof Error, "the client whose query failed was not destroyed");
   // A peer holding the lock is a skip, not a failure: no further count.
   const holder = withRetentionLock(pg.connect, async () => {
     assert.equal(await withRetentionLock(pg.connect, async () => {}), "skipped");
   });
   await holder;
   assert.equal(await lockFailures(), before + 2);
+});
+
+test("a sweep that finds the database down is skipped, and does not throw into the timer that runs it", async (t) => {
+  openDatabase();
+  t.after(async () => void (await closeDatabase()));
+  t.mock.method(pool(), "connect", async () => {
+    throw new Error("ECONNREFUSED");
+  });
+  assert.equal(await sweepRetention(), "skipped");
 });

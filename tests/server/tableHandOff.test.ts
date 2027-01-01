@@ -209,6 +209,61 @@ describe("a table handed off at shutdown", () => {
     assert.deepEqual(await applyOrForward(rt, { kind: "rejoin", roomId: room, userId: "besi" }), { ok: false, code: "TABLE_UNREACHABLE" });
   });
 
+  test("passes at once over a peer that is gone or cannot be reached, leaving the budget to the next", async (t) => {
+    scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
+    t.mock.method(Math, "random", () => 0.999);
+    const { rt, offers, asks } = await owningWith(["gone-peer", "unreachable-peer", "live-peer"], (peer) => {
+      if (peer === "unreachable-peer") throw new Error("Redis timeout");
+      return peer === "gone-peer" ? "gone" : "claims";
+    });
+
+    await rt.handOffTables(900);
+    assert.deepEqual(offers, ["gone-peer", "unreachable-peer", "live-peer"]);
+    assert.deepEqual(await applyOrForward(rt, { kind: "rejoin", roomId: room, userId: "besi" }), { ok: true });
+    assert.deepEqual(asks.map((a) => a.to), ["live-peer"]);
+  });
+
+  test("is offered to each peer once, in an order drawn per table, so one peer is not sent them all", async (t) => {
+    scriptLock(t);
+    const tables = [room, `table-hand-off-room-${++rooms}`];
+    useMemoryTableStores(t, { rows: tables.map((id) => [id, duelRow()]) });
+    const peers = ["peer-a", "peer-b", "peer-c"];
+    const orders: string[][] = [];
+    for (const [i, drawn] of [0, 0.999].entries()) {
+      room = tables[i]!;
+      const { rt, offers } = await owningWith(peers, () => "gone");
+      const random = t.mock.method(Math, "random", () => drawn);
+      await rt.handOffTables(2_000);
+      random.mock.restore();
+      assert.deepEqual([...offers].sort(), peers);
+      orders.push(offers);
+    }
+    assert.notEqual(orders[0]![0], orders[1]![0]);
+  });
+
+  test("is offered to nobody more once the budget is spent, and an answer that comes after it changes nothing", async (t) => {
+    const clock = fakeClock();
+    t.after(installClock(clock));
+    scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
+    const { rt, offers } = await owningWith(
+      ["late-peer", "other-late-peer"],
+      () => {
+        clock.advance(2_000);
+        return "claims";
+      },
+      20
+    );
+
+    await rt.handOffTables(2_000);
+    assert.equal(offers.length, 1);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    await settled();
+    assert.equal(ownsRoom(room), true);
+    assert.deepEqual(await applyOrForward(rt, { kind: "rejoin", roomId: room, userId: "besi" }), { ok: false, code: "TABLE_UNREACHABLE" });
+  });
+
   test("is kept, as before, when no peer is alive", async (t) => {
     const { unlocked } = scriptLock(t);
     useMemoryTableStores(t, { rows: [[room, duelRow()]] });
@@ -316,6 +371,42 @@ describe("a table handed off at shutdown", () => {
     await handing;
     assert.deepEqual(await rejoined, { ok: true });
     assert.deepEqual(offers, ["live-peer"]);
+  });
+
+  test("is offered only once every intent being applied has ended, not the first of them", async (t) => {
+    scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
+    const { rt, offers } = await owningWith(["live-peer"], () => "claims");
+    const slow = Promise.withResolvers<void>();
+    t.mock.method(roomStore, "upsertRoomPlayer", async (_roomId: string, userId: string) => {
+      if (userId === "ana") await slow.promise;
+    });
+    const rejoining = applyOrForward(rt, { kind: "rejoin", roomId: room, userId: "ana" });
+    assert.deepEqual(await applyOrForward(rt, { kind: "rejoin", roomId: room, userId: "besi" }), { ok: true });
+    await settled();
+
+    const handing = rt.handOffTables(5_000);
+    await settled();
+    assert.deepEqual(offers, [], "offered while an intent was being applied");
+    slow.resolve();
+    await handing;
+    assert.deepEqual(await rejoining, { ok: true });
+    assert.deepEqual(offers, ["live-peer"]);
+  });
+
+  test("is offered to nobody when it closes while its last write lands", async (t) => {
+    const { unlocked } = scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
+    const { rt, offers } = await owningWith(["live-peer"], () => "claims");
+    const last = Promise.withResolvers<void>();
+    void queueBarrier(room, () => last.promise);
+
+    const handing = rt.handOffTables(2_000);
+    await settled();
+    activeGames.delete(room);
+    last.resolve();
+    await handing;
+    assert.deepEqual([offers, unlocked], [[], []]);
   });
 
   test("is kept when its last write does not land within the budget", async (t) => {
