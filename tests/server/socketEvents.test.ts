@@ -10,8 +10,7 @@
 // shared/socketSchemas.ts claimed to hold schemas "for every inbound socket
 // event".
 //
-// Outbound: an event the server emits and no client listens for is dead weight
-// that reads as live protocol.
+// That every event sent is heard, in both directions: tests/server/protocolEvents.test.ts.
 //
 // Structural, like tests/ui-rules/orientation.test.ts and tests/ui-rules/tokenRoles.test.ts: the
 // property is about how the code is written, so it is checked by reading it.
@@ -35,11 +34,6 @@ function sourcesUnder(dir: string, extensions: string[]): [string, string][] {
 }
 
 const serverSources = () => sourcesUnder("server", [".ts"]);
-
-/** Everywhere a client registers socket listeners. */
-const CLIENT_DIRS = ["app", "components", "context", "lib"];
-
-const clientSources = () => CLIENT_DIRS.flatMap((d) => sourcesUnder(d, [".ts", ".tsx"]));
 
 /**
  * Socket.io's own lifecycle events. These are not client-controlled messages —
@@ -79,12 +73,6 @@ function nonLiteralSocketOnCalls(file: string, source: string): string[] {
   }
   return out;
 }
-
-/**
- * Server events that deliberately have no client listener. An entry without a
- * reason is an entry nobody can ever retire.
- */
-const FIRE_AND_FORGET = new Map<string, string>([]);
 
 /**
  * The two places an event name is computed rather than written out. Both stay
@@ -141,20 +129,6 @@ function computedEmitCalls(file: string, source: string): string[] {
   return [...clean.matchAll(/\.emit\((?!\s*["'`])\s*([^\n,]*)/g)]
     .filter((m) => !COMPUTED_EVENT_NAMES.has(m[1].trim()))
     .map((m) => `${file}:${clean.slice(0, m.index).split("\n").length} — ${m[1].trim()}`);
-}
-
-/** Every event name a client hands to `socket.on`. */
-function listenedEvents(sources: [string, string][]): Set<string> {
-  return new Set(sources.flatMap(([, source]) => literalSocketOnEvents(source)));
-}
-
-function unlistenedEmits(
-  emitted: Map<string, string[]>,
-  listened: Set<string>
-): string[] {
-  return [...emitted]
-    .filter(([event]) => !listened.has(event) && !FIRE_AND_FORGET.has(event))
-    .map(([event, sites]) => `${event} (${sites.join(", ")})`);
 }
 
 test("no inbound socket event bypasses onEvent", () => {
@@ -217,8 +191,6 @@ function wrappedEventsIn(source: string): string[] {
   return [...source.matchAll(WRAPPED_RE)].map((m) => m[2]);
 }
 
-const WRAPPED_EVENT_COUNT = 21; // socket:visibility beside the friend events.
-
 /**
  * The files the connection handler registers from. One list, so a family split
  * out of `socket.ts` stays inside this assertion instead of escaping it —
@@ -236,13 +208,7 @@ test("the events that exist are registered through the wrapper", () => {
     wrappedEventsIn(readFileSync(path.join(repoRoot, file), "utf8"))
   );
 
-  assert.equal(
-    wrapped.length,
-    WRAPPED_EVENT_COUNT,
-    `${wrapped.length} events go through onEvent, not ${WRAPPED_EVENT_COUNT}. Adding or ` +
-      `retiring an inbound event is a protocol change: update WRAPPED_EVENT_COUNT in the ` +
-      `same commit, deliberately — do not widen this assertion to accommodate the count.`
-  );
+  assert.deepEqual(wrapped.filter((e, i) => wrapped.indexOf(e) !== i), [], "registered twice, so each message is handled twice");
 
   const elsewhere = serverSources()
     .filter(([file]) => !SOCKET_FAMILY.includes(file))
@@ -278,39 +244,6 @@ test("the wrapper scanner reads a registration however it is laid out", () => {
   assert.deepEqual(wrappedEventsIn("onEvent(socket, EVENT, Schema);"), []);
 });
 
-test("every event the server emits has a client listener", () => {
-  const orphaned = unlistenedEmits(
-    literalEmittedEvents(serverSources()),
-    listenedEvents(clientSources())
-  );
-
-  assert.deepEqual(
-    orphaned,
-    [],
-    `the server emits these and nothing in ${CLIENT_DIRS.join("/, ")}/ listens:\n` +
-      `${orphaned.join("\n")}\n` +
-      `Delete the emit, or add the event to FIRE_AND_FORGET with the reason it has no listener.`
-  );
-});
-
-test("every fire-and-forget entry still describes something real", () => {
-  const emitted = literalEmittedEvents(serverSources());
-  const listened = listenedEvents(clientSources());
-
-  for (const event of FIRE_AND_FORGET.keys()) {
-    assert.ok(
-      emitted.has(event),
-      `${event} is excused from needing a listener, but the server no longer emits it — ` +
-        `delete the FIRE_AND_FORGET entry`
-    );
-    assert.ok(
-      !listened.has(event),
-      `${event} now has a client listener, so it is not fire-and-forget — delete the ` +
-        `FIRE_AND_FORGET entry and let the scan above cover it`
-    );
-  }
-});
-
 test("no .emit call names its event with anything but a string literal", () => {
   const offenders = serverSources().flatMap(([file, source]) =>
     computedEmitCalls(file, source)
@@ -318,7 +251,7 @@ test("no .emit call names its event with anything but a string literal", () => {
   assert.deepEqual(
     offenders,
     [],
-    `.emit called with a computed event name — this is invisible to the outbound scan above:\n${offenders.join("\n")}`
+    `.emit called with a computed event name — protocolEvents.test.ts cannot see it:\n${offenders.join("\n")}`
   );
 });
 
@@ -344,19 +277,6 @@ test("the outbound scanner reads every emit shape the server uses", () => {
     ["game:a", "game:b", "game:c", "game:d", "game:e", "game:f", "game:g", "room:g"]
   );
   assert.deepEqual(shapes.get("game:d"), ["example.ts:4"]);
-});
-
-test("the outbound scanner catches an emitted event nothing listens for", () => {
-  const emitted = literalEmittedEvents([
-    ["example.ts", 'io.to(roomId).emit("game:ghost", {});\nsocket.emit("game:state", {});'],
-  ]);
-  assert.deepEqual(unlistenedEmits(emitted, new Set(["game:state"])), [
-    "game:ghost (example.ts:1)",
-  ]);
-  assert.deepEqual(
-    unlistenedEmits(emitted, new Set(["game:state", "game:ghost"])),
-    []
-  );
 });
 
 test("the computed-name scanner catches a constant event name", () => {

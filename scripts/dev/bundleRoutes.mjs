@@ -36,6 +36,20 @@ export function expectedRouteKeys(appDir) {
   return keys;
 }
 
+/** Not screens that open on their own: an online table and a replay need a server, and `game` a deal, which the table states are. */
+const NOT_ALONE = /\[|\/_|\/\+|^\.\/(bench|capture|game)\.|\)\/(game|room|replay)\./;
+const NAMED = { index: ["home", "/"], "(online)/index": ["hub", "/(online)"] };
+
+/** The screens a path alone opens. Nobody signed in sees the sign-in in place of an `account` one. */
+export const standaloneScreens = (appDir) =>
+  expectedRouteKeys(appDir)
+    .filter((key) => !NOT_ALONE.test(key))
+    .map((key) => {
+      const route = key.replace(/^\.\/|\.tsx$/g, "");
+      const [name, url] = NAMED[route] ?? [path.basename(route), `/${path.basename(route)}`];
+      return { name, path: url, account: route.startsWith("(online)/") };
+    });
+
 /** The web bundle's own text, whatever the export happened to name it. */
 function readWebBundle(distDir) {
   const jsDir = path.join(distDir, "_expo", "static", "js", "web");

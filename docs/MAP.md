@@ -25,7 +25,7 @@ the agents' own). `README.md` lists every folder and every command.
 | Disconnect, rejoin | `context/useRejoin.ts`, `server/game/tableHandlers.ts` | `docs/product/DISCONNECT-POLICY.md` | `tests/integration/` |
 | Socket messages | `shared/protocol.ts`, `shared/socketSchemas.ts` | `docs/engineering/ARCHITECTURE-ONLINE.md` §3 | `tests/server/`, `tests/integration/` |
 | Stored data | `shared/schema.ts`, `migrations/` | `docs/engineering/ARCHITECTURE-ONLINE.md` §4 | `tests/server/`, `tests/integration/` |
-| Server, releases, backups, app updates | `tools/release/`, `infra/`, `deploy/`, `docs/operations/OPERATIONS.md` | `docs/operations/HOSTING.md`, `docs/adr/0032-self-hosted-on-one-vm.md` | `tests/server/deployRuntime.test.ts`, `tests/tooling/infraScripts.test.ts`, `tests/tooling/release*.test.ts` |
+| Server, releases, backups, app updates | `tools/release/`, `infra/`, `deploy/`, `docs/operations/OPERATIONS.md` | `docs/operations/HOSTING.md`, `docs/adr/0032-self-hosted-on-one-vm.md` | `tests/server/deployRuntime.test.ts`, `tests/tooling/infraScripts.test.ts`, `tests/tooling/release*.test.ts`, `tests/tooling/appUpdate.test.ts` |
 | Accounts, HTTP | `server/http/routes/` | `docs/engineering/ARCHITECTURE.md` §7 | `tests/integration/` |
 | The table's layout | `components/tableLayout.ts`, `components/seatLayout.ts` | `docs/engineering/ARCHITECTURE.md` §6 | `tests/ui-rules/`, `tests/e2e/` |
 | Card motion, landings | `components/flightPose.ts`, `components/table/` | `docs/adr/0008-the-throw-is-the-lantern-mockups.md` | `tests/ui-rules/`, `tests/e2e/` |

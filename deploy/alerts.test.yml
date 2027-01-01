@@ -192,3 +192,85 @@ tests:
       - eval_time: 1m
         alertname: MurlanBackupAgeUnknown
         exp_alerts: []
+
+  # The restore test: never installed, last failed or stopped (an old stamp), and passing.
+  - interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 61m
+        alertname: MurlanRestoreTestFailing
+        exp_alerts:
+          - exp_labels: { severity: ticket, slo: rto }
+            exp_annotations: { summary: "No backup has been shown to restore for 8 days: the weekly test failed, stopped or is not installed. On the server run murlan-restore-test and read the error, or infra/install-maintenance.sh.", runbook: "docs/operations/OPERATIONS.md#maintenance-that-runs-itself" }
+  - interval: 1m
+    input_series:
+      - series: 'murlan_restore_test_passed_timestamp_seconds'
+        values: '-700000x70'
+    alert_rule_test:
+      - eval_time: 61m
+        alertname: MurlanRestoreTestFailing
+        exp_alerts:
+          - exp_labels: { severity: ticket, slo: rto }
+            exp_annotations: { summary: "No backup has been shown to restore for 8 days: the weekly test failed, stopped or is not installed. On the server run murlan-restore-test and read the error, or infra/install-maintenance.sh.", runbook: "docs/operations/OPERATIONS.md#maintenance-that-runs-itself" }
+  - interval: 1m
+    input_series:
+      - series: 'murlan_restore_test_passed_timestamp_seconds'
+        values: '0x70'
+    alert_rule_test:
+      - eval_time: 61m
+        alertname: MurlanRestoreTestFailing
+        exp_alerts: []
+
+  # A reboot or security updates waiting for the owner, and the check that says so.
+  - interval: 1m
+    input_series:
+      - series: 'murlan_reboot_required'
+        values: '1x130'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: MurlanRebootNeeded
+        exp_alerts:
+          - exp_labels: { severity: ticket, slo: security }
+            exp_annotations: { summary: "A security update waits for a reboot. The server will not do it itself: pick a quiet hour and run reboot.", runbook: "docs/operations/OPERATIONS.md#maintenance-that-runs-itself" }
+  - interval: 1m
+    input_series:
+      - series: 'murlan_reboot_required'
+        values: '0x130'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: MurlanRebootNeeded
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'murlan_security_updates_waiting'
+        values: '2x2950'
+    alert_rule_test:
+      - eval_time: 49h
+        alertname: MurlanSecurityUpdatesWaiting
+        exp_alerts:
+          - exp_labels: { severity: ticket, slo: security }
+            exp_annotations: { summary: "Security updates have waited 2 days without installing themselves. On the server run apt update && apt full-upgrade at a quiet hour.", runbook: "docs/operations/OPERATIONS.md#maintenance-that-runs-itself" }
+  - interval: 1m
+    input_series:
+      - series: 'murlan_security_updates_waiting'
+        values: '2x2950'
+    alert_rule_test:
+      - eval_time: 24h
+        alertname: MurlanSecurityUpdatesWaiting
+        exp_alerts: []
+  - interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: MurlanUpdateCheckStopped
+        exp_alerts:
+          - exp_labels: { severity: ticket, slo: security }
+            exp_annotations: { summary: "Nothing has checked the server for updates for a day: run murlan-update-check and read the error, or infra/install-maintenance.sh.", runbook: "docs/operations/OPERATIONS.md#maintenance-that-runs-itself" }
+  - interval: 1m
+    input_series:
+      - series: 'murlan_update_check_timestamp_seconds'
+        values: '0+60x130'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: MurlanUpdateCheckStopped
+        exp_alerts: []

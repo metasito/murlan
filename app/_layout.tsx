@@ -1,7 +1,7 @@
 import { Stack, useGlobalSearchParams, usePathname, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect, useState } from "react";
-import { Platform, StatusBar, View } from "react-native";
+import { Platform, StatusBar, StyleSheet, View } from "react-native";
 import { ReducedMotionConfig, ReduceMotion } from "react-native-reanimated";
 import { useBanner } from "@/context/NotificationContext";
 import { AppProviders } from "@/context/AppProviders";
@@ -118,9 +118,13 @@ export function RootLayoutNav() {
       <OfflineBanner over={over} />
       <UpdateRequired />
       <BenchAutostart />
+      {/* Which screen a device gallery photographs (tools/ci/gallery.mjs): large enough for a device driver to count as on screen. */}
+      {captureEnabled() && <View testID={`at-${pathname}`} style={styles.at} />}
     </View>
   );
 }
+
+const styles = StyleSheet.create({ at: { position: "absolute", top: 0, left: 0, width: 2, height: 2, pointerEvents: "none" } });
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(APP_FONTS);

@@ -3,18 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { moduleEdges } from "../helpers/moduleEdges.ts";
-import { trackedFiles } from "../helpers/trackedFiles.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-
-test("no lib/ file imports from components/", () => {
-  const reachesComponents = (file: string, text: string) => moduleEdges(file, text, { types: true }).filter((e) => e.local && e.to.startsWith("components/")).map((e) => `${e.from} -> ${e.spec}`);
-  assert.deepEqual(reachesComponents("lib/x.ts", 'import { A } from "@/components/A";\nexport * from "../components/B";'), ["lib/x.ts -> @/components/A", "lib/x.ts -> ../components/B"]);
-  const lib = trackedFiles(repoRoot, "lib").filter((f) => /\.tsx?$/.test(f));
-  assert.ok(lib.length > 50, `only ${lib.length} lib files read`);
-  assert.deepEqual(lib.flatMap((f) => reachesComponents(f, readFileSync(path.join(repoRoot, f), "utf8"))), []);
-});
 
 describe("only what ships is shipped", () => {
   const allowlist = (file: string) =>

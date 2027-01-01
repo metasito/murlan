@@ -14,7 +14,7 @@ const needsOf = (job: Job) => [job.needs ?? []].flat();
 const exitOf = (script: string, env: Record<string, string>) =>
   spawnSync("bash", ["-e", "-c", script], { cwd: root, env: { ...process.env, ...env }, encoding: "utf8" }).status;
 
-for (const wf of [".github/workflows/ios.yml", ".github/workflows/maestro.yml"]) {
+for (const wf of [".github/workflows/ios.yml", ".github/workflows/ios-gallery.yml", ".github/workflows/maestro.yml"]) {
   describe(`${wf} runs a device only on attempt 1 of a schedule or a ticket's own branch`, () => {
     const jobs = parse(readFileSync(path.join(root, wf), "utf8")).jobs as Record<string, Job>;
     const verdict = Object.keys(jobs).find((name) => bare(jobs[name]!.if) === "always()");

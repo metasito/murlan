@@ -107,3 +107,6 @@ backups/
 !/.impeccable/config.json
 __pycache__/
 .migrations-check-*
+
+# Written by tools/ci/gallery.mjs for one device run
+.maestro/_gallery.yaml

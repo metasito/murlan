@@ -1,0 +1,33 @@
+# Every night: what main has that production does not, as a Release run that waits for the owner's approval
+# (tools/release/offer.mjs, docs/operations/HOSTING.md § The nightly offer). It releases nothing itself.
+name: Release offer
+
+on:
+  schedule:
+    - cron: "37 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # Starts the Release run, and cancels an older offer still waiting.
+  actions: write
+
+concurrency:
+  group: release-offer
+  cancel-in-progress: false
+
+jobs:
+  offer:
+    name: Offer what is unreleased
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/install
+      - name: Offer main's newest image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release/offer.mjs offer

@@ -312,7 +312,8 @@ minimum:
   installation id and, after a failed start, the error text. Expo calls itself a processor of end-user
   data (<https://expo.dev/privacy-explained>, and its terms), read on 2026-12-29.
 - Resend receives the email address and the verification or reset message so it can deliver it,
-  and the report emails to administrators (that a report is waiting, naming nobody).
+  and the report emails to administrators (that a report is waiting, or how many errors, crashes and bug
+  reports are new; naming nobody).
   Nothing else. It is a processor.
 - The hosting provider holds the database and logs as a processor.
 - Cloudflare carries all traffic, and a separate storage company holds the encrypted backups. Both

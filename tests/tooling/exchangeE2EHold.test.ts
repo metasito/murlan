@@ -74,6 +74,7 @@ describe("the offline exchange overlay's E2E hold", () => {
       [
         ".github/actions/ios-app/action.yml",
         ".github/workflows/ios-app-cache.yml",
+        ".github/workflows/ios-gallery.yml",
         ".github/workflows/ios.yml",
         ".github/workflows/maestro.yml",
         // debug-ios, whose app never leaves its runner.

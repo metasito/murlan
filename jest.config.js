@@ -78,10 +78,11 @@ module.exports = {
   reporters: process.env.CI ? ['agent', `${rootDir}/tools/suites/native/native-budget.mjs`, `${rootDir}/tools/suites/native/results-jest-reporter.mjs`] : ['agent'],
   globalSetup: `${rootDir}/tools/suites/preflightMemory.mjs`,
   // Eight times the slowest test and hook measured on the default (tests/native/helpers/timeoutHeadroom.mjs):
-  // 4.3 s on CI's cold transform cache, 8.6 s in ten local runs at CI's two workers. A test that needs
+  // 4.3 s on CI's cold transform cache, 8.6 s in ten local runs at two workers. A test that needs
   // more names its own.
   testTimeout: 80_000,
   // A worker holds a whole React Native module graph, and jest's default is one
-  // per core — enough of them to exhaust a developer machine's memory.
-  maxWorkers: '50%',
+  // per core — enough of them to exhaust a developer machine's memory. CI's runner has nothing else on it: a third
+  // worker takes a fifth off the suite, and a fourth slows each file toward its budget.
+  maxWorkers: process.env.CI ? 3 : '50%',
 };

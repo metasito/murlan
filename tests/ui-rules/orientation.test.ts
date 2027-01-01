@@ -60,15 +60,8 @@ describe("orientation is never narrowed behind the player's back", () => {
     assert.deepEqual(asked, [turned, turned]);
   });
 
-  test("the phone app and the installed web app are landscape", () => {
-    const appJson = JSON.parse(
-      readFileSync(path.join(repoRoot, "app.json"), "utf8")
-    ) as { expo: { orientation?: string } };
-    assert.equal(
-      appJson.expo.orientation,
-      "landscape",
-      "the owner's ruling on #2346: landscape only, no portrait"
-    );
+  // The phone app's own is tests/tooling/identityDecisions.test.ts's.
+  test("the installed web app is landscape", () => {
     const manifest = JSON.parse(readFileSync(path.join(repoRoot, "public", "manifest.webmanifest"), "utf8")) as { orientation?: string };
     assert.equal(manifest.orientation, "landscape");
   });

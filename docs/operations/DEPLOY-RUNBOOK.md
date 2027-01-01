@@ -413,6 +413,11 @@ Player reports are mailed to each administrator whose own address is verified, s
 app. `/admin` lists each report with Suspend or Restore, and Reset name; its "Suspended
 accounts" panel restores one whose report is gone.
 
+The same addresses get "Something in Murlan needs a look" when the server meets a new error, an error
+or the app's crash reports rise, or a player sends a bug report (`server/http/problemMail.ts` holds the
+thresholds). It is checked every 5 minutes, sent at most once an hour, and holds only counts: read the
+rest on `/admin`. A rise is mailed once a UTC day for each error, and once for crashes.
+
 `/privacy` and `/terms` serve `legal/PRIVACY.md` and `legal/TERMS.md`, read once at boot from the
 `legal/` folder beside `server_dist/` (`server/http/legalPages.ts`). A deploy ships `legal/` with
 the bundle, or the server refuses to start.
@@ -579,8 +584,8 @@ reading. `version` stays local and moves when the product does.
 
 - `EXPO_PUBLIC_DOMAIN` — a native build has no page origin to fall back on, so
   `lib/query-client.ts` throws without it. `eas.json` sets it for both store profiles, and a build
-  reads it there. `eas update` does not: it takes only the EAS environment's variables, so set the same
-  value on expo.dev (`preview` and `production`) before the first update, or that update has no server.
+  reads it there. `eas update` by hand does not: it takes only the EAS environment's variables, and without the value there
+  the update has no server. **App update** exports with `eas.json`'s and checks the bundle names the server.
   A bare host gets `https://`.
 - `EXPO_PUBLIC_DIAGNOSTICS` and any `EXPO_PUBLIC_E2E_*` never reach a store build:
   diagnostics adds cleartext traffic and a microphone prompt to the native project

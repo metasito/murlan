@@ -9,8 +9,7 @@ trigger applies.
 On the owner's Windows machine the shell is **pwsh** (elsewhere, bash): `$PSVersionTable.PSVersion.Major` is **7** or higher, and
 `$OutputEncoding.WebName` is **utf-8**. `&&`/`||` work, `$env:NAME` sets a variable, and a
 multi-line GitHub body still goes through `--body-file`, because the problem is quoting, not
-encoding. Git Bash is available for POSIX scripts. `tests/tooling/shellClaims.test.ts` measures
-both floors against the shell actually running.
+encoding. Git Bash is available for POSIX scripts.
 
 The toolchain is pinned too: `npm run toolchain` (printed at session start) exits 1 on the wrong
 Node major or a missing Playwright build, and names a build that is an alias or copy of another.
@@ -92,5 +91,4 @@ TypeScript, and type-stripping has no Flow plugin) — so a file `node --test` r
 `lib/theme.ts` wraps, and why suites needing the renderer are `.test.tsx` under jest, where Metro
 resolves the package instead.
 
-Every governed file carries a one-line pointer here instead of restating it
-(`tests/tooling/loaderConstraintIsSingleSourced.test.ts`).
+Every governed file carries a one-line pointer here instead of restating it.
