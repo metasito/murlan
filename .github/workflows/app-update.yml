@@ -1,0 +1,78 @@
+# Sends JavaScript and asset changes to installed phones without the stores: to the preview channel, then,
+# once the owner approves, the same update to production (docs/operations/OPERATIONS.md § Publishing an app
+# update without the stores). What it refuses: tools/release/appUpdate.mjs.
+name: App update
+run-name: App update of ${{ github.ref_name }} (${{ inputs.platform }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: "What changed, for the update's name on expo.dev"
+        type: string
+        required: true
+      platform:
+        description: "Whose phones"
+        type: choice
+        options: [ios, android, all]
+        default: ios
+
+permissions:
+  actions: read
+  checks: read
+  contents: read
+
+concurrency:
+  # Also while a run waits for approval, so an older update never follows a newer one.
+  group: app-update
+  cancel-in-progress: false
+
+env:
+  PLATFORM: ${{ inputs.platform }}
+  MESSAGE: ${{ inputs.message }}
+
+jobs:
+  preview:
+    name: Preview
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      groups: ${{ steps.publish.outputs.groups }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/install
+      - uses: expo/expo-github-action@fff17c9d151baaa36bea7a3c408ba2345fd38b7e # v9.0.3
+        with:
+          eas-version: 28.5.0
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Check, then publish to preview
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release/appUpdate.mjs preview
+
+  production:
+    name: Production
+    needs: preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/install
+      - name: The owner approved this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release/offer.mjs approved
+      - uses: expo/expo-github-action@fff17c9d151baaa36bea7a3c408ba2345fd38b7e # v9.0.3
+        with:
+          eas-version: 28.5.0
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Check again, then give production what preview got
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GROUPS_PUBLISHED: ${{ needs.preview.outputs.groups }}
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
+        run: node tools/release/appUpdate.mjs production

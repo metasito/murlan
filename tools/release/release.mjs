@@ -7,11 +7,12 @@
 //   game     the image: web, API and live matches are one. `backend` is the same.
 //   db       dumps the database; with --drop-accounts=N also recreates it and redeploys.
 //   redis    checks Valkey; --restart restarts it.
-//   site     rebuilds the website and pushes its repository.
+//   site     rebuilds the website and pushes its repository. `website` is the same.
 //   all      game, redis and site.
 //
 //   --branch=release/<name> release from that branch (default: main)
 //   --version=<sha|latest>  a commit of the branch (default: latest); an older one rolls back
+//   --forward               refuse a --version without the live commit, as `latest` does
 //   --dry-run               every check, no change
 //   --prelaunch             needed while deploy/runtime.json says launched false
 //   --drop-accounts=N       allow a recreate, naming how many accounts it destroys
@@ -30,13 +31,13 @@ import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
 import { runBin } from "../../scripts/lib/proc.mjs";
 
 const REPO = "metasito/murlan";
-const IMAGE = `ghcr.io/${REPO}`;
+export const IMAGE = `ghcr.io/${REPO}`;
 const SITE_REPO = `${REPO}-royale`;
 const TARGETS = ["status", "all", "game", "db", "redis", "site"];
 const root = path.resolve(import.meta.dirname, "..", "..");
 
 export function targetOf(word) {
-  const target = word === "backend" ? "game" : word;
+  const target = { backend: "game", website: "site" }[word] ?? word;
   return TARGETS.includes(target) ? target : null;
 }
 
@@ -135,7 +136,7 @@ function requireVerifySettings() {
 const refOf = (tag) => (tag.startsWith("sha256-") ? `${IMAGE}@sha256:${tag.slice(7)}` : `${IMAGE}:${tag}`);
 const inspect = (ref, part) => JSON.parse(run("docker", ["buildx", "imagetools", "inspect", ref, "--format", `{{json .${part}}}`]));
 
-function image(ref) {
+export function image(ref) {
   const found = inspect(ref, "Image");
   const labels = (found.config ?? found["linux/amd64"].config).Labels;
   const revision = labels["org.opencontainers.image.revision"];
@@ -166,7 +167,7 @@ const at = (revision, name) => JSON.parse(run("git", ["show", `${revision}:${nam
 const launchedAt = (revision) => ["origin/main", revision].map((commit) => at(commit, "deploy/runtime.json").launched);
 
 /** A commit this clone does not know, its branch deleted, counts as missing. */
-function contains(tip, revision) {
+export function contains(tip, revision) {
   try {
     run("git", ["merge-base", "--is-ancestor", revision, tip], { stdio: "pipe" });
     return true;
@@ -285,7 +286,7 @@ async function game(revision) {
     stdio: "inherit",
     env: { ...process.env, CANDIDATE_LABELS: JSON.stringify(next.labels), LIVE_LABELS: live ? JSON.stringify(live.labels) : "" },
   });
-  const behind = forwardRefusal({ version: flags.version, live: live?.revision, next: revision, contained: live && contains(revision, live.revision) });
+  const behind = forwardRefusal({ version: flags.forward ? "latest" : flags.version, live: live?.revision, next: revision, contained: live && contains(revision, live.revision) });
   if (behind) (dry ? warn : fail)(behind);
   if (at("origin/main", "deploy/runtime.json").launched !== true && !flags.prelaunch) {
     if (!dry) fail("not launched: pass --prelaunch for a rehearsal");
@@ -442,6 +443,7 @@ async function main() {
     options: {
       branch: { type: "string", default: "main" },
       version: { type: "string", default: "latest" },
+      forward: { type: "boolean" },
       "dry-run": { type: "boolean" },
       prelaunch: { type: "boolean" },
       "drop-accounts": { type: "string" },
@@ -449,7 +451,7 @@ async function main() {
       restart: { type: "boolean" },
     },
   });
-  const target = targetOf(positionals[0]) ?? fail(`usage: npm run release -- <${TARGETS.join("|")}|backend> [flags]`);
+  const target = targetOf(positionals[0]) ?? fail(`usage: npm run release -- <${TARGETS.join("|")}|backend|website> [flags]`);
   flags = values;
   if (!isReleaseBranch(flags.branch)) fail(`only main and release/<name> are released, not '${flags.branch}'`);
   dry = Boolean(flags["dry-run"]) || target === "status";

@@ -25,8 +25,9 @@ release 2026-12-30).
 
 | To | Do |
 | --- | --- |
-| Release the game, web included | GitHub → Actions → **Release** → Run workflow, or `npm run release -- game` (§ Releasing) |
-| Change the website or a legal text | edit here, then `npm run store:site -- <site repository>` and push it |
+| Release the game, web included | approve the night's offer (§ The nightly offer); or GitHub → Actions → **Release** → Run workflow, or `npm run release -- game` (§ Releasing) |
+| Change the website or a legal text | edit here, merge, then **Release** → `what` = `website`, or `npm run release -- site` |
+| Fix the phone app without the stores | GitHub → Actions → **App update** (`OPERATIONS.md` § Publishing an app update without the stores) |
 | See whether the game is up | `https://game.murlanroyale.com/health/ready`; a failed **Uptime** run emails you |
 | See errors | `https://game.murlanroyale.com/admin`, then the app's logs in Coolify |
 | Something is broken | `OPERATIONS.md` § Incidents |
@@ -86,9 +87,10 @@ Every commit of `main` or a `release/<name>` branch that passes CI is published 
 `ghcr.io/metasito/murlan:<commit>` (main's newest also as `:latest`), labelled with its commit, `PROTOCOL_VERSION`,
 `MIN_PROTOCOL_VERSION` and `GAME_SCHEMA_VERSION` (`.github/workflows/publish-image.yml`). Nothing deploys.
 
-**The Release button** (GitHub → Actions → **Release** → Run workflow) has three choices in `what`: `game`
-(below), `status` (what runs, changes nothing) and `monitoring` (`OPERATIONS.md` § Monitoring; needs the
-`ALERT_EMAIL` secret in the `production` environment). Only people with write access to the repository can
+**The Release button** (GitHub → Actions → **Release** → Run workflow) has four choices in `what`: `game`
+(below), `status` (what runs, changes nothing), `monitoring` (`OPERATIONS.md` § Monitoring; needs the
+`ALERT_EMAIL` secret in the `production` environment) and `website` (rebuilds `murlanroyale.com` and pushes its
+repository; needs `SITE_TOKEN` there). `offer` stays empty. Only people with write access to the repository can
 press it. The database, Valkey, the tunnel and the server itself are set up by the scripts in `infra/`, run
 on the server (`OPERATIONS.md` § First-time setup).
 
@@ -108,6 +110,19 @@ the deploy started rolls back to the previous image, unless the database was rec
 Coolify starts the new container, waits for it to be healthy, then stops the old one, which hands
 its tables over through Valkey. **Matches survive; connections still drop once** and reconnect
 within about 10 s.
+
+### The nightly offer
+
+Every night `.github/workflows/release-offer.yml` compares `:live` with main's newest image. When something the
+image is built from changed, it starts a **Release** run that lists the changes in its summary and waits: GitHub
+notifies you, and **Review deployments** → **Approve and deploy** releases it. Nothing happens until then, and
+after 30 days GitHub drops it. A newer offer replaces one still waiting; **Reject** drops it until the next night.
+
+- It releases exactly the commit it lists, and refuses if production has since moved past it.
+- The run refuses unless GitHub recorded an approval for it, and no offer is made while `production` has no
+  required reviewer: the **Release offer** run is then red.
+- Two releases never run together: the second refuses, and is started again after the first.
+- After a rollback the next offer still contains what was rolled back: reject it until the fix is merged.
 
 ### A release branch
 
@@ -163,8 +178,9 @@ The web app ships inside the server image, so a release updates it. Native apps 
 
 ### Settings, once
 
-In the repository: Settings → Environments → `production` (add yourself as a required reviewer if you
-want a second click). The workflow fails, naming the setting, while one is missing.
+In the repository: Settings → Environments → `production`. **Required reviewers: add yourself**, and leave
+"Prevent self-review" off: the nightly offer and **App update** refuse without it. Every run that uses the
+environment then waits for your click, `status` included. The workflow fails, naming the setting, while one is missing.
 
 | Name | Kind | Value |
 | --- | --- | --- |
@@ -173,6 +189,8 @@ want a second click). The workflow fails, naming the setting, while one is missi
 | `METRICS_TOKEN` | secret | the app's `METRICS_TOKEN` |
 | `COOLIFY_URL` | variable | Coolify at the server's Tailscale IPv4: `http://100.x.y.z:8000` (`monitoring` refuses a name) |
 | `ALERT_EMAIL` | secret | where `monitoring` mails its alerts |
+| `SITE_TOKEN` | secret | for `website`: a fine-grained GitHub token for `metasito/murlan-royale` alone, with Contents read and write |
+| `EXPO_TOKEN` | repository secret, not the environment's | an expo.dev access token, for **App update** and **EAS Build** |
 | `PUBLIC_URL` | variable | the game's public `https://` address, no trailing slash |
 
 The GHCR package is public, so the server pulls it without a login. Before the first release, create
@@ -206,6 +224,7 @@ Schema and wire changes are expand, then migrate, then contract, in separate rel
 | Publishing and releasing run the live image beside the candidate on one Postgres and Valkey, play, stop the old one, and require the match to continue (`tools/release/two-version.ts`) | a change between instances, to stored matches or to the schema that breaks the overlap |
 | The candidate's `GAME_SCHEMA_VERSION` is the live one or one above (`tools/release/guards.mjs`) | matches discarded at hand-off: a row older than the upgrade chain is **deleted** (`server/game/tableLifecycle.ts`) |
 | `MIN_PROTOCOL_VERSION` is at most the oldest supported store build's, kept in `deploy/oldest-store-protocol` (empty: no store build yet) | locking out installed apps |
+| An app update speaks the live server's `PROTOCOL_VERSION`, fits a recorded store build and was approved (`tools/release/appUpdate.mjs`) | an update that breaks installed apps |
 
 ## Backups and recovery
 

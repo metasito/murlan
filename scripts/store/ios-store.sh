@@ -47,6 +47,9 @@ xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$out/app.xcarchive" \
   -allowProvisioningUpdates DEVELOPMENT_TEAM="$team" CODE_SIGN_STYLE=Automatic archive
 
+app=$(echo "$out"/app.xcarchive/Products/Applications/*.app)
+[ -s "$app/EXUpdates.bundle/fingerprint" ] || die "the build holds no fingerprint, so it could never get an app update."
+
 # manageAppVersionAndBuildNumber: App Store Connect picks the next build number.
 cat > "$out/export.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -62,3 +65,5 @@ xcodebuild -exportArchive -archivePath "$out/app.xcarchive" -exportPath "$out/ex
   -exportOptionsPlist "$out/export.plist" -allowProvisioningUpdates
 
 echo "Uploaded. It appears under TestFlight in App Store Connect in a few minutes. Archive: $out/app.xcarchive"
+node tools/release/appUpdate.mjs record "$app" "$sha" ||
+  die "uploaded, but its fingerprint is not recorded, so app updates will refuse this build. Once 'git push' works here: node tools/release/appUpdate.mjs record '$app' $sha"

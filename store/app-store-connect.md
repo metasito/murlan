@@ -93,7 +93,9 @@ the repository. Then, for every build:
 git pull && npm run ios:store
 ```
 
-It refuses anything but a clean `main` whose `CI gate` passed. It takes the settings from `eas.json`, builds, signs, picks the build number and uploads. The team is `ios.appleTeamId` in
+It refuses anything but a clean `main` whose `CI gate` passed. It takes the settings from `eas.json`, builds, signs, picks the build number and uploads, then
+records the build's fingerprint as a git tag, without which it gets no app update (`docs/operations/OPERATIONS.md` § Publishing an app
+update without the stores). The team is `ios.appleTeamId` in
 `app.json`.
 
 ## Reading testers' feedback

@@ -103,8 +103,7 @@ Keep every password and key in a password manager.
           checklist (#44): nothing in this repository can tell whether the monitor exists.
 15. [ ] GitHub: add the settings in `HOSTING.md` § Settings, once. Its `COOLIFY_TOKEN` is a second token,
         without `read:sensitive`.
-16. [ ] Before the first store submission: name Cloudflare and Expo in `PRIVACY.md`, set
-        `EXPO_PUBLIC_DOMAIN` in the EAS `preview` and `production` environments (for app updates), and fill the
+16. [ ] Before the first store submission: name Cloudflare and Expo in `PRIVACY.md`, and fill the
         `submit` placeholders in `eas.json`.
 
 ## Launching
@@ -221,19 +220,26 @@ runtime version makes sure an update only reaches builds it fits.
 A build too old for the server shows "Update required": its button loads the update published for
 that build, or opens the store page when there is none (`lib/device/getUpdate.ts`).
 
-Publish only what the live server can serve (same `PROTOCOL_VERSION`), from a clean checkout of
-the released commit plus your fix:
+**To publish:** release the server first, then GitHub → Actions → **App update** → Run workflow, from `main` or a
+release branch whose `CI gate` is green. The run (`.github/workflows/app-update.yml`):
 
-```bash
-npx eas-cli@latest login                 # once
-# the fingerprint must match the installed build's, or no one gets the update:
-npx eas-cli@latest fingerprint:compare --build-id <production build id>
-npx eas-cli@latest update --channel preview --environment preview --message "what changed"
-# try it on a preview build, then:
-npx eas-cli@latest update --channel production --environment production --message "what changed"
-```
+1. **Checks** (`tools/release/appUpdate.mjs`): `CI gate`, the same `PROTOCOL_VERSION` as the live server, and a
+   fingerprint that a recorded store build has. What it cannot read, it refuses.
+2. Publishes to the `preview` channel, with the settings of `eas.json`'s `production` profile.
+3. Waits for your approval. **Try it first** on a phone with a `preview` build of the same native code (EAS Build →
+   `preview`; a TestFlight build listens to `production` only), then approve; reject it otherwise, since the next
+   run waits for this one.
+4. Checks again, against the commit the live server reports, and gives production the very update preview got.
 
-Players get it on the second launch: the first downloads it. To undo, run
+The protocol does not cover the HTTP routes: an update that calls a new one needs the server that has it live.
+
+**Recorded builds.** EAS knows its own. `npm run ios:store` builds have no EAS build ID, so after the upload it
+pushes the fingerprint Xcode built into the app as the tag `store-ios-<fingerprint>`; the Mac needs `git push`
+access. A build uploaded before this existed has no tag and gets no update: upload a new one, or, if its archive is
+still there, `node tools/release/appUpdate.mjs record <the .app inside the archive> <its commit>`. To stop updates to
+a build, delete its tag.
+
+Players get it on the second launch: the first downloads it. To undo, run `npx eas-cli@latest login` once, then
 `npx eas-cli@latest update:rollback`. The web app is not affected; it ships with the server.
 
 ## Incidents
