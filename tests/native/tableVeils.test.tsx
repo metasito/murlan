@@ -132,6 +132,14 @@ const VEILED_UNDER: Record<string, Record<Reason, boolean>> = {
 /** Every child the game layer can hold, and the role that veils it; `silent` holds nothing to stop on. */
 const ROLE: Record<string, keyof typeof VEILED_UNDER | 'silent'> = {
   'bomb-word': 'silent',
+  'royal-word': 'silent',
+  'run-word-7': 'silent',
+  'run-word-8': 'silent',
+  'run-word-9': 'silent',
+  'run-word-10': 'silent',
+  'run-word-11': 'silent',
+  'run-word-12': 'silent',
+  'run-word-13': 'silent',
   effects: 'silent',
   'grey-scrim': 'silent',
   'start-reason-gate': 'sheet',
