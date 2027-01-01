@@ -139,7 +139,7 @@ test("online — the invite sheet is a modal dialog with a name, and Escape clos
   await goToOnlineLobby(page);
   await createRoom(page, { playerCount: 2, gameMode: "free_for_all" });
 
-  await page.getByRole("button", { name: it["room.invite"] }).click();
+  await page.getByRole("button", { name: it["room.invite"], exact: true }).click();
   const sheet = page.getByRole("dialog", { name: it["room.inviteFriendsTitle"] });
   await expect(sheet).toBeVisible();
   // What tells assistive technology to ignore everything outside the dialog.
@@ -247,7 +247,7 @@ test("online — an offline friend is listed, found by name and sent the room's 
 
   await goToOnlineLobby(page);
   await createRoom(page, { playerCount: 2, gameMode: "free_for_all" });
-  await page.getByRole("button", { name: it["room.invite"] }).click();
+  await page.getByRole("button", { name: it["room.invite"], exact: true }).click();
   const sheet = page.getByRole("dialog", { name: it["room.inviteFriendsTitle"] });
   await expect(sheet.getByText(friend, { exact: true })).toBeInViewport();
 
