@@ -9,12 +9,21 @@ import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { SocketProvider } from "@/context/SocketContext";
 import { SettingsProvider } from "@/context/SettingsContext";
 import { NotificationProvider } from "@/context/NotificationContext";
+import { useUnder13 } from "@/lib/device/ageSignal";
+import { GameCenterSync } from "@/lib/device/gameCenter";
 import { OrientationProvider, TurnedInsets } from "@/lib/device/orientation";
 import { MusicHost } from "@/lib/device/musicHost";
+import gameCenter from "@/modules/murlan-game-center";
 
 function AccountNotifications({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   return <NotificationProvider accountId={user?.id}>{children}</NotificationProvider>;
+}
+
+function AccountGameCenter() {
+  const { user } = useAuth();
+  const under13 = useUnder13();
+  return gameCenter && user && !under13 ? <GameCenterSync key={user.id} userId={user.id} /> : null;
 }
 
 /**
@@ -35,6 +44,7 @@ export function AppProviders({ children, random }: { children: React.ReactNode; 
             <GestureHandlerRootView style={{ flex: 1 }}>
               <OrientationProvider>
                 <AuthProvider>
+                  <AccountGameCenter />
                   <AccountNotifications>
                     <SocketProvider random={random}>
                       <GameProvider>{children}</GameProvider>

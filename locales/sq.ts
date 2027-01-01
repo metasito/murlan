@@ -735,6 +735,8 @@ export const sq: Record<keyof typeof en, string> = {
   "ladder.friendsEmptyTitle": "Ende pa shokë",
   "ladder.friendsEmptyBody": "Shto shokë për të parë kush është më lart në renditje.",
   "ladder.friendsEmptyAction": "Gjej shokë",
+  "ladder.gameCenter": "Game Center",
+  "ladder.gameCenterSignIn": "Hyr nga cilësimet e pajisjes.",
 
   // -------------------------------------------------------------------- bot.*
   // The names are proper nouns and stay as they are; only the play style is translated.
