@@ -246,12 +246,15 @@ export async function vacateSeat(
     playOn = false,
     left = false,
     waits = false,
+    together = [userId],
   }: {
     /** Whether one player left goes on against the bots mid-round, as between rounds, or the match is over. */
     playOn?: boolean;
     left?: boolean;
     /** The leaver asked for it, so it costs them a wait: not a crash, and not an account taken from the table. */
     waits?: boolean;
+    /** Everyone whose seat goes at the same moment as this one: none of them outlasted another. */
+    together?: readonly string[];
   } = {}
 ) {
   const game = activeGames.get(roomId);
@@ -297,7 +300,8 @@ export async function vacateSeat(
     emitVoteState(rt.out.room(roomId), game);
     // `seat_bot_takeover` above already told the table.
     if (remaining === 0) {
-      rateEmptiedMatch(rt, game, userId);
+      const gone = new Set([...game.vacatedSeats.values()].map((s) => s.userId));
+      rateEmptiedMatch(rt, game, together.filter((id) => gone.has(id)));
       return closeTable(rt, roomId, null);
     }
     seatBotTakeovers.inc();
@@ -329,7 +333,7 @@ export async function vacateSeat(
     serveState(rt, game);
     // Sets rooms.status = "finished" and writes the row itself; the write is
     // awaited so the disposal below deletes a row that already exists.
-    await handleRoundOver(rt, roomId, game, remaining > 0 ? { out, winners } : undefined, remaining > 0 ? undefined : userId);
+    await handleRoundOver(rt, roomId, game, remaining > 0 ? { out, winners } : undefined, remaining > 0 ? undefined : [userId]);
     disposeGame(rt, roomId);
     return;
   }
@@ -350,7 +354,7 @@ export async function handSeatToBot(
   rt: TableRuntime,
   roomId: string,
   userId: string,
-  options?: { playOn?: boolean }
+  options?: { playOn?: boolean; together?: readonly string[] }
 ): Promise<void> {
   const game = activeGames.get(roomId);
   if (!game) return;

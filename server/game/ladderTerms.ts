@@ -37,13 +37,13 @@ export function rankedInMatch(game: Pick<OnlineGameState, "ladder" | "playerMap"
   return rankedAmong(dealtIn, game.ladder.friends);
 }
 
-/** What the match ending at `game` is rated on. Everybody gone, whoever held out `last` is the one who stayed. */
+/** What the match ending at `game` is rated on. Everybody gone, whoever held out `last` stayed: one player, or those who went together. */
 export function ratedAtEnd(
   game: Pick<OnlineGameState, "ladder" | "playerMap" | "vacatedSeats" | "cumulativeScores">,
-  { cutShort, last }: { cutShort: boolean; last?: string }
+  { cutShort, last }: { cutShort: boolean; last?: readonly string[] }
 ): ReturnType<typeof standingsOf> {
   const seated = Object.values(game.playerMap);
-  const here = seated.length === 0 && last !== undefined ? [last] : seated;
+  const here = seated.length === 0 && last !== undefined ? last : seated;
   return standingsOf(game.ladder, {
     here: here.map((userId) => ({ userId, points: game.cumulativeScores[userId] ?? 0 })),
     gone: [...game.vacatedSeats.values()].map((seat) => seat.userId).filter((userId) => !here.includes(userId)),

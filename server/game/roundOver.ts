@@ -77,7 +77,7 @@ function oweRating(rt: TableRuntime, game: OnlineGameState, outcome: RoundOutcom
  * Resolves a finished round and hands its results to the commit. Never rejects; settles once
  * `game:round_over` has gone out, or the commit was left to retry. `last` is who left the table empty with it.
  */
-export function handleRoundOver(rt: TableRuntime, roomId: string, game: OnlineGameState, walkout?: Walkout, last?: string): Promise<void> {
+export function handleRoundOver(rt: TableRuntime, roomId: string, game: OnlineGameState, walkout?: Walkout, last?: readonly string[]): Promise<void> {
   // Cleared here, synchronously: the caller already flipped `state.roundOver`
   // true in this same tick, so a rejoin reading `game.lastRoundOverPayload`
   // must never be able to observe that flag alongside the previous round's payload.
@@ -321,11 +321,8 @@ export async function voidAbandonedMatch(rt: TableRuntime, roomId: string, game:
   await closeMatchWithoutScoring(rt, roomId, game, true);
 }
 
-/**
- * Nobody left between two rounds of an undecided match: whoever went before the `last` owes the ladder last
- * place. Without one, those still seated went together and exchange nothing.
- */
-export function rateEmptiedMatch(rt: TableRuntime, game: OnlineGameState, last?: string): void {
+/** Nobody left between two rounds of an undecided match: whoever went before the `last` owes the ladder last place. */
+export function rateEmptiedMatch(rt: TableRuntime, game: OnlineGameState, last: readonly string[]): void {
   if (game.matchOver) return;
   closeMatch(game, { endedByVote: true });
   void track(oweRating(rt, game, closedMatchPayload(game, false), { cutShort: true, last }) ?? Promise.resolve());
