@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import {
   View, ScrollView, StyleSheet, StyleProp, ViewStyle, KeyboardAvoidingView, type ScrollViewInstance,
 } from 'react-native';
-import Animated, { LinearTransition, ReduceMotion } from 'react-native-reanimated';
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import { useOwnedValue } from '@/lib/motion';
 import { usePrefersReducedMotion } from '@/lib/accessibility';
 import { Motion, Spacing } from '@/lib/theme';
 import { keyboardBehavior } from '@/lib/device/keyboard';
@@ -22,8 +23,35 @@ const MORE_BELOW_H = 24;
 /** A scroller cuts off what rises out of its frame or falls beside it: in a room it reaches this far up, and to the left as far as a portrait's shadow. */
 const OVER = { up: Spacing.sm, left: 48 };
 const PILL_LINE_H = 44;
-/** A card goes to its new place (a keyboard came, a view grew) and never jumps to it. */
-const CARD_MOVES = LinearTransition.duration(Motion.duration.travel).reduceMotion(ReduceMotion.Never);
+/** A card that grows or shrinks by more than this is laid out anew, and fades in there; a tab's words under the key are less. */
+const ANEW = 64;
+const ANEW_FROM = 0.35;
+
+/** A card glides from where it stood to its new place (a keyboard came), and never jumps to it. The whole of it
+ * is moved: a phone's layout transition would move the wrapper alone, whose children are laid out at their new size at once. */
+function useCardGlide(card: CardPlace | undefined, reduceMotion: boolean) {
+  const dx = useOwnedValue(0);
+  const dy = useOwnedValue(0);
+  const seen = useOwnedValue(1);
+  const was = useRef(card);
+  const { x = 0, y = 0, w = 0, h = 0 } = card ?? {};
+  useLayoutEffect(() => {
+    const from = was.current;
+    was.current = card;
+    if (reduceMotion || !from || !card || (from.x === x && from.y === y && from.w === w && from.h === h)) return;
+    const eased = { duration: Motion.duration.travel, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never };
+    // From where it is seen now, so that one move turned into another goes on from there.
+    dx.set(dx.get() + from.x + from.w / 2 - x - w / 2);
+    dy.set(dy.get() + from.y + from.h / 2 - y - h / 2);
+    dx.set(withTiming(0, eased));
+    dy.set(withTiming(0, eased));
+    if (Math.abs(from.w - w) > ANEW || Math.abs(from.h - h) > ANEW) {
+      seen.set(ANEW_FROM);
+      seen.set(withTiming(1, eased));
+    }
+  }, [card, x, y, w, h, reduceMotion, dx, dy, seen]);
+  return useAnimatedStyle(() => ({ opacity: seen.get(), transform: [{ translateX: dx.get() }, { translateY: dy.get() }] }));
+}
 /** A page this tall lying down holds more than a phone's: what is on its slab no longer hangs from the title row. */
 const ROOMY = 400;
 
@@ -77,7 +105,7 @@ export function MenuFrame({ children, header, aside: thing, open = false, card, 
   const tall = useTextRoom() > 1 && onSlab;
   const beside = lying && !!aside;
   const offline = useOfflineBanner();
-  const reduceMotion = usePrefersReducedMotion();
+  const glide = useCardGlide(card, usePrefersReducedMotion());
   const over = Math.min(OVER.left, page.left);
 
   const inner = [centered && styles.centered, onSlab ? styles.onSlab : styles.bounded, style];
@@ -148,7 +176,7 @@ export function MenuFrame({ children, header, aside: thing, open = false, card, 
           </>
         ) : (
           <Comes beat={card ? "card" : "board"} style={styles.fill}>
-            {card ? <Animated.View testID="menu-content" pointerEvents="box-none" layout={reduceMotion ? undefined : CARD_MOVES} style={{ marginLeft: card.x - card.ground.x, marginTop: card.y - card.ground.top, width: card.w, height: card.h }}>{children}</Animated.View> : scrolling}
+            {card ? <Animated.View testID="menu-content" pointerEvents="box-none" style={[{ marginLeft: card.x - card.ground.x, marginTop: card.y - card.ground.top, width: card.w, height: card.h }, glide]}>{children}</Animated.View> : scrolling}
             {goesOn}
           </Comes>
         )}

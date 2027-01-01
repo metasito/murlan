@@ -142,7 +142,7 @@ export function VerifyEmailScreen() {
   const later = params.next !== undefined && <FormLink label={t("verifyEmail.later")} onPress={onward} />;
   return (
     <AccountPage
-      title={t("verifyEmail.title")}
+      title={t("verifyEmail.enterTitle")}
       onBack={params.next === undefined ? undefined : onward}
       name={user?.username}
       mood={errors.any ? "sour" : undefined}
