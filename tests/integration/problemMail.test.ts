@@ -56,10 +56,10 @@ describe("the email about what is failing", { skip: hasDatabase() ? false : skip
   const bug = (minutes: number) =>
     server.query("INSERT INTO bug_reports (user_id, created_at, description) VALUES ($1, $2, 'secret words')", [owner.user.id, ago(minutes)]);
 
-  /** The emails one check sends. */
-  const check = async () => {
+  /** The emails sent by `checks` instances checking at once. */
+  const check = async (checks = 1) => {
     rmSync(mailSink, { force: true });
-    await mailProblems();
+    await Promise.all(Array.from({ length: checks }, () => mailProblems()));
     const lines = existsSync(mailSink) ? readFileSync(mailSink, "utf8").split("\n").filter(Boolean) : [];
     return lines.map((line) => JSON.parse(line) as { to: string; text: string });
   };
@@ -88,7 +88,7 @@ describe("the email about what is failing", { skip: hasDatabase() ? false : skip
   test("a flood is one email an hour, and the next one holds only what came since", async () => {
     await error("first", { first: 5 });
     await crashes(50, 5);
-    assert.equal((await Promise.all([mailProblems(), check(), mailProblems()]))[1].length, 1, "instances checking at once each mailed");
+    assert.equal((await check(3)).length, 1, "instances checking at once each mailed");
 
     time += 30 * 60_000;
     for (let i = 0; i < 20; i++) await error(`more${i}`, { first: 2 });
