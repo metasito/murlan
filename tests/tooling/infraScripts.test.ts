@@ -19,6 +19,13 @@ test("the infra shell scripts parse", () => {
   }
 });
 
+// Under pipefail, `grep -q` stops at the first match and the writer dies of SIGPIPE: a match reads as a failure.
+test("no infra script pipes into grep -q", () => {
+  for (const file of ["setup-vm.sh", "coolify-resources.sh", "install-backups.sh", "install-maintenance.sh", "backup/run.sh", "backup/restore-test.sh", "update-check.sh", "monitoring/secrets.sh"]) {
+    assert.doesNotMatch(read(`infra/${file}`), /\|\s*grep\s+-[a-zA-Z]*q/, file);
+  }
+});
+
 test("the backup image holds every file its scripts import", () => {
   const dockerfile = read("infra/backup/Dockerfile");
   const allowed = read("infra/backup/Dockerfile.dockerignore");
