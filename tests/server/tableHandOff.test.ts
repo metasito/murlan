@@ -54,7 +54,7 @@ const dealt = () => [
 async function owningWith(
   live: string[],
   claims: (peer: string) => "claims" | "gone" | "refuses" | "silent",
-  claimAfterMs = 0,
+  claimAfter: number | Promise<void> = 0,
   peers: Partial<Peers> = {}
 ) {
   const handlers = new Map<string, InstanceHandler>();
@@ -79,7 +79,8 @@ async function owningWith(
         const answer = claims(to);
         if (answer === "gone") return false;
         const claimed = answer === "claims";
-        if (answer !== "silent") setTimeout(() => reply(HAND_OFF_ANSWER, { kind: HAND_OFF_ANSWER, ask: message.ask, claimed }), claimAfterMs);
+        const tell = () => reply(HAND_OFF_ANSWER, { kind: HAND_OFF_ANSWER, ask: message.ask, claimed });
+        if (answer !== "silent") void (typeof claimAfter === "number" ? setTimeout(tell, claimAfter) : claimAfter.then(tell));
         return true;
       },
       send: async (to, message) => {
@@ -247,18 +248,19 @@ describe("a table handed off at shutdown", () => {
     t.after(installClock(clock));
     scriptLock(t);
     useMemoryTableStores(t, { rows: [[room, duelRow()]] });
+    const late = Promise.withResolvers<void>();
     const { rt, offers } = await owningWith(
       ["late-peer", "other-late-peer"],
       () => {
         clock.advance(2_000);
         return "claims";
       },
-      20
+      late.promise
     );
 
     await rt.handOffTables(2_000);
     assert.equal(offers.length, 1);
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    late.resolve();
     await settled();
     assert.equal(ownsRoom(room), true);
     assert.deepEqual(await applyOrForward(rt, { kind: "rejoin", roomId: room, userId: "besi" }), { ok: false, code: "TABLE_UNREACHABLE" });
