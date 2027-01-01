@@ -54,20 +54,21 @@ describe("Redis unreachable", { skip: hasDatabase() ? false : skipMessage() }, (
     }
   });
 
+  // Its account's own passes alone: the logout above is retried inside this test too.
   test("a revocation retried once Redis is back spares a socket opened after it", { timeout: 420_000 }, async (t) => {
+    const name = uniqueUsername("rc");
+    const { user, cookie } = await register(server, name);
     const passes: boolean[] = [];
     const { transport } = server.rt;
     const send = transport.serverSideEmit.bind(transport) as (...args: unknown[]) => boolean;
     t.mock.method(transport, "serverSideEmit", (...args: unknown[]) => {
       const answered = args.at(-1);
-      if (typeof answered !== "function") return send(...args);
+      if (typeof answered !== "function" || (args[1] as { userId?: string }).userId !== user.id) return send(...args);
       return send(...args.slice(0, -1), (err: unknown, ...rest: unknown[]) => {
         passes.push(!err);
         answered(err, ...rest);
       });
     });
-    const name = uniqueUsername("rc");
-    const { cookie } = await register(server, name);
     proxy.refuse(true);
     const changed = await post(cookie, "/api/auth/change-password", {
       currentPassword: "murlan-test-pw",
