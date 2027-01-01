@@ -413,6 +413,11 @@ Player reports are mailed to each administrator whose own address is verified, s
 app. `/admin` lists each report with Suspend or Restore, and Reset name; its "Suspended
 accounts" panel restores one whose report is gone.
 
+The same addresses get "Something in Murlan needs a look" when the server meets a new error, an error
+or the app's crash reports rise, or a player sends a bug report (`server/http/problemMail.ts` holds the
+thresholds). It is checked every 5 minutes, sent at most once an hour, and holds only counts: read the
+rest on `/admin`. A rise is mailed once a UTC day for each error, and once for crashes.
+
 `/privacy` and `/terms` serve `legal/PRIVACY.md` and `legal/TERMS.md`, read once at boot from the
 `legal/` folder beside `server_dist/` (`server/http/legalPages.ts`). A deploy ships `legal/` with
 the bundle, or the server refuses to start.

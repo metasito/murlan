@@ -30,6 +30,7 @@ test("server/game reaches socket/ and http/ only through these edges", () => {
   const edges = upwardEdges(sourcesUnder(REPO, ["server/game"]));
   assert.deepEqual(edges, [
     "gamePersistence.ts -> http/clock.ts",
+    "gamePersistence.ts -> http/problemMail.ts",
     "gameTimers.ts -> http/clock.ts",
     "gameTimers.ts -> http/testOnlyEnv.ts",
     "gameTurn.ts -> http/clock.ts",

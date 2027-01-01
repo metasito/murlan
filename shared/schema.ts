@@ -301,6 +301,17 @@ export const errorGroupUsers = pgTable("error_group_users", {
   lastSeen: timestamp("last_seen").notNull(),
 }, (t) => [primaryKey({ columns: [t.fingerprint, t.userId] }), index("error_group_users_user_id_idx").on(t.userId)]);
 
+/** One row: the last email telling administrators what is failing (`server/http/problemMail.ts`). Names no account. */
+export const problemMail = pgTable("problem_mail", {
+  id: integer("id").primaryKey().default(1),
+  /** When an instance last set out to send one, whether or not it went. */
+  triedAt: timestamp("tried_at").notNull(),
+  /** What the last one that went out covered, up to here. */
+  coveredTo: timestamp("covered_to").notNull(),
+  /** What was mailed as rising, as `<UTC day> <error fingerprint or "crashes">`. */
+  told: text("told").array().notNull().default([]),
+});
+
 /**
  * What a player says is wrong, in their own words, plus the context they would
  * otherwise have to be asked for. Kept for BUG_REPORT_RETENTION_DAYS.

@@ -1,6 +1,7 @@
 import { logger } from "../shared/logger.ts";
 import { commitRoundResults, creditMatchWin, unlockedBy, type UnlockedAchievements } from "./roundResults.ts";
 import { sweepRetention } from "./retention.ts";
+import { mailProblems } from "../http/problemMail.ts";
 import { activeGames, audienceOf, isShuttingDown, seatedVoters } from "./gameRoom.ts";
 import { matchStillPlayed } from "./matchLedger.ts";
 import { knownAway } from "./presenceAnswer.ts";
@@ -396,6 +397,7 @@ export function startSweeper(rt: TableRuntime, resumeOrphans: (rt: TableRuntime)
         resume(),
         sweepFinishedTables(rt).catch((err: unknown) => logger.error({ err }, "Sweeping finished tables failed")),
         sweepRetention(),
+        mailProblems().catch((err: unknown) => logger.error({ err }, "Mailing what is failing failed")),
       ]).finally(() => {
         sweeping = false;
       }));

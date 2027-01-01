@@ -306,6 +306,8 @@ along as a reset key only. The next-round vote is told the same way (`voteDeadli
   one: the account's deletion takes its rows and leaves the error. All are added up in memory and upserted every 10 s (`telemetryTally`), a failed
   write being kept for the next. None turns `synchronous_commit` off: at one commit per 10 s an
   instance there is nothing to gain.
+- **`problem_mail`** (`server/http/problemMail.ts`): one row, what the last email to the administrators
+  about errors, crashes and bug reports covered. It holds the hourly limit across instances and restarts.
 - **`user_ratings`**: one row per player per season, primary key `(user_id, season)`.
   The season is `YYYY-MM` **derived from the clock**, never written by a scheduled job:
   a reset that has to run on a host that sleeps is a reset that eventually does not.

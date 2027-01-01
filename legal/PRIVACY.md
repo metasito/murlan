@@ -31,7 +31,7 @@ account.
 
 **Email.** Your address is used for exactly two things: confirming the address is yours, and
 resetting your password if you forget it. The one exception is an administrator of the service, whose
-address also receives the notices of player reports described below. We send no newsletters, no marketing, and no game
+address also receives the notices of player reports, errors and bug reports described below. We send no newsletters, no marketing, and no game
 notifications by email, and we never sell or share your address. While a confirmation or reset is
 outstanding we hold a hashed copy of the one-time code. Using the code marks it spent; the hash
 itself is deleted when it expires, which is minutes later.
@@ -165,7 +165,8 @@ on the web, the app does not ask.
 
 - **Resend** delivers our verification and password-reset email. Your address and the contents of
   that message pass through Resend so it can be sent. It also delivers the email that tells our
-  administrators a player report is waiting, which names nobody.
+  administrators a player report is waiting, and the one that counts new errors, crash reports and bug
+  reports. Neither names anybody or quotes what you wrote.
   Resend receives nothing else about you.
 - **Apple** confirms who you are when you use Sign in with Apple, so it knows that you use the game. We
   send it back only the codes and tokens it gave us. It delivers mail to an address that hides yours.
