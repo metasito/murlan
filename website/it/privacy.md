@@ -1,4 +1,4 @@
-<!-- translates legal/PRIVACY.md at 3fd39ba2872b -->
+<!-- translates legal/PRIVACY.md at c808ab39001c -->
 
 # Murlan — Informativa sulla privacy
 

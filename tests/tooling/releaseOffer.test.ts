@@ -17,7 +17,7 @@ function ask(command: string, answers: Record<string, unknown>) {
   try {
     const gh = path.join(dir, "gh.cjs");
     writeFileSync(gh, `const answers = ${JSON.stringify(answers)};
-const key = Object.keys(answers).find((k) => process.argv[3].includes(k));
+  const key = Object.keys(answers).find((k) => process.argv[3].includes(k));
 if (!key) { console.error("unexpected gh " + process.argv.slice(2).join(" ")); process.exit(1); }
 console.log(JSON.stringify(answers[key]));`);
     const { status, stderr } = spawnSync(process.execPath, ["tools/release/offer.mjs", command], {

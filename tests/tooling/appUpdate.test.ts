@@ -100,9 +100,9 @@ console.log(JSON.stringify(args.includes(".Image") ? { config: { Labels } } : { 
   }
 }
 
-const shims = { skip: process.platform === "win32" && "the stand-ins on PATH are scripts Windows does not start" };
+const NO_SHIMS = process.platform === "win32" && "the stand-ins on PATH are scripts Windows does not start";
 
-test("preview gets the update, and production then gets that same one", shims, async () => {
+test("preview gets the update, and production then gets that same one", { skip: NO_SHIMS }, async () => {
   const preview = await publish("preview");
   assert.ok(preview.passed, preview.stderr);
   assert.equal(preview.output, "groups=g1\n");
@@ -122,7 +122,7 @@ for (const [name, command, state, why] of [
   ["no recorded build at all", "production", { tags: [] }, /no recorded store build/],
   ["a bundle that names another server", "preview", { domain: "localhost" }, /does not name the server/],
 ] as const) {
-  test(`${name} publishes nothing`, shims, async () => {
+  test(`${name} publishes nothing`, { skip: NO_SHIMS }, async () => {
     const { passed, published, stderr } = await publish(command, state as Parameters<typeof publish>[1]);
     assert.equal(passed, false);
     assert.match(stderr, why);
