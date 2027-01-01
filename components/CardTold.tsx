@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
   stacked: { flexDirection: "column", alignItems: "flex-start", gap: Spacing.xs },
   stackedWords: { flexGrow: 0 },
   boxed: { padding: Spacing.sm, backgroundColor: Colors.overlayStrong },
-  saysWords: { flexShrink: 1, flexGrow: 1, fontFamily: Font.text, fontSize: FontSize.sm, lineHeight: SAID_H, color: Menu.words },
+  saysWords: { flexShrink: 1, flexGrow: 1, minWidth: 0, fontFamily: Font.text, fontSize: FontSize.sm, lineHeight: SAID_H, color: Menu.words },
   scroller: { flex: 1, margin: -Spacing.xs },
   told: { flexGrow: 1, justifyContent: "center", gap: Spacing.md, padding: Spacing.xs },
   words: { gap: Spacing.xs },

@@ -32,7 +32,7 @@ test("account recovery — verify a fresh address, then reset a forgotten passwo
   await page.waitForURL(/\/verify-email/);
 
   const verifyToken = await readMailToken(email, copy["mail.verifySubject"]);
-  await page.getByRole("textbox", { name: "Codice di verifica" }).fill(verifyToken);
+  await page.getByRole("textbox", { name: "Codice dell'email" }).fill(verifyToken);
   await page.getByRole("button", { name: "Verifica" }).click();
   // The success state, not a screen that closed itself: a redeemed code and a
   // tap that did nothing would otherwise look the same.

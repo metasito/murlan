@@ -257,7 +257,7 @@ describe('app/verify-email', () => {
     await fireEvent.press(resend);
     expect(accountCalls().at(-1)).toEqual(['POST', '/api/auth/resend-verification', { locale: 'it' }]);
     // In the place of what stood there, so that no key under it moves.
-    expect(screen.queryByText(locale['verifyEmail.body'])).toBeNull();
+    expect(screen.queryByText(locale['verifyEmail.bodyTo'].replace('{{email}}', 'fresh@example.test'))).toBeNull();
     await view.unmount();
   });
 
@@ -273,7 +273,7 @@ describe('app/verify-email', () => {
       fireEvent.press(screen.getByRole('button', { name: locale['verifyEmail.submit'] }));
     });
     await waitFor(() => expect(screen.getAllByRole('alert')).toEqual([screen.getByTestId('field-error')]));
-    expect(screen.getByText(locale['verifyEmail.body'])).toBeTruthy();
+    expect(screen.getByText(locale['verifyEmail.bodyTo'].replace('{{email}}', 'signedin@example.test'))).toBeTruthy();
     expect(screen.getByTestId('field-refused')).toBeTruthy();
     await view.unmount();
   });

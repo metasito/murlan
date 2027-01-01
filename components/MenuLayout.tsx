@@ -2,7 +2,9 @@ import React from 'react';
 import {
   View, ScrollView, StyleSheet, StyleProp, ViewStyle, KeyboardAvoidingView, type ScrollViewInstance,
 } from 'react-native';
-import { Spacing } from '@/lib/theme';
+import Animated, { LinearTransition, ReduceMotion } from 'react-native-reanimated';
+import { usePrefersReducedMotion } from '@/lib/accessibility';
+import { Motion, Spacing } from '@/lib/theme';
 import { keyboardBehavior } from '@/lib/device/keyboard';
 import { clipOverflow } from '@/lib/platform';
 import { BackdropFade, SlabFade } from '@/components/BackdropFade';
@@ -20,6 +22,8 @@ const MORE_BELOW_H = 24;
 /** A scroller cuts off what rises out of its frame or falls beside it: in a room it reaches this far up, and to the left as far as a portrait's shadow. */
 const OVER = { up: Spacing.sm, left: 48 };
 const PILL_LINE_H = 44;
+/** A card goes to its new place (a keyboard came, a view grew) and never jumps to it. */
+const CARD_MOVES = LinearTransition.duration(Motion.duration.travel).reduceMotion(ReduceMotion.Never);
 /** A page this tall lying down holds more than a phone's: what is on its slab no longer hangs from the title row. */
 const ROOMY = 400;
 
@@ -73,6 +77,7 @@ export function MenuFrame({ children, header, aside: thing, open = false, card, 
   const tall = useTextRoom() > 1 && onSlab;
   const beside = lying && !!aside;
   const offline = useOfflineBanner();
+  const reduceMotion = usePrefersReducedMotion();
   const over = Math.min(OVER.left, page.left);
 
   const inner = [centered && styles.centered, onSlab ? styles.onSlab : styles.bounded, style];
@@ -143,7 +148,7 @@ export function MenuFrame({ children, header, aside: thing, open = false, card, 
           </>
         ) : (
           <Comes beat={card ? "card" : "board"} style={styles.fill}>
-            {card ? <View testID="menu-content" pointerEvents="box-none" style={{ marginLeft: card.x - card.ground.x, marginTop: card.y - card.ground.top, width: card.w, height: card.h }}>{children}</View> : scrolling}
+            {card ? <Animated.View testID="menu-content" pointerEvents="box-none" layout={reduceMotion ? undefined : CARD_MOVES} style={{ marginLeft: card.x - card.ground.x, marginTop: card.y - card.ground.top, width: card.w, height: card.h }}>{children}</Animated.View> : scrolling}
             {goesOn}
           </Comes>
         )}
