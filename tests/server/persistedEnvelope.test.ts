@@ -8,6 +8,7 @@ import { NO_SEATS } from "../helpers/duelRow.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import {
   GAME_SCHEMA_VERSION,
+  OLDEST_GAME_SCHEMA_VERSION,
   packPersistedState,
   persistedEnvelopeSchema,
   persistedMatchSchema,
@@ -275,32 +276,42 @@ describe("rows the restore path refuses", () => {
 
   test("an older row the chain reaches goes through every step from its version, then the parse", () => {
     const row = pack();
-    const { joinCode, ...old } = row;
+    const { joinCode, ...rest } = row;
+    const old = { ...rest, schemaVersion: OLDEST_GAME_SCHEMA_VERSION };
     const steps = [
       (r: Record<string, unknown>) => ({ ...r, code: r.code ?? "first-step" }),
       (r: Record<string, unknown>) => ({ ...r, joinCode: r.code }),
     ];
     const restored = unpackPersistedState(old, steps);
     assert.equal(restored.ok && restored.joinCode, "first-step");
-    const half = unpackPersistedState({ ...old, schemaVersion: GAME_SCHEMA_VERSION + 1, code: "second-step" }, steps);
+    const half = unpackPersistedState({ ...old, schemaVersion: OLDEST_GAME_SCHEMA_VERSION + 1, code: "second-step" }, steps);
     assert.equal(half.ok && half.joinCode, "second-step");
     assert.deepEqual(unpackPersistedState(old, [() => { throw new Error("x"); }]), {
       ok: false,
-      reason: `schema version ${GAME_SCHEMA_VERSION} could not be upgraded`,
+      reason: `schema version ${OLDEST_GAME_SCHEMA_VERSION} could not be upgraded`,
     });
   });
 
-  test("a row below this version", () => {
-    assert.match(refusal({ ...pack(), schemaVersion: GAME_SCHEMA_VERSION - 1 }), new RegExp(`schema version ${GAME_SCHEMA_VERSION - 1}`));
+  test("a match of version 1 past its first round, already rated round by round, is not rated again at its end", () => {
+    const row = pack();
+    const ladder = (roundsPlayed: number) => {
+      const restored = unpackPersistedState({ ...row, schemaVersion: 1, match: { ...row.match, roundsPlayed, ladder: { friends: [] } } });
+      return restored.ok ? restored.match.ladder : "refused";
+    };
+    assert.deepEqual([ladder(0), ladder(2)], [{ friends: [] }, null]);
+  });
+
+  test("a row below the oldest version read", () => {
+    assert.match(refusal({ ...pack(), schemaVersion: OLDEST_GAME_SCHEMA_VERSION - 1 }), new RegExp(`schema version ${OLDEST_GAME_SCHEMA_VERSION - 1}`));
   });
 
   test("a row a newer revision wrote is refused and kept; an older one is deleted", async (t) => {
     const newer = `version-${GAME_SCHEMA_VERSION + 1}`;
-    const older = `version-${GAME_SCHEMA_VERSION - 1}`;
+    const older = `version-${OLDEST_GAME_SCHEMA_VERSION - 1}`;
     const { rows } = useMemoryTableStores(t, {
       rows: [
         [newer, { ...pack(), schemaVersion: GAME_SCHEMA_VERSION + 1 }],
-        [older, { ...pack(), schemaVersion: GAME_SCHEMA_VERSION - 1 }],
+        [older, { ...pack(), schemaVersion: OLDEST_GAME_SCHEMA_VERSION - 1 }],
       ],
     });
 

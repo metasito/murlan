@@ -9,7 +9,7 @@ import {
   type LastMove,
 } from "../lib/game/gameEngine.ts";
 import { cardOf, packCard, packCards, type Packed } from "./packedCards.ts";
-import type { LadderTerms } from "../lib/game/rating.ts";
+import type { LadderTerms, Standing } from "../lib/game/rating.ts";
 import { MAX_REPLAY_MOVES, openingCounts, type ReplayMove, type ReplaySeat } from "../lib/game/replay.ts";
 import { roundOverSchema, type RoundOverPayload } from "./protocol.ts";
 import {
@@ -140,13 +140,20 @@ export type EnvelopeUpgrade = (row: Record<string, unknown>) => Record<string, u
  * touched, and a write keeps the row's own `pendingResults` (`activeGameStore.write`): a step may
  * change those only so that both versions' entries still read.
  */
-export const ENVELOPE_UPGRADES: readonly EnvelopeUpgrade[] = [];
+export const ENVELOPE_UPGRADES: readonly EnvelopeUpgrade[] = [
+  // 2: a pending entry may hold `standings`. One without is a round of version 1, rated by its own results.
+  // A match of version 1 past its first round has been moving the ranking round by round, so its end must not.
+  (row) => {
+    const match = row.match as Record<string, unknown> | undefined;
+    return { ...row, match: match?.roundsPlayed ? { ...match, ladder: null } : match, schemaVersion: 2 };
+  },
+];
 
 /** A row below this is discarded. */
 export const OLDEST_GAME_SCHEMA_VERSION = 1;
 
 /** A literal because tools/release/guards.mjs reads it as text; a test holds it to the chain. */
-export const GAME_SCHEMA_VERSION = 1;
+export const GAME_SCHEMA_VERSION = 2;
 
 /** A row that does not say, or says it unreadably, counts for nothing. */
 const ladderTerms = z
@@ -272,8 +279,10 @@ export interface PendingResult {
   round: number;
   finishedAt: number;
   gameMode: GameMode;
-  /** The match's terms, carried with the round so a retry rates it as the first try would have. */
+  /** What the match this entry ends is rated on, carried so a retry rates it as the first try would have; null while it goes on. */
   ladder: LadderTerms;
+  standings?: Standing[];
+  /** Empty where the entry only rates a match that ended with no round to record. */
   results: StoredGameResult[];
   outcome: RoundOutcome;
   seats: ReplaySeat[];
@@ -416,6 +425,7 @@ const pendingResult = z.object({
   finishedAt: z.number().int().positive(),
   gameMode: gameModeSchema,
   ladder: ladderTerms,
+  standings: z.array(z.object({ userId: z.string(), placement: z.number().int().positive() })).optional(),
   results: z.array(gameResult),
   outcome: z.object(roundOverSchema.shape).omit({ ratingDeltas: true, ratingsAfter: true }),
   seats: z.array(

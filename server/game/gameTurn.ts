@@ -22,7 +22,7 @@ import {
   turnDeadlineOf,
 } from "./gameTimers.ts";
 import { closeTable, disposeGame, publishState, safeTimer, serveState, tableOrderOf } from "./gamePersistence.ts";
-import { endMatchBetweenRounds, handleRoundOver, voidAbandonedMatch } from "./roundOver.ts";
+import { endMatchBetweenRounds, handleRoundOver, rateEmptiedMatch, voidAbandonedMatch } from "./roundOver.ts";
 import { commitMove } from "./tableMoves.ts";
 import { autoMoveForSeat } from "../../lib/game/autoMove.ts";
 import { concedeRound, type GameState } from "../../lib/game/gameEngine.ts";
@@ -246,12 +246,15 @@ export async function vacateSeat(
     playOn = false,
     left = false,
     waits = false,
+    together = [userId],
   }: {
     /** Whether one player left goes on against the bots mid-round, as between rounds, or the match is over. */
     playOn?: boolean;
     left?: boolean;
     /** The leaver asked for it, so it costs them a wait: not a crash, and not an account taken from the table. */
     waits?: boolean;
+    /** Everyone whose seat goes at the same moment as this one: none of them outlasted another. */
+    together?: readonly string[];
   } = {}
 ) {
   const game = activeGames.get(roomId);
@@ -282,7 +285,7 @@ export async function vacateSeat(
 
   if (game.gameState.roundOver && left && remaining > 0 && !game.matchOver) {
     tellWalkout();
-    endMatchBetweenRounds(rt, roomId, game, winnersWith([]));
+    await endMatchBetweenRounds(rt, roomId, game, winnersWith([]));
     disposeGame(rt, roomId);
     return;
   }
@@ -296,7 +299,11 @@ export async function vacateSeat(
     announceBotTakeover(rt, roomId, userId, username, seat);
     emitVoteState(rt.out.room(roomId), game);
     // `seat_bot_takeover` above already told the table.
-    if (remaining === 0) return closeTable(rt, roomId, null);
+    if (remaining === 0) {
+      const gone = new Set([...game.vacatedSeats.values()].map((s) => s.userId));
+      rateEmptiedMatch(rt, game, together.filter((id) => gone.has(id)));
+      return closeTable(rt, roomId, null);
+    }
     seatBotTakeovers.inc();
     // The same write the mid-round tail makes. Nothing above this branch records an abandonment
     // a round there is none of, but `releasedSeats` and `vacatedSeats` were both
@@ -326,7 +333,7 @@ export async function vacateSeat(
     serveState(rt, game);
     // Sets rooms.status = "finished" and writes the row itself; the write is
     // awaited so the disposal below deletes a row that already exists.
-    await handleRoundOver(rt, roomId, game, remaining > 0 ? { out, winners } : undefined);
+    await handleRoundOver(rt, roomId, game, remaining > 0 ? { out, winners } : undefined, remaining > 0 ? undefined : [userId]);
     disposeGame(rt, roomId);
     return;
   }
@@ -347,7 +354,7 @@ export async function handSeatToBot(
   rt: TableRuntime,
   roomId: string,
   userId: string,
-  options?: { playOn?: boolean }
+  options?: { playOn?: boolean; together?: readonly string[] }
 ): Promise<void> {
   const game = activeGames.get(roomId);
   if (!game) return;

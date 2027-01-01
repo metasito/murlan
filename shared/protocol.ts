@@ -13,7 +13,7 @@ import type { FriendRequestAccepted, FriendRequestIncoming } from "./http.ts";
 import type * as Inbound from "./socketSchemas.ts";
 import type { TranslationParams } from "./i18n.ts";
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 export const MIN_PROTOCOL_VERSION = 1;
 
 /** The handshake's refusal for a bundle older than MIN_PROTOCOL_VERSION. */
@@ -288,8 +288,6 @@ const scoreLine = z.object({
 const ratingAfter = z.object({
   rating: z.number(),
   rounds: z.number(),
-  /** What the whole match has done to the rating so far; absent where a restart lost the count. */
-  matchDelta: z.optional(z.number()),
 });
 
 /**
@@ -308,12 +306,12 @@ const roundOverFields = z.object({
   matchContinues: z.boolean(),
   isDraw: z.boolean(),
   /**
-   * By user id, and empty for a round that earns no rating, or whose results
+   * By user id, and empty while the match goes on, for one that is not rated, or whose results
    * commit failed: the deltas the commit wrote (server/game/roundResults.ts).
    */
   ratingDeltas: z.record(z.string(), z.number()),
   /**
-   * Each rated seat's standing as the round's commit left it, keyed as
+   * Each rated player's standing as the match's commit left it, keyed as
    * `ratingDeltas`.
    */
   ratingsAfter: z.record(z.string(), ratingAfter),

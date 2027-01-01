@@ -114,7 +114,7 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
       }
     });
 
-    /** One round of a two-seat room, and what it left the two of them on the ladder and in their history. */
+    /** One round of a two-seat room, which the first of them then leaves, and what it left the two of them on the ladder and in their history. */
     async function playTwo(prefix: string, openedBy: "room:create" | "room:quickmatch", { friends = false } = {}) {
       const clients = await makeClients(server, [`${prefix}_alice`, `${prefix}_bob`]);
       const ids = clients.map((c) => c.user.id);
@@ -124,6 +124,11 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
         const over = (await playRoundOut(clients.map((c) => c.socket), () => {
           clients[0]!.socket.emit("room:start");
         })) as RoundOverPayload;
+        const midMatch = await server.query("SELECT 1 FROM user_ratings WHERE user_id = ANY($1)", [ids]);
+        assert.deepEqual(midMatch, [], "a round of a match still going moves nobody");
+        const ended = waitFor(clients[1]!.socket, "game:round_over");
+        clients[0]!.socket.emit("room:leave");
+        const end = (await ended) as RoundOverPayload;
         const history = await eventually(async () => {
           const res = await server.query<{ rating_delta: number | null }>(
             "SELECT rating_delta FROM round_history WHERE user_id = ANY($1)",
@@ -136,16 +141,16 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
           [ids]
         );
         const played = await server.query("SELECT 1 FROM user_stats WHERE user_id = ANY($1) AND rounds_played = 1", [ids]);
-        return { over, ratings, deltas: history.map((h) => h.rating_delta), played: played.length };
+        return { over, end, ids, ratings, deltas: history.map((h) => h.rating_delta), played: played.length };
       } finally {
         for (const c of clients) c.socket.close();
       }
     }
 
     async function movesNothing(...round: Parameters<typeof playTwo>) {
-      const { over, ratings, deltas, played } = await playTwo(...round);
+      const { over, end, ratings, deltas, played } = await playTwo(...round);
       assert.deepEqual(ratings, []);
-      assert.deepEqual([over.ratingDeltas, over.ratingsAfter], [{}, {}]);
+      assert.deepEqual([end.matchOver, end.ratingDeltas, end.ratingsAfter], [true, {}, {}]);
       assert.equal(over.recorded, true);
       assert.deepEqual(deltas, [null, null]);
       assert.equal(played, 2);
@@ -156,22 +161,22 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
 
     // In turn: two at once ask for the same table, and matchmaking seats one's player at the other's.
     describe("a quick match", { concurrency: false }, () => {
-      test("between strangers moves both, one by what it moves the other", async () => {
-        const { over, ratings, deltas, played } = await playTwo("lad", "room:quickmatch");
+      test("between strangers moves both when it ends, the one who left down by what the other gains", async () => {
+        const { end, ids, ratings, played } = await playTwo("lad", "room:quickmatch");
         assert.equal(ratings.length, 2);
+        assert.ok(end.ratingDeltas[ids[0]!]! < 0);
         for (const row of ratings) {
           assert.equal(row.season, seasonKey(new Date()), "the row lands in the month it was played");
           assert.equal(row.rounds, 1);
-          assert.notEqual(row.rating, START_RATING, "a finished round must actually move the rating");
+          assert.notEqual(row.rating, START_RATING, "a finished match must actually move the rating");
           assert.deepEqual(
-            over.ratingsAfter[row.user_id],
-            { rating: row.rating, rounds: row.rounds, matchDelta: row.rating - START_RATING },
+            end.ratingsAfter[row.user_id],
+            { rating: row.rating, rounds: row.rounds },
             "game:over announces the standing the ladder then writes"
           );
         }
         // Both accounts are new, so they share a K, under which lib/game/rating.ts conserves exactly.
         assert.equal(ratings.reduce((sum, r) => sum + r.rating - START_RATING, 0), 0);
-        assert.equal(deltas.reduce((sum, d) => sum! + d!, 0), 0);
         assert.equal(played, 2);
       });
 

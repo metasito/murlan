@@ -100,9 +100,9 @@ And at the round's end (`resolveRoundEnd`, `server/game/onlineGameLogic.ts`):
   exclusion is gone (row D below); what still tells the two apart is `SeatScoring.crownable`,
   built by `seatScoringOf` (`server/game/onlineGameLogic.ts`).
 - The abandoned seat is ordered **behind every seat that played the round out**, so a walkout
-  is genuinely last, and that placement is what the results commit rates (`server/game/roundResults.ts`).
+  is genuinely last, and that placement is what the results commit records (`server/game/roundResults.ts`).
 - `gameResults` for that one round is keyed by the **departed userId**, not by `bot:<seat>` —
-  which is how the last-place finish reaches their rating and history at all.
+  which is how the last-place finish reaches their history at all.
 
 Three consequences of that arrangement, as of 2026-09-02, were worth stating plainly, because two of them are
 almost certainly not what anyone chose:
@@ -476,8 +476,8 @@ match with a departed seat — because a scoreboard that silently fails to add u
    there is no longer an anomaly to explain.
 8. **The seat is reclaimable by the same account for the life of the match.** `SEAT_RELEASED`
    survives only for a restored row that kept `releasedSeats` but lost its `vacatedSeats` entry; a finished or gone table answers `GAME_NOT_FOUND` or `GAME_NO_LONGER_VALID`.
-9. **The abandonment already recorded stands** — last place, streak, and rating where the match counts for the ranking —
-   and returning does not undo it.
+9. **The abandonment already recorded stands** — last place and streak — and returning does not undo it.
+   The rating moves once, as the match ends, and only for whoever had not come back (owner, 2027-01-01).
 10. **Once a seat has been vacated mid-match, any remaining player may call a unanimous vote to
     end the match**, penalty-free for everyone still present.
 11. **A match everybody abandoned before a single point is scored is voided and rated for nobody.**
@@ -487,7 +487,7 @@ match with a departed seat — because a scoreboard that silently fails to add u
     seats still holding cards are placed behind them, fewest cards first, and the round end
     then moves every abandoned seat to the very back, so the walkout finishes last. The round
     is scored as a normal round end and the table is disposed. On the ladder those who stayed exchange
-    nothing between them (`walkoutTerms`, `lib/game/rating.ts`), and nobody still holding cards earns a
+    nothing between them (`standingsOf`, `lib/game/rating.ts`), and nobody still holding cards earns a
     medal from it. If no human is left
     at all, the bots place among themselves and nothing is written. (`vacateSeat`,
     `server/game/gameTurn.ts`; wording for the owner to confirm in review.)

@@ -5,10 +5,10 @@ import { userRatings, users } from "../../shared/schema.ts";
 import {
   PROVISIONAL_ROUNDS,
   provisionalLeft,
-  ratedFinishers,
   seasonKey,
   seedRating,
   type RatedSeat,
+  type Standing,
 } from "../../lib/game/rating.ts";
 import type { LeaderboardEntryDto, RatingDto } from "../../shared/http.ts";
 
@@ -66,19 +66,16 @@ async function currentRow(tx: Reader, userId: string, season: string): Promise<S
 }
 
 /**
- * Which seats this round rates, re-ranked so a dropped account closes the gap it leaves. `live`
- * is the accounts the results transaction locked (`lockUsers`): an account deleted mid-round
- * still holds its seat in the results, and cannot be rated.
+ * Whom a match rates, with the record each brings to it. `live` is the accounts the results
+ * transaction locked (`lockUsers`): a bot is none, and an account deleted meanwhile cannot be rated.
  */
 export async function ratedSeatsOf(
   tx: Tx,
-  seatResults: { userId: string; placement: number }[],
+  standings: readonly Standing[],
   season: string,
   live: ReadonlySet<string>
 ): Promise<RatedSeat[]> {
-  // Re-run rather than filter in place: the deltas read placement as a rank out
-  // of the seats present, so dropping one has to close the gap it leaves.
-  const finishers = ratedFinishers(ratedFinishers(seatResults).filter((f) => live.has(f.userId)));
+  const finishers = standings.filter((s) => live.has(s.userId));
   if (finishers.length < 2) return [];
   const rows = await currentRows(tx, finishers.map((f) => f.userId), season);
   return finishers.map((f): RatedSeat => ({ userId: f.userId, placement: f.placement, ...rows.get(f.userId)! }));

@@ -59,16 +59,18 @@ export async function commitRoundResults(
 ): Promise<ResultsCommit> {
   const finishedAt = new Date(entry.finishedAt);
   const humans = entry.results.filter((r) => !isBotSeatKey(r.userId));
+  // A row stored before matches were rated whole names no standings: its round is rated as it then was.
+  const rated = entry.ladder ? (entry.standings ?? entry.results).filter((r) => !isBotSeatKey(r.userId)) : [];
   try {
     const { unlocked, ...ratings } = await transaction(async (tx) => {
       // Everyone the round names, so none is deleted between this read and the commit, and an
       // account already gone is written as `deleteUser` leaves one.
-      const live = await lockUsers(tx, [...new Set([...humans.map((r) => r.userId), ...namedInSeats(entry.seats)])]);
+      const live = await lockUsers(tx, [...new Set([...humans.map((r) => r.userId), ...namedInSeats(entry.seats), ...rated.map((r) => r.userId)])]);
       const seats = liveSeatsOf(entry.seats, live);
       const opponentIds = entry.results.map((o) => (isBotSeatKey(o.userId) || live.has(o.userId) ? o.userId : ""));
       const seated = humans.filter((r) => live.has(r.userId));
 
-      const finishers = entry.ladder ? await ratedSeatsOf(tx, entry.results, seasonKey(finishedAt), live) : [];
+      const finishers = await ratedSeatsOf(tx, rated, seasonKey(finishedAt), live);
       const deltas = ratingDeltas(finishers, entry.ladder?.friends);
       const after = finishers.flatMap((s) => {
         const delta = deltas.get(s.userId);

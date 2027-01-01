@@ -455,7 +455,7 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
     const writers = server.rt.writers;
     const real = writers.applyPendingResults;
     writers.applyPendingResults = () => new Promise<never>(() => {});
-    void driveRound(clients, () => clients[0]!.socket.emit("room:start"), { onExchange: "giveback", ms: 60_000 }).catch(() => {});
+    void driveRound(clients, () => clients[0]!.socket.emit("room:start", { matchLength: "single" }), { onExchange: "giveback", ms: 60_000 }).catch(() => {});
     try {
       await eventually(async () => {
         const [row] = await server.query<{ n: number }>(
@@ -487,7 +487,7 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
     const ids = clients.map((c) => c.user.id);
     const lock = await lockSeats(ids);
     try {
-      const over = driveRound(clients, () => clients[0]!.socket.emit("room:start"), { onExchange: "giveback", ms: 60_000 });
+      const over = driveRound(clients, () => clients[0]!.socket.emit("room:start", { matchLength: "single" }), { onExchange: "giveback", ms: 60_000 });
       over.catch(() => {});
       await lock.waitForBlocked(1, THE_COMMITS_LOCK);
       const game = activeGames.get(room.roomId)!;

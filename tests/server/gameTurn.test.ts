@@ -520,7 +520,7 @@ describe("vacateSeat", () => {
     await vacateSeat(rt, ROOM, "cai", { left: true });
 
     const [over] = events("game:round_over") as RoundOverPayload[];
-    assert.deepEqual([over?.voided, over?.matchOver, over?.roundsPlayed], [false, false, 3]);
+    assert.deepEqual([over?.voided, over?.matchOver, over?.roundsPlayed], [false, true, 3]);
     assert.equal(activeGames.has(ROOM), false);
   });
 
@@ -626,7 +626,7 @@ describe("vacateSeat", () => {
       const over = told(events);
       assert.deepEqual([over.recorded, over.scores.map((s) => s.points)], [true, [2, 3, 1, 0]]);
       assert.deepEqual(writes("creditMatchWin").map((w) => w.args), [[ROOM, ["ben"]]]);
-      assert.ok(!game.endedByVote, "a walkout was kept as a vote");
+      assert.ok(game.endedByVote, "a table being closed could be dealt again");
       assert.equal(writes("persistFinalState").length, 0, "a row owing nothing was written for a table being closed");
     });
 

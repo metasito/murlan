@@ -39,7 +39,7 @@ export interface OnlineGameState {
   /** Settled once a match, at its deal: a friendship made or ended later, or a bot taking a seat over, changes nothing. */
   readonly ladder: LadderTerms;
   /**
-   * The match was ended by the unanimous vote, not played out. There is no
+   * The match was ended by the unanimous vote, or by whoever left it, not played out. There is no
    * rematch from one (docs/product/GAME-RULES.md § Decisions) — the table goes back to the lobby,
    * and its finishingOrder are partial anyway.
    */
@@ -166,12 +166,6 @@ export interface OnlineGameState {
   lastRoundOverPayload?: RoundOverPayload;
   /** The achievements told to each player since the last deal, by user id, for the same rejoin. */
   unlocked?: UnlockedAchievements;
-  /**
-   * What the match's committed rounds did to each rating, counting only rounds later than `after`,
-   * the last match's newest. Undefined on a match restored part-way, whose earlier rounds nobody
-   * here saw commit.
-   */
-  readonly matchRatings?: { readonly after: number; readonly deltas: Readonly<Record<string, number>> };
   /** The last `seq` a state of this table was sent under; every state built to send takes the next. */
   seq: number;
 }

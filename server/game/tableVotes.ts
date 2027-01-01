@@ -220,7 +220,7 @@ export async function expireVoteDeadline(rt: TableRuntime, roomId: string): Prom
       if (activeGames.get(roomId) !== game || !game.gameState.roundOver) break;
       if (game.rematchVotes.has(userId)) continue;
       if (!away.has(userId) && !game.timedOut.has(userId)) carried.push(userId);
-      else await handSeatToBot(rt, roomId, userId);
+      else await handSeatToBot(rt, roomId, userId, { together: silent });
     }
     if (activeGames.get(roomId) === game && game.gameState.roundOver && !isDealing(game)) {
       for (const userId of carried) {
