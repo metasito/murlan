@@ -16,9 +16,11 @@ test("pill", async ({ page }) => {
   for (const [w, h] of [[667, 375], [844, 390], [1112, 834]]) {
     await page.setViewportSize({ width: w, height: h });
     await openApp(page, base()); await page.getByRole("button", { name: /riprendi/i }).first().click({ timeout: 60_000 });
+    // fixed wait on purpose: a probe of what time alone changes, deleted before this merges
     for (const ms of [3000, 5000]) { await page.waitForTimeout(ms); console.log("FRESH", ms, await read(page)); }
     for (const [w2, h2] of [[1366, 1024], [667, 375], [1112, 834]]) {
       await page.setViewportSize({ width: w2, height: h2 });
+      // fixed wait on purpose: a probe of what time alone changes, deleted before this merges
       for (const ms of [500, 3000]) { await page.waitForTimeout(ms); console.log("RESIZED", ms, await read(page)); }
     }
     console.log("RO", await page.evaluate(() => (window as any).__ro.join(" ")));
