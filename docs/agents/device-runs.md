@@ -87,6 +87,26 @@ state, hold landscape, and ask for it verbatim: *"send one landscape screenshot 
 `lamp-bottom`, `lamp-right`, `lamp-top`, `lamp-left`, `pile-right`, `play-right-landed`, named after its state."*
 **Sample pixels, don't describe them** — measuring beats eyeballing, every time (#209).
 
+### A gallery of every screen
+
+Every screen that opens without an account, and every state of `lib/captureStates.ts`, on two iPhones (the usual one
+and an SE) and two Android sizes (the usual one and 360x640 dp). Off unless dispatched, never on a pull request:
+
+```
+gh workflow run ios-gallery.yml --ref <branch>
+gh workflow run maestro.yml --ref <branch> -f gallery=true
+node scripts/gallery.mjs <branch>
+```
+
+The last prints contact sheets, a row for each screen and a column for each device, and the folder of full-size
+pictures. Read them; nothing compares pixels. `tools/ci/gallery.mjs` writes the flow from `app/` and the states on each
+run, so a new one needs no edit. The run is red when a screen was not reached, its picture then named `missed-…`.
+`ios-gallery.yml` needs the cached native build as `ios.yml` does; Android's is taken after the flows have passed. The
+online screens are not in it: neither build has a server, so each is the sign-in. A page is photographed at its top only.
+
+`maestro.yml -f monkey-events=5000 [-f monkey-seed=7]` ends the run with that many random taps, red when the app
+crashes or hangs; the same seed on the same build repeats them.
+
 ## Maestro traps
 
 Found by actually running these, not by writing the YAML:

@@ -49,6 +49,7 @@ and server tests need Docker. `play` reuses the last web build while nothing cha
 | `npm run test:related` | Only those tests |
 | `node scripts/ci.mjs [pr\|branch\|sha] [--wait]` | What CI said, with the failing tests |
 | `node scripts/shot.mjs <screen>` | A screenshot of any screen (`--list`) |
+| `node scripts/gallery.mjs [branch]` | The newest pictures of every screen on iPhone and Android, side by side ([how to take them](docs/agents/device-runs.md)) |
 | **Database** | |
 | `npm run db:generate` | A migration from an edited `shared/schema.ts`; before launch, `npm run regen` |
 | `npm run db:backup` | A dump taken by hand |

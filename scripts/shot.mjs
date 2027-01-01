@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { expectedRouteKeys } from "./dev/bundleRoutes.mjs";
+import { standaloneScreens } from "./dev/bundleRoutes.mjs";
 
 // Node warns of every TypeScript module it parses, before a static import's own importer has run.
 process.removeAllListeners("warning");
@@ -28,15 +28,7 @@ const SIZES = { phone: { w: 874, h: 402 }, desktop: { w: 1440, h: 900 } };
 /** Longer than any entrance; a screen that comes to rest is taken sooner. */
 const SETTLE_CEILING_MS = 5_000;
 
-/** Not screens that open on their own: an online table and a replay need a server, and `game` a deal, which the table states are. */
-const NOT_ALONE = /\[|\/_|\/\+|^\.\/(bench|capture|game)\.|\)\/(game|room|replay)\./;
-const NAMED = { "/index": ["home", "/"], "/(online)/index": ["hub", "/(online)"] };
-const screens = new Map(
-  expectedRouteKeys(path.join(ROOT, "app"))
-    .filter((key) => !NOT_ALONE.test(key))
-    .map((key) => key.replace(/^\.|\.tsx$/g, ""))
-    .map((route) => NAMED[route] ?? [path.basename(route), `/${path.basename(route)}`])
-);
+const screens = new Map(standaloneScreens(path.join(ROOT, "app")).map((s) => [s.name, s.path]));
 const tables = new Map(ALL_CAPTURE_STATES.map(({ id, label }) => [id, label]));
 
 const { values: flags, positionals: names } = parseArgs({

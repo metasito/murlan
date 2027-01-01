@@ -96,10 +96,12 @@ describe('the capture screen', () => {
     }
   };
   const HELD_LINK = { path: 'murlan://capture?state=held', initial: true };
+  const RULES_LINK = { path: 'murlan://capture?screen=/rules', initial: false };
 
   it('a production build follows no capture link and shows only that the screen is unavailable', () =>
     asBuilt(undefined, async () => {
       expect(redirectSystemPath(HELD_LINK)).toBe('/');
+      expect(redirectSystemPath(RULES_LINK)).toBe('/');
       mockParams = { state: 'held' };
       const view = await mount();
       expect(screen.getByText('The capture screen is a development or e2e build only.')).toBeTruthy();
@@ -110,6 +112,7 @@ describe('the capture screen', () => {
   it('an e2e build opens a capture state by link', () =>
     asBuilt('1', async () => {
       expect(redirectSystemPath(HELD_LINK)).toBe('/capture?state=held');
+      expect(redirectSystemPath(RULES_LINK)).toBe('/rules');
       expect(redirectSystemPath({ path: 'murlan://rules', initial: true })).toBe('/');
       mockParams = { state: 'held' };
       const view = await mount();

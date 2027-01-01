@@ -1,22 +1,9 @@
 ##
 # Named states from lib/captureStates.ts, opened by link in the app felt-opaque.yaml left running (ios.yml).
-# iOS asks "Open in Murlan?" before the first link only, and its Open button carries no label: it is
-# tapped by position, as a share of the landscape screen.
 appId: "${MAESTRO_APP_ID}"
 ---
 - openLink: "murlan://capture?state=lamp-bottom"
-- extendedWaitUntil:
-    visible: "Cancel"
-    timeout: 5000
-    optional: true
-- runFlow:
-    when:
-      visible: "Cancel"
-    commands:
-      - tapOn:
-          point: "61%,55%"
-          retryTapIfNoChange: false
-          waitToSettleTimeoutMs: 500
+- runFlow: _first-link.yaml
 # Not `game-table`: the table felt-opaque.yaml left open already matches it, before the link lands.
 - extendedWaitUntil:
     visible:
