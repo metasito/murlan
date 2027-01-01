@@ -127,7 +127,8 @@ const POPPED = POP.comes + POP.stands + POP.goes;
 function FloatingReaction({ reaction, direction, layout, stage, stand }: { reaction: TableEmoji; direction: FlyDirection; stand?: Rect } & PhraseTable) {
   const { t } = useTranslation();
   const still = usePrefersReducedMotion();
-  const { x, y, size, named, from } = reactionPlace(layout, direction, stage, stand);
+  // It stays where it popped up, and goes when the table turns to another screen: following would land it before its sender has.
+  const [{ at, x, y, size, named, from }] = useState(() => ({ at: stage, ...reactionPlace(layout, direction, stage, stand) }));
   const clock = useOwnedValue(0);
   useEffect(() => {
     clock.set(withTiming(POPPED, { duration: POPPED, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
@@ -145,6 +146,7 @@ function FloatingReaction({ reaction, direction, layout, stage, stand }: { react
   });
   const glyph = reaction.emoji;
   const label = t("reactionLayer.phraseSpoken", { name: reaction.username, phrase: isReaction(glyph) ? t(LABEL_KEYS[glyph]) : glyph });
+  if (at !== stage) return null;
   return (
     <>
       <A11yArriving testID="reaction-status" label={label} />
