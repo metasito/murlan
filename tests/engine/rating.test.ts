@@ -10,11 +10,10 @@ import {
   formatSeason,
   kFactor,
   provisionalLeft,
-  ratedFinishers,
   ratingDeltas,
   seasonKey,
   seedRating,
-  walkoutTerms,
+  standingsOf,
   type RatedSeat,
   type FriendPair,
 } from "../../lib/game/rating.ts";
@@ -162,42 +161,24 @@ test("a new season keeps half the distance from the mean", () => {
   assert.equal(r, START_RATING);
 });
 
-test("the provisional gate is smaller than the window K treats as new", () => {
-  assert.ok(PROVISIONAL_ROUNDS > 0);
-  assert.equal(kFactor(PROVISIONAL_ROUNDS), kFactor(0), "still provisional-speed at the gate");
-});
-
-test("bots are dropped and the humans renumbered among themselves", () => {
-  // A bot took second of four; the humans placed 1st, 3rd and 4th.
-  const rated = ratedFinishers([
-    { userId: "u1", placement: 1 },
-    { userId: "bot:2", placement: 2 },
-    { userId: "u2", placement: 3 },
-    { userId: "u3", placement: 4 },
-  ]);
-  assert.deepEqual(rated, [
-    { userId: "u1", placement: 1 },
-    { userId: "u2", placement: 2 },
-    { userId: "u3", placement: 3 },
-  ]);
-});
-
-// Renumbering is what keeps `actual` inside [0, 1]: a placement above the
-// number of rated seats would make it negative and invert the result.
-test("renumbered placements always produce a well-formed contest", () => {
-  const rated = ratedFinishers([
-    { userId: "bot:0", placement: 1 },
-    { userId: "u1", placement: 2 },
-    { userId: "bot:2", placement: 3 },
-    { userId: "u2", placement: 4 },
-  ]);
-  const deltas = ratingDeltas(rated.map((r) => seat(r.userId, r.placement)));
-  assert.equal(deltas.get("u1"), kFactor(30) / 2, "the better human wins the pair outright");
+test("a match played out is placed by points: level on points is a draw, and whoever left is behind them all", () => {
+  const here = [{ userId: "a", points: 21 }, { userId: "b", points: 9 }, { userId: "c", points: 9 }];
+  const { terms, standings } = standingsOf({ friends: [] }, { here, gone: ["x", "y"], cutShort: false });
+  assert.deepEqual(standings.map((s) => [s.userId, s.placement]), [["a", 1], ["b", 2], ["c", 2], ["x", 4], ["y", 4]]);
+  const deltas = ratingDeltas(standings.map((s) => seat(s.userId, s.placement)), terms!.friends);
+  assert.equal(deltas.get("b"), deltas.get("c"));
+  assert.ok(deltas.get("a")! > deltas.get("b")! && deltas.get("b")! > deltas.get("x")!);
   assert.equal(sum(deltas), 0);
 });
 
-test("a table of one human plus bots is not a contest", () => {
-  assert.equal(ratedFinishers([{ userId: "u1", placement: 1 }, { userId: "bot:1", placement: 2 }]).length, 1);
+test("a draw takes from the stronger and gives to the weaker", () => {
+  const deltas = ratingDeltas([seat("strong", 1, 1400), seat("weak", 1, 1000)]);
+  assert.ok(deltas.get("strong")! < 0 && deltas.get("weak")! > 0);
+});
+
+test("those who left a match played out exchange nothing among themselves", () => {
+  const { terms } = standingsOf({ friends: [] }, { here: [{ userId: "a", points: 21 }], gone: ["x", "y"], cutShort: false });
+  assert.deepEqual(terms, { friends: [["x", "y"]] });
 });
 
 // The season key is data — half the user_ratings primary key, and lexically
@@ -254,44 +235,6 @@ test("a 400-point gap is ten to one, and the stronger side is the one expected t
   assert.ok(Math.abs(expectedScore(1200, 1000) - 0.7597469266) < 1e-9);
 });
 
-test("humans are renumbered by finishing place whatever order the results arrive in", () => {
-  const rated = ratedFinishers([
-    { userId: "u3", placement: 4 },
-    { userId: "bot:2", placement: 2 },
-    { userId: "u2", placement: 3 },
-    { userId: "u1", placement: 1 },
-  ]);
-  assert.deepEqual(rated, [
-    { userId: "u1", placement: 1 },
-    { userId: "u2", placement: 2 },
-    { userId: "u3", placement: 3 },
-  ]);
-  const reversed = ratedFinishers([
-    { userId: "u2", placement: 3 },
-    { userId: "u1", placement: 1 },
-  ]);
-  assert.deepEqual(reversed, [
-    { userId: "u1", placement: 1 },
-    { userId: "u2", placement: 2 },
-  ]);
-});
-
-test("a bot seat moves no human's rating", () => {
-  const withBot = ratedFinishers([
-    { userId: "u1", placement: 1 },
-    { userId: "bot:1", placement: 2 },
-    { userId: "u2", placement: 3 },
-  ]);
-  const alone = ratedFinishers([
-    { userId: "u1", placement: 1 },
-    { userId: "u2", placement: 2 },
-  ]);
-  assert.deepEqual(withBot, alone);
-});
-
-// Mixed K does not sum to zero: the exact total is the rounded sum of the exact deltas.
-// "b" (1200, K 40) beats "a" (1000, K 16): exact +9.610 and -3.844, total +5.766, which rounds
-// to 6. Floors give 9 and -4 (total 5), so one point is owed, to the larger remainder (.610).
 test("a mixed-K table pays out the rounded exact total, the spare point to the largest remainder", () => {
   const deltas = ratingDeltas([seat("a", 2, 1000, 30), seat("b", 1, 1200, 0)]);
   assert.equal(deltas.get("b"), 10);
@@ -352,12 +295,14 @@ test("a pair of friends exchanges no points, whichever of the two finishes ahead
 
 test("a round a leaver cut short takes from the leaver alone, whatever the others still held", () => {
   const seats = [seat("a", 1), seat("b", 2), seat("c", 3), seat("gone", 4)];
-  const deltas = ratingDeltas(seats, walkoutTerms({ friends: [] }, ["a", "b", "c"])!.friends);
+  const here = ["a", "b", "c"].map((userId, i) => ({ userId, points: 9 - i }));
+  const { terms, standings } = standingsOf({ friends: [] }, { here, gone: ["gone"], cutShort: true });
+  const deltas = ratingDeltas(standings.map((s) => seat(s.userId, s.placement)), terms!.friends);
   const [a, b, c, gone] = seats.map((s) => deltas.get(s.userId)!);
   assert.deepEqual([b, c].map((d) => Math.abs(d! - a!) <= 1), [true, true], "those who stayed gain alike, to the rounding");
   assert.ok(a! > 0 && b! > 0 && c! > 0);
   assert.equal(gone, ratingDeltas(seats).get("gone"), "the leaver loses what last place costs");
-  assert.equal(walkoutTerms(null, ["a"]), null);
+  assert.deepEqual(standingsOf(null, { here, gone: [], cutShort: true }), { terms: null, standings: [] });
 });
 
 test("two friends at the table leave what strangers win and lose to each other as it is", () => {

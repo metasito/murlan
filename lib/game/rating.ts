@@ -1,7 +1,6 @@
 // The ranked ladder's arithmetic. No db, so it rides into the profile and leaderboard
 // screens' bundle; loads under `node --test` — docs/agents/checks.md, "Node's TypeScript loader".
 import type { TranslationKey } from "../../shared/i18n.ts";
-import { isBotSeatKey } from "./botSeat.ts";
 //
 // Every constant here carries its own reasoning; the two that are conventions
 // rather than measurements (SEASON_CARRY, the K tiers) say so.
@@ -17,11 +16,30 @@ function strangersOf<S extends { userId: string }>(userId: string, seats: readon
   return seats.filter((other) => other.userId !== userId && !befriended(other.userId));
 }
 
-/** The terms of a round a leaver cut short: those who `stayed` never finished against each other, so each plays the leaver alone. */
-export function walkoutTerms(terms: LadderTerms, stayed: readonly string[]): LadderTerms {
-  if (!terms) return null;
-  const pairs = stayed.flatMap((a, i) => stayed.slice(i + 1).map((b): FriendPair => [a, b]));
-  return { friends: [...terms.friends, ...pairs] };
+/** One account's place in a match as it ended; level on points is the same place. */
+export interface Standing {
+  userId: string;
+  placement: number;
+}
+
+/**
+ * What a match that has ended is rated on: those `here` by their points, and whoever is `gone` behind them all.
+ * Nobody among the gone finished against another, and in a match `cutShort` nor did those who stayed: those
+ * pairs exchange nothing, so each who stayed gains from the gone alone.
+ */
+export function standingsOf(
+  terms: LadderTerms,
+  { here, gone, cutShort }: { here: readonly { userId: string; points: number }[]; gone: readonly string[]; cutShort: boolean }
+): { terms: LadderTerms; standings: Standing[] } {
+  if (!terms || here.length === 0) return { terms: null, standings: [] };
+  const pairs = (ids: readonly string[]) => ids.flatMap((a, i) => ids.slice(i + 1).map((b): FriendPair => [a, b]));
+  return {
+    terms: { friends: [...terms.friends, ...pairs(gone), ...(cutShort ? pairs(here.map((h) => h.userId)) : [])] },
+    standings: [
+      ...here.map(({ userId, points }) => ({ userId, placement: 1 + here.filter((other) => other.points > points).length })),
+      ...gone.map((userId) => ({ userId, placement: here.length + 1 })),
+    ],
+  };
 }
 
 /** Those of `userIds` with a stranger to play, the only ones `ratingDeltas` rates. */
@@ -33,10 +51,13 @@ export function rankedAmong(userIds: readonly string[], friends: readonly Friend
 /** Where an unrated player starts, and the centre a season's soft reset pulls toward. */
 export const START_RATING = 1000;
 
-/** Rounds before a rating is settled enough to list publicly. */
+/**
+ * Rated matches before a rating is settled enough to list publicly. `rounds`, here, in `user_ratings` and on
+ * the wire, counts matches: it is named for the rounds it counted before 2027.
+ */
 export const PROVISIONAL_ROUNDS = 5;
 
-/** Rounds a record still needs before it is listed; undefined once it is. */
+/** Matches a record still needs before it is listed; undefined once it is. */
 export function provisionalLeft(record: { rounds: number }): number | undefined {
   return record.rounds < PROVISIONAL_ROUNDS ? PROVISIONAL_ROUNDS - record.rounds : undefined;
 }
@@ -45,9 +66,9 @@ export function provisionalLeft(record: { rounds: number }): number | undefined 
  * How much one result can move a rating. Falls as a record grows, so a new
  * account converges quickly and an established rating stops jittering.
  */
-export function kFactor(roundsPlayed: number): number {
-  if (roundsPlayed < PROVISIONAL_ROUNDS * 2) return 40;
-  if (roundsPlayed < 30) return 24;
+export function kFactor(matchesRated: number): number {
+  if (matchesRated < PROVISIONAL_ROUNDS * 2) return 40;
+  if (matchesRated < 30) return 24;
   return 16;
 }
 
@@ -105,35 +126,17 @@ export function expectedScore(a: number, b: number): number {
   return 1 / (1 + 10 ** ((b - a) / 400));
 }
 
-/**
- * The human seats of a finished round, renumbered 1..n among themselves.
- *
- * Renumbering is the part that is easy to get wrong: with a bot finishing
- * second of four, the humans placed 1st, 3rd and 4th, and rating them on those
- * numbers would treat a three-player result as if two seats were missing —
- * `actual` is derived from `n - placement`, so a placement above `n` goes
- * negative. Among the people being rated, that third place *is* second.
- */
-export function ratedFinishers(
-  seatResults: { userId: string; placement: number }[]
-): { userId: string; placement: number }[] {
-  return seatResults
-    .filter((r) => !isBotSeatKey(r.userId))
-    .sort((a, b) => a.placement - b.placement)
-    .map((r, i) => ({ userId: r.userId, placement: i + 1 }));
-}
-
 export interface RatedSeat {
   userId: string;
   rating: number;
   rounds: number;
-  /** 1 = won the round. Distinct per seat; the engine never ties placements. */
+  /** Only the order counts: a lower number finished ahead, the same number drew. */
   placement: number;
 }
 
 /**
- * The rating change for every seat in one round: `n(n-1)/2` pairwise results,
- * actual and expected share each normalised to sum to 1. At `n = 2` it reduces
+ * The rating change for every seat in one match: `n(n-1)/2` pairwise results,
+ * a draw half to each, actual and expected share each normalised to sum to 1. At `n = 2` it reduces
  * to textbook Elo.
  *
  * **Conservation:** one K across the table makes the deltas sum to exactly
@@ -154,13 +157,13 @@ export function ratingDeltas(seats: RatedSeat[], friends: readonly FriendPair[] 
   const exact = seats.flatMap((seat) => {
     const strangers = strangersOf(seat.userId, seats, friends);
     if (strangers.length === 0) return [];
-    const actual = strangers.filter((other) => other.placement > seat.placement).length / pairs;
+    const actual = strangers.reduce((won, other) => won + (other.placement > seat.placement ? 1 : other.placement === seat.placement ? 0.5 : 0), 0) / pairs;
     const expected = strangers.reduce((total, other) => total + expectedScore(seat.rating, other.rating), 0);
     const value = kFactor(seat.rounds) * (n - 1) * (actual - expected / pairs);
     return [{ userId: seat.userId, value, whole: Math.floor(value), frac: value - Math.floor(value) }];
   });
 
-  // Rounding each delta on its own would move the table's total, so a round
+  // Rounding each delta on its own would move the table's total, so a match
   // could leak a point into or out of the ladder through arithmetic alone.
   // Largest remainder makes the rounded total match the exact one — which is
   // zero whenever every seat shares a K. Ties break on id, so the result never

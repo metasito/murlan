@@ -309,15 +309,16 @@ along as a reset key only. The next-round vote is told the same way (`voteDeadli
   The season is `YYYY-MM` **derived from the clock**, never written by a scheduled job:
   a reset that has to run on a host that sleeps is a reset that eventually does not.
   A new season is a new row seeded from half the previous one's distance to 1000, so
-  last season stays readable. Written per round with the stats, for a match that counts
-  (`server/game/ladderTerms.ts`): a free-for-all quick match dealt with a person in every seat, each
+  last season stays readable. Written once per match, as it ends and whichever way it ends
+  (`ratedAtEnd`, `server/game/ladderTerms.ts`): with its last round's results, or by an entry of
+  its own where no round is recorded. `rounds` counts matches since 2027. A match counts: a free-for-all quick match dealt with a person in every seat, each
   but the opener seated by matchmaking. A seat taken by code, link or invite sets `rooms.joined_by_code`
   with the seat (`claimRoomSeat`), and nothing sets it back: no match dealt in that room counts from then on, whoever has left. Taking back
   a seat already held is no new join. A quick match cannot be hidden (`setVisibilityIntent`), so its
   opener has no way to wait for a chosen partner. Friends whom matchmaking seats together exchange no points
   (`ratingDeltas`). What a match counts for, its
-  friendships included, is settled when it is dealt (`server/game/ladderTerms.ts`), kept in the
-  envelope and copied into each pending round, so a restore, a retry or a friendship ended meanwhile
+  friendships included, is settled when it is dealt, kept in the
+  envelope and copied into the entry that ends it, so a restore, a retry or a friendship ended meanwhile
   rates it the same. A seat a bot takes over later changes nothing; a new match at the table is judged anew.
 - **The rounds between two friends** (`GET /api/friends/:friendUserId/record`, `getRecordAgainst` in
   `server/game/stats.ts`) are counted from both players' `round_history` when a friend's row is

@@ -1,0 +1,923 @@
+{
+  "schemaVersion": 2,
+  "gameState": {
+    "players": [
+      {
+        "id": "player_0",
+        "name": "Ana",
+        "hand": [],
+        "type": "human",
+        "finishPosition": 2
+      },
+      {
+        "id": "player_1",
+        "name": "Besa",
+        "hand": [],
+        "type": "human",
+        "finishPosition": 1
+      },
+      {
+        "id": "player_2",
+        "name": "Dren",
+        "hand": [
+          "3_diamonds",
+          "4_clubs",
+          "5_diamonds",
+          "5_spades",
+          "6_clubs",
+          "6_hearts",
+          "6_spades",
+          "7_clubs",
+          "7_hearts",
+          "8_clubs",
+          "10_diamonds",
+          "10_hearts",
+          "J_hearts",
+          "Q_diamonds",
+          "K_diamonds",
+          "K_hearts",
+          "A_diamonds",
+          "joker_colored"
+        ],
+        "type": "bot",
+        "finishPosition": 3
+      }
+    ],
+    "currentTurnIndex": 0,
+    "lastPlayedCombination": {
+      "type": "single",
+      "cards": [
+        "joker_bw"
+      ],
+      "strength": 13
+    },
+    "lastPlayedBy": 0,
+    "passCount": 0,
+    "gameMode": "free_for_all",
+    "roundOver": true,
+    "finishingOrder": [
+      "player_1",
+      "player_0",
+      "player_2"
+    ],
+    "openingCard": null,
+    "startReason": {
+      "type": "start_card",
+      "card": "3_spades",
+      "playerIdx": 1
+    },
+    "playedRanks": [
+      3,
+      3,
+      2,
+      1,
+      2,
+      3,
+      4,
+      2,
+      3,
+      3,
+      2,
+      3,
+      4,
+      1,
+      0
+    ],
+    "lastMove": {
+      "seq": 89,
+      "kind": "play",
+      "seat": 0
+    },
+    "dealtAt": 1796935823887
+  },
+  "roundFlags": {
+    "0": {
+      "bomb": false,
+      "joker": true
+    },
+    "1": {
+      "bomb": false,
+      "joker": false
+    }
+  },
+  "dealFirstSeat": 0,
+  "joinCode": "QW3RTY",
+  "match": {
+    "playerMap": {
+      "0": "user-0",
+      "1": "user-1"
+    },
+    "scores": {
+      "user-1": 2,
+      "user-0": 1,
+      "bot:2": 0
+    },
+    "gameMode": "free_for_all",
+    "matchLength": "short",
+    "matchTarget": 7,
+    "maxPlayers": 3,
+    "roundsPlayed": 1,
+    "endedByVote": false,
+    "matchOver": false,
+    "rematchVotes": [
+      "user-0"
+    ],
+    "ladder": {
+      "friends": [
+        [
+          "user-0",
+          "user-1"
+        ]
+      ]
+    }
+  },
+  "seats": {
+    "vacatedSeats": [
+      [
+        2,
+        {
+          "userId": "user-3",
+          "username": "Dren",
+          "away": {
+            "rounds": 0,
+            "moves": 0
+          }
+        }
+      ]
+    ],
+    "releasedSeats": [
+      "user-3"
+    ],
+    "weakSeats": [
+      2
+    ],
+    "abandonedSeats": [
+      [
+        2,
+        "user-3"
+      ]
+    ],
+    "endMatchVotes": [
+      "user-1"
+    ]
+  },
+  "moveLog": {
+    "hands": [
+      18,
+      18,
+      18
+    ],
+    "moves": [
+      [
+        1,
+        "3_spades"
+      ],
+      [
+        0
+      ],
+      [
+        2
+      ],
+      [
+        1,
+        "3_clubs"
+      ],
+      [
+        0
+      ],
+      [
+        2
+      ],
+      [
+        1,
+        "4_spades"
+      ],
+      [
+        0
+      ],
+      [
+        2
+      ],
+      [
+        1,
+        "6_diamonds"
+      ],
+      [
+        0
+      ],
+      [
+        2
+      ],
+      [
+        1,
+        "7_spades"
+      ],
+      [
+        0
+      ],
+      [
+        2
+      ],
+      [
+        1,
+        "8_hearts"
+      ],
+      [
+        0
+      ],
+      [
+        2
+      ],
+      [
+        1,
+        "8_spades"
+      ],
+      [
+        0
+      ],
+      [
+        2
+      ],
+      [
+        1,
+        "9_clubs"
+      ],
+      [
+        0
+      ],
+      [
+        2
+      ],
+      [
+        1,
+        "9_diamonds"
+      ],
+      [
+        0
+      ],
+      [
+        2
+      ],
+      [
+        1,
+        "9_spades"
+      ],
+      [
+        0
+      ],
+      [
+        2
+      ],
+      [
+        1,
+        "10_clubs"
+      ],
+      [
+        0
+      ],
+      [
+        2
+      ],
+      [
+        1,
+        "Q_clubs"
+      ],
+      [
+        0
+      ],
+      [
+        2
+      ],
+      [
+        1,
+        "Q_hearts"
+      ],
+      [
+        0
+      ],
+      [
+        2
+      ],
+      [
+        1,
+        "K_clubs"
+      ],
+      [
+        0
+      ],
+      [
+        2
+      ],
+      [
+        1,
+        "K_spades"
+      ],
+      [
+        0
+      ],
+      [
+        2
+      ],
+      [
+        1,
+        "2_diamonds"
+      ],
+      [
+        0
+      ],
+      [
+        2
+      ],
+      [
+        1,
+        "2_hearts"
+      ],
+      [
+        0
+      ],
+      [
+        2
+      ],
+      [
+        1,
+        "2_spades"
+      ],
+      [
+        0
+      ],
+      [
+        2
+      ],
+      [
+        0,
+        "3_hearts"
+      ],
+      [
+        2
+      ],
+      [
+        0,
+        "4_diamonds"
+      ],
+      [
+        2
+      ],
+      [
+        0,
+        "4_hearts"
+      ],
+      [
+        2
+      ],
+      [
+        0,
+        "5_clubs"
+      ],
+      [
+        2
+      ],
+      [
+        0,
+        "5_hearts"
+      ],
+      [
+        2
+      ],
+      [
+        0,
+        "7_diamonds"
+      ],
+      [
+        2
+      ],
+      [
+        0,
+        "8_diamonds"
+      ],
+      [
+        2
+      ],
+      [
+        0,
+        "9_hearts"
+      ],
+      [
+        2
+      ],
+      [
+        0,
+        "10_spades"
+      ],
+      [
+        2
+      ],
+      [
+        0,
+        "J_clubs"
+      ],
+      [
+        2
+      ],
+      [
+        0,
+        "J_diamonds"
+      ],
+      [
+        2
+      ],
+      [
+        0,
+        "J_spades"
+      ],
+      [
+        2
+      ],
+      [
+        0,
+        "Q_spades"
+      ],
+      [
+        2
+      ],
+      [
+        0,
+        "A_clubs"
+      ],
+      [
+        2
+      ],
+      [
+        0,
+        "A_hearts"
+      ],
+      [
+        2
+      ],
+      [
+        0,
+        "A_spades"
+      ],
+      [
+        2
+      ],
+      [
+        0,
+        "2_clubs"
+      ],
+      [
+        2
+      ],
+      [
+        0,
+        "joker_bw"
+      ]
+    ]
+  },
+  "replayOpening": {
+    "seq": 0,
+    "kind": "deal"
+  },
+  "pendingResults": [
+    {
+      "round": 1796935824421,
+      "finishedAt": 1796935824421,
+      "gameMode": "free_for_all",
+      "ladder": {
+        "friends": [
+          [
+            "user-0",
+            "user-1"
+          ]
+        ]
+      },
+      "results": [
+        {
+          "userId": "user-1",
+          "placement": 1,
+          "playerCount": 3,
+          "playedBomb": false,
+          "playedJoker": false,
+          "matchWon": false,
+          "opponentsFinished": 1,
+          "abandoned": false
+        },
+        {
+          "userId": "user-0",
+          "placement": 2,
+          "playerCount": 3,
+          "playedBomb": false,
+          "playedJoker": true,
+          "matchWon": false,
+          "opponentsFinished": 1,
+          "abandoned": false
+        },
+        {
+          "userId": "user-3",
+          "placement": 3,
+          "playerCount": 3,
+          "playedBomb": false,
+          "playedJoker": false,
+          "matchWon": false,
+          "opponentsFinished": 2,
+          "abandoned": true
+        }
+      ],
+      "outcome": {
+        "finishingOrder": [
+          "player_1",
+          "player_0",
+          "player_2"
+        ],
+        "scores": [
+          {
+            "seatIndex": 0,
+            "engineId": "player_0",
+            "userId": "user-0",
+            "username": "Ana",
+            "points": 1,
+            "total": 1,
+            "vacated": false
+          },
+          {
+            "seatIndex": 1,
+            "engineId": "player_1",
+            "userId": "user-1",
+            "username": "Besa",
+            "points": 2,
+            "total": 2,
+            "vacated": false
+          },
+          {
+            "seatIndex": 2,
+            "engineId": "player_2",
+            "userId": "user-3",
+            "username": "Dren",
+            "points": 0,
+            "total": 0,
+            "vacated": true
+          }
+        ],
+        "matchTarget": 7,
+        "matchLength": "short",
+        "roundsPlayed": 1,
+        "matchOver": false,
+        "matchWinnerIds": [],
+        "matchContinues": true,
+        "isDraw": false,
+        "recorded": true,
+        "voided": false
+      },
+      "seats": [
+        {
+          "seatIndex": 0,
+          "userId": "user-0",
+          "vacatedBy": null,
+          "name": "Ana"
+        },
+        {
+          "seatIndex": 1,
+          "userId": "user-1",
+          "vacatedBy": null,
+          "name": "Besa"
+        },
+        {
+          "seatIndex": 2,
+          "userId": null,
+          "vacatedBy": "user-3",
+          "name": "Dren"
+        }
+      ],
+      "opening": {
+        "seq": 0,
+        "kind": "deal"
+      },
+      "moveLog": {
+        "hands": [
+          18,
+          18,
+          18
+        ],
+        "moves": [
+          [
+            1,
+            "3_spades"
+          ],
+          [
+            0
+          ],
+          [
+            2
+          ],
+          [
+            1,
+            "3_clubs"
+          ],
+          [
+            0
+          ],
+          [
+            2
+          ],
+          [
+            1,
+            "4_spades"
+          ],
+          [
+            0
+          ],
+          [
+            2
+          ],
+          [
+            1,
+            "6_diamonds"
+          ],
+          [
+            0
+          ],
+          [
+            2
+          ],
+          [
+            1,
+            "7_spades"
+          ],
+          [
+            0
+          ],
+          [
+            2
+          ],
+          [
+            1,
+            "8_hearts"
+          ],
+          [
+            0
+          ],
+          [
+            2
+          ],
+          [
+            1,
+            "8_spades"
+          ],
+          [
+            0
+          ],
+          [
+            2
+          ],
+          [
+            1,
+            "9_clubs"
+          ],
+          [
+            0
+          ],
+          [
+            2
+          ],
+          [
+            1,
+            "9_diamonds"
+          ],
+          [
+            0
+          ],
+          [
+            2
+          ],
+          [
+            1,
+            "9_spades"
+          ],
+          [
+            0
+          ],
+          [
+            2
+          ],
+          [
+            1,
+            "10_clubs"
+          ],
+          [
+            0
+          ],
+          [
+            2
+          ],
+          [
+            1,
+            "Q_clubs"
+          ],
+          [
+            0
+          ],
+          [
+            2
+          ],
+          [
+            1,
+            "Q_hearts"
+          ],
+          [
+            0
+          ],
+          [
+            2
+          ],
+          [
+            1,
+            "K_clubs"
+          ],
+          [
+            0
+          ],
+          [
+            2
+          ],
+          [
+            1,
+            "K_spades"
+          ],
+          [
+            0
+          ],
+          [
+            2
+          ],
+          [
+            1,
+            "2_diamonds"
+          ],
+          [
+            0
+          ],
+          [
+            2
+          ],
+          [
+            1,
+            "2_hearts"
+          ],
+          [
+            0
+          ],
+          [
+            2
+          ],
+          [
+            1,
+            "2_spades"
+          ],
+          [
+            0
+          ],
+          [
+            2
+          ],
+          [
+            0,
+            "3_hearts"
+          ],
+          [
+            2
+          ],
+          [
+            0,
+            "4_diamonds"
+          ],
+          [
+            2
+          ],
+          [
+            0,
+            "4_hearts"
+          ],
+          [
+            2
+          ],
+          [
+            0,
+            "5_clubs"
+          ],
+          [
+            2
+          ],
+          [
+            0,
+            "5_hearts"
+          ],
+          [
+            2
+          ],
+          [
+            0,
+            "7_diamonds"
+          ],
+          [
+            2
+          ],
+          [
+            0,
+            "8_diamonds"
+          ],
+          [
+            2
+          ],
+          [
+            0,
+            "9_hearts"
+          ],
+          [
+            2
+          ],
+          [
+            0,
+            "10_spades"
+          ],
+          [
+            2
+          ],
+          [
+            0,
+            "J_clubs"
+          ],
+          [
+            2
+          ],
+          [
+            0,
+            "J_diamonds"
+          ],
+          [
+            2
+          ],
+          [
+            0,
+            "J_spades"
+          ],
+          [
+            2
+          ],
+          [
+            0,
+            "Q_spades"
+          ],
+          [
+            2
+          ],
+          [
+            0,
+            "A_clubs"
+          ],
+          [
+            2
+          ],
+          [
+            0,
+            "A_hearts"
+          ],
+          [
+            2
+          ],
+          [
+            0,
+            "A_spades"
+          ],
+          [
+            2
+          ],
+          [
+            0,
+            "2_clubs"
+          ],
+          [
+            2
+          ],
+          [
+            0,
+            "joker_bw"
+          ]
+        ]
+      },
+      "standings": [
+        {
+          "userId": "user-1",
+          "placement": 1
+        },
+        {
+          "userId": "user-0",
+          "placement": 2
+        },
+        {
+          "userId": "user-3",
+          "placement": 3
+        }
+      ]
+    }
+  ],
+  "seq": 187
+}

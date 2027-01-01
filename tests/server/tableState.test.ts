@@ -3,13 +3,12 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { MEMORY_ONLY, PERSISTED, fromEnvelope, newTable, toEnvelope } from "../../server/game/tableState.ts";
-import { GAME_SCHEMA_VERSION } from "../../shared/persistedEnvelope.ts";
+import { GAME_SCHEMA_VERSION, OLDEST_GAME_SCHEMA_VERSION } from "../../shared/persistedEnvelope.ts";
 import { DEFAULT_MATCH_LENGTH, firstTargetFor, startRound } from "../../lib/game/gameEngine.ts";
 import type { GameMode, GameState } from "../../lib/game/gameEngine.ts";
 import type { OnlineGameState } from "../../server/game/gameRoom.ts";
 import type { RoundOverPayload } from "../../shared/protocol.ts";
 import type { PendingResult } from "../../shared/persistedEnvelope.ts";
-import { foldRatings } from "../../server/game/matchLedger.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 
 const ROOM = "table-state-room";
@@ -91,7 +90,6 @@ function midMatch(): OnlineGameState {
     carriedIn: new Set(["carl"]),
     lastRoundOverPayload: {} as RoundOverPayload,
     unlocked: { alice: ["first_win"] },
-    matchRatings: { after: 0, deltas: { alice: 12 } },
     pendingResults: [PENDING],
     landedResults: new Set([PENDING.round]),
     roundOverDue: PENDING.round,
@@ -136,16 +134,6 @@ describe("a table's round trip through active_games", () => {
     const back = fromEnvelope(persisted(midMatch()));
     assert.ok(back.ok);
     assert.deepEqual(back.game.landedResults, new Set([PENDING.round]));
-  });
-
-  test("a match restored before its first round still adds up its whole rating change; one restored later claims none", () => {
-    for (const [roundsPlayed, want] of [[0, { alice: 12 }], [2, undefined]] as const) {
-      const back = fromEnvelope(persisted({ ...midMatch(), roundsPlayed }));
-      assert.ok(back.ok);
-      foldRatings(back.game, PENDING.round, { alice: 50 });
-      foldRatings(back.game, PENDING.round + 1, { alice: 12 });
-      assert.deepEqual(back.game.matchRatings?.deltas, want, `${roundsPlayed} rounds played`);
-    }
   });
 
   test("a pending round that does not parse is dropped, and costs the table nothing", () => {
@@ -261,7 +249,7 @@ describe("a table's round trip through active_games", () => {
     const newer = fromEnvelope({ roomId: ROOM, gameState: { ...envelope, schemaVersion: GAME_SCHEMA_VERSION + 1 } });
     assert.equal(newer.ok, false);
     assert.equal(!newer.ok && newer.newer, true);
-    const older = fromEnvelope({ roomId: ROOM, gameState: { ...envelope, schemaVersion: GAME_SCHEMA_VERSION - 1 } });
+    const older = fromEnvelope({ roomId: ROOM, gameState: { ...envelope, schemaVersion: OLDEST_GAME_SCHEMA_VERSION - 1 } });
     assert.equal(older.ok, false);
     assert.equal(!older.ok && older.newer, undefined);
   });

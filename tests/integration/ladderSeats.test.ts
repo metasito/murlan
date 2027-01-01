@@ -47,10 +47,10 @@ describe("who a quick match counts for", { skip: hasDatabase() ? false : skipMes
     assert.equal(res.status, 200, await res.text());
   }
 
-  /** Deals the table and plays its round: what each seat was told at the deal, and whose rating it moved. */
+  /** Deals the table a match of one round and plays it: what each seat was told at the deal, and whose rating it moved. */
   async function played(seated: Client[]) {
     const dealt = seated.map((c) => waitFor(c.socket, "game:match_state"));
-    const over = (await playRoundOut(seated.map((c) => c.socket), () => seated[0]!.socket.emit("room:start"))) as RoundOverPayload;
+    const over = (await playRoundOut(seated.map((c) => c.socket), () => seated[0]!.socket.emit("room:start", { matchLength: "single" }))) as RoundOverPayload;
     return { dealt: (await Promise.all(dealt)).map((m) => m.rankedFor), rated: Object.keys(over.ratingsAfter).sort() };
   }
 

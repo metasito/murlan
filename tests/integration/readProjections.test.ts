@@ -9,7 +9,7 @@ import { pool } from "../../server/store/db.ts";
 import { friendStore } from "../../server/store/friendStore.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
-import { GAME_SCHEMA_VERSION } from "../../shared/persistedEnvelope.ts";
+import { GAME_SCHEMA_VERSION, OLDEST_GAME_SCHEMA_VERSION } from "../../shared/persistedEnvelope.ts";
 import { idFor } from "../helpers/idFor.ts";
 
 async function collect(ids: AsyncIterable<string>, max = Infinity): Promise<string[]> {
@@ -222,7 +222,7 @@ describe("store reads select only what their callers use", { skip: hasDatabase()
       ["match-over", envelope(GAME_SCHEMA_VERSION, true, { 0: "ana" }, [], true)],
       ["match-over-owed", envelope(GAME_SCHEMA_VERSION, true, { 0: "ilir" }, [{ round: 3 }], true)],
       ["live-owed", envelope(GAME_SCHEMA_VERSION, false, { 0: "hana" }, [{ round: 1 }])],
-      ["too-old", envelope(GAME_SCHEMA_VERSION - 1, false, { 0: "ana" })],
+      ["too-old", envelope(OLDEST_GAME_SCHEMA_VERSION - 1, false, { 0: "ana" })],
       ["too-new", envelope(GAME_SCHEMA_VERSION + 1, false, { 0: "ana" })],
       ["version-as-text", envelope(String(GAME_SCHEMA_VERSION), false, { 0: "ana" })],
       ["not-an-envelope", ["ana"]],

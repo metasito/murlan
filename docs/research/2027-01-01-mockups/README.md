@@ -1,7 +1,7 @@
 # Four looks to choose, 1 January 2027
 
-Made for the owner from pictures of the running game, changed by hand: nothing here is built. Say which
-letter you want for each.
+Made for the owner from pictures of the running game, changed by hand. **The owner chose 1B, 2B, 3A and 4A the
+same day.**
 
 ## 1. Waiting room: friends, strangers and bots (#2422)
 

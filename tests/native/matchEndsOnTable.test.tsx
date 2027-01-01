@@ -59,7 +59,7 @@ const ENDING: GameState = state({
 });
 
 /** The server's word on the last round, which `over` sets for the viewer `alice`. */
-const lastRound = (over: { ratingDeltas?: Record<string, number>; ratingsAfter?: Record<string, { rating: number; rounds: number; matchDelta?: number }>; roundsPlayed?: number; recorded?: boolean; matchContinues?: boolean } = {}) =>
+const lastRound = (over: { ratingDeltas?: Record<string, number>; ratingsAfter?: Record<string, { rating: number; rounds: number }>; roundsPlayed?: number; recorded?: boolean; matchContinues?: boolean } = {}) =>
   roundOver(ENDED, ROUND, {
     totals: SCORES,
     roundsPlayed: 6,
@@ -378,15 +378,15 @@ describe('the viewer rating under the winner', () => {
     }
   };
 
-  it('waits for the placement points, then shows what the server said of the round: a ranked delta, a rating alone, a delta alone, one not recorded, one closed unscored', async () => {
+  it('waits for the placement points, then shows what the server said of the round: a ranked delta, a delta alone, one not recorded, one closed unscored', async () => {
     const view = await mount('online', { scored: false });
     await advance(settled + 100);
     expect(screen.queryByTestId('btn-home', HIDDEN)).toBeNull();
     await hears([
       [
         lastRound({
-          ratingDeltas: { alice: -8, luan: 14 },
-          ratingsAfter: { alice: { rating: 1192, rounds: 3, matchDelta: -31 }, luan: { rating: 1214, rounds: 9 } },
+          ratingDeltas: { alice: -31, luan: 14 },
+          ratingsAfter: { alice: { rating: 1192, rounds: 3 }, luan: { rating: 1214, rounds: 9 } },
         }),
         () => {
           expect(pressable('btn-home')).toBe(true);
@@ -396,15 +396,6 @@ describe('the viewer rating under the winner', () => {
           expect(has(t('matchBoard.provisional_other', { count: 2 }))).toBe(true);
           expect(has(t(UNRECORDED))).toBe(false);
           expect(spoken()).toContain(t('matchBoard.ratingSpoken', { delta: '−31', rating: 1192 }));
-        },
-      ],
-      [
-        // Only the last round of several is known.
-        lastRound({ ratingDeltas: { alice: -8 }, ratingsAfter: { alice: { rating: 1193, rounds: 9 } } }),
-        () => {
-          expect(screen.queryByTestId('match-rating-delta', HIDDEN)).toBeNull();
-          expect(screen.getByTestId('match-rating', HIDDEN)).toHaveTextContent('1193', { exact: false });
-          expect(spoken()).toContain('1193');
         },
       ],
       [
@@ -467,7 +458,7 @@ describe('the viewer rating under the winner', () => {
       expect(has(t(UNRECORDED))).toBe(false);
     };
     await hears([
-      [lastRound({ ratingDeltas: { alice: 14 }, ratingsAfter: { alice: { rating: 1014, rounds: 9, matchDelta: 14 } } }), neither],
+      [lastRound({ ratingDeltas: { alice: 14 }, ratingsAfter: { alice: { rating: 1014, rounds: 9 } } }), neither],
       [lastRound({ recorded: false }), neither],
     ]);
     await view.unmount();

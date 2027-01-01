@@ -5,12 +5,12 @@ import { arm, clearRoomTimers, clearRoomDisconnectTimers, voteDeadlineMs } from 
 import { voteStateOf, type OnlineGameState } from "./gameRoom.ts";
 import { resolveRoundEnd, scoreLines, type Walkout } from "./onlineGameLogic.ts";
 import { serveState } from "./gamePersistence.ts";
-import { closeMatch, applyRoundFold, foldRatings, rollForward } from "./matchLedger.ts";
+import { closeMatch, applyRoundFold, rollForward } from "./matchLedger.ts";
 import { clearEndMatchVotes, restartAway } from "./seatLedger.ts";
 import { replaySeatsOf } from "./replayShape.ts";
 import { isContestedTable } from "../../lib/game/contestedTable.ts";
 import { firstTargetFor, placementPoints } from "../../lib/game/gameEngine.ts";
-import { walkoutTerms } from "../../lib/game/rating.ts";
+import { ratedAtEnd } from "./ladderTerms.ts";
 import { activeGames } from "./gameRoom.ts";
 import { isTransientDbError, type CommittedRatings, type UnlockedAchievements } from "./roundResults.ts";
 import type { RoundOverPayload } from "../../shared/protocol.ts";
@@ -52,11 +52,32 @@ export function armVoteDeadline(rt: TableRuntime, roomId: string) {
   arm("voteDeadline", roomId, voteDeadlineMs(), () => void track(rt.expireVoteDeadline(roomId)));
 }
 
+/** Queues a round, a match's rating, or both for the commit, and has the table wait to be told of it. */
+function owe(rt: TableRuntime, game: OnlineGameState, entry: Omit<PendingResult, "round" | "finishedAt" | "gameMode">): Promise<void> {
+  // One clock for the whole entry: the season key is derived from it, and the
+  // history row and the replay are paired on it.
+  const finishedAt = Math.max(now(), (game.pendingResults.at(-1)?.round ?? 0) + 1);
+  game.pendingResults.push({ round: finishedAt, finishedAt, gameMode: game.gameState.gameMode, ...entry });
+  game.roundOverDue = finishedAt;
+  void track(rt.writers.persistFinalState(game.roomId, game));
+  return settleRoundResults(rt, game);
+}
+
+/**
+ * Owes what a match that has just ended moves on the ladder, told with `outcome`, where no round is recorded
+ * beside it. Null for a match that is not rated, and for one nobody left.
+ */
+function oweRating(rt: TableRuntime, game: OnlineGameState, outcome: RoundOutcome, end: Parameters<typeof ratedAtEnd>[1]): Promise<void> | null {
+  const { terms, standings } = ratedAtEnd(game, end);
+  if (!terms || standings.length < 2) return null;
+  return owe(rt, game, { ladder: terms, standings, results: [], outcome, seats: [], opening: null, moveLog: null });
+}
+
 /**
  * Resolves a finished round and hands its results to the commit. Never rejects; settles once
- * `game:round_over` has gone out, or the commit was left to retry.
+ * `game:round_over` has gone out, or the commit was left to retry. `last` is who left the table empty with it.
  */
-export function handleRoundOver(rt: TableRuntime, roomId: string, game: OnlineGameState, walkout?: Walkout): Promise<void> {
+export function handleRoundOver(rt: TableRuntime, roomId: string, game: OnlineGameState, walkout?: Walkout, last?: string): Promise<void> {
   // Cleared here, synchronously: the caller already flipped `state.roundOver`
   // true in this same tick, so a rejoin reading `game.lastRoundOverPayload`
   // must never be able to observe that flag alongside the previous round's payload.
@@ -118,31 +139,26 @@ export function handleRoundOver(rt: TableRuntime, roomId: string, game: OnlineGa
     "Hand over"
   );
 
+  const end = { cutShort: walkout !== undefined || last !== undefined, last };
+  const ended = game.matchOver || last !== undefined;
   if (!result.recordable) {
     logger.info({ roomId }, "Bot-majority table — stats, history and achievements not recorded");
+    const rated = ended ? oweRating(rt, game, outcome, end) : null;
+    if (rated) return rated;
     announce(rt, game, outcome, null);
     return closeRound(rt, roomId, game, "Failed to set rooms.status = finished after the round ended");
   }
 
-  // One clock for the whole entry: the season key is derived from it, and the
-  // history row and the replay are paired on it.
-  const finishedAt = Math.max(now(), (game.pendingResults.at(-1)?.round ?? 0) + 1);
-  game.pendingResults.push({
-    round: finishedAt,
-    finishedAt,
-    gameMode: game.gameState.gameMode,
-    ladder: walkout
-      ? walkoutTerms(game.ladder, result.gameResults.filter((r) => !r.abandoned).map((r) => r.userId))
-      : game.ladder,
+  const { terms, standings } = ended ? ratedAtEnd(game, end) : { terms: null, standings: [] };
+  return owe(rt, game, {
+    ladder: terms,
+    standings,
     results: result.gameResults,
     outcome,
     seats: replaySeatsOf(state.players, game.playerMap, game.vacatedSeats),
     opening: game.replayOpening ?? null,
     moveLog: game.moveLog && game.moveLog.length > 0 ? [...game.moveLog] : null,
   });
-  game.roundOverDue = finishedAt;
-  void track(rt.writers.persistFinalState(roomId, game));
-  return settleRoundResults(rt, game);
 }
 
 /** Per room: the delay before the next retry of a transient failure, and its timer. */
@@ -160,7 +176,6 @@ export async function settleRoundResults(rt: TableRuntime, game: OnlineGameState
   const { roomId } = game;
   const { applied, held, failure } = await rt.writers.applyPendingResults(roomId, game);
   for (const { entry, ratings, unlocked } of applied) {
-    if (ratings) foldRatings(game, entry.round, ratings.ratingDeltas);
     if (game.roundOverDue === entry.round) announce(rt, game, entry.outcome, ratings);
     // Whichever round the table is on by now: a commit that landed on a retry is the only one that names them.
     tellUnlocked(rt, game, unlocked ?? {});
@@ -213,11 +228,7 @@ export function noteUnreadableResults(roomId: string, count: number): void {
 
 function announce(rt: TableRuntime, game: OnlineGameState, outcome: RoundOutcome, ratings: CommittedRatings | null): void {
   game.roundOverDue = undefined;
-  const matchDeltas = game.matchRatings?.deltas;
-  const ratingsAfter = Object.fromEntries(
-    Object.entries(ratings?.ratingsAfter ?? {}).map(([userId, after]) => [userId, matchDeltas ? { ...after, matchDelta: matchDeltas[userId] } : after])
-  );
-  const over: RoundOverPayload = { ...outcome, ratingDeltas: ratings?.ratingDeltas ?? {}, ratingsAfter };
+  const over: RoundOverPayload = { ...outcome, ratingDeltas: ratings?.ratingDeltas ?? {}, ratingsAfter: ratings?.ratingsAfter ?? {} };
   rt.out.room(game.roomId).emit("game:round_over", over);
   if (!outcome.matchOver) rt.out.room(game.roomId).emit("game:vote_state", voteStateOf(game));
   // Kept so `announceRejoin` can hand this round's scores to a client that
@@ -270,8 +281,8 @@ export function roundOverToResend(game: OnlineGameState): RoundOverPayload | und
 /**
  * Ends the match without scoring whatever round was in progress: nothing is
  * folded into `cumulativeScores`, `roundsPlayed` does not advance, and no
- * stats/rating/replay write runs — the whole point being that this round
- * never happened. The table is told the way every round's end is: the finished state, then
+ * stats or replay write runs — the whole point being that this round
+ * never happened. Those who left still owe the ladder their last place. The table is told the way every round's end is: the finished state, then
  * `game:round_over`, which the clients' board needs in that order.
  */
 async function closeMatchWithoutScoring(
@@ -293,6 +304,8 @@ async function closeMatchWithoutScoring(
 
   serveState(rt, game);
   const over = closedMatchPayload(game, voided);
+  const rated = voided ? null : oweRating(rt, game, over, { cutShort: true });
+  if (rated) return rated;
   rt.out.room(roomId).emit("game:round_over", over);
   game.lastRoundOverPayload = over;
   await closeRound(rt, roomId, game, "Failed to set rooms.status = finished after the match closed with no further scoring");
@@ -307,11 +320,18 @@ export async function voidAbandonedMatch(rt: TableRuntime, roomId: string, game:
   await closeMatchWithoutScoring(rt, roomId, game, true);
 }
 
+/** The last player gone between two rounds of an undecided match: whoever left before them owes the ladder last place. */
+export function rateEmptiedMatch(rt: TableRuntime, game: OnlineGameState, last: string): void {
+  if (game.matchOver) return;
+  closeMatch(game, { endedByVote: false });
+  void track(oweRating(rt, game, closedMatchPayload(game, false), { cutShort: true, last }) ?? Promise.resolve());
+}
+
 /**
  * A walkout at the results, before the match was decided: the round there is already scored, so
  * its own results are told again with the match over. The caller disposes the table.
  */
-export function endMatchBetweenRounds(rt: TableRuntime, roomId: string, game: OnlineGameState, winners: number[]): void {
+export async function endMatchBetweenRounds(rt: TableRuntime, roomId: string, game: OnlineGameState, winners: number[]): Promise<void> {
   const players = game.gameState.players;
   const landing = game.pendingResults.find((entry) => entry.round === game.roundOverDue);
   const { finishingOrder } = game.gameState;
@@ -329,15 +349,20 @@ export function endMatchBetweenRounds(rt: TableRuntime, roomId: string, game: On
   // A finished round whose results are still landing must not announce itself over this close.
   game.roundOverDue = undefined;
   closeMatch(game, { endedByVote: false });
-  // A row still owing its results outlives the table, and must not be resumed as a match in play.
-  if (game.pendingResults.length > 0) void track(rt.writers.persistFinalState(roomId, game));
   if (last.recorded) void track(rt.writers.creditMatchWin(roomId, winners.flatMap((seat) => game.playerMap[seat] ?? [])));
-  rt.out.room(roomId).emit("game:round_over", {
+  const over = {
     ...last,
+    ratingDeltas: {},
+    ratingsAfter: {},
     matchOver: true,
     matchWinnerIds: winners.flatMap((seat) => players[seat]?.id ?? []),
     isDraw: false,
-  });
+  };
+  const rated = oweRating(rt, game, over, { cutShort: true });
+  if (rated) return rated;
+  // A row still owing its results outlives the table, and must not be resumed as a match in play.
+  if (game.pendingResults.length > 0) void track(rt.writers.persistFinalState(roomId, game));
+  rt.out.room(roomId).emit("game:round_over", over);
 }
 
 /**
