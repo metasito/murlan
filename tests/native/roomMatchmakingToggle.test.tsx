@@ -1,5 +1,5 @@
 // tests/native/roomMatchmakingToggle.test.tsx — who takes the empty places: the one button on a
-// table of one's own, and the bot switch offered after a wait.
+// table of one's own and the choice it follows, and the bot switch a table of strangers offers after a wait.
 //
 // A source scan cannot tell a rendered control from a defined one, and the
 // whole point of both is what they emit, so this renders the screen.
@@ -37,6 +37,8 @@ const FIND = locale['room.findPlayers'];
 const STOP = locale['room.stopSearching'];
 const BOTS = locale['room.fillWithBotsA11yLabel'];
 const START = locale['lobby.start'];
+const INVITE = locale['room.inviteFriendsTitle'];
+const fill = (view: Awaited<ReturnType<typeof renderRoom>>, who: 'friends' | 'anyone' | 'bots') => view.getByRole('radio', { name: locale[`room.fill.${who}`] });
 
 async function renderRoom(visibility: 'public' | 'private' = 'private', autoStart = false) {
   route('GET', '/api/friends', { body: [] });
@@ -48,17 +50,39 @@ async function renderRoom(visibility: 'public' | 'private' = 'private', autoStar
 }
 
 describe('the host of a room of their own', () => {
-  it('has one button, which opens the room to players and closes it again', async () => {
+  it('waits for friends until the host chooses, and only the button opens the room to players', async () => {
     const view = await renderRoom();
-    expect(view.queryByRole('button', { name: START })).toBeNull();
+    expect(view.getByRole('button', { name: INVITE })).toBeTruthy();
+    expect(view.getByText(locale['room.fillFriends'])).toBeTruthy();
+    await fireEvent.press(fill(view, 'anyone'));
+    expect(view.socket().sentAs('room:setVisibility')).toEqual([]);
     await fireEvent.press(view.getByRole('button', { name: FIND }));
     expect(view.socket().sentAs('room:setVisibility')).toEqual([expect.objectContaining({ visibility: 'public' })]);
     await view.unmount();
+  });
 
-    const opened = await renderRoom('public');
-    await fireEvent.press(opened.getByRole('button', { name: STOP }));
-    expect(opened.socket().sentAs('room:setVisibility')).toEqual([expect.objectContaining({ visibility: 'private' })]);
-    await opened.unmount();
+  it('closes an open room by its button, or by choosing anybody but strangers', async () => {
+    for (const close of [
+      (view: Awaited<ReturnType<typeof renderRoom>>) => view.getByRole('button', { name: STOP }),
+      (view: Awaited<ReturnType<typeof renderRoom>>) => fill(view, 'friends'),
+      (view: Awaited<ReturnType<typeof renderRoom>>) => fill(view, 'bots'),
+    ]) {
+      const view = await renderRoom('public');
+      await fireEvent.press(close(view));
+      expect(view.socket().sentAs('room:setVisibility')).toEqual([expect.objectContaining({ visibility: 'private' })]);
+      expect(view.getByRole('button', { name: STOP })).toBeTruthy();
+      await view.unmount();
+    }
+  });
+
+  it('starts with bots at once where they are chosen', async () => {
+    const view = await renderRoom();
+    await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', rankedFor: [], players: seated(2) }));
+    await fireEvent.press(fill(view, 'bots'));
+    expect(view.getByText(`${locale['room.fillBots_other'].replace('{{count}}', '2')} · ${locale['room.notRanked']}`)).toBeTruthy();
+    await fireEvent.press(view.getByRole('button', { name: START }));
+    expect(view.socket().sentAs('room:start')).toEqual([expect.objectContaining({ fillWithBots: true })]);
+    await view.unmount();
   });
 
   it('starts the match once every place is taken', async () => {
@@ -80,25 +104,6 @@ describe('the host of a room of their own', () => {
     await seat([host, guest]);
     expect(view.getByRole('button', { name: START })).toBeTruthy();
     await view.unmount();
-  });
-
-  it('offers bots only after a search has waited, and keeps searching until they are asked for', async () => {
-    jest.useFakeTimers();
-    try {
-      const closed = await renderRoom();
-      await tick(20);
-      expect(closed.queryByRole('switch', { name: BOTS })).toBeNull();
-      await closed.unmount();
-
-      const view = await renderRoom('public');
-      await tick(10);
-      expect(view.getByRole('button', { name: STOP })).toBeTruthy();
-      await fireEvent.press(view.getByRole('switch', { name: BOTS }));
-      expect(view.getByRole('button', { name: START })).toBeTruthy();
-      await view.unmount();
-    } finally {
-      jest.useRealTimers();
-    }
   });
 
   it('says when bots will be offered, so the wait reads as finite', async () => {
@@ -234,37 +239,24 @@ describe('the room screen note about an unrecorded table', () => {
     route('GET', '/api/friends', { body: [] });
     await setWindow({ width: 390, height: 844 });
     const view = await renderApp(<RoomScreen />, { user: { id: 'host', username: 'Ana' }, online: true, connected: true });
-    await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', visibility: 'public', players }));
-    await act(async () => {
-      jest.advanceTimersByTime(BOTS_OFFERED_AFTER_MS);
-    });
-    await fireEvent.press(view.getByRole('switch', { name: BOTS }));
+    await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', players }));
+    await fireEvent.press(fill(view, 'bots'));
     return view;
   }
   const NOTE = locale['room.botsUnrecordedNote'];
   const host = { seatIndex: 0, userId: 'host', username: 'Ana' };
 
   it('says so when one human would sit with three bots', async () => {
-    jest.useFakeTimers();
-    try {
-      const view = await botsOn([host]);
-      expect(view.getByText(NOTE)).toBeTruthy();
-      await view.unmount();
-    } finally {
-      jest.useRealTimers();
-    }
+    const view = await botsOn([host]);
+    expect(view.getByText(NOTE)).toBeTruthy();
+    await view.unmount();
   });
 
   it('stays quiet when two humans would sit with two bots', async () => {
-    jest.useFakeTimers();
-    try {
-      const view = await botsOn([host, { seatIndex: 1, userId: 'guest', username: 'Besi' }]);
-      expect(view.getByRole('switch', { name: BOTS, checked: true })).toBeTruthy();
-      expect(view.queryByText(NOTE)).toBeNull();
-      await view.unmount();
-    } finally {
-      jest.useRealTimers();
-    }
+    const view = await botsOn([host, { seatIndex: 1, userId: 'guest', username: 'Besi' }]);
+    expect(view.getByRole('button', { name: START })).toBeTruthy();
+    expect(view.queryByText(NOTE)).toBeNull();
+    await view.unmount();
   });
 });
 

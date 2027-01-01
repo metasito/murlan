@@ -231,8 +231,8 @@ test("the vs-bot lobby's mode and format chips all lie in the first view, with n
   expect(clips, "every clip across the phones and locales").toEqual([]);
 });
 
-/** `BOTS_OFFERED_AFTER_MS` of components/screens/WaitingRoomScreen.tsx, which a spec cannot import, and a tick. */
-const BOTS_OFFERED_AFTER_MS = 11_000;
+/** Who a host may leave the empty places to. */
+const FILLS = ["friends", "anyone", "bots"] as const;
 const TABLES = ["quickmatch.mode2Label", "quickmatch.modeTrioLabel", "quickmatch.mode4FreeLabel", "quickmatch.mode2v2Label"] as const;
 const DESKTOP = { width: 1440, height: 900 };
 
@@ -315,7 +315,6 @@ test("the seat-elsewhere dialog shows its three buttons whole, in en, it and sq"
 
 test("the landscape host sees every match length without scrolling, whatever kind of room, in en, it and sq, and the room has nothing below a fold", async ({ page, baseURL }) => {
   test.setTimeout(3 * 60_000);
-  await page.clock.install();
   await signUp(page, baseURL!, "length");
   await openIn(page, baseURL!, "en");
   await openWay(page, en["onlineLobby.title"]);
@@ -327,23 +326,21 @@ test("the landscape host sees every match length without scrolling, whatever kin
     for (const [width, height] of [[667, 375], [844, 390], [568, 320]] as const) {
       await resized(page, width, height);
       await page.getByTestId("room-body").waitFor();
-      const chips = MATCH_LENGTHS.map((length) => page.getByRole("radio", { name: chipName(L[MATCH_LENGTH_TITLE[length]]) }));
+      const chips = [
+        ...MATCH_LENGTHS.map((length) => page.getByRole("radio", { name: chipName(L[MATCH_LENGTH_TITLE[length]]) })),
+        ...FILLS.map((who) => fillFor(L, who)),
+        page.getByTestId(/^(room-fill|bots-unrecorded-note)$/).locator(".."),
+      ];
       if (width === 667) await settled(page, 3_000, '[data-testid="room-body"]');
       for (const [i, { blank, cut, outside }] of (await Promise.all(chips.map(measured))).entries()) {
-        const at = `${where} ${width}x${height}: ${MATCH_LENGTHS[i]}`;
+        const at = `${where} ${width}x${height}: ${[...MATCH_LENGTHS, ...FILLS, "the sentence"][i]}`;
         if (blank) found.push(`${at} has no label`);
         if (cut) found.push(`${at} is cut short`);
         if (outside) found.push(`${at} is not whole on the screen`);
       }
     }
   };
-  /** Opens or closes the room to players, on the host's one button. */
-  const search = async (L: Catalogue, open: boolean) => {
-    const [press, then] = open ? (["room.findPlayers", "room.stopSearching"] as const) : (["room.stopSearching", "room.findPlayers"] as const);
-    const done = page.getByRole("button", { name: L[then], exact: true });
-    if (!(await done.isVisible())) await page.getByRole("button", { name: L[press], exact: true }).click();
-    await done.waitFor();
-  };
+  const fillFor = (L: Catalogue, who: (typeof FILLS)[number]) => page.getByRole("radio", { name: L[`room.fill.${who}`], exact: true });
   /** Every key the room offers is whole on the screen, at each size. */
   const nothingBelowAFold = async () => {
     for (const size of [{ width: 568, height: 320 }, { width: 667, height: 375 }, { width: 1000, height: 360 }, DESKTOP]) {
@@ -356,20 +353,14 @@ test("the landscape host sees every match length without scrolling, whatever kin
       expect(cut.flat(), `${size.width}x${size.height}`).toEqual([]);
     }
   };
-  const isPrivate = async (L: Catalogue, name: string) => {
-    await page.getByTestId("room-body").waitFor();
-    await search(L, false);
-    await read(L, `${name} private`);
-  };
-  const isPublic = async (L: Catalogue, name: string) => {
-    await page.setViewportSize(SMALL_WINDOW);
-    await search(L, true);
-    await page.clock.fastForward(BOTS_OFFERED_AFTER_MS);
-    const bots = page.getByRole("switch", { name: L["room.fillWithBotsA11yLabel"] });
-    await bots.waitFor();
-    if (L === sq) await nothingBelowAFold();
-    await bots.click();
-    await read(L, `${name} public with bots`);
+  const everyFill = async (L: Catalogue, name: string) => {
+    for (const who of FILLS) {
+      await page.setViewportSize(SMALL_WINDOW);
+      await fillFor(L, who).click();
+      await expect(fillFor(L, who)).toBeChecked();
+      if (L === sq) await nothingBelowAFold();
+      await read(L, `${name} for ${who}`);
+    }
   };
   for (const [name, L] of Object.entries({ en, it, sq }) as [string, Catalogue][]) {
     await page.setViewportSize(SMALL_WINDOW);
@@ -378,8 +369,7 @@ test("the landscape host sees every match length without scrolling, whatever kin
       await page.goto(room);
     }
     await page.getByRole("radiogroup", { name: L["lobby.formatLabel"] }).waitFor();
-    await isPrivate(L, name);
-    await isPublic(L, name);
+    await everyFill(L, name);
   }
   expect(found).toEqual([]);
 });

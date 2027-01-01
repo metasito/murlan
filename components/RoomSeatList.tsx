@@ -43,6 +43,8 @@ export interface RoomSeatListProps {
   seatHolds?: SeatHoldView[];
   /** Bots will take what is empty at the start: each one's key makes them all play better or worse. */
   bots?: { personality: BotPersonalityId; onChange: (id: BotPersonalityId) => void } | null;
+  /** Who an empty place is for, said under it. */
+  taker?: string;
   /** The key under an empty place. */
   onInvite?: () => void;
   /** Strangers are being looked for. */
@@ -72,6 +74,7 @@ export function RoomSeatList({
   myUserId,
   seatHolds,
   bots = null,
+  taker,
   onInvite,
   seeking = false,
   linked = false,
@@ -171,8 +174,8 @@ export function RoomSeatList({
             return {
               ...seat,
               held: !!heldFor,
-              words: heldFor ? t("room.seatHeldFor", { username: heldFor }) : undefined,
-              a11yLabel: heldFor ? undefined : t("room.waitingSeat"),
+              words: heldFor ? t("room.seatHeldFor", { username: heldFor }) : taker,
+              a11yLabel: heldFor || taker ? undefined : t("room.waitingSeat"),
               press: onInvite && !heldFor ? { label: t("room.invite"), words: t("room.invite"), onPress: onInvite } : undefined,
             };
           }

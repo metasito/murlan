@@ -12,7 +12,7 @@ WITH THE DEMO ACCOUNT (online play)
 The username and password are in the sign-in fields of this page.
 1. Home screen: tap "Sign in" and enter them.
 2. "Online" card: choose a format and tap "Find a table". If no one else is playing, an open room can be filled with bots.
-3. "With friends" card: opens a room with a code that a friend enters to join. "Fill with bots" takes the empty seats, so one person can test an online match alone.
+3. "With friends" card: opens a room with a code that a friend enters to join. Choose "Bots" and the empty seats are taken by bots, so one person can test an online match alone.
 4. "Ranking" and "Friends" are at the foot of the home screen.
 
 SIGN IN WITH APPLE

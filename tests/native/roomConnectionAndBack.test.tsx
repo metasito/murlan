@@ -61,6 +61,7 @@ const RoomScreen = (require('@/app/(online)/room') as { default: React.Component
 
 const START = locale['lobby.start'];
 const FIND = locale['room.findPlayers'];
+const forAnyone = () => fireEvent.press(screen.getByRole('radio', { name: locale['room.fill.anyone'] }));
 
 let accounts = 0;
 /** The host of a two-seat lobby, on an account of its own so its socket starts never connected. */
@@ -100,6 +101,7 @@ beforeEach(() => {
 describe('the waiting room without a connection', () => {
   it('says it is connecting and holds the search for players', async () => {
     const view = await mount({ connected: false });
+    await forAnyone();
 
     expect(screen.getByText(locale['onlineLobby.connecting'])).toBeTruthy();
     expect(screen.getByRole('button', { name: FIND })).toBeDisabled();
@@ -110,6 +112,7 @@ describe('the waiting room without a connection', () => {
 
   it('frees it once connected', async () => {
     const view = await mount();
+    await forAnyone();
 
     expect(screen.queryByText(locale['onlineLobby.connecting'])).toBeNull();
     expect(screen.getByRole('button', { name: FIND })).not.toBeDisabled();
@@ -245,7 +248,7 @@ describe("the room's places", () => {
     const view = await mount();
     await setWindow({ width: 844, height: 390, fontScale: 1 });
     expect(view.container.queryAll((node) => node.type === 'RCTScrollView')).toHaveLength(0);
-    expect(screen.getByRole('button', { name: FIND })).toBeTruthy();
+    expect(screen.getByRole('button', { name: locale['room.inviteFriendsTitle'] })).toBeTruthy();
     expect(screen.getAllByTestId(/^room-seat-\d$/).length).toBeGreaterThan(1);
     await view.unmount();
   });
