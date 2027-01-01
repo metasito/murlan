@@ -127,8 +127,7 @@ const POPPED = POP.comes + POP.stands + POP.goes;
 function FloatingReaction({ reaction, direction, layout, stage, stand }: { reaction: TableEmoji; direction: FlyDirection; stand?: Rect } & PhraseTable) {
   const { t } = useTranslation();
   const still = usePrefersReducedMotion();
-  // It stays where it popped up, whatever its sender does next.
-  const [{ x, y, size, named, from }] = useState(() => reactionPlace(layout, direction, stage, stand));
+  const { x, y, size, named, from } = reactionPlace(layout, direction, stage, stand);
   const clock = useOwnedValue(0);
   useEffect(() => {
     clock.set(withTiming(POPPED, { duration: POPPED, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));

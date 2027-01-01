@@ -80,4 +80,27 @@ describe('a reaction re-renders the emoji layer and nothing above it', () => {
     expect(anchorOf(1)).toMatchObject(at('left', STAND));
     await view.unmount();
   });
+
+  it('goes with its sender when the table turns to the result and then the board', async () => {
+    const layer = (now: Partial<React.ComponentProps<typeof FloatingReactions>>) => <FloatingReactions viewerSeat={0} playerCount={4} blocked={NOBODY} {...TABLE} {...now} />;
+    const STAND = { x: 200, y: 100, w: 90, h: 126 };
+    const view = await render(layer({}));
+    await act(async () => pushReaction({ emoji: '🔥', username: 'Ana', fromSeat: 2, userId: 'u2' }));
+    const drawn = () => {
+      const { left, top, width } = StyleSheet.flatten(screen.getByTestId('reaction-from-2').props.style);
+      return { left, top, width };
+    };
+    const placed = (...now: [stage: 'play' | 'result' | 'board', stand?: typeof STAND]) => {
+      const { x, y, size } = reactionPlace(TABLE.layout, 'top', ...now);
+      return { left: x, top: y, width: size };
+    };
+    const inPlay = drawn();
+    expect(inPlay).toEqual(placed('play'));
+    await view.rerender(layer({ stage: 'result', stands: { top: STAND } }));
+    expect(drawn()).toEqual(placed('result', STAND));
+    expect(drawn()).not.toEqual(inPlay);
+    await view.rerender(layer({ stage: 'board' }));
+    expect(drawn()).toEqual(placed('board'));
+    await view.unmount();
+  });
 });
