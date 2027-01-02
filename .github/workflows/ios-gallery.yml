@@ -168,8 +168,8 @@ jobs:
           xcrun simctl spawn "$udid" log show --last 10m --style compact \
             --predicate 'eventMessage CONTAINS "com.metasito.murlan" OR process CONTAINS "Murlan"' \
             > "$RUNNER_TEMP/gallery/vision-log.txt" || true
-          node tools/ci/find-native-crash.mjs ios "$id" --copy-to "$RUNNER_TEMP/gallery" \
-            "$HOME/Library/Logs/DiagnosticReports" || true
+          find "$HOME/Library/Logs/DiagnosticReports" "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Library/Logs" \
+            -name "*.ips" -exec cp {} "$RUNNER_TEMP/gallery/" \; || true
           xcrun simctl spawn "$udid" launchctl list | grep -q "$id" || { echo "::error::The app is no longer running."; exit 1; }
 
       - name: Upload the pictures
