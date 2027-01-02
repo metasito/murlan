@@ -34,6 +34,7 @@
         "LSSupportsGameMode": true,
         "UIStatusBarHidden": true,
         "UIViewControllerBasedStatusBarAppearance": false,
+        "UILaunchToFullScreenByDefaultOnMac": true,
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": false,
           "NSAllowsLocalNetworking": true

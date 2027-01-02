@@ -33,7 +33,7 @@ export const galleryShots = () => [
 export function galleryFlow(device, shots = galleryShots()) {
   const steps = shots.flatMap(({ name, link, id }, i) => [
     { openLink: link },
-    ...(i === 0 ? [{ runFlow: { when: { platform: "iOS" }, file: "_first-link.yaml" } }] : []),
+    ...(i === 0 ? [{ runFlow: { when: { platform: "iOS" }, file: device.startsWith("ios-pad") ? "_first-link-pad.yaml" : "_first-link.yaml" } }] : []),
     { extendedWaitUntil: { visible: { id }, timeout: 20000, optional: true } },
     { waitForAnimationToEnd: { timeout: 3000 } },
     { runFlow: { when: { visible: { id } }, commands: [{ takeScreenshot: `${device}-${name}` }, { evalScript: `\${output.shot = '${name}'}` }] } },

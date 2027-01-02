@@ -19,7 +19,11 @@ export const evenLines: TextStyle | null =
  */
 export const viewFilterGrey = Platform.OS !== "ios";
 
-export const hapticsAvailable = Platform.OS !== "web";
+/** No iPad vibrates, and the app on a Mac or a Vision Pro calls itself one. */
+export const hapticsAvailable = Platform.OS !== "web" && !(Platform.OS === "ios" && Platform.isPad);
+
+/** The system's own highlight under a trackpad's pointer, and under the eyes on Vision Pro, which a custom view gets no other way. */
+export const pointerHover: ViewStyle | null = Platform.OS === "ios" && Platform.isPad ? { cursor: "pointer" } : null;
 
 /**
  * A Reanimated worklet hook's dependency list, which it reads on web alone: there no Babel plugin gives

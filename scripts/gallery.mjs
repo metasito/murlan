@@ -14,8 +14,8 @@ import { chromium } from "playwright";
 import { gh, git, REPO } from "./lib/cli.mjs";
 import { isInvokedDirectly } from "./lib/entry.mjs";
 
-export const ARTIFACTS = ["gallery-ios-phone", "gallery-ios-small", "gallery-android"];
-const DEVICES = ["ios-phone", "android-phone", "ios-small", "android-small"];
+export const ARTIFACTS = ["gallery-ios-phone", "gallery-ios-small", "gallery-ios-pad", "gallery-ios-padmini", "gallery-vision", "gallery-android"];
+const DEVICES = ["ios-phone", "android-phone", "ios-small", "android-small", "ios-pad", "ios-padmini", "vision"];
 const ROWS_PER_SHEET = 4;
 
 /** The pictures as rows of one name each, a cell null where that device has none. */
@@ -33,7 +33,7 @@ export function rowsOf(files) {
 const cell = (file, device) =>
   `<td>${device}${file?.startsWith("missed-") ? " <b>NOT REACHED, this is what was there</b>" : ""}<br>${file ? `<img src="${file}">` : "<b>no picture</b>"}</td>`;
 const sheet = (rows) =>
-  `<style>body{font:14px sans-serif;margin:8px;width:1960px}td{width:480px;vertical-align:top}img{width:480px}b{color:#c00}</style>${rows
+  `<style>body{font:14px sans-serif;margin:8px;width:${DEVICES.length * 490}px}td{width:480px;vertical-align:top}img{width:480px}b{color:#c00}</style>${rows
     .map((r) => `<h3>${r.name}</h3><table><tr>${r.cells.map((file, i) => cell(file, DEVICES[i])).join("")}</tr></table>`)
     .join("")}`;
 
@@ -57,7 +57,7 @@ async function main(branch = git().text(["branch", "--show-current"])) {
   if (rows.length === 0) return 1;
   const browser = await chromium.launch();
   try {
-    const page = await browser.newPage({ viewport: { width: 1976, height: 800 } });
+    const page = await browser.newPage({ viewport: { width: DEVICES.length * 490 + 16, height: 800 } });
     for (let i = 0; i < rows.length; i += ROWS_PER_SHEET) {
       const file = path.join(out, `sheet-${String(i / ROWS_PER_SHEET + 1).padStart(2, "0")}`);
       writeFileSync(`${file}.html`, sheet(rows.slice(i, i + ROWS_PER_SHEET)));

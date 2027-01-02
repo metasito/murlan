@@ -9,12 +9,13 @@ const mockEligible = jest.fn<() => Promise<boolean | null>>();
 const mockMandatory = jest.fn<() => Promise<boolean>>();
 const mockAccess = jest.fn<() => Promise<string | null>>();
 const mockRange = jest.fn<() => Promise<{ lowerBound: number | null; upperBound: number | null }>>();
+let mockOnVision = false;
 jest.mock('expo-age-range', () => ({
   isEligibleForAgeFeaturesAsync: () => mockEligible(),
   requestAgeSignalsAccessAsync: () => mockAccess(),
   requestAgeRangeAsync: () => mockRange(),
 }));
-jest.mock('@/modules/murlan-age-features', () => ({ __esModule: true, default: { mandatorySharingAsync: () => mockMandatory() } }));
+jest.mock('@/modules/murlan-age-features', () => ({ __esModule: true, default: { mandatorySharingAsync: () => mockMandatory(), get onVision() { return mockOnVision; } } }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => ({}),
@@ -54,6 +55,7 @@ beforeEach(() => {
   required.mockReset().mockResolvedValue(true);
   mockAccess.mockReset().mockResolvedValue(IOS ? null : 'SHARED');
   mockRange.mockReset().mockResolvedValue(CHILD);
+  mockOnVision = false;
 });
 afterEach(() => stop());
 
@@ -86,6 +88,12 @@ describe('the store’s answer', () => {
     expect(await says()).toBe(false);
     expect(mockAccess).not.toHaveBeenCalled();
     expect(mockRange).not.toHaveBeenCalled();
+  });
+
+  it('is not so much as asked about on Vision Pro, where asking crashes', async () => {
+    mockOnVision = true;
+    expect(await says()).toBe(false);
+    expect(required).not.toHaveBeenCalled();
   });
 
   it.each(['NOT_SHARED', 'VERIFICATION_REQUIRED'])('is not read when Google Play answers %s', async (status) => {

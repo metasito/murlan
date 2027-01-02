@@ -90,7 +90,8 @@ state, hold landscape, and ask for it verbatim: *"send one landscape screenshot 
 ### A gallery of every screen
 
 Every screen that opens without an account, and every state of `lib/captureStates.ts`, on two iPhones (the usual one
-and an SE) and two Android sizes (the usual one and 360x640 dp). Off unless dispatched, never on a pull request:
+and an SE), two iPads (13-inch and mini) and two Android sizes (the usual one and 360x640 dp); on Vision Pro only the
+launch, which Maestro cannot drive. Off unless dispatched, never on a pull request:
 
 ```
 gh workflow run ios-gallery.yml --ref <branch>

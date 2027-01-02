@@ -3,7 +3,11 @@
 import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
 import { act, render } from '@testing-library/react-native';
-import { Pressable } from '@/components/parts/Pressable';
+import { Platform, StyleSheet } from 'react-native';
+
+// An iPad, set before the button loads: `pointerHover` is read as its module does.
+if (Platform.OS === 'ios') Object.defineProperty(Platform, 'isPad', { get: () => true });
+const { Pressable } = require('@/components/parts/Pressable') as typeof import('@/components/parts/Pressable');
 
 type Touch = { pageX: number; pageY: number };
 const STOOD = { x: 400, y: 300, w: 100, h: 50 };
@@ -81,5 +85,19 @@ describe('a press on a view that has moved', () => {
   it('strays from the hit slop where it lands in that', async () => {
     expect(await presses([{ pageX: 525, pageY: 320 }, { pageX: 545, pageY: 320 }], 30)).toBe(1);
     expect(await presses([{ pageX: 525, pageY: 320 }, { pageX: 555, pageY: 320 }], 30)).toBe(0);
+  });
+});
+
+describe('under a pointer or the eyes', () => {
+  it.each([
+    ['a key', {}, true],
+    ['a key styled by its press', { style: () => ({ opacity: 1 }) }, true],
+    ['a dead key', { disabled: true }, false],
+    ['the dark beside a sheet', { accessible: false }, false],
+  ])('%s lights up only on an iPad and alive', async (_, props, alive) => {
+    const view = await render(<Pressable testID="key" {...props} />);
+    const style = StyleSheet.flatten(view.getByTestId('key').props.style);
+    expect(style?.cursor).toBe(alive && Platform.OS === 'ios' ? 'pointer' : undefined);
+    await view.unmount();
   });
 });

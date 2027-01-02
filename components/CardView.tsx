@@ -31,6 +31,7 @@ import {
 } from "@/components/cardFaceModel";
 import { a11yHidden, a11yState, a11yTabStop, useA11yHint } from "@/lib/a11y";
 import { byId, propsEqualExcept } from "@/lib/memo";
+import { pointerHover } from "@/lib/platform";
 import { fetchInTurn, usePicture } from "@/lib/pictures";
 import { inDensities, useSharp, type Copy } from "@/lib/sharp";
 
@@ -485,7 +486,7 @@ function CardViewBase({
         // The pressable is the tap strip; the view inside it is the card. Two
         // boxes rather than one because a strip narrower than the card would
         // squeeze the art with it.
-        style={boxStyle}
+        style={interactive ? [boxStyle, pointerHover] : boxStyle}
       >
         {drawn}
       </Pressable>

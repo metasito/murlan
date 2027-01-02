@@ -57,8 +57,8 @@ test("collecting takes one device's pictures and names each it has not got or di
 
 test("the sheets put one name's pictures in one row, device by device", () => {
   assert.deepEqual(rowsOf(["android-small-held.png", "ios-phone-held.png", "missed-ios-small-held.png", "ios-phone-home.png", "sheet-01.png"]), [
-    { name: "held", cells: ["ios-phone-held.png", null, "missed-ios-small-held.png", "android-small-held.png"] },
-    { name: "home", cells: ["ios-phone-home.png", null, null, null] },
+    { name: "held", cells: ["ios-phone-held.png", null, "missed-ios-small-held.png", "android-small-held.png", null, null, null] },
+    { name: "home", cells: ["ios-phone-home.png", null, null, null, null, null, null] },
   ]);
 });
 

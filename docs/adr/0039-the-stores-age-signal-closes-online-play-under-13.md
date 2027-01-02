@@ -18,7 +18,7 @@ What the platforms give, read on 2026-12-30:
 
 | | iPhone, iPad | Android |
 | --- | --- | --- |
-| Does the law here ask? | `isEligibleForAgeFeatures`, iOS 26.2 | `getApplicableAgeFeatures`, Play Age Signals 0.0.6 |
+| Does the law here ask? (never on Vision Pro, where the call crashes; such a player is like any other answer) | `isEligibleForAgeFeatures`, iOS 26.2 | `getApplicableAgeFeatures`, Play Age Signals 0.0.6 |
 | The band | `requestAgeRange`; the law of the place may replace the ages the app names | `checkAgeSignals`, after `requestAgeSignalsAccess` says `SHARED` |
 | A prompt | Where a player may refuse (Brazil). Texas and California share without one | None where sharing is mandatory. Elsewhere, "Ask before sharing" shows one |
 | Allowed use | Age-appropriate experiences and legal duties | [The same only](https://developer.android.com/google/play/age-signals/overview#terms-service): no analytics, profiling, advertising or passing on |
@@ -32,7 +32,7 @@ Android it answers "unknown".
    under 13. Its callers are the root layout, which starts it, `AuthContext` and the sign-in screen.
 2. **It asks only where the platform says the law requires it.** Expo's advice is to ask on "unknown"
    too; that would prompt players no law covers. A twenty-line module, `modules/murlan-age-features`,
-   asks Google's question, and goes when `expo-age-range` can.
+   asks Google's question; that half goes when `expo-age-range` can. Its iOS half says this is Vision Pro.
 3. **Under 13**: the session on the device ends, and the sign-in screen, which every online door leads
    to, says why and offers the bots. Offline play is whole. Nothing on home or at the table changes.
 4. **Every other answer changes nothing**: 13 and over, a band drawn across 13, refused, not verified,

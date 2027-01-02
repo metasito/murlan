@@ -1,6 +1,6 @@
 name: iOS gallery
 
-# A picture of every screen and capture state on a usual iPhone and a small one. Apart from ios.yml, whose wall
+# A picture of every screen and capture state on a usual iPhone, a small one and two iPads. Apart from ios.yml, whose wall
 # budget and runners it would take; maestro.yml takes Android's as an input. Dispatch only, and no gate on a merge.
 on:
   workflow_dispatch:
@@ -36,19 +36,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [ios-phone, ios-small]
+        device: [ios-phone, ios-small, ios-pad, ios-padmini]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/install
 
       # The runner ships no SE; without a runtime named, simctl takes the newest the SE runs.
-      - name: Find and boot the iPhone simulator
+      - name: Find and boot the simulator
         env:
           DEVICE: ${{ matrix.device }}
         run: |
-          if [ "$DEVICE" = ios-small ]; then
-            udid=$(xcrun simctl create gallery-small com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation)
+          case "$DEVICE" in
+            ios-small) type=iPhone-SE-3rd-generation ;;
+            ios-pad) type=iPad-Pro-13-inch-M5-12GB ;;
+            ios-padmini) type=iPad-mini-A17-Pro ;;
+            *) type= ;;
+          esac
+          if [ -n "$type" ]; then
+            udid=$(xcrun simctl create "gallery-$DEVICE" "com.apple.CoreSimulator.SimDeviceType.$type")
           else
             udid=$(xcrun simctl list devices available -j | node tools/ci/pick-simulator.mjs)
           fi
@@ -122,18 +128,71 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  # Maestro cannot drive a Vision Pro: the app is launched as a compatible one and photographed, no more.
+  vision:
+    name: Launch on Vision Pro
+    needs: gate
+    if: github.run_attempt == 1
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/install
+
+      - name: Restore the app, its JS bundled from this commit
+        id: native
+        uses: ./.github/actions/ios-app
+        with:
+          mode: restore
+          flavour: e2e
+
+      - name: Launch and photograph
+        env:
+          APP_BUNDLE: ${{ steps.native.outputs.app }}
+        run: |
+          xcrun simctl list devicetypes | grep -iE "vision|duo|fold" || true
+          xcrun simctl list runtimes
+          type=$(xcrun simctl list devicetypes | grep "Vision Pro" | head -1 | sed 's/.*(\(.*\))$/\1/')
+          udid=$(xcrun simctl create gallery-vision "$type")
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_BUNDLE/Info.plist")
+          xcrun simctl install "$udid" "$APP_BUNDLE"
+          mkdir -p "$RUNNER_TEMP/gallery"
+          xcrun simctl launch "$udid" "$id"
+          for at in 30 90; do
+            sleep "$at"
+            xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/gallery/vision-after-$at.png"
+          done
+          xcrun simctl spawn "$udid" log show --last 10m --style compact \
+            --predicate 'eventMessage CONTAINS "com.metasito.murlan" OR process CONTAINS "Murlan"' \
+            > "$RUNNER_TEMP/gallery/vision-log.txt" || true
+          find "$HOME/Library/Logs/DiagnosticReports" "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Library/Logs" \
+            -name "*.ips" -exec cp {} "$RUNNER_TEMP/gallery/" \; || true
+          xcrun simctl spawn "$udid" launchctl list | grep -q "$id" || { echo "::error::The app is no longer running."; exit 1; }
+
+      - name: Upload the pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gallery-vision
+          path: ${{ runner.temp }}/gallery/
+          retention-days: 14
+          if-no-files-found: ignore
+
   verdict:
     name: Every device was photographed on this attempt
-    needs: [gate, photograph]
+    needs: [gate, photograph, vision]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Every job ran and passed, on the first attempt
         env:
-          RESULTS: ${{ needs.gate.result }} ${{ needs.photograph.result }}
+          RESULTS: ${{ needs.gate.result }} ${{ needs.photograph.result }} ${{ needs.vision.result }}
           ATTEMPT: ${{ github.run_attempt }}
         run: |
           [ "$ATTEMPT" = 1 ] || { echo "::error::A device run is never rerun: dispatch it again after a change."; exit 1; }
           echo "The gate's and the devices' results: $RESULTS"
-          [ "$RESULTS" = "success success" ]
+          [ "$RESULTS" = "success success success" ]

@@ -54,7 +54,8 @@ The page then shows the **Apple ID** of the app, a number. It goes in `eas.json`
   violence, and this has none.
 - **Tax category:** App Store software, games. It only matters for a paid app.
 - **Pre-order:** no.
-- **iPhone apps on Mac and Vision Pro:** both on, though nobody has tested the game there.
+- **iPhone apps on Mac and Vision Pro:** both off, though Apple turns them on by itself. Turn each on after its
+  [test pass](../docs/research/2027-01-02-apple-platforms/REPORT.md#mac-and-vision-pro-what-to-change).
 
 ## 5. App Privacy
 

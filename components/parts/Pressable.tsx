@@ -1,5 +1,6 @@
 import { useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { Pressable as NativePressable, type GestureResponderEvent, type Insets } from "react-native";
+import { Pressable as NativePressable, type GestureResponderEvent, type Insets, type PressableStateCallbackType } from "react-native";
+import { pointerHover } from "@/lib/platform";
 
 /** How far React Native lets a finger stray off a pressable, in points: Pressability.js's own. */
 const STRAY = { top: 20, left: 20, right: 20, bottom: 30 };
@@ -11,7 +12,10 @@ const STRAY = { top: 20, left: 20, right: 20, bottom: 30 };
  * finger instead, given as offsets from the measured one: negative on the side the view came from.
  * Where on the view it landed is unknown, so near an edge a slide-off is let go up to half the view late.
  */
-export function Pressable({ onPressIn, onPressMove, hitSlop, ...props }: ComponentProps<typeof NativePressable>): ReactNode {
+export function Pressable({ onPressIn, onPressMove, hitSlop, style, ...props }: ComponentProps<typeof NativePressable>): ReactNode {
+  // A dead key does not light up, nor the dark beside a sheet, which is pressed to close it and is no key.
+  const hover = props.disabled || props.accessible === false ? null : pointerHover;
+  const styled = !hover ? style : typeof style === "function" ? (state: PressableStateCallbackType) => [hover, style(state)] : [hover, style];
   const [reach, setReach] = useState<Insets>();
   const moving = useRef<number>(null);
   const slop = (side: keyof Insets) => (typeof hitSlop === "number" ? hitSlop : hitSlop?.[side]) ?? 0;
@@ -42,5 +46,5 @@ export function Pressable({ onPressIn, onPressMove, hitSlop, ...props }: Compone
     moving.current = e.nativeEvent.timestamp;
     onPressMove?.(e);
   };
-  return <NativePressable {...props} hitSlop={hitSlop} pressRetentionOffset={reach} onPressIn={begins} onPressMove={moves} />;
+  return <NativePressable {...props} style={styled} hitSlop={hitSlop} pressRetentionOffset={reach} onPressIn={begins} onPressMove={moves} />;
 }

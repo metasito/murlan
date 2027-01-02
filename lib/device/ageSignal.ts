@@ -14,6 +14,8 @@ let answered = false;
 const listeners = new Set<() => void>();
 
 async function readUnder13(): Promise<boolean> {
+  // A native crash no catch can stop, so Vision Pro is never asked.
+  if (MurlanAgeFeatures?.onVision) return false;
   // Anything but a plain yes asks nothing: past this line a player may be shown a prompt.
   const required = Platform.OS === "ios" ? await AgeRange.isEligibleForAgeFeaturesAsync() : await MurlanAgeFeatures?.mandatorySharingAsync();
   if (required !== true) return false;

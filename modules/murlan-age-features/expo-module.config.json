@@ -1,4 +1,5 @@
 {
-  "platforms": ["android"],
-  "android": { "modules": ["expo.modules.murlanagefeatures.MurlanAgeFeaturesModule"] }
+  "platforms": ["android", "apple"],
+  "android": { "modules": ["expo.modules.murlanagefeatures.MurlanAgeFeaturesModule"] },
+  "apple": { "modules": ["MurlanAgeFeaturesModule"] }
 }
