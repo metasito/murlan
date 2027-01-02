@@ -1,6 +1,6 @@
 # Murlan Royale on iPad, Mac, Vision Pro and Apple TV, 2027-01-02
 
-Research only; nothing in the app changed. Apple's pages were read that day. "Untested" means nobody has run it.
+Apple's pages were read that day. "Untested" means nobody has run it. Apple TV is parked (owner, 2027-01-02).
 
 ## In short
 
@@ -29,14 +29,12 @@ Until each is tested, untick it in App Store Connect, Pricing and Availability.
 
 ## Mac and Vision Pro: what to change
 
-None of these needs a port or a new dependency.
+Made with this report, none tried on a device: buttons and playable cards take the system's hover highlight (iPad
+trackpad, eyes on Vision Pro); the app opens full screen on Mac and lying down on Vision Pro; iPad, Mac and Vision
+Pro no longer show the vibration switch.
 
-| # | Change | Where | Why |
-|---|---|---|---|
-| 1 | Add `"cursor": "pointer"` to the shared button's style; try it on cards separately | `components/parts/Pressable.tsx` (cards: `components/CardView.tsx`) | React Native turns it into the system hover effect: iPad trackpad, and the eyes on Vision Pro. Our buttons are custom views, so they get none by themselves (untested) |
-| 2 | Add `UILaunchToFullScreenByDefaultOnMac` | `app.json`, `ios.infoPlist` | Apple's advice for full-screen iPad games on Mac. `UISupportsTrueScreenSizeOnMac` is advised too: try it, and keep it only if the table holds up on a large screen |
-| 3 | Add `UIPreferredDefaultInterfaceOrientation` = landscape right | same | The Vision Pro window opens lying down |
-| 4 | Hide the vibration switch where nothing vibrates | `lib/platform.ts` `hapticsAvailable` | Today iPad, and so likely Mac and Vision Pro, show a switch that does nothing |
+Left out: `UISupportsTrueScreenSizeOnMac`, which Apple also advises. It gives the app the Mac's own size instead of
+a scaled iPad one, and the table has never been laid out that large: try it on a Mac first.
 
 Vision Pro lacks motion data, cameras and most location services
 ([Apple](https://developer.apple.com/documentation/visionos/making-your-app-compatible-with-visionos)); the game uses
@@ -49,6 +47,8 @@ none. Apple asks compatible apps to support all orientations "whenever possible"
 - Sound and music, also after switching to another app and back.
 - Sign in with Apple, Game Center, a notification, an invite link, the keyboard in every field.
 - Vision Pro: every button and card can be picked with the eyes; small ones are the risk.
+- Vision Pro and iPad with a trackpad: the highlight fits the shape of each key and card. A rounded key drawn by a
+  view inside its button may get a square one.
 
 A Mac with Apple silicon runs the build through TestFlight. Vision Pro has the "Designed for iPad" run target in
 Xcode's simulator; real eye-and-pinch comfort needs the device.
@@ -98,6 +98,6 @@ summary, not word for word). Run the table on its simulator, folded and open, be
 ## Order
 
 1. Release iPhone and iPad with Mac and Vision Pro unticked (#44).
-2. Changes 1 to 4, then #2522.
+2. #2522, on a Mac with the iPad simulator.
 3. Test Mac and Vision Pro, tick them. Duo pass.
 4. Apple TV spike.

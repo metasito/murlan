@@ -34,6 +34,8 @@
         "LSSupportsGameMode": true,
         "UIStatusBarHidden": true,
         "UIViewControllerBasedStatusBarAppearance": false,
+        "UILaunchToFullScreenByDefaultOnMac": true,
+        "UIPreferredDefaultInterfaceOrientation": "UIInterfaceOrientationLandscapeRight",
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": false,
           "NSAllowsLocalNetworking": true
