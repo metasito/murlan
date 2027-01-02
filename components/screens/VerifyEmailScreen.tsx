@@ -100,7 +100,9 @@ export function VerifyEmailScreen() {
       </AccountPage>
     );
   }
-  const said: Said = errors.form ? { text: errors.form, of: "failed" } : notice ? { text: notice, of: "done" } : { text: t("verifyEmail.body") };
+  // The address the code went to, not what is being typed over it.
+  const sentTo = params.email || user?.email;
+  const said: Said = errors.form ? { text: errors.form, of: "failed" } : notice ? { text: notice, of: "done" } : { text: sentTo ? t("verifyEmail.bodyTo", { email: sentTo }) : t("verifyEmail.body") };
   const emailField = (
     <FormField label={t("auth.emailLabel")} icon="mail-outline" {...under("email")}>
       <EmailInput
@@ -140,7 +142,7 @@ export function VerifyEmailScreen() {
   const later = params.next !== undefined && <FormLink label={t("verifyEmail.later")} onPress={onward} />;
   return (
     <AccountPage
-      title={t("verifyEmail.title")}
+      title={t("verifyEmail.enterTitle")}
       onBack={params.next === undefined ? undefined : onward}
       name={user?.username}
       mood={errors.any ? "sour" : undefined}
