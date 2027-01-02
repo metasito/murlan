@@ -33,8 +33,18 @@ Made with this report, none tried on a device: buttons and playable cards take t
 trackpad, eyes on Vision Pro); the app opens full screen on Mac and lying down on Vision Pro; iPad, Mac and Vision
 Pro no longer show the vibration switch.
 
-Left out: `UISupportsTrueScreenSizeOnMac`, which Apple also advises. It gives the app the Mac's own size instead of
-a scaled iPad one, and the table has never been laid out that large: try it on a Mac first.
+Left out, each until it can be run:
+
+- [`UISupportsTrueScreenSizeOnMac`](https://developer.apple.com/documentation/bundleresources/information-property-list/uisupportstruescreensizeonmac),
+  which Apple also advises. It gives the app the Mac's own size instead of a scaled iPad one, and the table has never
+  been laid out that large.
+- A [minimum window size](https://developer.apple.com/documentation/uikit/uiwindowscene/sizerestrictions). It cannot
+  stop a window being taller than wide, and a [developer reports](https://developer.apple.com/forums/thread/819282)
+  black areas with one.
+- Keyboard shortcuts on Mac, which Apple recommends: new native code.
+
+`requireFullScreen` stays: on iOS 27 it still keeps the supported orientations while resizing in steps
+([WWDC26 278](https://developer.apple.com/videos/play/wwdc2026/278/)).
 
 Vision Pro lacks motion data, cameras and most location services
 ([Apple](https://developer.apple.com/documentation/visionos/making-your-app-compatible-with-visionos)); the game uses
@@ -53,7 +63,7 @@ none. Apple asks compatible apps to support all orientations "whenever possible"
 A Mac with Apple silicon runs the build through TestFlight. Vision Pro has the "Designed for iPad" run target in
 Xcode's simulator; real eye-and-pinch comfort needs the device.
 
-No keyboard play on Mac: the table's key handling is web only. Not needed to be listed; add it if Mac players ask.
+No keyboard play on Mac: the table's key handling is web only. Not needed to be listed.
 
 ## Apple TV
 
