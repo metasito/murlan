@@ -74,3 +74,4 @@ meant to stay, and each row says when to open it.
 | [Table performance](research/2026-11-03-table-perf/REPORT.md) | You're making the table faster on a phone. |
 | [Picture resolution](research/2026-12-25-picture-resolution/REPORT.md) | You're re-exporting pictures. |
 | [Royale review](research/2026-12-27-royale-review/REVIEW.md) | You're closing the redesign's debt. Delete it when that is done. |
+| [Apple platforms](research/2027-01-02-apple-platforms/REPORT.md) | You're putting the app on iPad, Mac, Vision Pro, Apple TV or iPhone Duo. |
