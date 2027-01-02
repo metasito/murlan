@@ -46,5 +46,5 @@ export function Pressable({ onPressIn, onPressMove, hitSlop, style, ...props }: 
     moving.current = e.nativeEvent.timestamp;
     onPressMove?.(e);
   };
-  return <NativePressable {...props} style={styled} hitSlop={hitSlop}pressRetentionOffset={reach} onPressIn={begins} onPressMove={moves} />;
+  return <NativePressable {...props} style={styled} hitSlop={hitSlop} pressRetentionOffset={reach} onPressIn={begins} onPressMove={moves} />;
 }

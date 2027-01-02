@@ -30,8 +30,9 @@ Until each is tested, untick it in App Store Connect, Pricing and Availability.
 ## Mac and Vision Pro: what to change
 
 Made with this report, none tried on a device: buttons and playable cards take the system's hover highlight (iPad
-trackpad, eyes on Vision Pro); the app opens full screen on Mac and lying down on Vision Pro; iPad, Mac and Vision
-Pro no longer show the vibration switch.
+trackpad, eyes on Vision Pro); the app opens full screen on Mac
+([Apple](https://developer.apple.com/documentation/apple-silicon/running-your-ios-apps-in-macos)); iPad, Mac and
+Vision Pro no longer show the vibration switch. Vision Pro already opens it lying down.
 
 Left out, each until it can be run:
 
@@ -44,7 +45,9 @@ Left out, each until it can be run:
 - Keyboard shortcuts on Mac, which Apple recommends: new native code.
 
 `requireFullScreen` stays: on iOS 27 it still keeps the supported orientations while resizing in steps
-([WWDC26 278](https://developer.apple.com/videos/play/wwdc2026/278/)).
+([WWDC26 278](https://developer.apple.com/videos/play/wwdc2026/278/)). Full screen on Mac depends on it too:
+`UILaunchToFullScreenByDefaultOnMac` does nothing in an app with resizable iPad windows. Whether the Mac window can be
+resized at all is unknown until run on one.
 
 Vision Pro lacks motion data, cameras and most location services
 ([Apple](https://developer.apple.com/documentation/visionos/making-your-app-compatible-with-visionos)); the game uses
@@ -57,8 +60,10 @@ none. Apple asks compatible apps to support all orientations "whenever possible"
 - Sound and music, also after switching to another app and back.
 - Sign in with Apple, Game Center, a notification, an invite link, the keyboard in every field.
 - Vision Pro: every button and card can be picked with the eyes; small ones are the risk.
-- Vision Pro and iPad with a trackpad: the highlight fits the shape of each key and card. A rounded key drawn by a
-  view inside its button may get a square one.
+- Vision Pro and iPad with a trackpad: the highlight fits the shape of each key and card. Keys whose rounded face is
+  a view inside the button (`components/parts/Slab.tsx`) will get a square one. The volume sliders and the replay bar
+  get none.
+- Vision Pro: whether App Store Connect asks for the "Contains High Motion" answer.
 
 A Mac with Apple silicon runs the build through TestFlight. Vision Pro has the "Designed for iPad" run target in
 Xcode's simulator; real eye-and-pinch comfort needs the device.
@@ -102,8 +107,9 @@ before deciding.
 ## iPhone Duo
 
 Apple's [screenshot page](https://developer.apple.com/help/app-store-connect/reference/screenshot-specifications)
-says Duo pictures are required from April 2027 for apps built with the iOS 27.1 SDK or later (read through a
-summary, not word for word). Run the table on its simulator, folded and open, before then.
+says Duo pictures are required from April 2027 for apps built with the iOS 27.1 SDK or later. Run the table on its
+simulator, folded and open, before then. An iPhone window taller than wide is also possible on the iOS 27 SDK, and
+the table then says to turn the device, not to widen the window (`components/table/rotateOverlay.tsx`).
 
 ## Order
 
