@@ -153,7 +153,7 @@ jobs:
         run: |
           xcrun simctl list devicetypes | grep -iE "vision|duo|fold" || true
           xcrun simctl list runtimes
-          type=$(xcrun simctl list devicetypes | grep "Vision Pro" | tail -1 | sed 's/.*(\(.*\))$/\1/')
+          type=$(xcrun simctl list devicetypes | grep "Vision Pro" | head -1 | sed 's/.*(\(.*\))$/\1/')
           udid=$(xcrun simctl create gallery-vision "$type")
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
