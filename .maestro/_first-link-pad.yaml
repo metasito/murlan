@@ -1,0 +1,15 @@
+# `_first-link.yaml` for an iPad, whose "Open in Murlan?" stands at the screen's middle.
+appId: "${MAESTRO_APP_ID}"
+---
+- extendedWaitUntil:
+    visible: "Cancel"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      visible: "Cancel"
+    commands:
+      - tapOn:
+          point: "55%,51%"
+          retryTapIfNoChange: false
+          waitToSettleTimeoutMs: 500
