@@ -69,25 +69,24 @@ it('a picture that never comes is asked for three times and no more', async () =
   expect(screen.getByTestId('figure-initial', all)).toHaveTextContent('B');
 });
 
-it('every word is mounted from the start, so none has to come during the flight of its own play', async () => {
+it('a word that is fading keeps its own name when the next play is thrown over it', async () => {
   const landing = makeMutable(NO_LANDING);
-  await render(<PlayWord at={{ centreX: 400, y: 200, h: 66 }} landing={landing} />);
-  const ids = ['bomb-word', 'royal-word', ...[7, 8, 9, 10, 11, 12, 13].map((n) => `run-word-${n}`)];
-  const pictures = ids.map((id) => screen.getByTestId(id, all));
-  const shown = () => ids.filter((id) => getAnimatedStyle(screen.getByTestId(id, all)).opacity === 1);
-  const straight = (cards: number, key: string) => ({ cards, tier: 'straight' as const, key, grade: { height: runGrade(cards), run: runGrade(cards), cards, suit: null } });
-  const bomb = (key: string) => ({ cards: 4, tier: 'bomb' as const, key });
-  for (const [play, word] of [[bomb('a'), 'bomb-word'], [straight(7, 'b'), 'run-word-7'], [straight(8, 'c'), 'run-word-8'], [bomb('d'), 'bomb-word']] as const) {
-    await act(async () => fireLanding(landing, play));
-    await pass(320);
-    expect(shown()).toEqual([word]);
-  }
-  expect(ids.map((id) => screen.getByTestId(id, all))).toEqual(pictures);
+  const at = { centreX: 400, y: 200, h: 66 };
+  const view = await render(<PlayWord play={8} at={at} landing={landing} />);
+  await act(async () => fireLanding(landing, { cards: 8, tier: 'straight', key: 'a', grade: { height: 2, run: 2, cards: 8, suit: null } }));
+  await pass(320);
+  await view.rerender(<PlayWord play="bomb" at={at} landing={landing} />);
+  await pass(16);
+  const seen = (id: string) => getAnimatedStyle(screen.getByTestId(id, all)).opacity;
+  expect([seen('run-word'), seen('bomb-word')]).toEqual([1, 0]);
+  await act(async () => fireLanding(landing, { cards: 4, tier: 'bomb', key: 'b' }));
+  await pass(320);
+  expect([seen('run-word'), seen('bomb-word')]).toEqual([0, 1]);
 });
 
-it.each([['bomb', 'bomb-word', 'Bomb'], ['royal_straight', 'royal-word', 'Royal straight'], [12, 'run-word-12', 'Straight 12'], [8, 'run-word-8', 'Straight 8']] as const)('a %s is named in plain letters without its moulded word', async (play, picture, name) => {
+it.each([['bomb', 'bomb-word', 'Bomb'], ['royal_straight', 'royal-word', 'Royal straight'], [12, 'run-word', 'Straight 12'], [8, 'run-word', 'Straight 8']] as const)('a %s is named in plain letters without its moulded word', async (play, picture, name) => {
   const landing = makeMutable(NO_LANDING);
-  await render(<PlayWord at={{ centreX: 400, y: 200, h: 66 }} landing={landing} />);
+  await render(<PlayWord play={play} at={{ centreX: 400, y: 200, h: 66 }} landing={landing} />);
   await fail(picture);
   await act(async () => fireLanding(landing, typeof play === 'number' ? { cards: play, tier: 'straight', key: 'b', grade: { height: runGrade(play), run: runGrade(play), cards: play, suit: null } } : { cards: 4, tier: play, key: 'b' }));
   await pass(320);

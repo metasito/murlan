@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { isBombTier, playWordPose } from "@/components/impact";
@@ -28,8 +28,6 @@ type Named = "bomb" | "royal_straight";
 const ART = { bomb: BOMB_ART, royal_straight: ROYAL_ART };
 /** A play by name, or a run by its length. */
 export type Stamped = Named | number;
-/** Every word a table can need, each mounted as long as the table is: a picture mounted in the flight of its own play has to come before it lands. */
-const WORDS: readonly Stamped[] = ["bomb", "royal_straight", ...Object.keys(RUN_ART.en).map(Number)];
 
 /** What a play is stamped with, or null for one that has nothing. */
 export const playWordOf = (type: CombinationType | undefined, grade: PlayGrade | null): Stamped | null =>
@@ -53,13 +51,15 @@ export function wordStands(elapsed: SharedValue<number>): boolean {
   return elapsed.value < WORD_FOR;
 }
 
-/** A bomb's, a royal straight's or a run's name, stamped over the foot of its cards as they land. */
-export function PlayWord({ at, landing }: { at: WordPlace; landing: SharedValue<LandingSignal> }) {
+/** A bomb's, a royal straight's or a run's name, stamped over the foot of its cards as they land. It outlasts its `play`: the next one's stands ready beside it, and shows only once that lands. */
+export function PlayWord({ play, at, landing }: { play: Stamped | null; at: WordPlace; landing: SharedValue<LandingSignal> }) {
   const { locale } = useTranslation();
   const elapsed = usePlayWordClock(landing);
   const cloth = useCloth();
   useEffect(() => fetchPictures(playPictures(locale, cloth)), [locale, cloth]);
-  return WORDS.map((word) => <Stamp key={word} word={word} at={at} landing={landing} elapsed={elapsed} />);
+  const [words, setWords] = useState<readonly Stamped[]>([play ?? "bomb"]);
+  if (play !== null && play !== words[0]) setWords([play, words[0]]);
+  return words.map((word) => <Stamp key={word} word={word} at={at} landing={landing} elapsed={elapsed} />);
 }
 
 function Stamp({ word, at, landing, elapsed }: { word: Stamped; at: WordPlace; landing: SharedValue<LandingSignal>; elapsed: SharedValue<number> }) {
@@ -70,9 +70,8 @@ function Stamp({ word, at, landing, elapsed }: { word: Stamped; at: WordPlace; l
   const w = share * Math.min(at.h * aspect, (at.h * PLAY_WORD.w) / PLAY_WORD.h);
   const h = w / aspect;
   const style = useAnimatedStyle(() => {
-    if (landedWord(landing.value) !== word) return { opacity: 0 };
     const { opacity, scale, turn } = playWordPose(elapsed.value, reduceMotion);
-    return { opacity, transform: [{ rotate: `${turn}deg` }, ...evenly(scale)] };
+    return { opacity: landedWord(landing.value) === word ? opacity : 0, transform: [{ rotate: `${turn}deg` }, ...evenly(scale)] };
   });
   const { asked, missing, onError, onLoad } = usePicture(art());
   const name = typeof word === "number" ? `${t(COMBO_NAME_KEYS.straight)} ${word}` : t(COMBO_NAME_KEYS[word]);
@@ -85,7 +84,7 @@ function Stamp({ word, at, landing, elapsed }: { word: Stamped; at: WordPlace; l
           </ClothWord>
         </Animated.View>
       )}
-      <Animated.Image key={`${word}${asked}`} onError={onError} onLoad={onLoad} testID={word === "bomb" ? "bomb-word" : word === "royal_straight" ? "royal-word" : `run-word-${word}`} source={art()} resizeMode="stretch" fadeDuration={0} style={[{ width: w, height: h }, style]} />
+      <Animated.Image key={`${word}${asked}`} onError={onError} onLoad={onLoad} testID={word === "bomb" ? "bomb-word" : word === "royal_straight" ? "royal-word" : "run-word"} source={art()} resizeMode="stretch" fadeDuration={0} style={[{ width: w, height: h }, style]} />
     </View>
   );
 }

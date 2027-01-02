@@ -87,7 +87,7 @@ describe('a landing on the cloth', () => {
     await frameOfFirst(r, () => farthest(r) <= 1);
     await act(async () => void jest.advanceTimersByTime(600));
     expect(seen(r, 'royal-word')).toBe(1);
-    expect(seen(r, 'bomb-word')).toBe(0);
+    expect(r.queryByTestId('bomb-word', { includeHiddenElements: true })).toBeNull();
     await r.unmount();
   });
 

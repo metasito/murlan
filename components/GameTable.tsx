@@ -1835,7 +1835,7 @@ export function GameTable({
         </Animated.View>
 
 
-        <PlayWord at={layout.playWord} landing={landingSignal} />
+        <PlayWord play={playWordOf(lastPlayedCombination?.type, grade)} at={layout.playWord} landing={landingSignal} />
 
         <A11yVeil veil={behindSheetOnly}>{overlays?.(behindSheetOnly, layout, stage, tray, podiumNow ? standsOf(podiumNow) : undefined)}</A11yVeil>
 
