@@ -160,9 +160,7 @@ jobs:
           id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_BUNDLE/Info.plist")
           xcrun simctl install "$udid" "$APP_BUNDLE"
           mkdir -p "$RUNNER_TEMP/gallery"
-          # Under the debugger: a runner may write no crash report, and this keeps the stack the app died on.
-          pid=$(xcrun simctl launch "$udid" "$id" | awk '{print $NF}')
-          lldb --batch -p "$pid" -o continue -k "thread backtrace all" -k quit > "$RUNNER_TEMP/gallery/vision-lldb.txt" 2>&1 &
+          xcrun simctl launch "$udid" "$id"
           for at in 30 90; do
             sleep "$at"
             xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/gallery/vision-after-$at.png"

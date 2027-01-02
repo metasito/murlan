@@ -1,9 +1,10 @@
 import { requireOptionalNativeModule } from "expo";
 
-/** What expo-age-range leaves out on Android; goes once it answers `isEligibleForAgeFeaturesAsync` there. */
 export interface MurlanAgeFeatures {
-  /** Whether the law where this player lives makes Google Play share their age. Shows nothing. */
+  /** Android, for what expo-age-range leaves out: whether the law where this player lives makes Google Play share their age. Shows nothing. */
   mandatorySharingAsync(): Promise<boolean>;
+  /** iOS: running on Vision Pro, where calling DeclaredAgeRange crashes the app. */
+  onVision?: boolean;
 }
 
 export default requireOptionalNativeModule<MurlanAgeFeatures>("MurlanAgeFeatures");

@@ -63,6 +63,8 @@ none. Apple asks compatible apps to support all orientations "whenever possible"
 - Vision Pro and iPad with a trackpad: the highlight fits the shape of each key and card. Keys whose rounded face is
   a view inside the button (`components/parts/Slab.tsx`) will get a square one. The volume sliders and the replay bar
   get none.
+- Vision Pro: the first simulator launch crashed asking Apple's age API, which is no longer asked there
+  (`lib/device/ageSignal.ts`). Sign in, then leave it running.
 - Vision Pro: whether App Store Connect asks for the "Contains High Motion" answer.
 
 A Mac with Apple silicon runs the build through TestFlight. Vision Pro has the "Designed for iPad" run target in

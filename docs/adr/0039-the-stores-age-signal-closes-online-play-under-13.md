@@ -18,7 +18,7 @@ What the platforms give, read on 2026-12-30:
 
 | | iPhone, iPad | Android |
 | --- | --- | --- |
-| Does the law here ask? | `isEligibleForAgeFeatures`, iOS 26.2 | `getApplicableAgeFeatures`, Play Age Signals 0.0.6 |
+| Does the law here ask? (never on Vision Pro, where the call crashes; such a player is like any other answer) | `isEligibleForAgeFeatures`, iOS 26.2 | `getApplicableAgeFeatures`, Play Age Signals 0.0.6 |
 | The band | `requestAgeRange`; the law of the place may replace the ages the app names | `checkAgeSignals`, after `requestAgeSignalsAccess` says `SHARED` |
 | A prompt | Where a player may refuse (Brazil). Texas and California share without one | None where sharing is mandatory. Elsewhere, "Ask before sharing" shows one |
 | Allowed use | Age-appropriate experiences and legal duties | [The same only](https://developer.android.com/google/play/age-signals/overview#terms-service): no analytics, profiling, advertising or passing on |
