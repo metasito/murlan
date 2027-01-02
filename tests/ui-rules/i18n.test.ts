@@ -1085,14 +1085,14 @@ describe("Albanian card terminology", () => {
     "term.combo.triple": "Treshe",
     "tutorial.typePair": "një dyshe",
     "tutorial.typeTriple": "një treshe",
-    "tutorial.typeBomb": "një katërshe",
+    "tutorial.typeBomb": "një bombë",
   } as const;
 
-  test("combination names use the attested register, not a literal Bombë calque", () => {
+  test("combination names use the players' own words", () => {
     for (const [key, expected] of Object.entries(COMBO_NAMES)) {
       assert.equal((sq as Record<string, string>)[key], expected, `sq.ts ${key}`);
     }
-    assert.match((sq as Record<string, string>)["term.combo.bomb"], /Katërshe/, "sq.ts term.combo.bomb");
+    assert.match((sq as Record<string, string>)["term.combo.bomb"], /Bombë/, "sq.ts term.combo.bomb");
   });
 
   /**

@@ -605,7 +605,7 @@ export const TEXT_METRICS = {
         "text:seat.offline": {
           "face": "regular",
           "tabular": false,
-          "units": 3313,
+          "units": 3918,
           "chars": 9,
           "fallback": [],
           "slots": []

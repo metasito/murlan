@@ -80,4 +80,15 @@ describe('a reaction re-renders the emoji layer and nothing above it', () => {
     expect(anchorOf(1)).toMatchObject(at('left', STAND));
     await view.unmount();
   });
+
+  it('is gone once the table turns to the result', async () => {
+    const layer = (now: Partial<React.ComponentProps<typeof FloatingReactions>>) => <FloatingReactions viewerSeat={0} playerCount={4} blocked={NOBODY} {...TABLE} {...now} />;
+    const STAND = { x: 200, y: 100, w: 90, h: 126 };
+    const view = await render(layer({}));
+    await act(async () => pushReaction({ emoji: '🔥', username: 'Ana', fromSeat: 2, userId: 'u2' }));
+    expect(screen.queryByTestId('reaction-from-2')).not.toBeNull();
+    await view.rerender(layer({ stage: 'result', stands: { top: STAND } }));
+    expect(screen.queryByTestId('reaction-from-2')).toBeNull();
+    await view.unmount();
+  });
 });

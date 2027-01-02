@@ -14,7 +14,7 @@ Pillars, in this order: the bomb (drama), your friends (play together), the crow
 | Use | English | Italiano | Shqip |
 | --- | --- | --- | --- |
 | Slogan | The ultimate card game | Il gioco di carte definitivo | Loja mbretërore e letrave |
-| Campaign | Drop the bomb. Take the crown. | Cala la bomba. Prenditi la corona. | Hidh katërshen. Merr kurorën. |
+| Campaign | Drop the bomb. Take the crown. | Cala la bomba. Prenditi la corona. | Hidh bombën. Merr kurorën. |
 | The bomb | Four of a kind. Boom. | Quattro uguali. Boom. | Katër njësoj. Bum! |
 | Dare | Think you can beat me? | Pensi di battermi? | Mendon se më mund? |
 | Price of losing | Finish last, lose your best card. | Chiudi per ultimo? Perdi la carta migliore. | E mbyll i fundit? Humb letrën më të mirë. |

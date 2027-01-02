@@ -1,10 +1,10 @@
 {
   "play": "Luaj tani",
   "soon": "Së shpejti në iPhone",
-  "see": "Shiko katërshen",
-  "hero": "Letra të shpejta dhe pa mëshirë, për dy deri në katër lojtarë. Hidh katërshen. Mbaro letrat. Merr kurorën.",
+  "see": "Shiko bombën",
+  "hero": "Letra të shpejta dhe pa mëshirë, për dy deri në katër lojtarë. Hidh bombën. Mbaro letrat. Merr kurorën.",
   "heroPicture": "Një dyshe me çupa gati të mposhtë një dyshe me 9 në një tavolinë me katër lojtarë, në një iPhone të mbajtur shtrirë",
-  "bomb": "Mposht çdo teke, dyshe, treshe ose shkallë të zakonshme. Përgjigje i kthen vetëm një katërshe më e lartë ose një shkallë mbretërore.",
+  "bomb": "Mposht çdo teke, dyshe, treshe ose shkallë të zakonshme. Përgjigje i kthen vetëm një bombë më e lartë ose një shkallë mbretërore.",
   "bombAsk": "E hedh tani, apo e ruan për goditjen e fundit?",
   "price": { "title": "I fundit?\nHumb letrën\nmë të mirë", "text": "Ajo i shkon fituesit para se të nisë dora tjetër. Të shpëtojnë vetëm të dy Xholat bashkë." },
   "rivals": {

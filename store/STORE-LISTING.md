@@ -29,7 +29,7 @@ Facts the listing may rely on:
 ## 1. Listing copy
 
 Albanian and Italian reuse the app's own terms (the glossary is `docs/product/LOCALE-GLOSSARY.md`):
-sq "Xholi" (Joker), "letër teke / dyshe / treshe / katërshe", a straight under
+sq "Xholi" (Joker), "letër teke / dyshe / treshe / bombë", a straight under
 the app's own name for it, "dorë" (a round), "ndeshje", "bot-ë", "Kurrizi i letrave", "Coha e tavolinës", "Arritjet", "Cilësimet"; it "Jolly"
 (lower-case in running text), "Singola / Coppia / Tris / Scala / Bomba", "smazzata", "partita",
 "a squadre", "Obiettivi", "Impostazioni", "Classifica". Every block addresses the reader
